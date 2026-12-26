@@ -60,8 +60,8 @@ jobs:
             printf '::notice title=CI skipped::%s\n' "$reason"
           fi
 
-  modules:
-    name: Build ${{ matrix.part }}
+  backend:
+    name: Build backend, ${{ matrix.name }}
     if: github.event_name != 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -69,14 +69,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - part: backend, tests 1 of 2
+          - part: 1
+            name: tests 1 of 2
             tasks: ':backend:testPart1'
-          - part: backend, tests 2 of 2 and checks
+          - part: 2
+            name: tests 2 of 2 and checks
             tasks: >-
               :backend:build :backend:testPart2 :backend:testInventory -x :backend:testPart1
               -x :backend:jacocoTestReport -x :backend:jacocoTestCoverageVerification
-          - part: everything else
-            tasks: 'build -x :backend:build'
 
     steps:
       - name: Checkout
@@ -93,24 +93,46 @@ jobs:
         uses: ./.github/actions/gradle-checks
         with:
           tasks: ${{ matrix.tasks }}
-          artifact-suffix: ${{ strategy.job-index }}
-          repository-checks: ${{ matrix.part == 'everything else' }}
+          artifact-suffix: backend-${{ matrix.part }}
           hand-over-build-cache: ${{ github.event_name == 'merge_group' }}
 
-      - name: Hand over the results and execution data of the backend tests
-        if: matrix.part != 'everything else'
+      - name: Hand over the results and execution data of the tests
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: backend-test-data-${{ strategy.job-index }}
+          name: backend-test-data-${{ matrix.part }}
           path: |
             backend/build/test-results/**/*.xml
             backend/build/jacoco/*.exec
           retention-days: 1
           if-no-files-found: error
 
+  remainder:
+    name: Build everything else
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK 27 and Gradle
+        uses: ./.github/actions/setup-jdk-gradle
+        with:
+          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+
+      - name: Run the Gradle checks
+        uses: ./.github/actions/gradle-checks
+        with:
+          tasks: build -x :backend:build
+          artifact-suffix: remainder
+          repository-checks: 'true'
+          hand-over-build-cache: ${{ github.event_name == 'merge_group' }}
   coverage:
     name: Check backend test parts and coverage
-    needs: modules
+    needs: backend
     if: github.event_name != 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -180,7 +202,7 @@ jobs:
 
   build:
     name: Build, Test & Lint
-    needs: [supersede, modules, coverage, main]
+    needs: [supersede, backend, remainder, coverage, main]
     if: ${{ always() && needs.supersede.outputs.skip != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -191,13 +213,14 @@ jobs:
         env:
           EVENT_NAME: ${{ github.event_name }}
           MAIN: ${{ needs.main.result }}
-          MODULES: ${{ needs.modules.result }}
+          BACKEND: ${{ needs.backend.result }}
+          REMAINDER: ${{ needs.remainder.result }}
           COVERAGE: ${{ needs.coverage.result }}
         run: |
           if [ "$EVENT_NAME" = push ]; then
             required="$MAIN"
           else
-            required="$MODULES $COVERAGE"
+            required="$BACKEND $REMAINDER $COVERAGE"
           fi
           for result in $required; do
             if [ "$result" != success ]; then

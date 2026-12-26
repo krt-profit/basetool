@@ -28,8 +28,10 @@ PARTS_PROPERTY = "ORG_GRADLE_PROJECT_backendTestParts"
 PART_TASK = ":backend:testPart"
 BACKEND_BUILD = ":backend:build"
 CHECKS_ACTION = "./.github/actions/gradle-checks"
+MATRIX_TASKS = "${{ matrix.tasks }}"
 RESULTS_CHECK = ".github/scripts/check_test_parts.py"
-BUILD_JOBS = ("modules", "coverage", "main")
+PART_JOBS = ("backend", "remainder", "coverage")
+BUILD_JOBS = (*PART_JOBS, "main")
 JUDGE = "build"
 
 
@@ -45,10 +47,20 @@ def split_tasks(arguments: str) -> tuple[set[str], set[str]]:
     return requested, excluded
 
 
-def coverage_tasks(workflow: dict) -> str:
-    """Return the Gradle tasks the coverage job hands to the shared action."""
-    steps = workflow["jobs"]["coverage"]["steps"]
-    return " ".join(step["with"]["tasks"] for step in steps if step.get("uses") == CHECKS_ACTION)
+def build_legs(workflow: dict) -> dict[str, tuple[set[str], set[str]]]:
+    """Return the tasks of every job run, one entry per leg of a job's matrix."""
+    legs = {}
+    for name in PART_JOBS:
+        job = workflow["jobs"][name]
+        tasks = " ".join(
+            step["with"]["tasks"] for step in job["steps"] if step.get("uses") == CHECKS_ACTION
+        )
+        matrix = job.get("strategy", {}).get("matrix", {}).get("include")
+        for leg in matrix or [{"part": ""}]:
+            legs[f"{name} {leg['part']}".strip()] = split_tasks(
+                tasks.replace(MATRIX_TASKS, leg.get("tasks", ""))
+            )
+    return legs
 
 
 def exclusion_problems(legs: dict[str, tuple[set[str], set[str]]]) -> list[str]:
@@ -92,13 +104,8 @@ def check(workflow: dict) -> list[str]:
     """Return every problem of the parsed workflow; empty means the jobs run the whole build."""
     count = int(workflow["env"][PARTS_PROPERTY])
     parts = [f"{PART_TASK}{index}" for index in range(1, count + 1)]
-    legs = {
-        leg["part"]: split_tasks(leg["tasks"])
-        for leg in workflow["jobs"]["modules"]["strategy"]["matrix"]["include"]
-    }
-    found = part_problems(legs, parts)
-    found += exclusion_problems({**legs, "coverage": split_tasks(coverage_tasks(workflow))})
-    found += judge_problems(workflow)
+    legs = build_legs(workflow)
+    found = part_problems(legs, parts) + exclusion_problems(legs) + judge_problems(workflow)
     checks = [
         step["run"].split()
         for step in workflow["jobs"]["coverage"]["steps"]
@@ -112,20 +119,19 @@ def check(workflow: dict) -> list[str]:
 
 def _sample() -> dict:
     """Build the parts of a sound workflow the check reads, for the self-test."""
-    merging = ":backend:testInventory :backend:jacocoTestCoverageVerification"
-    legs = {
-        "first": ":backend:testPart1",
-        "second": ":backend:build -x :backend:testPart1 -x :backend:jacocoTestCoverageVerification",
-        "rest": "build -x :backend:build",
-    }
+    merging = ":backend:jacocoTestReport :backend:jacocoTestCoverageVerification"
+    second = ":backend:build -x :backend:testPart1 -x :backend:jacocoTestCoverageVerification"
+    legs = [{"part": 1, "tasks": ":backend:testPart1"}, {"part": 2, "tasks": second}]
     results = " ".join(f"${{{{ needs.{job}.result }}}}" for job in BUILD_JOBS)
     return {
         "env": {PARTS_PROPERTY: "2"},
         "jobs": {
-            "modules": {
-                "strategy": {
-                    "matrix": {"include": [{"part": k, "tasks": v} for k, v in legs.items()]}
-                }
+            "backend": {
+                "strategy": {"matrix": {"include": legs}},
+                "steps": [{"uses": CHECKS_ACTION, "with": {"tasks": MATRIX_TASKS}}],
+            },
+            "remainder": {
+                "steps": [{"uses": CHECKS_ACTION, "with": {"tasks": "build -x :backend:build"}}]
             },
             "coverage": {
                 "steps": [
@@ -143,7 +149,7 @@ def selftest() -> int:
 
     def leg(index: int, tasks: str):
         def change(workflow: dict) -> None:
-            workflow["jobs"]["modules"]["strategy"]["matrix"]["include"][index]["tasks"] = tasks
+            workflow["jobs"]["backend"]["strategy"]["matrix"]["include"][index]["tasks"] = tasks
 
         return change
 
@@ -159,7 +165,7 @@ def selftest() -> int:
     def unchecked(workflow: dict) -> None:
         workflow["jobs"]["coverage"]["steps"][1]["run"] = f"python3 {RESULTS_CHECK} r i testPart1"
 
-    second = _sample()["jobs"]["modules"]["strategy"]["matrix"]["include"][1]["tasks"]
+    second = _sample()["jobs"]["backend"]["strategy"]["matrix"]["include"][1]["tasks"]
     cases = [
         ("sound workflow", lambda _: None, False),
         ("a part in no job", leg(0, ":backend:testClasses"), True),
