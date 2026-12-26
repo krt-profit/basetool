@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.hangar.internal;
 
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.platform.api.PreparedUserErasureParticipant;
 import de.greluc.krt.profit.basetool.backend.platform.api.UserErasureLock;
 import java.util.List;
@@ -29,10 +30,10 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Takes the shared loaner-grants lock and a departing member's loaner lock before the deletion
- * locks any row, as the account merge does (REQ-SEC-046, REQ-HANGAR-036). A hangar write of the
- * member that holds them and references the account never waits for the deletion while the deletion
- * waits for it. {@link HangarUserErasure} deletes the ships.
+ * Takes the shared loaner-grants lock, a departing member's loaner lock and then the member's ships
+ * before the deletion locks any other row, as the account merge does (REQ-SEC-046, REQ-HANGAR-036).
+ * A write that holds one of them and references the account never waits for the deletion while the
+ * deletion waits for it. {@link HangarUserErasure} deletes the ships.
  */
 @Component
 @Transactional(propagation = Propagation.MANDATORY)
@@ -42,19 +43,23 @@ public class HangarUserErasureLock extends UserErasureLock
   static final int POSITION = 3;
 
   private final LoanerLocks loanerLocks;
+  private final ShipRepository ships;
 
   /**
    * Places the locks in the deletion's order.
    *
    * @param loanerLocks the loaner locks
+   * @param ships the repository locking the ships
    */
-  HangarUserErasureLock(@NotNull LoanerLocks loanerLocks) {
+  HangarUserErasureLock(@NotNull LoanerLocks loanerLocks, @NotNull ShipRepository ships) {
     super(POSITION);
     this.loanerLocks = loanerLocks;
+    this.ships = ships;
   }
 
   @Override
   public void prepareErasure(@NotNull UUID userId) {
     loanerLocks.forMembers(List.of(userId));
+    ships.lockIdsOwnedBy(List.of(userId));
   }
 }

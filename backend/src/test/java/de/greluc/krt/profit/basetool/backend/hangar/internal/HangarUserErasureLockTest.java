@@ -20,14 +20,16 @@
 package de.greluc.krt.profit.basetool.backend.hangar.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.platform.api.UserErasureParticipant.Phase;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -37,6 +39,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 class HangarUserErasureLockTest {
 
   @Mock private LoanerLocks locks;
+  @Mock private ShipRepository ships;
 
   @InjectMocks private HangarUserErasureLock participant;
 
@@ -47,13 +50,15 @@ class HangarUserErasureLockTest {
   }
 
   @Test
-  void locksTheLoanersAndErasesNothing() {
+  void locksTheLoanersThenTheShipsAndErasesNothing() {
     UUID member = UUID.randomUUID();
 
     participant.prepareErasure(member);
 
     assertThat(participant.erase(member, UUID.randomUUID())).isEmpty();
-    verify(locks).forMembers(List.of(member));
-    verifyNoMoreInteractions(locks);
+    InOrder order = inOrder(locks, ships);
+    order.verify(locks).forMembers(List.of(member));
+    order.verify(ships).lockIdsOwnedBy(List.of(member));
+    verifyNoMoreInteractions(locks, ships);
   }
 }

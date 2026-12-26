@@ -3894,13 +3894,18 @@ the flight first and reference the account afterwards. They lock the accounts' r
 flights, in the order of a write that stores a flight's route in a saved or unit route: the stored
 route first, the flight after it, and never the other way round (`FlightAccountLocksTest`).
 
-**The order of locks is Profit hierarchy, loaner locks, missions, job orders, routes, flights,
-accounts**: first the shared and advisory locks a write takes at its start, then the rows, each kind
-by its ids. The job orders' lock is an advisory one on the account; it stands where their rows
-stand. The merge and the account deletion take their locks in this order, the deletion through one
+**The order of locks is Profit hierarchy, loaner locks, ships, missions, mission units, job orders,
+routes, flights, accounts**: first the shared and advisory locks a write takes at its start, then
+the rows, each kind by its ids. The job orders' lock is an advisory one on the account; it stands
+where their rows stand. The merge and the account deletion take their locks in this order, the
+deletion through one
 `UserErasureLock` per module at the head of its `DELETE` phase (`HangarUserErasureLock`,
 `MissionUserErasureLock`, `JobOrderUserErasureLock`; `UserErasureOrderTest`), so a merge and a
 deletion of the same account queue on its loaner lock and never wait for each other in a circle.
+Both lock all ships of the accounts directly after the loaner locks
+(`ShipRepository#lockIdsOwnedBy`), since a unit that is given a ship holds the ship while it writes
+the unit and refers to its responsible member (`MissionEndLocksTest`). A route names a ship without
+locking it.
 
 A write to a mission holds the mission's row and ends or changes its routes and flights afterwards.
 So the merge (`MissionUserReassignment`) and the account deletion lock the missions the member owns
@@ -3942,10 +3947,10 @@ ADR-0298, ADR-0299
 #### Amendment (REQ-HANGAR-041)
 
 The member's loaners follow the ships (`HangarUserReassignment`, position 20, a
-`PreparedUserReassignmentParticipant`). It takes the loaner-grants lock shared and both accounts'
-loaner locks before the merge locks the account rows, as every hangar write that can change a
-member's loaners does, so a merge that meets a catalogue update holding the grants lock past 1.5 s
-is refused with `409 HANGAR_LOANERS_BUSY` and changes nothing (REQ-HANGAR-036). A loaner only the source held moves with its location, fitted mark, unit
+`PreparedUserReassignmentParticipant`). It takes the loaner-grants lock shared, both accounts'
+loaner locks and then their ships before the merge locks a mission or an account row, as every
+hangar write that can change a member's loaners does, so a merge that meets a catalogue update
+holding the grants lock past 1.5 s is refused with `409 HANGAR_LOANERS_BUSY` and changes nothing (REQ-HANGAR-036). A loaner only the source held moves with its location, fitted mark, unit
 and mission assignment. Where both held one of a type, the partial unique index would refuse the
 move, so the target's stays and the source's goes first, releasing its mission units with the gap
 notice (`LOANER_ENDED`) and recorded in `HANGAR_LOANERS_RECONCILED` with `trigger=ACCOUNT_MERGE`

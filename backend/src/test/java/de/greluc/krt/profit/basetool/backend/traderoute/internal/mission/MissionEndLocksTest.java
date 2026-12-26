@@ -24,9 +24,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import de.greluc.krt.profit.basetool.backend.identity.api.KeycloakService;
 import de.greluc.krt.profit.basetool.backend.identity.api.RoleRepository;
+import de.greluc.krt.profit.basetool.backend.identity.api.User;
+import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import de.greluc.krt.profit.basetool.backend.kernel.Roles;
 import de.greluc.krt.profit.basetool.backend.mission.internal.MissionService;
+import de.greluc.krt.profit.basetool.backend.mission.internal.MissionStructureService;
 import de.greluc.krt.profit.basetool.backend.privacy.api.UserAccountMergeService;
 import de.greluc.krt.profit.basetool.backend.privacy.api.UserDeletionService;
 import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
@@ -60,19 +63,21 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 /**
  * The end of a mission whose routes are flown, beside the end of an account that ticked in them or
- * another write to its routes: neither waits for the other in a circle (REQ-TRADE-137,
- * REQ-SEC-046).
+ * another write to its routes, and a write to its units beside such an end: neither waits for the
+ * other in a circle (REQ-TRADE-137, REQ-SEC-046).
  */
 @SpringBootTest
 class MissionEndLocksTest {
 
   private static final String FLIGHT = "SELECT id FROM trade_route_flight WHERE id = ? FOR UPDATE";
+  private static final String UNIT = "SELECT id FROM mission_unit WHERE id = ? FOR UPDATE";
   private static final String DONE = "done";
 
   @Autowired private ApplicationContext context;
   @Autowired private MissionFlights flights;
   @Autowired private MissionRouteService routes;
   @Autowired private MissionService missions;
+  @Autowired private MissionStructureService units;
   @Autowired private FlightProgress progress;
   @Autowired private FlightEnding ending;
   @Autowired private UserAccountMergeService merges;
@@ -168,6 +173,24 @@ class MissionEndLocksTest {
   }
 
   @Test
+  void aShipIsAssignedBesideTheMergeOfItsOwner() {
+    UUID ship = shipOfThePilot();
+
+    assertThat(
+            new HeldRows(context).holding(List.of(assigning(ship), merging()), UNIT, world.unitId))
+        .containsExactly(DONE, DONE);
+    assertThat(jdbc.queryForObject("SELECT owner_id FROM ship WHERE id = ?", UUID.class, ship))
+        .isEqualTo(surviving);
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT responsible_user_id FROM mission_unit WHERE id = ? AND ship_id = ?",
+                UUID.class,
+                world.unitId,
+                ship))
+        .isEqualTo(surviving);
+  }
+
+  @Test
   void aMissionIsDeletedBesideTheMergeOfItsSubMissionsOwner() {
     MemberFlight flight = started(world.routeId);
     tick(flight);
@@ -215,6 +238,37 @@ class MissionEndLocksTest {
         return refusal.getClass().getSimpleName();
       }
     };
+  }
+
+  /** Puts a ship on the unit and makes its owner responsible for it. */
+  @NotNull
+  private Callable<String> assigning(@NotNull UUID ship) {
+    return () ->
+        as(
+            world.manager,
+            () -> {
+              units.updateMissionUnit(
+                  world.missionId,
+                  world.unitId,
+                  null,
+                  "Alpha",
+                  null,
+                  ship,
+                  false,
+                  null,
+                  world.pilot.memberId(),
+                  null);
+              return DONE;
+            });
+  }
+
+  @NotNull
+  private UUID shipOfThePilot() {
+    HangarFixtures hangar =
+        HangarFixtures.of(context).withTag("Ship" + UUID.randomUUID()).withCommitted(committed);
+    User pilot =
+        context.getBean(UserRepository.class).findById(world.pilot.memberId()).orElseThrow();
+    return hangar.ship(pilot, hangar.shipType("hauler", true)).getId();
   }
 
   @NotNull

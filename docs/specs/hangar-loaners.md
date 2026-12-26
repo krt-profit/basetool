@@ -318,8 +318,9 @@ follow the merges by the same rule (REQ-HANGAR-044). A loaner carried over keeps
 their active mark; a dropped one takes its loadouts with it (REQ-LOADOUT-019, REQ-LOADOUT-021).
 
 - **Account merge.** `HangarUserReassignment` is a `PreparedUserReassignmentParticipant`: it
-  takes the loaner-grants lock shared and both accounts' loaner locks before the merge locks the
-  account rows. Before the ships move it drops the source's loaners of the types the target holds;
+  takes the loaner-grants lock shared, both accounts' loaner locks and then their ships before the
+  merge locks a mission or an account row. Before the ships move it drops the source's loaners of
+  the types the target holds;
   the source's other loaners move with its ships. The merge moves the source's unit
   responsibilities only later (`MissionUserReassignment`), so a dropped loaner leaves its units
   through `ShipLeavesMissionsObserver#shipLeaves` with the merge's `AccountMerge`: a unit the source
