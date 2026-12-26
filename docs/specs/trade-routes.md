@@ -3095,7 +3095,9 @@ and channel shows the same state. The decision is recorded in
   (REQ-TRADE-135), checked per mission route. While a flight runs, the answer is that flight, whoever
   started it, and `startId` in it tells the page whether it was this request. Once the flight with
   that id has ended and none runs, the answer is `409 TRADE_ROUTE_FLIGHT_START_USED`: nothing starts
-  for the crew and nothing is announced.
+  for the crew and nothing is announced. The mission and the right to fly are checked before the id,
+  so a repeat after the mission ended answers its `409` and one from a member who left the fleet
+  `403`.
 - Accepted limit: a request that was answered with somebody else's flight leaves no trace, so a
   duplicate of it that lands after that flight ended starts one. An id goes with its ended flight,
   when the mission route is removed.
