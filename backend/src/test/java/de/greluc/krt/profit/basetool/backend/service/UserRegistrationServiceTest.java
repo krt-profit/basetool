@@ -348,15 +348,11 @@ class UserRegistrationServiceTest {
 
     @Test
     void linkRegistration_refusesAReservedAccountBeforeTouchingKeycloak() {
-      doThrow(new BusinessConflictException("An account is already being consolidated"))
+      doThrow(new BusinessConflictException("error.account_merge.already_running"))
           .when(accountLinkReservation)
           .reserve(USER_ID, TARGET_ID);
 
-      assertThrows(
-          BusinessConflictException.class,
-          () ->
-              userRegistrationService.linkRegistrationToExistingAccount(
-                  USER_ID, TARGET_ID, 0L, ADMIN_ID));
+      assertLinkRefused(TARGET_ID, "error.account_merge.already_running");
 
       verifyNoInteractions(
           userRepository, keycloakService, accountErasure, userApprovalEventRepository);
@@ -385,11 +381,7 @@ class UserRegistrationServiceTest {
       when(userRepository.findById(USER_ID)).thenReturn(Optional.of(pending));
       when(userRepository.findById(TARGET_ID)).thenReturn(Optional.of(target));
 
-      assertThrows(
-          BusinessConflictException.class,
-          () ->
-              userRegistrationService.linkRegistrationToExistingAccount(
-                  USER_ID, TARGET_ID, 0L, ADMIN_ID));
+      assertLinkRefused(TARGET_ID, "error.account_merge.target_has_discord");
 
       verifyNoInteractions(keycloakService);
       verify(userApprovalEventRepository, never()).save(any());
@@ -403,11 +395,7 @@ class UserRegistrationServiceTest {
       when(userRepository.findById(TARGET_ID)).thenReturn(Optional.of(target));
       when(keycloakService.readDiscordLink(USER_ID)).thenReturn(Optional.empty());
 
-      assertThrows(
-          BusinessConflictException.class,
-          () ->
-              userRegistrationService.linkRegistrationToExistingAccount(
-                  USER_ID, TARGET_ID, 0L, ADMIN_ID));
+      assertLinkRefused(TARGET_ID, "error.account_merge.no_discord_identity");
 
       verify(keycloakService, never()).linkDiscordIdentity(any(), any(), any());
       verify(keycloakService, never()).deleteUser(any());
@@ -421,11 +409,7 @@ class UserRegistrationServiceTest {
       when(userRepository.findById(USER_ID)).thenReturn(Optional.of(pending));
       when(userRepository.findById(TARGET_ID)).thenReturn(Optional.of(target));
 
-      assertThrows(
-          BusinessConflictException.class,
-          () ->
-              userRegistrationService.linkRegistrationToExistingAccount(
-                  USER_ID, TARGET_ID, 0L, ADMIN_ID));
+      assertLinkRefused(TARGET_ID, "error.account_merge.target_inactive");
 
       verifyNoInteractions(keycloakService);
     }
@@ -435,13 +419,30 @@ class UserRegistrationServiceTest {
       User pending = pendingUser(0L);
       when(userRepository.findById(USER_ID)).thenReturn(Optional.of(pending));
 
-      assertThrows(
-          BusinessConflictException.class,
-          () ->
-              userRegistrationService.linkRegistrationToExistingAccount(
-                  USER_ID, USER_ID, 0L, ADMIN_ID));
+      assertLinkRefused(USER_ID, "error.account_merge.same_account");
 
       verifyNoInteractions(keycloakService);
+    }
+
+    @Test
+    void linkRegistration_alreadyDecided_throwsConflict() {
+      User decided = pendingUser(0L);
+      decided.setApprovalStatus(ApprovalStatus.REJECTED);
+      when(userRepository.findById(USER_ID)).thenReturn(Optional.of(decided));
+
+      assertLinkRefused(TARGET_ID, "error.account_merge.registration_not_pending");
+
+      verifyNoInteractions(keycloakService);
+    }
+
+    private void assertLinkRefused(UUID targetId, String messageKey) {
+      BusinessConflictException refusal =
+          assertThrows(
+              BusinessConflictException.class,
+              () ->
+                  userRegistrationService.linkRegistrationToExistingAccount(
+                      USER_ID, targetId, 0L, ADMIN_ID));
+      assertEquals(messageKey, refusal.getMessage());
     }
   }
 
