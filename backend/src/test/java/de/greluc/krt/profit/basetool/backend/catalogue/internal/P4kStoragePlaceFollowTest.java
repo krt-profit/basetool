@@ -112,6 +112,7 @@ class P4kStoragePlaceFollowTest {
   @Autowired private ShipTypeRepository shipTypeRepository;
   @Autowired private UserRepository userRepository;
   @Autowired private AuditService auditService;
+  @Autowired private StarmapObjectMover mover;
   @Autowired private JdbcTemplate jdbc;
 
   private final List<UUID> caseGuids = new ArrayList<>(List.of(OLD, NEXT, TWIN));
@@ -165,7 +166,7 @@ class P4kStoragePlaceFollowTest {
     danger(member, absorbed, 4, "2954-06-15T12:00:00Z");
     danger(member(), absorbed, 3, "2954-06-16T12:00:00Z");
 
-    runs.apply(tree(lorville(NEXT)), false);
+    mover.absorb(placeId, absorbed);
 
     assertThat(dangersOf(placeId)).containsExactly(2, 4, 3);
   }
