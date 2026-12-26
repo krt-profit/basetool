@@ -1,19 +1,22 @@
 rule_files:
   - ../alerts/business.yml
 
-evaluation_interval: 10m
+evaluation_interval: 5m
 
 tests:
   - name: fires - the cleanup of loadout reports that has never succeeded
     interval: 1m
-    start_timestamp: 100800
+    start_timestamp: 90000
     input_series:
       - series: 'process_start_time_seconds{job="basetool-backend"}'
         values: "0x120"
       - series: 'basetool_scheduled_job_enabled{task="loadout_report_cleanup"}'
         values: "1x120"
     alert_rule_test:
-      - eval_time: 2h
+      - eval_time: 1h10m
+        alertname: ScheduledJobStale
+        exp_alerts: []
+      - eval_time: 1h15m
         alertname: ScheduledJobStale
         exp_alerts:
           - exp_labels:
@@ -25,12 +28,15 @@ tests:
 
   - name: fires - the cleanup of loadout reports stopped succeeding
     interval: 1m
-    start_timestamp: 100800
+    start_timestamp: 90000
     input_series:
       - series: 'basetool_scheduled_job_last_success_timestamp_seconds{task="loadout_report_cleanup"}'
         values: "60x120"
     alert_rule_test:
-      - eval_time: 2h
+      - eval_time: 1h10m
+        alertname: ScheduledJobStale
+        exp_alerts: []
+      - eval_time: 1h15m
         alertname: ScheduledJobStale
         exp_alerts:
           - exp_labels:
@@ -42,7 +48,7 @@ tests:
 
   - name: silent - the cleanup of loadout reports succeeds every day
     interval: 1m
-    start_timestamp: 100800
+    start_timestamp: 90000
     input_series:
       - series: 'process_start_time_seconds{job="basetool-backend"}'
         values: "0x120"
@@ -51,19 +57,32 @@ tests:
       - series: 'basetool_scheduled_job_last_success_timestamp_seconds{task="loadout_report_cleanup"}'
         values: "86400x120"
     alert_rule_test:
-      - eval_time: 2h
+      - eval_time: 1h15m
         alertname: ScheduledJobStale
         exp_alerts: []
 
   - name: silent - a switched-off report cleanup is not a stale one
     interval: 1m
-    start_timestamp: 100800
+    start_timestamp: 90000
     input_series:
       - series: 'process_start_time_seconds{job="basetool-backend"}'
         values: "0x120"
       - series: 'basetool_scheduled_job_enabled{task="loadout_report_cleanup"}'
         values: "0x120"
     alert_rule_test:
-      - eval_time: 2h
+      - eval_time: 1h15m
+        alertname: ScheduledJobStale
+        exp_alerts: []
+
+  - name: silent - after a fresh start the report cleanup waits for its first run
+    interval: 1m
+    start_timestamp: 90000
+    input_series:
+      - series: 'process_start_time_seconds{job="basetool-backend"}'
+        values: "90000x120"
+      - series: 'basetool_scheduled_job_enabled{task="loadout_report_cleanup"}'
+        values: "1x120"
+    alert_rule_test:
+      - eval_time: 1h15m
         alertname: ScheduledJobStale
         exp_alerts: []

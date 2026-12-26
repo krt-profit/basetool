@@ -14,9 +14,17 @@ tests:
       - series: 'basetool_loadout_calculation_seconds_count{job="basetool-backend",outcome="failed"}'
         values: "0+6x90"
     alert_rule_test:
-      - eval_time: 3m
+      - eval_time: 5m
         alertname: LoadoutCalculatorFailures
         exp_alerts: []
+      - eval_time: 6m
+        alertname: LoadoutCalculatorFailures
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: "Loadout calculations failing (>5%)"
+              description: "More than 5 % of the loadout calculations of the last 30 minutes broke off with an error (REQ-LOADOUT-054). Requests the calculator refuses do not count as errors. The members see no values for their loadout. Look for the exception of /api/v1/loadouts in the backend log."
       - eval_time: 40m
         alertname: LoadoutCalculatorFailures
         exp_alerts:
