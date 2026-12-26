@@ -4369,6 +4369,8 @@ backend's registry where the backend publishes, under the section-map parity of 
   next one showing at the edge.
 - It loads only once it is visible, and its failure leaves the page usable: the field then says so and
   still leads to the starmap. It reads only the star systems the route touches.
+- In the flight view it stands below the next stops and marks the step like the starmap; the timeline
+  of "Route anpassen" and the flight view over the starmap go without it.
 - In the expanded plan of a mission route the map belongs to the stored plan, not to the route computed
   on today's data beside it, because the starmap shows the stored one.
 

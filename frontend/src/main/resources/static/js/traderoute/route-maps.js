@@ -114,7 +114,7 @@ export class RouteMaps {
     constructor(root, { href, open }) {
         this.root = root;
         this.href = href;
-        /** @type {{ box: HTMLElement, route: Route } | null} */
+        /** @type {{ box: HTMLElement, route: Route, step: number | null } | null} */
         this.shown = null;
         /** @type {IntersectionObserver | null} */
         this.sight = null;
@@ -134,14 +134,15 @@ export class RouteMaps {
      * Shows a route once its place is on screen. An earlier drawing stays until then.
      *
      * @param {Route} route the route
+     * @param {number | null} [step] the step of the flight, left out for a route nobody flies
      */
-    show(route) {
+    show(route, step = null) {
         const box = /** @type {HTMLElement | null} */ (
             this.root.querySelector('[data-route-maps]')
         );
         if (this.shown?.box === box && this.shown?.route === route) return;
         this.sight?.disconnect();
-        this.shown = box && { box, route };
+        this.shown = box && { box, route, step };
         if (!box) return;
         if (box.children.length === 0) {
             patchHtml(
@@ -171,7 +172,7 @@ export class RouteMaps {
         const { shown } = this;
         this.sight?.disconnect();
         if (!shown) return;
-        const { box, route } = shown;
+        const { box, route, step } = shown;
         const map = smallMap();
         if (!map) {
             this.lose(box);
@@ -192,7 +193,7 @@ export class RouteMaps {
             return;
         }
         patchHtml(box, krtHtml`${systems.map((system) => field(system, this.href(system.id)))}`);
-        const data = routeLayer(route, model, false);
+        const data = routeLayer(route, model, false, step);
         const fields = /** @type {NodeListOf<HTMLElement>} */ (
             box.querySelectorAll('[data-route-map]')
         );

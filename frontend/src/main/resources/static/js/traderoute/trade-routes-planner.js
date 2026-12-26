@@ -23,6 +23,7 @@ import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { readRouteAvoidances, storeRouteAvoidances } from '/js/kernel/krt-route-avoidances.js';
 import { showKrtConfirm } from '/js/kernel/toast.js';
 import { continueFlight } from '/js/traderoute/flight-opening.js';
+import { flightMapUrl } from '/js/traderoute/map-route-address.js';
 import { fly } from '/js/traderoute/flight-start.js';
 import { FLIGHT_SECTION, memberFlight } from '/js/traderoute/member-flight.js';
 import { FLIGHT_HASH } from '/js/traderoute/route-address.js';
@@ -255,11 +256,15 @@ async function start() {
         },
     );
     const openFlight = () =>
-        continueFlight(choices, async (request, terminalId) => {
-            const built = await planner.buildOn(request, terminalId);
-            if (built) requestBox.close();
-            return built;
-        });
+        continueFlight(
+            choices,
+            async (request, terminalId) => {
+                const built = await planner.buildOn(request, terminalId);
+                if (built) requestBox.close();
+                return built;
+            },
+            flightMapUrl,
+        );
     part('route-content').hidden = false;
     part('route-search').addEventListener('click', async () => {
         if (await planner.search()) requestBox.close();

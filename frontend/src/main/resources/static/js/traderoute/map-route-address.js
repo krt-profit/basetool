@@ -109,6 +109,17 @@ export function mapUrl(route, object = null) {
 }
 
 /**
+ * Names the address of the map with the member's flight.
+ *
+ * @param {{ id?: string }} flight the flight
+ * @param {string | null} system the star system to open, or null for where the flight opens by itself
+ * @returns {string} the address
+ */
+export function flightMapUrl({ id = '' }, system) {
+    return mapUrl({ kind: 'flight', id }, system);
+}
+
+/**
  * Names the page of a route.
  *
  * @param {MapRouteAddress} route the route

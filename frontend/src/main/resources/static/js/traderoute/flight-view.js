@@ -42,6 +42,7 @@ import { FlightTicks } from '/js/traderoute/flight-ticks.js';
 import { FlightWriteBack } from '/js/traderoute/flight-write-back.js';
 import { heldDraw } from '/js/traderoute/held-draw.js';
 import { keepFocus } from '/js/traderoute/route-focus.js';
+import { mapsPlace, RouteMaps } from '/js/traderoute/route-maps.js';
 import { RouteRatings } from '/js/traderoute/route-ratings.js';
 import { workingStatus } from '/js/traderoute/route-status.js';
 import { bindStopIndex } from '/js/traderoute/route-stop-index.js';
@@ -79,6 +80,8 @@ import { countText, routeText } from '/js/traderoute/route-text.js';
  *     the route works with
  * @property {FlightWriteBackPorts} [stored] what storing its route works with, left out where it cannot be
  *     stored
+ * @property {(flight: Flight, system: string | null) => string} [onMap] names the address of the starmap
+ *     with the flight, at a star system or where the flight opens by itself, left out over the map
  * @property {(flight: Flight, entryId: string | null) => void} [onEnded] hears that the member ended the
  *     flight, with its entry in the history where it is known
  * @property {number} [ship] the ship whose share shows first, the whole convoy when left out
@@ -112,6 +115,12 @@ export class FlightView {
         /** @type {FlightPace<FootAct>} */
         this.pace = new FlightPace(ports.edit, () => this.draw());
         this.ratings = new RouteRatings(host, ports.choices, ports.ratings, () => this.draw());
+        const { onMap } = ports;
+        this.maps =
+            onMap &&
+            new RouteMaps(this.part('body'), {
+                href: (system) => onMap(/** @type {Flight} */ (this.drawn), system),
+            });
         this.news = new FlightNews();
         this.notices = new FlightNotices(ports.store);
         const draw = () => this.draw();
@@ -384,6 +393,7 @@ export class FlightView {
             this.adjusting ? '#flight-adjust' : '#flight-step',
         );
         this.ratings.follow(flight.route?.stops ?? []);
+        if (flight.route) this.maps?.show(flight.route, flight.step);
         this.follow();
     }
 
@@ -456,7 +466,21 @@ export class FlightView {
         const card = replanned && replannedCard(replanned, scene);
         if (adjusting) return adjustStep(scene, card);
         const step = placeOf(flight).onLeg ? legStep(scene) : stopStep(scene);
-        return krtHtml`${step}${card}${flightHints(scene)}${nextStops(scene, this.all)}`;
+        return krtHtml`${step}${card}${flightHints(scene)}${nextStops(scene, this.all)}${this.onMap(flight)}`;
+    }
+
+    /**
+     * Renders the small map and the way to the starmap.
+     *
+     * @param {Flight} flight the flight
+     * @returns {KrtHtml | null} both, or null over the map
+     */
+    onMap(flight) {
+        const { onMap } = this.ports;
+        if (!onMap) return null;
+        return krtHtml`<div class="flight-map">${mapsPlace()}<a class="btn btn-ghost" href="${onMap(flight, null)}">${routeText(
+            'map.open',
+        )}</a></div>`;
     }
 
     /**

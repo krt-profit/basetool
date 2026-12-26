@@ -33,6 +33,7 @@ import { readRatings } from '/js/traderoute/route-reads.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
 /** @import { BuildOn } from '/js/traderoute/flight-end.js' */
+/** @import { FlightViewPorts } from '/js/traderoute/flight-view.js' */
 /** @import { RouteChoices } from '/js/traderoute/route-choices.js' */
 
 /** Takes the flight out of the address, so a reload does not open it again. */
@@ -46,8 +47,9 @@ function forgetFlight() {
  *
  * @param {RouteChoices} choices the choices, which know the terminals and commodities
  * @param {BuildOn} buildOn starts a route where the flight ended
+ * @param {FlightViewPorts['onMap']} [onMap] names the starmap with the flight, left out over the map
  */
-export async function continueFlight(choices, buildOn) {
+export async function continueFlight(choices, buildOn, onMap) {
     const read = await memberFlight.read();
     if (!read || !memberFlight.flight) {
         showFrontendErrorToast(routeText(read ? 'flight.none' : 'flight.lost'));
@@ -71,6 +73,7 @@ export async function continueFlight(choices, buildOn) {
                 openSaveDialog(route, title, choices.limits.savedRoutes, () => {}),
             toUnit: (route, title, unitId) => openUnitDialog(route, title, unitId, () => {}),
         },
+        onMap,
         heading: flightHeading,
         showEnd: (host, ended, close) => showEnd(host, ended, { choices, buildOn, close }),
         onClosed: forgetFlight,

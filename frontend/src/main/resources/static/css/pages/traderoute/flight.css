@@ -94,6 +94,7 @@
 
     .flight-step,
     .flight-next,
+    .flight-map,
     .flight-jobs,
     .flight-next__stops {
         display: grid;
