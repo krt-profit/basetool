@@ -1467,6 +1467,20 @@ val testHangarSquadronJs =
     )
   }
 
+val testMissionDetailTabsJs =
+  registerNodeScriptTest(
+    "testMissionDetailTabsJs",
+    "Regression tests for the tab of the loadouts on the mission page.",
+    "scripts/mission-detail-tabs.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.files(
+      layout.projectDirectory.file("src/main/resources/static/js/mission/mission-detail-tabs.js"),
+      layout.projectDirectory.file("src/main/resources/static/js/mission/mission-hooks.js"),
+    )
+  }
+
 val testMissionLoadoutsJs =
   registerNodeScriptTest(
     "testMissionLoadoutsJs",
@@ -2392,6 +2406,7 @@ tasks.named("check").configure {
     testSharedLoadoutJs,
     testLoadoutLinesJs,
     testHangarSquadronJs,
+    testMissionDetailTabsJs,
     testMissionLoadoutsJs,
     testLoadoutWindowJs,
     testRefusedShipTypesJs,

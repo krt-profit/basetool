@@ -65,6 +65,8 @@ class LoadoutSharingE2eTest {
   private static final String ADMIN_PASSWORD = System.getProperty("e2e.password", "test-admin-pw");
   private static final String MEMBER = "test-member";
   private static final String MEMBER_PASSWORD = "test-member-pw";
+  private static final String PARTICIPANT = "test-order-reader";
+  private static final String PARTICIPANT_PASSWORD = "test-order-reader-pw";
   private static final int DESKTOP_WIDTH = 1280;
   private static final int PHONE_WIDTH = 360;
   private static final int HEIGHT = 812;
@@ -84,14 +86,17 @@ class LoadoutSharingE2eTest {
     return STACK.managesStack();
   }
 
-  /** Launches the browser and makes both users members of one squadron. */
+  /** Launches the browser and makes the three users members of one squadron. */
   @BeforeAll
   static void setUp() {
     playwright = Playwright.create();
     browser = E2eSupport.launchBrowser(playwright, STACK.managesStack());
     seeder = new BackendSeeder();
     seeder.ensureIridiumMembership(ADMIN, ADMIN_PASSWORD);
-    seeder.ensureIridiumMembership(MEMBER, MEMBER_PASSWORD);
+    for (String member : new String[] {memberId(), participantId()}) {
+      seeder.assignStaffelMembership(
+          ADMIN, ADMIN_PASSWORD, member, BackendSeeder.IRIDIUM_SQUADRON_ID, false, false);
+    }
   }
 
   /** Releases the browser and the Playwright driver process. */
@@ -235,10 +240,7 @@ class LoadoutSharingE2eTest {
     String name = "E2E Mission Loadout " + UUID.randomUUID().toString().substring(0, 8);
     String shipId = seeder.seedShipWithSlots(MEMBER, MEMBER_PASSWORD, name);
     String missionId = seeder.createMission(ADMIN, ADMIN_PASSWORD, name, false);
-    for (String participant :
-        new String[] {
-          seeder.getUserId(ADMIN, ADMIN_PASSWORD), seeder.getUserId(MEMBER, MEMBER_PASSWORD)
-        }) {
+    for (String participant : new String[] {memberId(), participantId()}) {
       seeder.addRegisteredParticipant(ADMIN, ADMIN_PASSWORD, missionId, participant);
     }
     seeder.postBody(
@@ -247,7 +249,7 @@ class LoadoutSharingE2eTest {
         "/api/v1/missions/" + missionId + "/units",
         "{\"name\":\"Falke\",\"shipId\":\"" + shipId + "\"}");
     try (BrowserContext owner = context(MEMBER, MEMBER_PASSWORD, DESKTOP_WIDTH);
-        BrowserContext reader = context(ADMIN, ADMIN_PASSWORD, DESKTOP_WIDTH)) {
+        BrowserContext reader = context(PARTICIPANT, PARTICIPANT_PASSWORD, DESKTOP_WIDTH)) {
       Page mission = owner.newPage();
       Page other = reader.newPage();
       try {
@@ -278,6 +280,14 @@ class LoadoutSharingE2eTest {
     }
   }
 
+  private static String memberId() {
+    return seeder.getUserId(MEMBER, MEMBER_PASSWORD);
+  }
+
+  private static String participantId() {
+    return seeder.getUserId(PARTICIPANT, PARTICIPANT_PASSWORD);
+  }
+
   private static void takeOver(Page shared, String name) {
     shared.getByTestId("loadout-take-over-open").click();
     assertThat(shared.getByTestId("loadout-take-over-name")).hasValue("Eskorte");
@@ -287,8 +297,7 @@ class LoadoutSharingE2eTest {
   }
 
   private static void endShareInMemberHangar(Page page, String shipName) {
-    String memberId = seeder.getUserId(MEMBER, MEMBER_PASSWORD);
-    E2eSupport.navigate(page, STACK.baseUrl() + "/admin/members/" + memberId + "/hangar");
+    E2eSupport.navigate(page, STACK.baseUrl() + "/admin/members/" + memberId() + "/hangar");
     page.locator("tr")
         .filter(new Locator.FilterOptions().setHasText(shipName))
         .getByTestId("member-loadouts-open")
