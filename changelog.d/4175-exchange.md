@@ -24,6 +24,8 @@
   members reported it, how the reports spread only once five did, and both go again when members
   withdraw. That holds for admins too, and an admin's reset names the number of reports only from
   three members on.
+- **Privacy policy: trade routes, stop ratings and flights.** The policy names what the route tool
+  stores, who sees it and when it is deleted.
 - **Exchange API: flying a trade route.** With `exchange.traderoutes.fly` a connected application can
   start, tick, mark, edit and end the route the member flies, and read their flight history. It is the
   same flight as on the website, and a running one is never replaced.
