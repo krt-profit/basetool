@@ -33,6 +33,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalised
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -141,6 +142,10 @@ final class P4kReducedContracts {
 
   private final List<Function<Texts, P4kContractDto>> contracts = new ArrayList<>();
   private final Map<String, P4kSourced<String>> descriptions = new HashMap<>();
+  private final Set<String> sources = new HashSet<>();
+
+  /** The keys several contracts state, which leave open whose title a row is. */
+  private final Set<String> repeated = new HashSet<>();
 
   /**
    * Takes one row of a dataset this part reads.
@@ -150,7 +155,13 @@ final class P4kReducedContracts {
    */
   void accept(@NotNull String path, @NotNull JsonNode row) {
     switch (path) {
-      case CONTRACTS -> contracts.add(contract(row));
+      case CONTRACTS -> {
+        String key = sourceKey(row.get("source")).value();
+        if (key != null && !sources.add(key)) {
+          repeated.add(key);
+        }
+        contracts.add(contract(row));
+      }
       case MISSION_TITLES -> {
         String key = sourceKey(row.get("contract")).value();
         if (key != null) {
@@ -172,6 +183,7 @@ final class P4kReducedContracts {
    */
   @NotNull
   List<P4kContractDto> build(@NotNull P4kReducedTexts texts) {
+    repeated.forEach(key -> descriptions.put(key, P4kSourced.missing(P4kGap.UNREADABLE)));
     Texts resolved = new Texts(texts, descriptions);
     return contracts.stream().map(contract -> contract.apply(resolved)).toList();
   }

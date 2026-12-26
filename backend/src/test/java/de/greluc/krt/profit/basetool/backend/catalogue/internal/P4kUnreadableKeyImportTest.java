@@ -23,6 +23,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.Blueprint;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintStatProperty;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
@@ -38,6 +40,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponAmmunitionRole;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCells;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import jakarta.persistence.EntityManager;
+import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Stream;
@@ -53,6 +56,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 import tools.jackson.databind.node.StringNode;
 
@@ -90,6 +94,7 @@ class P4kUnreadableKeyImportTest {
   @Autowired private ShipTypeLoadoutPortRepository loadoutPortRepository;
   @Autowired private StarmapObjectRepository starmapObjectRepository;
   @Autowired private MaterialCategoryRepository categoryRepository;
+  @Autowired private BlueprintRepository blueprintRepository;
   @Autowired private EntityManager entityManager;
 
   private P4kImportRuns runs;
@@ -346,6 +351,38 @@ class P4kUnreadableKeyImportTest {
         .contains(tuple(P4kReportColumns.PARENT_ID, "unreadable"));
   }
 
+  @Test
+  void twoBlueprintsKeepTheirValues_whenBothStateTheSameRecordNumber() {
+    runs.apply(P4kTestCatalogues.fixtureBytes(), true);
+    final List<Tuple> before = storedBlueprints();
+    ObjectNode root = P4kTestCatalogues.tree();
+    ArrayNode rows = P4kReducedRecords.rows(root, P4kReducedRecords.BLUEPRINTS);
+    ((ObjectNode) rows.get(1)).set("recordIndex", rows.get(0).get("recordIndex"));
+
+    assertReported(root, P4kKind.BLUEPRINT, P4kReducedRecords.BLUEPRINTS, "recordIndex", "2");
+
+    assertThat(before).hasSizeGreaterThan(1);
+    assertThat(storedBlueprints()).isEqualTo(before);
+  }
+
+  @NotNull
+  private List<Tuple> storedBlueprints() {
+    entityManager.flush();
+    entityManager.clear();
+    return blueprintRepository.findAll().stream()
+        .sorted(Comparator.comparing(Blueprint::getScwikiKey))
+        .map(row ->
+            tuple(
+                row.getP4kUuid(),
+                row.getOutputName(),
+                row.getProducedItemGuid(),
+                row.getCategoryUuid(),
+                row.getCraftTimeSeconds(),
+                row.getIngredients().size(),
+                row.getP4kDeletedAt()))
+        .toList();
+  }
+
   /**
    * Previews and applies a catalogue and checks that both report the one row without a key.
    *
@@ -359,14 +396,32 @@ class P4kUnreadableKeyImportTest {
       @NotNull P4kKind kind,
       @NotNull String dataset,
       @NotNull String field) {
+    assertReported(root, kind, dataset, field, "1");
+  }
+
+  /**
+   * Previews and applies a catalogue and checks that both report the rows whose key is unusable.
+   *
+   * @param root the catalogue tree
+   * @param kind the kind the dataset belongs to
+   * @param dataset the dataset path
+   * @param field the key field
+   * @param rows how many rows
+   */
+  private void assertReported(
+      @NotNull ObjectNode root,
+      @NotNull P4kKind kind,
+      @NotNull String dataset,
+      @NotNull String field,
+      @NotNull String rows) {
     byte[] catalogue = P4kTestCatalogues.bytes(root);
 
     assertThat(unreadKeys(runs.previewWithReport(catalogue).changes(), kind))
-        .containsExactly(tuple(dataset, field, "1"));
+        .containsExactly(tuple(dataset, field, rows));
     UUID runId = runs.apply(catalogue, false, true).runId();
 
     assertThat(unreadKeys(P4kImportRuns.report(changeRepository, runId), kind))
-        .containsExactly(tuple(dataset, field, "1"));
+        .containsExactly(tuple(dataset, field, rows));
     entityManager.flush();
   }
 
