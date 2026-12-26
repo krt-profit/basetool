@@ -23,6 +23,9 @@ import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { patchHtml } from '/js/kernel/krt-patch.js';
 import { showFrontendErrorToast } from '/js/kernel/toast.js';
+import { answerWithin } from '/js/traderoute/answer-time.js';
+import { timers } from '/js/traderoute/browser-flight.js';
+import { cancelOpening } from '/js/traderoute/flight-claim.js';
 import { heldDraw } from '/js/traderoute/held-draw.js';
 import { crewCards, ownChains } from '/js/traderoute/mission-crew-card.js';
 import { plainFleet, startingFleet } from '/js/traderoute/mission-fleet-form.js';
@@ -92,18 +95,24 @@ class MissionRoutesTab {
     /**
      * Reads what a route can name, once.
      *
-     * @returns {Promise<RouteChoices | null>} the choices, or null after the member was told that
-     *     they cannot be read
+     * @returns {Promise<RouteChoices | null>} the choices, null when they cannot be read or nobody answers
+     */
+    async findChoices() {
+        this.choices ??= readRouteChoices();
+        const choices = await answerWithin(this.choices, null, timers).catch(() => null);
+        if (choices === null) this.choices = null;
+        return choices;
+    }
+
+    /**
+     * Reads what a route can name for the member, who hears when that fails.
+     *
+     * @returns {Promise<RouteChoices | null>} the choices, or null after the member was told
      */
     async readChoices() {
-        this.choices ??= readRouteChoices();
-        try {
-            return await this.choices;
-        } catch (_ignored) {
-            this.choices = null;
-            showFrontendErrorToast(routeText('mission.failed'));
-            return null;
-        }
+        const choices = await this.findChoices();
+        if (choices === null) showFrontendErrorToast(routeText('mission.failed'));
+        return choices;
     }
 
     /** Reads the mission's routes and draws them in place. */
@@ -145,7 +154,7 @@ class MissionRoutesTab {
             missionId,
             missionName,
             routes: () => this.routes,
-            choices: () => this.readChoices(),
+            choices: () => this.findChoices(),
             draw: () => {
                 this.panel?.draw();
                 this.draw();
@@ -164,10 +173,7 @@ class MissionRoutesTab {
     take(routes) {
         if ((routes.routesVersion ?? 0) < (this.routes.routesVersion ?? 0)) return;
         this.routes = routes;
-        if (this.panel && !routes.routes?.some(({ id }) => id === this.panel?.routeId)) {
-            this.panel.view.jobs.leave();
-            this.panel = null;
-        }
+        if (!routes.routes?.some(({ id }) => id === this.panel?.routeId)) this.closePlan();
         this.draw();
     }
 
@@ -239,6 +245,13 @@ class MissionRoutesTab {
         }
     }
 
+    /** Closes the opened plan. */
+    closePlan() {
+        this.panel?.view.jobs.leave();
+        this.panel?.ports.flight.leavePlan();
+        this.panel = null;
+    }
+
     /**
      * Opens the plan of a route, or closes the opened one.
      *
@@ -246,8 +259,7 @@ class MissionRoutesTab {
      */
     async toggle(routeId) {
         const closing = this.panel?.routeId === routeId;
-        this.panel?.view.jobs.leave();
-        this.panel = null;
+        this.closePlan();
         this.closeSearch();
         if (!closing) {
             const choices = await this.readChoices();
@@ -393,6 +405,10 @@ class MissionRoutesTab {
             if (sections.some((section) => SECTIONS.includes(section))) refresh();
         });
         document.addEventListener('krt:mission-resync', refresh);
+        const pane = /** @type {HTMLElement} */ (document.getElementById('pane-routes'));
+        new MutationObserver(() => {
+            if (!pane.classList.contains('on')) cancelOpening();
+        }).observe(pane, { attributeFilter: ['class'] });
         document.addEventListener('krt:swapped', (event) => {
             const { container } = /** @type {CustomEvent<{ container?: HTMLElement }>} */ (event)
                 .detail;

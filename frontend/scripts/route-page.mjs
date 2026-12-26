@@ -252,7 +252,8 @@ export async function openPage({
             },
             getJson: async (url) => {
                 if (slow[url]) return slow[url];
-                const { ok, status, body } = answer('GET', url);
+                const { ok, status, body, after } = answer('GET', url);
+                await after;
                 if (ok) return body;
                 throw Object.assign(new Error('read'), { status, code: body?.code });
             },

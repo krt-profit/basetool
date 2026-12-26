@@ -21,8 +21,9 @@
 
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtHtml } from '/js/kernel/krt-html.js';
-import { showFrontendSuccessToast } from '/js/kernel/toast.js';
+import { showFrontendErrorToast, showFrontendSuccessToast } from '/js/kernel/toast.js';
 import { flightAt } from '/js/traderoute/browser-flight.js';
+import { cancelOpening, claimLayer } from '/js/traderoute/flight-claim.js';
 import { showMissionEnd } from '/js/traderoute/flight-end.js';
 import { openEntry } from '/js/traderoute/flight-entry.js';
 import { openFlight } from '/js/traderoute/flight-layer.js';
@@ -57,6 +58,14 @@ import { routeText } from '/js/traderoute/route-text.js';
  * @property {() => void} onChanged hears that the flight started or ended, which the routes do not tell yet
  */
 
+/**
+ * An opening of the flight's view.
+ *
+ * @typedef {object} Opening
+ * @property {() => boolean} isDue whether nothing cancelled it
+ * @property {string | undefined} unitId the unit whose card it was asked from, none for the opened plan
+ */
+
 /** The flight of a mission route. */
 export class MissionFlight {
     /**
@@ -73,6 +82,7 @@ export class MissionFlight {
         /** Whether the flight shows in its layer. */
         this.shown = false;
         this.alone = oneAtATime();
+        this.opening = /** @type {Opening | null} */ (null);
         /** Why the last press did nothing, with the unit whose card holds the button. */
         this.notice = /** @type {{ text: string, unitId: string | undefined } | null} */ (null);
         this.store.listen((flight, { foreign, late, vague }) => {
@@ -149,56 +159,74 @@ export class MissionFlight {
     }
 
     /**
-     * Does what a button asks for. A second press waits for nothing and does nothing.
+     * Does what a button asks for. A second press waits for nothing and does nothing, unless the opening
+     * it would wait for was cancelled.
      *
      * @param {string} action the action
      * @param {string} [unitId] the unit whose share shows first
      * @returns {Promise<void>} settles once it is done
      */
     act(action, unitId) {
+        if (this.opening && !this.opening.isDue()) this.alone = oneAtATime();
         return this.alone(() => {
+            this.opening = null;
             if (action === 'details') return this.showLast();
             this.notice = null;
             if (action === 'copy') return this.copy(unitId);
-            return action === 'start' ? this.start(unitId) : this.watch(unitId);
+            const opening = { isDue: claimLayer(), unitId };
+            this.opening = opening;
+            return action === 'start' ? this.start(opening) : this.watch(opening);
         });
     }
 
+    /** Cancels the opening that was asked for from the opened plan, which the member closes. */
+    leavePlan() {
+        if (this.opening?.isDue() && this.opening.unitId === undefined) cancelOpening();
+    }
+
     /**
-     * Starts the flight with the whole fleet and opens it.
+     * Starts the flight with the whole fleet and opens it. It stays started when the opening is cancelled.
      *
-     * @param {string} [unitId] the unit whose share shows first
+     * @param {Opening} opening the opening
      */
-    async start(unitId) {
+    async start(opening) {
         const outcome = await this.store.startShared();
-        if (outcome.ok) await this.open(unitId);
-        else sayNotStarted(this.store, outcome, this.teller(unitId));
+        if (outcome.ok) await this.open(opening);
+        else sayNotStarted(this.store, outcome, this.teller(opening.unitId));
     }
 
     /**
      * Opens the running flight.
      *
-     * @param {string} [unitId] the unit whose share shows first
+     * @param {Opening} opening the opening
      */
-    async watch(unitId) {
+    async watch(opening) {
         const read = await this.store.read();
+        if (!opening.isDue()) return;
         if (read && this.store.flight) {
-            await this.open(unitId);
+            await this.open(opening);
             return;
         }
-        this.teller(unitId)(routeText(read ? 'mission.flight.over' : 'mission.flight.lost'));
+        this.teller(opening.unitId)(
+            routeText(read ? 'mission.flight.over' : 'mission.flight.lost'),
+        );
         if (read) this.ports.onChanged();
     }
 
     /**
-     * Shows the flight in its layer.
+     * Shows the flight in its layer, first with the share of the unit whose card asked for it.
      *
-     * @param {string} [unitId] the unit whose share shows first
+     * @param {Opening} opening the opening
      */
-    async open(unitId) {
+    async open({ isDue, unitId }) {
         const choices = await this.ports.choices();
         const { flight } = this.store;
-        if (!choices || !flight) return;
+        if (!isDue()) return;
+        if (choices === null) {
+            showFrontendErrorToast(routeText('mission.failed'));
+            return;
+        }
+        if (!flight) return;
         const { units = [] } = this.ports.routes();
         openFlight({
             ...flightTools(choices),

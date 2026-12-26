@@ -3633,8 +3633,10 @@ label is in both message bundles. Phone means up to 768 px.
   opens while another is open takes its place, and nothing late of the earlier one touches it. Another
   flight also takes the place of an opening that is under way.
 - Whoever leaves what they opened the view from while it opens cancels it: by closing the route on the
-  starmap, by starting a measurement there, or by leaving the flight's address in the planner. An opening
-  waits 10 seconds for an answer, then the page says that it could not load the flight.
+  starmap, by starting a measurement there, by leaving the flight's address in the planner, by closing the
+  plan of a mission route or by leaving the tab "Routen" of the mission. Closing a plan leaves what a crew
+  card opens. A flight whose start already reached the server stays started. An opening waits 10 seconds for
+  an answer, then the page says that it could not load the flight, unless the opening was cancelled.
 
 **Acceptance**
 
@@ -3644,6 +3646,8 @@ label is in both message bundles. Phone means up to 768 px.
   *`flight-layer.test.mjs`, `flight-on-map.test.mjs`.*
 - [x] Closing the route on the starmap while the view opens leaves it closed.
   *`flight-on-map.test.mjs`.*
+- [x] Closing the plan of a mission route or leaving its tab while the view opens leaves it closed.
+  *`mission-flight.test.mjs`.*
 
 #### REQ-TRADE-156 — At a stop the flight view lists the loading jobs to tick
 

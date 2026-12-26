@@ -122,6 +122,7 @@ class MiniElement {
         const classList = {
             add: (name) => classList.toggle(name, true),
             remove: (name) => classList.toggle(name, false),
+            contains: (name) => this.className.split(/\s+/).includes(name),
             toggle: (name, on) => {
                 const names = new Set(this.className.split(/\s+/).filter(Boolean));
                 if (on ?? !names.has(name)) names.add(name);
