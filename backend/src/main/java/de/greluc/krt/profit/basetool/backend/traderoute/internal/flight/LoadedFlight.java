@@ -49,6 +49,7 @@ record LoadedFlight(@NotNull Flight flight, @NotNull @Unmodifiable List<FlightLo
         flight.getPlan().getRequest(),
         flight.getShips(),
         flight.getPlan().getRoute(),
+        flight.getPlan().getFullPlan(),
         position(),
         loadings.stream().map(FlightLoading::job).toList());
   }

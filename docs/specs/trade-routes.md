@@ -1395,10 +1395,17 @@ need the plan itself, so they wait until the route is planned anew.
   2. "Waren neu berechnen" re-plans the cargo on the new order, with the diff.
 - The kept plan always refers to the last full cargo plan, so moving a stop away and back restores
   it. The kept plan is a valid route: it can be saved, shared or flown.
+- In flight, too, the flight keeps the last full plan of its cargo: the plan it started with or the
+  last one computed anew. Of that plan only what can still be carried comes back: cargo a ship did
+  not load at a done stop is not aboard, and sold cargo is gone. Undoing an edit brings the plan
+  before it back as well.
 
 **Acceptance**
 
 - [x] Moving a stop and back yields the original plan.
+- [ ] Moving an open stop of a flight away and back yields the cargo planned before, also with cargo
+  aboard.
+  *`FlightEditTest`, `FlightEditApplyTest`.*
 - [ ] A path whose sale precedes its purchase is struck through, never re-planned silently.
 
 **Enforced by:** `RouteReplanTest`

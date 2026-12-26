@@ -93,6 +93,9 @@ class PersonalDataExportColumnCoverageTest {
       "Set for the flight of a mission's fleet; a row the section selects by member leaves it"
           + " empty.";
 
+  private static final String FULL_PLAN =
+      "The computed cargo before its cut; the sections export the request and what was traded.";
+
   private static final String PLANNED_FROM_STOP =
       "Which of the computed stops are planned anew; the sections export how far the flight got and"
           + " the request.";
@@ -276,6 +279,8 @@ class PersonalDataExportColumnCoverageTest {
           Map.entry(
               "trade_route_flight.route",
               "The computed stops and cargo; the sections export the request and what was traded."),
+          Map.entry("trade_route_flight.full_plan", FULL_PLAN),
+          Map.entry("trade_route_flight_plan.full_plan", FULL_PLAN),
           Map.entry(
               "trade_route_flight.ships",
               "What the computation counted with for each ship of the exported request."),

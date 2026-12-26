@@ -44,6 +44,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.Underway
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.FlightBase;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.FlightRoutes;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.FlightState;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.PlannedTrade;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobRoutes;
@@ -366,7 +367,7 @@ class EditPreparation {
             draft.marks(),
             known(draft.removed(), resolved.snapshot()),
             mode,
-            cut == null ? plannedBefore(base, kept) : cut.planned(),
+            cut == null ? plannedBefore(base, kept) : cut.planned(kept),
             figuresBefore(base, kept),
             cut == null ? taken : taken.stream().map(cut::landed).toList(),
             cut == null || stop.position() == null

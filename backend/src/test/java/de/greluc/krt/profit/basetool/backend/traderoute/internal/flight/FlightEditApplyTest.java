@@ -24,14 +24,17 @@ import static org.assertj.core.api.Assertions.assertThat;
 import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightLoadingJob;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.MemberFlight;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJob;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobKind;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteResult;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeSide;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.EditedFlight;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.FlightBase;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.FlightRoutes;
+import java.util.Objects;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -127,6 +130,38 @@ class FlightEditApplyTest {
 
     assertThat(refused.refusal()).isEqualTo(TradeRouteProblemCode.TRADE_ROUTE_FLIGHT_CHANGED);
     assertThat(changes.show(world.member())).isEqualTo(back);
+  }
+
+  @Test
+  void theFlightKeepsTheLastFullPlanOverANewPlanThatIsUndone() {
+    UUID start = world.market.a;
+    TradeRoute without = kept(flight, start, world.market.b);
+    assertThat(without.lots()).isEmpty();
+    world.edited(changes.show(world.member()), start, world.market.b);
+    MemberFlight undone =
+        changes.undo(world.writer, flight.id(), changes.show(world.member()).routeCounter());
+
+    TradeRoute back = kept(undone, start, world.market.c);
+
+    assertThat(back.lots()).isEqualTo(flight.route().lots());
+  }
+
+  @Test
+  void aFlightStartedFromACutPlanDoesNotKnowThePlanBeforeIt() {
+    RouteJob cut =
+        world.cut(
+            world.planned(request, world.market.a, world.market.c), world.market.a, world.market.b);
+    world.abandon(flight);
+
+    MemberFlight fromCut = world.flying(cut);
+
+    assertThat(kept(fromCut, world.market.a, world.market.c).lots()).isEmpty();
+  }
+
+  private TradeRoute kept(MemberFlight seen, UUID... terminals) {
+    return Objects.requireNonNull(world.cut(seen, terminals).result())
+        .routes()
+        .getFirst();
   }
 
   @Test

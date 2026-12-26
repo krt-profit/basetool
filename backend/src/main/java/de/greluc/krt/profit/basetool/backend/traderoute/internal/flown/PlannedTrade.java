@@ -17,13 +17,15 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package de.greluc.krt.profit.basetool.backend.traderoute.internal.edit;
+package de.greluc.krt.profit.basetool.backend.traderoute.internal.flown;
 
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteChange;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
 /**
@@ -53,7 +55,7 @@ public record PlannedTrade(
    */
   @NotNull
   @Unmodifiable
-  static List<PlannedTrade> of(@NotNull TradeRoute route) {
+  public static List<PlannedTrade> of(@NotNull TradeRoute route) {
     return route.lots().stream()
         .map(lot ->
             new PlannedTrade(
@@ -72,10 +74,22 @@ public record PlannedTrade(
    */
   @NotNull
   @Unmodifiable
-  static List<PlannedTrade> ofLastFullPlan(@NotNull TradeRoute route) {
+  public static List<PlannedTrade> ofLastFullPlan(@NotNull TradeRoute route) {
+    return Objects.requireNonNullElseGet(cutFrom(route), () -> of(route));
+  }
+
+  /**
+   * Reads the full plan a route was cut from.
+   *
+   * @param route the route
+   * @return the cargo of that plan, or {@code null} for a route that is a full plan itself
+   */
+  @Nullable
+  @Unmodifiable
+  public static List<PlannedTrade> cutFrom(@NotNull TradeRoute route) {
     TradeRouteChange change = route.change();
     return change == null || !change.keptPlan()
-        ? of(route)
+        ? null
         : change.lines().stream()
             .map(line ->
                 new PlannedTrade(
@@ -83,20 +97,36 @@ public record PlannedTrade(
                     line.buyTerminalId(),
                     line.sellTerminalId(),
                     line.scuPerShipBefore()))
+            .filter(trade -> trade.scu() > 0)
             .toList();
   }
 
-  int scu() {
+  /**
+   * Adds up what the ships carry.
+   *
+   * @return the SCU
+   */
+  public int scu() {
     return scuPerShip.stream().mapToInt(Integer::intValue).sum();
   }
 
-  /** Whether another trade buys and sells the same at the same terminals. */
-  boolean isLike(@NotNull PlannedTrade other) {
+  /**
+   * Compares the way of the cargo.
+   *
+   * @param other another trade
+   * @return whether it buys and sells the same at the same terminals
+   */
+  public boolean isLike(@NotNull PlannedTrade other) {
     return isBoughtLike(other) && sellTerminalId.equals(other.sellTerminalId);
   }
 
-  /** Whether another trade buys the same at the same terminal. */
-  boolean isBoughtLike(@NotNull PlannedTrade other) {
+  /**
+   * Compares the purchase.
+   *
+   * @param other another trade
+   * @return whether it buys the same at the same terminal
+   */
+  public boolean isBoughtLike(@NotNull PlannedTrade other) {
     return commodityId.equals(other.commodityId) && buyTerminalId.equals(other.buyTerminalId);
   }
 }

@@ -42,6 +42,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search.R
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search.RoutePlan;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search.StopSuggestion;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search.WantedLot;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.PlannedTrade;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.RouteWork;
 import java.time.Instant;
 import java.util.ArrayList;

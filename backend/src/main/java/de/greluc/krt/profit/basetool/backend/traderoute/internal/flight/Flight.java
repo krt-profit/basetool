@@ -138,7 +138,7 @@ class Flight extends AbstractEntity<UUID> {
   private BigDecimal plannedProfit;
 
   /**
-   * Lets a route be flown from its first stop on.
+   * Lets a route be flown from its first stop on. It counts as a full plan of its own.
    *
    * @param request the request it answers
    * @param ships what it counts with for each ship
@@ -157,7 +157,7 @@ class Flight extends AbstractEntity<UUID> {
     Flight flight = new Flight();
     flight.setStartedAt(at.truncatedTo(ChronoUnit.MICROS));
     flight.setShips(ships);
-    flight.setPlan(new FlightPlan(request, route, dataVersion, 0));
+    flight.setPlan(new FlightPlan(request, route.withChange(null), dataVersion, 0));
     flight.setPlannedProfit(route.profit());
     return flight;
   }
