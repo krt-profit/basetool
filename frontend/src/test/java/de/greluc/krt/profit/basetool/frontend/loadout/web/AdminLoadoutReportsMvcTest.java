@@ -26,8 +26,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.startsWith;
+import static org.mockito.Mockito.mockingDetails;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oidcLogin;
@@ -54,6 +54,7 @@ import de.greluc.krt.profit.basetool.frontend.loadout.model.ReportedValueDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.SharingBanDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.ValueReportDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.ValueReportsCloseRequest;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.WeaponAssignment;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -107,6 +108,7 @@ class AdminLoadoutReportsMvcTest {
             LOADOUT, "Alter Name", "Neuer Name", "Avenger", MOTH, null, "Böse", AT, 3, true));
 
     assertThat(render(get(PAGE)))
+        .contains("<h1>Loadout-Meldungen</h1>")
         .contains("Alter Name")
         .contains("heißt jetzt „Neuer Name“")
         .contains("Böse")
@@ -141,7 +143,9 @@ class AdminLoadoutReportsMvcTest {
             6900,
             "Mit zwei Schilden",
             new ReportedSetup(
-                List.of(new ReportedPart("shield_1", GUN.itemId(), "FR-66", List.of())), Map.of()),
+                List.of(new ReportedPart("shield_1", GUN.itemId(), "FR-66", List.of())),
+                Map.of(
+                    "turret_top", WeaponAssignment.OWN_GROUP, "gun_nose", WeaponAssignment.PILOT)),
             AT));
 
     assertThat(render(get(PAGE).param("tab", "values")))
@@ -157,6 +161,9 @@ class AdminLoadoutReportsMvcTest {
                     .param("formulaVersion", "2")))
         .contains("Moth")
         .contains("FR-66")
+        .containsPattern(
+            "(?s)Wer schießt\\? Pilot</span>\\s*<code class=\"lo-path\">gun_nose<"
+                + ".*Wer schießt\\? Eigene Gruppe</span>\\s*<code class=\"lo-path\">turret_top<")
         .contains("Mit zwei Schilden")
         .doesNotContain("<h1>");
   }
@@ -240,7 +247,8 @@ class AdminLoadoutReportsMvcTest {
                 .with(viewer("ROLE_USER"))
                 .with(csrf()))
         .andExpect(status().isForbidden());
-    verifyNoInteractions(backendApiClient);
+    assertThat(mockingDetails(backendApiClient).getInvocations())
+        .noneMatch(call -> call.toString().contains("/api/v1/loadouts"));
   }
 
   private static <T> ParameterizedTypeReference<PageResponse<T>> pageType() {

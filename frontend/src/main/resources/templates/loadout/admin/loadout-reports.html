@@ -9,7 +9,7 @@
 <body>
 <th:block th:fragment="pageContent">
 <main data-testid="loadout-reports-page">
-    <th:block th:replace="~{kernel/fragments/page-head :: pageHead(eyebrowKey='nav.admin.group.members', titleKey='admin.loadoutReports.title')}"></th:block>
+    <th:block th:replace="~{kernel/fragments/page-head :: pageHead(eyebrowKey='nav.admin.group.members', titleText=#{admin.loadoutReports.title})}"></th:block>
     <div id="loadout-reports" data-testid="loadout-reports" th:data-live-sync-topic="${reportsTopic}"
          th:attr="data-load-error=#{loadout.error.refresh},data-closed=#{admin.loadoutReports.closed},data-ended=#{loadout.share.ended},data-banned=#{admin.loadoutReports.banned},data-lifted=#{admin.loadoutReports.lifted},data-ban-title=#{admin.loadoutReports.ban},data-ban-question=#{admin.loadoutReports.ban.question},data-end-title=#{loadout.share.end},data-end-question=#{admin.loadoutReports.end.question}">
         <th:block th:replace="~{loadout/admin/loadout-reports :: panel}"></th:block>
@@ -138,6 +138,9 @@
                 <li th:each="part : ${report.setup().parts()}"><span th:text="${part.name()}">Attrition-3</span>
                     <code class="lo-path" th:text="${part.slot()}">hardpoint_weapon_nose</code>
                     <span th:if="${!#lists.isEmpty(part.qualities())}" th:text="#{admin.loadoutReports.qualities(${#strings.listJoin(part.qualities().![quality()], ', ')})}">Qualit&auml;t 700, 760</span></li>
+                <li th:each="slot : ${#lists.sort(#lists.toList(report.setup().assignments().keySet()))}" data-testid="value-report-assignment"><span
+                    th:text="|#{loadout.assign.label} #{__${'loadout.assignment.' + report.setup().assignments().get(slot).name()}__}|">Wer schie&szlig;t? Pilot</span>
+                    <code class="lo-path" th:text="${slot}">hardpoint_weapon_nose</code></li>
             </ul>
         </details>
     </section>

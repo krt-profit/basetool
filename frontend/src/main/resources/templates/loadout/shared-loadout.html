@@ -23,11 +23,7 @@
                     <p class="form-hint" th:text="#{loadout.takeOver.hint}">Du bekommst eine eigene Kopie, wie das Loadout jetzt ist. Sie bleibt, auch wenn die Freigabe endet.</p>
                     <div class="form-group">
                         <label for="loadout-take-over-ship" th:text="#{loadout.takeOver.ship}">Schiff</label>
-                        <select id="loadout-take-over-ship" name="shipId" required data-testid="loadout-take-over-ship">
-                            <option th:each="ship : ${takeOverShips}" th:value="${ship.shipId()}" th:disabled="${ship.atLimit()}"
-                                    th:with="shipName=${#strings.isEmpty(ship.shipName()) ? shared.shipTypeName() : ship.shipName()}"
-                                    th:text="${ship.atLimit()} ? #{loadout.takeOver.shipFull(${shipName})} : ${shipName}">Ada</option>
-                        </select>
+                        <select id="loadout-take-over-ship" name="shipId" required data-testid="loadout-take-over-ship"></select>
                     </div>
                     <div class="form-group">
                         <label for="loadout-take-over-name" th:text="#{loadout.form.name}">Name</label>
@@ -107,6 +103,11 @@
         <p th:if="${shared.dormant()}" class="alert alert-info" role="status" data-testid="shared-loadout-dormant"
            th:text="#{loadout.shared.dormant}">Derzeit nicht verf&uuml;gbar. Der Code bleibt g&uuml;ltig.</p>
         <th:block th:unless="${shared.dormant()}">
+            <template id="loadout-take-over-ships">
+                <option th:each="ship : ${takeOverShips}" th:value="${ship.shipId()}" th:disabled="${ship.atLimit()}"
+                        th:with="shipName=${#strings.isEmpty(ship.shipName()) ? shared.shipTypeName() : ship.shipName()}"
+                        th:text="${ship.atLimit()} ? #{loadout.takeOver.shipFull(${shipName})} : ${shipName}">Ada</option>
+            </template>
             <p th:if="${takeOverObstacle != null}" class="alert alert-info" id="loadout-take-over-obstacle" data-testid="loadout-take-over-obstacle"
                th:text="#{__${'loadout.takeOver.obstacle.' + takeOverObstacle.name()}__(${shared.shipTypeName()})}">Du hast kein Schiff dieses Typs.</p>
             <p class="form-hint" data-testid="shared-loadout-quality" th:text="#{loadout.shared.quality}">Die Werte sind ohne Herstellungsqualit&auml;t berechnet.</p>

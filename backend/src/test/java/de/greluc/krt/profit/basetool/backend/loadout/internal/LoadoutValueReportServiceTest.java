@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
+import static de.greluc.krt.profit.basetool.backend.loadout.internal.EquipmentFixtures.NOSE;
 import static de.greluc.krt.profit.basetool.backend.loadout.internal.EquipmentFixtures.NOSE_GUN;
 import static de.greluc.krt.profit.basetool.backend.loadout.internal.EquipmentFixtures.entry;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -28,11 +29,14 @@ import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import de.greluc.krt.profit.basetool.backend.kernel.RateLimitExceededException;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutReportProblemCode;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutReportRefusedException;
+import de.greluc.krt.profit.basetool.backend.loadout.api.SlotAssignmentDto;
+import de.greluc.krt.profit.basetool.backend.loadout.api.WeaponAssignment;
 import de.greluc.krt.profit.basetool.backend.notification.api.NotificationEventType;
 import de.greluc.krt.profit.basetool.backend.notification.api.events.NoticeEvent;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -82,7 +86,7 @@ class LoadoutValueReportServiceTest {
             60.0,
             " Zwei Waffen. ",
             List.of(entry(NOSE_GUN, loadouts.parts().otherGun)),
-            List.of()));
+            List.of(new SlotAssignmentDto(NOSE, WeaponAssignment.OWN_GROUP))));
 
     ValueReportDto report = open().getFirst();
     LoadoutCalculationDto computed =
@@ -90,7 +94,8 @@ class LoadoutValueReportServiceTest {
             first.member().getId(),
             first.ship().getId(),
             new LoadoutCalculationRequest(
-                List.of(entry(NOSE_GUN, loadouts.parts().otherGun)), List.of()));
+                List.of(entry(NOSE_GUN, loadouts.parts().otherGun)),
+                List.of(new SlotAssignmentDto(NOSE, WeaponAssignment.OWN_GROUP))));
     assertThat(report.calculated())
         .isEqualTo(LoadoutValueKind.ALPHA.of(computed.values()))
         .isNotEqualTo(ValuedLoadout.ALPHA);
@@ -99,6 +104,8 @@ class LoadoutValueReportServiceTest {
     assertThat(report.setup().parts())
         .extracting(ReportedPart::itemId)
         .contains(loadouts.parts().otherGun, loadouts.parts().shield);
+    assertThat(report.setup().assignments())
+        .containsExactly(Map.entry(NOSE, WeaponAssignment.OWN_GROUP));
     assertThat(jdbc.queryForMap("SELECT * FROM loadout_value_report WHERE id = ?", report.id()))
         .satisfies(row -> assertThat(row.toString()).doesNotContain("Escort"));
   }

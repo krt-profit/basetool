@@ -125,7 +125,7 @@ class SharedLoadoutMvcTest {
   @Test
   void theDefaultLoadout_isTheFirstBasis_withoutAnotherRead() throws Exception {
     assertThat(render(get(PAGE)))
-        .containsPattern("<option value=\"DEFAULT\" selected=\"selected\">Standard-Loadout")
+        .containsPattern("<option value=\"DEFAULT\"\\s+selected=\"selected\"\\s*>Standard-Loadout")
         .doesNotContain("Dieses Loadout ohne Fertigungsqualität")
         .doesNotContain("data-testid=\"loadout-basis-unavailable\"");
     verify(backendApiClient)
@@ -136,7 +136,7 @@ class SharedLoadoutMvcTest {
   void noComparison_isAChoiceOfItsOwn() throws Exception {
     assertThat(render(get(PAGE).param("compared", "false")))
         .contains("data-testid=\"loadout-comparison\"")
-        .doesNotContain("selected=\"selected\">Standard-Loadout")
+        .doesNotContainPattern("selected=\"selected\"\\s*>Standard-Loadout")
         .doesNotContain("data-testid=\"loadout-basis-unavailable\"");
   }
 
@@ -147,7 +147,8 @@ class SharedLoadoutMvcTest {
         .thenReturn(shared(false, false, null, values("other_slot")));
 
     assertThat(render(get(PAGE).param("fragment", "share").param("basis", OWN.toString())))
-        .containsPattern("<option value=\"" + OWN + "\" selected=\"selected\">Jagd \\(Bea\\)")
+        .containsPattern(
+            "<option value=\"" + OWN + "\"\\s+selected=\"selected\"\\s*>Jagd \\(Bea\\)")
         .contains("data-testid=\"loadout-basis-assignment\"")
         .doesNotContain("data-testid=\"loadout-basis-unavailable\"");
   }
@@ -243,6 +244,23 @@ class SharedLoadoutMvcTest {
 
     assertThat(render(get(PAGE)))
         .containsPattern("(?s)<button[^>]*data-testid=\"loadout-take-over-open\"[^>]*disabled");
+  }
+
+  @Test
+  void everyRendering_bringsTheShipsTheLoadoutCanGoTo() throws Exception {
+    ships(
+        new TakeOverShipDto(SHIP, null, 2, false),
+        new TakeOverShipDto(UUID.randomUUID(), "Bea", 10, true));
+
+    for (String html : List.of(render(get(PAGE)), render(get(PAGE).param("fragment", "share")))) {
+      assertThat(html)
+          .containsPattern(
+              "(?s)<template id=\"loadout-take-over-ships\">\\s*<option value=\""
+                  + SHIP
+                  + "\"\\s*>Constellation Andromeda</option>\\s*"
+                  + "<option value=\"[^\"]+\"\\s+disabled=\"disabled\"\\s*>"
+                  + "Bea \\(hat schon zehn Loadouts\\)</option>\\s*</template>");
+    }
   }
 
   @Test

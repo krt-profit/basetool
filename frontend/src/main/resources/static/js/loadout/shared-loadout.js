@@ -113,7 +113,11 @@ container?.addEventListener('change', async (event) => {
 
 krtEvents.on('click', 'loadout-take-over-open', (button) => {
     const name = takeOverForm?.elements.namedItem('name');
-    if (!(name instanceof HTMLInputElement)) return;
+    const ships = document.getElementById('loadout-take-over-ships');
+    if (!(name instanceof HTMLInputElement) || !(ships instanceof HTMLTemplateElement)) return;
+    document
+        .getElementById('loadout-take-over-ship')
+        ?.replaceChildren(ships.content.cloneNode(true));
     name.value = button.dataset.name || '';
     krtModal.open(TAKE_OVER_MODAL, { focus: name });
 });

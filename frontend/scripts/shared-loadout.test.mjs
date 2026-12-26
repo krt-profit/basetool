@@ -18,9 +18,10 @@
  */
 
 /**
- * Regression tests for the comparison on the page of a shared loadout (REQ-LOADOUT-038): a choice
- * renders the share anew with its basis, a peer's change keeps it, and no peer hears of it. The
- * transport and the sections are recording stand-ins.
+ * Regression tests for the page of a shared loadout (REQ-LOADOUT-038, REQ-LOADOUT-041): a choice of
+ * what to compare with renders the share anew with its basis, a peer's change keeps it, and no peer
+ * hears of it. Taking over offers the ships of the last rendering, and a report carries its sentence.
+ * The transport and the sections are recording stand-ins.
  */
 
 import assert from 'node:assert/strict';
@@ -28,9 +29,11 @@ import vm from 'node:vm';
 import { flattenModule } from './flatten-module.mjs';
 
 const STUBS = {
-    '/js/kernel/event-delegation.js': 'const krtEvents = { on() {} };',
+    '/js/kernel/event-delegation.js':
+        'const krtEvents = { on(type, name, handler) { __page.handlers[name] = handler; } };',
     '/js/kernel/krt-fetch.js': 'const krtFetch = {};',
-    '/js/kernel/krt-modal.js': 'const krtModal = { open() {}, close() {} };',
+    '/js/kernel/krt-modal.js':
+        'const krtModal = { open(id) { __page.modals.push(`open ${id}`); }, close(id) { __page.modals.push(`close ${id}`); } };',
     '/js/kernel/krt-page-sections.js': [
         'const krtPageSections = { create(config) { return {',
         '  refresh(section, opts) {',
@@ -38,9 +41,11 @@ const STUBS = {
         '    __page.swap();',
         '    return Promise.resolve([true]);',
         '  },',
+        '  write(opts) { __page.writes.push(opts); return Promise.resolve({ ok: !__page.refused }); },',
         '}; } };',
     ].join('\n'),
-    '/js/kernel/toast.js': 'function showFrontendErrorToast() {} function showKrtConfirm() {}',
+    '/js/kernel/toast.js':
+        'function showFrontendErrorToast(m) { __page.errors.push(m); } function showKrtConfirm() {}',
 };
 
 /** An element with an id, data, a value and listeners. */
@@ -55,13 +60,42 @@ class HTMLElement {
 
     addEventListener(type, fn) {
         if (type === 'change') this.listeners.push(fn);
+        if (type === 'submit') this.submitted = fn;
     }
 
     focus() {
         this.focused = true;
     }
 }
-class HTMLSelectElement extends HTMLElement {}
+class HTMLSelectElement extends HTMLElement {
+    replaceChildren(...nodes) {
+        this.options = nodes;
+    }
+}
+class HTMLInputElement extends HTMLElement {}
+class HTMLTemplateElement extends HTMLElement {}
+class HTMLFormElement extends HTMLElement {
+    constructor(id, fields) {
+        super(id);
+        this.fields = fields;
+        this.elements = { namedItem: (name) => fields[name] || null };
+    }
+
+    reset() {
+        Object.values(this.fields).forEach((field) => {
+            field.value = '';
+        });
+    }
+}
+class FormData {
+    constructor(form) {
+        this.form = form;
+    }
+
+    get(name) {
+        return this.form.fields[name]?.value ?? null;
+    }
+}
 
 /** Opens the page with a select whose options the server renders with each answer. */
 function open() {
@@ -69,10 +103,22 @@ function open() {
     const elements = {
         'shared-loadout': container,
         'loadout-basis': new HTMLSelectElement('loadout-basis'),
+        'loadout-take-over-ship': new HTMLSelectElement('loadout-take-over-ship'),
+        'loadout-take-over-form': new HTMLFormElement('loadout-take-over-form', {
+            name: new HTMLInputElement(),
+        }),
+        'loadout-report-form': new HTMLFormElement('loadout-report-form', {
+            text: new HTMLInputElement(),
+        }),
     };
+    container.dataset.reported = 'Sent.';
     const body = new HTMLElement();
     const page = {
         rendered: [],
+        handlers: {},
+        modals: [],
+        errors: [],
+        writes: [],
         swap() {
             const { value } = elements['loadout-basis'];
             elements['loadout-basis'] = new HTMLSelectElement('loadout-basis', value);
@@ -82,7 +128,9 @@ function open() {
         __page: page,
         HTMLElement,
         HTMLSelectElement,
-        HTMLInputElement: class extends HTMLElement {},
+        HTMLInputElement,
+        HTMLTemplateElement,
+        FormData,
         document: {
             body,
             activeElement: body,
@@ -122,6 +170,52 @@ const cases = {
         const { page, container } = open();
         container.listeners.forEach((fn) => fn({ target: new HTMLElement('other') }));
         assert.equal(page.rendered.length, 0);
+    },
+    async 'taking over offers the ships of the last rendering'() {
+        const { page, elements } = open();
+        const offer = (ship) => {
+            const template = new HTMLTemplateElement('loadout-take-over-ships');
+            template.content = { cloneNode: () => ship };
+            elements['loadout-take-over-ships'] = template;
+        };
+        const button = new HTMLElement();
+        button.dataset.name = 'Escort';
+        for (const ship of ['Ada', 'Bea']) {
+            offer(ship);
+            page.handlers['loadout-take-over-open'](button);
+            assert.equal(elements['loadout-take-over-ship'].options.join(), ship);
+        }
+        assert.equal(elements['loadout-take-over-form'].fields.name.value, 'Escort');
+        assert.equal(page.modals.join(), Array(2).fill('open loadout-take-over-modal').join());
+    },
+    async 'a report carries its sentence, or none, and closes its dialog once it is stored'() {
+        const { page, elements } = open();
+        const form = elements['loadout-report-form'];
+        form.fields.text.value = 'left over';
+        page.handlers['loadout-report-open']();
+        assert.equal(form.fields.text.value, '');
+        for (const [typed, sent] of [
+            ['  Rude name. ', 'Rude name.'],
+            ['  ', null],
+        ]) {
+            form.fields.text.value = typed;
+            await form.submitted({ preventDefault() {} });
+            const report = page.writes.at(-1);
+            assert.equal(report.method, 'POST');
+            assert.equal(report.url, '/loadouts/code/R1KQ/reports');
+            assert.equal(report.payload.text, sent);
+            assert.equal(report.successMessage, 'Sent.');
+        }
+        assert.equal(page.modals.filter((it) => it === 'close loadout-report-modal').length, 2);
+    },
+    async 'a refused report leaves its dialog open and says why'() {
+        const { page, elements } = open();
+        page.refused = true;
+        elements['loadout-report-form'].fields.text.value = 'Again';
+        await elements['loadout-report-form'].submitted({ preventDefault() {} });
+        assert.equal(page.writes[0].onConflict({ detail: 'Already reported.' }), true);
+        assert.equal(page.errors.join(), 'Already reported.');
+        assert.equal(page.modals.length, 0);
     },
 };
 let failures = 0;
