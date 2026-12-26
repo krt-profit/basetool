@@ -74,8 +74,8 @@ public class MissionLoadoutChoiceService {
    * @param missionId the mission
    * @param unitId the unit
    * @return the choice, or none, and its counter
-   * @throws NotFoundException when the member cannot see the mission or is not on its roster, or the
-   *     mission has no unit with a ship of the member
+   * @throws NotFoundException when the member cannot see the mission or is not on its roster, or
+   *     the mission has no unit with a ship of the member
    */
   @Transactional(readOnly = true)
   public @NotNull MissionUnitLoadoutDto view(

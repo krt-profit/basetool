@@ -79,10 +79,7 @@ public record LoadoutReading(
    * @return each assumption once
    */
   public @NotNull @Unmodifiable List<ValueAssumption> assumptionsOf(@NotNull LoadoutRow row) {
-    return valuesOf(row).stream()
-        .flatMap(line -> line.assumptions().stream())
-        .distinct()
-        .toList();
+    return valuesOf(row).stream().flatMap(line -> line.assumptions().stream()).distinct().toList();
   }
 
   /**

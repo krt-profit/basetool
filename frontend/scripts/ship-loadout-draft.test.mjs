@@ -139,7 +139,11 @@ const barOf = (current, changes) => ({
 
 /** The disclosure of a slot, or without a path that of a run with the slots it holds. */
 const disclosure = (slot, members = []) =>
-    new HTMLDetailsElement({ id: slot, slot, members: members.map((it) => ({ id: it, slot: it })) });
+    new HTMLDetailsElement({
+        id: slot,
+        slot,
+        members: members.map((it) => ({ id: it, slot: it })),
+    });
 
 /** Lets every answer that has arrived be shown. */
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -174,7 +178,10 @@ function open(layout = []) {
     elements['loadout-workspace'] = workspace;
     const asSent = ({ draft, basis }) =>
         JSON.stringify({
-            ...barOf(draft.current, JSON.stringify(draft.current) === JSON.stringify(SAVED) ? 0 : 1),
+            ...barOf(
+                draft.current,
+                JSON.stringify(draft.current) === JSON.stringify(SAVED) ? 0 : 1,
+            ),
             basis,
         });
     const context = vm.createContext({
@@ -205,7 +212,8 @@ function open(layout = []) {
                 : new Response(answer);
         },
         document: {
-            getElementById: (id) => elements[id] || workspace.all().find((it) => it.id === id) || null,
+            getElementById: (id) =>
+                elements[id] || workspace.all().find((it) => it.id === id) || null,
             querySelector: () => null,
             dispatchEvent() {},
             addEventListener: (type, fn) => (listeners[type] = fn),
@@ -255,7 +263,10 @@ function open(layout = []) {
     };
     /** Empties the slot, so one change is not saved. */
     const change = async () => {
-        page.answers['/page/one/draft'] = JSON.stringify({ ...barOf(EMPTIED, 1), basis: 'DEFAULT' });
+        page.answers['/page/one/draft'] = JSON.stringify({
+            ...barOf(EMPTIED, 1),
+            basis: 'DEFAULT',
+        });
         await page.handlers['loadout-slot-empty'](button);
         delete page.answers['/page/one/draft'];
     };

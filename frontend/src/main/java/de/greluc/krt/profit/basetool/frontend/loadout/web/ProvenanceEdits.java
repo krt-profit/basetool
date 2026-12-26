@@ -115,8 +115,7 @@ final class ProvenanceEdits {
     boolean sameRecipe =
         entry.blueprintGuid() == null || entry.blueprintGuid().equals(edit.blueprintGuid());
     List<PartQualityDto> qualities =
-        new ArrayList<>(
-            sameRecipe && entry.qualities() != null ? entry.qualities() : List.of());
+        new ArrayList<>(sameRecipe && entry.qualities() != null ? entry.qualities() : List.of());
     qualities.removeIf(quality -> quality.position().equals(edit.position()));
     if (edit.quality() != null && edit.quality() != DEFAULT_QUALITY) {
       qualities.add(new PartQualityDto(edit.position(), edit.quality()));
