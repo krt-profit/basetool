@@ -388,6 +388,27 @@ class P4kCoveredBlueprintImportTest {
   }
 
   @Test
+  void aNewBlueprintOfACoveredItem_goesWhereOneWhoseItemCannotBeReadIsLinked() {
+    item(LOWEST, null);
+    Blueprint stored = wikiBlueprint(FIRST_KEY, FIRST, item(SMG, null));
+    stored.setProducedItemGuid(COPY);
+    blueprints.saveAndFlush(stored);
+    ObjectNode root = withALowestItem();
+    P4kReducedRecords.blueprintPresentation(root, FIRST).put("producedItem", 1);
+    P4kReducedRecords.copyBlueprint(root, ARMS_BLUEPRINT, SECOND, SECOND_KEY);
+    P4kReducedRecords.blueprintPresentation(root, SECOND).put("producedItem", COPY.toString());
+
+    P4kImportResultDto result = applyLikeItsPreview(root);
+
+    assertThat(stored.getOutputItem().getP4kUuid()).isEqualTo(SMG);
+    assertThat(stored.getProducedItemGuid()).isEqualTo(COPY);
+    assertThat(blueprints.findByP4kUuid(SECOND)).isEmpty();
+    assertThat(conflicts(result))
+        .extracting(P4kImportChange::getClassName, P4kImportChange::getNewValue)
+        .containsExactly(tuple(SECOND_KEY, FIRST_KEY));
+  }
+
+  @Test
   void anItemWithoutAUsableName_isCoveredByTheRowOfItsScWikiUuid() {
     GameItem row = item(OTHER_COPY, COPY);
     row.setClassName("smg_unnamed");
