@@ -25,9 +25,11 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
+import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncFanout;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncPublisher;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopic;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopicClass;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -127,6 +129,19 @@ class TradeRouteLiveSyncTest {
   }
 
   @Test
+  void aMissionsFlightIsAnnouncedToItsPageAndLeavesTheBackend() {
+    UUID mission = UUID.randomUUID();
+    LiveSyncFanout fanout = mock(LiveSyncFanout.class);
+    when(tool.isEnabled()).thenReturn(true);
+
+    new TradeRouteLiveSync(new LiveSyncPublisher(fanout, new SimpleMeterRegistry()), tool)
+        .missionFlightChanged(mission);
+
+    verify(fanout)
+        .publish(LiveSyncTopic.of(LiveSyncTopicClass.MISSION, mission), List.of("flight"));
+  }
+
+  @Test
   void nothingIsPublishedWhileTheToolIsOff() {
     when(tool.isEnabled()).thenReturn(false);
 
@@ -137,6 +152,7 @@ class TradeRouteLiveSyncTest {
     liveSync.flightHistoryChanged(MEMBER);
     liveSync.unitRoutesChanged(MEMBER);
     liveSync.missionRoutesChanged(MEMBER, MEMBER);
+    liveSync.missionFlightChanged(MEMBER);
 
     verifyNoInteractions(publisher);
   }
