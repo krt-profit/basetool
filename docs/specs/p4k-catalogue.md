@@ -3894,6 +3894,11 @@ are about one row of the place, its city or its space station (`StarmapSoleMatch
    may be its successor. The place's own object holds nothing, and neither do objects that left the game
    when each has a successor of its own already: the place's object or another one of them, first listed
    by the run that found it gone or by a later one (`StarmapSuccession`).
+   **Limit:** a stored object without a name holds nothing. When the game never gave a readable name for a
+   namesake and that one leaves in the same patch as the place's object, the place can move to a new object
+   that is the namesake's successor. A row does not keep whether its object has no name or one that was
+   never readable, and the game has nameless objects of a fitting type in most systems, so holding the
+   place for each of them would hold every place that moves correctly.
 2. **Confirmed.** The catalogue confirms its name, its type, its position and every parent up to the
    star system. A kept value is no confirmed value (REQ-P4K-003); that the object has no position is one.
 3. **Found by the import too.** The steps of REQ-P4K-035 find exactly this object for the row. They may
