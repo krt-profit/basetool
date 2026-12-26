@@ -102,14 +102,14 @@ export class FlightOnMap {
         this.pace = new FlightPace(ports.timers, () => this.events.onState());
         /** Why the last step does not count. */
         this.notice = /** @type {string | null} */ (null);
-        this.unlisten = ports.store.listen((flight, { foreign }) => {
+        this.unlisten = ports.store.listen((flight) => {
             if (this.flight === null) {
                 if (!this.isIt(flight)) return;
                 this.reading.rest();
             }
             if (ports.store.hidden && !this.ended) {
                 // Only a step of the map that met this is not told elsewhere.
-                const isTold = foreign || this.pace.sending === null;
+                const isTold = this.pace.sending === null;
                 events.onLost(isTold ? null : routeText('flight.not.hidden'));
             } else this.take(flight);
             this.events.onState();
@@ -158,24 +158,25 @@ export class FlightOnMap {
         return this.flight !== null && !this.ended && this.ports.rights(this.flight).fly;
     }
 
-    /** @returns {KrtHtml | null} why a write does not count or that this is unclear, null for nothing to say */
+    /** @returns {KrtHtml[]} what became of a write without an answer, and why the last step does not count */
     get news() {
         const { store, tellsUnclear } = this.ports;
-        if (tellsUnclear && store.word) {
-            return stepNotice(routeText(`flight.not.${store.word}`), true);
-        }
-        return this.notice === null ? null : stepNotice(this.notice, false);
+        const { word } = store;
+        return [
+            ...(tellsUnclear && word ? [stepNotice(routeText(`flight.not.${word}`), true)] : []),
+            ...(this.notice === null ? [] : [stepNotice(this.notice, false)]),
+        ];
     }
 
     /**
-     * The buttons that step the flight, after what there is to say about the last write. That stays also for
+     * The buttons that step the flight, after what there is to say about the last writes. That stays also for
      * a member who may not step it any more.
      *
      * @returns {KrtHtml | null} both, or null for a reader without news and at the end of the flight
      */
     get controls() {
         const { flight, news, steps } = this;
-        if (flight === null || this.ended || (news === null && !steps)) return null;
+        if (flight === null || this.ended || (news.length === 0 && !steps)) return null;
         return krtHtml`${news}${steps ? flightSteps(flight, this.pace) : null}`;
     }
 

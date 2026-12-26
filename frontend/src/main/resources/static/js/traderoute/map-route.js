@@ -69,6 +69,7 @@ import { routeText } from '/js/traderoute/route-text.js';
  * @typedef {object} MapFlights
  * @property {(place: FlightAddress) => MapFlightPorts} of prepares what one works with
  * @property {() => void} cancelView cancels an opening of a flight view that is under way
+ * @property {() => void} closeView closes the flight view, also one that is opening
  */
 
 /** The layer of a route; a measurement lies above it. */
@@ -157,10 +158,8 @@ export class MapRoute {
             onState: () => this.map.render(),
             onReady: () => this.begin(),
             onLost: (text) => {
-                const held = this.parts.section.contains(document.activeElement);
                 this.forget();
                 if (text !== null) this.map.show(text);
-                if (held) this.map.focus();
             },
             onChanged: () => this.map.say(routeText('map.changed')),
             onEnded: () => this.map.say(routeText('map.flight.ended')),
@@ -205,9 +204,9 @@ export class MapRoute {
         if (this.ending && this.map.measuring()) this.map.endMeasuring();
     }
 
-    /** Takes the route off the map, and a flight view that is opening for it does not come up. */
+    /** Takes the route off the map, and the flight view that is open or opening for it. */
     drop() {
-        this.flights.cancelView();
+        this.flights.closeView();
         this.opened?.leave();
         this.opened = null;
         this.drawn = null;
@@ -215,10 +214,14 @@ export class MapRoute {
         this.ending = false;
     }
 
-    /** Takes the route off the map and forgets the routes of the tab. */
+    /**
+     * Takes the route off the map and forgets the routes of the tab. A focus in its list, where a closed
+     * flight view returns it to, moves to the map.
+     */
     forget() {
         this.drop();
         keepTabRoutes(null);
+        if (this.parts.section.contains(document.activeElement)) this.map.focus();
     }
 
     /** Closes the route; level, selection, filters and layers stay. */

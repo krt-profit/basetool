@@ -68,6 +68,31 @@ async function readTools(missionId) {
 }
 
 /**
+ * Follows a flight for as long as somebody shows it: the map, the flight view over it, or both.
+ *
+ * @param {FlightStore} store holds the flight
+ * @param {string} missionId the mission
+ * @returns {() => () => void} begins to show it and returns what ends that
+ */
+function following(store, missionId) {
+    const showing = new Set();
+    let leave = /** @type {(() => void) | null} */ (null);
+    return () => {
+        const one = {};
+        showing.add(one);
+        shown = store;
+        leave ??= hearMissionFlight(missionId, () => void store.read());
+        return () => {
+            showing.delete(one);
+            if (showing.size > 0) return;
+            if (shown === store) shown = null;
+            leave?.();
+            leave = null;
+        };
+    };
+}
+
+/**
  * Prepares the flight of a mission route for the map.
  *
  * @param {FlightAddress} place the flight
@@ -77,20 +102,14 @@ export function missionFlightOnMap(place) {
     const { missionId = '' } = place;
     const url = storedRouteUrl('mission', place);
     const store = flightAt(`${url}/flight`);
+    const follow = following(store, missionId);
     sayChanges(store, OF_MISSION, () => shown === store);
     return {
         store,
         rights: missionRights,
         timers,
         tellsUnclear: true,
-        hear: () => {
-            shown = store;
-            const leave = hearMissionFlight(missionId, () => void store.read());
-            return () => {
-                if (shown === store) shown = null;
-                leave();
-            };
-        },
+        hear: follow,
         view: async () => {
             const isDue = claimLayer();
             const tools = await readTools(missionId);
@@ -101,9 +120,15 @@ export function missionFlightOnMap(place) {
             }
             const [choices, { units = [] }] = tools;
             const { flight } = store;
-            if (flight) {
-                openMissionFlight(flight, { store, url, choices, units, heading: flightHeading });
-            }
+            if (!flight) return;
+            openMissionFlight(flight, {
+                store,
+                url,
+                choices,
+                units,
+                heading: flightHeading,
+                onClosed: follow(),
+            });
         },
     };
 }

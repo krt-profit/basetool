@@ -22,7 +22,16 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { later } from './flight-harness.mjs';
-import { Backend, BODY, flying, ID, openFlight, ROUTE, ticked } from './map-flight-harness.mjs';
+import {
+    Backend,
+    BODY,
+    copy,
+    flying,
+    ID,
+    openFlight,
+    ROUTE,
+    ticked,
+} from './map-flight-harness.mjs';
 import { ONE, summary, tab, unit } from './mission-page.mjs';
 import { load } from './route-harness.mjs';
 import { openPage, READS, settle } from './route-page.mjs';
@@ -305,8 +314,16 @@ function loseAnswers({ backend }) {
     };
 }
 
-/** What the map says beside the buttons. */
-const notice = (page) => /role="alert"[^>]*><span>([\w.]*)/.exec(page.list())?.[1] ?? null;
+/** What the map says beside the buttons, in its order. */
+const notices = (page) =>
+    [...page.list().matchAll(/role="alert"[^>]*><span>([\w. ]*)/g)].map(([, text]) => text);
+
+/** The only thing it says there, or null. */
+const notice = (page) => {
+    const said = notices(page);
+    assert.ok(said.length < 2, said.join());
+    return said[0] ?? null;
+};
 
 test('a step without an answer gets its word when the flight tells it', async () => {
     const missed = await openMission();
@@ -337,6 +354,41 @@ test('a step without an answer gets its word when the flight tells it', async ()
     await stored.signal();
     assert.equal(notice(stored), null);
     assert.match(stored.toasts().join(), /flight\.late/);
+});
+
+test('why the next step does not count stands beside the word about the one before', async () => {
+    const refusing = (status, code) => (page) => {
+        page.backend.serve = async (method, { onError }) => {
+            if (method === 'GET') return copy(page.backend.state);
+            onError(status, { code, detail: `refused ${status}` });
+            return { ok: false, status, body: null };
+        };
+    };
+    const offline = (page) => {
+        page.window.connected = false;
+    };
+    for (const [why, refuse, reason] of [
+        ['not aboard', refusing(403), 'refused 403'],
+        ['switched off', refusing(404, 'TRADE_ROUTES_DISABLED'), 'refused 404'],
+        ['an older state', refusing(409), 'flight.not.changed'],
+        ['offline', offline, 'flight.not.offline'],
+    ]) {
+        for (const word of ['unknown', 'missed']) {
+            const page = await openMission();
+            let now = 0;
+            page.window.now = () => now;
+            loseAnswers(page);
+            await page.press('on');
+            if (word === 'missed') now += 60_000;
+            await page.signal();
+            assert.equal(notice(page), `flight.not.${word}`);
+            refuse(page);
+            await page.press('on');
+            assert.deepEqual(notices(page), [`flight.not.${word}`, reason], `${why}, ${word}`);
+            await page.press('noted', { mapFlight: 'noted' });
+            assert.equal(notice(page), reason, 'only the word is put away');
+        }
+    }
 });
 
 test('the member puts the word about a step away', async () => {
@@ -461,16 +513,30 @@ async function openWithView() {
         entry: ['flight-layer', 'route-reads'],
         answers: READS,
     });
+    const dialog = layer.document.getElementById('flight-layer');
+    Object.assign(layer.window.krtModal, {
+        open: () => {
+            dialog.open = true;
+        },
+        close: () => {
+            if (!dialog.open) return;
+            dialog.open = false;
+            dialog.fire('close');
+        },
+    });
     page.window.readChoices = layer.module.readRouteChoices;
     page.window.views.push = (ports) => layer.module.openFlight(ports);
+    page.window.closeView = layer.module.closeFlight;
     await page.press('view');
     await page.pass(1);
     const content = layer.document.getElementById('flight-layer-content');
     assert.ok(content.querySelector('[data-flight-act="on"]'), 'the view shows the flight');
     return {
         ...page,
-        closed: () => layer.did.closed.includes('flight-layer'),
+        closed: () => !dialog.open,
         said: () => [...page.toasts(), ...layer.did.errors, ...layer.did.successes].join(),
+        shows: (act) => content.querySelector(`[data-flight-act="${act}"]`) !== null,
+        dismiss: () => layer.window.krtModal.close(),
         note: () => content.querySelector('[data-flight-notice]')?.textContent ?? '',
         go: async () => {
             content.querySelector('[data-flight-act="on"]').click();
@@ -599,4 +665,48 @@ test('a member who comes back to the page reads the shown flight, and none after
     page.online();
     await settle();
     assert.equal(page.urls.length, before + 2);
+});
+
+test('the flight view over the map follows the next flight after the end on the map', async () => {
+    const page = await openWithView();
+    page.backend.state = manned({}, { id: ROUTE_ID });
+    await page.signal();
+    assert.match(page.list(), /map\.flight\.ended/);
+    assert.ok(!page.closed(), 'the view turned to the next flight');
+    assert.ok(!page.shows('back'));
+    page.backend.state = later(page.backend.state, { step: 1 });
+    await page.signal();
+    assert.ok(page.shows('back'), 'the convoy is on the leg');
+    page.backend.state = later(page.backend.state, { step: 0 }, 2);
+    page.online();
+    await settle();
+    assert.ok(!page.shows('back'), 'the member is back');
+    page.dismiss();
+    assert.ok(!page.rooms.has(ROOM), 'nobody shows the flight any more');
+    const before = page.urls.length;
+    page.online();
+    await settle();
+    assert.equal(page.urls.length, before);
+});
+
+test('closing the flight view leaves the map with the signals of the flight', async () => {
+    const page = await openWithView();
+    page.dismiss();
+    page.backend.state = later(page.backend.state, { step: 1 });
+    await page.signal();
+    assert.match(page.list(), /data-map-flight-step="1"/);
+});
+
+test('going back to where no route was closes the flight view with the route', async () => {
+    const page = await openWithView();
+    page.visited.unshift('');
+    await page.back();
+    assert.equal(page.element(ROUTE).hidden, true);
+    assert.ok(page.closed());
+    assert.ok(!page.rooms.has(ROOM));
+    await page.forward();
+    assert.equal(page.element(ROUTE).hidden, false);
+    page.backend.refusal = HIDDEN;
+    await page.signal();
+    assert.equal(page.said().match(/flight\.not\.hidden/g)?.length, 1);
 });

@@ -4621,8 +4621,10 @@ backend's registry where the backend publishes, under the section-map parity of 
   come and go with the member's part in the crew.
 - The running flight of a mission route leads to the map from its card in the opened plan and from its
   flight view. The map follows it through the room of the mission and tells changes of others, both from
-  when the route shows until the flight ends or the route is closed. When the room lets a member go who
-  lost access, the map reads the flight once more.
+  when the route shows until the flight ends or the route is closed, and as long as the flight view over
+  the map is open. When the room lets a member go who lost access, the map reads the flight once more.
+- The flight view over the map closes with its route, as when the member goes back in the browser. After an
+  ended flight it stays with the end page or turns to the next flight.
 - The convoy takes one step at a time: the buttons rest until a step is answered and for the moment
   after it (REQ-TRADE-156), so a double tap takes one step. A button is about the step it was drawn for.
 - The buttons of the flight stand over the end of the list, which scrolls the current stop or leg clear of
@@ -4632,7 +4634,8 @@ backend's registry where the backend publishes, under the section-map parity of 
 - Why a step does not count stands beside the buttons until the flight moves on or the next step is
   answered, also when the member may not step the flight any more and the buttons are gone.
 - What became of a write without an answer (REQ-TRADE-156) stands in the bar of the running flight
-  (REQ-TRADE-161). A mission flight has no bar, so there it stands beside the buttons with "Ausblenden".
+  (REQ-TRADE-161). A mission flight has no bar, so there it stands beside the buttons with "Ausblenden",
+  before the reason why a later step does not count.
 - When the flight ends, also with its deleted mission, the route stays with "Flug beendet", without buttons
   and without the link to the flight. Another flight of the member does not take its place.
 - A flight the member may no longer see leaves the map, which says so once. One that was gone or hidden
@@ -4650,6 +4653,8 @@ backend's registry where the backend publishes, under the section-map parity of 
 - [x] A step without an answer gets its word from the next states of the flight, and who left the crew
   reads why their step does not count (`mission-flight-on-map.test.mjs`).
 - [x] A closed or ended route tells no change of its flight (`mission-flight-on-map.test.mjs`).
+- [x] The flight view over the map follows the next flight after the end on the map, and closes with its
+  route (`mission-flight-on-map.test.mjs`).
 - [x] A deleted mission ends its flight on the map and a hidden one takes it off, at a signal and at a step,
   also with the flight view over the map (`mission-flight-on-map.test.mjs`).
 

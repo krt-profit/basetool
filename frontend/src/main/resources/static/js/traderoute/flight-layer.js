@@ -145,3 +145,9 @@ export function openFlight(ports) {
     name();
     krtModal.open(layer, { focus: host.querySelector('#flight-step') });
 }
+
+/** Closes the layer when it is open, and cancels an opening that is under way. */
+export function closeFlight() {
+    cancelOpening();
+    krtModal.close(part(LAYER));
+}

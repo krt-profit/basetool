@@ -63,6 +63,10 @@ const VIEW = bundleModule('traderoute/starmap-route.js', {
     '/js/traderoute/flight-layer.js': `
 import { cancelOpening } from '/js/traderoute/flight-claim.js';
 export const openFlight = (ports) => window.views.push(ports);
+export const closeFlight = () => {
+    cancelOpening();
+    window.closeView?.();
+};
 window.cancelOpening = cancelOpening;
 `,
     '/js/traderoute/route-reads.js':
