@@ -73,8 +73,7 @@ interface StopRatingRepository extends JpaRepository<StopRating, UUID> {
                        (trade_route_stop_rating.rating,
                         CASE WHEN trade_route_stop_rating.reported_at <= :lastFullHour
                              THEN trade_route_stop_rating.reported_at END),
-                       (trade_route_stop_rating.counted_rating, trade_route_stop_rating.counted_at),
-                       (excluded.counted_rating, excluded.counted_at)
+                       (trade_route_stop_rating.counted_rating, trade_route_stop_rating.counted_at)
                      ) AS counted(rating, at)
                     WHERE counted.at IS NOT NULL
                     ORDER BY counted.at DESC
@@ -122,9 +121,9 @@ interface StopRatingRepository extends JpaRepository<StopRating, UUID> {
    * Finds the reports about some places.
    *
    * @param placeIds the starmap objects of the places
-   * @return the reports, the oldest first
+   * @return the reports in no fixed order
    */
-  List<StopRating> findByPlaceIdInOrderByReportedAtAscIdAsc(Collection<UUID> placeIds);
+  List<StopRating> findByPlaceIdIn(Collection<UUID> placeIds);
 
   /**
    * Deletes one report of a member.

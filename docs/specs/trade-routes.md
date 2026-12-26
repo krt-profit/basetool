@@ -3032,8 +3032,6 @@ spec).
 - [x] A new report changes no aggregate before the next build and shows at once as "deine Meldung".
 - [x] Correcting a report on the same day leaves the aggregates of the hour as they are, member count
   included.
-- [x] Of two reports of one member and day that meet on one place (REQ-TRADE-117), the newest value
-  of up to the last full hour counts until the next one.
 
 **Enforced by:** `StopRatingServiceTest`, `RouteDataKeeperTest`
 
