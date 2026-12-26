@@ -821,6 +821,88 @@ test('an added route names the order the dialog opened with, and a refusal keeps
     assert.equal(notice(), null);
 });
 
+test('a late list of a closed dialog leaves the name of an adopted search alone', async () => {
+    const search = `POST ${ROUTES}/search`;
+    for (const late of [{ body: [{ id: 's1', name: 'Gold', ships: 1 }] }, { status: 502 }]) {
+        const list = later();
+        const { page, answers, part } = await addingTab();
+        answers['GET /api/proxy/trade-routes/saved'] = () => list.answer;
+        answers[search] = () => ({ body: job([PLAN]) });
+        await page.press('#mission-routes-search');
+        await page.press('#mission-routes-add');
+        page.dismiss('mission-route-add-modal');
+        await page.press('#mission-routes-result [data-route-action="adopt"]');
+        const suggested = part('name').value;
+        await list.arrive(late);
+
+        assert.equal(suggested, PLAN.title);
+        assert.equal(part('name').value, suggested);
+        assert.deepEqual([page.did.errors, page.did.muted], [[], []]);
+    }
+});
+
+/** What becomes of storing a plan, with the answer of the backend. */
+const LATE_STORES = {
+    stored: { body: { summary: summary(4), plan: PLAN } },
+    'not found': { status: 404, body: { code: 'NOT_FOUND', detail: 'no such route' } },
+    lost: { status: 504 },
+};
+
+for (const [name, answer] of Object.entries(LATE_STORES)) {
+    test(`a plan that ends as ${name} after its route was removed says nothing`, async () => {
+        const send = later();
+        const { page, open } = await waitingTab({ [`GET ${JOB}`]: () => ({ body: {} }) });
+        page.answers[`PUT ${ONE}/content`] = () => send.answer;
+        page.answers[`DELETE ${ONE}?routesVersion=1`] = () => ({
+            body: { routesVersion: 2, limit: 10, manageable: true, routes: [summary(1, 'm2')] },
+        });
+        await open('m1');
+        await page.press('[data-mission-tab="today"]');
+        await page.press('[data-route-action="adopt"]');
+        await does(page, 'remove');
+        page.answers[`GET ${ONE}`] = () => ({ status: 404, body: { code: 'NOT_FOUND' } });
+        await send.arrive(answer);
+
+        assert.deepEqual([page.did.errors, page.did.muted, page.notice()], [[], [], null]);
+        assert.deepEqual(page.did.successes, ['mission.remove.done<{0}|{1}>']);
+        assert.deepEqual(orderOf(page), ['m2']);
+    });
+}
+
+test('a refused plan is told while its route could not be removed', async () => {
+    const send = later();
+    const { page, open } = await waitingTab({ [`GET ${JOB}`]: () => ({ body: {} }) });
+    page.answers[`PUT ${ONE}/content`] = () => send.answer;
+    page.answers[`DELETE ${ONE}?routesVersion=1`] = () => ({
+        status: 403,
+        body: { detail: 'not yours' },
+    });
+    await open('m1');
+    await page.press('[data-mission-tab="today"]');
+    await page.press('[data-route-action="adopt"]');
+    await does(page, 'remove');
+    await send.arrive({ status: 422, body: { detail: 'too many ships' } });
+
+    assert.deepEqual(page.did.errors, ['not yours', 'too many ships']);
+});
+
+test('a fleet plan that fails after its route was removed says nothing', async () => {
+    const plan = later();
+    const { page, open } = await waitingTab({ [`GET ${JOB}`]: () => ({ body: {} }) });
+    page.answers[`POST ${ONE}/plan`] = () => plan.answer;
+    page.answers[`DELETE ${ONE}?routesVersion=1`] = () => ({
+        body: { routesVersion: 2, limit: 10, manageable: true, routes: [summary(1, 'm2')] },
+    });
+    await open('m1');
+    const form = page.document.querySelector('[data-panel-fleet]');
+    form.fire('submit', { submitter: form.querySelector('[type="submit"]') });
+    await does(page, 'remove');
+    await plan.arrive({ status: 404, body: { detail: 'no such route' } });
+
+    assert.deepEqual([page.did.errors, page.did.successes.length], [[], 1]);
+    assert.equal(page.asked(`PUT ${ONE}/content`).length, 0);
+});
+
 test('an added route whose answer is lost counts as added once the mission shows it', async () => {
     for (const shownAtOnce of [true, false]) {
         const { page, answers, signal, mission, add, part, send, sent, notice } = await addingTab();

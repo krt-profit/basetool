@@ -22,7 +22,11 @@
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { patchHtml } from '/js/kernel/krt-patch.js';
-import { showFrontendErrorToast, showKrtConfirm } from '/js/kernel/toast.js';
+import {
+    showFrontendErrorToast,
+    showFrontendSuccessToast,
+    showKrtConfirm,
+} from '/js/kernel/toast.js';
 import { heldDraw } from '/js/traderoute/held-draw.js';
 import { askLast, dropWish, tellFailure } from '/js/traderoute/last-wish.js';
 import { isLost } from '/js/traderoute/lost-answer.js';
@@ -31,6 +35,7 @@ import { computeRoute } from '/js/traderoute/mission-route-jobs.js';
 import { plannedShips } from '/js/traderoute/mission-route-tile.js';
 import { missionView, showComputed } from '/js/traderoute/mission-route-view.js';
 import { oneAtATime } from '/js/traderoute/one-at-a-time.js';
+import { sayOnPage } from '/js/traderoute/page-notice.js';
 import { openReportDialog } from '/js/traderoute/rating-report.js';
 import { missionRoutesUrl, storedRouteUrl } from '/js/traderoute/route-address.js';
 import {
@@ -122,6 +127,8 @@ export class MissionRoutePanel {
         this.alone = oneAtATime();
         /** Removing does not wait for a running write: its question comes at once. */
         this.aloneRemoving = oneAtATime();
+        /** Whether the manager took the route out of the mission, once that is known. */
+        this.removal = Promise.resolve(false);
         /** Whether the tile was closed, after which it starts no job. */
         this.left = false;
         this.box = document.createElement('div');
@@ -491,13 +498,15 @@ export class MissionRoutePanel {
             routeText('mission.action.remove'),
         );
         if (!sure) return;
-        const left = await this.write('DELETE', `${this.url}?routesVersion=${routesVersion}`, {
+        const removing = this.write('DELETE', `${this.url}?routesVersion=${routesVersion}`, {
             done: 'mission.remove.done',
             reread: async () => {
                 const today = await readMissionRoutes(this.ports.missionId);
                 return today.routes?.some(({ id }) => id === this.routeId) ? null : today;
             },
         });
+        this.removal = removing.then(({ ok }) => ok);
+        const left = await removing;
         if (left.ok) await this.ports.onChanged(left.body ?? undefined);
     }
 
@@ -550,9 +559,9 @@ export class MissionRoutePanel {
         const found = await computeRoute(`${this.url}/plan`, {
             fleet,
             stopTimes: form.stopTimes(),
-        }).catch(tellFailure);
+        }).catch(async (error) => ((await this.removal) ? null : tellFailure(error)));
         submitter.disabled = false;
-        if (!found) return;
+        if (!found || (await this.removal)) return;
         const { job, route } = found;
         const planned = { route, content: contentOf(job, route.routeIndex) };
         await this.store(planned, fleet?.map(({ unitId }) => unitId) ?? null, version, {
@@ -593,6 +602,7 @@ export class MissionRoutePanel {
             payload: { source, contentVersion, fleet },
             done: 'mission.stored',
             reread: () => replacedRoute('mission', replaced, content),
+            isMoot: () => this.removal,
         });
         if (!ok) return;
         this.form.stored(held, contentVersion, body?.summary?.contentVersion);
@@ -609,20 +619,29 @@ export class MissionRoutePanel {
      *
      * @param {'PUT' | 'DELETE'} method how
      * @param {string} url where
-     * @param {{ payload?: unknown, done: string, reread: () => Promise<unknown> }} change the body, the
-     *     text that confirms it and the read that tells whether it holds
+     * @param {{ payload?: unknown, done: string, reread: () => Promise<unknown>,
+     *     isMoot?: () => Promise<boolean> }} change the body, the text that confirms it, the read that
+     *     tells whether it holds, and whether the manager removed the route meanwhile, about which the
+     *     page then says nothing
      * @returns {Promise<{ ok: boolean, body?: any }>} whether it was stored, and the answer
      */
-    async write(method, url, { payload, done, reread }) {
+    async write(method, url, { payload, done, reread, isMoot = async () => false }) {
         const answer = await routeFetch.write({
             method,
             url,
             payload,
-            successMessage: routeText(done),
+            toast: false,
             errorMessage: routeText('mission.failed'),
             submitter: false,
             reread,
+            onError: isMoot,
+            dialog: {
+                say: async (message) => {
+                    if (!(await isMoot())) sayOnPage(message);
+                },
+            },
         });
+        if (answer.ok && !(await isMoot())) showFrontendSuccessToast(routeText(done));
         const isOpen = answer.status === OUT_OF_DATE || isLost(answer.status);
         if (!answer.ok && isOpen) await this.ports.onChanged();
         return answer;
