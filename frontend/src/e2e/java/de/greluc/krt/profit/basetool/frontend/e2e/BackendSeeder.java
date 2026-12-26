@@ -2593,6 +2593,36 @@ public final class BackendSeeder {
   }
 
   /**
+   * Creates a loadout on a ship of the user and shares it.
+   *
+   * @param username the Keycloak username of the ship's owner
+   * @param password the Keycloak password of the owner
+   * @param shipId the ship's id
+   * @param name the loadout's name
+   * @return the code of the share
+   */
+  public String shareNewLoadout(String username, String password, String shipId, String name) {
+    JsonObject request = new JsonObject();
+    request.addProperty("name", name);
+    String created =
+        postBody(username, password, "/api/v1/loadouts/ships/" + shipId, request.toString());
+    String loadoutId = JsonParser.parseString(created).getAsJsonObject().get("id").getAsString();
+    try {
+      int status =
+          put(passwordGrant(username, password), "/api/v1/loadouts/" + loadoutId + "/share", "");
+      if (status != 200) {
+        throw new IllegalStateException(
+            "Sharing the loadout failed: HTTP " + status + " " + lastBodyForMessage());
+      }
+      return JsonParser.parseString(lastResponseBody).getAsJsonObject().get("code").getAsString();
+    } catch (IllegalStateException e) {
+      throw e;
+    } catch (Exception e) {
+      throw new IllegalStateException("BackendSeeder.shareNewLoadout failed", e);
+    }
+  }
+
+  /**
    * Seeds a ship type that has a gun and three missiles from the factory.
    *
    * @param name part of the names of the type and its parts

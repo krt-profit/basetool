@@ -26,6 +26,7 @@ import static de.greluc.krt.profit.basetool.frontend.e2e.LoadoutPageActions.choo
 import static de.greluc.krt.profit.basetool.frontend.e2e.LoadoutPageActions.create;
 import static de.greluc.krt.profit.basetool.frontend.e2e.LoadoutPageActions.openMore;
 import static de.greluc.krt.profit.basetool.frontend.e2e.LoadoutPageActions.openSlot;
+import static de.greluc.krt.profit.basetool.frontend.e2e.LoadoutPageActions.pickPart;
 import static de.greluc.krt.profit.basetool.frontend.e2e.LoadoutPageActions.press;
 import static de.greluc.krt.profit.basetool.frontend.e2e.LoadoutPageActions.saveName;
 import static de.greluc.krt.profit.basetool.frontend.e2e.LoadoutPageActions.slot;
@@ -297,11 +298,7 @@ class ShipLoadoutsE2eTest {
         assertThat(page.getByTestId("loadout-part-no-match")).isHidden();
         assertNoSidewaysScroll(page);
         E2eSupport.capture(page, "ship-loadouts-parts-" + width);
-        press(
-            page,
-            page.getByTestId("loadout-part-pick")
-                .filter(new Locator.FilterOptions().setHasText(name + " Repeater")));
-        assertThat(page.getByTestId("loadout-parts")).isHidden();
+        pickPart(page, name, name + " Repeater");
         assertThat(slot(page, 0)).containsText(name + " Repeater");
 
         press(page, page.getByTestId("loadout-draft-save"));
@@ -368,9 +365,7 @@ class ShipLoadoutsE2eTest {
         create(page, "Eskorte");
         Locator gun = unfold(page, slot(page, 0));
         press(page, gun.getByTestId("loadout-part-open"));
-        page.getByTestId("loadout-part-search").fill(name);
-        press(page, page.getByTestId("loadout-part-pick").first());
-        assertThat(page.getByTestId("loadout-parts")).isHidden();
+        pickPart(page, name, name + " Repeater");
 
         chooseByLetter(page, gun.getByTestId("loadout-acquisition"), "H");
         assertThat(gun.getByTestId("loadout-blueprint-missing")).isVisible();

@@ -115,6 +115,21 @@ class LoadoutPageActions {
   }
 
   /**
+   * Searches the open part dialog and mounts a part by keyboard.
+   *
+   * @param page the loadout page
+   * @param query the text to search for
+   * @param part the part's whole name
+   */
+  static void pickPart(Page page, String query, String part) {
+    page.getByTestId("loadout-part-search").fill(query);
+    press(
+        page,
+        page.getByTestId("loadout-part-pick").filter(new Locator.FilterOptions().setHasText(part)));
+    assertThat(page.getByTestId("loadout-parts")).isHidden();
+  }
+
+  /**
    * Opens a slot or a run by keyboard, unless it is open.
    *
    * @param page the page
@@ -163,6 +178,21 @@ class LoadoutPageActions {
             "it => { const box = it.getBoundingClientRect(); return it.contains("
                 + "document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)); }"),
         "nothing covers the middle of " + control);
+  }
+
+  /**
+   * Fails when a chip reaches beyond the box it stands in.
+   *
+   * @param box the box
+   */
+  static void assertChipsInside(Locator box) {
+    assertEquals(
+        Boolean.TRUE,
+        box.evaluate(
+            "it => { const edge = it.getBoundingClientRect().right;"
+                + " return [...it.querySelectorAll('.chip')]"
+                + ".every(chip => chip.getBoundingClientRect().right <= edge); }"),
+        "no chip is cut off in " + box);
   }
 
   /**

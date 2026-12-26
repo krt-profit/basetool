@@ -24,7 +24,7 @@
                             <span th:if="${row.line().stale()}" class="chip chip--warning" th:text="#{loadout.line.stale}">Teile veraltet</span>
                         </th:block>
                     </td>
-                    <td th:each="column : ${columns}" class="num" th:data-label="#{__${column.headingKey()}__}"
+                    <td th:each="column : ${columns}" class="num lo-cell" th:data-label="#{__${column.headingKey()}__}"
                         th:with="values=${row.line() == null ? {} : column.of(row.line())}">
                         <th:block th:if="${#lists.isEmpty(values)}">&mdash;</th:block>
                         <span th:each="value : ${values}" th:classappend="${#lists.size(values) > 1} ? 'lo-cell-value'">

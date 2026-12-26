@@ -249,14 +249,13 @@ class ShipLoadoutTypingE2eTest {
     return shipId;
   }
 
-  /** Opens a new loadout whose first part is crafted, so that it has a quality to type. */
+  /** Opens a new loadout whose first part is crafted by its only recipe, so it has a quality. */
   private static void openCrafted(@NotNull Page page, String shipId) {
     open(page, shipId);
     create(page, LOADOUT);
     Locator gun = openSlot(page, 0);
     chooseByLetter(page, gun.getByTestId("loadout-acquisition"), "H");
     assertThat(gun.getByTestId("loadout-acquisition")).hasValue("CRAFTED");
-    chooseByLetter(page, gun.getByTestId("loadout-blueprint"), "A");
     assertThat(gun.getByTestId("loadout-quality")).isVisible();
     assertThat(page.getByTestId("loadout-draft")).isVisible();
   }

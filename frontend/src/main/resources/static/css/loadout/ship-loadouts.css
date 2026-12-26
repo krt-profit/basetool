@@ -223,6 +223,9 @@
         text-transform: none;
         white-space: normal;
     }
+    .lo-pick + .lo-chips {
+        margin-top: var(--space-1);
+    }
     .lo-row > .lo-chips {
         grid-area: chips;
         margin-top: var(--space-1);
@@ -507,6 +510,9 @@
         }
         .lo-row__values {
             justify-content: flex-start;
+        }
+        .data-table--stack .lo-cell {
+            white-space: normal;
         }
     }
 }

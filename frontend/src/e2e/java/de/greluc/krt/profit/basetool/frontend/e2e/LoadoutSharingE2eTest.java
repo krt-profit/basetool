@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.frontend.e2e;
 
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
+import static de.greluc.krt.profit.basetool.frontend.e2e.LoadoutPageActions.assertChipsInside;
 import static de.greluc.krt.profit.basetool.frontend.e2e.LoadoutPageActions.assertNoSidewaysScroll;
 import static de.greluc.krt.profit.basetool.frontend.e2e.LoadoutPageActions.confirm;
 import static de.greluc.krt.profit.basetool.frontend.e2e.LoadoutPageActions.create;
@@ -159,6 +160,9 @@ class LoadoutSharingE2eTest {
                 .getAttribute("value");
         shared.getByTestId("loadout-basis").selectOption(own);
         assertThat(shared.getByTestId("loadout-basis-assignment")).isVisible();
+        // A change waits behind a button while the reader's focus is inside the share.
+        assertThat(shared.getByTestId("loadout-basis")).isFocused();
+        shared.getByTestId("loadout-basis").blur();
 
         openMore(editor, "loadout-label-open");
         saveName(editor, "Geleitschutz");
@@ -371,6 +375,12 @@ class LoadoutSharingE2eTest {
             .not()
             .containsText("Kein aktives Loadout");
         assertThat(choice.locator("option:checked")).hasText("Eskorte");
+
+        other.setViewportSize(PHONE_WIDTH, HEIGHT);
+        assertThat(other.getByTestId("mission-loadout-row")).containsText("Unvollständig");
+        assertChipsInside(other.getByTestId("mission-loadout-row"));
+        E2eSupport.capture(other, "mission-loadout-phone");
+        other.setViewportSize(DESKTOP_WIDTH, HEIGHT);
 
         other.getByTestId("mission-loadout-row").getByRole(AriaRole.BUTTON).click();
         assertThat(other.getByTestId("loadout-window")).containsText(name + " Repeater");
