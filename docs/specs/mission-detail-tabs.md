@@ -127,7 +127,7 @@ lists instead of the summary strip; the details form is a numbered `.form-layout
 `MissionDetailPatternRenderTest`, `MissionTabsMockupCheckE2eTest` and
 `MissionDesignFixesCheckE2eTest`.
 
-A fourth tab „Loadouts" is specified and not implemented (REQ-MISSION-039).
+The fourth tab „Loadouts" stands beside them for the circle of the mission (REQ-MISSION-039).
 
 ### REQ-MISSION-033 — The mission head is compact on the phone class
 

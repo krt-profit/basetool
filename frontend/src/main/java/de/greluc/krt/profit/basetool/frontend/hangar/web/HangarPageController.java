@@ -111,6 +111,9 @@ public class HangarPageController {
   /** Reads the loaners the concept ship types of the type picker grant (REQ-HANGAR-042). */
   private final LoanerGrantsLoader loanerGrantsLoader;
 
+  /** Reads the loadouts of the listed ships (REQ-LOADOUT-027). */
+  private final ShipLoadoutMarksLoader loadoutMarks;
+
   /**
    * Publishes the ship-import upload cap to every hangar view for the client-side size check.
    *
@@ -312,8 +315,9 @@ public class HangarPageController {
     boolean readinessKnown = !shipsFailed.get() && readyShips != null && notReadyShips != null;
 
     model.addAttribute("activeTab", TAB_MINE);
-    model.addAttribute(
-        "myShips", myShipsPage.content() != null ? myShipsPage.content() : List.of());
+    List<ShipDto> myShips = myShipsPage.content() != null ? myShipsPage.content() : List.of();
+    model.addAttribute("myShips", myShips);
+    model.addAttribute("loadoutMarks", loadoutMarks.of(myShips));
     model.addAttribute("myShipsPage", myShipsPage);
     model.addAttribute("fittedShipCount", readinessKnown ? readyShips : null);
     model.addAttribute("readinessShipCount", readinessKnown ? readyShips + notReadyShips : null);

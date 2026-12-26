@@ -512,7 +512,7 @@ A dormant loadout carries no flag. The import compares the loadouts before and a
 admin's hide of an item shows the flag at once and sends no notice. A loadout that was dormant before an
 import is not announced by it either, since its owner may have heard of it before; its flag shows.
 
-**Tests:** `LoadoutConditionsTest`, `P4kLoadoutStalenessImportTest`
+**Tests:** `LoadoutConditionsTest`, `P4kLoadoutStalenessImportTest`, `HangarLoadoutWaysMvcTest`
 
 #### REQ-LOADOUT-023 — A patch change can clear the active marks
 
@@ -673,7 +673,8 @@ bar on a phone, icons for copying and sharing) are added to it by the change tha
 
 - Below a ship's name and type, a line links its active loadout, with „+n weitere", and a button in
   the action column opens the editor. A loadout that needs attention (REQ-LOADOUT-022) shows „Loadout
-  prüfen" there.
+  prüfen" there. With loadouts and none active, the line says so and counts them. A ship without a
+  loadout has the button alone, a concept ship without one neither (REQ-LOADOUT-014).
 - The editor's switcher lists the ship's loadouts. Its first entry is the **default loadout**: read
   only, with parts and values and „Als neues Loadout übernehmen". It does not count towards the ten.
 - „Als aktiv markieren" stands on an inactive loadout. Name, Erkul link, copying and deleting are in
@@ -697,8 +698,8 @@ bar on a phone, icons for copying and sharing) are added to it by the change tha
 - [x] The focus moves above the editor only when the loadout was shown, and the heading of a ship without
   a name follows its type.
 
-**Tests:** `ShipLoadoutPageMvcTest`, `LoadoutBackendClientTest`, `LoadoutServiceTest`,
-`ship-loadouts.test.mjs`, `ShipLoadoutsE2eTest`
+**Tests:** `HangarLoadoutWaysMvcTest`, `ShipLoadoutPageMvcTest`, `LoadoutBackendClientTest`,
+`LoadoutServiceTest`, `ship-loadouts.test.mjs`, `ShipLoadoutsE2eTest`
 
 #### REQ-LOADOUT-028 — The editor is one table of slots with the values beside it
 
@@ -875,16 +876,16 @@ the bottom, and compares with the default loadout only.
 
 - [ ] With the switch on, only slots whose part differs from the factory part are listed, with the
   slots above them.
-- [ ] A loadout that changes while the window is open is shown anew; one the reader may no longer see
+- [x] A loadout that changes while the window is open is shown anew; one the reader may no longer see
   closes with a notice.
 
 **Tests:** `MemberLoadoutsMvcTest`, `UnitLoadoutsMvcTest`, `MissionLoadoutsMvcTest`,
 `SharedLoadoutServiceTest`, `loadout-window.test.mjs`, `loadout-lines.test.mjs`,
-`mission-loadouts.test.mjs`
+`mission-loadouts.test.mjs`, `HangarLoadoutWaysMvcTest`, `hangar-squadron.test.mjs`
 
-> Built: the window, its table with both switches, its use in the member hangar and on the mission
-> page, and lines and window for the unit overview; the page behind a share code shows the same table.
-> Open: the lines on the page of the unit overview.
+The page behind a share code shows the same table. In the unit overview the lines are read when the rows
+of a type open. After the window closes, the focus returns to the line that opened it, also when a new list
+has replaced that line.
 
 #### REQ-LOADOUT-036 — An admin reads a member's loadouts and can delete one
 

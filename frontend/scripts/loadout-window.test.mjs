@@ -111,6 +111,7 @@ function open() {
     const container = new HTMLElement('loadout-window', { gone: 'gone', loadError: 'failed' });
     const elements = {
         'loadout-window': container,
+        'loadout-window-modal': new HTMLElement('loadout-window-modal'),
         'member-hangar': new HTMLElement('member-hangar', {
             loadoutDeleteTitle: 'Delete',
             loadoutDeleteQuestion: 'Notes go too',
@@ -118,6 +119,7 @@ function open() {
             banTitle: 'Ban',
         }),
     };
+    const body = new HTMLElement();
     const listeners = {};
     const dispatch = (type) => (listeners[type] || []).forEach((fn) => fn());
     page.answer = () => {
@@ -141,10 +143,12 @@ function open() {
         HTMLInputElement,
         HTMLSelectElement,
         HTMLDetailsElement,
+        CSS: { escape: (text) => text },
         document: {
-            activeElement: null,
+            body,
+            activeElement: body,
             getElementById: (id) => elements[id] || null,
-            querySelector: () => null,
+            querySelector: (selector) => page.openers?.[selector] || null,
             addEventListener: (type, fn) => (listeners[type] ||= []).push(fn),
             dispatchEvent: (event) => {
                 page.announced.push(event.type);
@@ -235,6 +239,14 @@ const cases = {
             'PUT /admin/loadout-reports/bans/m1',
         );
         assert.deepEqual(page.announced, ['krt:loadouts-written']);
+    },
+    async 'a closed window gives the focus to the line that a new list brought for its opener'() {
+        const { page, elements, press } = open();
+        await press('member-loadouts-open', { url: '/ship' });
+        const line = new HTMLElement();
+        page.openers = { 'button[data-url="/ship"]': line };
+        elements['loadout-window-modal'].fire('close');
+        assert.equal(line.focusedTimes, 1);
     },
     async 'a refused deletion leaves the window open'() {
         const { page, press } = open();

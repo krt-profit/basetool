@@ -104,6 +104,13 @@ export function initLoadoutWindow() {
         return true;
     }
 
+    document.getElementById(DIALOG)?.addEventListener('close', () => {
+        if (document.activeElement !== document.body) return;
+        const opener = `button[data-url="${CSS.escape(address)}"]`;
+        const line = document.querySelector(opener);
+        if (line instanceof HTMLElement) line.focus({ preventScroll: true });
+    });
+
     container.addEventListener('change', (event) => {
         if (event.target instanceof HTMLSelectElement) show(chosen()).then(restoreFocus);
     });

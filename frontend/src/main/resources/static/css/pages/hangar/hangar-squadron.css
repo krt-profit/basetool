@@ -104,6 +104,12 @@
         padding-left: calc(var(--touch-target-dense) + var(--space-2) + 0.75rem);
         color: var(--color-text-strong);
     }
+    .hangar-tree__loadout {
+        padding-left: calc(var(--touch-target-dense) + var(--space-2) + 0.75rem);
+    }
+    .hangar-tree__loadout:empty {
+        display: none;
+    }
     .hangar-tree__owner-chip {
         margin-left: var(--space-2);
     }
@@ -170,7 +176,8 @@
             margin-left: auto;
             margin-right: 0;
         }
-        .hangar-tree__owner-name {
+        .hangar-tree__owner-name,
+        .hangar-tree__loadout {
             padding-left: calc(var(--touch-target-dense) + var(--space-2));
         }
     }

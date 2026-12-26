@@ -1454,6 +1454,19 @@ val testLoadoutLinesJs =
     )
   }
 
+val testHangarSquadronJs =
+  registerNodeScriptTest(
+    "testHangarSquadronJs",
+    "Regression tests for the owner rows of the unit overview.",
+    "scripts/hangar-squadron.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/hangar/hangar-squadron.js"),
+    )
+  }
+
 val testMissionLoadoutsJs =
   registerNodeScriptTest(
     "testMissionLoadoutsJs",
@@ -2360,6 +2373,7 @@ tasks.named("check").configure {
     testShipLoadoutValuesJs,
     testLoadoutSharingJs,
     testLoadoutLinesJs,
+    testHangarSquadronJs,
     testMissionLoadoutsJs,
     testLoadoutWindowJs,
     testRefusedShipTypesJs,

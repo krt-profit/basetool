@@ -34,6 +34,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import de.greluc.krt.profit.basetool.frontend.hangar.client.HangarBackendClient;
 import de.greluc.krt.profit.basetool.frontend.hangar.web.HangarPageController;
 import de.greluc.krt.profit.basetool.frontend.hangar.web.LoanerGrantsLoader;
+import de.greluc.krt.profit.basetool.frontend.hangar.web.ShipLoadoutMarksLoader;
 import de.greluc.krt.profit.basetool.frontend.identity.client.IdentityBackendClient;
 import de.greluc.krt.profit.basetool.frontend.identity.web.HomeLocationPreferenceReader;
 import de.greluc.krt.profit.basetool.frontend.identity.web.ProfileHomeLocationProxyController;
@@ -132,7 +133,8 @@ class SharedFallbackSessionGateHandoffMvcTest {
             new ParallelPageLoader(),
             catalogs,
             mock(HomeLocationPreferenceReader.class),
-            new LoanerGrantsLoader(hangarClient, new ParallelPageLoader())))
+            new LoanerGrantsLoader(hangarClient, new ParallelPageLoader()),
+            mock(ShipLoadoutMarksLoader.class)))
         .perform(get("/hangar").param("fragment", "results").session(session))
         .andExpect(status().isFound())
         .andExpect(redirectedUrl(gate.pagePath()));

@@ -74,7 +74,7 @@
     <p th:if="${shipLoadouts.carriesLoadouts()}" class="lo-facts" data-testid="loadout-facts">
         <span th:if="${selected == null}" th:text="#{loadout.facts.default}">Was dieser Schiffstyp ab Werk tr&auml;gt. Nicht &auml;nderbar.</span>
         <span th:if="${selected != null and selectedActive}" th:text="#{loadout.facts.active}">Aktiv: So ist das Schiff im Spiel verbaut.</span>
-        <span th:if="${selected != null and !selectedActive}" th:text="#{loadout.facts.inactive}">Nicht aktiv: Nur du siehst dieses Loadout.</span>
+        <span th:if="${selected != null and !selectedActive}" th:text="#{loadout.facts.inactive}">Nicht aktiv: Au&szlig;er dir sehen nur Admins dieses Loadout.</span>
         <span th:if="${buildVersion != null}" class="lo-build" th:text="#{loadout.facts.build(${buildVersion})}">Gespeichert mit Build 4.8.0.</span>
         <a th:if="${selected != null and selected.erkulUrl() != null}" th:href="${selected.erkulUrl()}" target="_blank"
            rel="noopener noreferrer" data-testid="loadout-erkul-link"><span th:text="#{loadout.facts.erkul}">Build bei Erkul</span> <svg

@@ -11,5 +11,17 @@
           ><span class="status-dot" th:classappend="${ready} ? 'status-dot--on'" aria-hidden="true"></span><span
           class="hangar-fit__label" th:text="${ready} ? #{hangar.status.ready} : #{hangar.status.notReady}">Einsatzbereit</span></span>
 </td>
+
+<!--/* The line of a ship with loadouts that leads to its editor (REQ-LOADOUT-027). */-->
+<a th:fragment="loadoutLine(mark)" class="hangar-row__loadout" data-testid="hangar-ship-loadout"
+   th:href="@{/hangar/ships/{id}/loadouts(id=${mark.shipId()})}"
+   th:with="others=${mark.loadouts() - 1}"><span class="hangar-row__loadout-name"
+      th:text="${mark.activeLoadoutId() != null} ? #{hangar.loadouts.active(${mark.activeName()})} : #{hangar.loadouts.noneActive}">Loadout: Escort</span>
+    <span th:if="${mark.activeLoadoutId() != null and others > 0}"
+          th:text="${others == 1} ? #{hangar.loadouts.more.one} : #{hangar.loadouts.more(${others})}">+2 weitere</span>
+    <span th:if="${mark.activeLoadoutId() == null}"
+          th:text="${mark.loadouts() == 1} ? #{memberHangar.loadouts.one} : #{memberHangar.loadouts.many(${mark.loadouts()})}">2 Loadouts</span>
+    <span th:if="${mark.needsAttention()}" class="chip chip--warning" data-testid="hangar-loadout-check"
+          th:text="#{hangar.loadouts.check}">Loadout pr&uuml;fen</span></a>
 </body>
 </html>

@@ -159,10 +159,6 @@ An owner row also leads to the ship's active loadout: a line with DPS and shield
 (REQ-LOADOUT-033 to REQ-LOADOUT-035). Both have reads of their own under the same scope and the same
 officer-reach check per ship, and need no further permission.
 
-> [!note] Specified, not implemented
-> The reads and the window stand; the line on the page itself follows with the ways into the loadouts
-> ([#4482](https://github.com/krt-profit/basetool/issues/4482)).
-
 **Acceptance**
 
 - [ ] Without a pin, a multi-unit member's overview counts ships from every Staffel and SK they belong
@@ -236,7 +232,9 @@ REQ-XCH-013 pattern) reaches the tab as well ([ADR-0260](../adr/0260-the-unit-ha
   member whose loaners it repairs announces to the room of each unit holding a concept ship of
   theirs, and once to `hangar-units`.
 - **Receiver.** The tab re-pulls `#squadron-results`, the type rows and the box, with its current
-  page, size and search, coalesced over 1.5 s like the own hangar.
+  page, size and search, coalesced over 1.5 s like the own hangar. The owner rows that were open stay
+  open. While a loadout's window is open (REQ-LOADOUT-035), the window and the list behind it are both
+  read anew.
 
 **Acceptance**
 
@@ -254,6 +252,7 @@ REQ-XCH-013 pattern) reaches the tab as well ([ADR-0260](../adr/0260-the-unit-ha
   unit it leaves alone hears nothing.
 - [x] A catalogue trigger that changes no held concept ship's grants, a P4K import's settlement
   included, refreshes no unit overview for those grants.
+- [x] The owner rows of a type that were open are open again after the list was read anew.
 - [x] The repair run after a failed settlement of a P4K import that moved no mark refreshes the
   open overview of every unit holding a concept ship of a member whose loaners it repairs.
 
@@ -265,7 +264,8 @@ REQ-XCH-013 pattern) reaches the tab as well ([ADR-0260](../adr/0260-the-unit-ha
 `HangarFittedResetServiceTest`, `HangarUserErasureTest`,
 `LiveSyncSubscriptionAuthorizerTest` (frontend),
 `LiveSyncSectionMapParityTest`, `LiveSyncTopicRegistryParityTest`, `ExchangeShipWriteControllerTest`,
-`HangarPageControllerMvcTest`, `AuthorizationMatrixTest` · **Code:** `HangarUnitLiveSync`,
+`HangarPageControllerMvcTest`, `AuthorizationMatrixTest`, `hangar-squadron.test.mjs` · **Code:**
+`HangarUnitLiveSync`,
 `HangarTypeStatusLiveSync`, `HangarLoanerGrantsLiveSync`, `LoanerHoldings`,
 `LoanerGrantsLock`, `ConceptShipGrants`, `CatalogueTriggerEffects`,
 `P4kLoanerSettlement#beforeApply`, `LoanerRepairRun`,

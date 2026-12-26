@@ -6,6 +6,7 @@
 <link rel="stylesheet" th:href="@{/css/hangar/hangar-ships.css}">
 <link rel="stylesheet" th:href="@{/css/pages/hangar/hangar.css}">
 <link th:if="${activeTab == 'unit'}" rel="stylesheet" th:href="@{/css/pages/hangar/hangar-squadron.css}">
+<link th:if="${activeTab == 'unit'}" rel="stylesheet" th:href="@{/css/pages/loadout/ship-loadouts.css}">
     </th:block>
 </head>
 <body>
@@ -131,6 +132,7 @@
                                      locId=${ship.location != null ? ship.location.id : null},
                                      locName=${ship.location != null ? ship.location.name : null},
                                      loaner=${ship.loaner()},
+                                     mark=${loadoutMarks.get(ship.id)},
                                      grants=${ship.loanerLinks() != null and !#lists.isEmpty(ship.loanerLinks().grants())}"
                             th:classappend="${ship.loanerHidden()} ? 'is-hidden-entry'"
                             th:attr="data-loaner=${loaner} ? 'true' : null">
@@ -152,6 +154,7 @@
                                         <th:block th:if="${loaner}"><span th:replace="~{hangar/fragments/loaner :: tag(${ship})}"></span></th:block>
                                         <span th:unless="${loaner}" class="cell-sub"><span th:text="${named ? hull : #messages.msg('hangar.ship.unnamed')}">Drake Cutlass Black</span><span
                                               class="hangar-row__loc" th:if="${locName != null}"> · <span th:replace="~{starmap/fragments/place-map :: name(${locId}, ${locName}, 'stock')}">Area18</span></span></span>
+                                        <th:block th:if="${mark != null}"><a th:replace="~{hangar/fragments/ship-row :: loadoutLine(${mark})}"></a></th:block>
                                         <th:block th:replace="~{hangar/fragments/ship-meta :: shipMeta(${ship})}"></th:block>
                                         <span th:replace="~{hangar/fragments/loaner :: grants(${ship})}"></span>
                                     </span>
@@ -174,6 +177,10 @@
                                 <span th:if="${ship.owningSquadron == null}" class="squadron-badge squadron-badge-muted">&mdash;</span>
                             </td>
                             <td class="cell-actions">
+                                <a th:if="${mark != null or ship.shipType == null or !ship.shipType.conceptShip()}" class="btn btn-ghost btn-icon"
+                                   data-testid="hangar-ship-loadouts" th:href="@{/hangar/ships/{id}/loadouts(id=${ship.id})}"
+                                   th:title="#{hangar.loadouts.open}"
+                                   th:aria-label="#{hangar.loadouts.openFor(${named ? ship.name : hull})}"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-gear"/></svg></a>
                                 <button type="button" class="btn btn-ghost btn-icon"
                                         data-trigger="hangar-change-unit" data-testid="hangar-change-unit"
                                         th:data-action="@{/hangar/{id}/org-unit(id=${ship.id})}"
@@ -292,13 +299,17 @@
                                 </td>
                             </tr>
                         </tbody>
-                        <tbody th:if="${canSeeHangarOwnerDetails and hasDetails}" class="hangar-tree__owners" th:id="${groupId}" hidden>
+                        <tbody th:if="${canSeeHangarOwnerDetails and hasDetails}" class="hangar-tree__owners" th:id="${groupId}" hidden
+                               th:data-ship-type="${item.shipType.id}"
+                               th:data-loadouts-url="@{/hangar/squadron/loadouts(type=${item.shipType.id})}"
+                               th:data-loadouts-error="#{hangar.squadron.loadouts.error}">
                             <tr th:each="detail : ${item.details}" class="hangar-tree__owner" data-testid="squadron-owner-row">
                                 <td><span class="hangar-tree__owner-name"><span th:text="${detail.ownerName}">greluc</span
                                           ><span th:if="${detail.loaner}" class="chip chip--info hangar-tree__owner-chip" data-testid="squadron-owner-loaner"
                                                  th:text="#{hangar.ship.origin.LOANER}">Loaner</span></span>
                                     <span th:if="${detail.relocationPending}" class="chip chip--warning" data-testid="relocation-pending-chip"
-                                          th:title="#{patchChange.relocationPending.title}" th:text="#{patchChange.relocationPending.chip}">Umzug ausstehend</span></td>
+                                          th:title="#{patchChange.relocationPending.title}" th:text="#{patchChange.relocationPending.chip}">Umzug ausstehend</span>
+                                    <div class="hangar-tree__loadout" th:data-loadout-place="${detail.shipId}"></div></td>
                                 <td class="num hangar-tree__owner-gap"></td>
                                 <td>
                                     <div class="hangar-tree__owner-meta">
@@ -362,7 +373,7 @@
                                     <td class="hangar-tree__fit"><span class="hangar-concepts__no-status" th:text="#{hangar.squadron.concepts.noReadiness}">z&auml;hlt nicht zur Einsatzbereitschaft</span></td>
                                 </tr>
                             </tbody>
-                            <tbody th:if="${canSeeHangarOwnerDetails and hasDetails}" class="hangar-tree__owners" th:id="${groupId}" hidden>
+                            <tbody th:if="${canSeeHangarOwnerDetails and hasDetails}" class="hangar-tree__owners" th:id="${groupId}" hidden th:data-ship-type="${item.shipType.id}">
                                 <tr th:each="detail : ${item.details}" class="hangar-tree__owner" data-testid="squadron-concept-owner-row">
                                     <td><span class="hangar-tree__owner-name" th:text="${detail.ownerName}">greluc</span>
                                         <span th:if="${detail.relocationPending}" class="chip chip--warning" data-testid="relocation-pending-chip"
@@ -705,7 +716,11 @@
 </script>
 <script type="module" th:src="@{/js/hangar/hangar.js}" th:attr="nonce=${cspNonce}"></script>
 </th:block>
-<script type="module" th:if="${activeTab == 'unit'}" th:src="@{/js/hangar/hangar-squadron.js}" th:attr="nonce=${cspNonce}"></script>
+<th:block th:if="${activeTab == 'unit'}">
+<th:block th:replace="~{loadout/fragments/reading :: dialog}"></th:block>
+<script type="module" th:src="@{/js/loadout/loadout-lines.js}" th:attr="nonce=${cspNonce}"></script>
+<script type="module" th:src="@{/js/hangar/hangar-squadron.js}" th:attr="nonce=${cspNonce}"></script>
+</th:block>
 </th:block>
 </body>
 </html>
