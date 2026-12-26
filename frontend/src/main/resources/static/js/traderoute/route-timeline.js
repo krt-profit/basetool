@@ -48,6 +48,7 @@ import { countText, routeText } from '/js/traderoute/route-text.js';
  * @property {Pick<RouteRatings, 'at'>} ratings the ratings of its stops
  * @property {EditMarkup} [editing] the controls that change the route, left out where nobody edits it
  * @property {PlannedShip[]} [fleet] the names of its ships, left out where the choices name them
+ * @property {boolean} [mapped] whether small maps accompany it
  */
 
 /**

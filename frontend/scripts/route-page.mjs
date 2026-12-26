@@ -32,6 +32,7 @@ const STUBS = {
     '/js/kernel/krt-fetch.js': 'export const krtFetch = window.krtFetch;',
     '/js/kernel/krt-live-sync.js': 'export const krtLiveSync = window.krtLiveSync;',
     '/js/kernel/krt-modal.js': 'export const krtModal = window.krtModal;',
+    '/js/kernel/krt-small-map.js': 'export const smallMap = () => window.smallMap;',
     '/js/kernel/krt-searchable-select.js':
         'export const krtSearchableSelect = (field, options) => { field.searchable = options; };',
     '/js/kernel/toast.js': ['showFrontendErrorToast', 'showFrontendSuccessToast', 'showKrtConfirm']
@@ -82,6 +83,7 @@ function storage() {
  * @param {string} [page.around] further markup of the page
  * @param {boolean} [page.narrow] whether the page has the width of a phone
  * @param {Record<string, Promise<any>>} [page.slow] the reads that wait, each with what it answers
+ * @param {object} [page.map] what reads and draws the small maps
  * @returns {Promise<any>} the document, what was asked and shown, and the exports of the scripts
  */
 export async function openPage({
@@ -95,6 +97,7 @@ export async function openPage({
     form,
     narrow = false,
     slow = {},
+    map = null,
     around = '',
 }) {
     const document = miniDocument(around + templates.map(template).join(''));
@@ -111,6 +114,7 @@ export async function openPage({
         timers: [],
         topics: {},
         observed: [],
+        watched: new Map(),
     };
     const answer = (method, url, payload) => {
         did.asked.push({ call: `${method} ${url}`, payload: structuredClone(payload) });
@@ -126,6 +130,7 @@ export async function openPage({
     if (work) tab.setItem('trade_route_work', JSON.stringify(work));
     if (form) browser.setItem('trade_route_request', JSON.stringify(form));
     const window = {
+        smallMap: map,
         krtRouteI18n: TEXTS,
         krtI18nText: (value) => value,
         addEventListener() {},
@@ -181,6 +186,21 @@ export async function openPage({
 
         observe() {}
     };
+    globalThis.IntersectionObserver = class {
+        constructor(seen) {
+            this.seen = seen;
+        }
+
+        observe(element) {
+            did.watched.set(element, this.seen);
+        }
+
+        disconnect() {
+            for (const [element, seen] of did.watched) {
+                if (seen === this.seen) did.watched.delete(element);
+            }
+        }
+    };
     const module = vm.runInThisContext(bundleModule(`traderoute/${entry}.js`, STUBS));
     await settle();
     return {
@@ -190,6 +210,11 @@ export async function openPage({
         asked: (call) => did.asked.filter((request) => request.call === call),
         kept: () => JSON.parse(tab.getItem('trade_route_work')),
         form: () => JSON.parse(browser.getItem('trade_route_request')),
+        tab,
+        scrollTo: async () => {
+            for (const seen of new Set(did.watched.values())) seen([{ isIntersecting: true }]);
+            await settle();
+        },
         press: async (selector) => {
             const button = document.querySelector(selector);
             if (!button) throw new Error(`${selector} is not on the page`);

@@ -22,6 +22,7 @@
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { showFrontendErrorToast, showKrtConfirm } from '/js/kernel/toast.js';
+import { mapUrl } from '/js/traderoute/map-route-address.js';
 import {
     fleetTable,
     plannedFleet,
@@ -40,6 +41,7 @@ import {
     openShareDialog,
     openUnitDialog,
 } from '/js/traderoute/route-dialogs.js';
+import { RouteMaps } from '/js/traderoute/route-maps.js';
 import { readDrives } from '/js/traderoute/route-reads.js';
 import { draftOf } from '/js/traderoute/route-request.js';
 import { routeCard } from '/js/traderoute/route-result.js';
@@ -118,6 +120,10 @@ export class MissionRoutePanel {
         this.today = document.createElement('div');
         this.today.className = 'route-result';
         this.follow = bindStopIndex(this.plan);
+        const { missionId } = ports;
+        this.maps = new RouteMaps(this.plan, {
+            href: (system) => mapUrl({ kind: 'mission', id: routeId, missionId }, system),
+        });
         this.view = missionView(
             /** @type {HTMLElement} */ (this.box.querySelector('.route-status')),
             this.today,
@@ -319,10 +325,12 @@ export class MissionRoutePanel {
                     choices: this.ports.choices,
                     ratings: { at: () => krtHtml`` },
                     fleet: this.ships(),
+                    mapped: true,
                 },
                 [],
             )}`,
         );
+        this.maps.show(route);
     }
 
     /**

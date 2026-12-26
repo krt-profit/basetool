@@ -27,6 +27,8 @@ other places step back and bring its own list. Later the positions of units may 
    its part of the address, its notes and its place in the browser history. The trade route is the
    first one. Neither imports the other: the script registers in the kernel
    (`kernel/krt-map-extensions.js`), and the port brings what the map lends it (REQ-FE-035).
+6. **A page of another module gets the map's small drawing the same way:** the starmap offers it in
+   the kernel (`kernel/krt-small-map.js`), and the page draws its own layer data with it.
 
 ## Consequences
 

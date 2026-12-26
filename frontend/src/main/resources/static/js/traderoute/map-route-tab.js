@@ -22,6 +22,7 @@
  * tab, survive a reload and have no address.
  */
 
+import { mapUrl } from '/js/traderoute/map-route-address.js';
 import { keep, readKept } from '/js/traderoute/route-storage.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
@@ -39,9 +40,6 @@ import { routeText } from '/js/traderoute/route-text.js';
  * @property {string | null} name what the stored route is called, or null for a computed one
  * @property {string} page the address of the page
  */
-
-/** The page of the map. */
-const MAP = '/starmap';
 
 /** The key of the routes. */
 const ROUTES_KEY = 'starmap_tab_routes';
@@ -87,14 +85,15 @@ export function keepTabRoutes(routes) {
  * Opens routes on the map.
  *
  * @param {TabRoutes} routes the routes
+ * @param {string | null} system the star system to open, or null for where the route opens by itself
  * @returns {boolean} false when the browser keeps nothing, so the map would not know them
  */
-export function openOnMap(routes) {
+export function openOnMap(routes, system) {
     keepTabRoutes(null);
     keepTabRoutes(routes);
     if (readTabRoutes() === null) return false;
     noteOpen(null);
-    window.location.assign(MAP);
+    window.location.assign(mapUrl(null, system));
     return true;
 }
 

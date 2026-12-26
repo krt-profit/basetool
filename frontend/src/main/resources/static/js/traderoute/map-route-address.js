@@ -93,11 +93,13 @@ export function writeMapRoute(route) {
 /**
  * Names the address of the map with a route.
  *
- * @param {MapRouteAddress} route the route
+ * @param {MapRouteAddress | null} route the stored route, or null for the one of the tab
+ * @param {string | null} [object] the star system to open, or null for where the route opens by itself
  * @returns {string} the address
  */
-export function mapUrl(route) {
-    return `/starmap?${new URLSearchParams(writeMapRoute(route))}`;
+export function mapUrl(route, object = null) {
+    const query = new URLSearchParams({ ...writeMapRoute(route), ...(object ? { object } : {}) });
+    return query.size > 0 ? `/starmap?${query}` : '/starmap';
 }
 
 /**

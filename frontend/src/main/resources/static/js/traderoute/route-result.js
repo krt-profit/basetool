@@ -22,6 +22,7 @@
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { age, duration, money, rate } from '/js/traderoute/route-format.js';
 import { changeBlock } from '/js/traderoute/route-changes.js';
+import { mapsPlace } from '/js/traderoute/route-maps.js';
 import { label, marker } from '/js/traderoute/route-markers.js';
 import { comparedFigures, deviationBox, refusalBox } from '/js/traderoute/route-deviations.js';
 import { shipLabel, timeline } from '/js/traderoute/route-timeline.js';
@@ -178,7 +179,7 @@ function convoyTable(source) {
  * @returns {KrtHtml} the card with figures, warnings, convoy and timeline
  */
 export function routeCard(source, buttons, tab = null) {
-    const { route, job, choices, editing } = source;
+    const { route, job, choices, editing, mapped } = source;
     const ships = job.ships ?? [];
     const warnings = warningsOf(route, job, choices);
     const deviations = job.result?.deviations;
@@ -202,6 +203,7 @@ export function routeCard(source, buttons, tab = null) {
         ${deviations ? deviationBox(source) : ''}
         ${deviations ? '' : changeBlock(source)}
         ${keyFigures(source)}
+        ${mapped ? mapsPlace() : ''}
         ${
             warnings.length > 0
                 ? krtHtml`<ul class="route-warnings" aria-label="${routeText('warnings')}">${warnings.map(

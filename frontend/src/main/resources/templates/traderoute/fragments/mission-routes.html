@@ -80,6 +80,7 @@
 </th:block>
 <th:block th:fragment="missionRouteScripts">
 <th:block th:replace="~{traderoute/fragments/route-i18n :: routeI18n}"></th:block>
+<script type="module" th:src="@{/js/starmap/starmap-small-map.js}" th:attr="nonce=${cspNonce}"></script>
 <script type="module" th:src="@{/js/traderoute/mission-routes.js}" th:attr="nonce=${cspNonce}"></script>
 </th:block>
 </body>

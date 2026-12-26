@@ -75,11 +75,11 @@ function onScreen({ own, x, y }, size) {
  * @param {MapFrame} frame what the view shows
  * @param {MapSize} size the map area
  * @param {Pick<SceneState, 'selected' | 'cursor'>} chosen what the member chose
- * @param {{ layers: LayerView, model: StarmapModel }} over the data of the layers and the loaded
- *     objects
+ * @param {{ layers: LayerView, model: StarmapModel, still?: boolean }} over the data of the layers,
+ *     the loaded objects, and whether nothing can be pressed, so that no way gets an exit mark
  * @returns {MapScene} the scene
  */
-export function composeScene(frame, size, { selected, cursor }, { layers, model }) {
+export function composeScene(frame, size, { selected, cursor }, { layers, model, still = false }) {
     const { front, named } = layers;
     const single = new Set([...layers.single, ...(selected === null ? [] : [selected])]);
     const seen = frame.nodes.filter((node) => onScreen(node, size));
@@ -88,7 +88,8 @@ export function composeScene(frame, size, { selected, cursor }, { layers, model 
     const state = { selected, cursor, front, named };
     const level = { frame, nodes, model, size };
     const { marks, boxes } = placeMarks(layers, level, { selected, cursor });
-    const led = leadOverlay(layers, level);
+    const ways = leadOverlay(layers, level);
+    const led = still ? { ...ways, crossings: [] } : ways;
     const lines = led.drawn.flatMap(({ runs }) => runs.map(({ points }) => points));
     const labels =
         frame.nameWidth === null

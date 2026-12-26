@@ -103,6 +103,7 @@ class TradeRoutePageRenderTest {
         .contains("id=\"route-open-modal\"")
         .contains("id=\"route-times-modal\"")
         .contains("krtRouteI18n")
+        .contains("id=\"krt-map-station\"", "/css/kernel/starmap")
         .doesNotContain("??");
   }
 
@@ -216,6 +217,7 @@ class TradeRoutePageRenderTest {
   void aUnitRouteHandsItsIdToThePageAndAsksForNoCode() throws Exception {
     assertThat(page("/trade-routes/unit/" + ROUTE))
         .contains("data-unit-route=\"" + ROUTE + "\"")
+        .contains("id=\"krt-map-station\"", "/css/kernel/starmap")
         .contains("id=\"route-share-modal\"")
         .doesNotContain("id=\"route-other-code\"")
         .doesNotContain("??");

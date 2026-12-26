@@ -4032,11 +4032,16 @@ backend's registry where the backend publishes, under the section-map parity of 
 - A route across systems has one field per system flown through, in flight order; choosing a field opens
   that system. On a phone the fields lie side by side, about 130 px high, and scroll sideways with the
   next one showing at the edge.
-- It loads only once it is visible, and its failure leaves the page usable.
+- It loads only once it is visible, and its failure leaves the page usable: the field then says so and
+  still leads to the starmap. It reads only the star systems the route touches.
+- In the expanded plan of a mission route the map belongs to the stored plan, not to the route computed
+  on today's data beside it, because the starmap shows the stored one.
 
 **Acceptance**
 
-- [ ] A page whose small map stays off screen requests no map data.
+- [x] A page whose small map stays off screen requests no map data (`route-maps.test.mjs`).
+- [x] A route across systems shows one field per system flown through, in flight order
+  (`route-maps.test.mjs`).
 
 #### REQ-TRADE-196 — The place details of the starmap show the ratings
 

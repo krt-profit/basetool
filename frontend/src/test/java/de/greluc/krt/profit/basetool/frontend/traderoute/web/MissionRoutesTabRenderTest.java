@@ -95,6 +95,7 @@ class MissionRoutesTabRenderTest {
   void aMemberGetsTheTabWithItsDialogsAndTheirOwnRoom() throws Exception {
     assertThat(page("KRT_MEMBER", Locale.GERMAN))
         .contains(TAB, "id=\"pane-routes\"", SCRIPT)
+        .contains("id=\"krt-map-station\"", "/css/kernel/starmap")
         .contains("data-mission-id=\"" + MISSION + "\"")
         .contains("data-live-sync-topic=\"traderoutes:" + MEMBER + "\"")
         .contains("id=\"mission-route-add-modal\"")

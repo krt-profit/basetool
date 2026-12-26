@@ -1932,6 +1932,35 @@ val testRouteOnMapJs =
     inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
   }
 
+val testRouteMapsJs =
+  registerNodeScriptTest(
+    "testRouteMapsJs",
+    "Tests of the small maps beside a route: when they load, their fields and where they lead.",
+    "scripts/route-maps.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/mini-dom.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/route-harness.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/route-page.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/templates/traderoute"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/traderoute"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+  }
+
+val testStarmapSmallMapJs =
+  registerNodeScriptTest(
+    "testStarmapSmallMapJs",
+    "Tests of the drawing of a star system in a small field of another page.",
+    "scripts/starmap-small-map.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/starmap-figures.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/starmap"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+  }
+
 val testStarmapDataJs =
   registerNodeScriptTest(
     "testStarmapDataJs",
@@ -2576,6 +2605,7 @@ tasks.named("check").configure {
     testMissionRoutesPageJs,
     testRouteListPagesJs,
     testMissionRoutesJs,
+    testRouteMapsJs,
     testRouteOnMapJs,
     testRouteSourceJs,
     testRouteStopsJs,
@@ -2591,6 +2621,7 @@ tasks.named("check").configure {
     testStarmapSceneJs,
     testStarmapSearchJs,
     testStarmapShopsJs,
+    testStarmapSmallMapJs,
     testStarmapStockJs,
     testStarmapSurfaceJs,
     testStarmapStepsJs,

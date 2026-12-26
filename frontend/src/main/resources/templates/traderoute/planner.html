@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org" th:replace="~{kernel/fragments/layout :: page(pageFocus=false, pageTitle=~{::title}, pageLinks=~{::extraLinks}, pageContent=~{::pageContent}, pageToast=true, pageTail=~{::pageTail})}">
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{kernel/fragments/layout :: page(pageFocus=false, pageStarmap=true, pageTitle=~{::title}, pageLinks=~{::extraLinks}, pageContent=~{::pageContent}, pageToast=true, pageTail=~{::pageTail})}">
 <head>
     <title th:text="#{traderoute.planner.title} + ' - ' + ${appTitle}">Routenplaner - Profit Basetool</title>
     <th:block th:fragment="extraLinks">
@@ -67,6 +67,7 @@
 
 <th:block th:fragment="pageTail">
 <th:block th:replace="~{traderoute/fragments/route-i18n :: routeI18n}"></th:block>
+<script type="module" th:src="@{/js/starmap/starmap-small-map.js}" th:attr="nonce=${cspNonce}"></script>
 <script type="module" th:src="@{/js/traderoute/trade-routes-planner.js}" th:attr="nonce=${cspNonce}"></script>
 </th:block>
 </body>

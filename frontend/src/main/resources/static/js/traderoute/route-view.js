@@ -26,11 +26,13 @@ import { krtHtml } from '/js/kernel/krt-html.js';
 import { patchHtml } from '/js/kernel/krt-patch.js';
 import { applyWidths } from '/js/kernel/inline-style-apply.js';
 import { heldDraw } from '/js/traderoute/held-draw.js';
+import { mapUrl } from '/js/traderoute/map-route-address.js';
 import { openOnMap } from '/js/traderoute/map-route-tab.js';
 import { keepFocus } from '/js/traderoute/route-focus.js';
 import { showFrontendErrorToast } from '/js/kernel/toast.js';
 import { time } from '/js/traderoute/route-format.js';
 import { isEnded, isHeld, jobsUrl, RouteJobs } from '/js/traderoute/route-job.js';
+import { RouteMaps } from '/js/traderoute/route-maps.js';
 import { RouteRatings } from '/js/traderoute/route-ratings.js';
 import { routeCard, routeTabs, tabName } from '/js/traderoute/route-result.js';
 import {
@@ -115,6 +117,12 @@ export class RouteView {
         this.ratings = new RouteRatings(parts.result, choices, ports.ratings, () =>
             this.renderResult(),
         );
+        this.maps = ports.pageAddress
+            ? new RouteMaps(parts.result, {
+                  href: (system) => mapUrl(null, system),
+                  open: (system) => this.openMap(system),
+              })
+            : null;
         this.jobs = new RouteJobs({
             fetch: ports.fetch,
             later: (run, delay) => window.setTimeout(run, delay),
@@ -145,7 +153,7 @@ export class RouteView {
             const button = /** @type {Element} */ (event.target).closest('button');
             const { routeTab, routeAction, routeEdit } = button?.dataset ?? {};
             if (routeTab !== undefined) this.showTab(Number(routeTab));
-            if (routeAction === MAP_ACTION) this.openMap();
+            if (routeAction === MAP_ACTION) this.openMap(null);
             else if (routeAction !== undefined) this.ports.onAction(routeAction);
             if (routeEdit !== undefined) this.ports.editor?.act(routeEdit, button?.dataset);
         });
@@ -201,17 +209,24 @@ export class RouteView {
         ];
     }
 
-    /** Shows the routes on the starmap as they are here, edits included (REQ-TRADE-188). */
-    openMap() {
+    /**
+     * Shows the routes on the starmap as they are here, edits included (REQ-TRADE-188).
+     *
+     * @param {string | null} system the star system to open, or null for where the route opens by itself
+     */
+    openMap(system) {
         const { work } = this;
         const routes = this.routes();
-        const shown = openOnMap({
-            routes,
-            names: routes.map((_route, index) => tabName(index, work.built !== null)),
-            shown: work.shown,
-            name: work.source?.name ?? null,
-            page: this.ports.pageAddress?.() ?? '',
-        });
+        const shown = openOnMap(
+            {
+                routes,
+                names: routes.map((_route, index) => tabName(index, work.built !== null)),
+                shown: work.shown,
+                name: work.source?.name ?? null,
+                page: this.ports.pageAddress?.() ?? '',
+            },
+            system,
+        );
         if (!shown) showFrontendErrorToast(routeText('map.unkept'));
     }
 
@@ -502,6 +517,7 @@ export class RouteView {
                             ratings: this.ratings,
                             editing: editor?.controls(),
                             fleet: this.ports.fleet?.(),
+                            mapped: this.maps !== null,
                         },
                         this.buttons(),
                         tabs && shown,
@@ -509,6 +525,7 @@ export class RouteView {
                 ),
             '#route-card',
         );
+        this.maps?.show(route);
         this.ratings.follow(route.stops ?? []);
         this.ports.follow();
         this.ports.onDrawn?.();
