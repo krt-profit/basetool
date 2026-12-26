@@ -25,7 +25,7 @@ import { cancelOpening } from '/js/traderoute/flight-claim.js';
 import { readOnReturn } from '/js/traderoute/flight-following.js';
 import { closeFlight } from '/js/traderoute/flight-layer.js';
 import { openFlightView } from '/js/traderoute/map-flight-view.js';
-import { missionFlightOnMap, readShownFlight } from '/js/traderoute/map-mission-flight.js';
+import { missionFlightOnMap, readFlightsOnReturn } from '/js/traderoute/map-mission-flight.js';
 import { MapRatings } from '/js/traderoute/map-ratings.js';
 import { MapRoute } from '/js/traderoute/map-route.js';
 import { memberFlight } from '/js/traderoute/member-flight.js';
@@ -50,7 +50,7 @@ const OWN_FLIGHT = {
 
 extendMap((map) => {
     const section = part('starmap-route');
-    readOnReturn(readShownFlight);
+    readOnReturn(readFlightsOnReturn);
     new MapRatings(map, section.dataset.liveSyncTopic);
     return new MapRoute(
         { section, title: part('starmap-route-title'), body: part('starmap-route-body') },

@@ -49,8 +49,8 @@ import { routeText } from '/js/traderoute/route-text.js';
 /** @typedef {ApiDto<'TradeRoute'>} Plan */
 
 /**
- * The section of the mission's room that announces every write to a flight. The list of the routes shows only its start and its
- * end, which `routes` announces as well.
+ * The section of the mission's room that announces every write to a flight. The list of the routes shows
+ * only its start and its end, which `routes` announces as well.
  */
 const FLIGHT_SECTION = 'flight';
 

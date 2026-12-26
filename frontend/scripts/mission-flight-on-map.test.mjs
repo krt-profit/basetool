@@ -500,10 +500,11 @@ const DOWN = { status: 503 };
 const message = (page) => page.element('starmap-message').markup;
 
 /** Opens the starmap on the flight with the real flight view over it. */
-async function openWithView() {
-    const state = manned();
+async function openWithView({ extra = {}, answers = {} } = {}) {
+    const state = manned({}, extra);
     state.loadingJobs = flying().loadingJobs;
     const readRoute = async (url) => {
+        if (answers[url]) return answers[url];
         assert.equal(url, `/api/proxy/missions/${MISSION}/trade-routes`);
         return { units: [unit('alpha', { aboard: true })] };
     };
@@ -530,13 +531,19 @@ async function openWithView() {
     await page.press('view');
     await page.pass(1);
     const content = layer.document.getElementById('flight-layer-content');
-    assert.ok(content.querySelector('[data-flight-act="on"]'), 'the view shows the flight');
+    assert.ok(content.querySelector('[data-flight-act]'), 'the view shows the flight');
     return {
         ...page,
         closed: () => !dialog.open,
         said: () => [...page.toasts(), ...layer.did.errors, ...layer.did.successes].join(),
         shows: (act) => content.querySelector(`[data-flight-act="${act}"]`) !== null,
         dismiss: () => layer.window.krtModal.close(),
+        ends: () => content.querySelector('[data-flight-end="close"]') !== null,
+        finish: async () => {
+            content.querySelector('[data-flight-act="finish"]').click();
+            await settle();
+            await page.rest();
+        },
         note: () => content.querySelector('[data-flight-notice]')?.textContent ?? '',
         go: async () => {
             content.querySelector('[data-flight-act="on"]').click();
@@ -752,4 +759,49 @@ test('the map asks again by itself while a step has no answer', async () => {
     await page.pass(5);
     assert.match(page.list(), /data-map-flight-step="1"/);
     assert.equal(notice(page), null);
+});
+
+test('the return to the tab tells what became of a step whose route was closed', async () => {
+    const page = await openMission();
+    loseAnswers(page);
+    page.backend.fails = true;
+    await page.press('on');
+    await page.click(BODY, { mapRouteClose: '' });
+    page.tabShown(false);
+    await page.pass(5);
+    page.backend.fails = false;
+    page.backend.state = later(page.backend.state, { step: 1 });
+    page.tabShown(true);
+    await settle();
+    assert.equal(page.toasts().length, 1);
+    assert.match(page.toasts()[0], /^flight\.late/);
+    const before = page.urls.length;
+    page.tabShown(true);
+    await settle();
+    assert.equal(page.urls.length, before, 'nothing waits any more');
+});
+
+test('the end page over the map hears nothing of the next flight', async () => {
+    const line = { title: 'Gold run', outcome: 'FINISHED' };
+    const page = await openWithView({
+        extra: { step: 4 },
+        answers: { [`${HOME}/flights/entry-1`]: { line } },
+    });
+    const { backend } = page;
+    const serve = backend.serve;
+    backend.serve = async (method, request) => {
+        if (!request.url.endsWith('/finish')) return serve(method, request);
+        backend.state = null;
+        return { ok: true, status: 200, body: copy({ historyEntryId: 'entry-1' }) };
+    };
+    await page.finish();
+    assert.ok(page.ends(), 'the view shows the end');
+    assert.ok(!page.rooms.has(ROOM), 'nobody shows a flight any more');
+    const said = page.said();
+    backend.state = manned({}, { id: ROUTE_ID });
+    page.online();
+    await settle();
+    assert.equal(page.said(), said);
+    page.dismiss();
+    assert.ok(page.closed());
 });

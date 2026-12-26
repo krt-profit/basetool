@@ -49,8 +49,16 @@ const OF_MISSION = { mission: true };
 /** The flight the map shows, null while it shows none of a mission. */
 let shown = /** @type {FlightStore | null} */ (null);
 
-/** Reads the shown flight, as when the member comes back to the page. */
-export const readShownFlight = () => void shown?.read();
+/** The flights the map had open since the page was loaded. */
+const opened = /** @type {Set<FlightStore>} */ (new Set());
+
+/**
+ * Reads the shown flight and every one with a step that still waits for its end, also after its route was
+ * closed, as when the member comes back to the page.
+ */
+export function readFlightsOnReturn() {
+    for (const store of opened) if (store === shown || store.waits) void store.read();
+}
 
 /**
  * Reads what the flight view needs beside the flight, for a limited time.
@@ -83,8 +91,7 @@ function following(store, missionId) {
         shown = store;
         leave ??= hearMissionFlight(missionId, () => void store.read());
         return () => {
-            showing.delete(one);
-            if (showing.size > 0) return;
+            if (!showing.delete(one) || showing.size > 0) return;
             if (shown === store) shown = null;
             leave?.();
             leave = null;
@@ -102,6 +109,7 @@ export function missionFlightOnMap(place) {
     const { missionId = '' } = place;
     const url = storedRouteUrl('mission', place);
     const store = flightAt(`${url}/flight`);
+    opened.add(store);
     const follow = following(store, missionId);
     sayChanges(store, OF_MISSION, () => shown === store);
     return {
@@ -121,13 +129,15 @@ export function missionFlightOnMap(place) {
             const [choices, { units = [] }] = tools;
             const { flight } = store;
             if (!flight) return;
+            const leave = follow();
             openMissionFlight(flight, {
                 store,
                 url,
                 choices,
                 units,
                 heading: flightHeading,
-                onClosed: follow(),
+                onEnded: leave,
+                onClosed: leave,
             });
         },
     };

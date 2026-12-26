@@ -42,6 +42,7 @@ import { missionRights, ownShip } from '/js/traderoute/mission-flight-part.js';
  * @property {string} [unitId] the unit whose share shows first, the member's own one when left out
  * @property {(flight: Flight) => string} heading names the flight
  * @property {FlightViewPorts['onMap']} [onMap] names the starmap with the flight, left out over the map
+ * @property {() => void} [onEnded] hears that the end of the flight takes the place of the flight
  * @property {() => void} [onClosed] hears that the layer closed
  */
 
@@ -53,7 +54,7 @@ import { missionRights, ownShip } from '/js/traderoute/mission-flight-part.js';
  */
 export function openMissionFlight(
     flight,
-    { store, url, choices, units, unitId, heading, onMap, onClosed },
+    { store, url, choices, units, unitId, heading, onMap, onEnded, onClosed },
 ) {
     openFlight({
         ...flightTools(choices),
@@ -63,8 +64,10 @@ export function openMissionFlight(
         ship: ownShip(flight, units, unitId),
         fleet: crewedShips(flight, units, choices),
         heading,
-        showEnd: (host, ended, close) =>
-            showMissionEnd(host, ended, { entries: `${url}/flights`, close }),
+        showEnd: (host, ended, close) => {
+            onEnded?.();
+            return showMissionEnd(host, ended, { entries: `${url}/flights`, close });
+        },
         onClosed,
     });
 }

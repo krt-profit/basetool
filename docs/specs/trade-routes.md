@@ -4639,7 +4639,9 @@ backend's registry where the backend publishes, under the section-map parity of 
 - The running flight of a mission route leads to the map from its card in the opened plan and from its
   flight view. The map follows it through the room of the mission and tells changes of others, both from
   when the route shows until the flight ends or the route is closed, and as long as the flight view over
-  the map is open. When the room lets a member go who lost access, the map reads the flight once more.
+  the map shows a flight, not its end page. When the room lets a member go who lost access, the map reads
+  the flight once more. A step without an answer is followed to its end also after the route was closed: the
+  return to the page reads its flight as well.
 - The flight view over the map closes with its route, as when the member goes back in the browser. After an
   ended flight it stays with the end page or turns to the next flight.
 - The convoy takes one step at a time: the buttons rest until a step is answered and for the moment
@@ -4671,7 +4673,9 @@ backend's registry where the backend publishes, under the section-map parity of 
   reads why their step does not count (`mission-flight-on-map.test.mjs`).
 - [x] A closed or ended route tells no change of its flight (`mission-flight-on-map.test.mjs`).
 - [x] The flight view over the map follows the next flight after the end on the map, and closes with its
-  route (`mission-flight-on-map.test.mjs`).
+  route. Its end page tells nothing of the next flight (`mission-flight-on-map.test.mjs`).
+- [x] The return to the page tells what became of a step whose route was closed
+  (`mission-flight-on-map.test.mjs`).
 - [x] A deleted mission ends its flight on the map and a hidden one takes it off, at a signal and at a step,
   also with the flight view over the map (`mission-flight-on-map.test.mjs`).
 
