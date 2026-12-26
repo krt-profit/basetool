@@ -609,10 +609,14 @@ function drawSigned(view, size, signs, names) {
 
 {
     const { size } = SIZES.find(({ window }) => window === '1280x800');
-    const signs = ['stock-own', 'warning'];
-    const markup = String(sceneMarkup(drawSigned(new GlobeView(), size, signs)));
+    const scene = drawSigned(new GlobeView(), size, ['stock-own', 'warning']);
+    const { x, y } = scene.nodes[0];
+    scene.overlay.badges.push({ at: [x, y], text: '3', state: 'planned', look: 'route' });
+    const markup = String(sceneMarkup(scene));
     const lastSign = markup.lastIndexOf('href="#krt-map-warning"');
     assert.ok(lastSign > 0 && markup.indexOf('class="map-label') > lastSign, 'names cover signs');
+    const badge = markup.indexOf('class="map-badge');
+    assert.ok(badge > markup.lastIndexOf('class="map-label'), 'badges cover names');
 }
 
 /** Checks that a name without a line starts right beyond the ring or the signs of its object. */
