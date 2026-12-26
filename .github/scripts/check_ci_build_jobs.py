@@ -13,7 +13,8 @@ known mistakes, so a deliberate change of the split changes this file as well:
 * each job requests and excludes exactly the tasks below, without another Gradle option;
 * a build job and its steps carry no key that could skip them or hide their failure;
 * the coverage job checks the results of every part;
-* the required check runs always and compares the result of every build job.
+* the required check runs always, compares the result of every build job and carries no key that could
+  change its script or its result.
 
 Usage: ``check_ci_build_jobs.py [--selftest]``. Exit 1 on a problem.
 """
@@ -55,6 +56,7 @@ JOB_KEYS = {
     "strategy",
     "steps",
 }
+JUDGE_KEYS = JOB_KEYS - {"strategy"}
 STEP_KEYS = {"name", "uses", "with", "run"}
 
 JUDGE = "build"
@@ -161,7 +163,8 @@ def judge_problems(judge: dict) -> list[str]:
         for key, value in JUDGE_JOB.items()
         if judge.get(key) != value
     ]
-    if "continue-on-error" in judge or len(judge["steps"]) != 1:
+    found += [f"the required check must not set `{key}`" for key in sorted(set(judge) - JUDGE_KEYS)]
+    if len(judge["steps"]) != 1:
         found.append("the required check needs exactly one step that decides")
     step = judge["steps"][0]
     if set(step) != {"name", "env", "run"}:
@@ -333,6 +336,14 @@ def _cases() -> list[tuple[str, Callable[[dict], object], str]]:
             "a renamed required check",
             lambda j: j[JUDGE].update({"name": "Build"}),
             "the required check needs `name`",
+        ),
+        *(
+            (
+                f"a judge with `{key}`",
+                lambda j, key=key: j[JUDGE].update({key: "any"}),
+                f"the required check must not set `{key}`",
+            )
+            for key in ("continue-on-error", "container", "defaults", "env", "outputs", "strategy")
         ),
         (
             "a result from the wrong job",

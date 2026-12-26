@@ -4852,7 +4852,7 @@ repeats work, or a cache entry nobody restores, is paid for by every open pull r
   result of every build job.
 - [x] `check_test_parts.py` fails when a test class ran in no part or in two, and when a part left no
   results or no execution data.
-- [ ] On a pull request both backend jobs finish under 30 minutes, and their parts report the full test
+- [x] On a pull request both backend jobs finish under 30 minutes, and their parts report the full test
   count together.
 - [x] `sandbox_image_plan.py --selftest` covers each path group, the build definition and an unknown
   path, which plans every image.

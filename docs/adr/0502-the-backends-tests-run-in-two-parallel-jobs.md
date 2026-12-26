@@ -8,9 +8,9 @@
 ## Context
 
 ADR-0499 gave the backend a job of its own and named the next step: split its tests when they grow.
-That job now takes 23 to 37 minutes, depending on the runner, and the limit is 45. In the measured run
-its 14,925 tests held two JVMs for 30 of 36 minutes. A suite a fifth larger is cancelled on a slow
-runner, and a cancelled job says nothing about the code.
+That job now takes 20 to 38 minutes, depending on the runner, and the limit is 45. In one of the slow
+runs its 14,925 tests held two JVMs for 30 of 36 minutes. A suite a fifth larger can be cancelled on a
+slow runner, and a cancelled job says nothing about the code.
 
 A third test JVM does not fit into the runner's 16 GB (ADR-0499).
 
@@ -34,8 +34,11 @@ A third test JVM does not fit into the runner's 16 GB (ADR-0499).
 
 ## Consequences
 
-- The slowest job gets shorter by about the time the other part's tests take. The next step, a third
-  part, changes `ci.yml` in four places: the property's value, one more leg of the matrix, and the task
+- The gain is on slow runners and in the distance to the limit. The two measured runs took 23 and 28
+  minutes against a median of 25 before, so a normal run gets hardly faster.
+- A run that executes the backend's tests costs about 17 runner minutes more, 53 and 54 against a median
+  of 37 before.
+- The next step, a third part, changes `ci.yml` in four places: the property's value, one more leg of the matrix, and the task
   lists of the last leg and of the coverage job with its results check. `check_ci_build_jobs.py` derives
   the exact shape from the property and fails until all of them match.
 - A pull request holds three runners for the build instead of two. The backend is compiled in both of its jobs
