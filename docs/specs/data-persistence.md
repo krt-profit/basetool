@@ -809,7 +809,7 @@ longer.
 - **It is shorter than the query timeout**, so a lock wait inside a query ends as one and is
   answered `409`; the query timeout still ends a query whose waits and own work together reach it.
   A lock timeout that is not below the query timeout, which Hibernate rounds to whole seconds,
-  fails the startup, so an environment that lowers `APP_DB_QUERY_TIMEOUT_MS` to 25 s or less
+  fails the startup, so an environment that lowers `APP_DB_QUERY_TIMEOUT_MS` to less than 25.5 s
   lowers `APP_DB_LOCK_TIMEOUT_MS` as well.
 - **A host sets both in `basetool.env`.** `docker-compose.yml` and the generated
   `backend.env.tmpl` pass them on with the application's defaults; an empty value is the default.
