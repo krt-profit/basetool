@@ -112,7 +112,6 @@ class P4kStoragePlaceFollowTest {
   @Autowired private ShipTypeRepository shipTypeRepository;
   @Autowired private UserRepository userRepository;
   @Autowired private AuditService auditService;
-  @Autowired private StarmapObjectMover mover;
   @Autowired private JdbcTemplate jdbc;
 
   private final List<UUID> caseGuids = new ArrayList<>(List.of(OLD, NEXT, TWIN));
@@ -152,23 +151,6 @@ class P4kStoragePlaceFollowTest {
         .extracting(Location::getName)
         .isEqualTo(DEPOT);
     assertThat(cases()).isEmpty();
-  }
-
-  @Test
-  void theDangerReportsOfTheAbsorbedObject_moveToThePlace_andTheNewerOfOneDayStays() {
-    UUID placeId = placeOnCity();
-    runs.apply(partialTree(lorville(NEXT)), false);
-    UUID absorbed = objectRepository.findByP4kUuid(NEXT).orElseThrow().getId();
-    UUID member = member();
-    danger(member, placeId, 2, "2954-06-14T12:00:00Z");
-    danger(member, absorbed, 5, "2954-06-14T11:00:00Z");
-    danger(member, placeId, 1, "2954-06-15T11:00:00Z");
-    danger(member, absorbed, 4, "2954-06-15T12:00:00Z");
-    danger(member(), absorbed, 3, "2954-06-16T12:00:00Z");
-
-    mover.absorb(placeId, absorbed);
-
-    assertThat(dangersOf(placeId)).containsExactly(2, 4, 3);
   }
 
   @Test
@@ -1308,12 +1290,16 @@ class P4kStoragePlaceFollowTest {
   private UUID ship(@NotNull UUID placeId) {
     ShipType type = new ShipType();
     type.setName("follow-type-" + UUID.randomUUID());
+    User owner = new User();
+    owner.setId(UUID.randomUUID());
+    owner.setUsername("follow-" + UUID.randomUUID());
+    owner.setApprovalStatus(ApprovalStatus.ACTIVE);
     UUID ship = UUID.randomUUID();
     jdbc.update(
         "INSERT INTO ship (id, name, ship_type_id, owner_id, location_id) VALUES (?, 'S', ?, ?, ?)",
         ship,
         shipTypeRepository.saveAndFlush(type).getId(),
-        member(),
+        userRepository.saveAndFlush(owner).getId(),
         placeId);
     return ship;
   }
@@ -1422,37 +1408,6 @@ class P4kStoragePlaceFollowTest {
     return auditService
         .getEvents(AuditDomain.CATALOGUE, null, null, null, type, null, PageRequest.of(0, 50))
         .getContent();
-  }
-
-  private UUID member() {
-    User member = new User();
-    member.setId(UUID.randomUUID());
-    member.setUsername("follow-" + UUID.randomUUID());
-    member.setApprovalStatus(ApprovalStatus.ACTIVE);
-    return userRepository.saveAndFlush(member).getId();
-  }
-
-  private void danger(
-      @NotNull UUID member, @NotNull UUID objectId, int rating, @NotNull String reportedAt) {
-    jdbc.update(
-        """
-        INSERT INTO trade_route_stop_rating
-          (id, user_id, scale, place_id, rating, reported_at, report_day, origin)
-        VALUES (gen_random_uuid(), ?, 'DANGER', ?, ?, CAST(? AS TIMESTAMPTZ),
-                CAST(CAST(? AS TIMESTAMPTZ) AT TIME ZONE 'UTC' AS DATE), 'web')
-        """,
-        member,
-        objectId,
-        rating,
-        reportedAt,
-        reportedAt);
-  }
-
-  private List<Integer> dangersOf(@NotNull UUID objectId) {
-    return jdbc.queryForList(
-        "SELECT rating FROM trade_route_stop_rating WHERE place_id = ? ORDER BY reported_at",
-        Integer.class,
-        objectId);
   }
 
   /**

@@ -34,8 +34,8 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Lets the reports about a place follow the object of the game they rate (REQ-P4K-116,
- * REQ-P4K-117). Where two reports of one member and day meet on one object, the newer one stays.
+ * Lets the reports about a place follow the object of the game they rate (REQ-P4K-117). An import
+ * moves a place only to an object it adds itself, which nobody has rated (REQ-P4K-116).
  */
 @Component
 @RequiredArgsConstructor
