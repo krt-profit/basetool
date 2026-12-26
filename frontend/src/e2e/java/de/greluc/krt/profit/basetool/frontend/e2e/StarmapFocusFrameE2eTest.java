@@ -98,7 +98,9 @@ class StarmapFocusFrameE2eTest {
     String html =
         PAGE.formatted(
             StaticFixtureServer.cut(
-                    "templates/starmap/starmap.html", "<section class=\"map-page__stage\"", "</svg>")
+                    "templates/starmap/starmap.html",
+                    "<section class=\"map-page__stage\"",
+                    "</svg>")
                 + "</section>");
     try (Playwright playwright = Playwright.create();
         Browser browser = E2eSupport.launchBrowser(playwright, false);
