@@ -39,6 +39,8 @@ import { routeText } from '/js/traderoute/route-text.js';
 
 /** @typedef {ApiDto<'MissionRoutesResponse'>} MissionRoutes */
 
+/** @typedef {MapFlightPorts & { store: FlightStore }} MissionFlightPorts */
+
 /** What a route can name, once a flight view was opened. */
 let read = /** @type {Promise<RouteChoices> | null} */ (null);
 
@@ -48,15 +50,20 @@ const OF_MISSION = { mission: true };
 /** The flight the map shows, null while it shows none of a mission. */
 let shown = /** @type {FlightStore | null} */ (null);
 
-/** The flights the map had open since the page was loaded. */
-const opened = /** @type {Set<FlightStore>} */ (new Set());
+/**
+ * What the map worked with since the page was loaded, by the address of the flight. A flight that is opened
+ * again keeps its store, which knows the steps that still wait for their end.
+ */
+const opened = /** @type {Map<string, MissionFlightPorts>} */ (new Map());
 
 /**
  * Reads the shown flight and every one with a step that still waits for its end, also after its route was
  * closed, as when the member comes back to the page.
  */
 export function readFlightsOnReturn() {
-    for (const store of opened) if (store === shown || store.waits) void store.read();
+    for (const { store } of opened.values()) {
+        if (store === shown || store.waits) void store.read();
+    }
 }
 
 /**
@@ -100,16 +107,28 @@ function following(store, missionId) {
 }
 
 /**
+ * Finds what the map works with for the flight of a mission route.
+ *
+ * @param {FlightAddress} place the flight
+ * @returns {MapFlightPorts} the same for every opening of the flight; it reads nothing yet
+ */
+export function missionFlightOnMap(place) {
+    const url = storedRouteUrl('mission', place);
+    const ports = opened.get(url) ?? portsOf(place, url);
+    opened.set(url, ports);
+    return ports;
+}
+
+/**
  * Prepares the flight of a mission route for the map.
  *
  * @param {FlightAddress} place the flight
- * @returns {MapFlightPorts} what the map works with, which reads nothing yet
+ * @param {string} url the address of the mission route
+ * @returns {MissionFlightPorts} what the map works with
  */
-export function missionFlightOnMap(place) {
+function portsOf(place, url) {
     const { missionId = '' } = place;
-    const url = storedRouteUrl('mission', place);
     const store = flightAt(`${url}/flight`);
-    opened.add(store);
     const follow = following(store, missionId);
     sayChanges(store, OF_MISSION, () => shown === store);
     return {

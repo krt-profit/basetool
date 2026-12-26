@@ -490,6 +490,22 @@ test('a flight view that cannot be read says so and is read again', async () => 
     assert.equal(page.window.views.length, 1);
 });
 
+test('a flight view that gets no answer says so after a while and is asked for again', async () => {
+    const state = manned();
+    state.loadingJobs = flying().loadingJobs;
+    let answer = new Promise(() => {});
+    const page = await openMission(state, { readRoute: () => answer });
+    page.window.readChoices = async () => ({ limits: {}, shipName: () => 'Hull' });
+    await page.press('view');
+    await page.pass(9);
+    assert.deepEqual(page.toasts(), []);
+    await page.pass(10);
+    assert.match(page.toasts().join(), /^mission\.flight\.lost[^,]*$/);
+    answer = Promise.resolve({ units: [] });
+    await page.press('view');
+    assert.equal(page.window.views.length, 1);
+});
+
 /** How the server refuses everything about a flight whose mission is gone or hidden, or that it cannot serve. */
 const GONE = { status: 404 };
 const HIDDEN = { status: 403 };
@@ -820,6 +836,42 @@ test('the return to the tab tells what became of a step whose route was closed',
     page.tabShown(true);
     await settle();
     assert.equal(page.urls.length, before, 'nothing waits any more');
+});
+
+test('a flight that is opened again tells the end of its step once', async () => {
+    for (const [end, word] of [
+        ['counts', /flight\.late/g],
+        ['hidden', /flight\.not\.hidden/g],
+    ]) {
+        const page = await openMission();
+        loseAnswers(page);
+        await page.press('on');
+        page.visited.unshift('');
+        await page.back();
+        assert.equal(page.element(ROUTE).hidden, true);
+        await page.forward();
+        assert.equal(notice(page), 'flight.not.unknown', 'the step still waits for its end');
+        if (end === 'hidden') page.backend.refusal = HIDDEN;
+        else page.backend.state = later(page.backend.state, { step: 1 });
+        page.tabShown(true);
+        await page.rest();
+        const said = `${message(page)} ${page.toasts().join()}`;
+        assert.equal(said.match(word)?.length, 1, said);
+        assert.doesNotMatch(said, /flight\.foreign/);
+    }
+});
+
+test('what others changed while the route was closed is no news once it opens again', async () => {
+    const page = await openMission();
+    page.visited.unshift('');
+    await page.back();
+    page.backend.state = later(page.backend.state, { step: 1 });
+    await page.forward();
+    assert.match(page.list(), /data-map-flight-step="1"/);
+    assert.deepEqual(page.toasts(), []);
+    page.backend.state = later(page.backend.state, { step: 0 }, 2);
+    await page.signal();
+    assert.equal(page.toasts().length, 1);
 });
 
 test('the end page over the map hears nothing of the next flight', async () => {

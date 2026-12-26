@@ -4916,6 +4916,8 @@ backend's registry where the backend publishes, under the section-map parity of 
   route. Its end page tells nothing of the next flight (`mission-flight-on-map.test.mjs`).
 - [x] The return to the page tells what became of a step whose route was closed
   (`mission-flight-on-map.test.mjs`).
+- [x] A flight that is opened again, as by going back and forward, tells the end of its step once
+  (`mission-flight-on-map.test.mjs`).
 - [x] A deleted mission ends its flight on the map and a hidden one takes it off, at a signal and at a step,
   also with the flight view over the map (`mission-flight-on-map.test.mjs`).
 - [x] A step answered as over or hidden takes the flight off the map only while no read tells which, with one
