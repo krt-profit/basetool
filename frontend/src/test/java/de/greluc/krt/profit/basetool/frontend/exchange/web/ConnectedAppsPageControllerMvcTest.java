@@ -161,7 +161,9 @@ class ConnectedAppsPageControllerMvcTest {
         .andExpect(content().string(containsString("ohne seine Notizen und seine Freigabe")))
         .andExpect(content().string(containsString("auch wenn du den Loaner wieder bekommst")))
         .andExpect(content().string(containsString("trägt ein Loadout oder eine Notiz von dir")))
-        .andExpect(content().string(containsString("sich nicht wieder aktiv setzen, jetzt ist keins aktiv")));
+        .andExpect(
+            content()
+                .string(containsString("sich nicht wieder aktiv setzen, jetzt ist keins aktiv")));
   }
 
   @Test
@@ -174,7 +176,8 @@ class ConnectedAppsPageControllerMvcTest {
         .andExpect(content().string(containsString("without its notes and its share")))
         .andExpect(content().string(containsString("even when you get the loaner again")))
         .andExpect(content().string(containsString("holds a loadout or note of yours")))
-        .andExpect(content().string(containsString("could not be made active again, none is active now")));
+        .andExpect(
+            content().string(containsString("could not be made active again, none is active now")));
   }
 
   @Test
