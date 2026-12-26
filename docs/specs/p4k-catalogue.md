@@ -393,7 +393,9 @@ dataset the kind is built from is listed in `completeness` with the selection `a
 of `shipAndVehicleRoots` and the starmap placements of `boundStarmapObjects` are every row the
 import stores and count as `all`.
 
-The reader joins datasets by key; of several rows for one key, the first counts. Of a weapon's
+The reader joins datasets by key; of several rows for one key, the first counts. So the catalogue
+lists every GUID of a kind once, with its first record, and a preview and its APPLY report its values
+once; a kind that repeats a GUID is not swept (REQ-P4K-011). Of a weapon's
 ammunition selections (`projections.weaponProjectileAmmoSelections`), the first primary one (`role`
 `primary`, or the type `declaredPrimary`) that names an ammunition counts, else the first that
 names one; the types `noAmmunition` and `noAdmittedOwnContainer` state that the weapon fires none.
@@ -417,6 +419,8 @@ than 4,096 nodes makes the catalogue unreadable, so its PREVIEW or APPLY job fai
   per item the stat values and unstated stats recorded in `p4k/catalogue-reduced-live-stats.json`.
 - [x] An APPLY of the reduced LIVE export keeps a stored stat the export leaves unstated and
   stores the exosuit as a vehicle of the kind `EXOSUIT`.
+- [x] Of two records of one GUID, in every kind whose records carry one, a stored row takes the values
+  of the first, and the preview and the APPLY report each change once.
 - [x] A dataset listed with a restricted selection makes only the kinds built from it `partial`.
 - [x] An action node or a cost option that names a node on its own path is absent, and an action
   graph or a cost tree that expands past 4,096 nodes makes the catalogue unreadable.

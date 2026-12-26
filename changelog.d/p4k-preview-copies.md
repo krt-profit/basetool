@@ -4,4 +4,4 @@
 - **P4K-Import:** Die Anzahlen in der Liste der Importe, im Dialog zum Anwenden und im Bericht haben jetzt Tausendertrennzeichen.
 - **P4K-Import:** Die Vorschau erkennt auch Verweise auf Items und Schiffe, die derselbe Import erst anlegt, etwa die Belohnung einer Ruf-Liste, und meldet dann dieselben Änderungen wie das Anwenden.
 - **P4K-Import:** Die Vorschau rechnet bei Pledge-Schiffen, verschwundenen Einträgen und Konzeptschiff-Vorgaben mit den Werten, die der Import erst setzt, etwa einem neuen Herstellerkürzel oder einem zusammengeführten Schiff, und meldet damit dasselbe wie das Anwenden.
-- **P4K-Import:** Die Vorschau zeigt auch die Prüffälle zu Rohstoffgruppen, die erst durch den Import entstehen, und zählt doppelt aufgeführte neue Baupläne, Kategorien und Gruppen wie das Anwenden.
+- **P4K-Import:** Die Vorschau zeigt auch die Prüffälle zu Rohstoffgruppen, die erst durch den Import entstehen, und zählt jeden doppelt aufgeführten Eintrag nur einmal. Vorschau und Anwenden übernehmen dabei beide den ersten.

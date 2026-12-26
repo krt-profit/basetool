@@ -78,6 +78,7 @@ import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -498,6 +499,23 @@ class P4kReducedCatalogueReaderTest {
     assertThat(read(root))
         .usingRecursiveComparison()
         .isEqualTo(read(P4kTestCatalogues.reducedTree()));
+  }
+
+  @ParameterizedTest
+  @EnumSource(mode = EnumSource.Mode.EXCLUDE, names = "SHIP_PLEDGE")
+  void ofSeveralRecordsOfOneGuid_theFirstCounts_andTheHeadNamesTheKind(P4kKind kind) {
+    ObjectNode root = P4kTestCatalogues.tree();
+    int listed = read(root).records(kind).size();
+    P4kRepeatedRecords.repeat(root, kind);
+
+    P4kCatalogue catalogue = read(root);
+
+    assertThat(catalogue.head().repeatedKinds()).containsExactly(kind);
+    assertThat(catalogue.records(kind))
+        .hasSize(listed)
+        .isNotEmpty()
+        .noneMatch(
+            record -> String.valueOf(record.className()).endsWith(P4kRepeatedRecords.SECOND));
   }
 
   @Test

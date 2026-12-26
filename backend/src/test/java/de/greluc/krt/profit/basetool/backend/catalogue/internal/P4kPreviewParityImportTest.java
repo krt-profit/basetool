@@ -37,6 +37,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepositor
 import de.greluc.krt.profit.basetool.backend.catalogue.api.RsiProductionStatus;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import jakarta.persistence.EntityManager;
 import java.util.List;
 import java.util.UUID;
@@ -45,6 +46,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
@@ -526,6 +529,20 @@ class P4kPreviewParityImportTest {
         .singleElement(STRING)
         .startsWith("RESOURCE_GROUP CHANGED Metal")
         .endsWith("-> Parity");
+  }
+
+  @ParameterizedTest
+  @EnumSource(mode = EnumSource.Mode.EXCLUDE, names = "SHIP_PLEDGE")
+  void aStoredRecordListedTwice_isChangedOnce_toWhatTheFirstStates(P4kKind kind) {
+    ObjectNode root = catalogue();
+    runs.apply(P4kTestCatalogues.bytes(root), true);
+    P4kRepeatedRecords.repeat(root, kind);
+
+    assertThat(assertPreviewAgrees(root))
+        .doesNotHaveDuplicates()
+        .noneMatch(row -> row.contains(P4kRepeatedRecords.SECOND))
+        .anyMatch(
+            row -> row.startsWith(kind + " CHANGED") && row.contains(P4kRepeatedRecords.FIRST));
   }
 
   /**

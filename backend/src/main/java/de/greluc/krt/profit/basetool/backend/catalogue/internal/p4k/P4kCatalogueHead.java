@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -38,24 +39,28 @@ import org.jetbrains.annotations.Unmodifiable;
  *     none
  * @param exportComplete whether the export states that it read every entry it asked for
  * @param unreadKeys the rows that name no record because their key cannot be read
+ * @param repeatedKinds the kinds of which the file lists a GUID more than once
  */
 public record P4kCatalogueHead(
     @Nullable P4kCatalogueFormat format,
     @Nullable P4kSource source,
     @NotNull @Unmodifiable Map<String, P4kKindCompleteness> completeness,
     boolean exportComplete,
-    @NotNull @Unmodifiable List<P4kUnreadKey> unreadKeys) {
+    @NotNull @Unmodifiable List<P4kUnreadKey> unreadKeys,
+    @NotNull @Unmodifiable Set<P4kKind> repeatedKinds) {
 
   /**
-   * Copies the completeness map without its {@code null} entries, and the rows.
+   * Copies the completeness map without its {@code null} entries, the rows and the kinds.
    *
    * @param format the format the file is in
    * @param source the source block
    * @param completeness the completeness per catalogue field name
    * @param exportComplete whether the export read every entry it asked for
    * @param unreadKeys the rows whose key cannot be read
+   * @param repeatedKinds the kinds that repeat a GUID
    */
   public P4kCatalogueHead {
+    repeatedKinds = Set.copyOf(repeatedKinds);
     unreadKeys = List.copyOf(unreadKeys);
     completeness =
         completeness.entrySet().stream()
@@ -64,7 +69,7 @@ public record P4kCatalogueHead(
   }
 
   /**
-   * Creates a head without a row whose key cannot be read.
+   * Creates a head without a row whose key cannot be read and without a repeated GUID.
    *
    * @param format the format the file is in
    * @param source the source block
@@ -76,7 +81,7 @@ public record P4kCatalogueHead(
       @Nullable P4kSource source,
       @NotNull Map<String, P4kKindCompleteness> completeness,
       boolean exportComplete) {
-    this(format, source, completeness, exportComplete, List.of());
+    this(format, source, completeness, exportComplete, List.of(), Set.of());
   }
 
   /**
@@ -89,7 +94,7 @@ public record P4kCatalogueHead(
   @NotNull
   public P4kCatalogueHead withUnreadKeys(
       @NotNull Map<String, P4kKindCompleteness> narrowed, @NotNull List<P4kUnreadKey> unread) {
-    return new P4kCatalogueHead(format, source, narrowed, exportComplete, unread);
+    return new P4kCatalogueHead(format, source, narrowed, exportComplete, unread, repeatedKinds);
   }
 
   /**
@@ -107,7 +112,18 @@ public record P4kCatalogueHead(
         kind.getCatalogueField(),
         new P4kKindCompleteness(
             complete ? P4kKindCompleteness.COMPLETE : P4kKindCompleteness.PARTIAL, null));
-    return new P4kCatalogueHead(format, source, entries, exportComplete, unreadKeys);
+    return new P4kCatalogueHead(format, source, entries, exportComplete, unreadKeys, repeatedKinds);
+  }
+
+  /**
+   * Returns this head with the kinds of which the file lists a GUID more than once.
+   *
+   * @param kinds the kinds
+   * @return the head
+   */
+  @NotNull
+  P4kCatalogueHead withRepeatedKinds(@NotNull Set<P4kKind> kinds) {
+    return new P4kCatalogueHead(format, source, completeness, exportComplete, unreadKeys, kinds);
   }
 
   /**
