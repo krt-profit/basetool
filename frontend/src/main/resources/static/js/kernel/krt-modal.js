@@ -16,6 +16,10 @@ let showings = 0;
 const FIELDS =
     'input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled])';
 
+/** The buttons of a dialog's foot that do something, and among them those that delete or reverse. */
+const ACTIONS = '.krt-modal-foot .btn:not(.btn-ghost)';
+const DELETIONS = '.krt-modal-foot .btn-danger';
+
 /** The overlays appended to a dialog's layer that outlive it: the toasts and the maintenance banner. */
 const LAYERED = ':scope > .notification-toast, :scope > .krt-maintenance-banner';
 
@@ -113,8 +117,41 @@ function announceClosing(dialog) {
 }
 
 /**
+ * The cancel button of a dialog that only asks: it offers an action and has no field to fill in, or
+ * the action deletes or reverses something and no required field is empty.
+ *
+ * @param {HTMLElement} overlay the dialog
+ * @param {boolean} hasField whether it shows a field
+ * @returns {Element | null} the cancel button, or null when the dialog is filled in or only closes
+ */
+function cancelOfQuestion(overlay, hasField) {
+    const required = overlay.querySelectorAll('[required]:not([disabled])');
+    const isUnfilled = Array.from(required).some(
+        (field) => !(/** @type {HTMLInputElement} */ (field).value),
+    );
+    const asks = hasField
+        ? !isUnfilled && overlay.querySelector(DELETIONS)
+        : overlay.querySelector(ACTIONS);
+    return asks ? overlay.querySelector('.krt-modal-foot .btn-ghost') : null;
+}
+
+/**
+ * Describes a dialog by its text, which a screen reader does not read out by itself when the focus
+ * goes to a button below it.
+ *
+ * @param {HTMLElement} overlay the dialog
+ */
+function describeByText(overlay) {
+    const body = overlay.querySelector('.krt-modal-body');
+    if (!body) return;
+    body.id ||= `${overlay.id}-body`;
+    overlay.setAttribute('aria-describedby', body.id);
+}
+
+/**
  * Moves focus into an overlay that just opened: an explicit target, else the `[autofocus]`
- * element, else the first visible field, else the frame itself (made focusable for it).
+ * element, else the cancel button of a dialog that only asks, else the first visible field, else
+ * the frame itself (made focusable for it).
  *
  * @param {HTMLElement} overlay the overlay
  * @param {Element | null | undefined} explicit the element the caller wants focused, if any
@@ -127,12 +164,14 @@ function focusInside(overlay, explicit) {
     const target =
         (explicit instanceof HTMLElement && explicit) ||
         (auto instanceof HTMLElement && auto) ||
+        cancelOfQuestion(overlay, fields.length > 0) ||
         fields[0] ||
         overlay.querySelector('.krt-modal');
     if (target instanceof HTMLElement) {
         if (target.classList.contains('krt-modal') && !target.hasAttribute('tabindex')) {
             target.setAttribute('tabindex', '-1');
         }
+        if (target.closest('.krt-modal-foot')) describeByText(overlay);
         target.focus({ preventScroll: true });
     }
 }
@@ -142,7 +181,7 @@ function focusInside(overlay, explicit) {
  *
  * @param {Element | string | null | undefined} ref the overlay or its id
  * @param {{ focus?: Element | null }} [options] `focus` names the element to focus instead of
- *     the default (the `[autofocus]` element, else the first field, else the frame)
+ *     the default (see `focusInside`)
  * @returns {HTMLElement | null} the overlay, or null when nothing matched
  */
 function open(ref, options) {

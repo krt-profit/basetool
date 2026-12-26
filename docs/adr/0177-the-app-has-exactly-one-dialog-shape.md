@@ -163,7 +163,8 @@ Decided alongside:
 - **Transient overlays go into the open dialog** (`layerRoot()`): toasts, the KRT confirm, the
   download anchors. Outside it they would be inert and painted beneath the top layer.
 - **Focus lands on a field, never on a button**, so a confirmation opened by mouse cannot be
-  answered by an accidental Enter.
+  answered by an accidental Enter. *Amended 2026-12-26:* a dialog that only asks opens on its cancel
+  button.
 
 Rejected: moving the ninety hand-written shells onto `fragments/modal-wrapper.html` in the same
 change. The behaviour they duplicated is gone; the markup they still duplicate would change on
@@ -211,8 +212,13 @@ page behind it.
 - **`topmost()` follows the order of opening.** With questions in the body, the document order no
   longer tells which dialog lies on top.
 - **The cancel button has the first focus** (owner decision, 2026-12-26), in every question, so two
-  quick presses of Enter delete nothing. This is the one exception to "focus lands on a field, never on
-  a button": a question has no field. An Enter held down since the question opened is ignored.
+  quick presses of Enter delete nothing. An Enter held down since the question opened is ignored.
+- **The same holds for a dialog of the wrapper that only asks.** `krtModal` recognises one by its
+  foot and its fields instead of a mark in some forty dialogs, so a new dialog has it without a
+  line of its own: no field, or a red action and no empty `required` field. A template names the
+  button with `autofocus` only where the markup does not tell. Tests hold every template and script to
+  it. Rejected: the cancel button in every dialog with a red action, because a reason that must be
+  given is typed first.
 - **One key listener stays, and it decides nothing.** Pages close their dialogs on Escape by
   listeners on the document. While a question is topmost, a capturing listener keeps its Escape from
   them; the browser still cancels the question. Changing every page's listener would leave the same

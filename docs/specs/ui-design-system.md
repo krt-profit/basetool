@@ -413,8 +413,9 @@ enabled in `frontend/eslint.config.mjs` (checked 2026-09-22) — see Open questi
 > 107 call sites wrote `overlay.style.display` directly; every one now calls the contract, and so do
 > the shared `open-modal-display` / `close-modal-display` triggers and the mission page's
 > `krtModalOpen` / `krtModalClose` (kept as aliases). What the contract guarantees for every dialog:
-> the class state below; focus moves in on open (`[autofocus]`, else the first visible field, else
-> the frame — never a button, so Enter can not hit „Löschen") and returns to the opening control on
+> the class state below; focus moves in on open (`[autofocus]`, else the cancel button of a dialog
+> that only asks, else the first visible field, else the frame — never a button that acts, so Enter
+> can not hit „Löschen") and returns to the opening control on
 > close; **Escape closes the topmost dialog** by clicking its own close control, so whatever the page
 > does on close still runs (a dialog may opt out with `data-modal-static`). **A press that started
 > inside the dialog frame never dismisses it:** a text selection dragged out of a field and released
@@ -435,6 +436,18 @@ enabled in `frontend/eslint.config.mjs` (checked 2026-09-22) — see Open questi
 > the maintenance banner move with the topmost dialog: into one that opens above them, and on to the
 > dialog under it, else to the body, when it closes. The topmost dialog is the one opened last,
 > wherever it stands in the document.
+>
+> **A dialog that only asks opens on its cancel button** (owner decision, 2026-12-26), so two quick
+> presses of Enter delete, reverse and book nothing. `krtModal` recognises it: its foot offers
+> `.btn-ghost`, the cancel button, beside another action, and it either shows no field, or its action
+> is a `.btn-danger` and no `required` field is empty. While a required reason or word is missing,
+> the focus is on the first field instead. Where the safe button is not a `.btn-ghost`, or a dialog
+> with fields opens ready to send, the template sets `autofocus` on it: „Zurück" on unsaved changes,
+> „Später" on a changed unit, and „Abbrechen" on a Bank confirmation, a P4K APPLY and a booking out
+> of stock, which is preset to the whole entry. Whenever the focus goes to a button of the foot, the
+> dialog is described by its text. The confirmations inside a page (lifting a P4K correction, the
+> preview of a P4K review) put the focus on „Abbrechen" too. A dialog that is filled in and sent
+> with Enter keeps the focus on its first field.
 >
 > **The focus returns also to a control rendered anew.** When the control that opened a dialog or a
 > question left the page meanwhile, the one with the same `id` takes the focus. Without one, or when
@@ -535,6 +548,9 @@ the frame.
   a question is cancelled when the dialog under it closes.
 - [x] A question opens with the focus on „Abbrechen": a second Enter cancels it, and Tab and Enter
   confirm it. A held Enter neither answers one nor opens it again.
+- [x] A dialog that only asks opens on „Abbrechen", and one whose required field is empty on its
+  first field. No template sets `autofocus` on a submit, danger or primary button, every dialog
+  that asks names its cancel button, and no script gives the focus to a button that confirms.
 - [x] Escape on the question of a stale save leaves the dialog and what was typed in it, and the
   save button has the focus again.
 - [x] A dialog that opens takes the toasts and the maintenance banner with it and hands them back.

@@ -1295,6 +1295,19 @@ val testConfirmDialogJs =
     inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
   }
 
+val testDialogFocusJs =
+  registerNodeScriptTest(
+    "testDialogFocusJs",
+    "Tests of where a dialog opens: one that only asks on its cancel button, one that is filled in on its first field; holds every template and script to it.",
+    "scripts/krt-dialog-focus.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/browser-page.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/templates"))
+  }
+
 val testShortcutsJs =
   registerNodeScriptTest(
     "testShortcutsJs",
@@ -2280,6 +2293,7 @@ tasks.named("check").configure {
     testBankLiveSyncJs,
     testBankConfirmModalJs,
     testConfirmDialogJs,
+    testDialogFocusJs,
     testMemberRolesJs,
     testHomeLocationJs,
     testOrdersMoneyBankJs,
