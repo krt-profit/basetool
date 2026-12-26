@@ -98,10 +98,25 @@ class P4kRandomParityImportTest {
   private static LongStream seeds() {
     return Pattern.compile(",")
         .splitAsStream(Objects.requireNonNullElse(System.getenv(SEEDS), SUITE))
-        .map(part -> part.split("-", 2))
-        .flatMapToLong(range ->
-            LongStream.rangeClosed(
-                Long.parseLong(range[0]), Long.parseLong(range[range.length - 1])));
+        .flatMapToLong(P4kRandomParityImportTest::range);
+  }
+
+  /**
+   * Reads a seed or a range of seeds.
+   *
+   * @param part one part of the list of seeds
+   * @return the seeds
+   * @throws IllegalArgumentException when the part is neither
+   */
+  @NotNull
+  private static LongStream range(@NotNull String part) {
+    String[] ends = part.split("-", 2);
+    try {
+      return LongStream.rangeClosed(Long.parseLong(ends[0]), Long.parseLong(ends[ends.length - 1]));
+    } catch (NumberFormatException e) {
+      throw new IllegalArgumentException(
+          SEEDS + " takes seeds and ranges of seeds, as in 7,20-40, not " + part, e);
+    }
   }
 
   @ParameterizedTest
