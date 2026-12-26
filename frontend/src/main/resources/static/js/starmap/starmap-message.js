@@ -25,9 +25,13 @@ import { mapText } from '/js/starmap/starmap-text.js';
 
 /** The message, which stays until the member's next step. */
 export class MapMessage {
-    /** @param {HTMLElement} region the live region it stands in */
-    constructor(region) {
+    /**
+     * @param {HTMLElement} region the live region it stands in
+     * @param {HTMLElement} map the map area, which takes the keyboard focus of a button that is gone
+     */
+    constructor(region, map) {
         this.region = region;
+        this.map = map;
         /** @type {(() => void) | null} */
         this.undo = null;
         region.addEventListener('click', (event) => {
@@ -57,6 +61,6 @@ export class MapMessage {
     /** Takes the message away. */
     clear() {
         this.undo = null;
-        updateRegion(this.region, krtHtml``);
+        updateRegion(this.region, krtHtml``, () => this.map);
     }
 }

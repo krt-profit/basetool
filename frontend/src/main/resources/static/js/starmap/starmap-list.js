@@ -125,7 +125,7 @@ function placeLists(state, focus) {
  * @returns {ListRow} the row „Über …"
  */
 function aboutRow(row) {
-    return { ...row, name: mapText('area.about', row.name) };
+    return { ...row, name: mapText('area.about', row.name), about: true };
 }
 
 /**

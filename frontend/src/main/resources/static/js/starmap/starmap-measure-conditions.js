@@ -243,7 +243,7 @@ export class MeasuringConditions {
         const { choice, readAvoided } = this.ports;
         driveField.hidden = this.drives === null;
         if (this.drives) updateRegion(drive, this.driveOptions(this.drives));
-        updateRegion(note, this.noteMarkup());
+        updateRegion(note, this.noteMarkup(), () => avoid);
         const { connections, starSystemIds } = readAvoided();
         const count = connections.length + starSystemIds.length;
         avoid.checked = choice.avoid;

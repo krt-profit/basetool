@@ -33,6 +33,7 @@ const shownMarkup = new WeakMap();
  *
  * @typedef {object} HeldEntry
  * @property {DOMStringMap} data its data attributes
+ * @property {string | null} href where it leads, null for no link
  * @property {boolean} waited whether it is a button that waited for what it asked for
  */
 
@@ -49,7 +50,8 @@ function focusable(region) {
 
 /**
  * Finds what takes the focus of an entry a region replaced. The same entry is the one whose data values
- * were all on the replaced one, so the way back out of an entry leads to it. A button that waited for
+ * were all on the replaced one, so the way back out of an entry leads to it; a link without data is the
+ * same as one to the same address. A button that waited for
  * more rows hands the focus to the first of them, which carries `data-first-new` with the button's
  * `data-more`. The region itself takes the focus of an entry that is gone, as Enter does nothing there.
  *
@@ -60,13 +62,15 @@ function focusable(region) {
  * @returns {HTMLElement | null} the same entry, else the named one, else the current one, else the
  *     region, or null for an empty one
  */
-function heirOf(region, { data, waited }, nameHeir) {
+function heirOf(region, { data, href, waited }, nameHeir) {
     const entries = /** @type {HTMLElement[]} */ ([
         ...region.querySelectorAll('button, input, a[href], [tabindex]'),
     ]);
-    const isSame = (/** @type {HTMLElement} */ { dataset }) => {
-        const own = Object.entries(dataset);
-        return own.length > 0 && own.every(([key, value]) => data[key] === value);
+    const isSame = (/** @type {HTMLElement} */ entry) => {
+        const own = Object.entries(entry.dataset);
+        return own.length > 0
+            ? own.every(([key, value]) => data[key] === value)
+            : href !== null && entry.getAttribute('href') === href;
     };
     const isNew = (/** @type {HTMLElement} */ { dataset }) =>
         data.more !== undefined && dataset.firstNew === data.more;
@@ -120,6 +124,7 @@ export function updateRegion(region, markup, nameHeir) {
         active && active !== region && region.contains(active)
             ? {
                   data: { ...active.dataset },
+                  href: active.getAttribute('href'),
                   waited: active.getAttribute('aria-disabled') === 'true',
               }
             : null;

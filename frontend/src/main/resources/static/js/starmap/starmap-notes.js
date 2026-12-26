@@ -75,8 +75,9 @@ function loadingNote(name) {
 /**
  * Shows the loading states.
  *
- * @param {{ status: HTMLElement, alerts: HTMLElement }} regions the live regions for what loads and
- *     for what failed
+ * @param {{ status: HTMLElement, alerts: HTMLElement, map: HTMLElement }} regions the live regions for
+ *     what loads and for what failed, and the map area, which takes the keyboard focus of a note that is
+ *     gone
  * @param {StarmapLoader} loader the loading states
  * @param {StarmapModel} model the names of the systems
  * @param {ReadNote[]} reads what is read beside the systems
@@ -98,5 +99,6 @@ export function renderNotes(regions, loader, model, reads) {
                 ? krtHtml`<p class="alert alert-warning map-note">${mapText('limited')}</p>`
                 : ''
         }`,
+        () => regions.map,
     );
 }

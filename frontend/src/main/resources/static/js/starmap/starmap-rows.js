@@ -40,6 +40,7 @@ import { mapText } from '/js/starmap/starmap-text.js';
  * @property {number} [count] how many places it holds
  * @property {KrtHtml} [value] what stands at its end instead of the count
  * @property {Iterable<string>} [signs] the stock signs
+ * @property {boolean} [about] whether it opens the details of the level on screen
  */
 
 /**
@@ -80,7 +81,7 @@ export function rowItem(row, selected) {
     const chosen = row.id === selected;
     return krtHtml`<li><button type="button" class="master-row${
         chosen ? ' is-active' : ''
-    }" data-map-id="${row.id}"${
+    }" data-map-id="${row.id}"${row.about ? krtHtml` data-map-about` : ''}${
         chosen ? krtHtml` aria-current="true"` : ''
     }>${rowSymbol(row)}<span class="place-list__main">${row.name}<span class="place-list__sub">${
         row.sub

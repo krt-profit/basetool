@@ -108,6 +108,7 @@ function initStarmap() {
     const regions = {
         status: pageElement('starmap-status'),
         alerts: pageElement('starmap-alerts'),
+        map: pageElement('starmap-canvas'),
     };
 
     const storage = () => window.localStorage;
@@ -116,7 +117,7 @@ function initStarmap() {
     Object.entries(choices.layers).forEach(([id, on]) => layers.switchTo(id, on));
 
     const model = new StarmapModel();
-    const message = new MapMessage(pageElement('starmap-message'));
+    const message = new MapMessage(pageElement('starmap-message'), pageElement('starmap-canvas'));
     const filtering = new MapFiltering(
         {
             menu: pageElement('starmap-filter'),

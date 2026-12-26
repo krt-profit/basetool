@@ -121,9 +121,14 @@ const ON = krtHtml`<button data-act="on" data-step="1">On</button>`;
 {
     const link = krtHtml`<a href="/x">x</a>`;
     assert.equal(
-        heirAfter(link, 'a', krtHtml`<p>a</p>${BACK}${link}`),
+        heirAfter(link, 'a', krtHtml`<p>a</p>${BACK}${link}`).getAttribute?.('href'),
+        '/x',
+        'a link without data is the one that leads to the same page',
+    );
+    assert.equal(
+        heirAfter(link, 'a', krtHtml`${BACK}<a href="/y">x</a><p tabindex="-1">x</p>`),
         'region',
-        'an entry without data is no other one without data',
+        'not one that leads elsewhere, nor anything else without data',
     );
 }
 
@@ -201,6 +206,12 @@ const ON = krtHtml`<button data-act="on" data-step="1">On</button>`;
         heirAfter(before, '#region', after, { attributes: ' tabindex="-1"' }),
         'region',
         'and one on the region itself stays there',
+    );
+    const current = krtHtml`<button aria-current="true" data-act="on">On</button>`;
+    assert.equal(
+        heirAfter(before, '#region', current, { attributes: ' tabindex="-1"' }),
+        'region',
+        'also beside a current entry',
     );
     assert.equal(heirAfter(before, 'button', krtHtml``).nodeName, 'BODY', 'nothing holds none');
 }
