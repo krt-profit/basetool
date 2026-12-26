@@ -61,7 +61,8 @@ function follower({ write, reads = [] }) {
 const accepted = async () => ({ ok: true, status: 202, body: running() });
 
 /** An error of a read. */
-const failure = (status) => Object.assign(new Error('read'), { status });
+const failure = (status, code) =>
+    Object.assign(new Error('read'), { status, problem: code ? { code } : null });
 
 test('a started job is followed until it ends', async () => {
     const { jobs, did } = follower({
@@ -130,6 +131,20 @@ test('a job that is gone is lost at once, a failed read is asked again', async (
 
     assert.deepEqual(did.jobs, ['RUNNING', 'RUNNING']);
     assert.deepEqual(did.lost, ['job']);
+});
+
+test('a job is not lost while the route tool is switched off', async () => {
+    const { jobs, did } = follower({
+        write: accepted,
+        reads: [failure(404, 'TRADE_ROUTES_DISABLED'), job([])],
+    });
+    await jobs.start('search', {});
+    for (let round = 0; round < 2; round += 1) {
+        did.timers.filter(Boolean).at(-1).run();
+        await settle();
+    }
+
+    assert.deepEqual([did.jobs, did.lost], [['RUNNING', 'COMPLETED'], []]);
 });
 
 test('the answer of a job the page left is dropped', async () => {

@@ -19,6 +19,7 @@
 
 /** Starts a route job, follows it to its end and stops it (REQ-TRADE-039 to REQ-TRADE-042). */
 
+import { lossOf } from '/js/traderoute/lost-answer.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
 /** @import { RouteFetch } from '/js/traderoute/route-write.js' */
@@ -44,9 +45,6 @@ const PATIENCE = 5;
 
 /** The refusal of a job that cannot be read any more. */
 export const JOB_EXPIRED = 'TRADE_ROUTE_JOB_EXPIRED';
-
-/** The HTTP status of a job that cannot be read any more. */
-const GONE = 404;
 
 /** The statuses of a job that still changes. */
 const OPEN = ['QUEUED', 'RUNNING'];
@@ -95,7 +93,7 @@ export async function isHeld(fetch, jobId) {
         await fetch.getJson(`${JOBS}/${jobId}`);
         return true;
     } catch (error) {
-        return /** @type {{ status?: number }} */ (error).status !== GONE;
+        return lossOf(error) !== 'gone';
     }
 }
 
@@ -227,8 +225,8 @@ export class RouteJobs {
             });
             if (turn === this.turn) this.take(job);
         } catch (error) {
-            const { name, status } = /** @type {Error & { status: number }} */ (error);
-            if (turn === this.turn && name !== 'AbortError') this.failed(followed, status);
+            const { name } = /** @type {Error} */ (error);
+            if (turn === this.turn && name !== 'AbortError') this.failed(followed, error);
         }
     }
 
@@ -248,11 +246,11 @@ export class RouteJobs {
      * Takes a read that failed: the job is gone, or the page asks again.
      *
      * @param {string} jobId the job
-     * @param {number} status the HTTP status
+     * @param {unknown} error the failure
      */
-    failed(jobId, status) {
+    failed(jobId, error) {
         this.failures += 1;
-        if (status === GONE || this.failures > PATIENCE) {
+        if (lossOf(error) === 'gone' || this.failures > PATIENCE) {
             this.leave();
             this.ports.onLost(jobId);
         } else this.plan();

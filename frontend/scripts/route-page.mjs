@@ -275,7 +275,7 @@ export async function openPage({
                 if (slow[url]) return slow[url];
                 const { ok, status, body } = await answer('GET', url);
                 if (ok) return body;
-                throw Object.assign(new Error('read'), { status, code: body?.code });
+                throw Object.assign(new Error('read'), { status, problem: body });
             },
         },
         krtLiveSync: {

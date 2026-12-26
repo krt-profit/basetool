@@ -2638,6 +2638,8 @@ in both message bundles. Phone means up to 768 px.
 - A `404` or `409` is a refusal and is told as one. It is read after only when an earlier request for
   the same change got no answer, and only for a stale version or a missing object, because then the
   earlier request may have done the work.
+- A 404 TRADE_ROUTES_DISABLED tells nothing about a route or a computation: the page does not call
+  either gone. It goes on asking for a running computation as after an answer that never came.
 - A dialog that adds a route to a mission, a unit or the saved routes, or shares one, reads that list
   after a lost answer, also when it is closed by then. A new route is the member's when its name, its
   note and its content are the sent ones. The content is the stop sequence and the figures a list
@@ -2664,11 +2666,12 @@ in both message bundles. Phone means up to 768 px.
 - [x] A route that differs from the sent one in its content is named and never taken for it.
 - [x] An update that was not stored is never told as stored because the route looked like it before.
 - [x] A refusal is told as one unless an earlier request for the same change got no answer.
+- [x] While the route tool is off, the page calls no route and no computation gone.
 - [x] A late answer changes no other opening of its dialog and no other route or search.
 
 **Enforced by:** `:frontend:testRoutePlannerJs`, `:frontend:testRouteListPagesJs`,
 `:frontend:testMissionRoutesPageJs`, `:frontend:testRouteStoredPageJs`,
-`:frontend:testRouteWriteJs`, `TradeRoutesE2eTest`
+`:frontend:testRouteWriteJs`, `:frontend:testRouteJobJs`, `TradeRoutesE2eTest`
 
 #### REQ-TRADE-112 — A mission tab "Routen" holds the mission's routes in order
 

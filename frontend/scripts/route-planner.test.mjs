@@ -37,6 +37,7 @@ const TWO_BUYS = route([
 const REQUEST = { ships: [{ shipTypeId: 'cutlass', count: 1, reservedScu: 0 }], maxStops: 3 };
 const SAVED = { id: 'r1', name: 'Saved gold', note: null, contentVersion: 1 };
 const EXPIRED = { status: 404, body: { code: 'TRADE_ROUTE_JOB_EXPIRED', detail: 'expired' } };
+const SWITCHED_OFF = { status: 404, body: { code: 'TRADE_ROUTES_DISABLED', detail: 'off' } };
 
 /** A search with a result the backend still holds unless told otherwise. */
 const found = (id, extra = {}) => job([SHOWN], { id, request: REQUEST, ...extra });
@@ -1605,6 +1606,27 @@ test('an update refused under an open dialog leaves the dialog alone and asks th
     assert.equal(page.asked(update).length, 2);
     assert.equal(page.did.opened.at(-1), 'route-conflict-modal');
 });
+
+test('an update refused while the route tool is off does not call the route deleted', async () => {
+    for (const { source, content } of Object.values(UPDATED)) {
+        const page = await changedOf(source, { [content]: () => SWITCHED_OFF });
+        await page.press('[data-route-action="update"]');
+
+        assert.deepEqual([page.did.opened, page.did.errors], [[], ['off']], source.kind);
+    }
+});
+
+test('a route is not planned anew because the route tool is off', async () => {
+    const page = await planner({
+        work: kept(),
+        answers: { [`GET ${JOBS}/old`]: () => SWITCHED_OFF },
+    });
+    await page.press('[data-route-action="save"]');
+
+    assert.equal(page.asked(`POST ${JOBS}/replan`).length, 0);
+    assert.deepEqual(page.did.opened, ['route-save-modal']);
+});
+
 test('an update whose computed route is gone is no success, whatever the list shows', async () => {
     for (const { source, content, list, listed } of Object.values(UPDATED)) {
         const page = await changedOf(source, {

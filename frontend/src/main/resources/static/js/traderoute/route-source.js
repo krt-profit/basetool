@@ -24,6 +24,7 @@
 
 import { showFrontendErrorToast } from '/js/kernel/toast.js';
 import { isEnded, JOB_EXPIRED } from '/js/traderoute/route-job.js';
+import { lossOf } from '/js/traderoute/lost-answer.js';
 import { storedRouteUrl } from '/js/traderoute/route-address.js';
 import { unitsOf } from '/js/traderoute/mission-plan.js';
 import { replacedRoute } from '/js/traderoute/route-outcomes.js';
@@ -57,9 +58,6 @@ const CONFLICT = 409;
 
 /** The refusal of a plan whose ships are not the ones the mission's units bring. */
 const FLEET_CHANGED = 'TRADE_ROUTE_FLEET_CHANGED';
-
-/** The answer to an update whose route or computation is gone. */
-const NOT_FOUND = 404;
 
 /**
  * Finds the shown route.
@@ -323,7 +321,7 @@ export async function updateSource(
         },
         onError: (status, body) => {
             const { code } = /** @type {{ code?: string }} */ (body ?? {});
-            const gone = status === NOT_FOUND && code !== JOB_EXPIRED;
+            const gone = lossOf({ status, problem: body }) === 'gone' && code !== JOB_EXPIRED;
             if ((status !== CONFLICT || code === FLEET_CHANGED) && !gone) return false;
             if (work.source === source) onConflict(gone ? 'deleted' : 'changed');
             else showFrontendErrorToast(routeText('update.failed'));
