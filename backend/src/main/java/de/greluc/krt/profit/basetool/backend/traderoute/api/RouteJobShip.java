@@ -55,13 +55,24 @@ public record RouteJobShip(
   }
 
   /**
+   * Names another drive the route counts with.
+   *
+   * @param drive the drive, or {@code null} for an unknown one
+   * @return the same ship with that drive
+   */
+  @NotNull
+  public RouteJobShip withDrive(@Nullable RouteShipDrive drive) {
+    return new RouteJobShip(shipTypeId, hangarShipId, plannedScu, values.withDrive(drive), loadout);
+  }
+
+  /**
    * Leaves out which drive the route counts with.
    *
    * @return the same ship without its drive
    */
   @NotNull
   public RouteJobShip withoutDrive() {
-    return new RouteJobShip(shipTypeId, hangarShipId, plannedScu, values.withDrive(null), loadout);
+    return withDrive(null);
   }
 
   /**

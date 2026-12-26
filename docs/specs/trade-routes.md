@@ -2472,8 +2472,12 @@ Recorded in
   claim too much. The "≈" of a duration stands for them as well, also where the drive is withheld. A
   drive's reason reads "Werksantrieb angenommen", and a ship that its loadout leaves
   no room reads "kein Frachtraum". A plan without a fleet has no owner to ask, so it tells every reader
-  only that much. Where a drive was chosen, a plan without a fleet and a stored copy keep nothing of the
-  drive the ship brought; once the choice is taken back, the drive is unknown.
+  only that much.
+- **A stored plan speaks of the ships it is stored for.** What it says of a unit's loadout is what the
+  ship the unit has at that moment brings, also when the route was computed while the unit had another
+  ship that holds and flies the same; for a ship that does not, the plan is refused. Where a drive was chosen, no stored plan and no stored copy keeps
+  anything of the drive the ship brought. Without a fleet that drive is unknown once the choice is taken
+  back.
 - A crew member of a fleet unit sees their part highlighted (REQ-TRADE-113).
 - An operation shows the routes of its linked missions read only, under the operation's visibility
   (REQ-ORG-027); it has no routes of its own. A mission the reader may not see is left out, name
@@ -2491,14 +2495,17 @@ Recorded in
 - [x] An owner outside the circle sees the drive of their own ship in the stored plan, in the opened
   route and in a copy, and of no other ship; also where today's fleet has fewer ships and the route
   cannot be computed.
-- [x] A plan without a fleet names no drive behind a chosen one, neither opened nor copied.
+- [x] A stored plan names no drive behind a chosen one, neither opened nor copied, with a fleet or
+  without.
+- [x] A plan computed for one ship and stored after the unit got another tells the new ship's owner
+  nothing of the first one's drive.
 - [x] A reader outside the circle sees "≈" at the duration of a withheld drive, and no reason.
 - [x] A reader outside the circle sees an estimated hold marked, and neither a drive's reason nor a ship
   without room names a loadout to them.
 - [x] An operation lists its missions' routes and offers no write.
 
-**Enforced by:** `RouteContentTest`, `MissionRouteViewsTest`, `MissionRouteJobsTest`, `RouteEchoTest`,
-`RouteReopeningTest`, `LoadoutSightTest`, `MissionRouteBoardServiceTest`,
+**Enforced by:** `RouteContentTest`, `FleetPlanTest`, `MissionRouteViewsTest`, `MissionRouteJobsTest`,
+`RouteEchoTest`, `RouteReopeningTest`, `LoadoutSightTest`, `MissionRouteBoardServiceTest`,
 `MissionRoutesControllerTest`, `OperationRoutesServiceTest`, `:frontend:testMissionRoutesPageJs`
 
 #### REQ-TRADE-105 — A route copied out of a mission turns hangar ships into types

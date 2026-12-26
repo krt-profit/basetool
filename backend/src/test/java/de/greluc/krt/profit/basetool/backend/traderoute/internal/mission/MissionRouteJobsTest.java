@@ -55,6 +55,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.RouteEdits
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.RouteReopening;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.StoredRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.RouteSearches;
 import de.greluc.krt.profit.basetool.backend.travel.TestDrives;
 import de.greluc.krt.profit.basetool.backend.travel.api.ShipDrive;
@@ -275,6 +276,47 @@ class MissionRouteJobsTest {
 
     assertThat(opened().content().getShips().getFirst().values().drive()).isEqualTo(CRAFTED);
     assertThat(echo().concealed()).containsExactly(0);
+  }
+
+  @Test
+  void aPlanStoredForAnotherShipTellsItsOwnerNothingOfTheOneItWasComputedWith() {
+    FleetShip swapped =
+        new FleetShip(
+            new RouteUnit(alpha.unit().id(), "Alpha", SHIP_TYPE, OWN_SHIP, null, true, false),
+            "Hauler",
+            null,
+            OWN_SHIP,
+            hold(RouteShipDrive.of(FACTORY)),
+            74,
+            null);
+    RouteShipDrive chosen = RouteShipDrive.of(TestDrives.known(TestDrives.HURACAN));
+    RouteShipEntry entry = alpha.entry(7_000L, 2, UUID.randomUUID());
+    FleetPlan plan =
+        FleetPlan.of(
+            new JobRoute(
+                RouteJobKind.REPLAN,
+                true,
+                RouteWorld.request(3, false).withShips(List.of(entry)).withStopTimes(TIMES),
+                List.of(new RouteJobShip(SHIP_TYPE, null, 72, hold(chosen), null)),
+                new RandomRoutes().route(),
+                "before"),
+            List.of(alpha.unit().id()),
+            new FleetBoard(List.of(swapped)));
+    routes
+        .findByIdAndMissionId(ROUTE, MISSION)
+        .orElseThrow()
+        .store(plan.content(), plan.fleet(), Instant.EPOCH);
+    when(fleets.read(MISSION)).thenReturn(new FleetBoard(List.of()));
+    when(missions.readable(MISSION))
+        .thenReturn(
+            new RouteMission(
+                MISSION, "Haul", null, 0, true, false, sight(LoadoutReach.OWN, OWN_SHIP)));
+
+    jobs.copy(CALLER, MISSION, ROUTE);
+
+    assertThat(opened().content().getRequest().ships())
+        .containsExactly(entry.withValues(hold(null)));
+    assertThat(opened().content().getShips().getFirst().values().drive()).isEqualTo(chosen);
   }
 
   @Test

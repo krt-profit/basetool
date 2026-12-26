@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal.mission;
 
 import de.greluc.krt.profit.basetool.backend.mission.api.LoadoutSight;
 import de.greluc.krt.profit.basetool.backend.mission.api.RouteUnit;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipDrive;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipValues;
@@ -87,6 +88,33 @@ record FleetShip(
       return values == null && asked == null;
     }
     return entry.quantumDriveId() == null ? values.performsLike(asked) : holdsLike(asked);
+  }
+
+  /**
+   * Restates an entry this ship {@link #isIn} with what the ship itself brings, so that nothing is
+   * left of the loadout the entry was computed with. A chosen drive hides the ship's own one.
+   *
+   * @param computed the entry
+   * @return the entry a plan is stored with
+   */
+  @NotNull
+  RouteShipEntry restated(@NotNull RouteShipEntry computed) {
+    RouteShipEntry today = computed.withValues(values);
+    return computed.quantumDriveId() == null ? today : today.withoutOwnDrive();
+  }
+
+  /**
+   * Restates what a plan counts with for this ship: the drive out of a loadout is the ship's own.
+   *
+   * @param planned the ship as the plan was computed
+   * @param computed its entry, which this ship {@link #isIn}
+   * @return the ship a plan is stored with
+   */
+  @NotNull
+  RouteJobShip restated(@NotNull RouteJobShip planned, @NotNull RouteShipEntry computed) {
+    return computed.quantumDriveId() != null || values == null || values.drive() == null
+        ? planned
+        : planned.withDrive(values.drive());
   }
 
   /**
