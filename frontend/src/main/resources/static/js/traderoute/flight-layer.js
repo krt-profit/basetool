@@ -21,6 +21,7 @@
 
 import { krtModal } from '/js/kernel/krt-modal.js';
 import { showFrontendSuccessToast } from '/js/kernel/toast.js';
+import { cancelOpening } from '/js/traderoute/flight-claim.js';
 import { FlightView } from '/js/traderoute/flight-view.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
@@ -69,14 +70,15 @@ function viewHost() {
 /**
  * Opens a flight over the page. The layer closes with its button or once the flight is over; a flight
  * that ends here shows its end first. A view that is still open gives way, and hears so before the new
- * one opens.
+ * one opens, and an opening that is under way is cancelled.
  *
  * @param {FlightViewPorts & FlightLayerPorts} ports what the view and the layer work with
  */
 export function openFlight(ports) {
+    cancelOpening();
     letGo?.();
     const { store, heading, showEnd, onClosed } = ports;
-    const layer = part(LAYER);
+    const layer = /** @type {HTMLDialogElement} */ (part(LAYER));
     const content = part(`${LAYER}-content`);
     const title = part(`${LAYER}-title`);
     const host = viewHost();
@@ -124,15 +126,19 @@ export function openFlight(ports) {
         view.leave();
     };
     const gone = () => {
-        layer.removeEventListener('close', gone);
+        layer.removeEventListener('close', closed);
         letGo = null;
         open = false;
         leave();
         content.replaceChildren();
         onClosed?.();
     };
+    // The browser reports a close late, when the next view may already stand in the open layer.
+    const closed = () => {
+        if (!layer.open) gone();
+    };
     letGo = gone;
-    layer.addEventListener('close', gone);
+    layer.addEventListener('close', closed);
     name();
     krtModal.open(layer, { focus: host.querySelector('#flight-step') });
 }

@@ -32,6 +32,7 @@ import {
     tickAim,
     walkAim,
 } from '/js/traderoute/flight-aims.js';
+import { answerWithin } from '/js/traderoute/answer-time.js';
 import { isLost } from '/js/traderoute/lost-answer.js';
 import { isAbout, noNews, OPEN_FOR, OpenWrites, verdictOn } from '/js/traderoute/open-writes.js';
 
@@ -47,12 +48,6 @@ const NONE = 404;
 
 /** The first HTTP status of a request the server did not do. */
 const REFUSED = 400;
-
-/**
- * How long the page waits for an answer in milliseconds. The frontend gives a write up sooner, so its
- * own answer comes first; a read it repeats may take longer.
- */
-const ANSWER_WITHIN = 10_000;
 
 /** The refusals of the flight as it is, which share the HTTP status of an older state. */
 const REFUSALS = [
@@ -353,31 +348,16 @@ export class FlightStore {
     /** @returns {Promise<Flight | null | undefined>} the flight, undefined when nobody answers */
     async ask() {
         try {
-            const flight = await this.within(this.ports.fetch.getJson(FLIGHT), undefined);
+            const flight = await answerWithin(
+                this.ports.fetch.getJson(FLIGHT),
+                undefined,
+                this.ports,
+            );
             this.failure = null;
             return flight;
         } catch (error) {
             this.failure = /** @type {KrtReadError} */ (error);
             return undefined;
-        }
-    }
-
-    /**
-     * Waits for an answer for a limited time.
-     *
-     * @template T
-     * @param {Promise<T>} answer the answer
-     * @param {T} late what stands for it once the time is up
-     * @returns {Promise<T>} the answer or its stand-in
-     */
-    async within(answer, late) {
-        /** @type {PromiseWithResolvers<T>} */
-        const { promise, resolve } = Promise.withResolvers();
-        const timer = this.ports.later(() => resolve(late), ANSWER_WITHIN);
-        try {
-            return await Promise.race([answer, promise]);
-        } finally {
-            this.ports.cancel(timer);
         }
     }
 
@@ -418,7 +398,7 @@ export class FlightStore {
                 onNetworkError: () => true,
             });
             const none = { ok: false, status: 0, body: null };
-            const settled = await this.within(answer, none);
+            const settled = await answerWithin(answer, none, this.ports);
             if (settled === none) {
                 void answer.then(({ ok }) => {
                     if (ok) this.confirmed.add(sent);

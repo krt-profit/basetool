@@ -47,6 +47,7 @@ import { routeText } from '/js/traderoute/route-text.js';
  * @property {Pick<FlightRights, 'fly'>} rights whether the member may step it
  * @property {Pick<FlightPorts, 'later' | 'cancel'>} timers runs something after a delay
  * @property {() => unknown} view opens the flight view over the map
+ * @property {() => void} cancelView cancels an opening of that view that is under way
  */
 
 /**

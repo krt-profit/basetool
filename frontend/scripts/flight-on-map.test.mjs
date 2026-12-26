@@ -107,8 +107,11 @@ const VIEW = bundleModule('traderoute/starmap-route.js', {
     '/js/traderoute/rating-report.js': 'export const openReportDialog = () => {};',
     '/js/kernel/krt-modal.js': UI_STUBS['/js/kernel/krt-modal.js'].replace('const', 'export const'),
     '/js/kernel/krt-searchable-select.js': 'export const krtSearchableSelect = () => {};',
-    '/js/traderoute/flight-layer.js':
-        'export const openFlight = (ports) => window.views.push(ports);',
+    '/js/traderoute/flight-layer.js': `
+import { cancelOpening } from '/js/traderoute/flight-claim.js';
+export const openFlight = (ports) => window.views.push(ports);
+window.cancelOpening = cancelOpening;
+`,
     '/js/traderoute/route-reads.js':
         'export const readRatings = () => window.krtFetch.getJson("/api/proxy/ratings");\nexport const readRouteChoices = () => window.readChoices();',
     '/js/traderoute/member-flight.js': `
@@ -272,9 +275,14 @@ test('the list keeps its entries clear of the row of buttons, also with a notice
     seen.length = 0;
     await page.click('starmap-crumbs', { mapLevel: '' });
     assert.deepEqual(seen, [], 'a row that stays as high moves nothing');
+    row.offsetHeight = 130;
+    await page.resize(300, 300);
+    assert.equal(room[ROOM], '130px', 'the row wraps on a narrower page');
+    page.window.connected = false;
     row.offsetHeight = 160;
     await page.press('on');
-    assert.equal(seen[0], '160px', 'the room is there before the list scrolls');
+    assert.match(page.list(), /role="alert"/);
+    assert.deepEqual(seen, ['160px'], 'the notice alone moves the list, once there is room');
     page.element(BODY).parts = {};
     page.backend.state = null;
     await page.signal();
@@ -436,6 +444,70 @@ test('pressing again while the choices are read opens one flight view', async ()
     assert.equal(page.window.reads, 1);
 });
 
+test('closing the route or measuring cancels the flight view that is opening', async () => {
+    const closing = (page) => page.click(BODY, { mapRouteClose: '' });
+    const measuring = (page) => page.element('starmap-measure-toggle').fire('click');
+    for (const leave of [closing, measuring]) {
+        const page = await openFlight(flying());
+        const { readChoices } = page.window;
+        const read = Promise.withResolvers();
+        page.window.readChoices = () => read.promise;
+        await page.press('view');
+        await leave(page);
+        read.resolve(await readChoices());
+        await page.rest();
+        assert.equal(page.window.views.length, 0);
+        assert.deepEqual([...page.window.toasts], []);
+    }
+});
+
+test('a press after a cancelled opening opens one view, whatever becomes of the first', async () => {
+    const page = await openFlight(flying());
+    const choices = await page.window.readChoices();
+    const reads = [Promise.withResolvers(), Promise.withResolvers()];
+    let asked = 0;
+    page.window.readChoices = () => reads[asked++].promise;
+    await page.press('view');
+    page.window.cancelOpening();
+    await page.press('view');
+    assert.equal(asked, 2);
+    reads[0].reject(new Error('lost'));
+    await page.rest();
+    assert.deepEqual([...page.window.toasts], [], 'nobody waits for the first any more');
+    await page.press('view');
+    reads[1].resolve(choices);
+    await page.rest();
+    assert.equal(page.window.views.length, 1, 'the third press waits for the second');
+});
+
+test('an opening is also cancelled while the flight is read', async () => {
+    const page = await openFlight(flying());
+    const { serve } = page.window;
+    const answer = Promise.withResolvers();
+    page.window.serve = async (...asked) => {
+        await answer.promise;
+        return serve(...asked);
+    };
+    await page.press('view');
+    page.window.cancelOpening();
+    answer.resolve();
+    await page.rest();
+    assert.equal(page.window.views.length, 0);
+});
+
+test('choices nobody answers with leave the next press a new try', async () => {
+    const page = await openFlight(flying());
+    const { readChoices } = page.window;
+    page.window.readChoices = () => new Promise(() => {});
+    await page.press('view');
+    assert.deepEqual([...page.window.toasts], []);
+    await page.pass(10);
+    assert.match(page.window.toasts[0], /flight\.lost/);
+    page.window.readChoices = readChoices;
+    await page.press('view');
+    assert.equal(page.window.views.length, 1);
+});
+
 test('choices that cannot be read leave the map and are read again', async () => {
     const page = await openFlight(flying());
     const { readChoices } = page.window;
@@ -506,6 +578,25 @@ test('a flight that is read later by another part of the page takes the failure 
     assert.doesNotMatch(page.element('starmap-alerts').markup, /data-map-retry="route"/);
     await page.press('on');
     assert.deepEqual(backend.steps, ['0>1']);
+});
+
+test('a flight that is read during the wait after a refusal is not asked for again', async () => {
+    const backend = new Backend(ticked(flying()));
+    const serve = backend.serve.bind(backend);
+    let reads = 0;
+    let refuses = true;
+    backend.serve = (method, request) => {
+        if (method === 'GET') reads += 1;
+        if (!refuses) return serve(method, request);
+        return Promise.reject(Object.assign(new Error('busy'), { status: 429, retryAfter: 30 }));
+    };
+    const page = await openFlight(null, { backend });
+    refuses = false;
+    await page.signal();
+    assert.equal(page.element(ROUTE).hidden, false);
+    const before = reads;
+    await page.pass(30);
+    assert.equal(reads, before);
 });
 
 test('another flight that is read later is left to the next try', async () => {
@@ -648,6 +739,17 @@ test('a step of another device takes the focus from no other control', async () 
         await page.signal();
         assert.deepEqual(page.focused(), before);
     }
+});
+
+test('another stop in the same place of the route does not take the focus', async () => {
+    const page = await openWithFocus(ticked(flying()));
+    page.focus('[data-map-route-stop="1"]');
+    const next = later(page.backend.state, {}, 5);
+    next.route = copy(next.route);
+    next.route.stops[1] = stop('d', [], { placeId: 'twin-b' });
+    page.backend.state = next;
+    await page.signal();
+    assert.deepEqual(page.focused(), { mapFlightButtons: '' });
 });
 
 test('the end of a flight takes the focus from its buttons to its route', async () => {

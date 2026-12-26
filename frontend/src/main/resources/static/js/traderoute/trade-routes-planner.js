@@ -22,6 +22,7 @@
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { readRouteAvoidances, storeRouteAvoidances } from '/js/kernel/krt-route-avoidances.js';
 import { showKrtConfirm } from '/js/kernel/toast.js';
+import { cancelOpening } from '/js/traderoute/flight-claim.js';
 import { continueFlight } from '/js/traderoute/flight-opening.js';
 import { flightMapUrl } from '/js/traderoute/map-route-address.js';
 import { fly } from '/js/traderoute/flight-start.js';
@@ -290,6 +291,7 @@ async function start() {
     if (window.location.hash === SHIPS) planner.form.openGroup('ships');
     const openAsked = () => {
         if (window.location.hash === FLIGHT_HASH) void openFlight();
+        else cancelOpening();
     };
     window.addEventListener('hashchange', openAsked);
     openAsked();

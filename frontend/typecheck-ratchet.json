@@ -485,11 +485,13 @@
       "supply/supply-stats.js"
     ],
     "traderoute": [
+      "traderoute/answer-time.js",
       "traderoute/flight-adjust.js",
       "traderoute/flight-aims.js",
       "traderoute/flight-amounts.js",
       "traderoute/flight-bar.js",
       "traderoute/flight-card.js",
+      "traderoute/flight-claim.js",
       "traderoute/flight-conflict.js",
       "traderoute/flight-device.js",
       "traderoute/flight-editor.js",

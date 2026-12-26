@@ -21,8 +21,11 @@
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import vm from 'node:vm';
+import { flattenModule, UI_STUBS } from './flatten-module.mjs';
 import { flight, load as loading } from './flight-harness.mjs';
 import { FLIGHT, openFlight, REST } from './flight-page.mjs';
+import { miniDocument } from './mini-dom.mjs';
 
 const LAYER = 'flight-layer';
 const FINISH = `POST ${FLIGHT}/flight-1/finish`;
@@ -76,6 +79,29 @@ test('a view that opens again leaves the one before', async () => {
     assert.equal(addresses.length, left + 2, 'and each hears it once');
 });
 
+test('the late close of a view that is gone leaves the open one alone', async () => {
+    const page = await openFlight(flight(['a', 'b']));
+    const layer = page.document.getElementById(LAYER);
+    const left = page.did.addresses.length;
+    layer.open = true;
+    layer.fire('close');
+    assert.match(page.text(), /Terminal a/);
+    assert.equal(page.did.addresses.length, left);
+    layer.open = false;
+    layer.fire('close');
+    assert.equal(page.did.addresses.length, left + 1);
+});
+
+test('leaving the address of the flight cancels its opening', async () => {
+    const page = await openFlight(null);
+    page.held.state = flight(['a', 'b']);
+    ask(page);
+    page.window.location.hash = '';
+    ask(page);
+    await page.settle();
+    assert.equal(openings(page), 0);
+});
+
 test('the late end of a view that is gone leaves the open one alone', async () => {
     const entry = Promise.withResolvers();
     const page = await openFlight(atEnd(), {
@@ -104,4 +130,23 @@ test('a view that is closed waits for nothing', async () => {
     assert.equal(waiting().length, 1, 'its buttons rest at first');
     page.document.getElementById(LAYER).fire('close');
     assert.equal(waiting().length, 0);
+});
+
+test('opening another flight replaces the opening that is under way', () => {
+    const source = flattenModule(['traderoute/flight-layer.js', 'traderoute/flight-claim.js'], {
+        ...UI_STUBS,
+        '/js/traderoute/flight-view.js': 'class FlightView { leave() {} }',
+        '/js/traderoute/route-text.js': 'const routeText = (key) => key;',
+    });
+    const document = miniDocument(
+        ['', '-title', '-content'].map((end) => `<div id="${LAYER}${end}"></div>`).join(''),
+    );
+    const { claimLayer, openFlight: openLayer } = vm.runInNewContext(
+        `(() => { ${source}\nreturn { claimLayer, openFlight }; })()`,
+        { document },
+    );
+    const isDue = claimLayer();
+    assert.equal(isDue(), true);
+    openLayer({ store: { flight: null, listen: () => () => {} } });
+    assert.equal(isDue(), false);
 });

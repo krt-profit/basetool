@@ -20,6 +20,7 @@
 /** Adds the route view and the ratings to the starmap page (REQ-TRADE-188, REQ-TRADE-196). */
 
 import { extendMap } from '/js/kernel/krt-map-extensions.js';
+import { cancelOpening } from '/js/traderoute/flight-claim.js';
 import { openFlightView } from '/js/traderoute/map-flight-view.js';
 import { MapRatings } from '/js/traderoute/map-ratings.js';
 import { MapRoute } from '/js/traderoute/map-route.js';
@@ -49,6 +50,7 @@ extendMap((map) => {
                 cancel: (handle) => window.clearTimeout(handle),
             },
             view: openFlightView,
+            cancelView: cancelOpening,
         },
     );
 });

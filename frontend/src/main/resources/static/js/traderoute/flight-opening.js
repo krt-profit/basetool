@@ -21,6 +21,8 @@
 
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { showFrontendErrorToast } from '/js/kernel/toast.js';
+import { answerWithin } from '/js/traderoute/answer-time.js';
+import { claimLayer } from '/js/traderoute/flight-claim.js';
 import { showEnd } from '/js/traderoute/flight-end.js';
 import { flightFetch } from '/js/traderoute/flight-fetch.js';
 import { flightHeading } from '/js/traderoute/flight-head.js';
@@ -45,8 +47,23 @@ import { routeText } from '/js/traderoute/route-text.js';
  * @property {FlightViewPorts['onMap']} [onMap] names the starmap with the flight, left out over the map
  */
 
-/** The opening that is under way, null while none is. */
-let opening = /** @type {Promise<void> | null} */ (null);
+/** What measures the time of the page. */
+const TIMERS = {
+    later: (/** @type {() => void} */ run, /** @type {number} */ delay) =>
+        window.setTimeout(run, delay),
+    cancel: (/** @type {number} */ handle) => window.clearTimeout(handle),
+};
+
+/**
+ * An opening of the flight.
+ *
+ * @typedef {object} Opening
+ * @property {() => boolean} isDue whether nothing cancelled it
+ * @property {Promise<void>} done settles when it is over
+ */
+
+/** The last opening, null once it is over. */
+let opening = /** @type {Opening | null} */ (null);
 
 /** Takes the flight out of the address, so a reload does not open it again. */
 function forgetFlight() {
@@ -55,34 +72,55 @@ function forgetFlight() {
 }
 
 /**
- * Opens the flight the member flies. Asking again while it is under way waits for the same opening.
+ * Opens the flight the member flies. Asking again while it is under way waits for the same opening, and
+ * asks anew once that one was cancelled.
  *
  * @param {() => OpeningTools | Promise<OpeningTools>} prepare gets what the page opens it with
  * @returns {Promise<void>} settles when the flight is open or the member heard why it is not
  */
 export function continueFlight(prepare) {
-    opening ??= readAndOpen(prepare).finally(() => {
-        opening = null;
-    });
-    return opening;
+    if (opening?.isDue()) return opening.done;
+    const isDue = claimLayer();
+    const own = {
+        isDue,
+        done: readAndOpen(prepare, isDue).finally(() => {
+            if (opening === own) opening = null;
+        }),
+    };
+    opening = own;
+    return own.done;
 }
 
 /**
- * Reads the flight and opens it.
+ * Gets what the page opens the flight with, for a limited time.
+ *
+ * @param {() => OpeningTools | Promise<OpeningTools>} prepare gets it
+ * @returns {Promise<OpeningTools | null>} it, or null when it is not to be had
+ */
+async function toolsOf(prepare) {
+    try {
+        return await answerWithin(prepare(), null, TIMERS);
+    } catch (_ignored) {
+        return null;
+    }
+}
+
+/**
+ * Reads the flight and opens it, unless that is cancelled meanwhile.
  *
  * @param {() => OpeningTools | Promise<OpeningTools>} prepare gets what the page opens it with
+ * @param {() => boolean} isDue whether nothing cancelled it
  */
-async function readAndOpen(prepare) {
-    /** @type {OpeningTools} */
-    let tools;
-    try {
-        tools = await prepare();
-    } catch (_ignored) {
+async function readAndOpen(prepare, isDue) {
+    const tools = await toolsOf(prepare);
+    if (!isDue()) return;
+    if (tools === null) {
         showFrontendErrorToast(routeText('flight.lost'));
         return;
     }
     const { choices, buildOn, onMap } = tools;
     const read = await memberFlight.read();
+    if (!isDue()) return;
     if (!read || !memberFlight.flight) {
         showFrontendErrorToast(routeText(read ? 'flight.none' : 'flight.lost'));
         forgetFlight();
@@ -95,8 +133,7 @@ async function readAndOpen(prepare) {
         ratings: { read: readRatings, report: openReportDialog },
         edit: {
             fetch: flightFetch,
-            later: (run, delay) => window.setTimeout(run, delay),
-            cancel: (handle) => window.clearTimeout(handle),
+            ...TIMERS,
             dialogs: editDialogs,
         },
         stored: {

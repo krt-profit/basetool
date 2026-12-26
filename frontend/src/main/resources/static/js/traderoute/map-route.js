@@ -197,8 +197,9 @@ export class MapRoute {
         if (this.ending && this.map.measuring()) this.map.endMeasuring();
     }
 
-    /** Takes the route off the map. */
+    /** Takes the route off the map, and a flight view that is opening for it does not come up. */
     drop() {
+        this.flight.cancelView();
         this.opened?.leave();
         this.opened = null;
         this.drawn = null;
@@ -238,8 +239,9 @@ export class MapRoute {
         if (this.opened) markBegun();
     }
 
-    /** Leaves the member the measurement they start. */
+    /** Leaves the member the measurement they start, which hides the route. */
     measured() {
+        this.flight.cancelView();
         this.ending = false;
     }
 

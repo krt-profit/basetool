@@ -3454,7 +3454,11 @@ label is in both message bundles. Phone means up to 768 px.
 - A reader's view reads "Live · nur ansehen", with disabled checkboxes and no step buttons.
 - It shows the small map (REQ-TRADE-195) and "Auf der Sternenkarte" (REQ-TRADE-188).
 - A page shows one flight view at a time. Asking again while it opens waits for the same view; one that
-  opens while another is open takes its place, and nothing late of the earlier one touches it.
+  opens while another is open takes its place, and nothing late of the earlier one touches it. Another
+  flight also takes the place of an opening that is under way.
+- Whoever leaves what they opened the view from while it opens cancels it: by closing the route on the
+  starmap, by starting a measurement there, or by leaving the flight's address in the planner. An opening
+  waits 10 seconds for an answer, then the page says that it could not load the flight.
 
 **Acceptance**
 
@@ -3462,6 +3466,8 @@ label is in both message bundles. Phone means up to 768 px.
   *`flight-view.test.mjs`.*
 - [x] Two presses open one flight view, on the planner and on the starmap.
   *`flight-layer.test.mjs`, `flight-on-map.test.mjs`.*
+- [x] Closing the route on the starmap while the view opens leaves it closed.
+  *`flight-on-map.test.mjs`.*
 
 #### REQ-TRADE-156 — At a stop the flight view lists the loading jobs to tick
 
