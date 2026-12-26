@@ -549,10 +549,10 @@ lists the blueprints of the crafted parts with the recipe positions that take a 
 
 **Acceptance**
 
-- [ ] The editor's read, the calculator and the trade-route read agree on the part of every slot.
+- [x] The editor's read, the calculator and the trade-route read agree on the part of every slot.
 - [x] The number of queries does not grow with the number of slots.
 
-**Tests:** `LoadoutViewServiceTest`
+**Tests:** `LoadoutViewServiceTest`, `LoadoutSurfacesAgreeTest`
 
 ### The module
 

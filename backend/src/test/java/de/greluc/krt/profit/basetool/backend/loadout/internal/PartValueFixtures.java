@@ -92,6 +92,21 @@ final class PartValueFixtures {
   }
 
   /**
+   * Stores everything a flight with a quantum drive is computed from.
+   *
+   * @param item the drive
+   * @param speed its top speed in metres per second
+   */
+  void quantumDrive(@NotNull UUID item, double speed) {
+    stat(item, BlueprintStatProperty.QUANTUM_SPEED, speed);
+    fact(item, GameItemFact.QUANTUM_ENGAGE_SPEED, speed / 10);
+    fact(item, GameItemFact.QUANTUM_STAGE_ONE_ACCEL_RATE, 1_000_000);
+    fact(item, GameItemFact.QUANTUM_STAGE_TWO_ACCEL_RATE, 2_000_000);
+    fact(item, GameItemFact.QUANTUM_SPOOL_UP_TIME, 5);
+    fact(item, GameItemFact.QUANTUM_COOLDOWN_TIME, 10);
+  }
+
+  /**
    * Stores a ship weapon with one rapid fire mode of one projectile.
    *
    * @param item the weapon
