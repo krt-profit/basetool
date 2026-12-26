@@ -2155,12 +2155,13 @@ applications passes `PiiMasker`, every URL attribute `ObservationPrivacy`.
 
 **Acceptance**
 
-- [ ] The 31st lookup within a minute answers `429`, both kinds and web and exchange lookups counted
+- [x] The 31st lookup within a minute answers `429`, both kinds and web and exchange lookups counted
   together.
+  *`ShareLookupServiceTest`, `ExchangeTradeRouteOpeningTest`.*
 - [x] A revoked and an unknown code give the same answer.
 
-The budget holds for the web's lookup of both kinds; the exchange's lookup joins with its resource and
-calls the same `sharing.api.ShareLookup`. A malformed code spends a call and answers as an unknown one.
+The web's lookup of both kinds and the exchange's lookup call the same `sharing.api.ShareLookup` and
+spend one budget. A malformed code spends a call and answers as an unknown one.
 
 **Tests:** `ShareLookupServiceTest`, `ShareCodeControllerTest`, `KeyedWindowBudgetTest`
 
@@ -3426,7 +3427,8 @@ Einkaufswert" beside it.
 
 **Acceptance**
 
-- [ ] An edit made on the desktop is undone from the phone.
+- [x] An edit made on the desktop is undone from the phone.
+  *`FlightsTest`.*
 - [x] After a tick, and after an untick that plans the rest anew, "Rückgängig" has nothing to undo.
   *`FlightsTest`.*
 
@@ -3580,10 +3582,10 @@ failed. Its monitoring is REQ-TRADE-177.
   *`FlightsTest`.*
 - [x] A flight that cannot be ended holds up neither the others nor the entries, and the run fails.
   *`FlightCleanupTest`.*
-- [ ] A ship that left the hangar is gone from the mission route and its flight after the run; every
+- [x] A ship that left the hangar is gone from the mission route and its flight after the run; every
   reader sees the same as before, and no counter has moved.
   *`MissionGoneShipsTest`, `MissionRouteViewsTest`.*
-- [ ] A mission route that cannot be written holds up no other, and the run fails.
+- [x] A mission route that cannot be written holds up no other, and the run fails.
   *`GoneMissionShipsTest`, `FlightCleanupTest`.*
 
 ### Flight surfaces
@@ -3834,7 +3836,8 @@ jobs themselves
 
 - [ ] With the switch off a saved-route list answers `404 TRADE_ROUTES_DISABLED`, the state read
   answers, and the navigation shows no route-tool entry.
-- [ ] Switching off and on again keeps every stored route, report and flight.
+- [x] Switching off and on again keeps every stored route, report and flight.
+  *`SavedRoutesControllerTest`, `StopRatingsControllerTest`, `FlightsControllerTest`.*
 - [ ] With the switch off a starmap link with a route opens the map and its note, and measuring works.
 
 **Enforced by (the backend):** `TradeRouteGateTest`, which calls every endpoint of the module ·
@@ -4002,7 +4005,8 @@ Each is a documented exception of REQ-AUDIT-001:
 
 **Acceptance**
 
-- [ ] A search, a report and a personal flight's tick each record no audit row.
+- [x] A search, a report and a personal flight's tick each record no audit row.
+  *`RouteJobsControllerTest`, `ExchangeStopRatingsTest`, `FlightsTest`.*
 
 ### Notice
 
