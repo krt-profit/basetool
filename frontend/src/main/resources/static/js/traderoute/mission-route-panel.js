@@ -49,7 +49,6 @@ import { stateOf, storeWork, workOf } from '/js/traderoute/route-work.js';
 
 /** @import { EditedParts } from '/js/traderoute/mission-form-edits.js' */
 /** @import { RouteChoices } from '/js/traderoute/route-choices.js' */
-/** @import { RouteView } from '/js/traderoute/route-view.js' */
 /** @import { ComputedRoute } from '/js/traderoute/route-work.js' */
 
 /** @typedef {ApiDto<'MissionRoutesResponse'>} MissionRoutes */
