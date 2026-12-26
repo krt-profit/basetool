@@ -1,0 +1,30 @@
+@layer base, components, page, utilities;
+
+@layer page {
+    .route-set {
+        min-width: 0;
+        margin: 0;
+        padding: 0;
+        border: 0;
+    }
+
+    .rating-asks {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--space-3);
+    }
+
+    .rating-ask > select {
+        width: 100%;
+        min-width: 0;
+        margin-bottom: var(--space-3);
+    }
+
+    .rating-own {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: var(--space-1) var(--space-3);
+        margin: 0;
+    }
+}

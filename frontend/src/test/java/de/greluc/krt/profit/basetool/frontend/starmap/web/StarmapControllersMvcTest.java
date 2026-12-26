@@ -63,6 +63,7 @@ import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapStockPlacesDt
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapStockPlacesSectionDto;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapStockSectionDto;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapTradeDto;
+import de.greluc.krt.profit.basetool.frontend.support.PageStylesheets;
 import java.math.BigDecimal;
 import java.util.Collections;
 import java.util.List;
@@ -165,6 +166,9 @@ class StarmapControllersMvcTest {
         .contains("id=\"rating-report-modal\"")
         .containsSubsequence("src=\"/js/traderoute/starmap-route", "src=\"/js/starmap/starmap")
         .doesNotContain("??");
+    assertThat(PageStylesheets.linkedCss(page))
+        .as("the styles of the report dialog")
+        .contains(".route-set {", ".rating-asks {", ".rating-ask > select {", ".rating-own {");
   }
 
   @Test
