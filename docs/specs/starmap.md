@@ -117,15 +117,25 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
   its surface. Where that cannot be kept, the name is left out. Only the name of the chosen object
   shows even then.
 - An object wholly outside the map has no name, except the chosen one.
-- While the map is dragged, zoomed or turned, a name keeps its place beside its object. Once it no
-  longer fits there it is left out, never moved elsewhere. The chosen object's stays as long as it lies
-  on the map and clear of the buttons; then it moves at once to the free place farthest from the edge and
-  the buttons, one beside the object first, with the whole name before its short code. Where none is
-  free, it covers least among the places at least 28 px from the edge and the buttons, and takes the
-  farthest of those that cover the same; only where there is no such place does it take the farthest of
-  all, whatever that covers. The names look for new places when the map has rested for a fifth of a
-  second, or at once when the view jumps in one step, as with reduced motion. A name that still stands
-  well beside its object keeps its side then, right beyond the ring or the signs the object has by now.
+- The rules above for the place of a name hold while the map rests. While it is dragged, zoomed or
+  turned, a name keeps its place beside its object or is left out; none but the chosen object's moves
+  elsewhere (owner decision 2026-12-26):
+  - The name of a celestial body and its line may pass over markers, signs and other bodies and
+    under badges, but not over another name, a name's line, a button, a filter chip or the edge of the
+    map. Only in the first 300 ms after its return a name may still lie over a line, a button, a chip
+    or the edge.
+  - A name with a line that stands within 10 px of another body is left out, as at rest.
+  - The name of a place is left out as soon as something is in its way, and comes back at rest.
+  - The name of a body that was left out comes back at its own place, after 300 ms at the earliest, and
+    then stays at least as long, unless it would lie on another name or read as that of another body.
+  - The name of the chosen object shows as long as the object is on the map. When it would leave
+    the map or come under a button or chip, it moves at once to the free place farthest from both, one beside the
+    object first, with the whole name before its short code. Where none is free, it covers least among
+    the places at least 28 px from both, and takes the farthest of those that cover the same; only
+    where there is no such place does it take the farthest of all, whatever that covers.
+- The names look for new places when the map has rested for a fifth of a second, or at once when the
+  view jumps in one step, as with reduced motion. A name that still stands well beside its object keeps
+  its side then, right beyond the ring or the signs the object has by now.
 - Celestial bodies, landing zones, stations and gateways always show their name, shortened or left out
   only where there is no room. Other places show it when chosen or touched, or when there is room.
 - The whole level and the names keep out from under the buttons and the filter chips on the map, on a
@@ -147,9 +157,9 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
 - The badges and signs of a layer stand at a corner of their marker, the upper right one first, or
   beside it, where they cover no other marker, badge, sign or button. Badges take their spot first. A
   second badge of one place may stand beyond the first. A name keeps clear of them and starts beyond
-  its own. In *Schema* the badges stand left of the marker, or right of it where the left is cut, and
-  the signs between marker and name. Only where nothing is free do they take the spot that covers
-  least.
+  its own; a moving name that meets them lies over the signs and under the badges. In *Schema* the
+  badges stand left of the marker, or right of it where the left is cut, and the signs between marker
+  and name. Only where nothing is free do they take the spot that covers least.
 - The text of a way stands beside its line and on no name, line of a name, marker, badge, sign, button
   or other text: above or below a point of the line, or left or right of it, at most 30 px away, in
   all three views. On a steep line a text above or below a point may lie across the line. No other way
@@ -167,9 +177,14 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
   covers nothing, no name is farther than 48 px away, a name beside its mark has no line, and nothing
   out of sight has a name. Checked on a phone upright and sideways, in a low window and on a desktop,
   opened, zoomed, moved and turned (`starmap-names.test.mjs`).
-- [x] Through a whole turn, a zoom in and out and a drag, no name jumps and none appears, and a drawing
-  tries no more places than names were shown before (`starmap-names.test.mjs`). Wheel, drag and smooth
-  movement wait for the rest, a cut and another view do not (`starmap-steps.test.mjs`).
+- [x] Through a whole turn, a zoom in and out and a drag, no name jumps, no new one appears, and a
+  drawing tries at most one place per name (`starmap-names.test.mjs`). Wheel, drag and smooth movement
+  wait for the rest, a cut and another view do not (`starmap-steps.test.mjs`).
+- [x] In the same movements no name of a body comes back within 300 ms, and one that has come back goes
+  sooner only for another name or beside another body; no name of a place comes back; no name lies on
+  another, and none with a line stands within 10 px of another body. In a full turn a name comes or goes
+  twice at most on average, and on a desktop five of the seven bodies of Pyro have their name on average
+  (`starmap-names.test.mjs`).
 - [x] Tested with three bodies and two places of Pyro, each chosen and dragged in four directions over
   the top view at zoom 1.5, on five map sizes and without signs of a layer: the name lies on the map
   and clear of the buttons as long as the middle of the object is on the map. It moves only when it
@@ -188,6 +203,8 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
   without a line (`starmap-names.test.mjs`).
 - [x] At rest a name gives way to a new way where a spot beside it is open, in a movement it stays, and
   the mark where a way leaves the level lies on no line of a name (`starmap-ways.test.mjs`).
+- [x] The moving name of a celestial body passes under a badge, that of a place gives way to it
+  (`starmap-ways.test.mjs`).
 - [x] With long names of the Lagrange points of Pyro, no new way shortens a name whose place is free.
   The text of a way lies on no line of a name, no such line runs over a badge or under a filter
   chip, and no name stands under a chip, one that comes under it included (`starmap-names.test.mjs`).

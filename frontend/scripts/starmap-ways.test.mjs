@@ -220,18 +220,25 @@ for (const [name, View] of [
     const state = { selected: null, cursor: null, single: new Set(), front: null, named: null };
     const place = (drawn, names) => placeLabels([node], SIZE, state, drawn, names);
     const right = [{ node: null, box: [x + 12, y - 5, x + 60, y + 5] }];
-    const { kept } = place({ marks: right, ways: [] }, { kept: null, moving: false });
+    const { kept } = place({ marks: right, ways: [] }, { kept: null, moving: false, now: 0 });
     assert.equal(kept.get('hurston').anchor, 'end', 'a badge of a neighbour sends the name left');
     const everywhere = [x - 20, x + 20].map((at) => [
         [at, 0],
         [at, SIZE.height],
     ]);
-    const { labels } = place({ marks: [], ways: everywhere }, { kept, moving: false });
+    const { labels } = place({ marks: [], ways: everywhere }, { kept, moving: false, now: 0 });
     assert.equal(
         labels[0].anchor,
         'end',
         'a name moves to no spot that a way runs through as well',
     );
+
+    const left = { marks: [{ node: null, box: [x - 60, y - 5, x - 12, y + 5] }], ways: [] };
+    const passing = place(left, { kept, moving: true, now: 0 }).labels;
+    assert.equal(passing[0]?.anchor, 'end', 'the moving name of a body passes under a badge');
+    const station = { ...node, type: 'place' };
+    const near = placeLabels([station], SIZE, state, left, { kept, moving: true, now: 0 });
+    assert.deepEqual(near.labels, [], 'that of a place gives way to it');
 }
 {
     const at = { id: 'gate', x: 500, y: 400, r: 8, through: false, dot: false, seen: true };

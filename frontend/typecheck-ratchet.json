@@ -418,6 +418,8 @@
       "starmap/starmap-message.js",
       "starmap/starmap-model.js",
       "starmap/starmap-name-memory.js",
+      "starmap/starmap-name-room.js",
+      "starmap/starmap-name-times.js",
       "starmap/starmap-navigator.js",
       "starmap/starmap-node-signs.js",
       "starmap/starmap-notes.js",

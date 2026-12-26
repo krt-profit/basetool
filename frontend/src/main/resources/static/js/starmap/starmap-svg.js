@@ -25,7 +25,7 @@
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { stepsBack } from '/js/starmap/starmap-crowding.js';
 import { isLarge } from '/js/starmap/starmap-frame.js';
-import { marksMarkup, pathsMarkup } from '/js/starmap/starmap-overlay-svg.js';
+import { badgesMarkup, pathsMarkup, signsMarkup } from '/js/starmap/starmap-overlay-svg.js';
 import { BODY_RINGS, CHOSEN_RADIUS, CURSOR_GAP } from '/js/starmap/starmap-rings.js';
 import { surfaceKey } from '/js/starmap/starmap-surface.js';
 import { mapText } from '/js/starmap/starmap-text.js';
@@ -226,7 +226,7 @@ function labelMark(label) {
 
 /**
  * Draws a scene: rings and lines at the back, then the bodies, the ways of the layers, the markers,
- * the names, and the badges and signs of the layers.
+ * the signs of the layers, the names, and the badges of the layers.
  *
  * @param {MapScene} scene the scene
  * @returns {KrtHtml} the content of the map's `svg`
@@ -240,9 +240,11 @@ export function sceneMarkup(scene) {
             line(type === 'trunk' ? 'map-branch map-branch--trunk' : `map-${type}`, from, to),
     )}${bodies.map((node) => nodeMark(node, scene.state))}${
         equator ? circle('map-equator', equator.r, equator.x, equator.y) : ''
-    }${pathsMarkup(scene.overlay)}${markers.map((node) => nodeMark(node, scene.state))}${bodies
+    }${pathsMarkup(scene.overlay)}${markers.map((node) => nodeMark(node, scene.state))}${signsMarkup(
+        scene.overlay,
+    )}${bodies
         .filter(({ type }) => type === 'system')
         .map((node) =>
             systemName(node, scene.state),
-        )}${scene.labels.map(labelMark)}${marksMarkup(scene.overlay)}`;
+        )}${scene.labels.map(labelMark)}${badgesMarkup(scene.overlay)}`;
 }

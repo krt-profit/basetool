@@ -743,6 +743,10 @@ export async function open({
             canvas.fire('keydown', { key, repeat: false });
             drawFrame();
         },
+        /** Moves the clock on while no timer runs out. */
+        moveClock: (milliseconds) => {
+            clock.now += milliseconds;
+        },
         /** Lets the member have smooth movements. */
         allowMovement: () => {
             motion.reduced = false;
