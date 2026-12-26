@@ -986,6 +986,20 @@ val testMaintenanceJs =
     inputs.file(layout.projectDirectory.file("src/main/resources/static/js/kernel/toast.js"))
   }
 
+val testKrtMapSymbolsJs =
+  registerNodeScriptTest(
+    "testKrtMapSymbolsJs",
+    "Tests of the map symbols a script puts behind place names: redraws, long lists, failed and late answers.",
+    "scripts/krt-map-symbols.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-html.js"))
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-map-symbols.js"),
+    )
+  }
+
 val testKrtFetchSwapPressJs =
   registerNodeScriptTest(
     "testKrtFetchSwapPressJs",
@@ -1491,6 +1505,9 @@ val testCatalogueAdminJs =
     inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/catalogue"))
     inputs.file(
       layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-localised-name.js"),
+    )
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-map-symbols.js"),
     )
   }
 
@@ -2004,6 +2021,25 @@ val testOrdersDetailProductionJs =
     )
   }
 
+val testOrdersDetailInventoryJs =
+  registerNodeScriptTest(
+    "testOrdersDetailInventoryJs",
+    "Tests of the stock a job order unfolds below a material: the symbol that opens a place's stock on the starmap.",
+    "scripts/orders-detail-inventory.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(
+      layout.projectDirectory.file(
+        "src/main/resources/static/js/joborder/orders-detail-reports.js",
+      ),
+    )
+    inputs.file(layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-html.js"))
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-map-symbols.js"),
+    )
+  }
+
 val testOrgUnitContextSyncJs =
   registerNodeScriptTest(
     "testOrgUnitContextSyncJs",
@@ -2180,6 +2216,7 @@ tasks.named("check").configure {
     testKrtFetchReadJs,
     testMaintenanceJs,
     testKrtFetchSwapPressJs,
+    testKrtMapSymbolsJs,
     testPageSectionsJs,
     testTrustedTypesJs,
     testClientErrorCspJs,
@@ -2250,6 +2287,7 @@ tasks.named("check").configure {
     testShipDataLiveSyncJs,
     testHiddenLoanersJs,
     testOwnerPickerJs,
+    testOrdersDetailInventoryJs,
     testOrdersDetailProductionJs,
     testOrgUnitContextSyncJs,
     testEslintBans,

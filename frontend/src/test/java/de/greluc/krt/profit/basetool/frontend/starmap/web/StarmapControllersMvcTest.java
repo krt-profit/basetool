@@ -77,6 +77,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentMatchers;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -103,13 +104,14 @@ import org.springframework.web.reactive.function.client.WebClientResponseExcepti
 class StarmapControllersMvcTest {
 
   private static final String SYSTEM = "/starmap/systems/{id}";
-  private static final String PLACE = "/starmap/places/{id}";
-  private static final String BACKEND_PLACE = "/api/v1/starmap/places/{id}";
+  private static final String BY_ID = "?id={id}";
+  private static final String PLACES = "/starmap/places";
+  private static final String BACKEND_PLACES = "/api/v1/starmap/places";
   private static final String BACKEND_MEASUREMENTS = "/api/v1/starmap/measurements";
   private static final String DRIVES = "/starmap/measurements/drives";
   private static final String STOCK_PLACES = "/starmap/matches/stock";
-  private static final String OBJECT = "/starmap/objects/{id}";
-  private static final String REDIRECT = "/api/v1/starmap/redirects/{id}";
+  private static final String OBJECT = "/starmap/objects" + BY_ID;
+  private static final String REDIRECT = "/api/v1/starmap/redirects" + BY_ID;
 
   @Autowired private WebApplicationContext context;
 
@@ -359,36 +361,6 @@ class StarmapControllersMvcTest {
   }
 
   @Test
-  void theLogOfTheDrivesNamesNoShipType() throws Exception {
-    MockMvc logged =
-        MockMvcBuilders.webAppContextSetup(context)
-            .addFilter(requestLog)
-            .apply(springSecurity())
-            .build();
-    Logger root = (Logger) LoggerFactory.getLogger(org.slf4j.Logger.ROOT_LOGGER_NAME);
-    Logger requests = (Logger) LoggerFactory.getLogger(RequestLoggingFilter.class);
-    Level level = requests.getLevel();
-    requests.setLevel(Level.INFO);
-    ListAppender<ILoggingEvent> lines = new ListAppender<>();
-    lines.start();
-    root.addAppender(lines);
-    String shipType = UUID.randomUUID().toString();
-    try {
-      logged
-          .perform(get(DRIVES).queryParam("shipTypeId", shipType).with(oidcLogin()))
-          .andExpect(status().isOk());
-    } finally {
-      root.detachAppender(lines);
-      requests.setLevel(level);
-    }
-
-    assertThat(lines.list)
-        .extracting(ILoggingEvent::getFormattedMessage)
-        .anyMatch(line -> line.contains("GET " + DRIVES + " "))
-        .noneMatch(line -> line.contains(shipType));
-  }
-
-  @Test
   void aRefusedMeasurementKeepsItsReason() throws Exception {
     when(backendApiClient.post(
             eq(BACKEND_MEASUREMENTS),
@@ -418,7 +390,7 @@ class StarmapControllersMvcTest {
 
   @Test
   void aPlaceIsReadFreshWithItsEquipment() throws Exception {
-    when(backendApiClient.get(BACKEND_PLACE, StarmapPlaceDto.class, LORVILLE))
+    when(backendApiClient.get(BACKEND_PLACES + BY_ID, StarmapPlaceDto.class, LORVILLE))
         .thenReturn(
             new StarmapPlaceDto(
                 LORVILLE,
@@ -428,7 +400,8 @@ class StarmapControllersMvcTest {
                 true,
                 null,
                 "UEE",
-                null,
+                "Hurston Dynamics",
+                "Hurston-Dynamik",
                 null,
                 null,
                 List.of(new MapEquipmentFact("CLINIC", "UEX")),
@@ -436,28 +409,30 @@ class StarmapControllersMvcTest {
                 List.of()));
 
     mockMvc
-        .perform(get(PLACE, LORVILLE).with(oidcLogin()))
+        .perform(get(PLACES + BY_ID, LORVILLE).with(oidcLogin()))
         .andExpect(status().isOk())
         .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"))
         .andExpect(jsonPath("$.name").value("Lorville"))
         .andExpect(jsonPath("$.inGame").value(true))
         .andExpect(jsonPath("$.armistice").value(true))
+        .andExpect(jsonPath("$.jurisdiction").value("Hurston Dynamics"))
+        .andExpect(jsonPath("$.jurisdictionDe").value("Hurston-Dynamik"))
         .andExpect(jsonPath("$.equipment[0].equipment").value("CLINIC"))
         .andExpect(jsonPath("$.equipment[0].origin").value("UEX"));
     mockMvc
-        .perform(get(PLACE, LORVILLE).accept(MediaType.TEXT_HTML))
+        .perform(get(PLACES + BY_ID, LORVILLE).accept(MediaType.TEXT_HTML))
         .andExpect(status().is3xxRedirection());
   }
 
   @Test
   void thePricesOfAPlaceAreReadFresh() throws Exception {
-    when(backendApiClient.get(BACKEND_PLACE + "/trade", StarmapTradeDto.class, LORVILLE))
+    when(backendApiClient.get(BACKEND_PLACES + "/trade" + BY_ID, StarmapTradeDto.class, LORVILLE))
         .thenReturn(
             new StarmapTradeDto(
                 List.of(new MapTradeTerminal(HURSTON, "TDD", true, false, false, 32, List.of()))));
 
     mockMvc
-        .perform(get(PLACE + "/trade", LORVILLE).with(oidcLogin()))
+        .perform(get(PLACES + "/trade" + BY_ID, LORVILLE).with(oidcLogin()))
         .andExpect(status().isOk())
         .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"))
         .andExpect(jsonPath("$.terminals[0].largestBox").value(32));
@@ -465,13 +440,13 @@ class StarmapControllersMvcTest {
 
   @Test
   void theShopsOfAPlaceAreReadFresh() throws Exception {
-    when(backendApiClient.get(BACKEND_PLACE + "/shops", StarmapShopsDto.class, LORVILLE))
+    when(backendApiClient.get(BACKEND_PLACES + "/shops" + BY_ID, StarmapShopsDto.class, LORVILLE))
         .thenReturn(
             new StarmapShopsDto(
                 List.of(new StarmapShopDto(HURSTON, "Arms desk", "ARMOR", "ITEM", 1_000, 1))));
 
     mockMvc
-        .perform(get(PLACE + "/shops", LORVILLE).with(oidcLogin()))
+        .perform(get(PLACES + "/shops" + BY_ID, LORVILLE).with(oidcLogin()))
         .andExpect(status().isOk())
         .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"))
         .andExpect(jsonPath("$.shops[0].itemCount").value(1_000));
@@ -480,7 +455,9 @@ class StarmapControllersMvcTest {
   @Test
   void theItemsOfAShopAreReadByPageAndSearch() throws Exception {
     when(backendApiClient.get(
-            eq(BACKEND_PLACE + "/shops/{shopId}/items?query={query}&page={page}&size={size}"),
+            eq(
+                BACKEND_PLACES
+                    + "/shops/items?id={id}&shopId={shopId}&query={query}&page={page}&size={size}"),
             ArgumentMatchers.<ParameterizedTypeReference<PageResponse<StarmapShopItemDto>>>any(),
             eq(LORVILLE),
             eq(HURSTON),
@@ -498,7 +475,9 @@ class StarmapControllersMvcTest {
 
     mockMvc
         .perform(
-            get(PLACE + "/shops/{shopId}/items", LORVILLE, HURSTON)
+            get(PLACES + "/shops/items")
+                .param("id", LORVILLE.toString())
+                .param("shopId", HURSTON.toString())
                 .param("query", "a+b")
                 .param("page", "2")
                 .with(oidcLogin()))
@@ -512,23 +491,26 @@ class StarmapControllersMvcTest {
     MapStockRow gold = new MapStockRow("Gold", null, null, 150.0, "SCU", 100.0, "IRI", null, null);
     StarmapStockSectionDto section =
         new StarmapStockSectionDto("UNIT_LAGER", "UNIT", true, 3, 21, List.of(gold));
-    when(backendApiClient.get(BACKEND_PLACE + "/stock", StarmapStockDto.class, LORVILLE))
+    when(backendApiClient.get(BACKEND_PLACES + "/stock" + BY_ID, StarmapStockDto.class, LORVILLE))
         .thenReturn(new StarmapStockDto(3, List.of(section)));
     when(backendApiClient.get(
-            BACKEND_PLACE + "/stock/{section}?page={page}",
+            BACKEND_PLACES + "/stock/{section}?id={id}&page={page}",
             StarmapStockSectionDto.class,
-            LORVILLE,
             "UNIT_LAGER",
+            LORVILLE,
             1))
         .thenReturn(section);
 
     mockMvc
-        .perform(get(PLACE + "/stock", LORVILLE).with(oidcLogin()))
+        .perform(get(PLACES + "/stock" + BY_ID, LORVILLE).with(oidcLogin()))
         .andExpect(status().isOk())
         .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"))
         .andExpect(jsonPath("$.sections[0].rows[0].ownAmount").value(100.0));
     mockMvc
-        .perform(get(PLACE + "/stock/UNIT_LAGER", LORVILLE).param("page", "1").with(oidcLogin()))
+        .perform(
+            get(PLACES + "/stock/UNIT_LAGER" + BY_ID, LORVILLE)
+                .param("page", "1")
+                .with(oidcLogin()))
         .andExpect(status().isOk())
         .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"))
         .andExpect(jsonPath("$.totalRows").value(21));
@@ -602,10 +584,66 @@ class StarmapControllersMvcTest {
 
   @Test
   void aPlaceTheBackendDoesNotKnowIsNotFound() throws Exception {
-    when(backendApiClient.get(BACKEND_PLACE, StarmapPlaceDto.class, LORVILLE))
+    when(backendApiClient.get(BACKEND_PLACES + BY_ID, StarmapPlaceDto.class, LORVILLE))
         .thenThrow(new BackendServiceException("missing", null, 404));
 
-    mockMvc.perform(get(PLACE, LORVILLE).with(oidcLogin())).andExpect(status().isNotFound());
+    mockMvc
+        .perform(get(PLACES + BY_ID, LORVILLE).with(oidcLogin()))
+        .andExpect(status().isNotFound());
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "/starmap/objects",
+        "/starmap/places",
+        "/starmap/places/trade",
+        "/starmap/places/shops",
+        "/starmap/places/shops/items",
+        "/starmap/places/stock",
+        "/starmap/places/stock/UNIT_LAGER",
+        "/starmap/matches/commodity",
+        "/starmap/matches/item",
+        DRIVES
+      })
+  void theLogOfAReadNamesNoPlaceGoodOrShipType(String address) throws Exception {
+    MockMvc logged =
+        MockMvcBuilders.webAppContextSetup(context)
+            .addFilter(requestLog)
+            .apply(springSecurity())
+            .build();
+    Logger root = (Logger) LoggerFactory.getLogger(org.slf4j.Logger.ROOT_LOGGER_NAME);
+    Logger requests = (Logger) LoggerFactory.getLogger(RequestLoggingFilter.class);
+    Level level = requests.getLevel();
+    requests.setLevel(Level.INFO);
+    ListAppender<ILoggingEvent> lines = new ListAppender<>();
+    lines.start();
+    root.addAppender(lines);
+    int status;
+    try {
+      status =
+          logged
+              .perform(
+                  get(address)
+                      .queryParam("id", LORVILLE.toString())
+                      .queryParam("shopId", HURSTON.toString())
+                      .queryParam("side", "SELL")
+                      .queryParam("shipTypeId", HURSTON.toString())
+                      .with(oidcLogin()))
+              .andReturn()
+              .getResponse()
+              .getStatus();
+    } finally {
+      root.detachAppender(lines);
+      requests.setLevel(level);
+    }
+
+    assertThat(status).as("the address is served").isNotIn(400, 404);
+    assertThat(lines.list)
+        .extracting(ILoggingEvent::getFormattedMessage)
+        .anyMatch(line -> line.contains("GET " + address + " "))
+        .noneMatch(line -> line.contains(LORVILLE.toString()))
+        .noneMatch(line -> line.contains(HURSTON.toString()));
   }
 
   @Test

@@ -694,7 +694,8 @@ uses `(width <= 768px)`, `(width <= 1024px)` or `(width >= 1440px)` — or a ran
 and, for the pinned sidebar of REQ-UI-026 only, `(width >= 1280px)`; nothing else (owner decision 24). Stylelint's `media-feature-name-value-allowed-list` enforces it in both
 configurations, for `width`, `min-width` and `max-width`. A component that has to react to its own
 width uses a container query. The tokens `--bp-phone-max`, `--bp-tablet-max` and `--bp-wide-min`
-document the values (a custom property cannot be used inside `@media`). The fifteen earlier values
+document the values (a custom property cannot be used inside `@media`). The one height a media query
+asks for is the low window of the footer, `(height <= 500px)`. The fifteen earlier values
 moved to the next boundary — 460–760 → 768, 820–980 → 1024, 1600 and 1800 → 1440 — and a script's
 `matchMedia` moves with the stylesheet it mirrors. Until 2026-10-03 the Desktop class ended at 1600px.
 
@@ -725,16 +726,18 @@ over letting the header scroll away like the footer. Scaling the mark's box is n
 deviation — the asset keeps its own proportions and its specified breathing room; nothing is cropped
 or forked.
 
-**On the Smartphone class the page footer scrolls with the content** (owner decision 2026-09-13);
-on every wider class it stays pinned to the viewport bottom. Pinned, it cost the phone twice: the
+**On the Smartphone class, and at any width in a window up to 500px high, the page footer scrolls
+with the content** (owner decisions 2026-09-13 and 2026-12-25); in every other window it stays pinned
+to the viewport bottom. On a phone held sideways (844×390) the header and the pinned footer took 41%
+of the height. Held portrait, a pinned footer cost the phone twice: the
 column-stacked footer is two rows tall and `main` reserved that height *again* as `padding-bottom`
 so the last line could clear it — roughly a fifth of an 812px screen spent on three legal links, on
 the class with the least room and the one the app now ships to as its mobile client (REQ-UI-020).
 
-The mechanism is `position: static` inside the `width <= 768px` block, and one consequence is not
-optional: **`--krt-footer-height` means "how much of the viewport bottom is covered", not "how tall
-the footer is".** `sidebar.js` publishes `0` whenever the footer is not `fixed`, because every
-reader of that property — `main`'s reserve, the shared `--krt-panel-viewport-rest` that caps the
+The mechanism is `position: static` inside the block for `(width <= 768px), (height <= 500px)`, and
+one consequence is not optional: **`--krt-footer-height` means "how much of the viewport bottom is
+covered", not "how tall the footer is".** `sidebar.js` reads the footer's position with every
+measurement and publishes `0` whenever it is not `fixed`, because every reader of that property — `main`'s reserve, the shared `--krt-panel-viewport-rest` that caps the
 Materialbörse / Preis-Übersicht panels, the `bottom` of the sticky form actions (`.form-actions--sticky`) and of the
 operation payout table's pinned sum row, and the mission-detail padding — would otherwise reserve
 space for a footer that is not there.
@@ -995,8 +998,14 @@ design-system walk of every page on all six device classes):
 - [ ] A link in a legal document (`.legal-doc a`) may break anywhere (`overflow-wrap: anywhere`),
   so a bare URL or e-mail address in the privacy policy or the imprint wraps inside its card
   instead of widening it.
-- [ ] On ≤768px the footer is `static` and `--krt-footer-height` is `0px`; above it the footer is
-  `fixed` and `main`'s `padding-bottom` covers its measured height.
+- [ ] On ≤768px the footer is `static` and `--krt-footer-height` is `0px`; above it, in a window
+  higher than 500px, the footer is `fixed` and `main`'s `padding-bottom` covers its measured height.
+- [x] In a window up to 500px high and wider than 768px the footer lies below the first screen and
+  follows the content directly; the navigation rail, a sticky save bar and the starmap reach the
+  window's lower edge, and a short page still ends with its footer at that edge. From 501px on the
+  footer is pinned and nothing ends under it (`PageFooterE2eTest`).
+- [x] A focused field keeps its place on screen while the window's height crosses 500px in either
+  direction (`PageFooterE2eTest`).
 - [ ] **The page-pattern rules of REQ-UI-027 hold on every swept page** (2026-10-04): on the phone
   class no visible `.card` is wider inside than its own box (`scrollWidth` ≤ `clientWidth`; a
   `.table-responsive` scroller inside the card clips its own overflow and is allowed to scroll, the
@@ -1024,7 +1033,7 @@ design-system walk of every page on all six device classes):
   scrolled it 104 px sideways at 810 px. The hidden bubble is scaled to nothing
   (`transform: … scale(0)`, restored at once on hover or focus and only after the fade-out).
 
-**Enforced by:** [ADR-0172](../adr/0172-the-phone-class-gets-its-own-layout-contract.md) · `TouchClassLayoutE2eTest` (six device classes — 375×812, 810×1080, 1024×768 and the landscape tablet 1180×820 with touch, 1280×800 and 1600×900 without — over the page routes of the shared `FrontendPageRoutes.PAGES` catalogue, plus a real detail view per
+**Enforced by:** [ADR-0172](../adr/0172-the-phone-class-gets-its-own-layout-contract.md) · `PageFooterE2eTest` (the footer in low and higher windows, without a stack) · `TouchClassLayoutE2eTest` (six device classes — 375×812, 810×1080, 1024×768 and the landscape tablet 1180×820 with touch, 1280×800 and 1600×900 without — over the page routes of the shared `FrontendPageRoutes.PAGES` catalogue, plus a real detail view per
 list and every modal on the page — 96 `.krt-modal-overlay` roots, the one shape `MODAL_SHAPES` holds
 since ADR-0177: page-level overflow, cut-off elements, unscrollable tables, control floors, footer
 behaviour, chrome share, and the five page-pattern checks of REQ-UI-027 — cards scrolling sideways

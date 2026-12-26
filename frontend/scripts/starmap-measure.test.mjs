@@ -149,11 +149,11 @@ async function measured(ids, options) {
     const stored = [...'abcde'].map((id) => ({ id, name: id, systemId: 'stanton' }));
     measurement.start(stored);
     assert.equal(measurement.shorten(), true, 'a stored chain is cut down to the limit');
+    assert.equal(did.stored.at(-1).length, 3, 'and remembered as it is by now');
     assert.equal(measurement.shorten(), false, 'one that fits stays');
     measurement.compare();
     await settle();
     assert.deepEqual(did.asked, ['abc'], 'the points beyond the limit are never sent');
-    assert.equal(did.stored.at(-1).length, 3, 'nor remembered');
 }
 
 {

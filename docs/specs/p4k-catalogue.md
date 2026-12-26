@@ -176,7 +176,8 @@ and without `noexec`. A host that mounts it `noexec` sets `-DZstdTempFolder=<exe
   For the starmap objects and the loading times (REQ-P4K-034, REQ-P4K-120), the stats, facts and
   fire modes of an item (REQ-P4K-030, REQ-P4K-111), its default mounts (REQ-P4K-084), the values
   of its loadout parts (REQ-P4K-119) and a ship's power pools, such a cell keeps the stored value
-  and is one `UNKNOWN_VALUE` row with the new value `unreadable`, in a preview too. An item's P4K
+  and is one `UNKNOWN_VALUE` row with the new value `unreadable`, in a preview too. The one exception is
+  the name of an object's jurisdiction once the object has another (REQ-P4K-034). An item's P4K
   attributes (type, subtype, size, grade, class, mass, manufacturer) and a resource group's parent
   keep the stored value as well and are reported. In these cells a record link whose text is no GUID
   counts as one that cannot be read, and a ship whose base record is such a link is taken neither for
@@ -3273,7 +3274,7 @@ nobody's).
 
 - [x] Every entity field filled from a game-text field of the reduced catalogue carries
   `@GameText`. *The schema vendored at
-  `backend/src/test/resources/p4k/basetool-catalog-reduced.schema.json` (p4kx `v0.5.6`,
+  `backend/src/test/resources/p4k/basetool-catalog-reduced.schema.json` (p4kx `v0.5.7`,
   provenance in the `README.md` beside it) marks the table `texts.gameTexts`; every record field
   of the reduced fixtures that holds an id of it is mapped to the fields it fills or listed as not
   imported, so a new one fails the test until it is classified.*
@@ -3290,8 +3291,8 @@ nobody's).
 The `starmapObjects` kind is imported into `starmap_object`: unique P4K GUID, `type`, a parent
 foreign key (`parentGuid`), `position` (metres, in the star system's frame), `system`,
 `hideInStarmap`, `name` and `name_de`, and for the starmap (REQ-MAP-010, REQ-MAP-016) its `navIcon`,
-`amenities`, `affiliation`, `jurisdiction` and description in both languages, the last a game text
-(REQ-P4K-033). It holds P4K-only objects too (jump points, Lagrange points,
+`amenities`, `affiliation`, `jurisdiction` with its name, and description, both texts in both
+languages and the description a game text (REQ-P4K-033). It holds P4K-only objects too (jump points, Lagrange points,
 POIs without UEX). A P4K-only object never becomes a trade or storage place by itself. A vanished
 object follows the sweep (REQ-P4K-011) unless its storage place moves to a new GUID (REQ-P4K-116); a
 UEX row linked to it stays usable.
@@ -3300,8 +3301,12 @@ UEX row linked to it stays usable.
 
 - [x] An object whose parent is imported in the same run gets its parent link, whatever the order.
 - [x] A jump point without a UEX counterpart is imported and is no trade place.
-- [ ] An APPLY stores the `navIcon` of an object and the name of its jurisdiction, and a changed one
-  is a `CHANGED` row. *The reduced catalogue of p4kx 0.5.6 holds neither.*
+- [x] An APPLY stores the `navIcon` of an object, and a changed one is a `CHANGED` row, in a PREVIEW
+  as in the APPLY.
+- [x] An APPLY stores the name of an object's jurisdiction in English and German, and a changed one is
+  a `CHANGED` row. A name the catalogue does not give keeps the stored one while the object keeps its
+  jurisdiction, and clears it once the object has another. One it cannot read is reported in both
+  cases.
 - [x] An APPLY stores the amenities in the catalogue's order, the records of the affiliation and the
   jurisdiction, the body radius and the description of an object, and a changed one is a `CHANGED`
   row.
@@ -3319,14 +3324,19 @@ For routing (REQ-TRADE-012) an object stores `obstruction_radius`, `arrival_radi
 (`ignoreAsRoutingObstacle`). A radius counts only when present and finite. Each carries its origin
 (REQ-P4K-085), a value of the type the stricter one of the value and the link.
 
-For the starmap (REQ-MAP-003, REQ-MAP-016) an object stores:
+For the starmap (REQ-MAP-003, REQ-MAP-010, REQ-MAP-016) an object stores:
 
+- `nav_icon`, the game's navigation icon as the archive writes it (`navIcon`, e.g. `LandingZone`);
 - `amenities`, the names of the `definitions.starmapAmenities` it links to in the catalogue's order,
   repeats included. An object without any holds an empty list; when a link leads to no name, the
   stored list stays without its attestation;
 - `affiliation` and `jurisdiction`, the linked record (the last segment of its path, e.g.
   `headhunters`), which is no name to show. The catalogue names no affiliation, so the starmap takes
   the faction's name from UEX (REQ-MAP-016);
+- `jurisdiction_name` and `jurisdiction_name_de`, the public name of the linked jurisdiction in
+  `definitions.jurisdictions`. It is an id of `texts.publicNames`, so no game text (REQ-P4K-033). A
+  jurisdiction without a German name leaves the German column empty. A link to a jurisdiction the
+  catalogue lists no row for, such as one of a derived type, states no name;
 - `body_radius`, the surface radius of a celestial body in metres (`planetRadius` of its placement);
 - `description` and `description_de`, game texts like the name.
 
@@ -3345,9 +3355,15 @@ for all these facts, the position, the parent and the storage registration (REQ-
 
 - a fact the source leaves out (`absent`, `null`) clears the column;
 - a fact the catalogue cannot read (REQ-P4K-003), a position with an unreadable coordinate included,
-  keeps the stored value without its attestation and is one `UNKNOWN_VALUE` row;
+  keeps the stored value without its attestation and is one `UNKNOWN_VALUE` row. Each column reports for
+  itself: a jurisdiction's name that cannot be read is one row in English and one in German, while a link
+  to a jurisdiction that cannot be read is one row, for the link;
 - a fact the catalogue does not tell about, such as the type of an object that names one the export
   does not list, keeps the stored value without its attestation.
+
+The name of a jurisdiction is the exception: once the object has another jurisdiction, a name the
+catalogue does not give is cleared, because the stored one belongs to the old record. One it cannot read
+is reported all the same.
 
 The parent is set once the whole kind is read; a `parentGuid` the catalogue does not list
 leaves the parent `null`. A GUID the catalogue repeats is read once. `name`, `name_de` and the
@@ -3358,8 +3374,8 @@ objects (`matched`, `enriched`, `created`) and the UEX rows left unlinked (`unma
 **Enforced by:** `P4kStarmapImportTest`, `P4kReducedStarmapTest`, `P4kReducedJumpPointsTest`,
  `GameTextClassificationTest` ·
 **Code:** `P4kStarmapReconciler`, `P4kStarmapFacts`, `P4kMirroredFacts`, `P4kReducedStarmap`,
-`P4kReducedJumpPoints`, `P4kReducedStarmapAmenities`, `P4kSourced`, `P4kGap`, `JumpTunnelSize`,
-`StarmapObject` (V352, V546, V550, V551, V553) · **ADR:** [ADR-0345](../adr/0345-the-p4k-starmap-tree-leads-and-uex-locations-link-to-it.md) · **Issues:** #2896, #3044, #4182, #4185, #4387
+`P4kReducedJumpPoints`, `P4kReducedStarmapAmenities`, `P4kReducedJurisdictions`, `P4kSourced`,
+`P4kGap`, `JumpTunnelSize`, `StarmapObject` (V352, V546, V550, V551, V553, V572, V573) · **ADR:** [ADR-0345](../adr/0345-the-p4k-starmap-tree-leads-and-uex-locations-link-to-it.md) · **Issues:** #2896, #3044, #4182, #4185, #4387
 
 ### REQ-P4K-083 — a starmap object carries the player storage the game registers for it
 

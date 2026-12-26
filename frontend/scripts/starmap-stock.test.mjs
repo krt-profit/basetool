@@ -164,7 +164,7 @@ async function show(tab, stock, place = 'lorville') {
 
     more();
     assert.match(String(tab.render({ id: 'lorville' }, stock)), /Item 19<[^]*details\.loading/);
-    assert.equal(await answer(long(20)), '/starmap/places/lorville/stock/OWN_INVENTORY?page=1');
+    assert.equal(await answer(long(20)), '/starmap/places/stock/OWN_INVENTORY?id=lorville&page=1');
     assert.equal(renders, 2);
     assert.match(String(tab.render({ id: 'lorville' }, stock)), /Item 0<[^]*Item 39<[^]*more5/);
     more();
@@ -176,7 +176,7 @@ async function show(tab, stock, place = 'lorville') {
 
     const again = tab.read('lorville');
     await answer(stock);
-    assert.equal(await answer(long(20)), '/starmap/places/lorville/stock/OWN_INVENTORY?page=1');
+    assert.equal(await answer(long(20)), '/starmap/places/stock/OWN_INVENTORY?id=lorville&page=1');
     await again;
     assert.match(
         String(tab.render({ id: 'lorville' }, stock)),

@@ -56,14 +56,15 @@ public class StarmapPageBackendClient {
   /** The quantum drives that can be chosen for a ship type. */
   private static final String MEASURING_DRIVES = MEASUREMENTS + "/drives?shipTypeId={shipTypeId}";
 
-  private static final String REDIRECT = "/api/v1/starmap/redirects/{id}";
-  private static final String PLACE = "/api/v1/starmap/places/{id}";
-  private static final String TRADE = PLACE + "/trade";
-  private static final String SHOPS = PLACE + "/shops";
+  private static final String REDIRECT = "/api/v1/starmap/redirects?id={id}";
+  private static final String PLACES = "/api/v1/starmap/places";
+  private static final String PLACE = PLACES + "?id={id}";
+  private static final String TRADE = PLACES + "/trade?id={id}";
+  private static final String SHOPS = PLACES + "/shops?id={id}";
   private static final String SHOP_ITEMS =
-      SHOPS + "/{shopId}/items?query={query}&page={page}&size={size}";
-  private static final String STOCK = PLACE + "/stock";
-  private static final String STOCK_SECTION = STOCK + "/{section}?page={page}";
+      PLACES + "/shops/items?id={id}&shopId={shopId}&query={query}&page={page}&size={size}";
+  private static final String STOCK = PLACES + "/stock?id={id}";
+  private static final String STOCK_SECTION = PLACES + "/stock/{section}?id={id}&page={page}";
   private static final String STOCK_PLACES = "/api/v1/starmap/matches/stock?block={block}";
   private static final String COMMODITY_OFFERS =
       "/api/v1/starmap/matches/commodity?id={id}&side={side}";
@@ -153,7 +154,7 @@ public class StarmapPageBackendClient {
    */
   @Nullable
   public StarmapStockSectionDto stockSection(@NotNull UUID id, @NotNull String section, int page) {
-    return backendApiClient.get(STOCK_SECTION, StarmapStockSectionDto.class, id, section, page);
+    return backendApiClient.get(STOCK_SECTION, StarmapStockSectionDto.class, section, id, page);
   }
 
   /**

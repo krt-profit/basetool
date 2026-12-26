@@ -71,15 +71,13 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
 | Special site | `PointOfInterest`, `NavPoint` | off |
 
 - The first matching rule from the top decides.
-- **Gap:** the import does not store `navIcon` yet (REQ-P4K-034), so no object becomes a landing zone,
-  and a station is known by its UEX link alone. Landing zones show as special sites until then.
 - In the **starting state** a single object of a kind that is off still shows when it has a UEX link
   or a storage place. Once a member switches a kind, off means off for all its objects.
   *Alle zurücksetzen* restores the starting state.
 
 **Acceptance**
 
-- [ ] Each rule gives its kind on a fixture object, and a gateway is never a station.
+- [x] Each rule gives its kind on a fixture object, and a gateway is never a station.
 - [x] An asteroid base with a UEX link shows in the starting state and disappears when the member
   switches its kind off.
 
@@ -107,7 +105,25 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
 - Celestial bodies, gateways, landing zones, stations and the selected place are never grouped; one
   that would overlap is pushed aside with a thin line to its true spot.
 - No name lies on another name, a marker, a body or a button. Only the name of the chosen object always
-  shows: up to 48 px farther away when nothing beside it is free, else where it covers least.
+  shows; where nothing is free, it stands where it covers least, with its line over something else
+  only when the letters would cover more.
+- In the top view and in 3D the name of a celestial body or of the chosen object may stand up to 48 px
+  from its outermost ring when nothing beside it is free (owner decision 2026-12-25). A thin line with
+  a dot at the object then joins them; a name within 10 px has none.
+- That line begins on the map, covers no other name, no body, no button and no symbol of a place and
+  crosses no other name's line, and the name stands more than 10 px from every other body. The level's
+  own planet is such a body too, except for the line of a place on its surface. Where that cannot be
+  kept, the name is left out. Only the name of the chosen object shows even then.
+- An object wholly outside the map has no name, except the chosen one.
+- While the map is dragged, zoomed or turned, a name keeps its place beside its object. Once it no
+  longer fits there it is left out, never moved elsewhere. The chosen object's stays as long as it lies
+  on the map and clear of the buttons; then it moves at once to the free place farthest from the edge and
+  the buttons, one beside the object first, with the whole name before its short code. Where none is
+  free, it covers least among the places at least 28 px from the edge and the buttons, and takes the
+  farthest of those that cover the same; only where there is no such place does it take the farthest of
+  all, whatever that covers. The names look for new places when the map has rested for a fifth of a
+  second, or at once when the view jumps in one step, as with reduced motion. A name that still stands
+  well beside its object keeps its side then, right beyond the ring or the signs the object has by now.
 - Celestial bodies, landing zones, stations and gateways always show their name, shortened or left out
   only where there is no room. Other places show it when chosen or touched, or when there is room.
 - The whole level and the names keep out from under the buttons and the filter chips on the map, on a
@@ -122,14 +138,16 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
   filter button.
 - A name beside a mark starts 5 px beyond its outermost ring, so nothing touches its first letter.
 - Names lie over the ways of the layers and carry the canvas-coloured outline of the design system. Among
-  the free spots around its node a name takes one that no way runs through, if there is one. In *Schema*
-  the ways run beside the names.- The badges and signs of a layer stand at a corner of their marker, the upper right one first, or
+  the free spots around its node a name takes one that no way runs through, if there is one; it leaves
+  its place for one only when the map rests. In *Schema* the ways run beside the names.
+- The badges and signs of a layer stand at a corner of their marker, the upper right one first, or
   beside it, where they cover no other marker, badge, sign or button. Badges take their spot first. A
   second badge of one place may stand beyond the first. A name keeps clear of them and starts beyond
   its own. In *Schema* the badges stand left of the marker, or right of it where the left is cut, and
   the signs between marker and name. Only where nothing is free do they take the spot that covers
   least.
-- The text of a way stands beside its line and on no name, marker, badge, sign, button or other text:
+- The text of a way stands beside its line and on no name, line of a name, marker, badge, sign, button
+  or other text:
   above or below a point of the line, or left or right of it, at most 30 px away, in all three views.
   On a steep line a text above or below a point may lie across the line. No other way may lie nearer
   to a text than its own, so a number never seems to belong to the wrong way. Without such a spot it
@@ -142,6 +160,26 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
 - [x] With the figures of an export, no name of the crowded levels Pyro and Hurston lies on another
   name, a marker or a button, in the top view and in 3D, on a phone, in a low window and on a desktop;
   the chosen object always has its name (`starmap-names.test.mjs`).
+- [x] With the same figures, a name that stands apart has a line that leads from its own ring to it and
+  covers nothing, no name is farther than 48 px away, a name beside its mark has no line, and nothing
+  out of sight has a name. Checked on a phone upright and sideways, in a low window and on a desktop,
+  opened, zoomed, moved and turned (`starmap-names.test.mjs`).
+- [x] Through a whole turn, a zoom in and out and a drag, no name jumps and none appears, and a drawing
+  tries no more places than names were shown before (`starmap-names.test.mjs`). Wheel, drag and smooth
+  movement wait for the rest, a cut and another view do not (`starmap-steps.test.mjs`).
+- [x] Tested with three bodies and two places of Pyro, each chosen and dragged in four directions over
+  the top view at zoom 1.5, on five map sizes: the name lies on the map and clear of the buttons as
+  long as the middle of the object is on the map. It moves only when it would come within 20 px of the
+  edge or of a button, and not in two steps running (`starmap-names.test.mjs`).
+- [x] In the same drags, 320 px each, with every object of Pyro chosen in turn and as long as its middle
+  is on the map, its name moves at most three times in a drag. It then covers no more than the place
+  where it would stand at rest, up to the 60 px² that a line over something counts, if that place is
+  48 px from the edge and the buttons. The name of a Lagrange point, chosen and dragged like that,
+  stays whole when the whole name would stand beside the object at rest (`starmap-names.test.mjs`).
+- [x] Once the signs of a layer are switched off or stand elsewhere, no name stays apart from its object
+  without a line (`starmap-names.test.mjs`).
+- [x] At rest a name gives way to a new way, in a movement it stays (`starmap-ways.test.mjs`), and the
+  text of a way lies on no line of a name (`starmap-names.test.mjs`).
 - [x] A name starts 5 px beyond the ring of the keyboard cursor, at a celestial body too, in all three
   views (`starmap-names.test.mjs`).
 - [x] With both stock layers on, no crate lies on a name or on another marker of a star system, in all
@@ -206,7 +244,8 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
 - Stock is read again only while its tab or the details of a star system or celestial body are open, or
   a stock switch is on.
 - Every write that changes a stock the map shows announces the room of its row, whoever makes it: a
-  page, the Exchange, an import, or the erasure or merge of an account.
+  page, the Exchange, an import, the erasure or merge of an account, or a member's first org unit
+  joined or last one left, which moves their shared stock (REQ-INV-004).
 - A changed value is highlighted briefly in its row. A list is sorted again only when it is opened or
   searched anew, so no row jumps away under the reader.
 - An account outside the roles of the room `catalogue` sees a change on its next load.
@@ -218,6 +257,8 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
 - [x] Applying the hint keeps the selected object, its tab and the filters.
 - [x] Booking in, a handover, a delivery and the erasure or merge of an account update the stock on an
   open map.
+- [x] A member's first org unit joined and last one left announce the stock once when a row moved, and
+  not when none did (`InventoryOrgUnitReconcilerTest`).
 
 ### Place details
 
@@ -248,7 +289,8 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
 | Equipment | the archive's `amenities` lead; UEX adds what they do not name and never removes one; the origin stands in a tooltip and, for a member without a pointer, in the list *Herkunft der Angaben* below the equipment. An amenity the map does not know shows under its English name |
 | Loading dock | an admin's override beats both |
 | Refinery | REQ-REFINERY-020 only, so the map names the refineries a refinery order offers |
-| Faction, jurisdiction | the name UEX gives; the archive states only the key of the record (REQ-P4K-034), which is not shown |
+| Jurisdiction | the archive's name leads (REQ-P4K-034), in the page's game-text language (REQ-P4K-023) and in English where it has no German one; UEX names it only where the archive gives no name |
+| Faction | the name UEX gives; the archive states only the key of the record (REQ-P4K-034), which is not shown |
 | Armistice, monitoring | UEX only |
 
 An out-of-service station shows the equipment the archive lists, also in filters and counts; the owner
@@ -258,6 +300,8 @@ accepted this.
 
 - [x] A clinic only UEX names and a freight elevator only the archive names both show, each with its
   origin.
+- [x] A place shows the archive's name of its jurisdiction although UEX gives another, and the name
+  UEX gives where the archive has none.
 - [x] A station the archive calls a refinery without a live UEX refinery terminal is not shown as one.
 
 #### REQ-MAP-017 — *Handel* lists the commodity terminals with prices and ages
@@ -599,9 +643,10 @@ accepted this.
 - From 768 px on the measurement takes at most 60 % of the panel and scrolls. It fades at a cut upper or
   lower edge like the filter chips (REQ-UI-009), but not while its list of ships is open, which reaches
   beyond it.
-- The page fills the window between the header and the footer, on a phone the tab bar, and does not
-  scroll. Only in a window too low for its least height it scrolls, and its end comes to lie above the
-  footer or the tab bar.
+- The map fills the window between the header and the pinned footer, on a phone the tab bar, and the
+  page does not scroll. In a low window, where the footer follows the content (REQ-UI-009), the map
+  reaches the lower edge and the page scrolls only to the footer. In a window too low for its least
+  height the end of the map comes to lie above the footer or the tab bar.
 
 **Acceptance**
 
@@ -614,6 +659,8 @@ accepted this.
 - [x] On a tablet the fade gives way to the open list of ships (`StarmapMeasuringE2eTest`).
 - [x] The search keeps its field while it is used, whatever the height of the sheet; a hit that became
   a point clears it, a refused one does not (`starmap-measure.test.mjs`).
+- [x] On a phone held sideways and in a low desktop window the map with its buttons and the list show
+  in full on the first screen (`PageFooterE2eTest`, `StarmapE2eTest`).
 - [x] The page scrolls only in a low window, and there the map can be scrolled out from under the
   footer or the tab bar, its buttons included.
 
@@ -649,7 +696,8 @@ accepted this.
   page, the dashboard cards, and the admin pages *Lagerorte* and *Sternenkarte verwalten*. Not from selection
   fields, a mission's meeting point and other admin pages.
 - A jump from stock opens *Bestand*, one from a terminal *Handel*, any other *Überblick*. A name
-  without a map object has no symbol.
+  without a map object has no symbol. After a redraw no symbol leads to the place that stood there
+  before; while the map does not answer, a name a script renders stands without one.
 - The material page links „Verkaufsorte auf der Karte" and „Kauforte auf der Karte", each only when
   such places exist.
 - **Back:** each section of *Bestand* opens its page filtered to the place by id: the two Lager pages,
@@ -659,6 +707,10 @@ accepted this.
 **Acceptance**
 
 - [x] Each listed page shows the symbol at a linked place and none at an unlinked one.
+- [x] The stock a job order unfolds below a material shows it at each entry and opens *Bestand*
+  (`orders-detail-inventory.test.mjs`).
+- [x] A redrawn list and a late answer leave no symbol of another place, and a list of more than 100
+  places gets its symbols (`krt-map-symbols.test.mjs`).
 - [x] A link from *Bestand* opens a page that lists exactly the section's entries.
 
 #### REQ-MAP-035 — Every signed-in member may open the map
@@ -670,9 +722,10 @@ accepted this.
 - Reads of commodity and stock filters share a budget of 120 per minute and member
   (`starmap.filter.budget`, REQ-SEC-033). Beyond it the last state stays with a note, and the page
   tries again after `Retry-After`, never before, whatever the member switches meanwhile.
-- Stock is cached nowhere (`no-store`, REQ-SEC-031). Place, commodity and ship type ids travel in the
-  query string. No log line and no metric label names a member, place, search text, commodity, ship,
-  ship type or stock.
+- Stock is cached nowhere (`no-store`, REQ-SEC-031). Every read that names a place, a shop, a commodity,
+  an item or a ship type carries its id in the query string, on the page's addresses and on the
+  backend's; a star system stands in the path, because the page reads every system anyway. No log line
+  and no metric label names a member, place, search text, commodity, ship, ship type or stock.
 - Reading the map changes nothing and records no audit event (REQ-AUDIT-001). Its one writing place,
   the step buttons of a running flight, follows the flight's rules (REQ-TRADE-194).
 
@@ -681,9 +734,9 @@ accepted this.
 - [x] A signed-out request is sent to the login; an account without a unit opens the map without the
   block *Einheit*.
 - [x] A member who has used up the 120 filter requests gets `429` with `Retry-After`.
-- [x] The log of reading the drives of a ship type does not name it (`MeasurementControllerTest`,
-  `StarmapControllersMvcTest`), and the log of a call to the backend leaves the query string out
-  (`WebClientLoggingFilterTest`).
+- [x] The log of a read of a place, a shop, a commodity, an item or the drives of a ship type holds none
+  of their ids (`StarmapControllerTest`, `MeasurementControllerTest`, `StarmapControllersMvcTest`), and
+  the log of a call to the backend leaves the query string out (`WebClientLoggingFilterTest`).
 
 #### REQ-MAP-036 — The map is measured and watched
 

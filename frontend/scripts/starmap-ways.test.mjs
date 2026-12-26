@@ -116,7 +116,7 @@ function twoSystems() {
 const way = (points, extra = {}) => ({ points, state: 'planned', look: 'route', ...extra });
 
 /** Draws a level with the given data of one layer. */
-function draw(model, focus, data, { view = new TopView(), size = SIZE } = {}) {
+function draw(model, focus, data, { view = new TopView(), size = SIZE, names } = {}) {
     const layers = new LayerRegistry();
     layers.register({ id: 'test', name: 'Test', order: 1, on: true, supply: () => data });
     const over = layers.collect(model);
@@ -126,6 +126,7 @@ function draw(model, focus, data, { view = new TopView(), size = SIZE } = {}) {
         size,
         { selected: null, cursor: null },
         { layers: over, model },
+        names,
     );
     return { scene, overlay: scene.overlay, markup: String(sceneMarkup(scene)) };
 }
@@ -189,6 +190,25 @@ for (const [name, View] of Object.entries(VIEWS)) {
         `${name}: so do the names of the systems`,
     );
     assert.equal(markup.match(/class="map-label map-label--body"/g).length, 2, name);
+}
+for (const [name, View] of [
+    ['top', TopView],
+    ['globe', GlobeView],
+]) {
+    const view = new View();
+    const { kept } = draw(twoSystems(), 'stanton', {}, { view }).scene;
+    const across = { paths: [way(['west', 'hurston'])] };
+    const struck = (moving) => {
+        const { scene, overlay } = draw(twoSystems(), 'stanton', across, {
+            view,
+            names: { kept, moving },
+        });
+        assert.equal(scene.labels.length, 4, `${name}: every name shows`);
+        const { points } = overlay.paths[0].runs[0];
+        return scene.labels.filter(({ box }) => runsThrough(points, box)).map(({ id }) => id);
+    };
+    assert.notDeepEqual(struck(true), [], `${name}: a name keeps its spot in a movement`);
+    assert.deepEqual(struck(false), [], `${name}: at rest it gives way to a new way`);
 }
 for (const [name, View] of Object.entries(VIEWS)) {
     const { scene, overlay, markup } = draw(

@@ -94,7 +94,7 @@ import tools.jackson.databind.json.JsonMapper;
 @Transactional
 class StarmapStockIntegrationTest {
 
-  private static final String STOCK = "/api/v1/starmap/places/{id}/stock";
+  private static final String STOCK = "/api/v1/starmap/places/stock";
   private static final String PLACES = "/api/v1/starmap/matches/stock";
   private static final String SYSTEM = "Stocktest";
 
@@ -404,7 +404,7 @@ class StarmapStockIntegrationTest {
     assertThat(stock.get("entries").asLong()).isZero();
     assertThat(stock.get("sections")).isEmpty();
     mockMvc
-        .perform(as(caller, null, get(STOCK + "/UNIT_LAGER", place.getId())))
+        .perform(as(caller, null, get(STOCK + "/UNIT_LAGER?id={id}", place.getId())))
         .andExpect(status().isNotFound());
   }
 
@@ -437,7 +437,7 @@ class StarmapStockIntegrationTest {
     assertThat(first.get("totalRows").asInt()).isEqualTo(25);
     assertThat(first.get("rows")).hasSize(20);
     JsonNode second =
-        read(as(Caller.MEMBER, null, get(STOCK + "/OWN_INVENTORY?page=1", place.getId())));
+        read(as(Caller.MEMBER, null, get(STOCK + "/OWN_INVENTORY?id={id}&page=1", place.getId())));
     assertThat(second.get("rows").valueStream().map(row -> row.get("name").asString()))
         .containsExactly("Item 20", "Item 21", "Item 22", "Item 23", "Item 24");
   }
@@ -580,7 +580,7 @@ class StarmapStockIntegrationTest {
   private JsonNode stock(Caller caller, @Nullable UUID pin, Location at) throws Exception {
     entities.flush();
     entities.clear();
-    return read(as(caller, pin, get(STOCK, at.getId())));
+    return read(as(caller, pin, get(STOCK + "?id={id}", at.getId())));
   }
 
   /** Reads the places of a block as an admin and counts the Lager entries that loads. */

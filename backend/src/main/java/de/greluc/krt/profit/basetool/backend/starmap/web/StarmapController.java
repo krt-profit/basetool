@@ -28,8 +28,8 @@ import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /** The map objects of the starmap, open to every signed-in member (REQ-MAP-035). */
@@ -60,8 +60,8 @@ public class StarmapController {
    * @param id the former id
    * @return the object; {@code 404} for an id that never was an object
    */
-  @GetMapping("/redirects/{id}")
-  public StarmapRedirectDto getRedirect(@PathVariable UUID id) {
+  @GetMapping("/redirects")
+  public StarmapRedirectDto getRedirect(@RequestParam UUID id) {
     return new StarmapRedirectDto(
         Entities.require(redirects.redirectOf(id), "Starmap object not found"));
   }

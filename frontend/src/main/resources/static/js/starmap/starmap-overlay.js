@@ -201,6 +201,7 @@ export function placeOverlay(layers, level, { led, labels, marks, boxes }) {
             .filter(({ own }) => !own)
             .map(({ x, y, r }) => /** @type {ScreenBox} */ ([x - r, y - r, x + r, y + r])),
     ];
-    const ways = placeWays(led, { frame, model, size, signs: layers.signs, taken });
+    const leaders = labels.flatMap(({ leader }) => (leader ? [leader] : []));
+    const ways = placeWays(led, { frame, model, size, signs: layers.signs, taken, leaders });
     return { ...ways, badges: marks.badges, signs: [...marks.signs, ...ways.signs] };
 }

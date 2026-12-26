@@ -89178,11 +89178,11 @@
         "x-domain" : "starmap"
       }
     },
-    "/api/v1/starmap/places/{id}" : {
+    "/api/v1/starmap/places" : {
       "get" : {
         "operationId" : "getPlace",
         "parameters" : [ {
-          "in" : "path",
+          "in" : "query",
           "name" : "id",
           "required" : true,
           "schema" : {
@@ -89298,11 +89298,11 @@
         "x-domain" : "starmap"
       }
     },
-    "/api/v1/starmap/places/{id}/shops" : {
+    "/api/v1/starmap/places/shops" : {
       "get" : {
         "operationId" : "getShops",
         "parameters" : [ {
-          "in" : "path",
+          "in" : "query",
           "name" : "id",
           "required" : true,
           "schema" : {
@@ -89418,11 +89418,11 @@
         "x-domain" : "starmap"
       }
     },
-    "/api/v1/starmap/places/{id}/shops/{shopId}/items" : {
+    "/api/v1/starmap/places/shops/items" : {
       "get" : {
         "operationId" : "getShopItems",
         "parameters" : [ {
-          "in" : "path",
+          "in" : "query",
           "name" : "id",
           "required" : true,
           "schema" : {
@@ -89430,7 +89430,7 @@
             "format" : "uuid"
           }
         }, {
-          "in" : "path",
+          "in" : "query",
           "name" : "shopId",
           "required" : true,
           "schema" : {
@@ -89569,11 +89569,11 @@
         "x-domain" : "starmap"
       }
     },
-    "/api/v1/starmap/places/{id}/stock" : {
+    "/api/v1/starmap/places/stock" : {
       "get" : {
         "operationId" : "getStock",
         "parameters" : [ {
-          "in" : "path",
+          "in" : "query",
           "name" : "id",
           "required" : true,
           "schema" : {
@@ -89689,11 +89689,11 @@
         "x-domain" : "starmap"
       }
     },
-    "/api/v1/starmap/places/{id}/stock/{section}" : {
+    "/api/v1/starmap/places/stock/{section}" : {
       "get" : {
         "operationId" : "getStockSection",
         "parameters" : [ {
-          "in" : "path",
+          "in" : "query",
           "name" : "id",
           "required" : true,
           "schema" : {
@@ -89826,11 +89826,11 @@
         "x-domain" : "starmap"
       }
     },
-    "/api/v1/starmap/places/{id}/trade" : {
+    "/api/v1/starmap/places/trade" : {
       "get" : {
         "operationId" : "getTrade",
         "parameters" : [ {
-          "in" : "path",
+          "in" : "query",
           "name" : "id",
           "required" : true,
           "schema" : {
@@ -89946,11 +89946,11 @@
         "x-domain" : "starmap"
       }
     },
-    "/api/v1/starmap/redirects/{id}" : {
+    "/api/v1/starmap/redirects" : {
       "get" : {
         "operationId" : "getRedirect",
         "parameters" : [ {
-          "in" : "path",
+          "in" : "query",
           "name" : "id",
           "required" : true,
           "schema" : {
@@ -121073,6 +121073,9 @@
             "type" : "boolean"
           },
           "jurisdiction" : {
+            "type" : "string"
+          },
+          "jurisdictionDe" : {
             "type" : "string"
           },
           "monitored" : {

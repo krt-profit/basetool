@@ -1496,7 +1496,8 @@ likewise broadcasts `item-stock` on success.
 Writes a page does not broadcast itself publish from the frontend's server after they succeeded
 (`LiveSyncLocalBus.publishStockChanged`): book-in, the handovers of a job order, a purchase delivery,
 a recorded or received donation, and storing a refinery order. A write without a page, such as the
-erasure or merge of an account, publishes from the backend after its commit (`LagerLiveSync`,
+erasure or merge of an account, or a first org unit joined or last one left that moves the member's
+shared stock, publishes from the backend after its commit (`LagerLiveSync`,
 `RefineryQueueLiveSync`).
 
 The four **Phase-3 rooms** (#1235) close ADR-0094's tracked coverage gap; all four are global rooms
