@@ -271,13 +271,13 @@ jobs:
         if: ${{ !cancelled() }}
         run: python3 .github/scripts/check_e2e_matrix.py
 
-      - name: jdk-signature / Self-test the setup-java signature check
+      - name: jdk-pin / Self-test the JDK pin check
         if: ${{ !cancelled() }}
-        run: python3 .github/scripts/check_setup_java_signature.py --selftest
+        run: python3 .github/scripts/check_setup_java_pin.py --selftest
 
-      - name: jdk-signature / Check that every setup-java use enforces the JDK's signature
+      - name: jdk-pin / Check that CI installs only the pinned JDK archive
         if: ${{ !cancelled() }}
-        run: python3 .github/scripts/check_setup_java_signature.py
+        run: python3 .github/scripts/check_setup_java_pin.py
 
       - name: app-version / Self-test the version resolver
         if: ${{ !cancelled() }}
