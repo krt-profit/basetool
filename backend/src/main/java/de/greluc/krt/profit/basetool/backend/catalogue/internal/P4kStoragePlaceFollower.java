@@ -77,7 +77,6 @@ class P4kStoragePlaceFollower {
         objectByPlace.put(id, object);
       }
     }
-    places.moves().forEach(move -> objectByPlace.put(move.placeId(), move.successor()));
     for (UexStoragePlaceRows.NewReference reference : places.references()) {
       StarmapPlaceRow previous = reference.previous();
       context

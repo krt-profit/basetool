@@ -211,6 +211,14 @@ The owner reads the host; all of it is read-only. An admin does the last two poi
   `exchange.catalog.starmap.read` finds the pair as `fromBt` and `toBt` in the `redirects` of the starmap
   entry point (REQ-CATX-008).
 - **What section 1 left for later**: the parked places and the links that go to another object.
+- **The next patch.** When a patch changes many GUIDs, its preview shows the mass guard for the starmap
+  objects. Tick „Trotzdem markieren und entfernen" for that first P4K APPLY, once the preview's report
+  names the storage places that move (`p4k_uuid`). Without the box no place follows its station, no
+  later APPLY moves one either, and an admin decides about each place (REQ-P4K-116). Then look at the open
+  cases of the starmap objects on `/admin/p4k-import`: a place whose location left the game has one there,
+  as „UEX-Ort mit Lagerort: passt nicht mehr eindeutig zu seinem Sternenkarten-Objekt" or „Lagerort,
+  dessen Ort nicht mehr im Spiel ist". A loss an admin kept under the reason of 1.30.4, „Lagerort ohne
+  Spielerlager im Spiel", opens there once more after the first import.
 
 ## 4. Recovery
 

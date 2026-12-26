@@ -58,6 +58,7 @@ class StarmapLinkRunTest {
     StarmapLinkRun run =
         new StarmapLinkRun(
             new StarmapCandidates(tree, Set.of()),
+            new StarmapSoleMatch(tree, Set.of()),
             new StarmapCaseRules(tree, terminals, storagePlaces),
             planets);
     run.record(
@@ -162,5 +163,23 @@ class StarmapLinkRunTest {
     assertThat(run().decide(poi).caseReason()).isNull();
     assertThat(run(List.of(), Set.of(depot), List.of()).decide(poi).caseReason())
         .isEqualTo(P4kReviewReason.STARMAP_LINK_AMBIGUOUS);
+  }
+
+  @Test
+  void aRowClaimsTheOnlyObjectOfItsNames_besideTheOneItLinksTo() {
+    UUID retyped = builder.add("Lorville Gate", "Outpost", hurston);
+    UUID named = builder.add("Gate", "Manmade", hurston);
+    StarmapPlaceRow station =
+        StarmapPlaceRowBuilder.row(StarmapPlaceKind.SPACE_STATION, "Lorville Gate")
+            .nickname("Gate")
+            .planet("Hurston")
+            .build();
+    StarmapLinkRun run = run();
+
+    assertThat(run.decide(station).target()).isEqualTo(retyped);
+
+    assertThat(run.isMatchedBeside(named, Set.of())).isTrue();
+    assertThat(run.isMatchedBeside(retyped, Set.of())).isTrue();
+    assertThat(run.isMatchedBeside(named, Set.of(station.id()))).isFalse();
   }
 }

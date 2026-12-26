@@ -367,7 +367,8 @@ public final class P4kImportContext {
   }
 
   /**
-   * Counts the rows that took another record over in this run.
+   * Counts the rows that took another record over in this run, each instead of being marked as
+   * gone.
    *
    * @param kind the kind
    * @return their number

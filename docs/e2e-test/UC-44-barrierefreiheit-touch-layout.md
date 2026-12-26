@@ -4,7 +4,7 @@
 |----------------|--------|
 | **Indexgruppe** | Weitere Bereiche |
 | **Tag**        | `e2e` · `smoke` (`AccessibilitySmokeE2eTest`) · `e2e` (alle übrigen) |
-| **Testklasse** | [`AccessibilitySmokeE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/AccessibilitySmokeE2eTest.java) · [`TouchClassLayoutE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/TouchClassLayoutE2eTest.java) · [`FilterPopoverBottomSheetE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/FilterPopoverBottomSheetE2eTest.java) · [`OverflowMenuViewportE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/OverflowMenuViewportE2eTest.java) · [`DialogA11yE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/DialogA11yE2eTest.java) · [`RowLinkHitAreaE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/RowLinkHitAreaE2eTest.java) · [`WrapActionsLayoutE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/WrapActionsLayoutE2eTest.java) · [`FilterResetTouchTargetE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/FilterResetTouchTargetE2eTest.java) · [`SiteChromeScrollPaddingE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/SiteChromeScrollPaddingE2eTest.java) |
+| **Testklasse** | [`AccessibilitySmokeE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/AccessibilitySmokeE2eTest.java) · [`TouchClassLayoutE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/TouchClassLayoutE2eTest.java) · [`FilterPopoverBottomSheetE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/FilterPopoverBottomSheetE2eTest.java) · [`OverflowMenuViewportE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/OverflowMenuViewportE2eTest.java) · [`DialogA11yE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/DialogA11yE2eTest.java) · [`RowLinkHitAreaE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/RowLinkHitAreaE2eTest.java) · [`WrapActionsLayoutE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/WrapActionsLayoutE2eTest.java) · [`FilterResetTouchTargetE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/FilterResetTouchTargetE2eTest.java) · [`SiteChromeScrollPaddingE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/SiteChromeScrollPaddingE2eTest.java) · [`PageFooterE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/PageFooterE2eTest.java) · [`CandidateListLayoutE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/CandidateListLayoutE2eTest.java) |
 | **Spec**       | [`ui-design-system.md`](../specs/ui-design-system.md) (REQ-UI-009, REQ-UI-013, REQ-UI-020, REQ-UI-027, REQ-UI-041) · [ADR-0172](../adr/0172-the-phone-class-gets-its-own-layout-contract.md) · [ADR-0177](../adr/0177-the-app-has-exactly-one-dialog-shape.md) · [ADR-0239](../adr/0239-the-browser-baseline-is-baseline-2025-and-trusted-types-follow.md) |
 
 ## Akteur
@@ -59,9 +59,18 @@ Jede Seite der Pfadkataloge wird geladen und vermessen bzw. gescannt.
 
 ### Kopfleiste, Footer, Tab-Leiste und Speichern-Leiste verdecken nichts (`SiteChromeScrollPaddingE2eTest`, REQ-UI-041)
 
-12. `/profile` in 1280×720 und in 375×812 mit Touch öffnen. Die Checkbox der Blaupausen-Verfügbarkeit (`#shareBlueprintsGlobally`) vom Seitenende aus mit `scrollIntoView` (`start`, `center`, `end`) ins Bild holen, dann von beiden Seitenenden aus fokussieren.
-13. Dasselbe in beiden Größen noch einmal, nachdem eine Änderung der Profilbeschreibung (`#description`) die angeheftete Speichern-Leiste (`profile-save-bar`) eingeblendet hat.
-14. In beiden Größen auf `/profile` den Abschnittslink „Auszahlung" und auf `/privacy` den Inhaltslink zu Abschnitt 10 anklicken.
+12. `/profile` in 1280×720 sowie in 375×812 und 844×390 mit Touch öffnen. Die Checkbox der Blaupausen-Verfügbarkeit (`#shareBlueprintsGlobally`) vom Seitenende aus mit `scrollIntoView` (`start`, `center`, `end`) ins Bild holen, dann von beiden Seitenenden aus fokussieren.
+13. Dasselbe in allen drei Größen noch einmal, nachdem eine Änderung der Profilbeschreibung (`#description`) die angeheftete Speichern-Leiste (`profile-save-bar`) eingeblendet hat.
+14. In 1280×720 und 375×812 auf `/profile` den Abschnittslink „Auszahlung" und auf `/privacy` den Inhaltslink zu Abschnitt 10 anklicken.
+
+### Footer in niedrigen Fenstern (`PageFooterE2eTest`, REQ-UI-009)
+
+15. Ohne Stack eine Fixture-Liste mit angehefteter Speichern-Leiste und die Sternenkarte in 844×390, 1280×420 und (nur die Liste) 1280×500 sowie zum Vergleich in 1024×768 und (nur die Liste) 1280×501 laden, die Unterkanten messen und ans Seitenende scrollen. Eine Seite mit einer Zeile in 1280×420 laden.
+16. In der Fixture-Liste ein Feld fokussieren und die Fensterhöhe von 620 auf 420 px und zurück ändern.
+
+### Kandidaten der Verknüpfungsdialoge und Prüffälle (`CandidateListLayoutE2eTest`, REQ-UI-027)
+
+17. Ohne Stack eine Fixture-Seite mit einem Eintrag eines Verknüpfungsdialogs und drei Kandidatenkarten eines Prüffalls mit kurzem bis langem Titel laden, den Eintrag in 375 und 1280 px, die Karten in 1280 px vermessen.
 
 ## Erwartetes Ergebnis
 
@@ -69,7 +78,7 @@ Jede Seite der Pfadkataloge wird geladen und vermessen bzw. gescannt.
 - **Layout:** Je Seite und Klasse:
   1. Die Seite scrollt nicht seitwärts (breite Tabellen scrollen in ihrem eigenen Container, nicht das Dokument).
   2. Header und — wo angeheftet — Footer belegen zusammen höchstens 33 % der Viewport-Höhe.
-  3. Der Footer verhält sich je Klasse: auf dem Smartphone `static` und `--krt-footer-height: 0px`, darüber `fixed`, und das untere Padding von `main` deckt seine gemessene Höhe.
+  3. Der Footer verhält sich je Klasse: auf dem Smartphone `static` und `--krt-footer-height: 0px`, darüber (alle gemessenen Fenster sind höher als 500 px) `fixed`, und das untere Padding von `main` deckt seine gemessene Höhe.
   4. Nichts ist abgeschnitten: kein Element ragt ohne scrollbaren Vorfahren über den rechten Rand.
   5. Eine Tabelle breiter als der Viewport hat einen scrollenden Vorfahren.
   6. Formularfelder passen in den Viewport, und ihre **wirksame** Trefferfläche (inklusive `::after`-Overlay oder aktivierendem `<label>`) erreicht auf den Touch-Klassen die 44-px-Untergrenze aus REQ-UI-009, mit deren Ausnahme für dichte Zeilenaktionen.
@@ -79,8 +88,10 @@ Jede Seite der Pfadkataloge wird geladen und vermessen bzw. gescannt.
 - **Dialoge:** Jeder Dialog öffnet modal, hält den Fokus in sich, macht den Hintergrund `inert` und schließt mit Escape und ✕; der Fokus kehrt zum Auslöser zurück. Jede deklarierte `modalId` ist geprüft oder in `UNREACHED` gelistet, und keine Trusted-Types-Verletzung ist aufgetreten — eine absichtlich ausgelöste auf der ersten Seite beweist, dass der Mitschnitt sie hört. Alle Befunde scheitern gesammelt am Ende.
 - **Zeilenlinks:** Jeder Punkt außerhalb eines Bedienelements öffnet den Link der eigenen Zeile; Knopf, Menü-Schalter und jeder Eintrag des offenen Menüs fangen ihre eigenen Klicks. Chevron und Titel leuchten bei Zeilen-Hover und Tastaturfokus orange, in Ruhe und beim Hover über ein Bedienelement nicht.
 - **Mehrere Aktionen je Zeile:** Jede Aktion und jede Einstellung liegt in jeder Breite ganz im Kasten der Tabelle, umgebrochene Aktionen berühren sich nicht, die leere Zelle nimmt auf dem Smartphone keinen Platz ein, und ein abgelehntes Feld hat mit und ohne Fokus den roten Rand.
+- **Kandidaten:** Der technische Name steht in einer eigenen Zeile unter dem Namen, und die Karten einer Reihe und ihre Vorschau-Knöpfe beginnen auf gleicher Höhe.
 - **Filter-Chips:** Zurücksetzen- und Hinzufügen-Knopf (`.filter-add`) sind auf den Touch-Klassen 44 px und auf dem Desktop 32 px hoch, ein Eintrag des Überlaufmenüs 44 bzw. 40 px; der Klick leert den aktiven Filter und blendet die Chip-Leiste aus.
 - **Kopfleiste, Footer, Tab-Leiste und Speichern-Leiste:** Nach jeder Bewegung gehören beide Kanten der Checkbox ihr selbst, nicht der Kopfleiste, dem Footer, der Tab-Leiste oder der eingeblendeten Speichern-Leiste (Treffertest mit `elementFromPoint`). Ein Sprungziel liegt genau um seinen eigenen `scroll-margin-top` unter der Unterkante der Kopfleiste (± 2 px): nicht verdeckt und nicht um die Kopfleiste doppelt verschoben.
+- **Footer in niedrigen Fenstern:** Bis 500 px Höhe liegt der Footer unter dem ersten Bildschirm und schließt am Seitenende direkt an den Inhalt an; Navigationsleiste, Speichern-Leiste, Karte und Ortsliste reichen bis zur Unterkante des Fensters. Ab 501 px ist er angeheftet, und nichts endet unter ihm. Das fokussierte Feld bleibt beim Größenwechsel an seiner Stelle (± 1 px).
 
 ## Sonderfälle & Lehren
 

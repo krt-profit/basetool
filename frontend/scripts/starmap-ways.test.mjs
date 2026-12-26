@@ -48,8 +48,11 @@ const {
     sceneMarkup,
     LayerRegistry,
     exitAt,
+    placeLabels,
+    placeWays,
 } = vm.runInThisContext(`(() => { ${source}
-return { StarmapModel, TopView, SchemaView, GlobeView, composeScene, sceneMarkup, LayerRegistry, exitAt }; })()`);
+return { StarmapModel, TopView, SchemaView, GlobeView, composeScene, sceneMarkup, LayerRegistry, exitAt,
+    placeLabels, placeWays }; })()`);
 
 const SIZE = { width: 1000, height: 800, touch: false };
 const PHONE = { width: 360, height: 640, touch: true };
@@ -116,7 +119,7 @@ function twoSystems() {
 const way = (points, extra = {}) => ({ points, state: 'planned', look: 'route', ...extra });
 
 /** Draws a level with the given data of one layer. */
-function draw(model, focus, data, { view = new TopView(), size = SIZE } = {}) {
+function draw(model, focus, data, { view = new TopView(), size = SIZE, names } = {}) {
     const layers = new LayerRegistry();
     layers.register({ id: 'test', name: 'Test', order: 1, on: true, supply: () => data });
     const over = layers.collect(model);
@@ -126,6 +129,7 @@ function draw(model, focus, data, { view = new TopView(), size = SIZE } = {}) {
         size,
         { selected: null, cursor: null },
         { layers: over, model },
+        names,
     );
     return { scene, overlay: scene.overlay, markup: String(sceneMarkup(scene)) };
 }
@@ -189,6 +193,101 @@ for (const [name, View] of Object.entries(VIEWS)) {
         `${name}: so do the names of the systems`,
     );
     assert.equal(markup.match(/class="map-label map-label--body"/g).length, 2, name);
+}
+for (const [name, View] of [
+    ['top', TopView],
+    ['globe', GlobeView],
+]) {
+    const view = new View();
+    const { kept } = draw(twoSystems(), 'stanton', {}, { view }).scene;
+    const across = { paths: [way(['west', 'hurston'])] };
+    const struck = (moving) => {
+        const { scene, overlay } = draw(twoSystems(), 'stanton', across, {
+            view,
+            names: { kept, moving, now: 0 },
+        });
+        assert.equal(scene.labels.length, 4, `${name}: every name shows`);
+        const { points } = overlay.paths[0].runs[0];
+        return scene.labels.filter(({ box }) => runsThrough(points, box)).map(({ id }) => id);
+    };
+    assert.notDeepEqual(struck(true), [], `${name}: a name keeps its spot in a movement`);
+    assert.deepEqual(struck(false), [], `${name}: at rest it gives way to a new way`);
+}
+
+{
+    const [x, y] = [500, 400];
+    const node = { id: 'hurston', type: 'planet', name: 'Hurston', x, y, r: 10, count: null };
+    const state = { selected: null, cursor: null, single: new Set(), front: null, named: null };
+    const place = (drawn, names) => placeLabels([node], SIZE, state, drawn, names);
+    const right = [{ node: null, box: [x + 12, y - 5, x + 60, y + 5] }];
+    const { kept } = place({ marks: right, ways: [] }, { kept: null, moving: false, now: 0 });
+    assert.equal(kept.get('hurston').anchor, 'end', 'a badge of a neighbour sends the name left');
+    const everywhere = [x - 20, x + 20].map((at) => [
+        [at, 0],
+        [at, SIZE.height],
+    ]);
+    const { labels } = place({ marks: [], ways: everywhere }, { kept, moving: false, now: 0 });
+    assert.equal(
+        labels[0].anchor,
+        'end',
+        'a name moves to no spot that a way runs through as well',
+    );
+
+    const left = { marks: [{ node: null, box: [x - 60, y - 5, x - 12, y + 5] }], ways: [] };
+    const passing = place(left, { kept, moving: true, now: 0 }).labels;
+    assert.equal(passing[0]?.anchor, 'end', 'the moving name of a body passes under a badge');
+    const station = { ...node, type: 'place' };
+    const near = placeLabels([station], SIZE, state, left, { kept, moving: true, now: 0 });
+    assert.deepEqual(near.labels, [], 'that of a place gives way to it');
+
+    const chip = [x + 20, y - 14, x + 100, y + 14];
+    const nothing = { marks: [], ways: [] };
+    const underChip = (one, chosen) => {
+        const chosenState = { ...state, selected: chosen };
+        const rest = { kept: null, moving: false, now: 0 };
+        const before = placeLabels([one], SIZE, chosenState, nothing, rest);
+        assert.equal(before.labels[0].anchor, 'start', 'the chip comes over the name');
+        const names = { kept: before.kept, moving: true, now: 0 };
+        return placeLabels([one], { ...SIZE, chips: [chip] }, chosenState, nothing, names).labels;
+    };
+    assert.deepEqual(underChip(station, null), [], 'the name of a place is left out under a chip');
+    const [clear] = underChip(station, 'hurston');
+    assert.ok(clear && !covers(clear.box, chip), 'the chosen name moves clear of a chip');
+
+    const first = kept.get('hurston');
+    const apart = { ...first, anchor: 'start', across: 60, down: 0, place: null };
+    const led = { kept: new Map([['hurston', apart]]), moving: true, now: 0 };
+    const between = [x + 30, y - 4, x + 38, y + 4];
+    const onLine = (size, marks) =>
+        placeLabels([node], size, state, { marks, ways: [] }, led).labels;
+    const [passed] = onLine(SIZE, [{ node: null, box: between }]);
+    assert.ok(passed && runsThrough(passed.leader, between), 'a moving line passes under a badge');
+    assert.deepEqual(onLine({ ...SIZE, chips: [between] }, []), [], 'but not under a chip');
+}
+{
+    const at = { id: 'gate', x: 500, y: 400, r: 8, through: false, dot: false, seen: true };
+    const led = {
+        drawn: [],
+        points: [],
+        crossings: [{ at, to: 'pyro', entering: false, path: way(['gate']) }],
+    };
+    const exitWith = (leaders) =>
+        placeWays(led, {
+            frame: {},
+            model: twoSystems(),
+            size: SIZE,
+            signs: [],
+            taken: [],
+            leaders,
+        }).exits[0];
+    const [x, y] = exitWith([]).at;
+    const line = [
+        [x - 200, y],
+        [x + 200, y],
+    ];
+    const { at: aside, width } = exitWith([line]);
+    const box = [aside[0] - width / 2, aside[1] - 8, aside[0] + width / 2, aside[1] + 8];
+    assert.ok(!runsThrough(line, box), 'the mark where a way leaves lies on no line of a name');
 }
 for (const [name, View] of Object.entries(VIEWS)) {
     const { scene, overlay, markup } = draw(

@@ -58,7 +58,7 @@
 <th:block th:replace="~{kernel/fragments/modal-wrapper :: modal(modalId='shops-link-modal', titleKey='admin.shops.dialog.title', variant='krt-modal--wide', body=~{::shops-link-modal-body})}">
     <th:block th:ref="shops-link-modal-body">
         <div class="krt-modal-body">
-            <p class="m-0">
+            <p class="mt-0 mb-1">
                 <span class="text-muted" th:text="#{admin.shops.dialog.shop}">Shop</span>:
                 <span id="shops-link-shop" class="data-value"></span>
             </p>
@@ -66,7 +66,7 @@
                 <label for="shops-link-search" class="form-label" th:text="#{admin.shops.dialog.search}">Terminal suchen</label>
                 <input type="search" id="shops-link-search" autocomplete="off">
             </div>
-            <ul id="shops-link-candidates" class="shops-candidates" data-testid="shops-link-candidates"></ul>
+            <ul id="shops-link-candidates" class="link-candidates" data-testid="shops-link-candidates"></ul>
             <p id="shops-link-empty" class="text-muted" hidden th:text="#{admin.shops.dialog.empty}">Kein Terminal gefunden.</p>
         </div>
         <div class="krt-modal-foot">

@@ -31,8 +31,7 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param id the object, which is also the id of its storage place
  * @param systemId the UEX star system it lies in, or {@code null} when none is known
  * @param type the game's object type, e.g. {@code Outpost_InvalidQT}, or {@code null}
- * @param navIcon the game's navigation icon, e.g. {@code LandingZone}, or {@code null} while the
- *     import states none
+ * @param navIcon the game's navigation icon, e.g. {@code LandingZone}, or {@code null}
  * @param className the record's name, or {@code null}
  * @param name the English game name, or {@code null}
  * @param nameDe the German game name, or {@code null}

@@ -133,7 +133,10 @@ public final class CatalogueMetricNames {
   /** {@code state} of {@link #CATALOGUE_UEX_PLACES_UNCONFIRMED}: an open proposal stands for it. */
   public static final String UEX_PLACE_PROPOSED = "proposed";
 
-  /** {@code state} of {@link #CATALOGUE_UEX_PLACES_UNCONFIRMED}: it links to no starmap object. */
+  /**
+   * {@code state} of {@link #CATALOGUE_UEX_PLACES_UNCONFIRMED}: it links to no starmap object, or
+   * to one that is retired or hidden by an admin.
+   */
   public static final String UEX_PLACE_WAITING = "waiting";
 
   /**

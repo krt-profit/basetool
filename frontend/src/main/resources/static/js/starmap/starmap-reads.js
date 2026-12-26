@@ -70,7 +70,7 @@ export function readSystem(id) {
  * @returns {Promise<ObjectAddress | null>} where it lies, or null when the map does not have it
  */
 export function readObject(id) {
-    return known(krtFetch.getJson(`${PAGE_URL}/objects/${encodeURIComponent(id)}`));
+    return known(krtFetch.getJson(`${PAGE_URL}/objects?id=${encodeURIComponent(id)}`));
 }
 
 /**

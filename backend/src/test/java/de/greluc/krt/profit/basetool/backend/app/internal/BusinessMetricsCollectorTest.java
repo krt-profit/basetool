@@ -168,7 +168,7 @@ class BusinessMetricsCollectorTest {
     lenient()
         .when(loadoutConditions.current())
         .thenReturn(new LoadoutConditionCounts.Counts(Instant.EPOCH, 0, 0));
-    lenient().when(starmapService.read()).thenReturn(new StarmapResponse(List.of(), List.of()));
+    lenient().when(starmapService.read()).thenReturn(new StarmapResponse(List.of(), List.of(), 10));
     registry = new SimpleMeterRegistry();
     collector =
         new BusinessMetricsCollector(

@@ -187,7 +187,7 @@ class StoredMapCatalogue implements MapCatalogueReader, MapPresenceReader, MapRe
               id,
               systemOf.systemOf(row),
               row.getType(),
-              null,
+              row.getNavIcon(),
               row.getClassName(),
               row.getName(),
               row.getNameDe(),
