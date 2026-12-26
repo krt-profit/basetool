@@ -27,6 +27,7 @@ import { leaderTo, spotsApart } from '/js/starmap/starmap-leaders.js';
 import { NameRoom } from '/js/starmap/starmap-name-room.js';
 import { isHeld, mayShow, rememberMissing, shownSince } from '/js/starmap/starmap-name-times.js';
 import { isSeen, outerRadius } from '/js/starmap/starmap-rings.js';
+import { countText } from '/js/starmap/starmap-text.js';
 
 /** @import { MarkBox } from '/js/starmap/starmap-beside.js' */
 /** @import { MapNode, MapSize, ScreenPoint } from '/js/starmap/starmap-frame.js' */
@@ -76,6 +77,9 @@ const END_ROOM = 4;
 /** How far from the edge and the buttons a name can surely move on with the map, in pixels. */
 const ROOM_TO_MOVE = 28;
 
+/** How far the middle lines of a system's name and number lie below its edge, in pixels. */
+const SYSTEM_LINES = { name: 14, count: 30 };
+
 /** The order in which the names take their spots. */
 const ORDER = { selected: 0, body: 1, single: 2, other: 3 };
 
@@ -116,6 +120,17 @@ function marksOf(node, marks) {
 }
 
 /**
+ * Measures a line of text.
+ *
+ * @param {string} text the text
+ * @param {number} fontSize its font size
+ * @returns {{ width: number, half: number }} its width and half its height in pixels
+ */
+function textRoom(text, fontSize) {
+    return { width: text.length * fontSize * CHARACTER, half: fontSize * 0.62 };
+}
+
+/**
  * Measures a name with the number after it.
  *
  * @param {MapNode} node the node
@@ -124,10 +139,8 @@ function marksOf(node, marks) {
  * @returns {{ width: number, half: number }} its width and half its height in pixels
  */
 function roomOf(node, text, fontSize) {
-    return {
-        width: text.length * fontSize * CHARACTER + (node.count === null ? 0 : COUNT_WIDTH),
-        half: fontSize * 0.62,
-    };
+    const { width, half } = textRoom(text, fontSize);
+    return { width: width + (node.count === null ? 0 : COUNT_WIDTH), half };
 }
 
 /**
@@ -142,6 +155,33 @@ function boxesOf(from, y, { width, half }) {
     return {
         letters: [from, y - half, from + width, y + half],
         box: [from - END_ROOM, y - half, from + width + END_ROOM, y + half],
+    };
+}
+
+/**
+ * Places the name of a system of the overview below it, and the number of its places below the name.
+ *
+ * @param {MapNode} node the system
+ * @returns {Record<'name' | 'count', { text: string, y: number, box: ScreenBox }>} the two texts, whose
+ *     middle lies below that of the system, with the middle of their lines and the room they take
+ */
+export function systemTexts(node) {
+    const line = (
+        /** @type {string} */ text,
+        /** @type {number} */ fontSize,
+        /** @type {number} */ below,
+    ) => {
+        const y = node.y + node.r + below;
+        const room = textRoom(text, fontSize);
+        return { text, y, box: boxesOf(node.x - room.width / 2, y, room).box };
+    };
+    return {
+        name: line(node.name, FONT_SIZE.body, SYSTEM_LINES.name),
+        count: line(
+            countText('place', 'places', node.count ?? 0),
+            FONT_SIZE.place,
+            SYSTEM_LINES.count,
+        ),
     };
 }
 

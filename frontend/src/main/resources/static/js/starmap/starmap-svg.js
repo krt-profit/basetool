@@ -25,10 +25,10 @@
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { stepsBack } from '/js/starmap/starmap-crowding.js';
 import { isLarge } from '/js/starmap/starmap-frame.js';
+import { systemTexts } from '/js/starmap/starmap-labels.js';
 import { badgesMarkup, pathsMarkup, signsMarkup } from '/js/starmap/starmap-overlay-svg.js';
 import { BODY_RINGS, CHOSEN_RADIUS, CURSOR_GAP } from '/js/starmap/starmap-rings.js';
 import { surfaceKey } from '/js/starmap/starmap-surface.js';
-import { mapText } from '/js/starmap/starmap-text.js';
 
 /** @import { MapNode } from '/js/starmap/starmap-frame.js' */
 /** @import { MapLabel } from '/js/starmap/starmap-labels.js' */
@@ -39,9 +39,6 @@ const SYMBOL_SIZE = 22;
 
 /** How far the text line lies below the middle of a name. */
 const BASELINE = 4;
-
-/** The distance of a system's name and number from its edge. */
-const SYSTEM_LINES = [18, 34];
 
 /**
  * Writes a coordinate with one decimal.
@@ -152,14 +149,13 @@ function systemMark(node) {
  * @returns {KrtHtml} the texts
  */
 function systemName(node, { selected }) {
-    const [nameLine, countLine] = SYSTEM_LINES;
-    const count = node.count ?? 0;
+    const { name, count } = systemTexts(node);
     return krtHtml`<g${node.id === selected ? krtHtml` class="is-selected"` : ''} transform="translate(${px(
         node.x,
-    )} ${px(node.y)})"><text class="map-label map-label--body" y="${px(node.r + nameLine)}" text-anchor="middle">${
-        node.name
-    }</text><text class="map-label" y="${px(node.r + countLine)}" text-anchor="middle"><tspan class="map-label__count">${
-        count === 1 ? mapText('place') : mapText('places', count)
+    )} ${px(node.y)})"><text class="map-label map-label--body" y="${px(name.y - node.y + BASELINE)}" text-anchor="middle">${
+        name.text
+    }</text><text class="map-label" y="${px(count.y - node.y + BASELINE)}" text-anchor="middle"><tspan class="map-label__count">${
+        count.text
     }</tspan></text></g>`;
 }
 
