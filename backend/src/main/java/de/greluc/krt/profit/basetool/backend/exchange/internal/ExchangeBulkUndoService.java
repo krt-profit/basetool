@@ -264,7 +264,7 @@ public class ExchangeBulkUndoService {
                     names.get(s.getUserId()),
                     s.getResource() == null ? null : s.getResource().name(),
                     s.getJournalEntryId() == null ? null : labels.get(s.getJournalEntryId()),
-                    s.getReason()))
+                    s.getReason().name()))
             .toList();
     return new ExchangeBulkUndoRunDetailDto(
         toDto(run, clientName, names), skipped, skipRepository.countByRunId(runId));

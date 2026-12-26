@@ -67,10 +67,8 @@ public class ExchangeBulkUndoSkip {
   @Column(name = "resource", updatable = false, length = 16)
   private ExchangeResource resource;
 
-  /**
-   * {@code CHANGED_AFTERWARDS}, {@code GONE}, {@code ACTIVE_LOADOUT_GONE}, {@code
-   * HOLDS_OWN_LOADOUTS}, {@code STOCK_BOOKED}, or {@code FAILED} for a member not processed.
-   */
+  /** Why the entry was left alone, {@code FAILED} for a member not processed. */
+  @Enumerated(EnumType.STRING)
   @Column(name = "reason", nullable = false, updatable = false, length = 24)
-  private String reason;
+  private ExchangeUndoSkipReason reason;
 }

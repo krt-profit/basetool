@@ -41,7 +41,7 @@ public interface ExchangeBulkUndoSkipRepository extends JpaRepository<ExchangeBu
   @Query(
       """
       SELECT s FROM ExchangeBulkUndoSkip s WHERE s.runId = :runId
-      ORDER BY CASE WHEN s.reason = 'FAILED' THEN 0 ELSE 1 END, s.userId, s.id
+      ORDER BY CASE WHEN s.reason = ExchangeUndoSkipReason.FAILED THEN 0 ELSE 1 END, s.userId, s.id
       """)
   List<ExchangeBulkUndoSkip> findPage(@Param("runId") UUID runId, Pageable page);
 

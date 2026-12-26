@@ -85,7 +85,7 @@ public class ExchangeRefineryOrderJournal implements ExchangeEntryRestorer {
    *     location, method or material that is no longer there
    */
   @Override
-  public @Nullable String restore(
+  public @Nullable ExchangeUndoSkipReason restore(
       @NotNull UndoScope scope, @NotNull List<ExchangeJournalEntry> group) {
     UUID orderId = ExchangeIds.parse(group.getFirst().getEntityKey());
     ExchangeJournalEntry removal =
@@ -95,10 +95,10 @@ public class ExchangeRefineryOrderJournal implements ExchangeEntryRestorer {
             .orElse(null);
     List<Step> steps = steps(group.stream().filter(entry -> !entry.equals(removal)).toList());
     if (orderId == null || steps == null) {
-      return ExchangeUndoService.GONE;
+      return ExchangeUndoSkipReason.GONE;
     }
     if (steps.stream().anyMatch(Step::booksStock)) {
-      return ExchangeUndoService.STOCK_BOOKED;
+      return ExchangeUndoSkipReason.STOCK_BOOKED;
     }
     boolean pickedUp =
         group.stream()
@@ -108,13 +108,13 @@ public class ExchangeRefineryOrderJournal implements ExchangeEntryRestorer {
     }
     Optional<RefineryExchangeOrder> current = writer.lockOwn(scope.member(), orderId);
     if (current.isEmpty()) {
-      return ExchangeUndoService.GONE;
+      return ExchangeUndoSkipReason.GONE;
     }
     Touched touched = touched(steps);
     if (touched == null
         || (touched.gameData() != null && touched.gameData() != current.get().gameDataVersion())
         || (touched.finances() != null && touched.finances() != current.get().financesVersion())) {
-      return ExchangeUndoService.CHANGED_AFTERWARDS;
+      return ExchangeUndoSkipReason.CHANGED_AFTERWARDS;
     }
     if (steps.getFirst().before() == null) {
       writer.delete(scope.member(), orderId);
@@ -125,7 +125,7 @@ public class ExchangeRefineryOrderJournal implements ExchangeEntryRestorer {
     ExchangeRefineryOrderState finances = touched.financesBase();
     UUID location = current.get().location().id();
     if (gameData != null && !restorable(gameData, location)) {
-      return ExchangeUndoService.GONE;
+      return ExchangeUndoSkipReason.GONE;
     }
     writer.edit(
         scope.member(),
@@ -185,7 +185,7 @@ public class ExchangeRefineryOrderJournal implements ExchangeEntryRestorer {
    *     another write moved a touched section before the delete, {@code GONE} when the state does
    *     not read or names a location, method or material that is no longer there
    */
-  private @Nullable String recreate(
+  private @Nullable ExchangeUndoSkipReason recreate(
       @NotNull UndoScope scope,
       @NotNull UUID orderId,
       @Nullable ExchangeRefineryOrderState removed,
@@ -193,7 +193,7 @@ public class ExchangeRefineryOrderJournal implements ExchangeEntryRestorer {
       boolean pickedUp) {
     RefineryExchangeOrigin origin = removed == null ? null : removed.origin();
     if (removed == null || origin == null) {
-      return ExchangeUndoService.GONE;
+      return ExchangeUndoSkipReason.GONE;
     }
     if (!steps.isEmpty() && steps.getFirst().before() == null) {
       return null;
@@ -202,14 +202,14 @@ public class ExchangeRefineryOrderJournal implements ExchangeEntryRestorer {
     if (touched == null
         || (touched.gameData() != null && touched.gameData() != removed.gameData())
         || (touched.finances() != null && touched.finances() != removed.finances())) {
-      return ExchangeUndoService.CHANGED_AFTERWARDS;
+      return ExchangeUndoSkipReason.CHANGED_AFTERWARDS;
     }
     ExchangeRefineryOrderState gameData =
         Objects.requireNonNullElse(touched.gameDataBase(), removed);
     ExchangeRefineryOrderState finances =
         Objects.requireNonNullElse(touched.financesBase(), removed);
     if (!restorable(gameData, removed.location())) {
-      return ExchangeUndoService.GONE;
+      return ExchangeUndoSkipReason.GONE;
     }
     boolean sameRun =
         Objects.equals(gameData.startedAt(), removed.startedAt())

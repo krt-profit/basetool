@@ -51,7 +51,8 @@ interface ExchangeEntryRestorer {
    *     pickup that booked stock, {@code STOCK_BOOKED}
    */
   @Nullable
-  String restore(@NotNull UndoScope scope, @NotNull List<ExchangeJournalEntry> group);
+  ExchangeUndoSkipReason restore(
+      @NotNull UndoScope scope, @NotNull List<ExchangeJournalEntry> group);
 
   /**
    * Whether something other than the client's newest write changed an entry since, judged by the

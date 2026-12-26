@@ -117,10 +117,11 @@ class ExchangeStockRestoration {
     var confirmed = plans.confirmLotBatch(prepared, finalEntries, intents(selected), false);
     List<PoolRestoreResult> results =
         finalEntries.isEmpty() ? List.of() : plans.executePreparedEntryRestores(confirmed);
-    IdentityHashMap<List<ExchangeJournalEntry>, String> reasons = new IdentityHashMap<>();
+    IdentityHashMap<List<ExchangeJournalEntry>, ExchangeUndoSkipReason> reasons =
+        new IdentityHashMap<>();
     IdentityHashMap<List<ExchangeJournalEntry>, Personal> pending = new IdentityHashMap<>();
     for (int index = 0; index < declared.size(); index++) {
-      reasons.put(orgGroups.get(index), ExchangeUndoService.GONE);
+      reasons.put(orgGroups.get(index), ExchangeUndoSkipReason.GONE);
     }
     for (int index = 0; index < finalEntries.size(); index++) {
       int original = finalEntries.get(index).step();
@@ -128,8 +129,8 @@ class ExchangeStockRestoration {
           orgGroups.get(original),
           switch (results.get(index)) {
             case RESTORED -> null;
-            case CHANGED_AFTERWARDS -> ExchangeUndoService.CHANGED_AFTERWARDS;
-            case GONE -> ExchangeUndoService.GONE;
+            case CHANGED_AFTERWARDS -> ExchangeUndoSkipReason.CHANGED_AFTERWARDS;
+            case GONE -> ExchangeUndoSkipReason.GONE;
           });
     }
     for (var personal : selected) {
@@ -145,7 +146,7 @@ class ExchangeStockRestoration {
 
   /** Executes each personal group at its existing position among the other resource restorers. */
   @Nullable
-  String restore(Action action, List<ExchangeJournalEntry> group) {
+  ExchangeUndoSkipReason restore(Action action, List<ExchangeJournalEntry> group) {
     if (!TransactionSynchronizationManager.isSynchronizationActive()
         || !TransactionSynchronizationManager.getSynchronizations().contains(action)
         || !action.reasons.containsKey(group)
@@ -156,7 +157,7 @@ class ExchangeStockRestoration {
     if (personal != null) {
       return plans.executePreparedLot(action.confirmed, personal.step(), false).refusal() == null
           ? null
-          : ExchangeUndoService.GONE;
+          : ExchangeUndoSkipReason.GONE;
     }
     return action.reasons.get(group);
   }
@@ -184,12 +185,12 @@ class ExchangeStockRestoration {
     StockLot lot = Objects.requireNonNull(lots.get(newest.getEntityKey())).orElse(null);
     Long epoch = latest.get(newest.getEntityKey());
     if (epoch == null || epoch.longValue() != newest.getTx()) {
-      return new Personal(group, step, lot, null, ExchangeUndoService.CHANGED_AFTERWARDS);
+      return new Personal(group, step, lot, null, ExchangeUndoSkipReason.CHANGED_AFTERWARDS);
     }
     var ordered = journalOrder.read(group);
     var before = ordered.before(ordered.newestFirst().getLast());
     if (before == null || before.quantity() == null || before.unit() == null || lot == null) {
-      return new Personal(group, step, lot, null, ExchangeUndoService.GONE);
+      return new Personal(group, step, lot, null, ExchangeUndoSkipReason.GONE);
     }
     Map<UUID, BigDecimal> moved = new TreeMap<>();
     for (var write : group) {
@@ -198,7 +199,7 @@ class ExchangeStockRestoration {
         var after = stockJournal.read(write.getAfterState());
         BigDecimal amount = after == null ? null : share ? after.shared() : after.unshared();
         if (after == null || after.orgUnit() == null || amount == null) {
-          return new Personal(group, step, lot, null, ExchangeUndoService.GONE);
+          return new Personal(group, step, lot, null, ExchangeUndoSkipReason.GONE);
         }
         moved.merge(after.orgUnit(), share ? amount : amount.negate(), BigDecimal::add);
       }
@@ -253,13 +254,13 @@ class ExchangeStockRestoration {
       int step,
       @Nullable StockLot lot,
       @Nullable StockLotWritePlans.RestoreLot intent,
-      @Nullable String reason) {}
+      @Nullable ExchangeUndoSkipReason reason) {}
 
   /** Originating-transaction outcomes and the remaining ordered personal operations. */
   @RequiredArgsConstructor
   static final class Action implements TransactionSynchronization {
     private final StockLotWritePlans.Confirmed confirmed;
-    private final IdentityHashMap<List<ExchangeJournalEntry>, String> reasons;
+    private final IdentityHashMap<List<ExchangeJournalEntry>, ExchangeUndoSkipReason> reasons;
     private final IdentityHashMap<List<ExchangeJournalEntry>, Personal> pending;
     private final Set<List<ExchangeJournalEntry>> executed =
         Collections.newSetFromMap(new IdentityHashMap<>());

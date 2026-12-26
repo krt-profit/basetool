@@ -211,7 +211,8 @@ class ExchangeStockWriteConcurrencyIntegrationTest {
     assertThat(undo.skipped())
         .singleElement()
         .satisfies(skipped ->
-            assertThat(skipped.reason()).isEqualTo(ExchangeUndoService.CHANGED_AFTERWARDS));
+            assertThat(skipped.reason())
+                .isEqualTo(ExchangeUndoSkipReason.CHANGED_AFTERWARDS.name()));
     assertThat(lot(1)).isEqualByComparingTo("7");
   }
 

@@ -42,9 +42,6 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class ExchangeBulkUndoStep {
 
-  /** The reason recorded for a member the run could not process. */
-  static final String FAILED = "FAILED";
-
   private final ExchangeUndoService undoService;
   private final ExchangeBulkUndoRunRepository runRepository;
   private final ExchangeBulkUndoSkipRepository skipRepository;
@@ -54,7 +51,7 @@ public class ExchangeBulkUndoStep {
 
   /**
    * Undoes the run's scope for one member, keeps what it left alone, adds the outcome to the run
-   * and announces a restore to the member after the commit.
+   * and tells the member after the commit when it changed anything.
    *
    * @param run the run
    * @param client the client
@@ -85,10 +82,10 @@ public class ExchangeBulkUndoStep {
             .toList();
     skipRepository.saveAll(skips);
     runRepository.addProgress(run.getId(), outcome.restored(), skips.size(), 0);
-    if (outcome.restored() > 0) {
+    if (outcome.changed() > 0) {
       eventPublisher.publishEvent(
           new ExchangeBulkUndoAppliedEvent(
-              member, run.getId(), client.getDisplayName(), outcome.restored()));
+              member, run.getId(), client.getDisplayName(), outcome.changed()));
     }
   }
 
@@ -105,7 +102,7 @@ public class ExchangeBulkUndoStep {
             .id(UUID.randomUUID())
             .runId(runId)
             .userId(member)
-            .reason(FAILED)
+            .reason(ExchangeUndoSkipReason.FAILED)
             .build());
     runRepository.addProgress(runId, 0, 0, 1);
   }

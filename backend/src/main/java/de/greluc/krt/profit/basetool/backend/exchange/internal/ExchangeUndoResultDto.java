@@ -56,8 +56,8 @@ public record ExchangeUndoResultDto(
    *     refinery order's location — or {@code null} when it is no longer known
    * @param reason {@code CHANGED_AFTERWARDS} when it was changed after the client's last write,
    *     {@code GONE} when it no longer belongs to the member or what it names is gone, {@code
-   *     ACTIVE_LOADOUT_GONE} when the loadout that was active before does not exist any more and
-   *     none is active now, {@code HOLDS_OWN_LOADOUTS} when a ship the client created holds a
+   *     ACTIVE_LOADOUT_GONE} when the loadout that was active before could not be made active again
+   *     and none is active now, {@code HOLDS_OWN_LOADOUTS} when a ship the client created holds a
    *     loadout or note of the member's own, or {@code STOCK_BOOKED} when a refinery pickup booked
    *     its yield into stock
    */

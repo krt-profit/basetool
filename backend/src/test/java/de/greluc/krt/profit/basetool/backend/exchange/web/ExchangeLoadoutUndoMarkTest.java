@@ -1,0 +1,188 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.exchange.web;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.verify;
+
+import de.greluc.krt.profit.basetool.backend.exchange.api.events.ExchangeBulkUndoAppliedEvent;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeBulkUndoRun;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeBulkUndoRunRepository;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeBulkUndoStatus;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeBulkUndoStep;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeClient;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeClientRepository;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeLiveSync;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeLocationResolver;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeUndoResultDto;
+import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
+import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.test.context.event.ApplicationEvents;
+import org.springframework.test.context.event.RecordApplicationEvents;
+import org.springframework.web.context.WebApplicationContext;
+
+/**
+ * What several undos in a row do with the active mark, and how a mark that had to be cleared is
+ * told (REQ-LXCH-008). Writes commit.
+ */
+@SpringBootTest
+@RecordApplicationEvents
+class ExchangeLoadoutUndoMarkTest {
+
+  private static final String CHANGED = "CHANGED_AFTERWARDS";
+  private static final String ACTIVE_GONE = "ACTIVE_LOADOUT_GONE";
+
+  @Autowired private WebApplicationContext context;
+  @Autowired private ExchangeClientRepository clients;
+  @Autowired private ExchangeBulkUndoRunRepository runs;
+  @Autowired private ExchangeBulkUndoStep bulkUndoStep;
+  @Autowired private ApplicationEvents events;
+  @MockitoSpyBean private ExchangeLiveSync liveSync;
+
+  /** Spied by the same name as in the other exchange write tests, so they share one context. */
+  @MockitoSpyBean private ExchangeLocationResolver locationResolver;
+
+  @RegisterExtension final CommittedRows committed = new CommittedRows();
+
+  private ExchangeLoadoutStage stage;
+  private ExchangeLoadoutUndoScene scene;
+  private UUID cargo;
+  private UUID escort;
+  private UUID racing;
+
+  @BeforeEach
+  void setUp() {
+    stage = new ExchangeLoadoutStage(context, committed);
+    scene =
+        new ExchangeLoadoutUndoScene(
+            context,
+            stage,
+            HangarFixtures.of(context)
+                .withTag("Lm" + UUID.randomUUID())
+                .withCommitted(committed)
+                .member("loadout-mark-undoer")
+                .getId());
+    cargo = scene.memberCreates("Cargo");
+    escort = scene.memberCreates("Escort");
+    racing = scene.memberCreates("Racing");
+    scene.memberMarks(cargo);
+  }
+
+  @AfterEach
+  void restoreExchangeSwitch() {
+    stage.close();
+  }
+
+  @Test
+  void aClearedMark_refreshesTheMembersPages() throws Exception {
+    Instant start = replaceTheActiveLoadoutTheMemberThenDeletes();
+    clearInvocations(liveSync);
+
+    assertReasons(scene.undo(start), ACTIVE_GONE);
+
+    assertThat(scene.active()).isNull();
+    verify(liveSync).loadoutsChanged(scene.member);
+  }
+
+  @Test
+  void aClearedMark_isNotFoundByASecondUndo() throws Exception {
+    Instant start = replaceTheActiveLoadoutTheMemberThenDeletes();
+    scene.undo(start);
+    scene.memberMarks(racing);
+
+    ExchangeUndoResultDto second = scene.undo(start);
+
+    assertThat(second.restored()).isZero();
+    assertReasons(second);
+    assertThat(scene.active()).isEqualTo(racing);
+  }
+
+  @Test
+  void aClearedMark_isAnnouncedToTheMemberOfAnAdministratorsUndo() throws Exception {
+    Instant start = replaceTheActiveLoadoutTheMemberThenDeletes();
+    ExchangeClient client = clients.findWithCapabilitiesByClientId(stage.client).orElseThrow();
+    ExchangeBulkUndoRun run = run(client, start);
+
+    bulkUndoStep.processMember(run, client, scene.member);
+
+    assertThat(events.stream(ExchangeBulkUndoAppliedEvent.class))
+        .containsExactly(
+            new ExchangeBulkUndoAppliedEvent(
+                scene.member, run.getId(), client.getDisplayName(), 1));
+  }
+
+  @Test
+  void anAdministratorsUndoThatChangesNothing_isNotAnnounced() throws Exception {
+    final Instant start = scene.now();
+    scene.clientMarks(escort);
+    scene.memberMarks(racing);
+    ExchangeClient client = clients.findWithCapabilitiesByClientId(stage.client).orElseThrow();
+
+    bulkUndoStep.processMember(run(client, start), client, scene.member);
+
+    assertThat(scene.active()).isEqualTo(racing);
+    assertThat(events.stream(ExchangeBulkUndoAppliedEvent.class)).isEmpty();
+  }
+
+  /**
+   * Leaves a mark of the client's whose predecessor is gone.
+   *
+   * @return a point in time before the client's write
+   */
+  private @NotNull Instant replaceTheActiveLoadoutTheMemberThenDeletes() throws Exception {
+    final Instant start = scene.now();
+    scene.clientMarks(escort);
+    scene.memberDeletes(cargo);
+    return start;
+  }
+
+  private @NotNull ExchangeBulkUndoRun run(@NotNull ExchangeClient client, @NotNull Instant since) {
+    return runs.saveAndFlush(
+        ExchangeBulkUndoRun.builder()
+            .id(UUID.randomUUID())
+            .exchangeClientId(client.getId())
+            .clientId(client.getClientId())
+            .since(since)
+            .status(ExchangeBulkUndoStatus.RUNNING)
+            .requestedBy(scene.member)
+            .startedAt(Instant.now())
+            .membersTotal(1)
+            .build());
+  }
+
+  private static void assertReasons(
+      @NotNull ExchangeUndoResultDto result, @NotNull String... reasons) {
+    assertThat(result.skipped())
+        .extracting(ExchangeUndoResultDto.Skipped::reason)
+        .containsExactlyElementsOf(List.of(reasons));
+  }
+}

@@ -65,28 +65,6 @@ import org.springframework.util.function.SingletonSupplier;
 @RequiredArgsConstructor
 public class ExchangeUndoService {
 
-  /** The reason of an entry changed after the client's last write to it. */
-  static final String CHANGED_AFTERWARDS = "CHANGED_AFTERWARDS";
-
-  /**
-   * The reason of an entry that no longer belongs to the member, or whose catalogue entry is gone.
-   */
-  static final String GONE = "GONE";
-
-  /**
-   * The reason of an active mark whose earlier loadout does not exist any more; none is active
-   * then.
-   */
-  static final String ACTIVE_LOADOUT_GONE = "ACTIVE_LOADOUT_GONE";
-
-  /** The reason of a ship the client created that holds a loadout or note of the member's own. */
-  static final String HOLDS_OWN_LOADOUTS = "HOLDS_OWN_LOADOUTS";
-
-  /**
-   * The reason of a refinery pickup that booked stock, which the member takes back in the Lager.
-   */
-  static final String STOCK_BOOKED = "STOCK_BOOKED";
-
   private static final String RESTORED = "restored";
   private static final String SKIPPED = "skipped";
 
@@ -147,7 +125,7 @@ public class ExchangeUndoService {
           new ExchangeUndoResultDto.Skipped(
               entry.getResource().name(),
               labels.get(entry.getId()),
-              outcome.skipped().get(i).reason()));
+              outcome.skipped().get(i).reason().name()));
     }
     return new ExchangeUndoResultDto(
         outcome.restored(),
@@ -243,7 +221,7 @@ public class ExchangeUndoService {
                 clientId,
                 shipsOf(groups, loadouts),
                 !of(groups, EnumSet.of(ExchangeResource.SHIP)).isEmpty()));
-    Map<String, String> reasons = new HashMap<>();
+    Map<String, ExchangeUndoSkipReason> reasons = new HashMap<>();
     groups.forEach((key, group) -> {
       if (!concernsLoadouts(group)) {
         reasons.put(key, restore(scope, stock, group));
@@ -254,13 +232,13 @@ public class ExchangeUndoService {
     List<ExchangeJournalEntry> skippedEntries = new ArrayList<>();
     List<Skipped> skipped = new ArrayList<>();
     Set<ExchangeResource> touched = EnumSet.noneOf(ExchangeResource.class);
-    List<UUID> undone = new ArrayList<>();
+    List<List<ExchangeJournalEntry>> closed = new ArrayList<>();
     Set<UUID> refineryOrders = new LinkedHashSet<>();
     for (Map.Entry<String, List<ExchangeJournalEntry>> entry : groups.entrySet()) {
       List<ExchangeJournalEntry> group = entry.getValue();
       ExchangeJournalEntry newest = group.getFirst();
       ExchangeResource entryResource = newest.getResource();
-      String reason =
+      ExchangeUndoSkipReason reason =
           concernsLoadouts(group)
               ? loadoutResult.reasons().get(newest.getEntityKey())
               : reasons.get(entry.getKey());
@@ -268,26 +246,31 @@ public class ExchangeUndoService {
         skippedEntries.add(newest);
         skipped.add(new Skipped(newest.getId(), entryResource, reason));
         counter(clientId, entryResource, SKIPPED).increment();
-        continue;
+      } else {
+        restored++;
+        counter(clientId, entryResource, RESTORED).increment();
       }
-      group.forEach(written -> undone.add(written.getId()));
-      restored++;
-      touched.add(entryResource);
-      if (entryResource == ExchangeResource.REFINERY_ORDER) {
-        refineryOrders.add(UUID.fromString(newest.getEntityKey()));
+      if (reason == null || reason.changedTheEntry()) {
+        closed.add(group);
+        touched.add(entryResource);
+        if (entryResource == ExchangeResource.REFINERY_ORDER) {
+          refineryOrders.add(UUID.fromString(newest.getEntityKey()));
+        }
       }
-      counter(clientId, entryResource, RESTORED).increment();
     }
     List<LostLoadout> lostLoadouts =
         touched.contains(ExchangeResource.SHIP)
             ? undoLoaners.settle(member, pools == null)
             : List.of();
-    if (!undone.isEmpty()) {
-      journalRepository.markUndone(undone, clock.instant());
+    if (!closed.isEmpty()) {
+      journalRepository.markUndone(
+          closed.stream().flatMap(List::stream).map(ExchangeJournalEntry::getId).toList(),
+          clock.instant());
     }
     touched.forEach(entryResource -> refresh(member, entryResource, refineryOrders));
     return new Outcome(
         restored,
+        closed.size(),
         List.copyOf(skipped),
         List.copyOf(skippedEntries),
         loadoutResult.leftOut(),
@@ -324,7 +307,7 @@ public class ExchangeUndoService {
     return group.getFirst().getResource() == ExchangeResource.LOADOUT;
   }
 
-  private @Nullable String restore(
+  private @Nullable ExchangeUndoSkipReason restore(
       @NotNull ExchangeEntryRestorer.UndoScope scope,
       @NotNull ExchangeStockRestoration.Action stock,
       @NotNull List<ExchangeJournalEntry> group) {
@@ -397,6 +380,7 @@ public class ExchangeUndoService {
    * What an undo did for one member.
    *
    * @param restored how many entries were restored
+   * @param changed how many entries the undo changed: the restored ones and the marks it cleared
    * @param skipped the entries left alone, in the order they were met
    * @param skippedEntries the newest journal entry of each skipped entry, in the same order
    * @param leftOut the items the restored loadouts lost, by loadout
@@ -404,6 +388,7 @@ public class ExchangeUndoService {
    */
   public record Outcome(
       int restored,
+      int changed,
       @NotNull @Unmodifiable List<Skipped> skipped,
       @NotNull @Unmodifiable List<ExchangeJournalEntry> skippedEntries,
       @NotNull @Unmodifiable List<LeftOutPart> leftOut,
@@ -414,9 +399,10 @@ public class ExchangeUndoService {
    *
    * @param journalEntryId the entry's newest journal entry
    * @param resource the entry's resource
-   * @param reason {@code CHANGED_AFTERWARDS}, {@code GONE}, {@code ACTIVE_LOADOUT_GONE}, {@code
-   *     HOLDS_OWN_LOADOUTS} or {@code STOCK_BOOKED}
+   * @param reason why
    */
   public record Skipped(
-      @NotNull UUID journalEntryId, @NotNull ExchangeResource resource, @NotNull String reason) {}
+      @NotNull UUID journalEntryId,
+      @NotNull ExchangeResource resource,
+      @NotNull ExchangeUndoSkipReason reason) {}
 }

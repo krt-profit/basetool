@@ -88,7 +88,7 @@ public class ExchangeShipJournal implements ExchangeEntryRestorer {
    *     cannot be read
    */
   @Override
-  public @Nullable String restore(
+  public @Nullable ExchangeUndoSkipReason restore(
       @NotNull UndoScope scope, @NotNull List<ExchangeJournalEntry> group) {
     List<ExchangeJournalEntry> data =
         group.stream().filter(e -> e.getAction() != ExchangeJournalAction.SHIP_LINK).toList();
@@ -98,13 +98,14 @@ public class ExchangeShipJournal implements ExchangeEntryRestorer {
       ExchangeJournalEntry newest = data.getFirst();
       if (ExchangeEntryRestorer.changedAfterwards(
           changeRepository, scope.member(), newest, newest.getEntityKey())) {
-        return ExchangeUndoService.CHANGED_AFTERWARDS;
+        return ExchangeUndoSkipReason.CHANGED_AFTERWARDS;
       }
       String before = data.getLast().getBeforeState();
       if (before != null && State.unreadable(objectMapper.readTree(before))) {
-        return ExchangeUndoService.GONE;
+        return ExchangeUndoSkipReason.GONE;
       }
-      String reason = restoreShip(scope, newest.getEntityKey(), read(before), loadoutsOf(newest));
+      ExchangeUndoSkipReason reason =
+          restoreShip(scope, newest.getEntityKey(), read(before), loadoutsOf(newest));
       if (reason != null) {
         return reason;
       }
@@ -205,7 +206,7 @@ public class ExchangeShipJournal implements ExchangeEntryRestorer {
    * @param loadouts the loadouts the client's deletion took along, or {@code null} for none
    * @return {@code null} when restored, else why not
    */
-  private @Nullable String restoreShip(
+  private @Nullable ExchangeUndoSkipReason restoreShip(
       @NotNull UndoScope scope,
       @NotNull String rawId,
       @Nullable State before,
@@ -214,11 +215,11 @@ public class ExchangeShipJournal implements ExchangeEntryRestorer {
     UUID shipId = UUID.fromString(rawId);
     Optional<Ship> ship = shipRepository.lockOwnedById(shipId, member);
     if (ship.isEmpty() && shipRepository.existsById(shipId)) {
-      return ExchangeUndoService.GONE;
+      return ExchangeUndoSkipReason.GONE;
     }
     if (before == null) {
       if (scope.ships().holdOthersWork(shipId)) {
-        return ExchangeUndoService.HOLDS_OWN_LOADOUTS;
+        return ExchangeUndoSkipReason.HOLDS_OWN_LOADOUTS;
       }
       if (ship.isPresent()) {
         shipCommands.deleteShip(member, shipId);
@@ -233,7 +234,7 @@ public class ExchangeShipJournal implements ExchangeEntryRestorer {
     if (shipType.isEmpty()
         || before.insurance() == null
         || (locationId != null && !places.allows(locationId, ship.orElse(null)))) {
-      return ExchangeUndoService.GONE;
+      return ExchangeUndoSkipReason.GONE;
     }
     ShipRequestDto dto =
         new ShipRequestDto(

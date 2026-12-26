@@ -27,7 +27,7 @@ import java.util.EnumSet;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationContext;
@@ -46,15 +46,8 @@ class ExchangeBulkUndoSkipReasonTest {
   @Autowired private JdbcTemplate jdbc;
 
   @ParameterizedTest
-  @ValueSource(
-      strings = {
-        ExchangeUndoService.CHANGED_AFTERWARDS,
-        ExchangeUndoService.GONE,
-        ExchangeUndoService.ACTIVE_LOADOUT_GONE,
-        ExchangeUndoService.HOLDS_OWN_LOADOUTS,
-        ExchangeUndoService.STOCK_BOOKED
-      })
-  void theReason_isKeptOnTheRun(@NotNull String reason) {
+  @EnumSource
+  void theReason_isKeptOnTheRun(@NotNull ExchangeUndoSkipReason reason) {
     UUID member =
         HangarFixtures.of(context).withTag("Xsr" + UUID.randomUUID()).member("skipped").getId();
     UUID run = run(member);
@@ -71,7 +64,7 @@ class ExchangeBulkUndoSkipReasonTest {
     assertThat(
             jdbc.queryForObject(
                 "SELECT reason FROM exchange_bulk_undo_skip WHERE run_id = ?", String.class, run))
-        .isEqualTo(reason);
+        .isEqualTo(reason.name());
   }
 
   private @NotNull UUID run(@NotNull UUID admin) {

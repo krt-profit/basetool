@@ -73,7 +73,7 @@ public class ExchangeLoanerJournal implements ExchangeEntryRestorer {
    *     when its location, fitted mark, unit or hide mark changed since the client's last write
    */
   @Override
-  public @Nullable String restore(
+  public @Nullable ExchangeUndoSkipReason restore(
       @NotNull UndoScope scope, @NotNull List<ExchangeJournalEntry> group) {
     ExchangeJournalEntry newest = group.getFirst();
     UUID member = scope.member();
@@ -83,17 +83,17 @@ public class ExchangeLoanerJournal implements ExchangeEntryRestorer {
     Optional<Ship> held =
         loanerId == null ? Optional.empty() : shipRepository.lockLoanerOf(loanerId, member);
     if (held.isEmpty() || beforeJson == null) {
-      return ExchangeUndoService.GONE;
+      return ExchangeUndoSkipReason.GONE;
     }
     Ship loaner = held.get();
     if (changedAfterwards(newest, loaner)) {
-      return ExchangeUndoService.CHANGED_AFTERWARDS;
+      return ExchangeUndoSkipReason.CHANGED_AFTERWARDS;
     }
     JsonNode node = objectMapper.readTree(beforeJson);
     State before = State.read(node);
     if (State.unreadable(node)
         || (before.location() != null && !places.allows(before.location(), loaner))) {
-      return ExchangeUndoService.GONE;
+      return ExchangeUndoSkipReason.GONE;
     }
     restoreFields(member, loaner, before);
     UUID unit = before.orgUnit();

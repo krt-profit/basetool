@@ -109,19 +109,19 @@ class ExchangeLoadoutUndo {
     return writes.group().getFirst().getEntityKey();
   }
 
-  private static @Nullable String reason(@NotNull LoadoutRestoration restoration) {
+  private static @Nullable ExchangeUndoSkipReason reason(@NotNull LoadoutRestoration restoration) {
     return switch (restoration) {
       case RESTORED -> null;
-      case PLACE_TAKEN -> ExchangeUndoService.CHANGED_AFTERWARDS;
-      case GONE -> ExchangeUndoService.GONE;
+      case PLACE_TAKEN -> ExchangeUndoSkipReason.CHANGED_AFTERWARDS;
+      case GONE -> ExchangeUndoSkipReason.GONE;
     };
   }
 
-  private static @Nullable String reason(@NotNull LoadoutAttempt<?> attempt) {
+  private static @Nullable ExchangeUndoSkipReason reason(@NotNull LoadoutAttempt<?> attempt) {
     return switch (attempt) {
       case LoadoutAttempt.Stored<?> _ -> null;
-      case LoadoutAttempt.Stale<?> _ -> ExchangeUndoService.CHANGED_AFTERWARDS;
-      case LoadoutAttempt.Missing<?> _, LoadoutAttempt.Refused<?> _ -> ExchangeUndoService.GONE;
+      case LoadoutAttempt.Stale<?> _ -> ExchangeUndoSkipReason.CHANGED_AFTERWARDS;
+      case LoadoutAttempt.Missing<?> _, LoadoutAttempt.Refused<?> _ -> ExchangeUndoSkipReason.GONE;
     };
   }
 
@@ -131,7 +131,7 @@ class ExchangeLoadoutUndo {
    * @param attempt the write that takes it away
    * @return the reason, or {@code null} when it is gone, whoever took it
    */
-  private static @Nullable String reasonToStay(@NotNull LoadoutAttempt<?> attempt) {
+  private static @Nullable ExchangeUndoSkipReason reasonToStay(@NotNull LoadoutAttempt<?> attempt) {
     return attempt instanceof LoadoutAttempt.Missing<?> ? null : reason(attempt);
   }
 
@@ -207,20 +207,20 @@ class ExchangeLoadoutUndo {
    * @param leftOut the items the loadouts that came back lost, by loadout
    */
   record Result(
-      @NotNull Map<String, String> reasons, @NotNull @Unmodifiable List<LeftOutPart> leftOut) {}
+      @NotNull Map<String, ExchangeUndoSkipReason> reasons, @NotNull @Unmodifiable List<LeftOutPart> leftOut) {}
 
   /** The loadouts of one undo while they are set back. */
   @RequiredArgsConstructor
   private final class Run {
 
     private final UndoScope scope;
-    private final Map<String, String> reasons = new HashMap<>();
+    private final Map<String, ExchangeUndoSkipReason> reasons = new HashMap<>();
 
     /** What each loadout that came back lost, by its id now. */
     private final Map<UUID, List<LeftOutPart>> leftOut = new HashMap<>();
 
     private @NotNull Result restoreAll(@NotNull ExchangeLoadoutWrites writes) {
-      writes.unreadable().forEach(key -> reasons.put(key, ExchangeUndoService.GONE));
+      writes.unreadable().forEach(key -> reasons.put(key, ExchangeUndoSkipReason.GONE));
       writes.linked().forEach(linked -> decide(linked, null));
       for (Recreated ship : scope.ships().recreated()) {
         for (LeftOutPart part : ship.loadouts().leftOut()) {
@@ -236,7 +236,7 @@ class ExchangeLoadoutUndo {
       switch (scope.ships().outcomeOf(shipId)) {
         case Withdrawn _ -> withdraw(writes);
         case Recreated ship when ship.identified() -> restore(Target.of(ship), writes);
-        case Recreated _ -> leave(writes, ExchangeUndoService.CHANGED_AFTERWARDS);
+        case Recreated _ -> leave(writes, ExchangeUndoSkipReason.CHANGED_AFTERWARDS);
         case SetBack _ -> restoreStanding(shipId, writes, true);
         case null -> restoreStanding(shipId, writes, false);
       }
@@ -246,7 +246,7 @@ class ExchangeLoadoutUndo {
         @NotNull UUID shipId, @NotNull ShipWrites writes, boolean setBack) {
       StoredShipLoadouts stored = scope.ships().storedOn(shipId);
       if (stored == null) {
-        leave(writes, ExchangeUndoService.GONE);
+        leave(writes, ExchangeUndoSkipReason.GONE);
       } else {
         restore(Target.of(shipId, stored, setBack), writes);
       }
@@ -260,19 +260,19 @@ class ExchangeLoadoutUndo {
      */
     private void withdraw(@NotNull ShipWrites writes) {
       for (Changed changed : writes.loadoutsNewestFirst()) {
-        decide(changed, changed.before() == null ? null : ExchangeUndoService.GONE);
+        decide(changed, changed.before() == null ? null : ExchangeUndoSkipReason.GONE);
       }
       for (Marked marked : writes.marks()) {
-        decide(marked, marked.before().loadoutId() == null ? null : ExchangeUndoService.GONE);
+        decide(marked, marked.before().loadoutId() == null ? null : ExchangeUndoSkipReason.GONE);
       }
     }
 
-    private void leave(@NotNull ShipWrites writes, @NotNull String reason) {
+    private void leave(@NotNull ShipWrites writes, @NotNull ExchangeUndoSkipReason reason) {
       for (Changed changed : writes.loadoutsNewestFirst()) {
         if (changed.after() != null) {
           decide(changed, reason);
         } else {
-          decide(changed, changed.before() == null ? null : ExchangeUndoService.GONE);
+          decide(changed, changed.before() == null ? null : ExchangeUndoSkipReason.GONE);
         }
       }
       writes.marks().forEach(marked -> decide(marked, reason));
@@ -289,7 +289,7 @@ class ExchangeLoadoutUndo {
         LoadoutState deleted = changed.deleted();
         StoredLoadout held = after == null ? null : target.held().get(after.id());
         if (after != null && (held == null || !held.isAt(after.counters()))) {
-          decide(changed, ExchangeUndoService.CHANGED_AFTERWARDS);
+          decide(changed, ExchangeUndoSkipReason.CHANGED_AFTERWARDS);
         } else if (before != null) {
           returning.put(before.id(), changed);
           formers.add(
@@ -332,11 +332,11 @@ class ExchangeLoadoutUndo {
       return active ? deleted.activeSince() : null;
     }
 
-    private @Nullable String takeAway(@NotNull UUID loadoutId) {
+    private @Nullable ExchangeUndoSkipReason takeAway(@NotNull UUID loadoutId) {
       if (scope.ships().hasOthersNote(loadoutId)) {
-        return ExchangeUndoService.CHANGED_AFTERWARDS;
+        return ExchangeUndoSkipReason.CHANGED_AFTERWARDS;
       }
-      String reason =
+      ExchangeUndoSkipReason reason =
           reasonToStay(
               batch.attempt(commands -> {
                 commands.delete(scope.member(), loadoutId);
@@ -361,9 +361,9 @@ class ExchangeLoadoutUndo {
       if (former == null) {
         return;
       }
-      String reason =
+      ExchangeUndoSkipReason reason =
           target.movedSince(writes)
-              ? ExchangeUndoService.CHANGED_AFTERWARDS
+              ? ExchangeUndoSkipReason.CHANGED_AFTERWARDS
               : markAgain(target.shipId(), former.loadoutId(), now);
       writes.marks().forEach(marked -> decide(marked, reason));
     }
@@ -377,7 +377,7 @@ class ExchangeLoadoutUndo {
      * @param now the ids of the ship's loadouts now, by the id the journal knows
      * @return {@code null} when the mark is as before, else why not
      */
-    private @Nullable String markAgain(
+    private @Nullable ExchangeUndoSkipReason markAgain(
         @NotNull UUID shipId, @Nullable UUID former, @NotNull Map<UUID, UUID> now) {
       if (former != null) {
         LoadoutAttempt<ActiveLoadoutDto> marked =
@@ -386,8 +386,8 @@ class ExchangeLoadoutUndo {
           return reason(marked);
         }
       }
-      String reason = reasonToStay(loadoutMarks.set(scope.member(), shipId, null));
-      return reason == null && former != null ? ExchangeUndoService.ACTIVE_LOADOUT_GONE : reason;
+      ExchangeUndoSkipReason reason = reasonToStay(loadoutMarks.set(scope.member(), shipId, null));
+      return reason == null && former != null ? ExchangeUndoSkipReason.ACTIVE_LOADOUT_GONE : reason;
     }
 
     /**
@@ -397,7 +397,7 @@ class ExchangeLoadoutUndo {
      * @param writes the client's writes
      * @param reason why the entry was left alone, or {@code null} when it was set back
      */
-    private void decide(@NotNull Writes writes, @Nullable String reason) {
+    private void decide(@NotNull Writes writes, @Nullable ExchangeUndoSkipReason reason) {
       reasons.put(key(writes), reason);
       if (reason != null) {
         return;
