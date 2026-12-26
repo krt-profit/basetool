@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.exchange.internal;
 
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeFlightSource;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeFlightDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeFlightDto.ExchangeTradeCargoDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeFlightDto.ExchangeTradeLoadingJobDto;
@@ -68,7 +69,7 @@ final class TradeFlightMapper {
       @Nullable Instant dataAt) {
     return new ExchangeTradeFlightDto(
         flight.id(),
-        flight.sourceKind(),
+        ExchangeFlightSource.of(flight.sourceKind()),
         flight.startedAt(),
         flight.lastWriteAt(),
         flight.step(),
@@ -102,7 +103,7 @@ final class TradeFlightMapper {
     FlightHistoryLine line = ended.flight().line();
     return new ExchangeEndedTradeFlightDto(
         line.id(),
-        line.sourceKind(),
+        ExchangeFlightSource.of(line.sourceKind()),
         line.outcome(),
         line.stopReached(),
         line.endedAt(),

@@ -62,7 +62,12 @@ record LoadedFlight(@NotNull Flight flight, @NotNull @Unmodifiable List<FlightLo
   @NotNull
   FlightBase base() {
     return new FlightBase(
-        flight.getId(), flight.getRouteCounter(), flight.getPlan().getDataVersion(), state());
+        flight.getId(),
+        flight.getRouteCounter(),
+        flight.getPlan().getDataVersion(),
+        state(),
+        false,
+        null);
   }
 
   @NotNull

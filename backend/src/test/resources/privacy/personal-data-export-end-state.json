@@ -1752,6 +1752,7 @@
       "started_at" : "<instant>",
       "last_write_at" : "<instant>",
       "last_client" : null,
+      "last_device" : "PHONE",
       "created_at" : "<instant>",
       "updated_at" : "<instant>"
     } ],
@@ -1772,6 +1773,23 @@
       "actual_scu" : 8,
       "actual_price" : 5100,
       "created_at" : "<instant>",
+      "updated_at" : "<instant>"
+    } ],
+    "truncated" : false
+  }, {
+    "key" : "tradeRouteMissionFlightTicks",
+    "right" : "ART_15_20",
+    "activity" : "OPERATIONS",
+    "retention" : "UNLINKED_ON_DELETION",
+    "sources" : [ "MEMBER" ],
+    "rows" : [ {
+      "started_at" : "<instant>",
+      "stop_index" : 0,
+      "ship_index" : 0,
+      "commodity_id" : "<uuid>",
+      "side" : "PURCHASE",
+      "actual_scu" : 19,
+      "actual_price" : 7100,
       "updated_at" : "<instant>"
     } ],
     "truncated" : false

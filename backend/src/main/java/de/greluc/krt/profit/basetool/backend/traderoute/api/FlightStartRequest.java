@@ -63,4 +63,16 @@ public record FlightStartRequest(
     return (sourceKind == FlightSourceKind.SAVED) == (savedRouteId != null)
         && (sourceKind == FlightSourceKind.UNIT) == (unitRouteId != null);
   }
+
+  /**
+   * Whether the source is one a member's own flight can have.
+   *
+   * @return {@code false} for a mission route, whose fleet flies it through the mission
+   */
+  @JsonIgnore
+  @Schema(hidden = true)
+  @AssertTrue(message = "A mission flight starts from its mission route")
+  public boolean isOwnFlight() {
+    return sourceKind != FlightSourceKind.MISSION;
+  }
 }

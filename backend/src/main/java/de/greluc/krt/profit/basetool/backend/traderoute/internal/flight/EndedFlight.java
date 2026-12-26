@@ -43,8 +43,12 @@ import lombok.Setter;
 import org.hibernate.annotations.Immutable;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
+import org.jetbrains.annotations.Nullable;
 
-/** A flight in its member's history; nothing changes it (REQ-TRADE-150). */
+/**
+ * An ended flight in its member's history or with its mission route; nothing changes it
+ * (REQ-TRADE-150, REQ-TRADE-152).
+ */
 @Entity
 @Immutable
 @Table(name = "trade_route_flight_history")
@@ -59,8 +63,13 @@ class EndedFlight {
   private UUID id;
 
   /** The member; the row is deleted with the member. */
-  @Column(name = "user_id", nullable = false)
+  @Column(name = "user_id")
+  @Nullable
   private UUID userId;
+
+  @Column(name = "mission_route_id")
+  @Nullable
+  private UUID missionRouteId;
 
   @Enumerated(EnumType.STRING)
   @Column(name = "source_kind", nullable = false)

@@ -63,6 +63,7 @@ public class FlightEnding {
   private final TradeCatalogueLabels labels;
   private final FlightMetrics metrics;
   private final TradeRouteLiveSync liveSync;
+  private final MissionFlightDesk missions;
   private final Clock clock;
 
   /**
@@ -78,18 +79,18 @@ public class FlightEnding {
   @NotNull
   @Transactional
   public UUID finish(@NotNull JobOwner owner, @NotNull UUID flightId, long routeCounter) {
-    LoadedFlight loaded = flights.lock(flightId, owner.memberId());
+    LoadedFlight loaded = flights.lock(flightId, owner);
     flights.requireCurrent(loaded.flight(), routeCounter);
     if (loaded.position().isOnLeg() || loaded.position().stop() != loaded.terminals().size() - 1) {
       throw new TradeRouteProblemException(
           TradeRouteProblemCode.TRADE_ROUTE_POSITION_INVALID,
           "error.traderoute.flight.notLastStop");
     }
-    return end(loaded, FlightOutcome.FINISHED);
+    return end(loaded, FlightEnd.FINISHED, owner.memberId());
   }
 
   /**
-   * Gives a flight up.
+   * Gives a flight up; one of a mission only as its manager (REQ-TRADE-137).
    *
    * @param owner who gives it up
    * @param flightId the flight
@@ -100,31 +101,41 @@ public class FlightEnding {
   @NotNull
   @Transactional
   public UUID abandon(@NotNull JobOwner owner, @NotNull UUID flightId, long routeCounter) {
-    LoadedFlight loaded = flights.lock(flightId, owner.memberId());
-    flights.requireCurrent(loaded.flight(), routeCounter);
-    return end(loaded, FlightOutcome.ABANDONED);
+    LoadedFlight loaded = flights.lock(flightId, owner);
+    Flight flight = loaded.flight();
+    if (flight.isOfMission()) {
+      missions.requireManager(flight.flownRouteId());
+    }
+    flights.requireCurrent(flight, routeCounter);
+    return end(loaded, FlightEnd.ABANDONED, owner.memberId());
   }
 
   /**
-   * Moves a locked flight into its member's history.
+   * Moves a locked flight into its member's history, or to the ended flights of its mission route.
    *
    * @param loaded the flight
-   * @param outcome how it ends
+   * @param cause why it ends
+   * @param memberId who ends it, or {@code null} for whoever acts at present
    * @return the entry
    */
   @NotNull
   @Transactional(propagation = Propagation.MANDATORY)
-  UUID end(@NotNull LoadedFlight loaded, @NotNull FlightOutcome outcome) {
+  UUID end(@NotNull LoadedFlight loaded, @NotNull FlightEnd cause, @Nullable UUID memberId) {
     Flight flight = loaded.flight();
-    UUID memberId = flight.getUserId();
-    final UUID entry = history.saveAndFlush(entryOf(loaded, outcome)).getId();
-    history.deleteBeyond(memberId, MOST_KEPT);
+    final EndedFlight entry = history.saveAndFlush(entryOf(loaded, cause.getOutcome()));
+    if (!flight.isOfMission()) {
+      history.deleteBeyond(flight.pilotId(), MOST_KEPT);
+      liveSync.flightHistoryChanged(flight.pilotId());
+    }
     repository.delete(flight);
     repository.flush();
-    metrics.ended(outcome);
-    liveSync.flightChanged(memberId);
-    liveSync.flightHistoryChanged(memberId);
-    return entry;
+    metrics.ended(flight, cause.getOutcome());
+    flights.announce(
+        flight,
+        memberId,
+        new FlightEvent.Ended(
+            cause, entry.getStopReached(), entry.getEarnedProfit(), entry.getPlannedProfit()));
+    return entry.getId();
   }
 
   @NotNull
@@ -134,6 +145,7 @@ public class FlightEnding {
     FlightPlan plan = flight.getPlan();
     EndedFlight entry = new EndedFlight();
     entry.setUserId(flight.getUserId());
+    entry.setMissionRouteId(flight.getMissionRouteId());
     entry.setSourceKind(flight.getSourceKind());
     entry.setOutcome(outcome);
     entry.setStopReached(state.position().stop() + 1);
@@ -143,8 +155,8 @@ public class FlightEnding {
     entry.setEarnedProfit(RouteDescriber.money(state.done().earned()));
     entry.setPlannedProfit(flight.getPlannedProfit());
     entry.setEndedAt(clock.instant().truncatedTo(ChronoUnit.MICROS));
-    entry.setShips(flight.getShips());
-    entry.setRequest(plan.getRequest());
+    entry.setShips(LoadoutDrives.without(flight.getShips(), flight.getFleet()));
+    entry.setRequest(LoadoutDrives.without(plan.getRequest(), flight.getFleet()));
     entry.setRoute(UntimedRoute.of(plan.getRoute()));
     entry.setDataVersion(plan.getDataVersion());
     entry.setTrades(tradesOf(state));

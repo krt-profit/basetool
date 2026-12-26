@@ -146,6 +146,28 @@ class FlightsControllerTest {
   }
 
   @Test
+  void thePageNamesItsDevice_andAnUnknownWordIsNoError() throws Exception {
+    String id =
+        JsonPath.read(
+            perform(post(FLIGHT).header("X-Flight-Device", "DESKTOP"), started(""))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.lastDevice").value("DESKTOP"))
+                .andReturn()
+                .getResponse()
+                .getContentAsString(),
+            "$.id");
+    String position = FLIGHT + "/" + id + "/position";
+
+    perform(post(position).header("X-Flight-Device", "PHONE"), "{\"fromStep\":0,\"toStep\":1}")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.lastDevice").value("PHONE"));
+    perform(post(position).header("X-Flight-Device", "TOASTER"), "{\"fromStep\":1,\"toStep\":0}")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.step").value(0))
+        .andExpect(jsonPath("$.lastDevice").doesNotExist());
+  }
+
+  @Test
   void whatTheRulesRefuseIsNotStored() throws Exception {
     start(",\"snapshot\":{\"profit\":1}").andExpect(status().isBadRequest());
     start(",\"sourceKind\":\"SAVED\"").andExpect(status().isBadRequest());
@@ -175,8 +197,11 @@ class FlightsControllerTest {
   }
 
   private ResultActions start(String more) throws Exception {
-    return perform(
-        post(FLIGHT), "{\"jobId\":\"%s\",\"routeIndex\":0%s}".formatted(source.jobId(), more));
+    return perform(post(FLIGHT), started(more));
+  }
+
+  private String started(String more) {
+    return "{\"jobId\":\"%s\",\"routeIndex\":0%s}".formatted(source.jobId(), more);
   }
 
   private ResultActions perform(MockHttpServletRequestBuilder request, String body)

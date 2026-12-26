@@ -94,6 +94,7 @@ public class TradeRouteMentionSource implements PersonMentionSource {
         RATING_TABLE + ".side",
         FLIGHT_TABLE + ".source_kind",
         FLIGHT_TABLE + ".last_client",
+        FLIGHT_TABLE + ".last_device",
         FLIGHT_TABLE + ".data_version",
         FLIGHT_PLAN_TABLE + ".data_version",
         FLIGHT_LOADING_TABLE + ".side",

@@ -36,6 +36,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.flight.FlightEn
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flight.FlightHistory;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flight.FlightProgress;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flight.FlightStarting;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.flight.FlightWriter;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
 import java.util.List;
 import java.util.UUID;
@@ -80,7 +81,7 @@ class ChannelFlights implements MemberFlights {
       int routeIndex) {
     return view(
         starting.start(
-            new JobOwner(memberId, channel),
+            FlightWriter.of(new JobOwner(memberId, channel)),
             new FlightStartRequest(
                 jobId, routeIndex, FlightSourceKind.COMPUTED, null, null, null, null)),
         memberId);
@@ -93,7 +94,8 @@ class ChannelFlights implements MemberFlights {
       @NotNull RouteJobChannel channel,
       @NotNull UUID flightId,
       @NotNull FlightStepRequest step) {
-    return view(progress.step(new JobOwner(memberId, channel), flightId, step), memberId);
+    return view(
+        progress.step(FlightWriter.of(new JobOwner(memberId, channel)), flightId, step), memberId);
   }
 
   @NotNull
@@ -105,7 +107,8 @@ class ChannelFlights implements MemberFlights {
       @NotNull UUID loadingId,
       @NotNull FlightTickRequest tick) {
     return view(
-        progress.tick(new JobOwner(memberId, channel), flightId, loadingId, tick), memberId);
+        progress.tick(FlightWriter.of(new JobOwner(memberId, channel)), flightId, loadingId, tick),
+        memberId);
   }
 
   @NotNull
@@ -115,7 +118,8 @@ class ChannelFlights implements MemberFlights {
       @NotNull RouteJobChannel channel,
       @NotNull UUID flightId,
       @NotNull FlightMarksRequest marks) {
-    return view(changes.mark(new JobOwner(memberId, channel), flightId, marks), memberId);
+    return view(
+        changes.mark(FlightWriter.of(new JobOwner(memberId, channel)), flightId, marks), memberId);
   }
 
   @NotNull
@@ -125,7 +129,9 @@ class ChannelFlights implements MemberFlights {
       @NotNull RouteJobChannel channel,
       @NotNull UUID flightId,
       long routeCounter) {
-    return view(changes.undo(new JobOwner(memberId, channel), flightId, routeCounter), memberId);
+    return view(
+        changes.undo(FlightWriter.of(new JobOwner(memberId, channel)), flightId, routeCounter),
+        memberId);
   }
 
   @NotNull
@@ -135,7 +141,9 @@ class ChannelFlights implements MemberFlights {
       @NotNull RouteJobChannel channel,
       @NotNull UUID flightId,
       long routeCounter) {
-    return view(changes.redo(new JobOwner(memberId, channel), flightId, routeCounter), memberId);
+    return view(
+        changes.redo(FlightWriter.of(new JobOwner(memberId, channel)), flightId, routeCounter),
+        memberId);
   }
 
   @NotNull

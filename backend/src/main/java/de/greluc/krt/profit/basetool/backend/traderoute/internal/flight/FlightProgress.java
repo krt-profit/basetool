@@ -39,6 +39,7 @@ import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -53,11 +54,12 @@ public class FlightProgress {
   private final FlightReplanning replanning;
   private final FlightMetrics metrics;
   private final FlightViews views;
+  private final MissionFlightDesk missions;
 
   /**
    * Moves the convoy one step. A step that is taken already answers as done.
    *
-   * @param owner who moves it
+   * @param writer who moves it
    * @param flightId the flight
    * @param request the step it is at and the one to take
    * @return the flight
@@ -68,8 +70,8 @@ public class FlightProgress {
   @NotNull
   @Transactional
   public MemberFlight step(
-      @NotNull JobOwner owner, @NotNull UUID flightId, @NotNull FlightStepRequest request) {
-    LoadedFlight loaded = flights.lock(flightId, owner.memberId());
+      @NotNull FlightWriter writer, @NotNull UUID flightId, @NotNull FlightStepRequest request) {
+    LoadedFlight loaded = flights.lock(flightId, writer.owner());
     Flight flight = loaded.flight();
     int from = flight.getPositionStep();
     int to = request.toStep();
@@ -90,7 +92,7 @@ public class FlightProgress {
     if (on) {
       steps.dropOutrun(loaded);
     }
-    flights.write(loaded, owner);
+    flights.write(loaded, writer, new FlightEvent.Stepped(from, to));
     return views.of(loaded, null);
   }
 
@@ -100,23 +102,25 @@ public class FlightProgress {
    * because the convoy went back; unticking takes that back, or plans the rest once more when
    * another job changed since.
    *
-   * @param owner who ticks it
+   * @param writer who ticks it
    * @param flightId the flight
    * @param loadingId the loading job
    * @param request what was traded and the version of the job the caller sees
    * @return the flight with the difference a new plan of the rest made
    * @throws ObjectOptimisticLockingFailureException when the version is stale
+   * @throws AccessDeniedException when the member left the fleet of a mission flight meanwhile
    * @throws TradeRouteProblemException when the member flies no such route, the convoy is not at
    *     the job's stop, the ship cannot trade that much, or the job budget is used up
    */
   @NotNull
   @Transactional
   public MemberFlight tick(
-      @NotNull JobOwner owner,
+      @NotNull FlightWriter writer,
       @NotNull UUID flightId,
       @NotNull UUID loadingId,
       @NotNull FlightTickRequest request) {
-    LoadedFlight loaded = flights.lock(flightId, owner.memberId());
+    JobOwner owner = writer.owner();
+    LoadedFlight loaded = flights.lock(flightId, owner);
     FlightLoading loading = Entities.require(loaded.loading(loadingId), "Loading job not found");
     requireCurrent(loading, request.version());
     if (loaded.position().isOnLeg() || loading.getStopIndex() != loaded.position().stop()) {
@@ -126,10 +130,11 @@ public class FlightProgress {
     if (Objects.equals(actual, loading.job().actual())) {
       return views.of(loaded, null);
     }
+    final boolean aboard = isAboard(loaded.flight(), owner);
     final boolean stale = loading.job().isDeviating() && !isUntickable(loaded, loadingId);
     plans.deleteByFlightIdAndLoadingIdNotNullAndLoadingIdNot(flightId, loadingId);
     LoadedFlight reverted = untick(loaded, loading);
-    loading.setActual(actual);
+    loading.setActual(actual, loaded.flight().isOfMission() ? owner.memberId() : null);
     FlightBounds.requireFits(reverted.state(), loading.key());
     if (request.ticked() || stale) {
       steps.clear(reverted.flight());
@@ -142,8 +147,28 @@ public class FlightProgress {
         replans
             ? replan(reverted, actual == null ? null : loadingId, owner)
             : new Replanned(reverted, null);
-    flights.write(after.flight(), owner);
+    FlownTrade.Key key = loading.key();
+    flights.write(
+        after.flight(),
+        writer,
+        new FlightEvent.LoadingChanged(key.stop(), key.commodityId(), key.side(), actual));
+    requireNotLeft(aboard, after.flight().flight(), owner);
     return views.of(after.flight(), after.change());
+  }
+
+  /**
+   * Refuses a member who left the fleet while the write went on. Storing who ticked a job waits for
+   * an account merge under way, and the merge hands the member's place to the other account.
+   */
+  private void requireNotLeft(boolean aboard, @NotNull Flight flight, @NotNull JobOwner owner) {
+    if (aboard && !isAboard(flight, owner)) {
+      throw new AccessDeniedException("Member left the fleet of flight " + flight.getId());
+    }
+  }
+
+  private boolean isAboard(@NotNull Flight flight, @NotNull JobOwner owner) {
+    return flight.isOfMission()
+        && missions.flies(flight.flownRouteId(), flight.getFleet(), owner.memberId());
   }
 
   private void requireCurrent(@NotNull FlightLoading loading, long version) {
@@ -176,7 +201,7 @@ public class FlightProgress {
   private LoadedFlight untick(@NotNull LoadedFlight loaded, @NotNull FlightLoading loading) {
     Optional<EarlierPlan> before = plans.findByLoadingId(loading.getId());
     boolean returns = isUntickable(loaded, loading.getId());
-    loading.setActual(null);
+    loading.setActual(null, null);
     before.ifPresent(plan -> {
       plans.delete(plan);
       plans.flush();

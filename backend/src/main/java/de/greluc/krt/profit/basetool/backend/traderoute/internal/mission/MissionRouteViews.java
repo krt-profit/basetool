@@ -31,6 +31,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteData;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteDataSource;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.deviation.MarketToday;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.deviation.RouteDeviations;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.flight.FleetFlights;
 import java.time.Clock;
 import java.util.Collections;
 import java.util.EnumSet;
@@ -62,6 +63,7 @@ public class MissionRouteViews {
   private final RouteDataSource source;
   private final RouteDeviations deviations;
   private final Clock clock;
+  private final FleetFlights flights;
 
   /**
    * Lists a mission's routes without their stops.
@@ -123,8 +125,14 @@ public class MissionRouteViews {
             .stream()
             .collect(Collectors.toMap(ShipType::getId, Function.identity()));
     MarketToday market = MarketToday.ofEveryOffer(data, clock.instant());
+    Set<UUID> flown = flights.flown(shown.stream().map(MissionRoute::getId).toList());
     return shown.stream()
-        .map(route -> summary(route, ships(route, board, types, seesEquipment), market))
+        .map(route ->
+            summary(
+                route,
+                ships(route, board, types, seesEquipment),
+                market,
+                flown.contains(route.getId())))
         .toList();
   }
 
@@ -132,7 +140,8 @@ public class MissionRouteViews {
   private MissionRouteSummary summary(
       @NotNull MissionRoute route,
       @NotNull List<MissionRouteShip> ships,
-      @NotNull MarketToday market) {
+      @NotNull MarketToday market,
+      boolean flown) {
     RouteContent plan = route.getContent();
     return new MissionRouteSummary(
         Objects.requireNonNull(route.getId()),
@@ -150,7 +159,8 @@ public class MissionRouteViews {
         ships,
         deviations.largestPriceChange(plan.getRoute(), market),
         route.getLabelVersion(),
-        route.getContentVersion());
+        route.getContentVersion(),
+        flown);
   }
 
   @NotNull

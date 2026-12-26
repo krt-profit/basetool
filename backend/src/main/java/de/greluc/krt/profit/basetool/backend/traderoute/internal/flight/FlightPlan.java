@@ -76,6 +76,12 @@ class FlightPlan {
     this.plannedFromStop = plannedFromStop;
   }
 
+  /** Keeps everything but the request. */
+  @NotNull
+  FlightPlan withRequest(@NotNull RouteRequest asked) {
+    return new FlightPlan(asked, route, dataVersion, plannedFromStop);
+  }
+
   /** Keeps everything but the marks. */
   @NotNull
   FlightPlan withMarks(@NotNull List<RouteMark> marks) {

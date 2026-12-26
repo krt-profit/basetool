@@ -29,9 +29,9 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Takes everything a write to a member's flight locks. A merge or an account deletion takes it
- * before the account rows, which the start and the end of a flight reference after their own locks
- * (REQ-SEC-046).
+ * Takes everything a write to a member's flight, or to a loading job the member ticked, locks. A
+ * merge or an account deletion takes it before the account rows, which the start and the end of a
+ * flight reference after their own locks (REQ-SEC-046).
  */
 @Component
 @RequiredArgsConstructor
@@ -41,7 +41,8 @@ class FlightLocks {
   private final FlightRepository flights;
 
   /**
-   * Locks the flights of some members and keeps new ones from starting until the transaction ends.
+   * Locks the flights of some members and the mission flights they ticked, and keeps new ones from
+   * starting until the transaction ends.
    *
    * @param members the members
    */
@@ -49,5 +50,6 @@ class FlightLocks {
     List<UUID> ordered = Stream.of(members).distinct().sorted().toList();
     ordered.forEach(flights::lockStart);
     ordered.forEach(flights::lockByUserId);
+    flights.lockTickedBy(ordered);
   }
 }

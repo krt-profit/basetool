@@ -532,6 +532,10 @@ DELETE /api/v1/missions/{missionId}/trade-routes/{routeId} | MissionRoutesContro
 GET /api/v1/missions/{missionId}/trade-routes/{routeId} | MissionRoutesController#getMissionRoute | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
 PUT /api/v1/missions/{missionId}/trade-routes/{routeId}/content | MissionRoutesController#replaceMissionRouteContent | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
 POST /api/v1/missions/{missionId}/trade-routes/{routeId}/copy | MissionRoutesController#copyMissionRoute | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+GET /api/v1/missions/{missionId}/trade-routes/{routeId}/flight | MissionFlightsController#showMissionFlight | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+POST /api/v1/missions/{missionId}/trade-routes/{routeId}/flight | MissionFlightsController#startMissionFlight | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+GET /api/v1/missions/{missionId}/trade-routes/{routeId}/flights | MissionFlightsController#listEndedMissionFlights | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+GET /api/v1/missions/{missionId}/trade-routes/{routeId}/flights/{entryId} | MissionFlightsController#showEndedMissionFlight | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
 PUT /api/v1/missions/{missionId}/trade-routes/{routeId}/label | MissionRoutesController#changeMissionRouteLabel | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
 POST /api/v1/missions/{missionId}/trade-routes/{routeId}/open | MissionRoutesController#openMissionRoute | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
 POST /api/v1/missions/{missionId}/trade-routes/{routeId}/plan | MissionRoutesController#planMissionRoute | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated

@@ -19,12 +19,10 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.flight;
 
-import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightOutcome;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightSourceKind;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightStartRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.MemberFlight;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteBase;
-import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequestLimits;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
@@ -33,7 +31,6 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobRoutes;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.saved.SavedRouteService;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.unit.UnitRouteService;
 import java.time.Clock;
-import java.time.temporal.ChronoUnit;
 import java.util.Objects;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -59,7 +56,7 @@ public class FlightStarting {
   /**
    * Starts a flight. A running flight ends as abandoned when the request names it.
    *
-   * @param owner the member and the channel the job was started through
+   * @param writer the member and the channel the job was started through
    * @param request the job's route and what it was opened from
    * @return the flight
    * @throws TradeRouteProblemException when the member has no such route, the route has a single
@@ -67,17 +64,15 @@ public class FlightStarting {
    */
   @NotNull
   @Transactional
-  public MemberFlight start(@NotNull JobOwner owner, @NotNull FlightStartRequest request) {
+  public MemberFlight start(@NotNull FlightWriter writer, @NotNull FlightStartRequest request) {
+    JobOwner owner = writer.owner();
     UUID memberId = owner.memberId();
-    JobRoute found = computed.read(new RouteBase(request.jobId(), request.routeIndex()), owner);
-    if (found.route().ownStops().size() < RouteRequestLimits.MIN_STOPS) {
-      throw new TradeRouteProblemException(
-          TradeRouteProblemCode.TRADE_ROUTE_STOPS_INVALID, "error.traderoute.flight.stops");
-    }
-    Source source = sourceOf(memberId, request);
+    final JobRoute found =
+        computed.read(new RouteBase(request.jobId(), request.routeIndex()), owner);
+    final Source source = sourceOf(memberId, request);
     repository.lockStart(memberId);
     repository.lockByUserId(memberId).ifPresent(running -> replace(running, request));
-    return views.of(flights.start(flightOf(found, memberId, source), owner), null);
+    return views.of(flights.start(flightOf(found, memberId, source), writer), null);
   }
 
   private void replace(@NotNull Flight running, @NotNull FlightStartRequest request) {
@@ -85,7 +80,7 @@ public class FlightStarting {
       throw new TradeRouteProblemException(
           TradeRouteProblemCode.TRADE_ROUTE_FLIGHT_RUNNING, "error.traderoute.flight.running");
     }
-    ending.end(flights.loaded(running), FlightOutcome.ABANDONED);
+    ending.end(flights.loaded(running), FlightEnd.ABANDONED, running.pilotId());
   }
 
   /** Finds what the flight was opened from; a route the member cannot read answers like none. */
@@ -107,15 +102,13 @@ public class FlightStarting {
 
   @NotNull
   private Flight flightOf(@NotNull JobRoute found, @NotNull UUID memberId, @NotNull Source source) {
-    Flight flight = new Flight();
+    Flight flight =
+        Flight.of(
+            found.request(), found.ships(), found.route(), found.dataVersion(), clock.instant());
     flight.setUserId(memberId);
     flight.setSourceKind(source.kind());
     flight.setSourceId(source.id());
     flight.setSourceName(source.name());
-    flight.setStartedAt(clock.instant().truncatedTo(ChronoUnit.MICROS));
-    flight.setShips(found.ships());
-    flight.setPlan(new FlightPlan(found.request(), found.route(), found.dataVersion(), 0));
-    flight.setPlannedProfit(found.route().profit());
     return flight;
   }
 

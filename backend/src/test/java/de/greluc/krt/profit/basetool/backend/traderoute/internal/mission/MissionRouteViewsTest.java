@@ -39,6 +39,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteDataSource
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteWorld;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteProperties;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.deviation.RouteDeviations;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.flight.FleetFlights;
 import de.greluc.krt.profit.basetool.backend.travel.TestDrives;
 import de.greluc.krt.profit.basetool.backend.travel.api.QuantumDrive;
 import java.time.Clock;
@@ -71,7 +72,8 @@ class MissionRouteViewsTest {
           mock(ShipTypeRepository.class),
           source,
           new RouteDeviations(BoundProperties.defaults(TradeRouteProperties.class)),
-          Clock.fixed(RouteWorld.NOW, ZoneOffset.UTC));
+          Clock.fixed(RouteWorld.NOW, ZoneOffset.UTC),
+          mock(FleetFlights.class));
 
   private final FleetShip stored = ship(SHIP_TYPE, HANGAR_SHIP, 74, TestDrives.TS_2);
 
@@ -127,7 +129,7 @@ class MissionRouteViewsTest {
 
   private MissionRouteShip shipFor(boolean seesEquipment) {
     when(missions.readable(MISSION))
-        .thenReturn(new RouteMission(MISSION, "Haul", null, 0, false, seesEquipment));
+        .thenReturn(new RouteMission(MISSION, "Haul", null, 0, false, false, seesEquipment));
     return views.list(MISSION).routes().getFirst().ships().getFirst();
   }
 

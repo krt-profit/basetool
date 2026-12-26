@@ -48,6 +48,7 @@ import org.jetbrains.annotations.Unmodifiable;
  *     counts as a deviation, or {@code null} without one
  * @param labelVersion the counter of name and note
  * @param contentVersion the counter of plan, fleet and stop times
+ * @param flown whether its fleet flies it at present (REQ-TRADE-136)
  */
 public record MissionRouteSummary(
     @NotNull UUID id,
@@ -65,7 +66,8 @@ public record MissionRouteSummary(
     @NotNull @Unmodifiable List<MissionRouteShip> ships,
     @Nullable BigDecimal priceChangePercent,
     long labelVersion,
-    long contentVersion) {
+    long contentVersion,
+    boolean flown) {
 
   /** Copies the ships. */
   public MissionRouteSummary {

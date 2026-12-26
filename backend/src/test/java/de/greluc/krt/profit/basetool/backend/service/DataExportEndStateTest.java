@@ -388,9 +388,9 @@ class DataExportEndStateTest {
       UUID flight = UUID.randomUUID();
       jdbc.update(
           "INSERT INTO trade_route_flight (id, user_id, source_kind, source_id, source_name,"
-              + " started_at, last_write_at, position_step, request, ships, route, data_version,"
-              + " planned_profit) VALUES (?, ?, 'UNIT', ?, 'Unit run', now(), now(), 1, '{}', '[]',"
-              + " '{}', 'v1', 1500)",
+              + " started_at, last_write_at, last_device, position_step, request, ships, route,"
+              + " data_version, planned_profit) VALUES (?, ?, 'UNIT', ?, 'Unit run', now(), now(),"
+              + " 'PHONE', 1, '{}', '[]', '{}', 'v1', 1500)",
           flight,
           keeper,
           UUID.randomUUID());
@@ -414,6 +414,7 @@ class DataExportEndStateTest {
               + " '[]', 'v1')",
           UUID.randomUUID(),
           keeper);
+      seedMissionFlightTick(keeper);
     }
 
     Role role = new Role();
@@ -431,6 +432,37 @@ class DataExportEndStateTest {
         "ZXL",
         s);
     ownActs.identity();
+  }
+
+  /** Seeds the running flight of a mission's fleet with one job a member ticked. */
+  private void seedMissionFlightTick(UUID member) {
+    UUID mission = UUID.randomUUID();
+    UUID route = UUID.randomUUID();
+    UUID flight = UUID.randomUUID();
+    jdbc.update(
+        "INSERT INTO mission (id, name, version, status) VALUES (?, 'Fleet haul', 0, 'PLANNED')",
+        mission);
+    jdbc.update(
+        "INSERT INTO trade_route_mission (id, mission_id, order_index, name, snapshot_at, fleet,"
+            + " request, ships, route, data_version, title, stop_count, ship_count, profit)"
+            + " VALUES (?, ?, 0, 'Haul', now(), '[]', '{}', '[]', '{}', 'v1', 'A → B', 2, 1, 10)",
+        route,
+        mission);
+    jdbc.update(
+        "INSERT INTO trade_route_flight (id, mission_route_id, source_kind, source_name,"
+            + " started_at, last_write_at, position_step, request, ships, route, data_version,"
+            + " planned_profit) VALUES (?, ?, 'MISSION', 'Haul', now(), now(), 0, '{}', '[]', '{}',"
+            + " 'v1', 10)",
+        flight,
+        route);
+    jdbc.update(
+        "INSERT INTO trade_route_flight_loading (id, flight_id, stop_index, ship_index,"
+            + " commodity_id, side, planned_scu, planned_price, actual_scu, actual_price,"
+            + " ticked_by) VALUES (?, ?, 0, 0, ?, 'PURCHASE', 20, 7000, 19, 7100, ?)",
+        UUID.randomUUID(),
+        flight,
+        UUID.randomUUID(),
+        member);
   }
 
   /**

@@ -62,6 +62,25 @@ interface MissionRouteRepository extends JpaRepository<MissionRoute, UUID> {
   Optional<MissionRoute> lock(@Param("id") UUID id, @Param("missionId") UUID missionId);
 
   /**
+   * Tells which mission a route belongs to.
+   *
+   * @param id the route
+   * @return the mission, or nothing without such a route
+   */
+  @Query("SELECT r.missionId FROM MissionRoute r WHERE r.id = :id")
+  Optional<UUID> findMissionId(@Param("id") UUID id);
+
+  /**
+   * Locks a mission's routes until the transaction ends, in the order of their ids.
+   *
+   * @param missionId the mission
+   * @return the routes
+   */
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  @Query("SELECT r FROM MissionRoute r WHERE r.missionId = :missionId ORDER BY r.id")
+  List<MissionRoute> lockAll(@Param("missionId") UUID missionId);
+
+  /**
    * Lists the ids of a mission's routes.
    *
    * @param missionId the mission

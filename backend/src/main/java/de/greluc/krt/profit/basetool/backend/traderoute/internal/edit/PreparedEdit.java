@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.edit;
 
+import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightDevice;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.MemberHoldings;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
@@ -48,6 +49,18 @@ record PreparedEdit(
     @NotNull EditInputs inputs,
     @Nullable FlightEdit flight,
     @NotNull MemberHoldings basedOn) {
+
+  /** Keeps on what a flight is edited. */
+  @NotNull
+  PreparedEdit on(@Nullable FlightDevice device) {
+    return flight == null || device == null
+        ? this
+        : new PreparedEdit(
+            request,
+            inputs,
+            new FlightEdit(flight.base().withDevice(device), flight.cut(), flight.whole()),
+            basedOn);
+  }
 
   @NotNull
   StopSequence sequence() {

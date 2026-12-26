@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.edit;
 
+import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightDevice;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteAlternativesRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteCandidatesRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJob;
@@ -35,6 +36,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.RouteTask;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.RouteWork;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.springframework.stereotype.Service;
 
 /**
@@ -56,14 +58,16 @@ public class RouteEdits {
    *
    * @param request the edit
    * @param owner who asks
+   * @param device the kind of device a flight is edited on, or {@code null} without one
    * @return the job
    * @throws TradeRouteProblemException when the member's budget is used up, the edit does not fit
    *     its base or the current data, or the fast lane has no room
    */
   @NotNull
-  public RouteJob replan(@NotNull RouteReplanRequest request, @NotNull JobOwner owner) {
+  public RouteJob replan(
+      @NotNull RouteReplanRequest request, @NotNull JobOwner owner, @Nullable FlightDevice device) {
     budget.spend(owner.memberId());
-    PreparedEdit edit = preparation.replan(request, owner);
+    PreparedEdit edit = preparation.replan(request, owner).on(device);
     return startFlown(
         RouteJobKind.REPLAN, edit, owner, (_, stopped) -> computation.replan(edit, stopped));
   }
@@ -74,14 +78,18 @@ public class RouteEdits {
    *
    * @param request the edit
    * @param owner who asks
+   * @param device the kind of device a flight is edited on, or {@code null} without one
    * @return the job
    * @throws TradeRouteProblemException as for a new cargo plan, and when the route has more stops
    *     than a search plans or the search lane has no room
    */
   @NotNull
-  public RouteJob optimise(@NotNull RouteOptimiseRequest request, @NotNull JobOwner owner) {
+  public RouteJob optimise(
+      @NotNull RouteOptimiseRequest request,
+      @NotNull JobOwner owner,
+      @Nullable FlightDevice device) {
     budget.spend(owner.memberId());
-    PreparedEdit edit = preparation.optimise(request, owner);
+    PreparedEdit edit = preparation.optimise(request, owner).on(device);
     return startFlown(
         RouteJobKind.OPTIMISE,
         edit,
@@ -135,7 +143,7 @@ public class RouteEdits {
       @NotNull JobOwner owner,
       @NotNull RouteWork work) {
     FlightEdit flight = edit.flight();
-    String target = flight == null ? null : writer.targetOf(flight.base());
+    String target = flight == null ? null : writer.targetOf(flight.base(), kind);
     return jobs.start(taskOf(kind, edit, edit.fingerprint(), work).withTarget(target), owner);
   }
 

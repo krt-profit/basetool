@@ -19,8 +19,10 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.flown;
 
+import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightDevice;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * A flight an edit starts from (REQ-TRADE-145).
@@ -29,9 +31,36 @@ import org.jetbrains.annotations.NotNull;
  * @param routeCounter the counter of its stops, its plan and its marks
  * @param dataVersion the data its plan was computed on
  * @param state how the flight stands
+ * @param byRole whether the member may write to it by a role alone, which only a request can tell
+ * @param device the kind of device it is edited on, or {@code null} without one
  */
 public record FlightBase(
     @NotNull UUID flightId,
     long routeCounter,
     @NotNull String dataVersion,
-    @NotNull FlightState state) {}
+    @NotNull FlightState state,
+    boolean byRole,
+    @Nullable FlightDevice device) {
+
+  /**
+   * Keeps how the member came to write to it.
+   *
+   * @param role whether a role alone allows it
+   * @return the same flight
+   */
+  @NotNull
+  public FlightBase withByRole(boolean role) {
+    return new FlightBase(flightId, routeCounter, dataVersion, state, role, device);
+  }
+
+  /**
+   * Keeps on what the member edits it.
+   *
+   * @param on the kind of device, or {@code null} without one
+   * @return the same flight
+   */
+  @NotNull
+  public FlightBase withDevice(@Nullable FlightDevice on) {
+    return new FlightBase(flightId, routeCounter, dataVersion, state, byRole, on);
+  }
+}

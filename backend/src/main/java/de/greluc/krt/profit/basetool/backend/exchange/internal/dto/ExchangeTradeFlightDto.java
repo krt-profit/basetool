@@ -22,7 +22,6 @@ package de.greluc.krt.profit.basetool.backend.exchange.internal.dto;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRouteDto.ExchangeTradeChangeDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRouteJobDto.ExchangeTradeJobShipDto;
-import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightSourceKind;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeSide;
 import java.time.Instant;
 import java.util.List;
@@ -57,7 +56,7 @@ import org.jetbrains.annotations.Nullable;
  */
 public record ExchangeTradeFlightDto(
     @NotNull UUID id,
-    @NotNull FlightSourceKind source,
+    @NotNull ExchangeFlightSource source,
     @NotNull Instant startedAt,
     @NotNull Instant lastWriteAt,
     int step,

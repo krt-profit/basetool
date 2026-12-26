@@ -44,6 +44,7 @@ import java.util.UUID;
  * @param priceChangePercent the largest price change, or {@code null} without one
  * @param labelVersion the counter of name and note
  * @param contentVersion the counter of plan, fleet and stop times
+ * @param flown whether its fleet flies it at present
  */
 @DtoMirror
 public record MissionRouteSummary(
@@ -62,4 +63,5 @@ public record MissionRouteSummary(
     List<MissionRouteShip> ships,
     BigDecimal priceChangePercent,
     long labelVersion,
-    long contentVersion) {}
+    long contentVersion,
+    boolean flown) {}

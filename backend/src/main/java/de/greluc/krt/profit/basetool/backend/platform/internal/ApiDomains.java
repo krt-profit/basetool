@@ -227,6 +227,7 @@ public final class ApiDomains {
           Map.entry("StockLevelController", "inventory"),
           Map.entry("RouteChoicesController", "traderoute"),
           Map.entry("RouteJobsController", "traderoute"),
+          Map.entry("MissionFlightsController", "traderoute"),
           Map.entry("MissionRoutesController", "traderoute"),
           Map.entry("UnitRoutesController", "traderoute"),
           Map.entry("StopOverheadsController", "traderoute"),

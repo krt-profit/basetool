@@ -209,12 +209,12 @@ class MissionRouteJobsTest {
 
   private void readAs(boolean seesEquipment) {
     when(missions.readable(MISSION))
-        .thenReturn(new RouteMission(MISSION, "Haul", null, 0, false, seesEquipment));
+        .thenReturn(new RouteMission(MISSION, "Haul", null, 0, false, false, seesEquipment));
   }
 
   private void manage() {
     when(missions.manageable(MISSION))
-        .thenReturn(new RouteMission(MISSION, "Haul", null, 0, true, true));
+        .thenReturn(new RouteMission(MISSION, "Haul", null, 0, false, true, true));
   }
 
   private StoredRoute opened() {

@@ -52985,7 +52985,7 @@
         "security" : [ {
           "bearer-jwt" : [ ]
         } ],
-        "summary" : "Replace a mission route's stored plan by a computed route.",
+        "summary" : "Replace a mission route's stored plan by a computed or its flown route.",
         "tags" : [ "traderoute" ],
         "x-domain" : "traderoute"
       }
@@ -53121,6 +53121,565 @@
           "bearer-jwt" : [ ]
         } ],
         "summary" : "Plan a copy of a mission route the caller can save, share or edit.",
+        "tags" : [ "traderoute" ],
+        "x-domain" : "traderoute"
+      }
+    },
+    "/api/v1/missions/{missionId}/trade-routes/{routeId}/flight" : {
+      "get" : {
+        "description" : "Every reader of the mission sees it; it says what the caller may do.",
+        "operationId" : "showMissionFlight",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "missionId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "path",
+          "name" : "routeId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MemberFlight"
+                }
+              }
+            },
+            "description" : "The running flight.",
+            "headers" : {
+              "Cache-Control" : {
+                "description" : "Caching policy: no-cache, must-revalidate",
+                "schema" : {
+                  "type" : "string"
+                }
+              },
+              "ETag" : {
+                "description" : "Entity Tag for conditional requests",
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            }
+          },
+          "304" : {
+            "description" : "Not Modified (ETag/If-None-Match)"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Too Many Requests: a rate limit was exceeded (RATE_LIMIT_EXCEEDED); Retry-After says how many seconds to wait",
+            "headers" : {
+              "Retry-After" : {
+                "$ref" : "#/components/headers/Retry-After"
+              },
+              "X-Rate-Limit-Limit" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Limit"
+              },
+              "X-Rate-Limit-Remaining" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Remaining"
+              },
+              "X-Rate-Limit-Retry-After-Seconds" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Retry-After-Seconds"
+              }
+            }
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "security" : [ {
+          "bearer-jwt" : [ ]
+        } ],
+        "summary" : "Show the running flight of a mission route.",
+        "tags" : [ "traderoute" ],
+        "x-domain" : "traderoute"
+      },
+      "post" : {
+        "description" : "The server takes the stored plan. While the route is flown already, it shows that flight and starts none.",
+        "operationId" : "startMissionFlight",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "missionId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "path",
+          "name" : "routeId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MemberFlight"
+                }
+              }
+            },
+            "description" : "The running flight."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Too Many Requests: a rate limit was exceeded (RATE_LIMIT_EXCEEDED); Retry-After says how many seconds to wait",
+            "headers" : {
+              "Retry-After" : {
+                "$ref" : "#/components/headers/Retry-After"
+              },
+              "X-Rate-Limit-Limit" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Limit"
+              },
+              "X-Rate-Limit-Remaining" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Remaining"
+              },
+              "X-Rate-Limit-Retry-After-Seconds" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Retry-After-Seconds"
+              }
+            }
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "security" : [ {
+          "bearer-jwt" : [ ]
+        } ],
+        "summary" : "Fly a mission route with its whole fleet.",
+        "tags" : [ "traderoute" ],
+        "x-domain" : "traderoute"
+      }
+    },
+    "/api/v1/missions/{missionId}/trade-routes/{routeId}/flights" : {
+      "get" : {
+        "operationId" : "listEndedMissionFlights",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "missionId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "path",
+          "name" : "routeId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/FlightHistoryLine"
+                  }
+                }
+              }
+            },
+            "description" : "The entries, the latest first.",
+            "headers" : {
+              "Cache-Control" : {
+                "description" : "Caching policy: no-cache, must-revalidate",
+                "schema" : {
+                  "type" : "string"
+                }
+              },
+              "ETag" : {
+                "description" : "Entity Tag for conditional requests",
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            }
+          },
+          "304" : {
+            "description" : "Not Modified (ETag/If-None-Match)"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Too Many Requests: a rate limit was exceeded (RATE_LIMIT_EXCEEDED); Retry-After says how many seconds to wait",
+            "headers" : {
+              "Retry-After" : {
+                "$ref" : "#/components/headers/Retry-After"
+              },
+              "X-Rate-Limit-Limit" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Limit"
+              },
+              "X-Rate-Limit-Remaining" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Remaining"
+              },
+              "X-Rate-Limit-Retry-After-Seconds" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Retry-After-Seconds"
+              }
+            }
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "security" : [ {
+          "bearer-jwt" : [ ]
+        } ],
+        "summary" : "List the ended flights of a mission route.",
+        "tags" : [ "traderoute" ],
+        "x-domain" : "traderoute"
+      }
+    },
+    "/api/v1/missions/{missionId}/trade-routes/{routeId}/flights/{entryId}" : {
+      "get" : {
+        "description" : "It names no drive that came from a loadout.",
+        "operationId" : "showEndedMissionFlight",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "missionId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "path",
+          "name" : "routeId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "path",
+          "name" : "entryId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FlightHistoryDetail"
+                }
+              }
+            },
+            "description" : "The entry.",
+            "headers" : {
+              "Cache-Control" : {
+                "description" : "Caching policy: no-cache, must-revalidate",
+                "schema" : {
+                  "type" : "string"
+                }
+              },
+              "ETag" : {
+                "description" : "Entity Tag for conditional requests",
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            }
+          },
+          "304" : {
+            "description" : "Not Modified (ETag/If-None-Match)"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Too Many Requests: a rate limit was exceeded (RATE_LIMIT_EXCEEDED); Retry-After says how many seconds to wait",
+            "headers" : {
+              "Retry-After" : {
+                "$ref" : "#/components/headers/Retry-After"
+              },
+              "X-Rate-Limit-Limit" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Limit"
+              },
+              "X-Rate-Limit-Remaining" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Remaining"
+              },
+              "X-Rate-Limit-Retry-After-Seconds" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Retry-After-Seconds"
+              }
+            }
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "security" : [ {
+          "bearer-jwt" : [ ]
+        } ],
+        "summary" : "Show an ended flight of a mission route with what each ship traded.",
         "tags" : [ "traderoute" ],
         "x-domain" : "traderoute"
       }
@@ -99094,6 +99653,15 @@
       "post" : {
         "description" : "The server takes the route from the job; a body with more is a 400.",
         "operationId" : "startFlight",
+        "parameters" : [ {
+          "description" : "The kind of device: PHONE or DESKTOP; anything else counts as none.",
+          "in" : "header",
+          "name" : "X-Flight-Device",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -100093,6 +100661,14 @@
             "type" : "string",
             "format" : "uuid"
           }
+        }, {
+          "description" : "The kind of device: PHONE or DESKTOP; anything else counts as none.",
+          "in" : "header",
+          "name" : "X-Flight-Device",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
         } ],
         "requestBody" : {
           "content" : {
@@ -100219,6 +100795,14 @@
           "schema" : {
             "type" : "string",
             "format" : "uuid"
+          }
+        }, {
+          "description" : "The kind of device: PHONE or DESKTOP; anything else counts as none.",
+          "in" : "header",
+          "name" : "X-Flight-Device",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
           }
         } ],
         "requestBody" : {
@@ -100347,6 +100931,14 @@
             "type" : "string",
             "format" : "uuid"
           }
+        }, {
+          "description" : "The kind of device: PHONE or DESKTOP; anything else counts as none.",
+          "in" : "header",
+          "name" : "X-Flight-Device",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
         } ],
         "requestBody" : {
           "content" : {
@@ -100472,6 +101064,14 @@
           "schema" : {
             "type" : "string",
             "format" : "uuid"
+          }
+        }, {
+          "description" : "The kind of device: PHONE or DESKTOP; anything else counts as none.",
+          "in" : "header",
+          "name" : "X-Flight-Device",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
           }
         } ],
         "requestBody" : {
@@ -100599,6 +101199,14 @@
             "type" : "string",
             "format" : "uuid"
           }
+        }, {
+          "description" : "The kind of device: PHONE or DESKTOP; anything else counts as none.",
+          "in" : "header",
+          "name" : "X-Flight-Device",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
         } ],
         "requestBody" : {
           "content" : {
@@ -100724,6 +101332,14 @@
           "schema" : {
             "type" : "string",
             "format" : "uuid"
+          }
+        }, {
+          "description" : "The kind of device: PHONE or DESKTOP; anything else counts as none.",
+          "in" : "header",
+          "name" : "X-Flight-Device",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
           }
         } ],
         "requestBody" : {
@@ -101097,6 +101713,15 @@
     "/api/v1/trade-routes/jobs/optimise" : {
       "post" : {
         "operationId" : "startRouteOptimisation",
+        "parameters" : [ {
+          "description" : "The kind of device: PHONE or DESKTOP; anything else counts as none.",
+          "in" : "header",
+          "name" : "X-Flight-Device",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -101224,6 +101849,15 @@
     "/api/v1/trade-routes/jobs/replan" : {
       "post" : {
         "operationId" : "startRouteReplan",
+        "parameters" : [ {
+          "description" : "The kind of device: PHONE or DESKTOP; anything else counts as none.",
+          "in" : "header",
+          "name" : "X-Flight-Device",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -114892,7 +115526,7 @@
           },
           "sourceKind" : {
             "type" : "string",
-            "enum" : [ "COMPUTED", "SAVED", "UNIT", "SHARED" ]
+            "enum" : [ "COMPUTED", "SAVED", "UNIT", "SHARED", "MISSION" ]
           },
           "stopReached" : {
             "type" : "integer",
@@ -114946,6 +115580,9 @@
           "stop" : {
             "type" : "integer",
             "format" : "int32"
+          },
+          "tickedBy" : {
+            "$ref" : "#/components/schemas/UserReferenceDto"
           },
           "version" : {
             "type" : "integer",
@@ -115014,7 +115651,7 @@
           },
           "sourceKind" : {
             "type" : "string",
-            "enum" : [ "COMPUTED", "SAVED", "UNIT", "SHARED" ]
+            "enum" : [ "COMPUTED", "SAVED", "UNIT", "SHARED", "MISSION" ]
           },
           "unitRouteId" : {
             "type" : "string",
@@ -122255,6 +122892,10 @@
           "lastClient" : {
             "type" : "string"
           },
+          "lastDevice" : {
+            "type" : "string",
+            "enum" : [ "PHONE", "DESKTOP" ]
+          },
           "lastWriteAt" : {
             "type" : "string",
             "format" : "date-time"
@@ -122264,6 +122905,9 @@
             "items" : {
               "$ref" : "#/components/schemas/FlightLoadingJob"
             }
+          },
+          "mission" : {
+            "$ref" : "#/components/schemas/MissionFlightPart"
           },
           "planned" : {
             "type" : "number"
@@ -122303,7 +122947,7 @@
           },
           "sourceKind" : {
             "type" : "string",
-            "enum" : [ "COMPUTED", "SAVED", "UNIT", "SHARED" ]
+            "enum" : [ "COMPUTED", "SAVED", "UNIT", "SHARED", "MISSION" ]
           },
           "sourceName" : {
             "type" : "string"
@@ -122953,6 +123597,32 @@
           }
         }
       },
+      "MissionFlightPart" : {
+        "type" : "object",
+        "properties" : {
+          "flies" : {
+            "type" : "boolean"
+          },
+          "manages" : {
+            "type" : "boolean"
+          },
+          "missionId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "missionRouteId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "unitIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            }
+          }
+        }
+      },
       "MissionFrequencyDto" : {
         "type" : "object",
         "properties" : {
@@ -123368,6 +124038,9 @@
             "type" : "boolean"
           },
           "fleetSelected" : {
+            "type" : "boolean"
+          },
+          "flown" : {
             "type" : "boolean"
           },
           "id" : {

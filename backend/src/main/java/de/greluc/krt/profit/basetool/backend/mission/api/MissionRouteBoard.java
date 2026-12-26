@@ -19,8 +19,10 @@
 
 package de.greluc.krt.profit.basetool.backend.mission.api;
 
+import de.greluc.krt.profit.basetool.backend.identity.api.UserReferenceDto;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
@@ -83,18 +85,36 @@ public interface MissionRouteBoard {
   List<RouteUnit> units(@NotNull UUID missionId);
 
   /**
-   * Tells the registered participants of a route fleet's units, the owners of their hangar ships
-   * and their crews, that the route's stored plan changed (REQ-TRADE-176). It joins the caller's
-   * transaction and sends after the commit.
+   * Whether a member of the mission belongs to one of some units, or to the mission's leadership.
+   * It asks for the member's id alone, so that work outside a request can ask as well; a right that
+   * comes from a role does not count. The answer is as new as the last commit, whatever the
+   * caller's transaction read before.
    *
    * @param missionId the mission
-   * @param routeId the route
-   * @param position the route's place in the mission's order, counted from 1
-   * @param unitIds the units of the fleet
+   * @param unitIds the units
+   * @param memberId the member
+   * @return {@code true} for who is responsible for a unit, without an entry the owner of its ship,
+   *     for its crew, and for the mission's owner and co-managers
    */
-  void planChanged(
-      @NotNull UUID missionId,
-      @NotNull UUID routeId,
-      int position,
-      @NotNull Collection<UUID> unitIds);
+  boolean isAboardOrLeads(
+      @NotNull UUID missionId, @NotNull Collection<UUID> unitIds, @NotNull UUID memberId);
+
+  /**
+   * Names a mission for its audit log, asked without a request as well.
+   *
+   * @param missionId the mission
+   * @return its name
+   */
+  @NotNull
+  String nameOf(@NotNull UUID missionId);
+
+  /**
+   * Names members as a peer sees them (REQ-SEC-040).
+   *
+   * @param members the members
+   * @return the ones that still have an account
+   */
+  @NotNull
+  @Unmodifiable
+  Map<UUID, UserReferenceDto> peers(@NotNull Collection<UUID> members);
 }

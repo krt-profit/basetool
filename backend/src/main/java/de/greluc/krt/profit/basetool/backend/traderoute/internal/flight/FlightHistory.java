@@ -97,7 +97,7 @@ public class FlightHistory {
   }
 
   @NotNull
-  private static FlightHistoryDetail detailOf(@NotNull EndedFlight entry) {
+  static FlightHistoryDetail detailOf(@NotNull EndedFlight entry) {
     return new FlightHistoryDetail(
         new FlightHistoryLine(
             entry.getId(),

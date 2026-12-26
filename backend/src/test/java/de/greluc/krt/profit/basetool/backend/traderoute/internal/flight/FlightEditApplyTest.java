@@ -24,6 +24,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightLoadingJob;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.MemberFlight;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobKind;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteResult;
@@ -130,7 +131,13 @@ class FlightEditApplyTest {
 
   @Test
   void anEditNobodyWaitsForChangesNothing() {
-    assertThat(routes.apply(EditedFlight.of(seen), world.owner, request, edited, () -> false))
+    assertThat(
+            routes.apply(
+                EditedFlight.of(seen, RouteJobKind.REPLAN),
+                world.owner,
+                request,
+                edited,
+                () -> false))
         .isEmpty();
 
     assertThat(changes.show(world.member())).isEqualTo(flight);
@@ -138,7 +145,7 @@ class FlightEditApplyTest {
 
   private TradeRouteResult apply(TradeRouteResult result) {
     return routes
-        .apply(EditedFlight.of(seen), world.owner, request, result, () -> true)
+        .apply(EditedFlight.of(seen, RouteJobKind.REPLAN), world.owner, request, result, () -> true)
         .orElseThrow();
   }
 

@@ -19,9 +19,12 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.flown;
 
+import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightDevice;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobKind;
 import java.util.List;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
 /**
@@ -31,12 +34,18 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param routeCounter the counter of its stops, its plan and its marks as the edit found it
  * @param openStop its first stop that was not done then
  * @param jobs its loading jobs as the edit found them
+ * @param block the building block that computes the edit
+ * @param byRole whether the member may write to the flight by a role alone
+ * @param device the kind of device the edit is made on, or {@code null} without one
  */
 public record EditedFlight(
     @NotNull UUID flightId,
     long routeCounter,
     int openStop,
-    @NotNull @Unmodifiable List<FlownTrade> jobs) {
+    @NotNull @Unmodifiable List<FlownTrade> jobs,
+    @NotNull RouteJobKind block,
+    boolean byRole,
+    @Nullable FlightDevice device) {
 
   /** Copies the loading jobs. */
   public EditedFlight {
@@ -47,14 +56,18 @@ public record EditedFlight(
    * Notes the flight an edit starts from.
    *
    * @param base the flight
+   * @param block the building block that computes the edit
    * @return what is compared later
    */
   @NotNull
-  public static EditedFlight of(@NotNull FlightBase base) {
+  public static EditedFlight of(@NotNull FlightBase base, @NotNull RouteJobKind block) {
     return new EditedFlight(
         base.flightId(),
         base.routeCounter(),
         base.state().position().openStop(),
-        base.state().jobs());
+        base.state().jobs(),
+        block,
+        base.byRole(),
+        base.device());
   }
 }

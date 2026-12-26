@@ -89,6 +89,10 @@ class PersonalDataExportColumnCoverageTest {
       "A name snapshot that is the member's own name on one side of the row and a third party on"
           + " the other (ADR-0185).";
 
+  private static final String MISSION_FLIGHT_ONLY =
+      "Set for the flight of a mission's fleet; a row the section selects by member leaves it"
+          + " empty.";
+
   private static final String PLANNED_FROM_STOP =
       "Which of the computed stops are planned anew; the sections export how far the flight got and"
           + " the request.";
@@ -281,6 +285,9 @@ class PersonalDataExportColumnCoverageTest {
           Map.entry(
               "trade_route_flight.edit_cursor",
               "The place among the undo steps of the open flight."),
+          Map.entry("trade_route_flight.mission_route_id", MISSION_FLIGHT_ONLY),
+          Map.entry("trade_route_flight.fleet", MISSION_FLIGHT_ONLY),
+          Map.entry("trade_route_flight_history.mission_route_id", MISSION_FLIGHT_ONLY),
           Map.entry("trade_route_flight.planned_from_stop", PLANNED_FROM_STOP),
           Map.entry("trade_route_flight_plan.planned_from_stop", PLANNED_FROM_STOP),
           Map.entry("trade_route_flight_plan.loading_id", INTERNAL_LINK),

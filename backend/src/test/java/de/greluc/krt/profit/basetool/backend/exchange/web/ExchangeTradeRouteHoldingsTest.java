@@ -53,6 +53,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.RandomRoutes;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.RouteEdits;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flight.FlightEnding;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flight.FlightStarting;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.flight.FlightWriter;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.RouteJobs;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.saved.JobsForSaving;
@@ -324,7 +325,7 @@ class ExchangeTradeRouteHoldingsTest {
   @NotNull
   private RouteJob replanned(
       @NotNull JobOwner owner, @NotNull RouteEdit edit, @NotNull RouteCargoMode mode) {
-    UUID job = edits.replan(new RouteReplanRequest(edit, mode, null), owner).id();
+    UUID job = edits.replan(new RouteReplanRequest(edit, mode, null), owner, null).id();
     return await()
         .pollInSameThread()
         .until(() -> jobs.read(job, owner), read -> read.status().isEnded());
@@ -384,7 +385,7 @@ class ExchangeTradeRouteHoldingsTest {
   @NotNull
   private MemberFlight flown(@NotNull JobOwner owner, @NotNull RouteBase source) {
     return starting.start(
-        owner,
+        FlightWriter.of(owner),
         new FlightStartRequest(
             source.jobId(),
             source.routeIndex(),

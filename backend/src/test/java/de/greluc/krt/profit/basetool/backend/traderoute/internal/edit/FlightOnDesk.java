@@ -113,7 +113,7 @@ final class FlightOnDesk implements FlightRoutes {
 
   @Override
   public FlightBase read(RouteBase base, JobOwner owner) {
-    return new FlightBase(ID, counter, "v", state);
+    return new FlightBase(ID, counter, "v", state, false, null);
   }
 
   @Override

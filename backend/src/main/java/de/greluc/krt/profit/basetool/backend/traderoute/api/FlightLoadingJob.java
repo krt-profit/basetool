@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.api;
 
+import de.greluc.krt.profit.basetool.backend.identity.api.UserReferenceDto;
 import java.math.BigDecimal;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
@@ -39,6 +40,8 @@ import org.jetbrains.annotations.Nullable;
  * @param actualScu what was traded, or {@code null} while the job is not ticked
  * @param actualPrice the actual price, or {@code null} while the job is not ticked
  * @param version the version a write has to name
+ * @param tickedBy who ticked it, or {@code null} while it is open, in a member's own flight and
+ *     once the account is gone
  */
 public record FlightLoadingJob(
     @NotNull UUID id,
@@ -51,4 +54,5 @@ public record FlightLoadingJob(
     @NotNull BigDecimal plannedPrice,
     @Nullable Integer actualScu,
     @Nullable BigDecimal actualPrice,
-    long version) {}
+    long version,
+    @Nullable UserReferenceDto tickedBy) {}

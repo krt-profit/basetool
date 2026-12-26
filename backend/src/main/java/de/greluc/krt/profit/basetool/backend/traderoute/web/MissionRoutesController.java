@@ -214,7 +214,7 @@ public class MissionRoutesController {
    */
   @PutMapping("/{routeId}/content")
   @Operation(
-      summary = "Replace a mission route's stored plan by a computed route.",
+      summary = "Replace a mission route's stored plan by a computed or its flown route.",
       description =
           "Guarded by the route's contentVersion only. The fleet's registered participants are "
               + "told.")
@@ -260,7 +260,9 @@ public class MissionRoutesController {
     @ApiResponse(responseCode = "401", description = "Authentication required."),
     @ApiResponse(responseCode = "403", description = "The caller may not manage the mission."),
     @ApiResponse(responseCode = "404", description = "The tool is off or there is no such route."),
-    @ApiResponse(responseCode = "409", description = "The routesVersion is stale.")
+    @ApiResponse(
+        responseCode = "409",
+        description = "The routesVersion is stale, or the route's fleet flies it.")
   })
   public MissionRoutesResponse removeMissionRoute(
       @PathVariable UUID missionId, @PathVariable UUID routeId, @RequestParam long routesVersion) {

@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.traderoute.web;
 
 import de.greluc.krt.profit.basetool.backend.platform.api.CurrentUserId;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightDevice;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteAlternativesRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteCandidatesRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJob;
@@ -32,6 +33,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.RouteJobs;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.RouteSearches;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -40,12 +42,14 @@ import jakarta.validation.Valid;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
@@ -94,6 +98,7 @@ public class RouteJobsController {
    * Plans the cargo of given stops, anew or as far as it still works.
    *
    * @param request the edit
+   * @param device the kind of device the page names, or {@code null}
    * @param memberId the caller
    * @return the job
    */
@@ -115,14 +120,21 @@ public class RouteJobsController {
     @ApiResponse(responseCode = "503", description = "Too many routes are being edited right now.")
   })
   public RouteJob startRouteReplan(
-      @Valid @RequestBody RouteReplanRequest request, @CurrentUserId UUID memberId) {
-    return edits.replan(request, ownerOf(memberId));
+      @Valid @RequestBody RouteReplanRequest request,
+      @Parameter(
+              description = "The kind of device: PHONE or DESKTOP; anything else counts as none.")
+          @RequestHeader(name = FlightDevice.HEADER, required = false)
+          @Nullable
+          String device,
+      @CurrentUserId UUID memberId) {
+    return edits.replan(request, ownerOf(memberId), FlightDevice.of(device));
   }
 
   /**
    * Searches better stops around the pinned ones. It replaces the caller's older search.
    *
    * @param request the edit
+   * @param device the kind of device the page names, or {@code null}
    * @param memberId the caller
    * @return the job
    */
@@ -144,8 +156,14 @@ public class RouteJobsController {
     @ApiResponse(responseCode = "503", description = "No search can be taken on right now.")
   })
   public RouteJob startRouteOptimisation(
-      @Valid @RequestBody RouteOptimiseRequest request, @CurrentUserId UUID memberId) {
-    return edits.optimise(request, ownerOf(memberId));
+      @Valid @RequestBody RouteOptimiseRequest request,
+      @Parameter(
+              description = "The kind of device: PHONE or DESKTOP; anything else counts as none.")
+          @RequestHeader(name = FlightDevice.HEADER, required = false)
+          @Nullable
+          String device,
+      @CurrentUserId UUID memberId) {
+    return edits.optimise(request, ownerOf(memberId), FlightDevice.of(device));
   }
 
   /**

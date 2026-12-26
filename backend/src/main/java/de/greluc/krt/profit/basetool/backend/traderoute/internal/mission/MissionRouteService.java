@@ -24,6 +24,7 @@ import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
 import de.greluc.krt.profit.basetool.backend.audit.api.MissionAuditEventType;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.kernel.OptimisticLock;
+import de.greluc.krt.profit.basetool.backend.mission.api.MissionPlanNotices;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionRouteBoard;
 import de.greluc.krt.profit.basetool.backend.mission.api.RouteMission;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteBase;
@@ -36,6 +37,8 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteStop;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.MemberStopOverheadsService;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteContent;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteLiveSync;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.flight.FleetFlights;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.flight.FlownUnit;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobRoutes;
@@ -83,6 +86,8 @@ public class MissionRouteService {
   private final SharedRouteOpening shared;
   private final MemberStopOverheadsService overheads;
   private final MissionRouteNotices notices;
+  private final MissionPlanNotices planNotices;
+  private final FleetFlights flights;
   private final AuditRecorder auditRecorder;
   private final TradeRouteLiveSync liveSync;
   private final Clock clock;
@@ -183,17 +188,13 @@ public class MissionRouteService {
     MissionRoute route = lock(missionId, routeId);
     OptimisticLock.checkRequired(
         route.getContentVersion(), request.contentVersion(), MissionRoute.class, routeId);
-    JobRoute found = plannedBy(request.source(), owner);
-    FleetBoard board = fleets.read(missionId);
-    List<UUID> units =
-        request.fleet() == null
-            ? board.flownBy(route.getFleet()).stream()
-                .map(flown -> flown.member().unitId())
-                .toList()
-            : request.fleet();
+    final Adopted adopted =
+        request.source().isFlight()
+            ? adoptedFromFlight(owner, route, request)
+            : adoptedFromJob(owner, missionId, route, request);
     final List<FleetMember> before = route.getFleet();
     final RouteContent planBefore = route.getContent();
-    store(route, planOf(found), membersOf(units, found, board), owner.memberId());
+    store(route, adopted.plan(), adopted.fleet(), owner.memberId());
     route.setContentVersion(route.getContentVersion() + 1);
     routes.saveAndFlush(route);
     if (isSameFleet(before, route.getFleet())) {
@@ -201,7 +202,7 @@ public class MissionRouteService {
           MissionAuditEventType.MISSION_ROUTE_PLAN_UPDATED,
           mission,
           AuditDetails.of(ROUTE, routeId)
-              .with("cause", PlanCause.of(found.kind(), planBefore, route.getContent()))
+              .with("cause", PlanCause.of(adopted.kind(), planBefore, route.getContent()))
               .with("version", route.getContentVersion()));
     } else {
       record(
@@ -210,7 +211,7 @@ public class MissionRouteService {
           AuditDetails.of(ROUTE, routeId).with("fleet", described(route.getFleet())));
     }
     if (!route.getFleet().isEmpty()) {
-      missions.planChanged(
+      planNotices.planChanged(
           missionId,
           routeId,
           route.getOrderIndex() + 1,
@@ -257,11 +258,17 @@ public class MissionRouteService {
    * @param routesVersion the counter of the order the caller last saw
    * @throws org.springframework.orm.ObjectOptimisticLockingFailureException when the counter is
    *     stale
+   * @throws TradeRouteProblemException while its fleet flies it
    */
   @Transactional
   public void remove(@NotNull UUID missionId, @NotNull UUID routeId, long routesVersion) {
     final RouteMission mission = missions.changeOrder(missionId, routesVersion);
     MissionRoute route = lock(missionId, routeId);
+    if (!flights.flown(List.of(routeId)).isEmpty()) {
+      throw new TradeRouteProblemException(
+          TradeRouteProblemCode.TRADE_ROUTE_FLIGHT_RUNNING,
+          "error.traderoute.mission.flightRunning");
+    }
     routes.delete(route);
     List<MissionRoute> rest =
         routes.findByMissionIdOrderByOrderIndexAscIdAsc(missionId).stream()
@@ -278,6 +285,47 @@ public class MissionRouteService {
   @NotNull
   private MissionRoute lock(@NotNull UUID missionId, @NotNull UUID routeId) {
     return Entities.require(routes.lock(routeId, missionId), NOT_FOUND);
+  }
+
+  @NotNull
+  private Adopted adoptedFromJob(
+      @NotNull JobOwner owner,
+      @NotNull UUID missionId,
+      @NotNull MissionRoute route,
+      @NotNull MissionRouteContentRequest request) {
+    JobRoute found = plannedBy(request.source(), owner);
+    FleetBoard board = fleets.read(missionId);
+    List<UUID> units =
+        request.fleet() == null
+            ? board.flownBy(route.getFleet()).stream()
+                .map(flown -> flown.member().unitId())
+                .toList()
+            : request.fleet();
+    return new Adopted(found.kind(), planOf(found), membersOf(units, found, board));
+  }
+
+  /** The flight keeps the fleet it started with, so the route has to fly with the same units. */
+  @NotNull
+  private Adopted adoptedFromFlight(
+      @NotNull JobOwner owner,
+      @NotNull MissionRoute route,
+      @NotNull MissionRouteContentRequest request) {
+    FleetFlights.Flown flown =
+        flights.contentOf(Objects.requireNonNull(route.getId()), request.source(), owner);
+    List<FleetMember> present = route.getFleet();
+    List<UUID> units = present.stream().map(FleetMember::unitId).toList();
+    if (!units.equals(flown.fleet().stream().map(FlownUnit::unitId).toList())
+        || (request.fleet() != null && !request.fleet().equals(units))) {
+      throw fleetChanged();
+    }
+    List<RouteShipEntry> entries = flown.content().getRequest().ships();
+    return new Adopted(
+        null,
+        flown.content(),
+        IntStream.range(0, present.size())
+            .mapToObj(position ->
+                present.get(position).flying(flown.fleet().get(position), entries.get(position)))
+            .toList());
   }
 
   /** A route that lacks stop times of its own gets those of the member who stores it. */
@@ -413,6 +461,16 @@ public class MissionRouteService {
   private record Source(
       @NotNull SourceKind kind, @NotNull RouteContent plan, @NotNull List<FleetMember> fleet) {}
 
+  /**
+   * What replaces a stored plan.
+   *
+   * @param kind the kind of the job it comes from, or {@code null} for the route's flight
+   * @param plan the plan
+   * @param fleet the fleet it counts with
+   */
+  private record Adopted(
+      @Nullable RouteJobKind kind, @NotNull RouteContent plan, @NotNull List<FleetMember> fleet) {}
+
   /** Why a stored plan changed while its fleet stayed (REQ-TRADE-172). */
   private enum PlanCause {
     RECOMPUTATION,
@@ -422,7 +480,10 @@ public class MissionRouteService {
 
     @NotNull
     private static PlanCause of(
-        @NotNull RouteJobKind kind, @NotNull RouteContent before, @NotNull RouteContent now) {
+        @Nullable RouteJobKind kind, @NotNull RouteContent before, @NotNull RouteContent now) {
+      if (kind == null) {
+        return WRITE_BACK;
+      }
       if (!Objects.equals(before.getRequest().stopTimes(), now.getRequest().stopTimes())) {
         return STOP_OVERHEADS;
       }

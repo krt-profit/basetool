@@ -37,6 +37,7 @@ import de.greluc.krt.profit.basetool.backend.kernel.Roles;
 import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import de.greluc.krt.profit.basetool.backend.support.HeldRows;
 import de.greluc.krt.profit.basetool.backend.traderoute.CommittedTradeMarket;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightDevice;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightSourceKind;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightStartRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.MemberFlight;
@@ -53,6 +54,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.RandomRoutes;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flight.FlightChanges;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flight.FlightEnding;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flight.FlightStarting;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.flight.FlightWriter;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.RouteJobs;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.saved.JobsForSaving;
@@ -167,7 +169,7 @@ class ExchangeTradeFlightsTest {
     JobOwner web = new JobOwner(world.member(), RouteJobChannel.WEB);
     MemberFlight flown =
         starting.start(
-            web,
+            new FlightWriter(web, FlightDevice.DESKTOP),
             new FlightStartRequest(
                 UUID.fromString(planned(web, 1)),
                 0,
@@ -183,7 +185,10 @@ class ExchangeTradeFlightsTest {
     assertThat(seen.path("id").asString()).isEqualTo(flown.id().toString());
     JsonNode moved = flight(send("/position", step(flown.id().toString(), 0, 1)), 200);
     assertThat(moved.path("step").asInt()).isEqualTo(1);
-    assertThat(changes.show(world.member()).step()).isEqualTo(1);
+    assertThat(changes.show(world.member()))
+        .returns(1, flight -> flight.step())
+        .returns(world.client(), flight -> flight.lastClient())
+        .returns(null, flight -> flight.lastDevice());
   }
 
   @Test
@@ -295,7 +300,7 @@ class ExchangeTradeFlightsTest {
             jobs, web, new RandomRoutes().route(), JobsForSaving.REQUEST, List.of(outfitted));
     MemberFlight flown =
         starting.start(
-            web,
+            FlightWriter.of(web),
             new FlightStartRequest(
                 source.jobId(),
                 source.routeIndex(),
@@ -385,7 +390,7 @@ class ExchangeTradeFlightsTest {
         JobsForSaving.ended(jobs, web, new RandomRoutes().route(), shared, JobsForSaving.SHIPS);
 
     starting.start(
-        web,
+        FlightWriter.of(web),
         new FlightStartRequest(
             source.jobId(),
             source.routeIndex(),

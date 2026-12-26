@@ -66,6 +66,30 @@ interface EndedFlightRepository extends JpaRepository<EndedFlight, UUID> {
   Optional<EndedFlight> findByIdAndUserId(UUID id, UUID userId);
 
   /**
+   * Lists the ended flights of a mission route, the latest first.
+   *
+   * @param missionRouteId the mission route
+   * @return the entries without their routes
+   */
+  @Query(
+      """
+      SELECT new de.greluc.krt.profit.basetool.backend.traderoute.api.FlightHistoryLine(
+        e.id, e.title, e.sourceKind, e.outcome, e.stopReached, e.stopCount, e.shipCount,
+        e.earnedProfit, e.plannedProfit, e.endedAt)
+      FROM EndedFlight e WHERE e.missionRouteId = :missionRouteId ORDER BY e.endedAt DESC, e.id
+      """)
+  List<FlightHistoryLine> findMissionLines(@Param("missionRouteId") UUID missionRouteId);
+
+  /**
+   * Finds an ended flight of a mission route.
+   *
+   * @param id the entry
+   * @param missionRouteId the mission route
+   * @return the entry, or nothing when the route has none with that id
+   */
+  Optional<EndedFlight> findByIdAndMissionRouteId(UUID id, UUID missionRouteId);
+
+  /**
    * Deletes a member's oldest entries beyond a number.
    *
    * @param userId the member
@@ -82,12 +106,12 @@ interface EndedFlightRepository extends JpaRepository<EndedFlight, UUID> {
   int deleteBeyond(@Param("userId") UUID userId, @Param("kept") int kept);
 
   /**
-   * Deletes the entries of every member that ended before a time.
+   * Deletes the entries of every member that ended before a time; those of missions stay.
    *
    * @param before the time
    * @return how many were deleted
    */
   @Modifying
-  @Query("DELETE FROM EndedFlight e WHERE e.endedAt < :before")
+  @Query("DELETE FROM EndedFlight e WHERE e.userId IS NOT NULL AND e.endedAt < :before")
   int deleteEndedBefore(@Param("before") Instant before);
 }

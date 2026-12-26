@@ -452,9 +452,8 @@ The platform modules reach the domains only through SPIs they own and the domain
 
 > **The `traderoute` module** (rank 10, in implementation). Built are the route request with its
 > validation, the engine core with its search, the data in memory, the switch, the member's stop
-> overheads, saved and shared routes, stop ratings and personal flights; unit and mission routes are
-> specified. The route tool's engine is a framework-free
-> core of the module, fed by an in-memory snapshot per data version and run as Redis-held route jobs
+> overheads, saved, shared, unit and mission routes, stop ratings, and personal and mission flights.
+> The route tool's engine is a framework-free core of the module, fed by an in-memory snapshot per data version and run as Redis-held route jobs
 > in a search lane and a fast lane ([`trade-routes.md`](../specs/trade-routes.md), REQ-TRADE-032,
 > REQ-TRADE-039…044; [ADR-0472](../adr/0472-the-route-search-is-pure-java-without-a-native-solver.md),
 > [ADR-0473](../adr/0473-route-computations-are-redis-held-jobs-with-a-shared-result-cache.md)). Its

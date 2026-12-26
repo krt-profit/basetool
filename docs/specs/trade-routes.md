@@ -2969,7 +2969,8 @@ and channel shows the same state. The decision is recorded in
 
 - [x] A start with a plan in the body, or with another member's job, is refused.
   *`FlightsControllerTest`.*
-- [ ] A mission flight starts with the stored plan, not with a recomputation.
+- [x] A mission flight starts with the stored plan, not with a recomputation.
+  *`MissionFlightsTest`.*
 
 #### REQ-TRADE-135 — A member holds at most one personal flight
 
@@ -2987,7 +2988,8 @@ and channel shows the same state. The decision is recorded in
 - [x] A second start without naming the running flight answers `409`; naming it ends the old flight
   as abandoned and starts the new one.
   *`FlightsTest`.*
-- [ ] A member flying a mission flight still starts a personal flight.
+- [x] A member flying a mission flight still starts a personal flight.
+  *`MissionFlightsTest`.*
 
 #### REQ-TRADE-136 — A mission route has at most one mission flight, flown by its whole fleet
 
@@ -2999,19 +3001,24 @@ and channel shows the same state. The decision is recorded in
 - **One convoy position** for the whole fleet: one stop sequence, each leg as long as the slowest
   ship. **Loading jobs per ship.** **Marks for all**: a terminal's remaining quantity is the
   convoy's total.
+- The flight counts with the fleet it started with. A unit that later flies another hangar ship is
+  marked, as a deleted hangar ship is (REQ-TRADE-133).
 - While a mission flight runs, "Aus dem Einsatz entfernen" on its mission route answers `409` with
   the hint to finish or abandon the flight first. A fleet or stop-time change of the mission route
   changes the stored plan, not the running flight.
 
 **Acceptance**
 
-- [ ] Two concurrent starts of one mission route end with one running mission flight.
-- [ ] Cancelling the mission ends its running mission flight as abandoned.
-- [ ] Removing a mission route with a running mission flight answers `409` and removes nothing.
+- [x] Two concurrent starts of one mission route end with one running mission flight.
+- [x] Cancelling the mission ends its running mission flight as abandoned.
+- [x] Removing a mission route with a running mission flight answers `409` and removes nothing.
+
+**Enforced by:** `MissionFlightsTest`
 
 #### REQ-TRADE-137 — Fleet crews fly a mission flight, managers end it, every reader watches
 
-- A **fleet crew** (the responsible users and the crews of the fleet's mission units) and every
+- A **fleet crew** (the responsible users, without an entry the ship's owner, and the crews of the
+  fleet's mission units) and every
   mission manager ticks any ship's loading jobs, sets the position, marks, edits, appends, undoes
   and finishes at the last stop.
 - **Abandoning** a mission flight needs `canManageMission`.
@@ -3021,11 +3028,74 @@ and channel shows the same state. The decision is recorded in
   fliegen"), its hangar ships turned into types (REQ-TRADE-105).
 - A ticked loading job shows who ticked it; a deleted account leaves the tick without a name
   (`ON DELETE SET NULL`).
+- Who flies is asked anew at every write, and once more when an edit job stores its result; a member
+  who left the crew meanwhile stores nothing. A flight of a mission the caller may not see answers
+  like none.
+- **Nobody holds a mission flight.** It belongs to its mission route, not to the member who started
+  it. Several fliers write at the same time; the row lock on the flight puts their writes in order,
+  and the locks of REQ-TRADE-143 decide each one:
+
+  | Write | Who | Two at the same time | The later one gets |
+  | --- | --- | --- | --- |
+  | Start | crew, manager | one flight; a start while it runs opens it, for a reader as well | the running flight |
+  | Step | crew, manager | the same step moves the convoy once | done; from another step `409` |
+  | Tick, change, untick | crew, manager, for any ship | different loading jobs both succeed | on the same row `409`; refused once the convoy moved on |
+  | Mark, undo, redo | crew, manager | one wins on the route counter | `409` |
+  | Edit, append, take over ships | crew, manager | one wins on the route counter | an edit job ends as "Flug inzwischen geändert" (REQ-TRADE-146), any other write gets `409` |
+  | Finish at the last stop | crew, manager | one end | no flight; after a route change `409` |
+  | Abandon | manager | one end | no flight; after a route change `409` |
+  | Write back into the mission route | manager | the flight stands still until the route is stored | `409` on a stale route counter or a stale plan version of the mission route |
+  | End of the mission | whoever completes, cancels or deletes it | waits for a write or a start under way, then ends the flight | no flight; a start is refused |
+
+- **When a flier leaves.** The flight goes on with its frozen fleet, whoever started it:
+
+  | What happens | The flight | The member's next write | What the others see |
+  | --- | --- | --- | --- |
+  | Leaves the crew, still sees the mission | goes on | refused as a reader's | the same flight, their ticks with their name |
+  | May no longer see the mission | goes on | answers like no flight | the same |
+  | Leaves the crew, or the mission's owner and co-managers, while an edit job of theirs runs | takes nothing from the job | the job ends as "Flug inzwischen geändert" | no change |
+  | Loses a role that let them manage the mission while an edit job of theirs runs | takes the job's result | refused, unless they are in the crew | the change, audited under their account |
+  | Their account is deleted | goes on; a tick that waited for the deletion is refused and stores nothing | – | their ticks without a name |
+  | Their account is merged into another | goes on; the surviving account takes the place in the crew. A tick stored before moves along, one that waited for the merge is refused | from the emptied account: refused, unless a role of its own still lets it manage the mission; such a tick names the emptied account | their ticks with the surviving account's name |
+  | Nobody is left in the crews | goes on until a manager ends it, the mission ends or it expires (REQ-TRADE-149) | – | the same flight |
+
+  A write that passed the check before the member left still counts; only a tick, which stores who
+  made it, asks again before it ends. A role taken away can still count for a while: in a request on
+  another replica, or by a change no event announces, until the cached rights run out
+  (`app.security.authorities-cache.ttl`, REQ-SEC-056), and for an edit job started with it until the
+  job's wait in the queue and `traderoute.jobs.deadline` (REQ-TRADE-041) are over. The audit names
+  the member either way.
+- **When a manager changes the mission route it came from.** The flight keeps the plan, the fleet and
+  the stop times it started with:
+
+  | What happens to the mission route | The flight | What follows |
+  | --- | --- | --- |
+  | New plan or stop times | goes on unchanged | a write-back on the plan version seen before answers `409`; one on the new version replaces the new plan by the flown route |
+  | Other units in the fleet | goes on with the units it started with; who flies is still asked of those units | a write-back answers `409` (`TRADE_ROUTE_FLEET_CHANGED`) |
+  | New name, note or place in the order | goes on unchanged | – |
+  | Removal from the mission | goes on: the removal answers `409` (`TRADE_ROUTE_FLIGHT_RUNNING`) and removes nothing | possible once the flight ended; its ended flights go with it |
+  | The mission is deleted | ends with the mission | goes with the mission route, its ended flights included |
+
+- **What the others see.** Every change is announced to the mission's room (REQ-TRADE-144), and each
+  page reads the flight again with its own rights: a flier can write, only a manager can abandon and
+  write back, a reader watches. A drive that comes from a loadout shows only to whoever may see the
+  mission's equipment (REQ-TRADE-104).
+- The exchange shows and changes no mission flight.
 
 **Acceptance**
 
-- [ ] A reader outside the fleet who does not manage the mission is refused every flight write.
-- [ ] A fleet crew's abandon is refused; a mission manager's succeeds.
+- [x] A reader outside the fleet flies the stored plan as a flight of their own, and the mission
+  flight goes on untouched.
+- [x] A reader outside the fleet who does not manage the mission is refused every flight write.
+- [x] A fleet crew's abandon is refused; a mission manager's succeeds.
+- [x] A crew member who left the fleet's units is refused the next write.
+- [x] An exchange client gets a mission flight neither to read nor to write.
+- [x] A start beside the end of its mission leaves no running flight, whichever comes first.
+- [x] A first tick beside a merge of its member's account names the surviving account or is refused;
+  beside a deletion it is refused.
+- [x] A new plan of the mission route changes nothing in the running flight.
+
+**Enforced by:** `MissionFlightsTest`
 
 ### Flight progress
 
@@ -3249,7 +3319,8 @@ route under its rights; a shared route only "Als meine Route speichern"; a missi
 - [x] A unit route takes the content of the caller's flight under its own rights; another member's
   flight and a stale route counter change nothing.
   *`UnitRoutesControllerTest`.*
-- [ ] A fleet crew without `canManageMission` cannot update the mission route from the flight.
+- [x] A fleet crew without `canManageMission` cannot update the mission route from the flight.
+  *`MissionFlightsTest`.*
 
 ### Ending a flight and the flight history
 
@@ -3305,11 +3376,13 @@ route under its rights; a shared route only "Als meine Route speichern"; a missi
 #### REQ-TRADE-152 — An ended mission flight stays with its mission route
 
 An ended mission flight leaves its entry with its mission route (the fields of REQ-TRADE-150, per
-ship); it enters no pilot's history and is deleted with its mission route or its mission.
+ship); it enters no pilot's history and is deleted with its mission route or its mission. The entry
+names no drive that came from a loadout, since every reader sees it (REQ-TRADE-104).
 
 **Acceptance**
 
-- [ ] An ended mission flight shows on its mission route and in no member's "Meine Flüge".
+- [x] An ended mission flight shows on its mission route and in no member's "Meine Flüge".
+  *`MissionFlightsTest`.*
 
 #### REQ-TRADE-153 — Flights go with the account and hide while the switch is off
 
@@ -3399,9 +3472,18 @@ label is in both message bundles. Phone means up to 768 px.
 - "Flug inzwischen geändert" (REQ-TRADE-146) is a danger banner that names what changed and on which
   device ("Dein Handy hat … abgehakt, während deine Änderung lief.") and the step not applied, with
   "Erneut ausführen" and "Verwerfen".
+- The page names the kind of its device with every write of a flight, `PHONE` or `DESKTOP` in the
+  header `X-Flight-Device`, and a member's own flight shows the kind behind its last change
+  (`lastDevice`) or the exchange client (`lastClient`). The server reads nothing else about the
+  device; a missing or an unknown word leaves the kind empty and is no error. An edit job keeps the
+  kind it was started on.
+- A mission flight keeps no device, since its other fliers would read it; who ticked a loading job
+  stands there (REQ-TRADE-137).
 
 **Acceptance**
 
+- [x] The flight shows the kind of device its last change came from.
+  *`FlightsTest`, `FlightsControllerTest`.*
 - [ ] A conflicting edit job shows the banner and leaves the flight unchanged.
 
 #### REQ-TRADE-159 — "Route anpassen" opens the flight's timeline with the server-held undo
@@ -3681,18 +3763,20 @@ A new `AuditDomain` `TRADE_ROUTE` ("Handelsrouten"), `ADMIN` only like every are
 | `MISSION_FLIGHT_POSITION_STEPPED` | the position moves (REQ-TRADE-138) | flight id, from and to step |
 | `MISSION_FLIGHT_LOADING_JOB_CHANGED` | a loading-job row is ticked, changed or unticked (REQ-TRADE-139) | flight id, stop index, commodity id, side, actual quantity and price |
 | `MISSION_FLIGHT_MARK_SET`, `MISSION_FLIGHT_MARK_CLEARED` | a sold-out or no-demand mark (REQ-TRADE-141) | flight id, stop index, commodity id, mark kind |
-| `MISSION_FLIGHT_EDIT_APPLIED` | an edit result is applied, an append included (REQ-TRADE-146) | flight id, the building block, stop count after |
+| `MISSION_FLIGHT_EDIT_APPLIED` | an edit result is applied, an append included (REQ-TRADE-146) | flight id, the building block or `SHIPS` for ships taken over anew, stop count after |
 | `MISSION_FLIGHT_EDIT_UNDONE`, `MISSION_FLIGHT_EDIT_REDONE` | the server-held undo or redo (REQ-TRADE-147) | flight id, stop count after |
 | `MISSION_FLIGHT_ENDED` | the flight ends (REQ-TRADE-149) | flight id, `outcome` (`FINISHED`, `ABANDONED`, `EXPIRED`, `MISSION_ENDED`), the stop reached, earned and planned amount |
 
+- One request that changes several marks records one event per mark.
 - The subject is the mission, as above; the actor of an expiry is `system`, of `MISSION_ENDED` the
   one who ended the mission.
 - A write-back from a mission flight records `MISSION_ROUTE_PLAN_UPDATED` with cause `WRITE_BACK`.
 
 **Acceptance**
 
-- [ ] Each mission-flight write records exactly one event of its type; an expiry records one with
+- [x] Each mission-flight write records exactly one event of its type; an expiry records one with
   the system as actor.
+  *`MissionFlightsTest`.*
 
 #### REQ-TRADE-174 — The trade data jobs record their runs in `CATALOGUE`
 

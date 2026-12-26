@@ -20,7 +20,9 @@
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.flight;
 
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipValues;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteShipResolver;
 import java.util.ArrayList;
@@ -28,26 +30,39 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Predicate;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
 import org.springframework.stereotype.Component;
 
-/** Compares the frozen ships of a flight with the member's hangar (REQ-TRADE-133). */
+/**
+ * Compares the frozen ships of a flight with the member's hangar, or with what the units of the
+ * mission fly (REQ-TRADE-133).
+ */
 @Component
 @RequiredArgsConstructor
 class FlightShips {
 
   private final RouteShipResolver resolver;
+  private final MissionFlightDesk missions;
 
   /**
    * Finds the ships that are gone or changed; a ship that cannot fly any more counts as changed.
    */
   @NotNull
   Today today(@NotNull Flight flight) {
+    if (flight.isOfMission()) {
+      List<MissionFlightDesk.ShipToday> units = unitsToday(flight);
+      return new Today(
+          positionsOf(units, MissionFlightDesk.ShipToday::gone),
+          positionsOf(units, MissionFlightDesk.ShipToday::changed));
+    }
+    UUID memberId = flight.pilotId();
     List<RouteShipEntry> entries = flight.getPlan().getRequest().ships();
-    Set<UUID> owned = resolver.ownedShips(entries, flight.getUserId());
+    Set<UUID> owned = resolver.ownedShips(entries, memberId);
     Set<Integer> gone = new HashSet<>();
     Set<Integer> changed = new HashSet<>();
     int ship = 0;
@@ -56,13 +71,28 @@ class FlightShips {
       if (entry.hangarShipId() != null) {
         if (!owned.contains(entry.hangarShipId())) {
           gone.addAll(positions);
-        } else if (isChanged(entry, flight.getShips().get(ship), flight.getUserId())) {
+        } else if (isChanged(entry, flight.getShips().get(ship), memberId)) {
           changed.addAll(positions);
         }
       }
       ship += entry.ships();
     }
     return new Today(gone, changed);
+  }
+
+  @NotNull
+  private List<MissionFlightDesk.ShipToday> unitsToday(@NotNull Flight flight) {
+    return missions.shipsToday(flight.flownRouteId(), flight.getFleet(), flight.getShips());
+  }
+
+  @NotNull
+  private static Set<Integer> positionsOf(
+      @NotNull List<MissionFlightDesk.ShipToday> units,
+      @NotNull Predicate<MissionFlightDesk.ShipToday> wanted) {
+    return IntStream.range(0, units.size())
+        .filter(position -> wanted.test(units.get(position)))
+        .boxed()
+        .collect(Collectors.toUnmodifiableSet());
   }
 
   @NotNull
@@ -84,32 +114,69 @@ class FlightShips {
   }
 
   /**
-   * Reads what the member's ships can do today; a ship that is gone keeps its frozen values.
+   * Reads what the ships can do today; a ship that is gone keeps its frozen values.
    *
    * @param flight the flight
-   * @return the ships in the order of the request
+   * @param memberId who asks
+   * @return the ships and the request that counts with them
    * @throws TradeRouteProblemException when a ship cannot fly a trade route any more
    */
   @NotNull
-  @Unmodifiable
-  List<RouteJobShip> readToday(@NotNull Flight flight) {
-    List<RouteShipEntry> entries = flight.getPlan().getRequest().ships();
-    Set<UUID> owned = resolver.ownedShips(entries, flight.getUserId());
+  Taken readToday(@NotNull Flight flight, @NotNull UUID memberId) {
+    return flight.isOfMission() ? ofUnits(flight, memberId) : ofHangar(flight);
+  }
+
+  @NotNull
+  private Taken ofUnits(@NotNull Flight flight, @NotNull UUID memberId) {
+    RouteRequest request = flight.getPlan().getRequest();
+    List<RouteShipEntry> entries = new ArrayList<>(request.ships());
+    List<RouteJobShip> ships = new ArrayList<>(flight.getShips());
+    List<MissionFlightDesk.ShipToday> units = unitsToday(flight);
+    for (int ship = 0; ship < units.size(); ship++) {
+      RouteShipValues values = units.get(ship).values();
+      if (values != null) {
+        RouteShipEntry entry = entries.get(ship).withValues(values);
+        entries.set(ship, entry);
+        ships.set(ship, resolver.describe(List.of(entry), memberId).getFirst());
+      }
+    }
+    return new Taken(ships, request.withShips(entries));
+  }
+
+  @NotNull
+  private Taken ofHangar(@NotNull Flight flight) {
+    RouteRequest request = flight.getPlan().getRequest();
+    List<RouteShipEntry> entries = request.ships();
+    Set<UUID> owned = resolver.ownedShips(entries, flight.pilotId());
     List<RouteJobShip> ships = new ArrayList<>(flight.getShips());
     int ship = 0;
     for (RouteShipEntry entry : entries) {
       if (entry.hangarShipId() != null && owned.contains(entry.hangarShipId())) {
-        ships.set(ship, resolver.describe(List.of(entry), flight.getUserId()).getFirst());
+        ships.set(ship, resolver.describe(List.of(entry), flight.pilotId()).getFirst());
       }
       ship += entry.ships();
     }
-    return List.copyOf(ships);
+    return new Taken(ships, request);
+  }
+
+  /**
+   * The present ships of a flight.
+   *
+   * @param ships what the route counts with now
+   * @param request the request that says so
+   */
+  record Taken(@NotNull @Unmodifiable List<RouteJobShip> ships, @NotNull RouteRequest request) {
+
+    /** Copies the list. */
+    Taken {
+      ships = List.copyOf(ships);
+    }
   }
 
   /**
    * What became of the ships of a flight, by their numbers.
    *
-   * @param gone the hangar ships the member no longer has
+   * @param gone the hangar ships that no longer fly
    * @param changed those whose loadout gives other values than the flight counts with
    */
   record Today(
