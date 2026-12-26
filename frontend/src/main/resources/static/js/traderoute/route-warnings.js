@@ -21,8 +21,9 @@
 
 import { distance, duration } from '/js/traderoute/route-format.js';
 import { countText, routeText } from '/js/traderoute/route-text.js';
+import { driveEstimates, shipLabel } from '/js/traderoute/route-timeline.js';
 
-/** @import { RouteChoices } from '/js/traderoute/route-choices.js' */
+/** @import { TimelineSource } from '/js/traderoute/route-timeline.js' */
 
 /** @typedef {ApiDto<'TradeRoute'>} Route */
 /** @typedef {ApiDto<'RouteJob'>} RouteJob */
@@ -35,7 +36,7 @@ const HIGH_DANGER = 3.5;
  *
  * @typedef {object} RouteWarning
  * @property {'detour' | 'danger' | 'demand' | 'stale' | 'care' | 'estimated' | 'marks' | 'forced'
- *     | 'cut'} kind what it is about
+ *     | 'cut' | 'loadout' | 'standIn' | 'hold'} kind what it is about
  * @property {string} text what it says
  */
 
@@ -72,24 +73,64 @@ function detours({ legs = [] }) {
  * @param {RouteJob} job its job, which names the ships
  * @returns {string} the reasons, or an empty text without one
  */
-function estimates({ legs = [], stops = [] }, { ships = [] }) {
+function estimates({ legs = [], stops = [] }, job) {
     const reasons = [
         ...legs.flatMap((leg) => leg.estimates ?? []),
         ...stops.flatMap((stop) => stop.estimates ?? []),
-        ...ships.flatMap((ship) => ship.values?.drive?.estimates ?? []),
+        ...driveEstimates(job),
     ];
     return names(reasons.map((reason) => routeText(`estimate.${reason}`)));
 }
 
 /**
+ * Says for each ship whose chosen loadout is gone what counts instead. The deviations of an opened
+ * route say it themselves.
+ *
+ * @param {TimelineSource} source what the route is drawn from
+ * @returns {string[]} one text per ship
+ */
+function goneLoadouts(source) {
+    const { ships = [], result } = source.job;
+    if (result?.deviations) return [];
+    return ships.flatMap(({ loadout }, index) =>
+        loadout?.chosenGone
+            ? [
+                  routeText(
+                      `warn.loadoutGone.${loadout.loadoutId ? 'ACTIVE' : 'DEFAULT'}`,
+                      shipLabel(source, index),
+                  ),
+              ]
+            : [],
+    );
+}
+
+/**
+ * Names the slots on which a factory part counts instead of what the loadout sets.
+ *
+ * @param {TimelineSource} source what the route is drawn from
+ * @returns {string} each slot with its ship and the reason, or an empty text without one
+ */
+function standIns(source) {
+    return names(
+        (source.job.ships ?? []).flatMap(({ loadout }, index) =>
+            (loadout?.standIns ?? []).map(
+                ({ kind, reason }) =>
+                    `${shipLabel(source, index)}: ${routeText(`slot.${kind ?? 'FORMER'}`)} (${routeText(
+                        `standIn.${reason}`,
+                    )})`,
+            ),
+        ),
+    );
+}
+
+/**
  * Lists the warnings of a route.
  *
- * @param {Route} route the route
- * @param {RouteJob} job its job
- * @param {RouteChoices} choices the choices, which know the commodities and terminals
- * @returns {RouteWarning[]} the warnings, each kind once and only while it holds
+ * @param {TimelineSource} source what the route is drawn from
+ * @returns {RouteWarning[]} the warnings, each only while it holds
  */
-export function warningsOf(route, job, choices) {
+export function warningsOf(source) {
+    const { route, job, choices } = source;
     const { stops = [], marks = [], missingForcedTerminalIds = [] } = route;
     const trades = stops.flatMap(({ trades: own = [], terminalName }) =>
         own.map((trade) => ({ ...trade, terminalName })),
@@ -106,6 +147,12 @@ export function warningsOf(route, job, choices) {
         ({ commodityId }) => (choices.commodity(commodityId)?.warnings ?? []).length > 0,
     );
     const reasons = estimates(route, job);
+    const factoryParts = standIns(source);
+    const unread = names(
+        (job.ships ?? []).map(({ values }, index) =>
+            values?.scuEstimated ? shipLabel(source, index) : null,
+        ),
+    );
     /** @type {[RouteWarning['kind'], string | null | false][]} */
     const found = [
         ['cut', job.status === 'DEADLINE' && routeText('warn.deadline')],
@@ -123,6 +170,11 @@ export function warningsOf(route, job, choices) {
                     ),
                 ),
         ],
+        ...goneLoadouts(source).map(
+            (text) => /** @type {[RouteWarning['kind'], string]} */ (['loadout', text]),
+        ),
+        ['standIn', factoryParts !== '' && routeText('warn.standIn', factoryParts)],
+        ['hold', unread !== '' && routeText('warn.hold', unread)],
         ['detour', detours(route)],
         [
             'danger',

@@ -130,17 +130,34 @@ export class RouteShips {
 
     /**
      * Finds what an entry flies with: a hangar ship with its chosen loadout, or a catalogue type.
+     * The active loadout counts for a chosen one that is gone.
      *
      * @param {ShipEntry} entry the entry
-     * @returns {Outfit | undefined} its hold and its drive, or nothing for a ship or a loadout that is
-     *     gone
+     * @returns {Outfit | undefined} its hold and its drive, or nothing for a ship that is gone
      */
     flown({ hangarShipId, shipTypeId, loadout }) {
         if (!hangarShipId) return this.choices.typesById.get(shipTypeId ?? '');
         const ship = this.choices.ownById.get(hangarShipId);
         if (loadout?.kind === 'DEFAULT') return ship?.defaultOutfit;
-        if (loadout?.kind !== 'STORED') return ship?.outfit;
-        return ship?.loadouts?.find(({ id }) => id === loadout.loadoutId)?.outfit;
+        const chosen =
+            loadout?.kind === 'STORED' &&
+            ship?.loadouts?.find(({ id }) => id === loadout.loadoutId);
+        return (chosen || ship)?.outfit;
+    }
+
+    /**
+     * Whether a hangar ship no longer has the loadout chosen for it.
+     *
+     * @param {ShipEntry} entry the entry
+     * @returns {boolean} false while the ship itself is unknown
+     */
+    loadoutGone({ hangarShipId, loadout }) {
+        const ship = this.choices.ownById.get(hangarShipId ?? '');
+        return (
+            ship !== undefined &&
+            loadout?.kind === 'STORED' &&
+            !ship.loadouts?.some(({ id }) => id === loadout.loadoutId)
+        );
     }
 
     /**
@@ -162,6 +179,7 @@ export class RouteShips {
                 routeText('mark.driveEstimated'),
             !entry.quantumDriveId && flown?.drive === 'UNKNOWN' && routeText('mark.driveUnknown'),
             flown?.refusal && routeText(`refusal.${flown.refusal}`),
+            this.loadoutGone(entry) && routeText('mark.loadoutGone'),
         ].filter((mark) => typeof mark === 'string');
         const id = `route-ship-${index}`;
         return krtHtml`<fieldset class="card card--inset route-ship" data-route-ship="${index}">

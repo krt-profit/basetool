@@ -195,6 +195,26 @@ test('a ship is described with the loadout the member picked', async () => {
     assert.match(tile(), /0 SCU.*refusal\.NO_CARGO_SPACE/s);
 });
 
+test('a chosen loadout that is gone flies the active one and says so', async () => {
+    const page = await formWith(
+        {
+            ships: [
+                {
+                    hangarShipId: 'mine',
+                    reservedScu: 0,
+                    loadout: { kind: 'STORED', loadoutId: 'deleted' },
+                },
+            ],
+        },
+        ownShips(OWN),
+    );
+    const tile = () => page.document.querySelector('[data-route-ship]').textContent;
+    assert.match(tile(), /10 SCU.*mark\.driveUnknown.*mark\.loadoutGone/s);
+
+    await choose(page, '[data-ship-loadout]', 'STORED:empty');
+    assert.doesNotMatch(tile(), /mark\.loadoutGone/);
+});
+
 test('a ship can be chosen while one of its loadouts has room', async () => {
     const none = { scu: 0, scuEstimated: false, refusal: 'NO_CARGO_SPACE', drive: 'KNOWN' };
     const optionOf = async (own) => {

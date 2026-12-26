@@ -352,13 +352,19 @@ a row cost their loading only, no second overhead.
 - A route with an unknown leg has an unknown duration: the time objectives skip it, maximum profit
   without a time limit shows it with "time unknown". Estimated routes compete normally.
 - A route shows the game version of its drive data.
+- On the page an estimated drive marks the ship, the duration and every leg with a time. A cargo grid
+  without a readable capacity and a factory part that may change the hold mark the ship's hold. The
+  part is named by its ship, the kind of its slot and the reason: the part is retired, it no longer
+  fits, or the drive slot is empty.
 
 **Acceptance**
 
-- [ ] Each gap reason sets the marker; an implausible drive is replaced by the size median.
+- [x] Each gap reason sets the marker; an implausible drive is replaced by the size median.
 
 **Enforced by (the median):** `DriveTableTest`, `QuantumDriveFactsIntegrationTest`; **(the
-loading):** `LoadingTimesTest`, `CatalogueLoadingRulesTest`
+loading):** `LoadingTimesTest`, `CatalogueLoadingRulesTest`; **(the ways):** `LegWithinSystemTest`;
+**(the loadout):** `EffectiveShipDrivesTest`, `RouteShipResolverTest`; **(the page):**
+`:frontend:testRouteResultJs`
 
 ### Ships
 
@@ -397,12 +403,15 @@ loading):** `LoadingTimesTest`, `CatalogueLoadingRulesTest`
   not exist.
 - [x] A type with explicit values counts with them; values outside the bounds, or on a hangar ship,
   are refused.
+- [x] A chosen loadout that is gone is marked on the form, which shows the hold and the drive of the
+  active one, and named on the result with what counts instead.
 
 The choices name the hold and how well the drive is known for the active, the default and every
 stored loadout of a hangar ship; the form shows and judges the ship by the loadout picked.
 
 **Enforced by:** `RouteRequestValidationTest`, `RouteShipResolverTest`,
-`StoredQuantumDriveCatalogueTest`, `ShipChoicesTest`, `:frontend:testRouteFormJs`
+`StoredQuantumDriveCatalogueTest`, `ShipChoicesTest`, `:frontend:testRouteFormJs`,
+`:frontend:testRouteResultJs`
 
 #### REQ-TRADE-018 — Cargo capacity is the P4K freight, minus the reserve
 
@@ -1744,8 +1753,9 @@ new state changes only what differs, so the focus and opened parts stay (REQ-FE-
   value. On phones two tiles per row.
 - A warning list under the tiles: detours with their total extra time, high danger (mean ≥ 3.5 from
   the minimum count), sales with unknown demand, stale prices, warning commodities aboard, the
-  estimated duration with its reasons, active marks, missing forced terminals, and the deadline or
-  stop hint.
+  estimated duration with its reasons, a chosen loadout that is gone (an opened route names it among
+  its deviations instead), factory parts standing in, an estimated hold, active marks, missing forced
+  terminals, and the deadline or stop hint.
 - In a convoy a per-ship table (capital needed, revenue, profit, aUEC/h) with the convoy total.
 
 **Acceptance**

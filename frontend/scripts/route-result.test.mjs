@@ -68,8 +68,9 @@ const {
 const choices = new RouteChoices(CHOICES, SHIPS);
 
 const plain = () => route([stop('a', [trade('PURCHASE')]), stop('b', [trade('SALE')])]);
-const kinds = (shown, extra = {}) =>
-    warningsOf(shown, job([shown], extra), choices).map(({ kind }) => kind);
+const warned = (shown, extra = {}) =>
+    warningsOf({ route: shown, job: job([shown], extra), choices, ratings: NO_RATINGS });
+const kinds = (shown, extra = {}) => warned(shown, extra).map(({ kind }) => kind);
 
 test('a single route has no tabs, several name the best and number the others', () => {
     assert.equal(routeTabs([plain()], 0), null);
@@ -112,6 +113,124 @@ test('each warning appears exactly when its condition holds', () => {
     assert.deepEqual(kinds(withStops(buy, danger(5, false))), []);
     assert.deepEqual(kinds(plain(), { status: 'DEADLINE' }), ['cut']);
     assert.deepEqual(kinds(plain(), { status: 'STOPPED' }), ['cut']);
+});
+
+/** The member's hangar ship in a job, with what its loadout means for the route. */
+const flying = (loadout, values = {}) => ({
+    ships: [
+        {
+            shipTypeId: 'hull',
+            hangarShipId: 'mine',
+            values: { scu: 100, scuEstimated: false, ...values },
+            loadout: { loadoutId: 'other', chosenGone: false, standIns: [], ...loadout },
+        },
+    ],
+});
+
+test('a chosen loadout that is gone names the ship and what counts instead', () => {
+    const said = (loadout, extra = {}) =>
+        warned(plain(), { ...flying({ chosenGone: true, ...loadout }), ...extra });
+
+    assert.deepEqual(said({}), [
+        { kind: 'loadout', text: 'warn.loadoutGone.ACTIVE<Rosi (Hull C)|{1}>' },
+    ]);
+    assert.deepEqual(said({ loadoutId: null }), [
+        { kind: 'loadout', text: 'warn.loadoutGone.DEFAULT<Rosi (Hull C)|{1}>' },
+    ]);
+    assert.deepEqual(warned(plain(), flying({})), []);
+});
+
+test('an opened route says once that a chosen loadout is gone', () => {
+    const extra = {
+        ...flying({ chosenGone: true }),
+        result: { deviations: { ships: [{ ship: 0, kinds: ['CHOSEN_LOADOUT_GONE'] }] } },
+    };
+
+    assert.deepEqual(kinds(plain(), extra), []);
+});
+
+test('a factory part standing in names its ship, its slot and the reason', () => {
+    const standIns = [
+        { slot: 'drive', kind: 'QUANTUM_DRIVE', reason: 'EMPTY_DRIVE_SLOT' },
+        { slot: 'bay', kind: 'MODULE', reason: 'PART_RETIRED' },
+        { slot: 'former', kind: null, reason: 'PART_DOES_NOT_FIT' },
+    ];
+    const [{ kind, text }, ...others] = warned(plain(), flying({ standIns }));
+
+    assert.equal(kind, 'standIn');
+    assert.match(text, /Rosi \(Hull C\): slot\.QUANTUM_DRIVE.*standIn\.EMPTY_DRIVE_SLOT/);
+    assert.match(text, /Rosi \(Hull C\): slot\.MODULE.*standIn\.PART_RETIRED/);
+    assert.match(text, /Rosi \(Hull C\): slot\.FORMER.*standIn\.PART_DOES_NOT_FIT/);
+    assert.deepEqual(others, []);
+});
+
+test('a hold nobody can read names its ship', () => {
+    assert.deepEqual(warned(plain(), flying({}, { scuEstimated: true })), [
+        { kind: 'hold', text: 'warn.hold<Rosi (Hull C)|{1}>' },
+    ]);
+});
+
+test('the head of the route marks an estimated drive and an estimated hold', () => {
+    const head = (extra) => {
+        const shown = plain();
+        const source = { route: shown, job: job([shown], extra), choices, ratings: NO_RATINGS };
+        return String(routeCard(source, [])).split('route-actions')[0];
+    };
+    const standingIn = (kind) =>
+        flying({ standIns: [{ slot: 's', kind, reason: 'PART_RETIRED' }] });
+
+    assert.doesNotMatch(head(flying({})), /mark\./);
+    assert.match(head(flying({}, { scuEstimated: true })), /mark\.scuEstimated/);
+    assert.match(head(standingIn('MODULE')), /mark\.scuEstimated/);
+    assert.doesNotMatch(head(standingIn('QUANTUM_DRIVE')), /mark\.scuEstimated/);
+    assert.match(
+        head(flying({}, { drive: { estimates: ['EMPTY_LOADOUT_SLOT'] } })),
+        /mark\.driveEstimated/,
+    );
+});
+
+test('an estimated drive marks the duration and every leg with a time', () => {
+    const shown = route(plain().stops, { legs: [leg()] });
+    const drawn = (estimates) => {
+        const ships = flying({}, { drive: { estimates } });
+        return { route: shown, job: job([shown], ships), choices, ratings: NO_RATINGS };
+    };
+    const legs = (estimates) =>
+        String(timeline(drawn(estimates)))
+            .split('trade-leg"')
+            .slice(1);
+    const known = drawn([]);
+    const guessed = drawn(['SUBSTITUTE_VALUES']);
+
+    assert.doesNotMatch(String(keyFigures(known)), /≈/);
+    assert.match(String(keyFigures(guessed)), /≈ 15 min/);
+    assert.doesNotMatch(legs([]).join(), /marker\.estimated/);
+    assert.match(legs(['SUBSTITUTE_VALUES'])[0], /≈ 5 min.*estimate\.SUBSTITUTE_VALUES/);
+});
+
+test('every gap of a leg or a stop marks it with its reason', () => {
+    const drawn = (stops, legs) => {
+        const shown = route(stops, { legs });
+        return String(timeline({ route: shown, job: job([shown]), choices, ratings: NO_RATINGS }));
+    };
+    const { stops } = plain();
+
+    for (const reason of ['ORBIT_DISTANCE', 'SURROUNDING_POSITION', 'BODY_CENTRE', 'SURFACE_ARC']) {
+        const text = drawn(stops, [leg({ estimates: [reason] })]);
+        assert.match(text, new RegExp(`≈ 5 min.*estimate\\.${reason}`), reason);
+    }
+    for (const reason of ['DEFAULT_LOADING_VALUES', 'MISSING_BOX_SIZES']) {
+        const text = drawn([{ ...stops[0], estimates: [reason] }, stops[1]], [leg()]);
+        assert.match(text, new RegExp(`time\\.stop.*estimate\\.${reason}`), reason);
+    }
+});
+
+test('a leg of unknown time is no estimate of a drive', () => {
+    const shown = route(plain().stops, { legs: [leg({ seconds: null, gap: 'NO_PATH' })] });
+    const ships = flying({}, { drive: { estimates: ['SUBSTITUTE_VALUES'] } });
+    const drawn = { route: shown, job: job([shown], ships), choices, ratings: NO_RATINGS };
+
+    assert.doesNotMatch(String(timeline(drawn)), /marker\.estimated/);
 });
 
 test('the tile of the objective is accented and an estimate is marked', () => {
