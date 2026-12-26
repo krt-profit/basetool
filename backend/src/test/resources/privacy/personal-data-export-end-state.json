@@ -56,6 +56,7 @@
       "NAMES_REMOVED_AFTER_THREE_YEARS" : "Die Einträge bleiben; Namen und Freitexte werden 3 Jahre nach der Entscheidung, dem Ende des Einsatzes oder der letzten Änderung des abgeschlossenen Auftrags automatisch entfernt, auf Antrag früher.",
       "DELETION_REQUEST" : "Solange dein Konto besteht; mit der ausgeführten Löschung entfernt.",
       "CONNECTION" : "Solange die Verbindung besteht; nach der Trennung 90 Tage.",
+      "LOADOUT_REPORT" : "Bis ein Administrator die Meldung geschlossen hat, danach 90 Tage.",
       "EXCHANGE_NINETY_DAYS" : "90 Tage.",
       "SHIP_LINK" : "Bis das Schiff gelöscht wird, spätestens mit deinem Konto.",
       "CLIENT_ORDER_KEY" : "Solange der Raffinerieauftrag besteht, danach bis kein Änderungsprotokoll mehr darauf verweist, höchstens 90 Tage länger.",
@@ -433,6 +434,53 @@
       "revoked_at" : null,
       "created_at" : "<instant>",
       "updated_at" : null
+    } ],
+    "truncated" : false
+  }, {
+    "key" : "loadoutReportsMade",
+    "right" : "ART_15_20",
+    "activity" : "OPERATIONS",
+    "retention" : "LOADOUT_REPORT",
+    "sources" : [ "MEMBER" ],
+    "rows" : [ {
+      "ship_type" : "Zzz Export Hull",
+      "reported_name" : "Loadout von #OTHER_MEMBER#",
+      "report_text" : "Gemeldet von einem Freund von #OTHER_MEMBER#",
+      "reported_at" : "<instant>"
+    } ],
+    "truncated" : false
+  }, {
+    "key" : "loadoutReportsAbout",
+    "right" : "ART_15",
+    "activity" : "OPERATIONS",
+    "retention" : "LOADOUT_REPORT",
+    "sources" : [ "OTHER_MEMBERS" ],
+    "rows" : [ {
+      "ship_type" : "Zzz Export Hull",
+      "reported_name" : "Loadout für #OTHER_MEMBER#",
+      "reported_at" : "<instant>",
+      "closed_at" : "<instant>",
+      "outcome" : "CONFIRMED"
+    } ],
+    "truncated" : false
+  }, {
+    "key" : "loadoutValueReports",
+    "right" : "ART_15_20",
+    "activity" : "OPERATIONS",
+    "retention" : "LOADOUT_REPORT",
+    "sources" : [ "MEMBER", "OTHER_MEMBERS" ],
+    "rows" : [ {
+      "ship_type" : "Zzz Export Hull",
+      "value_kind" : "NOMINAL_DPS",
+      "build_version" : "4.8.0-live.1",
+      "formula_version" : 2,
+      "calculated" : 100.0,
+      "shown" : 90.0,
+      "setup" : "{}",
+      "report_text" : "Gemessen mit #OTHER_MEMBER#",
+      "reported_at" : "<instant>",
+      "closed_at" : "<instant>",
+      "outcome" : "REJECTED"
     } ],
     "truncated" : false
   }, {
@@ -858,6 +906,20 @@
       "frequency" : null,
       "created_at" : null,
       "updated_at" : null
+    } ],
+    "truncated" : false
+  }, {
+    "key" : "missionLoadoutChoices",
+    "right" : "ART_15_20",
+    "activity" : "OPERATIONS",
+    "retention" : "ACCOUNT_LIFETIME",
+    "sources" : [ "MEMBER" ],
+    "rows" : [ {
+      "mission" : "Konvoi mit #OTHER_MEMBER#",
+      "ship_type" : "Zzz Export Hull",
+      "loadout" : "Loadout von #OTHER_MEMBER#",
+      "created_at" : "<instant>",
+      "updated_at" : "<instant>"
     } ],
     "truncated" : false
   }, {
