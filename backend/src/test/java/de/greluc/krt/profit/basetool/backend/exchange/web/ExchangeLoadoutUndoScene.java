@@ -24,14 +24,18 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeClient;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeClientRepository;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeResource;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeUndoResultDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeUndoService;
 import de.greluc.krt.profit.basetool.backend.loadout.api.ActiveLoadoutRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCommands;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCreateRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutDraft;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutLabelRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.SlotEntryRequest;
 import java.time.Instant;
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
@@ -114,6 +118,27 @@ final class ExchangeLoadoutUndoScene {
   }
 
   /**
+   * Lets the member create a loadout with one gun.
+   *
+   * @param name its name
+   * @param gun the item in the slot {@link ExchangeLoadoutStage#NOSE}
+   * @return its id
+   */
+  @NotNull
+  UUID memberCreates(@NotNull String name, @NotNull UUID gun) {
+    return commands
+        .createFilled(
+            member,
+            ship,
+            new LoadoutDraft(
+                new LoadoutCreateRequest(name, null),
+                null,
+                List.of(new SlotEntryRequest(ExchangeLoadoutStage.NOSE, gun, null, null, null)),
+                List.of()))
+        .id();
+  }
+
+  /**
    * Lets the member rename a loadout.
    *
    * @param loadout the loadout
@@ -143,6 +168,17 @@ final class ExchangeLoadoutUndoScene {
   }
 
   /**
+   * Starts a change set of a client.
+   *
+   * @param by the client's stage
+   * @return the empty set
+   */
+  @NotNull
+  ExchangeLoadoutChangeSet changes(@NotNull ExchangeLoadoutStage by) {
+    return new ExchangeLoadoutChangeSet(this, by);
+  }
+
+  /**
    * Lets the client create a loadout.
    *
    * @param name its name
@@ -151,40 +187,8 @@ final class ExchangeLoadoutUndoScene {
    */
   @NotNull
   UUID clientCreates(@NotNull String name) throws Exception {
-    return clientCreates(stage, name);
-  }
-
-  /**
-   * Lets a client create a loadout.
-   *
-   * @param by the client's stage
-   * @param name its name
-   * @return its id
-   * @throws Exception when the request cannot be performed
-   */
-  @NotNull
-  UUID clientCreates(@NotNull ExchangeLoadoutStage by, @NotNull String name) throws Exception {
-    applied(
-        by,
-        "{\"op\":\"create\",\"externalId\":\"%s\",\"shipId\":\"%s\",\"name\":\"%s\"}"
-            .formatted(UUID.randomUUID(), ship, name));
+    changes(stage).create(name, null).send();
     return named(name);
-  }
-
-  /**
-   * Lets a client rename a loadout.
-   *
-   * @param by the client's stage
-   * @param loadout the loadout
-   * @param name its new name
-   * @throws Exception when the request cannot be performed
-   */
-  void clientRenames(@NotNull ExchangeLoadoutStage by, @NotNull UUID loadout, @NotNull String name)
-      throws Exception {
-    applied(
-        by,
-        "{\"op\":\"update\",\"loadoutId\":\"%s\",\"version\":%d,\"name\":\"%s\"}"
-            .formatted(loadout, counter(loadout, "label_version"), name));
   }
 
   /**
@@ -194,22 +198,7 @@ final class ExchangeLoadoutUndoScene {
    * @throws Exception when the request cannot be performed
    */
   void clientDeletes(@NotNull UUID loadout) throws Exception {
-    clientDeletes(stage, loadout);
-  }
-
-  /**
-   * Lets a client delete a loadout.
-   *
-   * @param by the client's stage
-   * @param loadout the loadout
-   * @throws Exception when the request cannot be performed
-   */
-  void clientDeletes(@NotNull ExchangeLoadoutStage by, @NotNull UUID loadout) throws Exception {
-    applied(
-        by,
-        "{\"op\":\"delete\",\"loadoutId\":\"%s\",\"version\":%d,\"slotsVersion\":%d}"
-            .formatted(
-                loadout, counter(loadout, "label_version"), counter(loadout, "equipment_version")));
+    changes(stage).delete(loadout).send();
   }
 
   /**
@@ -230,10 +219,7 @@ final class ExchangeLoadoutUndoScene {
    * @throws Exception when the request cannot be performed
    */
   void clientMarks(@NotNull ExchangeLoadoutStage by, @Nullable UUID loadout) throws Exception {
-    applied(
-        by,
-        "{\"op\":\"activate\",\"shipId\":\"%s\",\"loadoutId\":%s,\"activeVersion\":%d}"
-            .formatted(ship, loadout == null ? null : "\"" + loadout + "\"", markVersion()));
+    changes(by).mark(loadout).send();
   }
 
   /**
@@ -281,15 +267,18 @@ final class ExchangeLoadoutUndoScene {
    *
    * @param by the client's stage
    * @param since the point in time
+   * @param resource the one resource to undo, or {@code null} for all
    * @return what the undo did
    */
   @NotNull
   ExchangeUndoService.Outcome undoAsAdministrator(
-      @NotNull ExchangeLoadoutStage by, @NotNull Instant since) {
+      @NotNull ExchangeLoadoutStage by,
+      @NotNull Instant since,
+      @Nullable ExchangeResource resource) {
     ExchangeClient client = clients.findWithCapabilitiesByClientId(by.client).orElseThrow();
     return Objects.requireNonNull(
-        transactions.execute(
-            _ -> undoService.undoWithinRun(member, client, since, null, null, UUID.randomUUID())));
+        transactions.execute(_ ->
+            undoService.undoWithinRun(member, client, since, null, resource, UUID.randomUUID())));
   }
 
   /**
@@ -325,6 +314,23 @@ final class ExchangeLoadoutUndoScene {
   }
 
   /**
+   * Reads which item each of the ship's loadouts has.
+   *
+   * @return the items by the loadout's name
+   */
+  @NotNull
+  Map<String, UUID> guns() {
+    return jdbc
+        .query(
+            "SELECT l.name, e.item_id FROM ship_loadout l"
+                + " JOIN ship_loadout_entry e ON e.loadout_id = l.id WHERE l.ship_id = ?",
+            (row, _) -> Map.entry(row.getString(1), row.getObject(2, UUID.class)),
+            ship)
+        .stream()
+        .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
+  }
+
+  /**
    * Finds a loadout of the ship.
    *
    * @param name its name
@@ -335,19 +341,38 @@ final class ExchangeLoadoutUndoScene {
     return Objects.requireNonNull(loadouts().get(name));
   }
 
-  private void applied(@NotNull ExchangeLoadoutStage by, @NotNull String op) throws Exception {
-    by.changes(mockMvc, member, op, false)
+  /**
+   * Sends a client's change set and expects every op of it to be applied.
+   *
+   * @param by the client's stage
+   * @param ops the ops, JSON objects
+   * @throws Exception when the request cannot be performed
+   */
+  void apply(@NotNull ExchangeLoadoutStage by, @NotNull List<String> ops) throws Exception {
+    by.changes(mockMvc, member, String.join(",", ops), false)
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.applied").value(1));
+        .andExpect(jsonPath("$.applied").value(ops.size()));
   }
 
-  private long counter(@NotNull UUID loadout, @NotNull String column) {
+  /**
+   * Reads a counter of a loadout.
+   *
+   * @param loadout the loadout
+   * @param column the counter's column
+   * @return its value
+   */
+  long counter(@NotNull UUID loadout, @NotNull String column) {
     return Objects.requireNonNull(
         jdbc.queryForObject(
             "SELECT " + column + " FROM ship_loadout WHERE id = ?", Long.class, loadout));
   }
 
-  private long markVersion() {
+  /**
+   * Reads the counter of the ship's mark.
+   *
+   * @return its value
+   */
+  long markVersion() {
     return Objects.requireNonNull(
         jdbc.queryForObject(
             "SELECT COALESCE(MAX(mark_version), 0) FROM ship_active_loadout WHERE ship_id = ?",

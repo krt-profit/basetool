@@ -327,7 +327,7 @@ class ExchangeLoadoutUndoMarkTest {
     UUID renamed = racingFirst ? racing : escort;
     UUID marked = racingFirst ? escort : racing;
     final Instant start = scene.now();
-    scene.clientRenames(stage, renamed, "Renamed");
+    scene.changes(stage).rename(renamed, "Renamed").send();
     scene.clientMarks(other, marked);
     scene.clientDeletes(marked);
     assertReasons(scene.undo(start));

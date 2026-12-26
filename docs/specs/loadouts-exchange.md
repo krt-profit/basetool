@@ -325,8 +325,9 @@ The ports of the catalogue domains `loadouts` (REQ-CATX-025) and `items` (REQ-CA
   loadout; one the member moved in between stays theirs. *`ExchangeLoadoutUndoMarkTest`*
 - [x] When the older of two clients' runs is undone first, the loadout it deleted returns inactive and is
   named; the undo of the newer run then leaves none active. *`ExchangeLoadoutUndoMarkTest`*
-- [x] Random writes of a member and two clients, retypes included, and random undos of the member and an
-  administrator end as a model of these rules says. *`ExchangeLoadoutUndoRandomTest`*
+- [x] Random writes of a member and two clients, retypes and change sets with several ops included, and random
+  undos of the member and an administrator, in either order and also for ships alone, end as a model of these
+  rules says. *`ExchangeLoadoutUndoRandomTest`*
 - [x] Without a write of the member after the first run, a loadout the undo brings back and a second retype,
   the mark ends on the same loadout whether the runs are undone one by one or at once.
   *`ExchangeLoadoutUndoRandomTest`*
