@@ -111,6 +111,11 @@ export class OpenWrites {
         return [...this.all].some(({ state }) => state === 'unknown');
     }
 
+    /** @returns {boolean} whether a write may still count, also one that did not arrive so far */
+    get waits() {
+        return [...this.all].some(mayCount);
+    }
+
     /**
      * Whether a write may still count.
      *

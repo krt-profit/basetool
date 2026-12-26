@@ -17,15 +17,13 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-/** Opens the flight of a mission route in the full-screen layer and tells its news (REQ-TRADE-155, REQ-TRADE-162). */
+/** Opens the flight of a mission route in the full-screen layer (REQ-TRADE-155, REQ-TRADE-162). */
 
-import { showFrontendSuccessToast } from '/js/kernel/toast.js';
 import { showMissionEnd } from '/js/traderoute/flight-end.js';
 import { openFlight } from '/js/traderoute/flight-layer.js';
 import { flightTools } from '/js/traderoute/flight-tools.js';
 import { crewedShips } from '/js/traderoute/mission-flight-card.js';
 import { missionRights, ownShip } from '/js/traderoute/mission-flight-part.js';
-import { routeText } from '/js/traderoute/route-text.js';
 
 /** @import { Flight } from '/js/traderoute/flight-state.js' */
 /** @import { FlightStore } from '/js/traderoute/flight-store.js' */
@@ -68,23 +66,5 @@ export function openMissionFlight(
         showEnd: (host, ended, close) =>
             showMissionEnd(host, ended, { entries: `${url}/flights`, close }),
         onClosed,
-    });
-}
-
-/**
- * Tells what becomes of a write nobody confirmed, and that others changed the flight.
- *
- * @param {FlightStore} store holds the flight
- * @param {() => boolean} isShown whether the member watches it, else a change of others is no news
- */
-export function tellMissionFlight(store, isShown) {
-    store.listen((flight, { foreign, late, vague }) => {
-        if (late) showFrontendSuccessToast(routeText('flight.late'));
-        if (vague) showFrontendSuccessToast(routeText(`flight.vague.${vague}`));
-        if (foreign && isShown()) {
-            showFrontendSuccessToast(
-                routeText(flight ? 'mission.flight.foreign' : 'mission.flight.over'),
-            );
-        }
     });
 }

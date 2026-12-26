@@ -341,8 +341,15 @@ export async function open({
     const { document, globals } = fakePage({ path: '/starmap', search: address });
     const returning = new Map();
     document.hidden = false;
-    globals.window.addEventListener = (type, listen) => returning.set(type, listen);
-    document.addEventListener = (type, listen) => returning.set(type, listen);
+    const listen = (type, hear) => {
+        const earlier = returning.get(type);
+        returning.set(type, (event) => {
+            earlier?.(event);
+            hear(event);
+        });
+    };
+    Object.assign(globals.window, { addEventListener: listen });
+    Object.assign(document, { addEventListener: listen });
     const menu = Object.fromEntries(
         [
             '[aria-controls]',
@@ -651,9 +658,12 @@ export async function open({
         rooms,
         /** Tells the page that its window has the focus again. */
         windowFocused: () => returning.get('focus')(),
+        /** Tells the page that the browser has a connection again. */
+        online: () => returning.get('online')(),
         /** Tells the page that its tab is in front again or no longer. */
         tabShown: (shown) => {
             document.hidden = !shown;
+            document.visibilityState = shown ? 'visible' : 'hidden';
             returning.get('visibilitychange')();
         },
         /** Whether the map draws the chosen place within its area. */

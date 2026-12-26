@@ -24,14 +24,16 @@ import { showFrontendErrorToast } from '/js/kernel/toast.js';
 import { answerWithin } from '/js/traderoute/answer-time.js';
 import { flightAt, timers } from '/js/traderoute/browser-flight.js';
 import { claimLayer } from '/js/traderoute/flight-claim.js';
+import { sayChanges } from '/js/traderoute/flight-following.js';
 import { flightHeading } from '/js/traderoute/flight-head.js';
-import { openMissionFlight, tellMissionFlight } from '/js/traderoute/mission-flight-layer.js';
+import { openMissionFlight } from '/js/traderoute/mission-flight-layer.js';
 import { missionRights } from '/js/traderoute/mission-flight-part.js';
 import { missionRoutesUrl, storedRouteUrl } from '/js/traderoute/route-address.js';
 import { hearMissionFlight } from '/js/traderoute/route-live.js';
 import { readRouteChoices } from '/js/traderoute/route-reads.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
+/** @import { FlightStore } from '/js/traderoute/flight-store.js' */
 /** @import { MapFlightPorts } from '/js/traderoute/map-flight.js' */
 /** @import { FlightAddress } from '/js/traderoute/map-route-address.js' */
 /** @import { RouteChoices } from '/js/traderoute/route-choices.js' */
@@ -40,6 +42,15 @@ import { routeText } from '/js/traderoute/route-text.js';
 
 /** What a route can name, once a flight view was opened. */
 let read = /** @type {Promise<RouteChoices> | null} */ (null);
+
+/** What tells the texts of these flights from those of a member's own. */
+const OF_MISSION = { mission: true };
+
+/** The flight the map shows, null while it shows none of a mission. */
+let shown = /** @type {FlightStore | null} */ (null);
+
+/** Reads the shown flight, as when the member comes back to the page. */
+export const readShownFlight = () => void shown?.read();
 
 /**
  * Reads what the flight view needs beside the flight, for a limited time.
@@ -66,18 +77,17 @@ export function missionFlightOnMap(place) {
     const { missionId = '' } = place;
     const url = storedRouteUrl('mission', place);
     const store = flightAt(`${url}/flight`);
-    let isShown = false;
-    tellMissionFlight(store, () => isShown);
+    sayChanges(store, OF_MISSION, () => shown === store);
     return {
         store,
         rights: missionRights,
         timers,
         tellsUnclear: true,
         hear: () => {
-            isShown = true;
+            shown = store;
             const leave = hearMissionFlight(missionId, () => void store.read());
             return () => {
-                isShown = false;
+                if (shown === store) shown = null;
                 leave();
             };
         },

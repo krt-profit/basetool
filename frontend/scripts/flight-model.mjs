@@ -126,7 +126,8 @@ export class Server {
         this.writes += 1;
         const { past, future, writes } = this;
         const steps = { undoSteps: past.length, redoSteps: future.length };
-        this.flight = { ...this.flight, ...changed, ...steps, lastWriteAt: `write ${writes}` };
+        const lastWriteAt = new Date(writes * SECOND).toISOString();
+        this.flight = { ...this.flight, ...changed, ...steps, lastWriteAt };
         return { status: 200, body: this.flight };
     }
 

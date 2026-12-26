@@ -142,11 +142,12 @@ export const startAim = (replacesFlightId, startId) => ({
 /**
  * Describes the start of a flight that several members share.
  *
+ * @param {string | null} knownFlightId the flight the page knows, which may be over, null for none
  * @param {string} startId the id of the attempt
  * @returns {Aim} a flight runs, whoever started it
  */
-export const sharedStartAim = (startId) => ({
-    flightId: null,
+export const sharedStartAim = (knownFlightId, startId) => ({
+    flightId: knownFlightId,
     reached: (flight) => flight !== null,
     arrives: () => true,
     starts: true,

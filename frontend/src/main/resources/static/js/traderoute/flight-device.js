@@ -19,6 +19,7 @@
 
 /** Names the device a flight was changed on last (REQ-TRADE-158). */
 
+import { flightKey } from '/js/traderoute/flight-text.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
 /** @import { Flight } from '/js/traderoute/flight-state.js' */
@@ -28,8 +29,10 @@ import { routeText } from '/js/traderoute/route-text.js';
  *
  * @param {Flight} flight the flight
  * @returns {string} the member's phone or computer, or the connected application; another device where
- *     nobody knows it
+ *     nobody knows it, which for a mission's flight may be another member's
  */
-export function deviceName({ lastClient, lastDevice }) {
-    return lastClient || routeText(lastDevice ? `flight.device.${lastDevice}` : 'flight.device');
+export function deviceName(flight) {
+    const { lastClient, lastDevice } = flight;
+    const known = lastDevice && `flight.device.${lastDevice}`;
+    return lastClient || routeText(known || flightKey(flight, 'flight.device'));
 }

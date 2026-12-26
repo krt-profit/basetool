@@ -159,7 +159,7 @@ export class MapRoute {
             onLost: (text) => {
                 const held = this.parts.section.contains(document.activeElement);
                 this.forget();
-                this.map.show(text);
+                if (text !== null) this.map.show(text);
                 if (held) this.map.focus();
             },
             onChanged: () => this.map.say(routeText('map.changed')),

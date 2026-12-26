@@ -64,19 +64,24 @@ export function changesOf(before, now) {
  *
  * @param {FlightEdit} edit the edit
  * @param {Flight} flight the flight as it is
- * @param {boolean} locked whether another write of the route is under way, which both buttons wait for
+ * @param {{ locked: boolean, flies: boolean }} member whether another write of the route is under way, which
+ *     both buttons wait for, and whether the member may still fly the flight
  * @returns {KrtHtml} what changed and where, the edit, and the ways to run it again or to drop it
  */
-export function conflictBanner(edit, flight, locked) {
+export function conflictBanner(edit, flight, { locked, flies }) {
     const lock = locked ? krtHtml` aria-disabled="true"` : '';
     return krtHtml`<section class="alert alert-danger flight-conflict" id="flight-conflict" role="alert" data-flight-conflict>
         <strong>${routeText('flight.conflict')}</strong>
         <p>${routeText('flight.conflict.by', deviceName(flight))}</p>
         <ul>${changesOf(edit.before, flight).map((text) => krtHtml`<li>${text}</li>`)}</ul>
         <p>${conflictText(edit)}</p>
-        <div class="route-actions"><button type="button" class="btn btn-outline" data-flight-act="again"${lock}>${routeText(
-            'flight.conflict.again',
-        )}</button><button type="button" class="btn btn-ghost" data-flight-act="drop"${lock}>${routeText(
+        <div class="route-actions">${
+            flies
+                ? krtHtml`<button type="button" class="btn btn-outline" data-flight-act="again"${lock}>${routeText(
+                      'flight.conflict.again',
+                  )}</button>`
+                : ''
+        }<button type="button" class="btn btn-ghost" data-flight-act="drop"${lock}>${routeText(
             'flight.conflict.drop',
         )}</button></div>
     </section>`;

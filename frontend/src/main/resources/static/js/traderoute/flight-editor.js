@@ -268,7 +268,8 @@ export class FlightEditor {
         const current = await this.store.read();
         const { pending } = this;
         this.pending = null;
-        const applied = pending !== null && work(pending, current ? this.store.flight : undefined);
+        const isTold = pending !== null && !this.store.hidden;
+        const applied = isTold && work(pending, current ? this.store.flight : undefined);
         this.ports.draw();
         this.done?.(applied);
     }

@@ -23,6 +23,7 @@ import { krtHtml } from '/js/kernel/krt-html.js';
 import { jobRow } from '/js/traderoute/flight-job.js';
 import { controlsOf } from '/js/traderoute/flight-source.js';
 import { appendBarrier, jobsAt, placeOf } from '/js/traderoute/flight-state.js';
+import { flightKey } from '/js/traderoute/flight-text.js';
 import { markRows } from '/js/traderoute/route-edit-controls.js';
 import { routeText } from '/js/traderoute/route-text.js';
 import { placeOfStop, stopTime, terminalSymbols } from '/js/traderoute/route-way.js';
@@ -42,7 +43,7 @@ function lastNote({ flight, choices }) {
     const { routeStops } = choices.limits;
     const barrier = appendBarrier(flight, routeStops);
     return krtHtml`<p class="flight-last" id="flight-last" data-flight-last>${routeText(
-        barrier ? `flight.last.${barrier}` : 'flight.last',
+        flightKey(flight, barrier ? `flight.last.${barrier}` : 'flight.last'),
         routeStops,
     )}</p>`;
 }

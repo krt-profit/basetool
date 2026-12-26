@@ -25,6 +25,7 @@ import { showFrontendErrorToast } from '/js/kernel/toast.js';
 import { flightAt } from '/js/traderoute/browser-flight.js';
 import { cancelOpening, claimLayer } from '/js/traderoute/flight-claim.js';
 import { openEntry } from '/js/traderoute/flight-entry.js';
+import { sayChanges } from '/js/traderoute/flight-following.js';
 import { flyRoute, sayNotStarted } from '/js/traderoute/flight-start.js';
 import { flightMapUrl } from '/js/traderoute/map-route-address.js';
 import {
@@ -33,7 +34,7 @@ import {
     flightNotice,
     runningCard,
 } from '/js/traderoute/mission-flight-card.js';
-import { openMissionFlight, tellMissionFlight } from '/js/traderoute/mission-flight-layer.js';
+import { openMissionFlight } from '/js/traderoute/mission-flight-layer.js';
 import { computeRoute } from '/js/traderoute/mission-route-jobs.js';
 import { oneAtATime } from '/js/traderoute/one-at-a-time.js';
 import { FLIGHT_PAGE, storedRouteUrl } from '/js/traderoute/route-address.js';
@@ -64,6 +65,9 @@ import { routeText } from '/js/traderoute/route-text.js';
  * @property {string | undefined} unitId the unit whose card it was asked from, none for the opened plan
  */
 
+/** What tells the texts of these flights from those of a member's own. */
+const OF_MISSION = { mission: true };
+
 /** The flight of a mission route. */
 export class MissionFlight {
     /**
@@ -83,10 +87,10 @@ export class MissionFlight {
         this.opening = /** @type {Opening | null} */ (null);
         /** Why the last press did nothing, with the unit whose card holds the button. */
         this.notice = /** @type {{ text: string, unitId: string | undefined } | null} */ (null);
-        tellMissionFlight(this.store, () => this.shown);
-        this.store.listen((flight) => {
+        sayChanges(this.store, OF_MISSION, () => this.shown);
+        this.store.listen(() => {
             ports.draw();
-            if ((flight !== null) !== this.route().flown) ports.onChanged();
+            if (this.isOutdated) ports.onChanged();
         });
     }
 
@@ -109,21 +113,40 @@ export class MissionFlight {
     }
 
     /**
-     * Renders why the last press on a button did nothing.
+     * Renders why the last press on a button did nothing, or else what the page has to say about a write to
+     * the running flight, whose view may be closed.
      *
      * @param {string} [unitId] the unit whose card holds the button, none for the opened plan
-     * @returns {KrtHtml | null} the reason, or null where another button or none was pressed
+     * @returns {KrtHtml | null} the notice, or null without one
      */
     noticeAt(unitId) {
-        return this.notice && this.notice.unitId === unitId ? flightNotice(this.notice.text) : null;
+        if (this.notice && this.notice.unitId === unitId) return flightNotice(this.notice.text);
+        const { word, flight } = this.store;
+        return word && flight && flightNotice(routeText(`flight.not.${word}`));
     }
 
-    /** Reads the flight while one runs, shows or may have started, and otherwise the one that ended last. */
+    /** @returns {boolean} whether the routes tell that the flight started or ended since it was read */
+    get isOutdated() {
+        return (this.store.flight !== null) !== (this.route().flown === true);
+    }
+
+    /** @returns {boolean} whether the page has to follow the flight although its plan is closed */
+    get follows() {
+        return this.shown || this.store.waits;
+    }
+
+    /**
+     * Reads the flight while the page follows it, knows one or one runs, and the one that ended last while
+     * none runs.
+     */
     async read() {
-        if (this.shown || this.route().flown || this.store.unsure) {
-            await this.store.read();
-            return;
-        }
+        const { flown } = this.route();
+        if (this.follows || flown || this.store.flight) await this.store.read();
+        if (!flown || !this.store.flight) await this.readLast();
+    }
+
+    /** Reads the flight that ended last. */
+    async readLast() {
         try {
             /** @type {EndedLine[]} */
             const ended = await krtFetch.getJson(`${this.url}/flights`);
@@ -144,10 +167,11 @@ export class MissionFlight {
         const { flown } = this.route();
         const { units = [], manageable = false } = this.ports.routes();
         const { flight } = this.store;
-        const running =
-            flight && runningCard(flight, crewedShips(flight, units, choices), manageable);
-        const last = this.last && endedLine(this.last);
-        return krtHtml`${this.noticeAt()}${flown ? running : last}`;
+        const shown =
+            flown && flight
+                ? runningCard(flight, crewedShips(flight, units, choices), manageable)
+                : this.last && endedLine(this.last);
+        return krtHtml`${this.noticeAt()}${shown}`;
     }
 
     /**
@@ -184,7 +208,7 @@ export class MissionFlight {
     async start(opening) {
         const outcome = await this.store.startShared();
         if (outcome.ok) await this.open(opening);
-        else sayNotStarted(this.store, outcome, this.teller(opening.unitId));
+        else sayNotStarted(this.store, outcome, this.teller(opening.unitId), OF_MISSION);
     }
 
     /**
@@ -199,9 +223,8 @@ export class MissionFlight {
             await this.open(opening);
             return;
         }
-        this.teller(opening.unitId)(
-            routeText(read ? 'mission.flight.over' : 'mission.flight.lost'),
-        );
+        const over = this.store.hidden ? 'flight.not.hidden' : 'mission.flight.over';
+        this.teller(opening.unitId)(routeText(read ? over : 'mission.flight.lost'));
         if (read) this.ports.onChanged();
     }
 
@@ -230,6 +253,7 @@ export class MissionFlight {
             onMap: flightMapUrl,
             onClosed: () => {
                 this.shown = false;
+                void this.read();
             },
         });
         this.shown = true;

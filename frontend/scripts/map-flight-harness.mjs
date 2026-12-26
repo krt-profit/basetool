@@ -113,10 +113,13 @@ export class Backend {
         this.counters = [];
         this.fails = false;
         this.code = null;
+        /** What the server refuses everything about the flight with, null while it answers. */
+        this.refusal = null;
     }
 
     /** Answers a request. */
     async serve(method, request) {
+        if (this.refusal) return this.refuse(method, request);
         if (method === 'GET') {
             if (!this.fails) return copy(this.state);
             const status = this.code ? 404 : 503;
@@ -125,6 +128,15 @@ export class Backend {
         const answer = this.step(request.payload);
         if (!answer.ok) request.onError(answer.status, {});
         return answer;
+    }
+
+    /** Refuses a request, as the page hears it. */
+    refuse(method, { onError }) {
+        const { status, code = null } = this.refusal;
+        const problem = { code, detail: `refused ${status}` };
+        if (method === 'GET') throw Object.assign(new Error('refused'), { status, problem });
+        onError(status, problem);
+        return { ok: false, status, body: null };
     }
 
     /** Moves the convoy unless the member saw an older state. */

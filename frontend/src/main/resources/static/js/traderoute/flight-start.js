@@ -20,6 +20,7 @@
 /** "Losfliegen": starts a flight on the shown route (REQ-TRADE-134, REQ-TRADE-135). */
 
 import { showKrtConfirm } from '/js/kernel/toast.js';
+import { flightKey } from '/js/traderoute/flight-text.js';
 import { memberFlight } from '/js/traderoute/member-flight.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
@@ -61,18 +62,23 @@ export function startedFrom(source) {
  * @param {FlightStore} store holds the flight
  * @param {FlightOutcome} outcome how the start ended
  * @param {Tell} tell shows it
+ * @param {{ mission?: unknown }} [whose] tells whether it is the flight of a mission
  */
-export function sayNotStarted(store, outcome, tell) {
+export function sayNotStarted(store, outcome, tell, whose = {}) {
     lastStarts.set(store, outcome);
     const { write: start } = outcome;
     if (!start) {
-        tell(notStarted(outcome));
+        tell(notStarted(outcome, whose));
         return;
     }
     let told = standing(store, start);
     tell(routeText(`flight.start.${told}`));
     const stop = store.listen(() => {
         if (!store.awaits(start)) stop();
+        if (store.hidden) {
+            if (lastStarts.get(store) === outcome) tell(routeText('flight.not.hidden'));
+            return;
+        }
         const now = standing(store, start);
         if (now === told) return;
         told = now;
@@ -99,27 +105,30 @@ function standing({ flight }, { state, aim }) {
  * Names why a flight did not start.
  *
  * @param {FlightOutcome} outcome how the start ended
+ * @param {{ mission?: unknown }} whose tells whether it is the flight of a mission
  * @returns {string} the reason of the server, or what the page knows itself
  */
-function notStarted({ reason, message }) {
+function notStarted({ reason, message }, whose) {
+    if (reason === 'hidden') return routeText('flight.not.hidden');
     const isOwn = OWN_WORDS.includes(reason ?? '');
     return isOwn
-        ? routeText(`flight.start.${reason}`)
+        ? routeText(flightKey(whose, `flight.start.${reason}`))
         : (message ?? routeText('flight.start.refused'));
 }
 
 /**
- * Flies the shown route.
+ * Flies the shown route, from the source it has at the press: another route may open until it can fly.
  *
  * @param {RouteView} view the result
  * @returns {Promise<boolean>} whether the flight runs
  */
 export async function fly(view) {
     view.renderStatus();
+    const { source } = view.work;
     const { route } = (await view.storable()) ?? {};
     const tell = (/** @type {string | null} */ text) =>
         text === null ? view.renderStatus() : view.showProblem(text);
-    return route ? flyRoute(route, view.work.source, tell) : false;
+    return route ? flyRoute(route, source, tell) : false;
 }
 
 /**

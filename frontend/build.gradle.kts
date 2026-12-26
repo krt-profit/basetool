@@ -2149,6 +2149,29 @@ val testMissionFlightJs =
     inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
     inputs.file(layout.projectDirectory.file("scripts/mini-dom.mjs"))
     inputs.file(layout.projectDirectory.file("scripts/flight-harness.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/flight-page.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/mission-page.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/route-harness.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/route-page.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/traderoute"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/templates/traderoute"))
+    inputs.file(layout.projectDirectory.file("src/main/resources/messages_de.properties"))
+    inputs.file(layout.projectDirectory.file("src/main/resources/messages_en.properties"))
+  }
+
+val testMissionRandomJs =
+  registerNodeScriptTest(
+    "testMissionRandomJs",
+    "Runs random sequences on the flight of a mission over a bad net (REQ-TRADE-156, REQ-TRADE-162).",
+    "scripts/mission-random.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/mini-dom.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/flight-harness.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/flight-model.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/flight-page.mjs"))
     inputs.file(layout.projectDirectory.file("scripts/mission-page.mjs"))
     inputs.file(layout.projectDirectory.file("scripts/route-harness.mjs"))
     inputs.file(layout.projectDirectory.file("scripts/route-page.mjs"))
@@ -2961,6 +2984,7 @@ tasks.named("check").configure {
     testRoutePlannerJs,
     testRouteStoredPageJs,
     testMissionFlightJs,
+    testMissionRandomJs,
     testMissionRoutesPageJs,
     testRouteListPagesJs,
     testMissionRoutesJs,

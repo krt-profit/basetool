@@ -682,3 +682,21 @@ test('the next flight in the open view shows the loading jobs of all its ships',
     await page.signal();
     assert.ok(page.view().querySelector('[data-flight-tick="buy"]') !== null);
 });
+
+test('the own flight closes with a word when the server no longer has it or shows it', async () => {
+    for (const [status, errors, successes] of [
+        [403, /^flight\.not\.hidden/, /^$/],
+        [404, /^$/, /^flight\.over/],
+    ]) {
+        const net = { isThere: true };
+        const running = flight(['a', 'b']);
+        const page = await openFlight(running, {
+            [`GET ${FLIGHT}`]: () => (net.isThere ? { body: running } : { status }),
+        });
+        net.isThere = false;
+        await page.signal();
+        assert.deepEqual(page.did.closed, ['flight-layer']);
+        assert.match(page.did.errors.join(), errors);
+        assert.match(page.did.successes.join(), successes);
+    }
+});

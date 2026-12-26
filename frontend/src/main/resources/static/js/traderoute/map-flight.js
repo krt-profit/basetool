@@ -25,7 +25,7 @@ import { outcomeText } from '/js/traderoute/flight-outcome.js';
 import { FlightPace } from '/js/traderoute/flight-pace.js';
 import { flightSteps, PUT_AWAY, stepNotice, stepsOf } from '/js/traderoute/map-flight-steps.js';
 import { isRouteAddress, routePageUrl, writeMapRoute } from '/js/traderoute/map-route-address.js';
-import { lossOf, RETRY_ROUTE } from '/js/traderoute/map-route-stored.js';
+import { lostText, RETRY_ROUTE } from '/js/traderoute/map-route-stored.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
 /** @import { MapPort } from '/js/starmap/starmap-extensions.js' */
@@ -43,7 +43,7 @@ import { routeText } from '/js/traderoute/route-text.js';
  * What a flight on the map works with.
  *
  * @typedef {object} MapFlightPorts
- * @property {Pick<FlightStore, 'flight' | 'failure' | 'word' | 'read' | 'listen' | 'move' | 'note'>} store
+ * @property {Pick<FlightStore, 'flight' | 'hidden' | 'failure' | 'word' | 'read' | 'listen' | 'move' | 'note'>} store
  *     holds the flight and hears its changes
  * @property {(flight: Flight) => Pick<FlightRights, 'fly'>} rights tells whether the member may step it
  * @property {Pick<FlightPorts, 'later' | 'cancel'>} timers runs something after a delay
@@ -84,7 +84,7 @@ export class FlightOnMap {
                 if (!isRouteAddress(place)) return 'map.notFound';
                 if (await ports.store.read()) return null;
                 const { failure } = ports.store;
-                const lost = failure && lossOf(failure);
+                const lost = failure && lostText(failure);
                 if (lost === null) throw failure ?? new Error('The flight was not read in time');
                 return lost;
             },
@@ -102,12 +102,16 @@ export class FlightOnMap {
         this.pace = new FlightPace(ports.timers, () => this.events.onState());
         /** Why the last step does not count. */
         this.notice = /** @type {string | null} */ (null);
-        this.unlisten = ports.store.listen((flight) => {
+        this.unlisten = ports.store.listen((flight, { foreign }) => {
             if (this.flight === null) {
                 if (!this.isIt(flight)) return;
                 this.reading.rest();
             }
-            this.take(flight);
+            if (ports.store.hidden && !this.ended) {
+                // Only a step of the map that met this is not told elsewhere.
+                const isTold = foreign || this.pace.sending === null;
+                events.onLost(isTold ? null : routeText('flight.not.hidden'));
+            } else this.take(flight);
             this.events.onState();
         });
     }

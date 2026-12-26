@@ -20,6 +20,7 @@
 /** A stored route on the starmap: the state its address names, which follows its changes (REQ-TRADE-193). */
 
 import { krtFetch } from '/js/kernel/krt-fetch.js';
+import { lossOf } from '/js/traderoute/lost-answer.js';
 import { isRouteAddress, routePageUrl, writeMapRoute } from '/js/traderoute/map-route-address.js';
 import { hearRoute } from '/js/traderoute/map-route-live.js';
 import { missionRoutesUrl, storedRouteUrl } from '/js/traderoute/route-address.js';
@@ -59,7 +60,7 @@ import { routeText } from '/js/traderoute/route-text.js';
  * @typedef {object} RouteEvents
  * @property {() => void} onState hears of every change
  * @property {() => void} onReady hears that it is there for the first time
- * @property {(text: string) => void} onLost hears why there is none
+ * @property {(text: string | null) => void} onLost hears why there is none, null when the member was told
  */
 
 /**
@@ -70,11 +71,8 @@ import { routeText } from '/js/traderoute/route-text.js';
 /** The `data-map-retry` value that reads the route again. */
 export const RETRY_ROUTE = 'route';
 
-/** The refusal of the route tool while its switch is off. */
-const SWITCHED_OFF = 'TRADE_ROUTES_DISABLED';
-
-/** The answers to a route that is no id, that the member may not read and that does not exist. */
-const LOST = [400, 403, 404];
+/** The HTTP status for a route whose address is no id. */
+const NO_ID = 400;
 
 /**
  * Tells what a refused read means for the route.
@@ -82,11 +80,11 @@ const LOST = [400, 403, 404];
  * @param {unknown} error the refusal
  * @returns {'map.notFound' | 'map.off' | null} the text for a route that is not there, or null for one to try again
  */
-export function lossOf(error) {
-    const { status, problem } = /** @type {KrtReadError} */ (error);
-    const code = /** @type {{ code?: string } | null} */ (problem)?.code;
-    if (code === SWITCHED_OFF) return 'map.off';
-    return LOST.includes(status) ? 'map.notFound' : null;
+export function lostText(error) {
+    const loss = lossOf(error);
+    if (loss === 'off') return 'map.off';
+    const { status } = /** @type {KrtReadError} */ (error);
+    return loss !== null || status === NO_ID ? 'map.notFound' : null;
 }
 
 /**
@@ -100,7 +98,7 @@ async function readRoute(address) {
     try {
         return { stored: await krtFetch.getJson(storedRouteUrl(address.kind, address)) };
     } catch (error) {
-        const lost = lossOf(error);
+        const lost = lostText(error);
         if (lost === null) throw error;
         return { lost };
     }

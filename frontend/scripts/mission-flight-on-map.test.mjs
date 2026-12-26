@@ -25,7 +25,7 @@ import { later } from './flight-harness.mjs';
 import { Backend, BODY, flying, ID, openFlight, ROUTE, ticked } from './map-flight-harness.mjs';
 import { ONE, summary, tab, unit } from './mission-page.mjs';
 import { load } from './route-harness.mjs';
-import { settle } from './route-page.mjs';
+import { openPage, READS, settle } from './route-page.mjs';
 
 const { flightMapUrl, isRouteAddress, readMapRoute, routePageUrl, writeMapRoute } = load(
     ['map-route-address'],
@@ -392,4 +392,167 @@ test('a flight view that cannot be read says so and is read again', async () => 
     page.window.readChoices = async () => ({ limits: {}, shipName: () => 'Hull' });
     await page.press('view');
     assert.equal(page.window.views.length, 1);
+});
+
+/** How the server refuses everything about a flight whose mission is gone or hidden, or that it cannot serve. */
+const GONE = { status: 404 };
+const HIDDEN = { status: 403 };
+const OFF = { status: 404, code: 'TRADE_ROUTES_DISABLED' };
+const DOWN = { status: 503 };
+
+/** What the map says in its own line. */
+const message = (page) => page.element('starmap-message').markup;
+
+/** Opens the starmap on the flight with the real flight view over it. */
+async function openWithView() {
+    const state = manned();
+    state.loadingJobs = flying().loadingJobs;
+    const readRoute = async (url) => {
+        assert.equal(url, `/api/proxy/missions/${MISSION}/trade-routes`);
+        return { units: [unit('alpha', { aboard: true })] };
+    };
+    const page = await openMission(state, { readRoute });
+    const layer = await openPage({
+        templates: ['fragments/route-dialogs', 'fragments/flight-layer', 'fragments/flight-entry'],
+        entry: ['flight-layer', 'route-reads'],
+        answers: READS,
+    });
+    page.window.readChoices = layer.module.readRouteChoices;
+    page.window.views.push = (ports) => layer.module.openFlight(ports);
+    await page.press('view');
+    await page.pass(1);
+    const content = layer.document.getElementById('flight-layer-content');
+    assert.ok(content.querySelector('[data-flight-act="on"]'), 'the view shows the flight');
+    return {
+        ...page,
+        closed: () => layer.did.closed.includes('flight-layer'),
+        said: () => [...page.toasts(), ...layer.did.errors, ...layer.did.successes].join(),
+        note: () => content.querySelector('[data-flight-notice]')?.textContent ?? '',
+        go: async () => {
+            content.querySelector('[data-flight-act="on"]').click();
+            await settle();
+            await page.rest();
+        },
+    };
+}
+
+test('a deleted mission ends its flight on the map, at the next signal and at a press', async () => {
+    for (const how of ['signal', 'press']) {
+        const page = await openMission();
+        page.backend.refusal = GONE;
+        await (how === 'signal' ? page.signal() : page.press('on'));
+        assert.equal(page.element(ROUTE).hidden, false, 'the route stays');
+        assert.match(page.list(), /map\.flight\.ended/);
+        assert.doesNotMatch(page.list(), /data-map-flight=|role="alert"|data-map-route-page/);
+        assert.ok(!page.rooms.has(ROOM));
+        const told = how === 'signal' ? ['mission.flight.over<{0}|{1}>'] : [];
+        assert.deepEqual(page.toasts(), told);
+    }
+});
+
+test('a mission the member may no longer see takes its flight off the map, which says so once', async () => {
+    for (const how of ['signal', 'press']) {
+        const page = await openMission();
+        page.backend.refusal = HIDDEN;
+        await (how === 'signal' ? page.signal() : page.press('on'));
+        assert.equal(page.element(ROUTE).hidden, true);
+        assert.ok(!page.visited.at(-1).includes('missionFlight'), 'the address names it no longer');
+        assert.ok(!page.rooms.has(ROOM));
+        const said = `${message(page)} ${page.toasts().join()}`;
+        assert.equal(said.match(/flight\.not\.hidden/g)?.length, 1, how);
+        assert.doesNotMatch(said, /map\.notFound|flight\.over/);
+        page.backend.refusal = null;
+        const before = page.urls.length;
+        await page.pass(60);
+        assert.equal(page.urls.length, before, 'nobody asks for it any more');
+    }
+});
+
+test('a flight that was deleted or hidden before the map opened is not found', async () => {
+    for (const refusal of [GONE, HIDDEN]) {
+        const backend = new Backend(manned());
+        backend.refusal = refusal;
+        const page = await openMission(manned(), { backend });
+        assert.match(message(page), /map\.notFound/);
+        assert.deepEqual(page.toasts(), []);
+        assert.ok(!page.rooms.has(ROOM));
+    }
+});
+
+test('a tool that is switched off and a server that is down leave the flight on the map', async () => {
+    for (const [refusal, word] of [
+        [OFF, 'refused 404'],
+        [DOWN, 'flight.not.unknown'],
+    ]) {
+        const page = await openMission();
+        page.backend.refusal = refusal;
+        await page.signal();
+        assert.match(page.list(), /data-map-flight="on"/);
+        assert.doesNotMatch(page.list(), /role="alert"/);
+        await page.press('on');
+        assert.ok(page.list().includes(`<span>${word}`), word);
+        assert.match(page.list(), /data-map-flight="on"/);
+        assert.ok(page.rooms.has(ROOM));
+        assert.deepEqual(page.toasts(), []);
+        page.backend.refusal = null;
+        await page.press('on');
+        assert.match(page.list(), /data-map-flight-step="1"/);
+        assert.equal(notice(page), null);
+    }
+});
+
+test('the flight view over the map closes with a deleted or hidden mission, and the map follows', async () => {
+    for (const [refusal, word, reason] of [
+        [GONE, /mission\.flight\.over/g, /^flight\.not\.ended[^,]*$/],
+        [HIDDEN, /flight\.not\.hidden/g, /^refused 403$/],
+    ]) {
+        for (const how of ['signal', 'press']) {
+            const page = await openWithView();
+            page.backend.refusal = refusal;
+            await (how === 'signal' ? page.signal() : page.go());
+            assert.ok(page.closed(), `${refusal.status} at a ${how}`);
+            assert.equal(page.element(ROUTE).hidden, refusal === HIDDEN);
+            if (refusal === GONE) assert.match(page.list(), /map\.flight\.ended/);
+            const said = page.said();
+            if (how === 'signal') assert.equal(said.match(word)?.length, 1, said);
+            else assert.match(said, reason, 'told once');
+            assert.doesNotMatch(message(page), /flight\.not|map\.notFound/);
+        }
+    }
+});
+
+test('the flight view over the map stays with a tool that is off and a server that is down', async () => {
+    for (const refusal of [OFF, DOWN]) {
+        const page = await openWithView();
+        page.backend.refusal = refusal;
+        await page.signal();
+        assert.ok(!page.closed());
+        await page.go();
+        assert.ok(!page.closed());
+        const word = refusal === OFF ? 'refused 404' : 'flight.not.unknown';
+        assert.ok(page.note().includes(word), page.note());
+        assert.equal(page.element(ROUTE).hidden, false);
+        assert.equal(page.said(), '');
+        page.backend.refusal = null;
+        await page.go();
+        assert.deepEqual(page.backend.steps, ['0>1']);
+        assert.match(page.list(), /data-map-flight-step="1"/);
+        assert.equal(notice(page), null);
+    }
+});
+
+test('a member who comes back to the page reads the shown flight, and none after closing it', async () => {
+    const page = await openMission();
+    const before = page.urls.length;
+    page.online();
+    await settle();
+    assert.equal(page.urls.length, before + 1);
+    page.tabShown(false);
+    page.tabShown(true);
+    await settle();
+    assert.equal(page.urls.length, before + 2);
+    await page.click(BODY, { mapRouteClose: '' });
+    page.online();
+    await settle();
+    assert.equal(page.urls.length, before + 2);
 });

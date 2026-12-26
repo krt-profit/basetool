@@ -61,6 +61,19 @@ const template = (name) =>
         .replace(/<th:block (?=th:replace="[^"]*modalId='([^']+)')/g, '<th:block id="$1" ')
         .replace(/<th:block [^>]*titleId='([^']+)'[^>]*>/g, '$&<h2 id="$1"></h2>');
 
+/** The compiled scripts of the pages opened so far. */
+const scripts = new Map();
+
+/** Bundles the scripts of a page once. */
+function scriptOf(entries, real) {
+    const key = JSON.stringify([entries, real]);
+    if (!scripts.has(key)) {
+        const files = entries.map((name) => `traderoute/${name}.js`);
+        scripts.set(key, new vm.Script(bundleModule(files, real ? BROWSER_ONLY : STUBS)));
+    }
+    return scripts.get(key);
+}
+
 /** Tells an input from another field, as the scripts ask a browser. */
 class InputElement {
     static [Symbol.hasInstance](element) {
@@ -257,7 +270,7 @@ export async function openPage({
                 const { ok, status, body, after } = answer('GET', url);
                 await after;
                 if (ok) return body;
-                throw Object.assign(new Error('read'), { status, code: body?.code });
+                throw Object.assign(new Error('read'), { status, problem: body });
             },
         },
         krtLiveSync: {
@@ -318,12 +331,8 @@ export async function openPage({
                 response(answer(method, url, body && JSON.parse(body), headers)),
         });
     }
-    const module = vm.runInThisContext(
-        bundleModule(
-            [entry].flat().map((name) => `traderoute/${name}.js`),
-            real ? BROWSER_ONLY : STUBS,
-        ),
-    );
+    const module = scriptOf([entry].flat(), real).runInThisContext();
+
     await settle();
     return {
         module,

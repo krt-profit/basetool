@@ -50,7 +50,7 @@ const startedBy = ({ startId, jobId, routeIndex }, id = 'new') =>
     flight(['a', 'b'], { id, startId, startedFrom: { jobId, routeIndex } });
 
 /** Opens the planner on a computed route, with the flight that runs or none. */
-async function openPlanner(state, { source = null, answers = {} } = {}) {
+async function openPlanner(state, { source = null, answers = {}, ...more } = {}) {
     const shown = job([route([stop('a', []), stop('b', [])])]);
     const page = await openFlight(
         state,
@@ -63,7 +63,7 @@ async function openPlanner(state, { source = null, answers = {} } = {}) {
             },
             ...answers,
         },
-        { hash: '', work: { draft: {}, job: shown, asked: {}, source } },
+        { hash: '', work: { draft: {}, job: shown, asked: {}, source }, ...more },
     );
     const bar = page.document.getElementById('flight-bar');
     return {
@@ -109,6 +109,29 @@ test('a flight of a stored route names it', async () => {
         unitRouteId: 'u1',
     });
     assert.deepEqual(startedFrom({ kind: 'shared', id: null }), { sourceKind: 'SHARED' });
+});
+
+test('a flight names the source of the route it was pressed on, whatever opens meanwhile', async () => {
+    const [held, opened] = [Promise.withResolvers(), Promise.withResolvers()];
+    const next = job([route([stop('c', []), stop('d', [])])], { id: 'next' });
+    const page = await openPlanner(null, {
+        source: SAVED,
+        data: { liveSyncTopic: 'traderoutes:member', savedRoute: 'r2' },
+        slow: { [HELD.slice('GET '.length)]: held.promise },
+        answers: {
+            'POST /api/proxy/trade-routes/saved/r2/open': () => ({
+                body: { job: next, route: { ...SAVED, id: 'r2', name: 'Silver' } },
+                after: opened.promise,
+            }),
+        },
+    });
+    await page.fly();
+    opened.resolve();
+    await page.settle();
+    held.resolve({});
+    await page.settle();
+    const { jobId, savedRouteId } = page.starts().at(-1);
+    assert.deepEqual([jobId, savedRouteId], ['job', 'r1']);
 });
 
 test('a running flight is only replaced once the member agrees', async () => {

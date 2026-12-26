@@ -3355,6 +3355,8 @@ Einkaufswert" beside it.
 - A personal flight publishes to the live-sync room `traderoutes:{userId}`, sections `flight` and
   `flight-history`; a mission flight to `mission:{id}`, section `flight`. A page replaces the changed
   part in place (REQ-FE-001…010) and shows a toast for another device's change.
+- A page that holds a flight reads it again when the member returns to the tab and once the browser has a
+  connection again, a mission flight like a personal one.
 - Exchange clients poll the flight.
 
 **Acceptance**
@@ -3709,6 +3711,8 @@ label is in both message bundles. Phone means up to 768 px.
     device, and above the route as a flight that did not come from this start, which has not arrived so far.
   - Without an answer for a minute the page says that no new flight has started so far, and that the member
     can start again.
+  - The flight the page knew before tells nothing about a start, as it may be over: only a read after the
+    start does.
   - When an earlier request of the attempt already flies another route, the page says that this flight runs
     and does not open it. When its flight is over already, the page says that, and the next start is an
     attempt of its own.
@@ -3718,6 +3722,12 @@ label is in both message bundles. Phone means up to 768 px.
   that stores a route, above the route whose "Losfliegen" got no answer and above the lists for an entry of
   "Meine Flüge". No connection, a 5xx and the maintenance answer of the edge are a lost answer, never a
   refusal; an edit of the route whose job got lost counts among them.
+- **A flight the server no longer shows the member** is none for the page, and its view closes. After a 403,
+  as when they lost the right to see its mission, the page says "Du kannst diesen Flug nicht mehr sehen" and
+  waits for no write to it any more. A 404 reads like the answer that no flight runs, whether the flight, its
+  route or its mission is gone (REQ-TRADE-137). While the route tool is switched off, and after a 5xx, the
+  page keeps what it knows. A write the server refused keeps the server's reason, and the refusal of a write to
+  a flight that is over holds whatever the read after it says.
 - While a tick is under way its row says so, and so does the button of a step or an
   end.
 - "Ausverkauft" per buy job and "Keine Nachfrage" per sell job open the mark dialog with its report
@@ -3806,11 +3816,12 @@ label is in both message bundles. Phone means up to 768 px.
   fixing, inserting, marking or taking an alternative is about its terminals and runs on the route as
   it is now. Where the terminal is gone or already reached the view says so and asks for nothing. While
   another write of the route is under way both buttons wait, and the edit stays, as it does without a
-  connection.
+  connection. A member who lost the right to fly a mission flight can only put the edit away.
 - "Flug inzwischen geändert" (REQ-TRADE-146) is a danger banner that names what changed and on which
   device ("Dein Handy hat … abgehakt, während deine Änderung lief.") and the step not applied, with
   "Erneut ausführen" and "Verwerfen". An exchange client is named by its name, a device nobody knows
-  as "Ein anderes Gerät"; the toast of REQ-TRADE-144 names it the same way.
+  as "Ein anderes Gerät"; the toast of REQ-TRADE-144 names it the same way. In a mission flight that is "Ein
+  anderes Mitglied oder Gerät".
 - **After a lost answer the banner claims nothing** about the edit or the marks: "Keine Bestätigung für:
   …. Ob es noch gilt, siehst du am aktuellen Stand." stands where "Nicht ausgeführt: …" stands for an
   edit the server refused.
@@ -3842,8 +3853,8 @@ label is in both message bundles. Phone means up to 768 px.
 - The timeline of REQ-TRADE-066 with the diff block, the warnings and the money line; on phones the
   stop index (REQ-TRADE-078) with done stops greyed.
 - A work bar with "Rückgängig (n)" and "Wiederholen", the note that undo is held on the server for
-  every device (in a mission flight for every fleet crew) and that ticking clears it, and CTA
-  "Zurück zum Flug".
+  every device (in a mission flight for every fleet crew, whose edits it takes back too) and that ticking
+  clears it, and CTA "Zurück zum Flug".
 
 **Acceptance**
 
@@ -3898,7 +3909,17 @@ a reconnect; it hears the member's room while a flight runs.
   Kopie fliegen" (REQ-TRADE-137). The crew card (REQ-TRADE-113) carries the same action.
 - The list of the routes tells the page which action fits. `flies` per route is the answer the write
   gives: of the units the running flight started with while one runs, else of the route's fleet.
-  `frozen` says that the mission is completed or cancelled; then no flight is offered.
+  `frozen` says that the mission is completed or cancelled; then no start and no joining is offered, while
+  watching a running flight and flying an own copy stay.
+- Every rule for the writes to a personal flight holds for a mission flight (REQ-TRADE-144, REQ-TRADE-156):
+  the page follows the flight while its view or its plan is open and while a write to it may still count.
+  With the view closed the plan and the crew card say what became of that write.
+- The texts of a mission flight speak of the fleet, never of the member's own flight, hangar or "Meine
+  Flüge". Abandoning it says that it ends for the whole fleet and that the entry stays with the mission
+  route (REQ-TRADE-152).
+- A signal of the flight reads the flights that show or are waited for, also while the list of the routes
+  cannot be read. As it does not tell a start or an end from a tick, it has the list read as well, at most
+  once in 30 seconds.
 - An ended mission flight: "Letzter Einsatzflug: <outcome> <date> · verdient n von geplant m aUEC"
   with "Details" (stop, side, commodity, planned and actual quantity, actual price).
 
@@ -3910,6 +3931,10 @@ a reconnect; it hears the member's room while a flight runs.
   reload. *`mission-flight.test.mjs`.*
 - [x] The running mission flight opens on the starmap from its card and its flight view.
   *`mission-flight.test.mjs`, `mission-flight-on-map.test.mjs`.*
+- [x] A start nobody confirmed opens no flight that ended before it. *`mission-flight.test.mjs`.*
+- [x] A write without an answer is told with the view and the plan closed, and a flight the member may no
+  longer see closes. *`mission-flight.test.mjs`, `mission-random.test.mjs`.*
+- [x] A mission flight shows no text that speaks of the member's own flight. *`mission-flight.test.mjs`.*
 - [x] `flies` equals what the write allows for every kind of viewer, also after units joined and
   left the fleet during the flight. *`MissionFlyersTest`.*
 
@@ -4608,8 +4633,12 @@ backend's registry where the backend publishes, under the section-map parity of 
   answered, also when the member may not step the flight any more and the buttons are gone.
 - What became of a write without an answer (REQ-TRADE-156) stands in the bar of the running flight
   (REQ-TRADE-161). A mission flight has no bar, so there it stands beside the buttons with "Ausblenden".
-- When the flight ends, the route stays with "Flug beendet", without buttons and without the link to the
-  flight. Another flight of the member does not take its place.
+- When the flight ends, also with its deleted mission, the route stays with "Flug beendet", without buttons
+  and without the link to the flight. Another flight of the member does not take its place.
+- A flight the member may no longer see leaves the map, which says so once. One that was gone or hidden
+  before the map opened reads "Route nicht gefunden". While the route tool is off or the server does not
+  answer, the flight stays as it was read last, and a step says why it does not count.
+- A member who comes back to the page has the shown flight read again.
 
 **Acceptance**
 
@@ -4621,6 +4650,8 @@ backend's registry where the backend publishes, under the section-map parity of 
 - [x] A step without an answer gets its word from the next states of the flight, and who left the crew
   reads why their step does not count (`mission-flight-on-map.test.mjs`).
 - [x] A closed or ended route tells no change of its flight (`mission-flight-on-map.test.mjs`).
+- [x] A deleted mission ends its flight on the map and a hidden one takes it off, at a signal and at a step,
+  also with the flight view over the map (`mission-flight-on-map.test.mjs`).
 
 #### REQ-TRADE-195 — A small map accompanies each route
 

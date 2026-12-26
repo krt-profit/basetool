@@ -21,6 +21,7 @@
 
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { routeOf } from '/js/traderoute/flight-source.js';
+import { flightKey } from '/js/traderoute/flight-text.js';
 import { shipLabel } from '/js/traderoute/route-timeline.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
@@ -52,7 +53,7 @@ export function flightHints(scene) {
         ...(pricesChanged
             ? [
                   krtHtml`<div class="alert alert-info flight-hint" id="flight-hint-prices" data-flight-hint="prices"><p>${routeText(
-                      'flight.prices',
+                      flightKey(flight, 'flight.prices'),
                   )}</p>${button('check', 'flight.prices.check')}</div>`,
               ]
             : []),
@@ -67,7 +68,7 @@ export function flightHints(scene) {
         ...(gone
             ? [
                   krtHtml`<div class="alert alert-info flight-hint" id="flight-hint-gone" data-flight-hint="gone"><p>${routeText(
-                      'flight.ships.gone',
+                      flightKey(flight, 'flight.ships.gone'),
                       gone,
                   )}</p></div>`,
               ]

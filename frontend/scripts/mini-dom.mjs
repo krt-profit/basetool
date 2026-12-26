@@ -50,6 +50,20 @@ function split(selector, separator) {
     return parts.map((part) => part.trim()).filter(Boolean);
 }
 
+/** The paths of the selectors asked for so far, as every element of a search asks for the same one. */
+const paths = new Map();
+
+/** Finds the paths of a selector, each as its steps from the outermost to the element. */
+function pathsOf(selector) {
+    if (!paths.has(selector)) {
+        paths.set(
+            selector,
+            split(selector, ',').map((path) => split(path, ' ')),
+        );
+    }
+    return paths.get(selector);
+}
+
 /** Numbers the elements, so that no two are the same to a comparison. */
 let serial = 0;
 
@@ -311,15 +325,15 @@ class MiniElement {
     }
 
     matches(selector) {
-        return split(selector, ',').some((path) => {
-            const steps = split(path, ' ');
-            if (!this.fits(steps.pop())) return false;
+        return pathsOf(selector).some((steps) => {
+            let left = steps.length - 1;
+            if (!this.fits(steps[left])) return false;
             let at = this.parentNode;
-            while (steps.length > 0 && at) {
-                if (at.fits(steps.at(-1))) steps.pop();
+            while (left > 0 && at) {
+                if (at.fits(steps[left - 1])) left -= 1;
                 at = at.parentNode;
             }
-            return steps.length === 0;
+            return left === 0;
         });
     }
 
