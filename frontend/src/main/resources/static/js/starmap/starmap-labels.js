@@ -96,6 +96,9 @@ const END_ROOM = 4;
 /** What a line over something else costs the chosen name, as covered square pixels. */
 const LINE_OVER = 60;
 
+/** How far from the edge and the buttons a name can surely move on with the map, in pixels. */
+const ROOM_TO_MOVE = 28;
+
 /** The order in which the names take their spots. */
 const ORDER = { selected: 0, body: 1, single: 2, other: 3 };
 
@@ -267,52 +270,77 @@ export function placeRowLabels(nodes, width, { selected, cursor, front }, signs)
 }
 
 /**
- * Finds the spot that costs least.
+ * Finds the spots that cost least.
  *
- * @param {LabelSpot[]} spots the spots, at least one
+ * @param {LabelSpot[]} spots the spots
  * @param {(spot: LabelSpot) => number} costOf what a spot costs
- * @returns {LabelSpot} the first of the cheapest
+ * @returns {LabelSpot[]} the cheapest, which all cost the same
  */
 function cheapest(spots, costOf) {
     const costs = spots.map(costOf);
-    return spots[costs.indexOf(Math.min(...costs))];
+    const least = Math.min(...costs);
+    return spots.filter((_, index) => costs[index] === least);
+}
+
+/**
+ * What counts for the spots of a name.
+ *
+ * @typedef {object} SpotRules
+ * @property {(spot: LabelSpot) => boolean} isGood whether a spot is free with a clear line
+ * @property {(spot: LabelSpot) => boolean} isInSight whether it lies on the map and clear of the buttons
+ * @property {(spot: LabelSpot) => number} costOf what one costs that is not good
+ * @property {(spot: LabelSpot) => number} clearanceOf how far it is from the edge and the buttons
+ */
+
+/**
+ * Finds the spot of the chosen object's name that can move on farthest with the level: a free one, with
+ * the whole name before its short form and beside the object before apart. Where none is free, it is
+ * one that covers least among those with room to move.
+ *
+ * @param {LabelSpot[]} near the spots beside the object
+ * @param {LabelSpot[]} far those apart from it
+ * @param {SpotRules} rules what counts for a spot
+ * @param {string} name the whole name
+ * @returns {LabelSpot} the spot
+ */
+function lastingSpot(near, far, { isGood, costOf, clearanceOf }, name) {
+    const isWhole = (/** @type {LabelSpot} */ { text }) => text === name;
+    const good = [near, far]
+        .map((spots) => spots.filter(isGood))
+        .flatMap((spots) => [spots.filter(isWhole), spots])
+        .find((spots) => spots.length > 0);
+    const all = [...near, ...far];
+    const roomy = all.filter((spot) => clearanceOf(spot) >= ROOM_TO_MOVE);
+    const best = good ?? (roomy.length > 0 ? cheapest(roomy, costOf) : all);
+    return cheapest(best, (spot) => -clearanceOf(spot))[0];
 }
 
 /**
  * Chooses the spot of a name. While the level is moved it is the one the name had, or none; at rest it
  * is a free one beside the object, else the one it had, else a free one apart. The chosen object's name
- * always gets one. While the level is moved it looks for another only when it is out of sight, and takes
- * the one that can move on farthest.
+ * always gets one. While the level is moved it looks for another only when it is out of sight.
  *
  * @param {{ same: LabelSpot | null, beside: () => LabelSpot[], apart: () => LabelSpot[] }} spots the
  *     spot of the drawing before, and those beside the object and apart from it
- * @param {{ isGood: (spot: LabelSpot) => boolean, isInSight: (spot: LabelSpot) => boolean, costOf: (spot: LabelSpot) => number, clearanceOf: (spot: LabelSpot) => number }} rules
- *     whether a spot is free with a clear line, whether it lies on the map and clear of the buttons,
- *     what one costs that is not good, and how far it is from the edge and the buttons
+ * @param {SpotRules} rules what counts for a spot
  * @param {{ still: boolean, isChosen: boolean, name: string }} state whether the level rests, whether
  *     the object is the chosen one, and its whole name
  * @returns {LabelSpot | null} the spot, or null for no name
  */
-function chooseSpot(
-    { same, beside, apart },
-    { isGood, isInSight, costOf, clearanceOf },
-    { still, isChosen, name },
-) {
+function chooseSpot({ same, beside, apart }, rules, { still, isChosen, name }) {
+    const { isGood, isInSight, costOf } = rules;
     const stays = same && isGood(same) ? same : null;
     if (!still) {
         if (stays || !isChosen) return stays;
         if (same && isInSight(same)) return same;
-        const [near, far] = [beside(), apart()];
-        const good = [near, far].map((spots) => spots.filter(isGood));
-        const best = good.find((spots) => spots.length > 0) ?? [...near, ...far];
-        return cheapest(best, (spot) => -clearanceOf(spot));
+        return lastingSpot(beside(), apart(), rules, name);
     }
     if (stays && !stays.leader && stays.text === name) return stays;
     const near = beside();
     const free = near.find(isGood) ?? stays;
     if (free) return free;
     const far = apart();
-    return far.find(isGood) ?? (isChosen ? cheapest([...near, ...far], costOf) : null);
+    return far.find(isGood) ?? (isChosen ? cheapest([...near, ...far], costOf)[0] : null);
 }
 
 /**

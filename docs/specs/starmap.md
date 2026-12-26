@@ -118,10 +118,12 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
 - While the map is dragged, zoomed or turned, a name keeps its place beside its object. Once it no
   longer fits there it is left out, never moved elsewhere. The chosen object's stays as long as it lies
   on the map and clear of the buttons; then it moves at once to the free place farthest from the edge and
-  the buttons, one beside the object first. The names look for new places when the map has rested for a
-  fifth of a second, or at once when the view jumps in one step, as with reduced motion. A name that
-  still stands well beside its object keeps its side then, right beyond the ring or the signs the object
-  has by now.
+  the buttons, one beside the object first, with the whole name before its short code. Where none is
+  free, it covers least among the places at least 28 px from the edge and the buttons, and takes the
+  farthest of those that cover the same; only where there is no such place does it take the farthest of
+  all, whatever that covers. The names look for new places when the map has rested for a fifth of a
+  second, or at once when the view jumps in one step, as with reduced motion. A name that still stands
+  well beside its object keeps its side then, right beyond the ring or the signs the object has by now.
 - Celestial bodies, landing zones, stations and gateways always show their name, shortened or left out
   only where there is no room. Other places show it when chosen or touched, or when there is room.
 - The whole level and the names keep out from under the buttons on the map, on a phone too.
@@ -144,9 +146,15 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
 - [x] Through a whole turn, a zoom in and out and a drag, no name jumps and none appears, and a drawing
   tries no more places than names were shown before (`starmap-names.test.mjs`). Wheel, drag and smooth
   movement wait for the rest, a cut and another view do not (`starmap-steps.test.mjs`).
-- [x] While the map is dragged, the name of the chosen object lies on the map and clear of the buttons
-  as long as the middle of the object is on the map. It moves only when it would not, and not in two
-  steps running (`starmap-names.test.mjs`).
+- [x] Tested with three bodies and two places of Pyro, each chosen and dragged in four directions over
+  the top view at zoom 1.5, on five map sizes: the name lies on the map and clear of the buttons as
+  long as the middle of the object is on the map. It moves only when it would come within 20 px of the
+  edge or of a button, and not in two steps running (`starmap-names.test.mjs`).
+- [x] In the same drags, 320 px each, with every object of Pyro chosen in turn and as long as its middle
+  is on the map, its name moves at most three times in a drag. It then covers no more than the place
+  where it would stand at rest, up to the 60 px² that a line over something counts, if that place is
+  48 px from the edge and the buttons. The name of a Lagrange point, chosen and dragged like that,
+  stays whole when the whole name would stand beside the object at rest (`starmap-names.test.mjs`).
 - [x] Once the signs of a layer are switched off or stand elsewhere, no name stays apart from its object
   without a line (`starmap-names.test.mjs`).
 - [x] A name starts 5 px beyond the ring of the keyboard cursor, at a celestial body too, in all three
