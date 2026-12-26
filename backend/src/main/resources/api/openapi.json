@@ -18969,7 +18969,7 @@
         "security" : [ {
           "bearer-jwt" : [ ]
         } ],
-        "summary" : "List the live UEX cities and stations that link to no starmap object.",
+        "summary" : "List the live UEX cities and stations that wait for a starmap object.",
         "tags" : [ "catalogue" ],
         "x-domain" : "catalogue"
       }

@@ -3419,8 +3419,10 @@ it. An object whose storage a redirect hands to another is never proposed; the o
 storage is, through its own registration, and its proposal names the objects that use it. The list
 is ordered by star system, then by English name, else class name.
 
-Below the proposals the page lists the live cities and space stations without a link as „wartet auf
-ein Kartenobjekt". Once linked, by the import or by hand, they become proposals. The alert
+Below the proposals the page lists the live cities and space stations without a storage place as
+„wartet auf ein Kartenobjekt" that link to no object, or to a retired one or one an admin hid, unless
+its proposal was dismissed. Once linked to another object, by the import or by hand, they become
+proposals. The alert
 `StoragePlaceUnconfirmed` (`warning`) fires when a live city or space station has had no storage
 place for more than seven days and its proposal was not dismissed
 ([`observability.md`](observability.md)). The days count from when UEX first reported the place live
@@ -3461,6 +3463,8 @@ the open proposals.
 - [x] A live city or station linked to an object without a place is proposed, one without player
   storage included; its dialog opens with the UEX name.
 - [x] A live city or station without a link is listed as waiting, and becomes a proposal once linked.
+- [x] One without a storage place whose object left the game or was hidden by an admin is listed as
+  waiting as well, and counts for the alert.
 - [x] The alert fires for a live city without a place after seven days, and not for a dismissed one.
 - [x] A dismissed proposal does not come back and is audited once; a second dismissal is a `409`.
 - [x] A later APPLY that drops the registration drops the proposal.
@@ -3936,15 +3940,15 @@ two rows and the feeds announce a place's entries once.
 - [x] A new object of a longer name or of another type moves nothing, and its review case offers it.
 - [x] An object the game had beside the vanished one moves nothing, also when it left the game before the
   vanished one or with it and returns alone.
-- [x] An object another city links to moves nothing, and neither does one the city of a living place
-  matches while that place protects its link, nor one an admin linked to an outpost before.
-- [x] A station for which the import finds an object of another type by its name, and another one by its
-  nickname, moves nothing, and the only object of two stations moves neither place.
 - [x] A namesake below the same or another parent that vanished in the same run or an earlier one, or that
   an admin hid, moves nothing.
 - [x] A station that got a new GUID before it had a place keeps its place at every later change.
 - [x] Two namesakes that left before one object came move nothing.
 - [x] An outpost or a point of interest of the name moves nothing.
+- [x] An object another city links to moves nothing, and neither does one the city of a living place
+  matches while that place protects its link, nor one an admin linked to an outpost before.
+- [x] A station for which the import finds an object of another type by its name, and another one by its
+  nickname, moves nothing, and the only object of two stations moves neither place.
 - [x] An object of the name below another parent, an unplaced duplicate, an object of the nickname or one
   spelled without spaces beside the match moves nothing. The only object moves the place also when the
   catalogue states that it has no position.

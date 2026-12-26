@@ -4855,7 +4855,7 @@ alerts never carry `source="P4K"`.
 - **UEX places without a storage place.**
   `basetool_catalogue_uex_places_unconfirmed{state}` (`UnconfirmedUexPlaceGauges`) counts the live UEX cities and space stations
   without a storage place whose proposal was not dismissed, `state` being `proposed` or `waiting`
-  (no starmap object yet), and
+  (no starmap object, or one that left the game or was hidden), and
   `basetool_catalogue_uex_place_unconfirmed_oldest_age_seconds` the age of the oldest (REQ-P4K-086),
   counted from when its row was stored, went live or lost its storage place, whichever came last, and
   `0` while there is none. Both are read on every sample; the dashboard below shows them under the

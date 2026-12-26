@@ -714,7 +714,7 @@ For more than seven days the scmdb list in force has not been the one for the im
 
 ### StoragePlaceUnconfirmed
 
-For more than seven days a live UEX city or space station has had no storage place (REQ-P4K-086), so members cannot store there. Open `/admin/starmap`. A place named by a proposal: create its storage place, or dismiss the proposal when it needs none. A place under *Wartet auf ein Kartenobjekt*: import the current P4K catalogue, or link it by hand under *UEX-Verknüpfungen* when the import does not match its name. The alert clears once every place has a storage place or a dismissed proposal.
+For more than seven days a live UEX city or space station has had no storage place (REQ-P4K-086), so members cannot store there. Open `/admin/starmap`. A place named by a proposal: create its storage place, or dismiss the proposal when it needs none. A place under *Wartet auf ein Kartenobjekt*: import the current P4K catalogue, or link it by hand under *UEX-Verknüpfungen* when the import does not match its name or its object left the game or was hidden. The alert clears once every place has a storage place or a dismissed proposal.
 
 ### JobOrderStale / RefineryOrderStale / OperationStale
 
