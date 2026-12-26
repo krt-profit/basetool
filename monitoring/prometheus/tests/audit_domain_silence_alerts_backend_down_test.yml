@@ -8,10 +8,28 @@ tests:
     interval: 5m
     input_series:
       - series: 'basetool_audit_events_total{job="basetool-backend", instance="backend:11261", domain="JOB_ORDER"}'
-        values: "0+1x2 2x9120"
+        values: "2x48"
       - series: 'up{job="basetool-backend", instance="backend:11261"}'
-        values: "0x9122"
+        values: "0x48"
     alert_rule_test:
-      - eval_time: 760h
+      - eval_time: 4h
         alertname: AuditDomainSilenceAnomaly
         exp_alerts: []
+
+  - name: fires - the same quiet domain while the backend is up
+    interval: 5m
+    input_series:
+      - series: 'basetool_audit_events_total{job="basetool-backend", instance="backend:11261", domain="JOB_ORDER"}'
+        values: "2x48"
+      - series: 'up{job="basetool-backend", instance="backend:11261"}'
+        values: "1x48"
+    alert_rule_test:
+      - eval_time: 4h
+        alertname: AuditDomainSilenceAnomaly
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              domain: JOB_ORDER
+            exp_annotations:
+              summary: "Audit domain silent 30d (JOB_ORDER)"
+              description: "The JOB_ORDER audit domain recorded zero events in 30 days while the backend is up — this domain may have lost its audit wiring (REQ-AUDIT-001) even though other domains are still active."

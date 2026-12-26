@@ -1,7 +1,7 @@
 rule_files:
   - ../alerts/business.yml
 
-evaluation_interval: 1m
+evaluation_interval: 30m
 
 tests:
   - name: fires - one client is refused at a steady rate for three hours

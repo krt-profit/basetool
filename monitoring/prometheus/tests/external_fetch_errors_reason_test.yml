@@ -2,7 +2,7 @@ rule_files:
   - ../alerts/business.yml
   - ../alerts/infrastructure.yml
 
-evaluation_interval: 1m
+evaluation_interval: 5m
 
 tests:
   - name: suppressed - standing census floor plus a burst of five incomplete walks

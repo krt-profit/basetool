@@ -7,8 +7,8 @@
 """Fail when the promtool alert-rule unit tests outgrow their time budget in CI.
 
 ``promtool test rules`` evaluates every rule its ``rule_files`` load once per
-``evaluation_interval``, from 0 up to the latest ``eval_time`` of each test group. A test file
-therefore costs
+``evaluation_interval``, from the start of each test group up to its latest ``eval_time``, which
+counts from the group's ``start_timestamp``. A test file therefore costs
 
     sum over its groups of (latest eval_time // evaluation_interval + 1) * rules loaded
 
@@ -57,7 +57,7 @@ DURATION_PART = re.compile(r"(\d+)(ms|y|w|d|h|m|s)")
 HINT = (
     "Raise evaluation_interval in the costliest files to a value that divides every eval_time "
     "in the file and the for: of each alert it tests, and give every test group its own "
-    "interval: (monitoring/README.md, 'What a rule test costs')."
+    "interval:, or shorten their timelines (monitoring/README.md, 'What a rule test costs')."
 )
 
 
@@ -156,7 +156,7 @@ def rule_paths(test_file: Path, patterns: list[str]) -> list[Path]:
 
 
 def group_steps(test_file: Path, index: int, group: dict, interval_ms: int) -> int:
-    """Count the evaluation steps of one test group, from 0 to its latest ``eval_time``."""
+    """Count the evaluation steps of one test group, from its start to its latest ``eval_time``."""
     where = f"{test_file} tests[{index}]"
     cases = (group.get("alert_rule_test") or []) + (group.get("promql_expr_test") or [])
     latest = max((parse_duration_ms(c.get("eval_time"), where) for c in cases), default=0)
