@@ -95,8 +95,6 @@ final class BodyGroups {
   }
 
   private static double distance(@Nullable StarmapPosition a, @NotNull StarmapPosition b) {
-    return a == null
-        ? Double.POSITIVE_INFINITY
-        : Math.hypot(Math.hypot(a.x() - b.x(), a.y() - b.y()), a.z() - b.z());
+    return a == null ? Double.POSITIVE_INFINITY : a.distanceTo(b);
   }
 }

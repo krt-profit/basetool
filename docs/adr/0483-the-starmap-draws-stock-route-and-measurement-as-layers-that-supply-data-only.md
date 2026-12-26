@@ -1,6 +1,6 @@
 # ADR-0483 — The starmap draws stock, route and measurement as layers that supply data only
 
-- **Status:** Accepted (partly implemented: the layer system and the stock layers)
+- **Status:** Accepted (partly implemented: stock and measurement; the route layer comes with #4175)
 - **Date:** 2026-12-22
 - **Deciders:** Repository owner (@greluc)
 - **Related:** spec [`starmap.md`](../specs/starmap.md) (REQ-MAP-031) · #4352 · #2828 ·

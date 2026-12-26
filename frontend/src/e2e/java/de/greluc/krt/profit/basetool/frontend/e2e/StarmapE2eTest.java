@@ -26,6 +26,7 @@ import com.microsoft.playwright.BrowserContext;
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Playwright;
+import com.microsoft.playwright.options.BoundingBox;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -61,6 +62,18 @@ class StarmapE2eTest {
 
   /** The seeded commodity, which only the outpost trades. */
   private static final String WARE = "E2E Starmap Ware";
+
+  /** Five filters, whose chips are wider together than a phone. */
+  private static final String EQUIPMENT = "REFINERY,HOSPITAL,REFUEL,REPAIR,FREIGHT_ELEVATOR";
+
+  /** Marks a row whose right edge hides a part of it. */
+  private static final Pattern CLIPPED_END = Pattern.compile("is-clipped-end");
+
+  /** Tells whether nothing covers the whole width of a button at half its height. */
+  private static final String TAKES_A_TAP =
+      "button => { const box = button.getBoundingClientRect();"
+          + " return [box.left + 1, (box.left + box.right) / 2, box.right - 1].every(x =>"
+          + " button.contains(document.elementFromPoint(x, (box.top + box.bottom) / 2))); }";
 
   /** Asks the browser what the page asks before it offers the view 3D. */
   private static final String HAS_WEBGL2 =
@@ -306,6 +319,81 @@ class StarmapE2eTest {
     }
   }
 
+  /**
+   * On a phone the filter chips are one row that scrolls sideways. At its end the last chip's
+   * button and the reset can be tapped beside the buttons of the map (REQ-MAP-012).
+   *
+   * @param width the width of the phone in pixels, held upright or sideways
+   * @param height its height in pixels
+   */
+  @ParameterizedTest
+  @CsvSource({"375, 812", "812, 375"})
+  void onAPhoneTheFilterChipsAreOneRowWhoseEndCanBeTapped(int width, int height) {
+    String baseUrl = STACK.baseUrl();
+    Path storageState = E2eSupport.authenticatedStorageState(browser, baseUrl, USERNAME, PASSWORD);
+    try (BrowserContext context =
+        browser.newContext(
+            new Browser.NewContextOptions()
+                .setIgnoreHTTPSErrors(true)
+                .setViewportSize(width, height)
+                .setStorageStatePath(storageState))) {
+      Page page = context.newPage();
+      try {
+        E2eSupport.navigate(page, baseUrl + "/starmap?equipment=" + EQUIPMENT);
+        Locator chips = page.locator("#starmap-chips");
+        Locator removes = chips.locator(".filter-chip__remove");
+        Locator reset = chips.locator(".filter-chips__reset");
+        assertThat(removes).hasCount(5);
+        assertThat(page.locator("#starmap-places")).hasAttribute("data-sheet", "half");
+        Assertions.assertEquals(
+            1, removes.all().stream().map(chip -> chip.boundingBox().y).distinct().count());
+        assertThat(chips).hasClass(CLIPPED_END);
+
+        chips.evaluate("row => row.scrollTo(row.scrollWidth, 0)");
+        assertThat(chips).not().hasClass(CLIPPED_END);
+        Assertions.assertEquals(true, reset.evaluate(TAKES_A_TAP), "the reset");
+        Assertions.assertEquals(true, removes.last().evaluate(TAKES_A_TAP), "the last chip");
+
+        page.mouse().click(middleX(removes.last()), middleY(removes.last()));
+        assertThat(removes).hasCount(4);
+        chips.evaluate("row => row.scrollTo(row.scrollWidth, 0)");
+        page.mouse().click(middleX(reset), middleY(reset));
+        assertThat(removes).hasCount(0);
+        assertThat(chips).isHidden();
+      } catch (RuntimeException | AssertionError failure) {
+        E2eSupport.dump(page, "starmap-chips");
+        throw failure;
+      }
+    }
+  }
+
+  /** A lone filter chip shows its whole text beside its button on a phone (REQ-MAP-012). */
+  @Test
+  void onAPhoneALoneFilterChipShowsItsWholeText() {
+    String baseUrl = STACK.baseUrl();
+    Path storageState = E2eSupport.authenticatedStorageState(browser, baseUrl, USERNAME, PASSWORD);
+    try (BrowserContext context =
+        browser.newContext(
+            new Browser.NewContextOptions()
+                .setIgnoreHTTPSErrors(true)
+                .setViewportSize(375, 812)
+                .setStorageStatePath(storageState))) {
+      Page page = context.newPage();
+      try {
+        E2eSupport.navigate(page, baseUrl + "/starmap?equipment=FREIGHT_ELEVATOR");
+        Locator text = page.locator("#starmap-chips .filter-chip__text");
+        assertThat(text).hasCount(1);
+        Assertions.assertEquals(
+            true, text.evaluate("text => text.scrollWidth <= text.clientWidth"), "uncut");
+        Assertions.assertEquals(
+            middleY(text), middleY(page.locator("#starmap-chips .filter-chip__remove")), 1);
+      } catch (RuntimeException | AssertionError failure) {
+        E2eSupport.dump(page, "starmap-lone-chip");
+        throw failure;
+      }
+    }
+  }
+
   /** Every tile of the filter holds its name beside a number of three digits in both languages. */
   @ParameterizedTest
   @CsvSource({"de, 1280, 800", "de, 375, 812", "en, 1280, 800", "en, 375, 812"})
@@ -405,6 +493,28 @@ class StarmapE2eTest {
     return page.locator(
         "#starmap-chips .filter-chip",
         new Page.LocatorOptions().setHas(page.locator("[data-map-filter='good']")));
+  }
+
+  /**
+   * Measures where a part of the page has its middle.
+   *
+   * @param part the part
+   * @return the distance from the left in pixels
+   */
+  private static double middleX(Locator part) {
+    BoundingBox box = part.boundingBox();
+    return box.x + box.width / 2;
+  }
+
+  /**
+   * Measures where a part of the page has its middle.
+   *
+   * @param part the part
+   * @return the distance from the top in pixels
+   */
+  private static double middleY(Locator part) {
+    BoundingBox box = part.boundingBox();
+    return box.y + box.height / 2;
   }
 
   /**

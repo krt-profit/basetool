@@ -789,6 +789,9 @@ GET /api/v1/starmap | StarmapController#getStarmap | pre=isAuthenticated() | url
 GET /api/v1/starmap/matches/commodity | StarmapMatchController#getCommodityOffers | pre=isAuthenticated() | url=anyRequest -> authenticated
 GET /api/v1/starmap/matches/item | StarmapMatchController#getItemOffers | pre=isAuthenticated() | url=anyRequest -> authenticated
 GET /api/v1/starmap/matches/stock | StarmapMatchController#getStockPlaces | pre=isAuthenticated() | url=anyRequest -> authenticated
+POST /api/v1/starmap/measurements | MeasurementController#measure | pre=isAuthenticated() | url=anyRequest -> authenticated
+GET /api/v1/starmap/measurements/drives | MeasurementController#getMeasuringDrives | pre=isAuthenticated() | url=anyRequest -> authenticated
+GET /api/v1/starmap/measurements/ships | MeasurementController#getMeasuringShips | pre=isAuthenticated() | url=anyRequest -> authenticated
 GET /api/v1/starmap/places | StarmapPlaceController#getPlace | pre=isAuthenticated() | url=anyRequest -> authenticated
 GET /api/v1/starmap/places/shops | StarmapPlaceController#getShops | pre=isAuthenticated() | url=anyRequest -> authenticated
 GET /api/v1/starmap/places/shops/items | StarmapPlaceController#getShopItems | pre=isAuthenticated() | url=anyRequest -> authenticated

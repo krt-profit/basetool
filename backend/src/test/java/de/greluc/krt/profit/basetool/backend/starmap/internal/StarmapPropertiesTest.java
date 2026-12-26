@@ -21,12 +21,17 @@ package de.greluc.krt.profit.basetool.backend.starmap.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.boot.validation.autoconfigure.ValidationAutoConfiguration;
+import org.springframework.core.env.StandardEnvironment;
+import org.springframework.core.env.SystemEnvironmentPropertySource;
 
 /** The settings of the starmap start with the values of the spec and refuse impossible ones. */
 class StarmapPropertiesTest {
@@ -50,6 +55,51 @@ class StarmapPropertiesTest {
     runner
         .withPropertyValues("starmap.grouping.max-distance=0")
         .run(context -> assertThat(context).hasFailed());
+  }
+
+  @Test
+  @DisplayName("ten points and sixty measurements a minute are the defaults of the spec")
+  void theMeasuringDefaultsAreThoseOfTheSpec() {
+    runner.run(context ->
+        assertThat(context.getBean(StarmapProperties.class).measure())
+            .isEqualTo(new StarmapProperties.Measure(10, 60)));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"starmap.measure.max-points=1", "starmap.measure.budget=0"})
+  @DisplayName("a limit that lets nobody measure stops the start")
+  void aLimitThatLetsNobodyMeasureIsRefused(String property) {
+    runner.withPropertyValues(property).run(context -> assertThat(context).hasFailed());
+  }
+
+  @Test
+  @DisplayName("the environment variables of the compose file set the limits of measuring")
+  void theEnvironmentSetsTheLimits() {
+    runner
+        .withInitializer(context ->
+            context
+                .getEnvironment()
+                .getPropertySources()
+                .addFirst(
+                    new SystemEnvironmentPropertySource(
+                        StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME,
+                        Map.of("STARMAP_MEASURE_MAX_POINTS", "4", "STARMAP_MEASURE_BUDGET", "7"))))
+        .run(context ->
+            assertThat(context.getBean(StarmapProperties.class).measure())
+                .isEqualTo(new StarmapProperties.Measure(4, 7)));
+  }
+
+  @Test
+  @DisplayName("the settings lower the ten points of the request and never raise them")
+  void theSettingsNeverRaiseThePoints() {
+    runner
+        .withPropertyValues("starmap.measure.max-points=11")
+        .run(context -> assertThat(context).hasFailed());
+    runner
+        .withPropertyValues("starmap.measure.max-points=3")
+        .run(context ->
+            assertThat(context.getBean(StarmapProperties.class).measure().maxPoints())
+                .isEqualTo(3));
   }
 
   @EnableConfigurationProperties(StarmapProperties.class)

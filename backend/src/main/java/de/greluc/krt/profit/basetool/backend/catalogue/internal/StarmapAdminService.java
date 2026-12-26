@@ -26,6 +26,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationReferenceDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository.StationStoragePlaceRow;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.SurfaceType;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.events.TravelDataChangedEvent;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.kernel.BusinessConflictException;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
@@ -50,6 +51,7 @@ import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
@@ -61,8 +63,9 @@ import org.springframework.transaction.annotation.Transactional;
  * The admin side of the starmap (REQ-P4K-034…038, ADR-0345): lists the objects with their
  * visibility and storage registration (REQ-P4K-083), sets or clears an object's visibility override
  * and surface type, lists the UEX location rows with their links, and sets, clears or releases a
- * link by hand. Every mutation records one {@code CATALOGUE} audit event (REQ-P4K-046) and pokes
- * the admin room's {@code starmap} section.
+ * link by hand. Every mutation records one {@code CATALOGUE} audit event (REQ-P4K-046), pokes the
+ * admin room's {@code starmap} section and, when it can move a place, has the travel geometry
+ * rebuilt (REQ-TRADE-043).
  */
 @Service
 @RequiredArgsConstructor
@@ -91,6 +94,7 @@ public class StarmapAdminService {
   private final SyncCoordinator syncCoordinator;
   private final AuditRecorder auditRecorder;
   private final CatalogueAdminLiveSync adminLiveSync;
+  private final ApplicationEventPublisher events;
 
   /**
    * Pages the starmap objects, each with its visibility, storage place and storage registration.
@@ -149,6 +153,7 @@ public class StarmapAdminService {
           null,
           AuditDetails.of("visibility", override == null ? "RULE" : override.name()));
       adminLiveSync.starmapChanged();
+      events.publishEvent(new TravelDataChangedEvent());
     }
     return toDto(object);
   }

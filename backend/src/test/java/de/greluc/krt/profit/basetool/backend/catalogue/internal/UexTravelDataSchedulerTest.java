@@ -32,6 +32,7 @@ import de.greluc.krt.profit.basetool.backend.platform.api.MetricNames;
 import de.greluc.krt.profit.basetool.backend.platform.api.TaskMetrics;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import java.util.List;
 import java.util.function.IntSupplier;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -50,8 +51,10 @@ class UexTravelDataSchedulerTest {
 
   private static final long LOCK_WAIT_MILLIS = 1_000;
   private static final String JUMP_POINTS = "uex_jump_point_sync";
+  private static final String DISTANCES = "uex_distance_sync";
 
   @Mock private UexJumpPointSyncService jumpPoints;
+  @Mock private UexOrbitDistanceSyncService orbitDistances;
   @Mock private SyncRunService syncRuns;
 
   private final SimpleMeterRegistry registry = new SimpleMeterRegistry();
@@ -61,7 +64,11 @@ class UexTravelDataSchedulerTest {
   void setUp() {
     scheduler =
         new UexTravelDataScheduler(
-            jumpPoints, new SyncCoordinator(LOCK_WAIT_MILLIS), syncRuns, new TaskMetrics(registry));
+            jumpPoints,
+            orbitDistances,
+            new SyncCoordinator(LOCK_WAIT_MILLIS),
+            syncRuns,
+            new TaskMetrics(registry));
     lenient()
         .when(syncRuns.run(any(), any(), any(), any()))
         .thenAnswer(invocation ->
@@ -77,21 +84,19 @@ class UexTravelDataSchedulerTest {
     scheduler.syncJumpPoints();
 
     verify(syncRuns).run(eq(SyncSourceSystem.UEX), eq(SyncAggregate.JUMP_POINT), isNull(), any());
-    assertThat(executions(JUMP_POINTS, MetricNames.OUTCOME_SUCCESS)).isEqualTo(1);
-    assertThat(
-            registry
-                .get(MetricNames.SCHEDULED_JOB_DURATION)
-                .tag(MetricNames.TAG_JOB, JUMP_POINTS)
-                .timer()
-                .count())
-        .isEqualTo(1);
-    assertThat(
-            registry
-                .get(MetricNames.SCHEDULED_JOB_ITEMS)
-                .tag(MetricNames.TAG_JOB, JUMP_POINTS)
-                .counter()
-                .count())
-        .isEqualTo(6);
+    assertRunPublished(JUMP_POINTS, 6);
+  }
+
+  @Test
+  @DisplayName("the distance job records its run, its executions, duration and stored distances")
+  void theDistanceJobPublishesItsMetrics() {
+    when(orbitDistances.syncOrbitDistances()).thenReturn(1_374);
+
+    scheduler.syncOrbitDistances();
+
+    verify(syncRuns)
+        .run(eq(SyncSourceSystem.UEX), eq(SyncAggregate.ORBIT_DISTANCE), isNull(), any());
+    assertRunPublished(DISTANCES, 1_374);
   }
 
   @Test
@@ -122,13 +127,33 @@ class UexTravelDataSchedulerTest {
   void publishesTheEnabledGauges() {
     scheduler.publishEnabledGauges();
 
+    assertThat(List.of(JUMP_POINTS, DISTANCES))
+        .allSatisfy(job ->
+            assertThat(
+                    registry
+                        .get(MetricNames.SCHEDULED_JOB_ENABLED)
+                        .tag(MetricNames.TAG_JOB, job)
+                        .gauge()
+                        .value())
+                .isEqualTo(1));
+  }
+
+  private void assertRunPublished(String job, int items) {
+    assertThat(executions(job, MetricNames.OUTCOME_SUCCESS)).isEqualTo(1);
     assertThat(
             registry
-                .get(MetricNames.SCHEDULED_JOB_ENABLED)
-                .tag(MetricNames.TAG_JOB, JUMP_POINTS)
-                .gauge()
-                .value())
+                .get(MetricNames.SCHEDULED_JOB_DURATION)
+                .tag(MetricNames.TAG_JOB, job)
+                .timer()
+                .count())
         .isEqualTo(1);
+    assertThat(
+            registry
+                .get(MetricNames.SCHEDULED_JOB_ITEMS)
+                .tag(MetricNames.TAG_JOB, job)
+                .counter()
+                .count())
+        .isEqualTo(items);
   }
 
   private double executions(String job, String outcome) {

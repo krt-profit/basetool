@@ -38,6 +38,9 @@
  * @property {() => void} onState hears of every change of a loading state
  */
 
+/** The status of a star system the map no longer has. */
+const NOT_FOUND = 404;
+
 /** Loads the overview and the star systems, one request at a time. */
 export class StarmapLoader {
     /** @param {LoaderPorts} ports what to read with and whom to tell */
@@ -89,6 +92,25 @@ export class StarmapLoader {
         this.want(id);
         this.ports.onState();
         return this.run();
+    }
+
+    /**
+     * Reads star systems again while the map keeps what it shows. One that is gone is taken over as
+     * empty.
+     *
+     * @param {string[]} ids the star systems
+     * @returns {Promise<boolean>} whether all of them could be read
+     */
+    async reread(ids) {
+        for (const id of ids) {
+            try {
+                this.ports.onSystem(await this.ports.readSystem(id));
+            } catch (error) {
+                if (/** @type {Partial<KrtReadError>} */ (error).status !== NOT_FOUND) return false;
+                this.ports.onSystem({ id, checksum: '', objects: [], tones: {} });
+            }
+        }
+        return true;
     }
 
     /**

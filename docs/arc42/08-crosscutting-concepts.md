@@ -747,7 +747,7 @@ third-party view is published from `docs/exchange/`.
 
 The backend is cut into domain modules inside its one Gradle module (plan
 [`DOMAIN_MODULARISATION_PLAN.md`](../archive/DOMAIN_MODULARISATION_PLAN.md)); every domain class lies
-in a module package, and the domain map declares 31 modules
+in a module package, and the domain map declares 33 modules
 ([`module-boundaries.md`](../specs/module-boundaries.md)). Five rules hold for every module:
 
 - **One package per domain, with a rank.** A module depends only on lower ranks or on what its

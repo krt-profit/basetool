@@ -23,544 +23,16 @@
  */
 
 import assert from 'node:assert/strict';
-import vm from 'node:vm';
-import { FakeElement, fakePage } from './fake-page.mjs';
-import { flattenModule } from './flatten-module.mjs';
-import { TEXTS } from './starmap-dictionary.mjs';
-
-const source = flattenModule('starmap/starmap.js', {
-    '/js/kernel/krt-fetch.js': 'const krtFetch = window.krtFetch;',
-    '/js/kernel/krt-catalog-search.js': '',
-    '/js/kernel/krt-live-sync.js': 'const krtLiveSync = window.liveSync;',
-    '/js/kernel/krt-combobox-sources.js': 'const krtComboboxRemoteSources = window.goodSources;',
-    '/js/kernel/krt-searchable-select.js': 'const krtSearchableSelect = window.offerGoods;',
-    '/js/starmap/starmap-globe-loader.js':
-        'const offersGlobe = () => window.loadGlobe !== null; const loadGlobe = () => window.loadGlobe();',
-});
-
-/** The map area of the page, in pixels. */
-const AREA = { width: 1000, height: 800 };
-
-/** The height of a row of the place list, in pixels. */
-const ROW_HEIGHT = 48;
-
-/** An element that finds the parts it is given and stacks the rows of its markup. */
-class PagePart extends FakeElement {
-    constructor(id = '', parts = {}) {
-        super(id);
-        this.parts = parts;
-        this.markup = '';
-        this.scrollTop = 0;
-        this.style = { setProperty() {}, removeProperty() {} };
-        this.classes = new Set();
-        this.classList = {
-            toggle: (name, on) => (on ? this.classes.add(name) : this.classes.delete(name)),
-        };
-        this.focused = 0;
-        this.clientWidth = AREA.width;
-        this.clientHeight = AREA.height;
-    }
-
-    set innerHTML(value) {
-        this.markup = String(value);
-    }
-
-    set textContent(value) {
-        this.markup = value;
-    }
-
-    get textContent() {
-        return this.markup ?? '';
-    }
-
-    querySelector(selector) {
-        if (selector === '[aria-current]' && /aria-current/.test(this.markup)) {
-            return { getBoundingClientRect: () => this.currentRow(), focus() {} };
-        }
-        return this.parts[selector] ?? null;
-    }
-
-    focus() {
-        this.focused += 1;
-    }
-
-    append(child) {
-        this.markup += child.markup;
-    }
-
-    getContext() {
-        return null;
-    }
-
-    toDataURL() {
-        return '';
-    }
-
-    toggleAttribute() {}
-
-    setPointerCapture() {}
-
-    getBoundingClientRect() {
-        return { left: 0, top: 0, right: 0, bottom: this.clientHeight };
-    }
-
-    /** Tells where the row of the chosen object stands on screen. */
-    currentRow() {
-        const [before] = this.markup.split('aria-current');
-        const index = before.match(/data-map-id/g).length - 1;
-        const top = index * ROW_HEIGHT - this.scrollTop;
-        return { top, bottom: top + ROW_HEIGHT };
-    }
-}
-
-/** One object of an answer at a position in kilometres. */
-function object(id, kind, [x, y, z], extra = {}) {
-    return {
-        id,
-        name: id,
-        kind,
-        position: { x: x * 1000, y: y * 1000, z: z * 1000 },
-        drawn: true,
-        shownAtFirst: true,
-        ...extra,
-    };
-}
-
-/** The longest a member waits without noticing, in milliseconds. */
-const MOMENT = 1000;
-
-const TWINS = ['twin-a', 'twin-b', 'twin-c'];
-
-const SYSTEM = {
-    id: 'stanton',
-    checksum: 'a',
-    tones: {},
-    objects: [
-        object('sun', 'CELESTIAL_BODY', [0, 0, 0], { body: 'STAR' }),
-        object('hurston', 'CELESTIAL_BODY', [10_000_000, 0, 0], { body: 'PLANET', radius: 1e6 }),
-        object('lorville', 'STATION', [10_000_500, 0, 900], {
-            bodyId: 'hurston',
-            uexNames: [{ name: 'Lorville', code: 'LORV-01', nickname: null }],
-            terminals: [{ id: 't1', name: 'TDD - Trade and Development' }],
-        }),
-        object('derelict', 'INSTALLATION', [10_000_900, 300, 0], {
-            bodyId: 'hurston',
-            shownAtFirst: false,
-            nameDe: 'Verlassene Außenstelle',
-        }),
-        ...TWINS.map((id) => object(id, 'OUTPOST', [0, -20_000_000, 0])),
-    ],
-};
-
-const OVERVIEW = {
-    systems: [
-        {
-            id: 'stanton',
-            name: 'Stanton',
-            checksum: 'a',
-            counts: [{ kind: 'STATION', count: 4, shownAtFirst: 4 }],
-        },
-    ],
-    connections: [],
-};
-
-/** Waits until every promise that is due has run. */
-const settle = () => new Promise((resolve) => setImmediate(resolve));
-
-/** Names what a read of a place asks for: the place, then the part below it. */
-function placeRead(url) {
-    const { pathname, searchParams } = new URL(url, 'https://map.test');
-    return [searchParams.get('id'), ...pathname.split('/').slice(3)].join('/');
-}
-
-/** Opens the page over one system and hands out its parts and what a member does with them. */
-async function open({
-    readSystem = () => Promise.resolve(SYSTEM),
-    readPlace = () => Promise.resolve({}),
-    readStock = () => Promise.resolve({ entries: 0, sections: [] }),
-    readMatches = () => Promise.resolve({ sections: [] }),
-    goodSources = {},
-    loadGlobe = null,
-    stored = null,
-    onStore = () => {},
-    address = '',
-    readObject = (id) =>
-        SYSTEM.objects.some((object) => object.id === id)
-            ? Promise.resolve({ id, systemId: 'stanton' })
-            : Promise.reject(Object.assign(new Error('missing'), { status: 404 })),
-    overview = () => OVERVIEW,
-} = {}) {
-    const { document, globals } = fakePage({ path: '/starmap', search: address });
-    const returning = new Map();
-    document.hidden = false;
-    globals.window.addEventListener = (type, listen) => returning.set(type, listen);
-    document.addEventListener = (type, listen) => returning.set(type, listen);
-    const menu = Object.fromEntries(
-        [
-            '[aria-controls]',
-            '.map-menu__panel',
-            '[data-map-view-name]',
-            '[data-map-views]',
-            '[data-map-layers-title]',
-            '[data-map-layers]',
-            '[data-map-stars]',
-        ].map((selector) => [selector, new PagePart(selector)]),
-    );
-    const filter = Object.fromEntries(
-        [
-            '[aria-controls]',
-            '.map-menu__panel',
-            '[data-map-filter-count]',
-            '[data-map-equipment]',
-            '[data-map-kinds]',
-            '[data-map-with-stock]',
-            '[data-map-stock-hint]',
-        ].map((selector) => [selector, new PagePart(selector)]),
-    );
-    const stockSwitches = ['stock-own', 'stock-unit'].map((mapLayer) =>
-        Object.assign(new PagePart(mapLayer), { dataset: { mapLayer } }),
-    );
-    const sides = ['BUY', 'SELL'].map((value) =>
-        Object.assign(new PagePart(value), { value, checked: value === 'BUY', disabled: false }),
-    );
-    const picked = { value: '', label: '' };
-    const priced = { value: '', label: '' };
-    const drawing = new PagePart('drawing');
-    const observers = [];
-    const elements = {
-        'starmap-menu': new PagePart('starmap-menu', menu),
-        'starmap-filter': Object.assign(new PagePart('starmap-filter', filter), {
-            querySelectorAll: () => stockSwitches,
-        }),
-        'starmap-sides': Object.assign(new PagePart('starmap-sides'), {
-            querySelectorAll: () => sides,
-        }),
-        'starmap-canvas': new PagePart('starmap-canvas', {
-            '.map-starfield': new PagePart('stars'),
-            '[data-map-surfaces]': new PagePart('surfaces'),
-            '[data-map-scene]': drawing,
-        }),
-    };
-    const element = (id) => (elements[id] ??= new PagePart(id));
-    document.getElementById = element;
-    document.documentElement = { lang: 'de' };
-    document.createElement = () => new PagePart();
-    document.createElementNS = () => new PagePart();
-    element('starmap-details').hidden = true;
-    element('starmap-updates').hidden = true;
-    element('starmap').dataset.hangarTopic = 'hangar:me';
-    element('starmap-places').dataset.sheet = 'half';
-    element('starmap-details').dataset.sheet = 'half';
-    /** The history of the browser: the addresses, the last one on screen. */
-    const visited = [address];
-    const { location } = globals.window;
-    const goTo = (url) => {
-        location.search = url.slice(location.pathname.length);
-        visited[visited.length - 1] = location.search;
-    };
-    const rooms = new Map();
-    const waiting = { frames: [], timers: new Map(), started: 0 };
-    const motion = { reduced: true };
-    /** @type {string[]} */
-    const asked = [];
-    Object.assign(globals.window, {
-        krtMapI18n: TEXTS,
-        krtI18nText: (value) => value,
-        krtFetch: {
-            getJson: (url) => {
-                asked.push(url);
-                return url.endsWith('/overview')
-                    ? Promise.resolve(overview())
-                    : url.includes('/objects?')
-                      ? readObject(url.split('/objects?id=')[1])
-                      : url.includes('/matches/')
-                        ? readMatches(url.split('/matches/')[1])
-                        : url.includes('/places')
-                          ? (url.includes('/stock') ? readStock : readPlace)(placeRead(url))
-                          : readSystem(url);
-            },
-        },
-        history: {
-            pushState: (_state, _title, url) => {
-                visited.push('');
-                goTo(url);
-            },
-            replaceState: (_state, _title, url) => goTo(url),
-        },
-        liveSync: { subscribe: (topic, handlers) => rooms.set(topic, handlers) },
-        requestAnimationFrame: (step) => waiting.frames.push(step),
-        cancelAnimationFrame: () => {},
-        getComputedStyle: () => ({ getPropertyValue: () => '#808080' }),
-        matchMedia: (query) => ({ matches: motion.reduced && query.includes('reduced-motion') }),
-        setTimeout: (run, delay = 0) => {
-            waiting.started += 1;
-            waiting.timers.set(waiting.started, { run, delay });
-            return waiting.started;
-        },
-        clearTimeout: (id) => waiting.timers.delete(id),
-        localStorage: {
-            getItem: () => JSON.stringify(stored),
-            setItem: (_key, value) => onStore(JSON.parse(value)),
-        },
-        loadGlobe,
-        goodSources,
-        offerGoods: (select, { remoteSource }) => {
-            const held = select.id === 'starmap-good' ? picked : priced;
-            select.searchGoods = remoteSource;
-            select.krtCombobox = {
-                setValue: (value, label = '') =>
-                    Object.assign(
-                        held,
-                        value && label ? { value, label } : { value: '', label: '' },
-                    ),
-                selection: () => ({ ...held }),
-            };
-        },
-    });
-    const clock = { now: 0 };
-    const context = vm.createContext({
-        ...globals,
-        performance: { now: () => clock.now },
-        URLSearchParams,
-        HTMLElement: FakeElement,
-        ResizeObserver: class {
-            constructor(run) {
-                this.run = run;
-            }
-
-            observe() {
-                observers.push(this.run);
-                this.run();
-            }
-        },
-    });
-    vm.runInContext(`(() => { ${source} })()`, context);
-    /** Runs the timers whose time comes within some milliseconds. */
-    const elapse = (within) => {
-        for (const [id, { run, delay }] of [...waiting.timers]) {
-            if (delay <= within && waiting.timers.delete(id)) run();
-        }
-    };
-    /** Lets loading, frames and short timers finish. */
-    const rest = async () => {
-        for (let round = 0; round < 6; round++) {
-            await settle();
-            for (const step of waiting.frames.splice(0)) step(clock.now);
-            elapse(MOMENT);
-        }
-    };
-    await rest();
-    const canvas = element('starmap-canvas');
-    /** Clicks within a region on an element that carries data attributes. */
-    const clickOn = async (region, dataset) => {
-        const target = new PagePart();
-        target.dataset = dataset;
-        const names = Object.keys(dataset).map(
-            (key) => `[data-${key.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}]`,
-        );
-        target.closest = (selector) =>
-            selector.split(',').some((one) => names.includes(one.trim())) ? target : null;
-        region.fire('click', { target });
-        await rest();
-    };
-    const click = (id, dataset) => clickOn(element(id), dataset);
-    const pressView = (view) => {
-        const target = new PagePart();
-        target.dataset = { mapView: view };
-        target.closest = () => target;
-        menu['.map-menu__panel'].fire('click', { target });
-    };
-    const spin = (deltaY, [clientX, clientY]) => {
-        clock.now += 1000;
-        canvas.fire('wheel', { deltaY, deltaMode: 0, clientX, clientY });
-        for (const step of waiting.frames.splice(0)) step(clock.now);
-    };
-    /** Gives the map area another size, as the browser does when a panel opens beside it. */
-    const resize = async (width, height) => {
-        [canvas.clientWidth, canvas.clientHeight] = [width, height];
-        for (const run of observers) run();
-        await rest();
-    };
-    return {
-        resize,
-        visited,
-        /** Goes one step back in the history of the browser. */
-        back: async () => {
-            visited.pop();
-            location.search = visited.at(-1);
-            returning.get('popstate')();
-            await rest();
-        },
-        /** Tells the page that others changed something, and waits until it has followed. */
-        changed: async (topic, sections) => {
-            rooms.get(topic).onChanged(sections);
-            elapse(3_000);
-            await rest();
-        },
-        /** Tells the page that a room is there again after a lost connection. */
-        reconnected: async (topic) => {
-            rooms.get(topic).onResync();
-            elapse(3_000);
-            await rest();
-        },
-        rooms,
-        /** Tells the page that its window has the focus again. */
-        windowFocused: () => returning.get('focus')(),
-        /** Tells the page that its tab is in front again or no longer. */
-        tabShown: (shown) => {
-            document.hidden = !shown;
-            returning.get('visibilitychange')();
-        },
-        /** Whether the map draws the chosen place within its area. */
-        chosenInView: () => {
-            const [, x, y] =
-                /is-selected[^>]*translate\((-?[\d.]+) (-?[\d.]+)\)/.exec(drawing.markup) ?? [];
-            return x > 0 && y > 0 && x < canvas.clientWidth && y < canvas.clientHeight;
-        },
-        /** Taps the map at a point. */
-        tap: async ([clientX, clientY]) => {
-            const press = { button: 0, pointerId: 1, pointerType: 'mouse', clientX, clientY };
-            canvas.fire('pointerdown', press);
-            canvas.fire('pointerup', press);
-            await rest();
-        },
-        /** Drags the map by a distance. */
-        drag: async (dx, dy) => {
-            const from = { button: 0, pointerId: 1, pointerType: 'mouse', clientX: 0, clientY: 0 };
-            const to = { ...from, clientX: dx, clientY: dy };
-            canvas.fire('pointerdown', from);
-            canvas.fire('pointermove', to);
-            canvas.fire('pointerup', to);
-            await rest();
-        },
-        /** Finds the markers of a symbol on the map, in pixels. */
-        markers: (symbol) =>
-            drawing.markup
-                .split('<g class="map-marker')
-                .filter((mark) => mark.includes(`#krt-map-${symbol}"`))
-                .map((mark) =>
-                    /translate\((-?[\d.]+) (-?[\d.]+)\)/.exec(mark).slice(1).map(Number),
-                ),
-        element,
-        drawing,
-        asked,
-        rest,
-        /** Counts the timers that wait for some milliseconds. */
-        timersOf: (wanted) =>
-            [...waiting.timers.values()].filter(({ delay }) => delay === wanted).length,
-        /** Lets some seconds pass. */
-        pass: async (seconds) => {
-            elapse(seconds * 1000);
-            await rest();
-        },
-        click,
-        type: async (term) => {
-            element('starmap-search').value = term;
-            element('starmap-search').fire('input', {});
-            await rest();
-        },
-        choose: async (view) => {
-            pressView(view);
-            await rest();
-        },
-        /** Chooses a view and draws one frame, without a rest after it. */
-        showView: (view) => {
-            pressView(view);
-            for (const step of waiting.frames.splice(0)) step(clock.now);
-        },
-        /** What the field for a commodity or item shows, and its two directions. */
-        picked,
-        sides,
-        findGoods: (query) => element('starmap-good').searchGoods(query),
-        /** Chooses a commodity or item in the field, or none. */
-        pick: async (value, label = '') => {
-            Object.assign(picked, { value, label });
-            element('starmap-good').fire('change', {});
-            await rest();
-        },
-        /** Chooses a commodity in the details of an area, or none. */
-        price: async (value, label = '') => {
-            Object.assign(priced, { value, label });
-            element('starmap-area-good').fire('change', {});
-            await rest();
-        },
-        priced,
-        /** Presses a key in the filter panel, which another part may have taken before. */
-        key: (key, defaultPrevented) =>
-            element('starmap-filter').fire('keydown', { key, defaultPrevented }),
-        /** Chooses to buy or to sell. */
-        turn: async (side) => {
-            for (const radio of sides) radio.checked = radio.value === side;
-            element('starmap-sides').fire('change', {});
-            await rest();
-        },
-        /** Switches a layer in the menu. */
-        layer: async (mapLayer, checked) => {
-            const target = Object.assign(new PagePart(), { dataset: { mapLayer }, checked });
-            menu['.map-menu__panel'].fire('change', { target });
-            await rest();
-        },
-        layers: () => menu['[data-map-layers]'].markup,
-        /** The row of a system or object in the list. */
-        row: (id) =>
-            new RegExp(`data-map-id="${id}"[^]*?</button>`).exec(
-                element('starmap-list').markup,
-            )?.[0] ?? '',
-        /** The parts of the filter by selector. */
-        filter,
-        /** Presses a button of the filter panel. */
-        step: (mapFilter) => clickOn(filter['.map-menu__panel'], { mapFilter }),
-        done: () => clickOn(filter['.map-menu__panel'], { mapFilterDone: '' }),
-        stockSwitches,
-        /** Switches one of the switches for stock in the filter panel. */
-        stock: async (dataset, checked) => {
-            const target = Object.assign(new PagePart(), { dataset, checked });
-            target.hasAttribute = (name) => name === 'data-map-with-stock' && !dataset.mapLayer;
-            filter['.map-menu__panel'].fire('change', { target });
-            await rest();
-        },
-        view: () => menu['[data-map-view-name]'].textContent,
-        views: () => menu['[data-map-views]'].markup,
-        voice: () => element('starmap-voice').textContent,
-        list: () => element('starmap-list').markup,
-        crumbs: () => element('starmap-crumbs').markup,
-        press: async (key) => {
-            canvas.fire('keydown', { key, repeat: false });
-            await rest();
-        },
-        /** Moves the map with the pointer held and draws one frame, without a rest after it. */
-        haul: (dx, dy) => {
-            const at = { button: 0, pointerId: 1, pointerType: 'mouse', clientX: 0, clientY: 0 };
-            canvas.fire('pointerdown', at);
-            canvas.fire('pointermove', { ...at, clientX: dx, clientY: dy });
-            for (const step of waiting.frames.splice(0)) step(clock.now);
-        },
-        /** Presses a key and draws one frame, without a rest after it. */
-        keyDown: (key) => {
-            canvas.fire('keydown', { key, repeat: false });
-            for (const step of waiting.frames.splice(0)) step(clock.now);
-        },
-        /** Moves the clock on while no timer runs out. */
-        moveClock: (milliseconds) => {
-            clock.now += milliseconds;
-        },
-        /** Lets the member have smooth movements. */
-        allowMovement: () => {
-            motion.reduced = false;
-        },
-        /** Lets the timers of a time run out and draws what they ask for. */
-        drawAfter: (milliseconds) => {
-            elapse(milliseconds);
-            for (const step of waiting.frames.splice(0)) step(clock.now);
-        },
-        wheel: async (deltaY, at) => {
-            spin(deltaY, at);
-            await rest();
-        },
-        /** Turns the wheel and draws one frame, without a rest after it. */
-        spin,
-    };
-}
+import {
+    AREA,
+    OVERVIEW,
+    ROW_HEIGHT,
+    SYSTEM,
+    TWINS,
+    object,
+    open,
+    openIn,
+} from './starmap-page-harness.mjs';
 
 {
     const page = await open();
@@ -625,11 +97,11 @@ async function open({
     assert.ok(isShown(), 'so does a hit of the search');
 }
 
-{
+for (const buttons of ['starmap-controls', 'starmap-measure-toggle']) {
     const page = await open();
     await page.click('starmap-list', { mapId: 'hurston' });
     const [whole] = page.markers('station');
-    page.element('starmap-controls').getBoundingClientRect = () => ({
+    page.element(buttons).getBoundingClientRect = () => ({
         left: AREA.width - 200,
         top: 300,
         right: AREA.width,
@@ -1361,7 +833,7 @@ const loadGlobe = () =>
     assert.deepEqual([badge.hidden, badge.textContent], [false, '1']);
     assert.match(
         chips.markup,
-        /equipment\.CLINIC\{0\} <button[^>]*data-map-filter="equipment:CLINIC"/,
+        /equipment\.CLINIC\{0\}<\/span> <button[^>]*data-map-filter="equipment:CLINIC"/,
     );
     assert.doesNotMatch(chips.markup, /filter\.reset/, 'one chip needs no way to remove all');
     assert.match(equipment.markup, /aria-pressed="true" data-map-filter="equipment:CLINIC"/);
@@ -1393,7 +865,8 @@ const loadGlobe = () =>
     assert.match(chips.markup, /filter\.onlykinds\.OUTPOST/);
     assert.ok(!listed().includes('lorville'));
     const focused = button.focused;
-    await page.click('starmap-chips', { mapFilter: 'kinds' });
+    chips.press('kinds');
+    await page.rest();
     assert.deepEqual(listed(), everything);
     assert.equal(chips.markup, '');
     assert.equal(button.focused, focused + 1, 'the last chip hands its focus to the filter');
@@ -1483,7 +956,7 @@ const loadGlobe = () =>
     assert.match(page.row('twin-a'), /text-muted[^]*auec90[^]*age\.EXPIRED/);
     assert.match(page.row('twin-c'), /text-muted">shop\.unpriced/);
     assert.match(page.list(), /filter\.offKind\{0\}/, 'a match of a kind that is off is told');
-    assert.match(chips.markup, /good\.SELLGold <button[^>]*data-map-filter="good"/);
+    assert.match(chips.markup, /good\.SELLGold<\/span> <button[^>]*data-map-filter="good"/);
     await page.click('starmap-list', { mapId: 'lorville' });
     assert.equal(heading.textContent, 'good.places.SELL4', 'a choice leaves the list');
 
@@ -1556,7 +1029,10 @@ const loadGlobe = () =>
     );
     await page.stock({}, true);
     assert.equal(withStock.checked, true);
-    assert.match(chips.markup, /filter\.withStock\{0\} <button[^>]*data-map-filter="stock"/);
+    assert.match(
+        chips.markup,
+        /filter\.withStock\{0\}<\/span> <button[^>]*data-map-filter="stock"/,
+    );
     assert.match(alerts.markup, /data-map-retry="stock-own"/, 'a failed stock filter says so');
     assert.deepEqual(listed(), everything, 'and leaves the map as it was');
     assert.doesNotMatch(page.list(), /filter\.none|noHits/);
@@ -1687,11 +1163,11 @@ const loadGlobe = () =>
     const before = listed();
     await page.click('starmap-details-body', { mapFilter: 'want:REFINERY' });
     assert.equal(page.element('starmap-details').hidden, true, 'a count leads back to the map');
-    assert.match(chips.markup, /filter-chip is-added">equipment\.REFINERY/);
+    assert.match(chips.markup, /filter-chip is-added">.*?equipment\.REFINERY/);
     assert.match(note.markup, /filter\.setequipment\.REFINERY.*data-map-undo/s);
     assert.ok(!listed().includes('lorville'));
     await page.pass(3);
-    assert.match(chips.markup, /filter-chip">equipment\.REFINERY/, 'the chip calms down');
+    assert.match(chips.markup, /filter-chip">.*?equipment\.REFINERY/, 'the chip calms down');
     assert.notEqual(note.markup, '', 'the note stays');
     const button = page.filter['[aria-controls]'];
     const { focused } = button;
@@ -2199,6 +1675,91 @@ const loadGlobe = () =>
 }
 
 for (const view of ['top', 'schema', 'globe']) {
+    const crowd = Array.from({ length: 60 }, (_, index) =>
+        object(`camp-${index}`, 'OUTPOST', [10_000_000 + index, 0, 900], { bodyId: 'hurston' }),
+    );
+    const page = await openIn(view, {
+        readSystem: () => Promise.resolve({ ...SYSTEM, objects: [...SYSTEM.objects, ...crowd] }),
+    });
+    await page.resize(375, 300);
+    await page.click('starmap-list', { mapId: 'stanton' });
+    await page.click('starmap-list', { mapId: 'hurston' });
+    const listed = () => (page.list().match(/data-map-id="camp-/g) ?? []).length;
+    assert.equal(listed(), crowd.length, `${view} lists the whole level`);
+    await page.drag(0, -200);
+    if (view === 'schema') assert.equal(listed(), crowd.length, 'wherever the tree stands');
+
+    const chips = page.element('starmap-chips');
+    const lorville = () => page.markers('station')[0][1];
+    await page.click('starmap-controls', { mapControl: 'reset' });
+    const before = lorville();
+    chips.getBoundingClientRect = () => ({ left: 12, top: 12, right: 363, bottom: 110 });
+    await page.click('starmap-controls', { mapControl: 'reset' });
+    assert.ok(lorville() > before, `${view} keeps out from under the chips`);
+
+    chips.getBoundingClientRect = () =>
+        chips.markup === '' || chips.markup === undefined
+            ? { left: 12, top: 12, right: 12, bottom: 12 }
+            : { left: 12, top: 12, right: 363, bottom: 110 };
+    await page.click('starmap-controls', { mapControl: 'reset' });
+    const drawn = [page.drawing.markup];
+    Object.defineProperty(page.drawing, 'markup', {
+        get: () => drawn.at(-1),
+        set: (markup) => {
+            drawn.push(markup);
+        },
+    });
+    await page.step('kind:OUTPOST');
+    assert.match(chips.markup, /data-map-filter="kinds"/);
+    assert.ok(drawn.length > 1);
+    assert.equal(new Set(drawn.slice(1)).size, 1, `${view} is drawn beside a new chip at once`);
+}
+
+for (const view of ['top', 'schema', 'globe']) {
+    const equipment = { lorville: ['CLINIC', 'REFUEL'], 'twin-a': ['CLINIC'] };
+    const own = [
+        () => Promise.reject(new Error('down')),
+        () =>
+            Promise.resolve({
+                sections: [{ section: 'OWN_LAGER', places: [{ placeId: 'twin-a', entries: 1 }] }],
+            }),
+    ];
+    const page = await openIn(view, {
+        readSystem: () =>
+            Promise.resolve({
+                ...SYSTEM,
+                objects: SYSTEM.objects.map((entry) => ({
+                    ...entry,
+                    equipment: equipment[entry.id] ?? [],
+                })),
+            }),
+        readMatches: () => own.shift()(),
+    });
+    assert.equal(page.view(), `view.${view}{0}`);
+    await page.click('starmap-list', { mapId: 'stanton' });
+    const drawnPlaces = () =>
+        page.markers('outpost').length + (page.drawing.markup.match(/"map-group/g) ?? []).length;
+    const everything = drawnPlaces();
+    assert.ok(everything > 0, view);
+    await page.step('equipment:CLINIC');
+    await page.click('starmap-controls', { mapControl: 'reset' });
+    assert.equal(page.markers('outpost').length, 1, `${view} draws the place with the first value`);
+    await page.step('equipment:REFUEL');
+    assert.equal(drawnPlaces(), 0, `${view} leaves out a place with one of two values`);
+    assert.notEqual(page.row('hurston'), '', `${view} keeps the body of the one that has both`);
+    await page.step('reset');
+
+    await page.layer('stock-own', true);
+    await page.stock({}, true);
+    const alerts = page.element('starmap-alerts');
+    assert.match(alerts.markup, /data-map-retry="stock-own"/, `${view} tells the failure`);
+    assert.equal(drawnPlaces(), everything, `${view} stays as it was after a failed stock filter`);
+    await page.click('starmap-alerts', { mapRetry: 'stock-own' });
+    assert.equal(page.markers('outpost').length, 1, `${view} follows the answer`);
+    assert.equal(alerts.markup, '');
+}
+
+for (const view of ['top', 'schema', 'globe']) {
     const readSystem = () =>
         Promise.resolve({
             ...SYSTEM,
@@ -2211,14 +1772,15 @@ for (const view of ['top', 'schema', 'globe']) {
         Promise.resolve({
             sections: [{ section: 'OWN_LAGER', places: [{ placeId: 'lorville', entries: 2 }] }],
         });
-    const loadGlobe = () =>
+    const measure = ({ points }) =>
         Promise.resolve({
-            GlobeDrawing: class {
-                draw() {}
+            ok: true,
+            status: 200,
+            body: {
+                sections: points.slice(1).map(() => ({ status: 'KNOWN', metres: 2_000_000 })),
             },
         });
-    const page = await open({ readSystem, readMatches, loadGlobe });
-    await page.choose(view);
+    const page = await openIn(view, { readSystem, readMatches, measure });
     assert.equal(page.view(), `view.${view}{0}`);
     await page.click('starmap-list', { mapId: 'stanton' });
     const outposts = /map-group|krt-map-outpost/;
@@ -2233,6 +1795,113 @@ for (const view of ['top', 'schema', 'globe']) {
     await page.click('starmap-list', { mapId: 'lorville' });
     assert.match(page.row('lorville'), /aria-current="true"/, view);
     assert.match(page.drawing.markup, /is-selected[^]*krt-map-station/, `${view} marks the choice`);
+
+    page.element('starmap-measure-toggle').fire('click');
+    await page.click('starmap-list', { mapId: 'lorville' });
+    await page.click('starmap-crumbs', { mapLevel: 'stanton' });
+    await page.step('reset');
+    await page.click('starmap-list', { mapId: 'twin-a' });
+    await page.step('equipment:CLINIC');
+    await page.click('starmap-controls', { mapControl: 'reset' });
+    assert.match(page.drawing.markup, /krt-map-outpost"/, `${view} keeps the measuring point`);
+    assert.match(page.list(), /data-map-id="twin-a"/, `${view} lists it`);
+    assert.doesNotMatch(page.list(), /data-map-id="twin-b"/, `${view} filters the others`);
+    assert.match(
+        page.drawing.markup,
+        /map-path--measure[^]*map-path__label/,
+        `${view} draws the way`,
+    );
+    for (const letter of 'AB') {
+        assert.match(page.drawing.markup, new RegExp(`map-badge--measure[^]*>${letter}<`), view);
+    }
+}
+
+{
+    const page = await open({ address: '?equipment=REFINERY,CLINIC' });
+    const row = page.element('starmap-chips');
+    const names = () => row.seen.splice(0).map(({ name }) => name);
+    assert.deepEqual(names(), [], 'the filters of an address leave the row at its start');
+    const nearest = { block: 'nearest', inline: 'nearest' };
+
+    await page.step('kind:OUTPOST');
+    const [{ name, where }] = row.seen;
+    assert.match(name, /filter\.kinds/);
+    assert.deepEqual({ ...where }, nearest, 'the chip of a new filter comes into view');
+    assert.equal(names().length, 1, 'once');
+    await page.step('equipment:CLINIC');
+    assert.deepEqual(names(), [], 'nothing moves when a chip goes');
+
+    const focusOn = (visible) => {
+        const chip = row.partOf('chip');
+        row.fire('focusin', {
+            target: { ...row.partOf('button'), matches: () => visible, closest: () => chip },
+        });
+        return names();
+    };
+    assert.deepEqual(focusOn(true), ['chip'], 'a chip whose button has the focus by keyboard');
+    assert.deepEqual(focusOn(false), [], 'a tap moves nothing under the finger');
+    const reset = { ...row.partOf('reset'), matches: () => true, closest: () => null };
+    row.fire('focusin', { target: reset });
+    assert.deepEqual(names(), ['reset'], 'the button after the chips stands for itself');
+
+    await page.step('equipment:CLINIC');
+    await page.step('equipment:REFUEL');
+    const remove = async (step, focuses) => {
+        row.focusedChips = [];
+        row.press(step, focuses);
+        await page.rest();
+        const heirs = focuses === false ? row.focusedChips.slice(1) : row.focusedChips;
+        return heirs.map((name) => name.replace('{0}', ''));
+    };
+    const button = page.filter['[aria-controls]'];
+    const { focused } = button;
+    assert.deepEqual(await remove('equipment:CLINIC'), ['equipment.REFUEL'], 'the next chip');
+    assert.deepEqual(await remove('kinds'), ['equipment.REFUEL'], 'else the previous one');
+    assert.deepEqual(await remove('equipment:REFINERY'), ['equipment.REFUEL']);
+    assert.doesNotMatch(row.markup, /filter-chips__reset/, 'one chip needs no reset');
+    assert.equal(button.focused, focused);
+    assert.deepEqual(await remove('equipment:REFUEL'), []);
+    assert.deepEqual([button.focused, row.markup], [focused + 1, ''], 'at last the filter button');
+    assert.equal(row.hidden, true, 'a row without chips is gone');
+    await page.step('equipment:CLINIC');
+    await page.step('equipment:REFUEL');
+    assert.equal(row.hidden, false);
+    assert.match(row.markup, /filter\.resetAll/);
+    assert.deepEqual(await remove('reset'), []);
+    assert.equal(button.focused, focused + 2, 'so does the reset');
+
+    for (const step of ['CLINIC', 'REFUEL', 'REFINERY']) await page.step(`equipment:${step}`);
+    assert.deepEqual(
+        await remove('equipment:CLINIC', false),
+        ['equipment.REFUEL'],
+        'also where a browser gives a tapped button no focus',
+    );
+}
+
+{
+    const page = await open();
+    const row = page.element('starmap-chips');
+    const names = () => row.seen.splice(0).map(({ name }) => name.replace('{0}', ''));
+    const showRow = async (shown) => {
+        row.clientWidth = shown ? 400 : 0;
+        await page.resize(400, 400);
+        return names();
+    };
+    await page.step('equipment:CLINIC');
+    assert.deepEqual(names(), ['equipment.CLINIC']);
+
+    assert.deepEqual(await showRow(false), []);
+    await page.step('equipment:REFUEL');
+    await page.step('kind:OUTPOST');
+    await page.step('kind:OUTPOST');
+    assert.deepEqual(names(), [], 'a full sheet hides the row');
+    assert.deepEqual(await showRow(true), ['equipment.REFUEL'], 'the chip shows with the row');
+    assert.deepEqual(await showRow(true), [], 'once');
+
+    await showRow(false);
+    await page.step('equipment:REFUEL');
+    await page.step('equipment:REFUEL');
+    assert.deepEqual(await showRow(true), ['equipment.REFUEL'], 'also one that was there before');
 }
 
 /** How long the map rests before its names look for new spots, in milliseconds. */

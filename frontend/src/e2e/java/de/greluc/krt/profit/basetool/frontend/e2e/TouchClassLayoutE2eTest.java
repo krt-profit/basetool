@@ -1407,7 +1407,7 @@ class TouchClassLayoutE2eTest {
         }
 
         const uncuedTabStrips = [];
-        for (const strip of document.querySelectorAll('.tab-nav')) {
+        for (const strip of document.querySelectorAll('.tab-nav, .map-top__row--chips')) {
           const max = strip.scrollWidth - strip.clientWidth;
           if (!shown(strip) || max <= 1) continue;
           const left = Math.abs(strip.scrollLeft);

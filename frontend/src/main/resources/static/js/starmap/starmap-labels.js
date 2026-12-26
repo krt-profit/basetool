@@ -27,8 +27,10 @@ import { leaderTo, spotsApart } from '/js/starmap/starmap-leaders.js';
 import { NameRoom } from '/js/starmap/starmap-name-room.js';
 import { isHeld, mayShow, rememberMissing, shownSince } from '/js/starmap/starmap-name-times.js';
 import { isSeen, outerRadius } from '/js/starmap/starmap-rings.js';
+import { countText } from '/js/starmap/starmap-text.js';
 
-/** @import { MapNode, MapSize } from '/js/starmap/starmap-frame.js' */
+/** @import { MarkBox } from '/js/starmap/starmap-beside.js' */
+/** @import { MapNode, MapSize, ScreenPoint } from '/js/starmap/starmap-frame.js' */
 /** @import { MapLeader } from '/js/starmap/starmap-leaders.js' */
 /** @import { KeptSpot, KeptSpots, NameState } from '/js/starmap/starmap-name-times.js' */
 /** @import { ScreenBox } from '/js/starmap/starmap-room.js' */
@@ -47,6 +49,7 @@ import { isSeen, outerRadius } from '/js/starmap/starmap-rings.js';
  * @property {boolean} body whether it names a star, planet or moon
  * @property {boolean} selected whether it names the chosen object
  * @property {MapLeader | null} leader the line to its object when it stands apart, else null
+ * @property {ScreenBox} box the room it takes
  */
 
 /**
@@ -65,7 +68,7 @@ const CHARACTER = 0.56;
 /** The room for the number of places after a name, in pixels. */
 const COUNT_WIDTH = 24;
 
-/** The gap between the outermost ring or the signs of a node and its name, in pixels. */
+/** The gap between the outermost ring or the marks of a node and its name, in pixels. */
 const LABEL_GAP = 5;
 
 /** The room at both ends of a name, so that a wide one does not touch what is beside it, in pixels. */
@@ -73,6 +76,9 @@ const END_ROOM = 4;
 
 /** How far from the edge and the buttons a name can surely move on with the map, in pixels. */
 const ROOM_TO_MOVE = 28;
+
+/** How far the middle lines of a system's name and number lie below its edge, in pixels. */
+const SYSTEM_LINES = { name: 14, count: 30 };
 
 /** The order in which the names take their spots. */
 const ORDER = { selected: 0, body: 1, single: 2, other: 3 };
@@ -90,7 +96,39 @@ export function shortName(name) {
     return LAGRANGE_CODE.exec(name)?.[1] ?? name;
 }
 
-/** @typedef {Map<MapNode, ScreenBox>} SignBoxes the boxes of the signs beside their nodes */
+/**
+ * Whether a layer takes the name of a place away.
+ *
+ * @param {MapNode} node the node
+ * @param {Pick<SceneState, 'named' | 'selected'>} state the only places that keep a name, and the
+ *     chosen object, which keeps its own
+ * @returns {boolean} true for a place without a name
+ */
+function isUnnamed(node, { named, selected }) {
+    return named !== null && isMarker(node) && node.id !== selected && !named.has(node.id);
+}
+
+/**
+ * Finds what stands beside a node.
+ *
+ * @param {MapNode} node the node
+ * @param {MarkBox[]} marks the room of the badges and signs
+ * @returns {ScreenBox[]} the boxes of its own ones
+ */
+function marksOf(node, marks) {
+    return marks.filter((mark) => mark.node === node).map(({ box }) => box);
+}
+
+/**
+ * Measures a line of text.
+ *
+ * @param {string} text the text
+ * @param {number} fontSize its font size
+ * @returns {{ width: number, half: number }} its width and half its height in pixels
+ */
+function textRoom(text, fontSize) {
+    return { width: text.length * fontSize * CHARACTER, half: fontSize * 0.62 };
+}
 
 /**
  * Measures a name with the number after it.
@@ -101,10 +139,8 @@ export function shortName(name) {
  * @returns {{ width: number, half: number }} its width and half its height in pixels
  */
 function roomOf(node, text, fontSize) {
-    return {
-        width: text.length * fontSize * CHARACTER + (node.count === null ? 0 : COUNT_WIDTH),
-        half: fontSize * 0.62,
-    };
+    const { width, half } = textRoom(text, fontSize);
+    return { width: width + (node.count === null ? 0 : COUNT_WIDTH), half };
 }
 
 /**
@@ -123,26 +159,55 @@ function boxesOf(from, y, { width, half }) {
 }
 
 /**
- * Lists the spots of a name around its node. One that the signs of the node are in the way of
- * lies beyond them.
+ * Places the name of a system of the overview below it, and the number of its places below the name.
+ *
+ * @param {MapNode} node the system
+ * @returns {Record<'name' | 'count', { text: string, y: number, box: ScreenBox }>} the two texts, whose
+ *     middle lies below that of the system, with the middle of their lines and the room they take
+ */
+export function systemTexts(node) {
+    const line = (
+        /** @type {string} */ text,
+        /** @type {number} */ fontSize,
+        /** @type {number} */ below,
+    ) => {
+        const y = node.y + node.r + below;
+        const room = textRoom(text, fontSize);
+        return { text, y, box: boxesOf(node.x - room.width / 2, y, room).box };
+    };
+    return {
+        name: line(node.name, FONT_SIZE.body, SYSTEM_LINES.name),
+        count: line(
+            countText('place', 'places', node.count ?? 0),
+            FONT_SIZE.place,
+            SYSTEM_LINES.count,
+        ),
+    };
+}
+
+/**
+ * Lists the spots of a name around its node. One that a badge or sign of the node is in the way of
+ * lies beyond it.
  *
  * @param {MapNode} node the node
  * @param {string} text the name
  * @param {number} fontSize its font size
  * @param {number} outer the radius of the node with its rings
- * @param {ScreenBox} [signs] the box of its signs
+ * @param {ScreenBox[]} beside the boxes of its badges and signs
  * @returns {LabelSpot[]} right, left, below and above, then below and above to either side
  */
-function spotsAround(node, text, fontSize, outer, signs) {
+function spotsAround(node, text, fontSize, outer, beside) {
     const { width, half } = roomOf(node, text, fontSize);
     const { x: middle, y: line } = node;
-    const inLine = signs && signs[1] < line + half && signs[3] > line - half;
-    const inColumn = signs && signs[0] < middle + width / 2 && signs[2] > middle - width / 2;
-    const reach = (/** @type {number} */ past) => Math.max(outer, past) + LABEL_GAP;
-    const right = middle + reach(inLine ? signs[2] - middle : 0);
-    const left = middle - reach(inLine ? middle - signs[0] : 0);
-    const below = line + reach(inColumn ? signs[3] - line : 0) + half;
-    const above = line - reach(inColumn ? line - signs[1] : 0) - half;
+    const inLine = beside.filter(([, top, , bottom]) => top < line + half && bottom > line - half);
+    const inColumn = beside.filter(
+        ([from, , to]) => from < middle + width / 2 && to > middle - width / 2,
+    );
+    const reach = (/** @type {number[]} */ ...past) => Math.max(outer, ...past) + LABEL_GAP;
+    const right = middle + reach(...inLine.map(([, , to]) => to - middle));
+    const left = middle - reach(...inLine.map(([from]) => middle - from));
+    const below = line + reach(...inColumn.map(([, , , bottom]) => bottom - line)) + half;
+    const above = line - reach(...inColumn.map(([, top]) => line - top)) - half;
     /** @type {[number, number, MapLabel['anchor'], number][]} */
     const spots = [
         [right, line, 'start', right],
@@ -208,38 +273,43 @@ function movedSpot(node, last, fontSize, outer) {
 }
 
 /**
- * Places the names of an arranged view right of their nodes and signs and cuts what does not fit.
+ * Places the names of an arranged view right of their nodes and marks and cuts what does not fit.
  *
  * @param {MapNode[]} nodes the nodes on screen
  * @param {number} width the room of a name in pixels
  * @param {SceneState} state the chosen object, the node the keyboard stands on and the only places
  *     that show a name
- * @param {SignBoxes} signs the boxes of the signs
+ * @param {MarkBox[]} marks the room of the badges and signs beside the nodes
  * @returns {MapLabel[]} the names
  */
-export function placeRowLabels(nodes, width, { selected, cursor, front }, signs) {
+export function placeRowLabels(nodes, width, { selected, cursor, front, named }, marks) {
     return nodes
-        .filter((node) => !stepsBack(node, front, selected))
+        .filter(
+            (node) => !stepsBack(node, front, selected) && !isUnnamed(node, { named, selected }),
+        )
         .map((node) => {
             const body = !isMarker(node);
             const fontSize = body ? FONT_SIZE.body : FONT_SIZE.place;
             const outer = Math.max(
                 outerRadius(node, { selected, cursor }),
-                (signs.get(node)?.[2] ?? node.x) - node.x,
+                ...marksOf(node, marks).map(([, , right]) => right - node.x),
             );
             const room = width - (outer - MARKER_RADIUS) - (node.count === null ? 0 : COUNT_WIDTH);
             const most = Math.max(1, Math.floor(room / (fontSize * CHARACTER)));
+            const text =
+                node.name.length > most ? `${node.name.slice(0, most - 1).trim()}…` : node.name;
+            const x = node.x + outer + LABEL_GAP;
             return {
                 id: node.id,
-                x: node.x + outer + LABEL_GAP,
+                x,
                 y: node.y,
                 anchor: 'start',
-                text:
-                    node.name.length > most ? `${node.name.slice(0, most - 1).trim()}…` : node.name,
+                text,
                 count: node.count,
                 body,
                 selected: node.id === selected,
                 leader: null,
+                box: boxesOf(x, node.y, roomOf(node, text, fontSize)).box,
             };
         });
 }
@@ -270,7 +340,8 @@ function cheapest(spots, costOf) {
 
 /**
  * Chooses the spot of a name at rest: a free one beside the object, else the one it had, else a free
- * one apart. The chosen object's name always gets one.
+ * one apart. It leaves its spot beside the object when a way runs through it and another there is
+ * open. The chosen object's name always gets one.
  *
  * @param {NameChoice} choice what it may choose from
  * @param {NameRoom} room what lies on the map
@@ -278,14 +349,14 @@ function cheapest(spots, costOf) {
  * @returns {LabelSpot | null} the spot, or null for no name
  */
 function restingSpot({ node, same, beside, apart }, room, isChosen) {
-    const isGood = (/** @type {LabelSpot} */ spot) => room.isGood(node, spot);
-    const stays = same && isGood(same) ? same : null;
-    if (stays && !stays.leader && stays.text === node.name) return stays;
+    const stays = same && room.isGood(node, same) ? same : null;
+    const keeps = stays !== null && !stays.leader && stays.text === node.name;
+    if (keeps && room.isOpen(stays)) return stays;
     const near = beside();
-    const free = near.find(isGood) ?? stays;
-    if (free) return free;
+    const free = firstGood(node, near, room) ?? stays;
+    if (free) return keeps && !room.isOpen(free) ? stays : free;
     const far = apart();
-    const good = far.find(isGood);
+    const good = firstGood(node, far, room);
     if (good || !isChosen) return good ?? null;
     return cheapest([...near, ...far], (spot) => room.costOf(node, spot))[0];
 }
@@ -311,6 +382,24 @@ function lastingSpot({ node, beside, apart }, room) {
     const costOf = (/** @type {LabelSpot} */ spot) => room.costOf(node, spot);
     const best = good ?? (roomy.length > 0 ? cheapest(roomy, costOf) : all);
     return cheapest(best, (spot) => -room.clearanceOf(spot))[0];
+}
+
+/**
+ * Finds the first good spot of a name, one that no way runs through before the others of the same
+ * text. A way never shortens a name that has a good spot.
+ *
+ * @param {MapNode} node the node of the name
+ * @param {LabelSpot[]} spots the spots, those of the whole name first and the best place first
+ * @param {NameRoom} room what lies on the map
+ * @returns {LabelSpot | undefined} the spot, or undefined when none is good
+ */
+function firstGood(node, spots, room) {
+    const isGood = (/** @type {LabelSpot} */ spot) => room.isGood(node, spot);
+    const first = spots.find(isGood);
+    if (!first || room.isOpen(first)) return first;
+    return (
+        spots.find((spot) => spot.text === first.text && room.isOpen(spot) && isGood(spot)) ?? first
+    );
 }
 
 /**
@@ -341,14 +430,14 @@ function movingSpot(choice, room, { isChosen, now }) {
  * @param {MapNode} node the node
  * @param {KeptSpot | undefined} last the name in the drawing before
  * @param {number} outer the radius of the node with its rings
- * @param {ScreenBox | undefined} signs the box of its signs
+ * @param {ScreenBox[]} own the boxes of its badges and signs
  * @param {{ room: NameRoom, still: boolean }} drawing what lies on the map, and whether the level rests
  * @returns {NameChoice} the choice
  */
-function choiceOf(node, last, outer, signs, { room, still }) {
+function choiceOf(node, last, outer, own, { room, still }) {
     const fontSize = isMarker(node) ? FONT_SIZE.place : FONT_SIZE.body;
     const texts = [...new Set([node.name, shortName(node.name)])];
-    const beside = (/** @type {string} */ text) => spotsAround(node, text, fontSize, outer, signs);
+    const beside = (/** @type {string} */ text) => spotsAround(node, text, fontSize, outer, own);
     const spotOf = (/** @type {KeptSpot} */ kept) =>
         still && kept.place !== null
             ? beside(kept.text)[kept.place]
@@ -401,7 +490,8 @@ function inTurn(choices, room, { selected, single, still }) {
  * Places the names of a level: the chosen object's first, then those of the bodies, of the places that
  * stay single and of the others. When nothing beside it is free, the name of a body or of the chosen
  * object stands apart, joined by a line. A name without a free spot is shortened or left out. Only the
- * chosen object's always shows; without a free spot it stands where it covers least.
+ * chosen object's always shows; without a free spot it stands where it covers least. Among the free
+ * spots of the same text one that no way runs through comes first.
  *
  * While the level is moved, a name stays at its spot beside its object or is left out; only the chosen
  * object's looks for another, once it is out of sight. That of a body may then lie over marks, but not
@@ -411,13 +501,21 @@ function inTurn(choices, room, { selected, single, still }) {
  * @param {MapSize} size the map area
  * @param {SceneState & { single: Set<string> }} state the chosen object, the node the keyboard stands
  *     on, the only places that show a name, and the objects that must stay single
- * @param {SignBoxes} signs the boxes of the signs
+ * @param {{ marks: MarkBox[], ways: ScreenPoint[][] }} drawn the room of the badges and signs beside
+ *     the nodes, and the lines of the ways
  * @param {NameState} before the names of the drawing before
  * @returns {{ labels: MapLabel[], kept: KeptSpots }} the names and their spots
  */
-export function placeLabels(nodes, size, { selected, cursor, single, front }, signs, before) {
+export function placeLabels(
+    nodes,
+    size,
+    { selected, cursor, single, front, named },
+    { marks, ways },
+    before,
+) {
     const still = !before.moving || before.kept === null;
-    const room = new NameRoom(nodes, size, { selected, cursor }, [...signs.values()]);
+    const boxes = marks.map(({ box }) => box);
+    const room = new NameRoom(nodes, size, { selected, cursor }, { marks: boxes, ways });
     const choices = nodes
         .filter(
             (node) =>
@@ -425,12 +523,13 @@ export function placeLabels(nodes, size, { selected, cursor, single, front }, si
                 node.type !== 'group' &&
                 node.type !== 'system' &&
                 !stepsBack(node, front, selected) &&
+                !isUnnamed(node, { named, selected }) &&
                 (node.id === selected || isSeen(node, { selected, cursor }, size)),
         )
         .map((node) => {
             const last = before.kept?.get(node.id);
             const outer = outerRadius(node, { selected, cursor });
-            return { ...choiceOf(node, last, outer, signs.get(node), { room, still }), outer };
+            return { ...choiceOf(node, last, outer, marksOf(node, marks), { room, still }), outer };
         });
     /** @type {MapLabel[]} */
     const labels = [];
@@ -465,6 +564,7 @@ export function placeLabels(nodes, size, { selected, cursor, single, front }, si
             body: !isMarker(node),
             selected: isChosen,
             leader,
+            box: spot.box,
         });
     }
     if (!still && before.kept) rememberMissing(kept, before.kept, before.now);

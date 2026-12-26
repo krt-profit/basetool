@@ -22,6 +22,10 @@ package de.greluc.krt.profit.basetool.frontend.starmap.client;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.CachedCatalog;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.PageResponse;
+import de.greluc.krt.profit.basetool.frontend.starmap.model.MeasurementRequest;
+import de.greluc.krt.profit.basetool.frontend.starmap.model.MeasurementResponse;
+import de.greluc.krt.profit.basetool.frontend.starmap.model.MeasuringDrivesDto;
+import de.greluc.krt.profit.basetool.frontend.starmap.model.MeasuringShipsDto;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapOffersDto;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapPlaceDto;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapRedirectDto;
@@ -43,6 +47,14 @@ import org.springframework.stereotype.Service;
 @Service
 @RequiredArgsConstructor
 public class StarmapPageBackendClient {
+
+  private static final String MEASUREMENTS = "/api/v1/starmap/measurements";
+
+  /** The ships a member can measure with. */
+  private static final String MEASURING_SHIPS = MEASUREMENTS + "/ships";
+
+  /** The quantum drives that can be chosen for a ship type. */
+  private static final String MEASURING_DRIVES = MEASUREMENTS + "/drives?shipTypeId={shipTypeId}";
 
   private static final String REDIRECT = "/api/v1/starmap/redirects?id={id}";
   private static final String PLACES = "/api/v1/starmap/places";
@@ -143,6 +155,38 @@ public class StarmapPageBackendClient {
   @Nullable
   public StarmapStockSectionDto stockSection(@NotNull UUID id, @NotNull String section, int page) {
     return backendApiClient.get(STOCK_SECTION, StarmapStockSectionDto.class, section, id, page);
+  }
+
+  /**
+   * Measures the way over a chain of points. It stores nothing.
+   *
+   * @param request the points and conditions
+   * @return the sections and the total, or {@code null} when the backend sent no body
+   */
+  @Nullable
+  public MeasurementResponse measure(@NotNull MeasurementRequest request) {
+    return backendApiClient.post(MEASUREMENTS, request, MeasurementResponse.class);
+  }
+
+  /**
+   * Reads the ships the caller can measure with.
+   *
+   * @return their own ships and the offered types, or {@code null} when the backend sent no body
+   */
+  @Nullable
+  public MeasuringShipsDto measuringShips() {
+    return backendApiClient.get(MEASURING_SHIPS, MeasuringShipsDto.class);
+  }
+
+  /**
+   * Reads the quantum drives that can be chosen for a ship type.
+   *
+   * @param shipTypeId the ship type
+   * @return the drives, or {@code null} when the backend sent no body
+   */
+  @Nullable
+  public MeasuringDrivesDto measuringDrives(@NotNull UUID shipTypeId) {
+    return backendApiClient.get(MEASURING_DRIVES, MeasuringDrivesDto.class, shipTypeId);
   }
 
   /**

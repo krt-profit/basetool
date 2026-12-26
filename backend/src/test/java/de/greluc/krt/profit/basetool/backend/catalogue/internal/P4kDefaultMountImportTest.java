@@ -342,6 +342,32 @@ class P4kDefaultMountImportTest {
     }
   }
 
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  void twoCorrectionsOfAKeptList_giveTheSameMounts_inWhicheverOrderTheyWereMade(
+      boolean editableFirst) {
+    ObjectNode readable = P4kTestCatalogues.reducedTree();
+    mounts(
+        readable,
+        LASER,
+        "{'byVehicle':["
+            + vehicle(HORNET, "'editable':1,'uneditable':1")
+            + ","
+            + vehicle(RELIANT, "'editable':2,'uneditable':5")
+            + "]}");
+    runs.apply(P4kTestCatalogues.bytes(readable), true);
+    List<Runnable> corrections =
+        List.of(
+            () -> correct("defaultMounts.vehicles[0].editable", "3"),
+            () -> correct("defaultMounts.vehicles[0].fixed", "4"));
+    (editableFirst ? corrections : corrections.reversed()).forEach(Runnable::run);
+
+    runs.apply(P4kTestCatalogues.bytes(withUnreadableEditableOn(RELIANT)), true);
+
+    assertThat(stored(LASER))
+        .containsOnly(entry(HORNET, List.of(1, 1)), entry(RELIANT, List.of(3, 4)));
+  }
+
   @Test
   void theCorrectionsOfAKeptList_readItsStoredRowsOnce() {
     ObjectNode readable = P4kTestCatalogues.reducedTree();

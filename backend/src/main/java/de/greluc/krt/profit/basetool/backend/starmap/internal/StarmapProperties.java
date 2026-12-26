@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.starmap.internal;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Positive;
 import java.time.Duration;
@@ -32,6 +33,7 @@ import org.springframework.validation.annotation.Validated;
  * Settings of the starmap, bound from {@code starmap.*} and checked at startup.
  *
  * @param grouping how places are grouped
+ * @param measure the limits of measuring
  * @param shops how the shops of a place show
  * @param filter the limits of the filters
  */
@@ -39,8 +41,26 @@ import org.springframework.validation.annotation.Validated;
 @ConfigurationProperties(prefix = "starmap")
 public record StarmapProperties(
     @DefaultValue @NotNull @Valid Grouping grouping,
+    @DefaultValue @NotNull @Valid Measure measure,
     @DefaultValue @NotNull @Valid Shops shops,
     @DefaultValue @NotNull @Valid Filter filter) {
+
+  /**
+   * The limits of measuring (REQ-MAP-001, REQ-MAP-007).
+   *
+   * @param maxPoints the most points of a measurement, at most {@link #MAX_POINTS}
+   * @param budget how many measurements a member may send per minute
+   */
+  public record Measure(
+      @DefaultValue("10") @Min(MIN_POINTS) @Max(MAX_POINTS) int maxPoints,
+      @DefaultValue("60") @Min(1) int budget) {
+
+    /** The fewest points of a measurement. */
+    public static final int MIN_POINTS = 2;
+
+    /** The most points of a measurement, which the settings can only lower. */
+    public static final int MAX_POINTS = 10;
+  }
 
   /**
    * The limits of the filters (REQ-MAP-035).
@@ -83,7 +103,7 @@ public record StarmapProperties(
      *
      * @return the distance in metres
      */
-    double maxDistanceMetres() {
+    public double maxDistanceMetres() {
       return maxDistance * METRES;
     }
   }

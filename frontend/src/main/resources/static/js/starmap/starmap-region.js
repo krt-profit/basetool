@@ -42,9 +42,12 @@ const shownMarkup = new WeakMap();
  *
  * @param {HTMLElement} region the region after the change
  * @param {HeldEntry} held the replaced entry
- * @returns {HTMLElement | undefined} the same entry, else the current one, else the first
+ * @param {(() => HTMLElement) | undefined} nameHeir names the element that takes the focus of an entry
+ *     that is gone
+ * @returns {HTMLElement | undefined} the same entry, else the named one, else the current one, else
+ *     the first
  */
-function heirOf(region, { data, waited }) {
+function heirOf(region, { data, waited }, nameHeir) {
     const entries = /** @type {HTMLElement[]} */ ([
         ...region.querySelectorAll('button, a[href], [tabindex]'),
     ]);
@@ -56,21 +59,48 @@ function heirOf(region, { data, waited }) {
         (waited && entries.find(isNew)) ||
         entries.find(same) ||
         (waited && region.hasAttribute('tabindex') && region) ||
+        nameHeir?.() ||
         entries.find((entry) => entry.hasAttribute('aria-current')) ||
         entries[0]
     );
 }
 
 /**
- * Shows markup in a region.
+ * Puts the fields of a region back to what its markup says. A choice of the member changes a field
+ * but not the markup, so equal markup alone does not tell what the field shows.
+ *
+ * @param {HTMLElement} region the region
+ */
+function restoreFields(region) {
+    for (const field of region.querySelectorAll(
+        'option, input[type="checkbox"], input[type="radio"]',
+    )) {
+        if ('defaultSelected' in field) {
+            const option = /** @type {HTMLOptionElement} */ (field);
+            option.selected = option.defaultSelected;
+        } else {
+            const box = /** @type {HTMLInputElement} */ (field);
+            box.checked = box.defaultChecked;
+        }
+    }
+}
+
+/**
+ * Shows markup in a region. Its options, switches and radios show what the markup says afterwards,
+ * also when it stays the same.
  *
  * @param {HTMLElement} region the region
  * @param {KrtHtml} markup the markup
+ * @param {() => HTMLElement} [nameHeir] names, after the change, the element that takes the focus of an
+ *     entry that is gone
  * @returns {boolean} whether the region changed
  */
-export function updateRegion(region, markup) {
+export function updateRegion(region, markup, nameHeir) {
     const text = String(markup);
-    if (shownMarkup.get(region) === text) return false;
+    if (shownMarkup.get(region) === text) {
+        restoreFields(region);
+        return false;
+    }
     const active = /** @type {HTMLElement | null} */ (document.activeElement);
     const held =
         active && region.contains(active)
@@ -81,6 +111,6 @@ export function updateRegion(region, markup) {
             : null;
     shownMarkup.set(region, text);
     krtHtml.set(region, markup);
-    if (held) heirOf(region, held)?.focus({ preventScroll: true });
+    if (held) heirOf(region, held, nameHeir)?.focus({ preventScroll: true });
     return true;
 }

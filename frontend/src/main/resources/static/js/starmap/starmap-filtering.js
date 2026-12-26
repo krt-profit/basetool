@@ -95,6 +95,15 @@ import { STOCK_BLOCKS, StockPlaces } from '/js/starmap/starmap-stock-places.js';
 /** How long a chip stands out that a count set, in milliseconds. */
 const ADDED_FOR = 3_000;
 
+/**
+ * Scrolls the row of chips just as far as a part of it needs.
+ *
+ * @param {Element} part the chip or button
+ */
+function bringIntoView(part) {
+    part.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}
+
 /** Holds the filters with everything they read. */
 export class MapFiltering {
     /**
@@ -120,6 +129,12 @@ export class MapFiltering {
         this.told = null;
         /** Whether both stock blocks are needed, whatever layers are on. */
         this.watched = false;
+        /**
+         * The names on the chips a member could see so far, or null before the first rendering.
+         *
+         * @type {string[] | null}
+         */
+        this.rendered = null;
         /** The names of the filters a count just set. */
         this.added = new Set();
         /** What lets the chips of the last count calm down. */
@@ -153,6 +168,18 @@ export class MapFiltering {
         const { model, layers } = this.subject;
         const on = blocksOn(layers).map(layerOf);
         renderFilter(this.parts, this.filter, model, system, on, this.added);
+        this.showNewChip();
+    }
+
+    /** Brings the first new chip into view. While a full sheet hides the row, it stays new. */
+    showNewChip() {
+        const { chips } = this.parts;
+        const names = chipsOf(this.filter).map(({ text }) => text);
+        const known = names.filter((name) => (this.rendered ?? names).includes(name));
+        const added = names.findIndex((name) => !known.includes(name));
+        const waits = added >= 0 && chips.clientWidth === 0;
+        this.rendered = waits ? known : names;
+        if (added >= 0 && !waits) bringIntoView(chips.children[added]);
     }
 
     /**
@@ -380,7 +407,18 @@ export class MapFiltering {
             }
         });
         this.parts.chips.addEventListener('click', (event) => {
-            if (this.step(event) && !this.filter.changed) this.button.focus();
+            const pressed = /** @type {Element} */ (event.target).closest('[data-map-filter]');
+            // Safari gives a clicked button no focus, and only a focus can be handed on.
+            if (pressed instanceof HTMLElement) pressed.focus({ preventScroll: true });
+            this.step(event);
+        });
+        new ResizeObserver(() => {
+            if (this.rendered !== null) this.showNewChip();
+        }).observe(this.parts.chips);
+        this.parts.chips.addEventListener('focusin', (event) => {
+            const target = /** @type {Element} */ (event.target);
+            if (!target.matches(':focus-visible')) return;
+            bringIntoView(target.closest('.filter-chip') ?? target);
         });
     }
 }

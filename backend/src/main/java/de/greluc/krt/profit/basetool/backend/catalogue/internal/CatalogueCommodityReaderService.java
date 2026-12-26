@@ -30,12 +30,9 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigins;
 import de.greluc.krt.profit.basetool.backend.kernel.AbstractEntity;
-import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -155,25 +152,26 @@ class CatalogueCommodityReaderService implements CatalogueCommodityReader {
   @NotNull
   private static List<CatalogueResourceGroupFacts> path(
       @Nullable UUID groupId, @NotNull Map<UUID, MaterialCategory> groups) {
-    List<CatalogueResourceGroupFacts> path = new ArrayList<>();
-    Set<UUID> seen = new HashSet<>();
-    UUID next = groupId;
-    while (next != null && seen.add(next)) {
-      MaterialCategory group = groups.get(next);
-      if (group == null) {
-        break;
-      }
-      P4kValueOrigins origins = group.getP4kValueOrigins();
-      UUID parentId = idOf(group.getParent());
-      path.add(
-          new CatalogueResourceGroupFacts(
-              group.getId(),
-              group.getP4kUuid(),
-              CatalogueAttested.of(origins, P4kReportColumns.CLASS_NAME, group.getClassName()),
-              CatalogueAttested.of(origins, P4kReportColumns.PARENT_ID, parentId).origin()));
-      next = parentId;
-    }
-    return path;
+    return ResourceGroupTree.pathOf(groupId, groups).stream()
+        .map(CatalogueCommodityReaderService::groupFacts)
+        .toList();
+  }
+
+  /**
+   * Builds one resource group's facts.
+   *
+   * @param group the resource group
+   * @return the facts
+   */
+  @NotNull
+  private static CatalogueResourceGroupFacts groupFacts(@NotNull MaterialCategory group) {
+    P4kValueOrigins origins = group.getP4kValueOrigins();
+    UUID parentId = idOf(group.getParent());
+    return new CatalogueResourceGroupFacts(
+        group.getId(),
+        group.getP4kUuid(),
+        CatalogueAttested.of(origins, P4kReportColumns.CLASS_NAME, group.getClassName()),
+        CatalogueAttested.of(origins, P4kReportColumns.PARENT_ID, parentId).origin());
   }
 
   /**

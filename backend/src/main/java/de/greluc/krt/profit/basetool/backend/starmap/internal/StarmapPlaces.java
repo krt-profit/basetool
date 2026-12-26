@@ -64,7 +64,7 @@ class StarmapPlaces {
         .facts(id)
         .filter(facts -> facts.systemId() != null)
         .filter(facts -> {
-          MapObjectStanding standing = MapObjectStanding.of(facts);
+          MapObjectStanding standing = MapObjectStanding.of(facts.presence());
           return standing != null && wanted.test(standing);
         });
   }

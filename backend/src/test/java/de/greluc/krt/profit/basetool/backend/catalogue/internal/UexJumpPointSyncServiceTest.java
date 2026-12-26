@@ -26,9 +26,10 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import de.greluc.krt.profit.basetool.backend.catalogue.api.UexKeyRef;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.events.TravelDataChangedEvent;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.uex.UexJumpPointDto;
 import de.greluc.krt.profit.basetool.backend.service.RecordingTransactionManager;
 import java.util.ArrayList;
@@ -39,10 +40,15 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.data.domain.Sort;
 
 /**
  * Unit tests for {@link UexJumpPointSyncService}: the graph is replaced by a complete answer only,
@@ -62,15 +68,16 @@ class UexJumpPointSyncServiceTest {
   private static final UexJumpPointDto INBOUND =
       new UexJumpPointDto(2, PYRO, STANTON, STANTON_GATEWAY, PYRO_GATEWAY);
 
-  private final StarSystem stanton = starSystem();
-  private final StarSystem pyro = starSystem();
-  private final Orbit pyroGateway = orbit();
-  private final Orbit stantonGateway = orbit();
+  private final StarSystem stanton = starSystem(STANTON, "Stanton");
+  private final StarSystem pyro = starSystem(PYRO, "Pyro");
+  private final Orbit pyroGateway = orbit(PYRO_GATEWAY, "Stanton");
+  private final Orbit stantonGateway = orbit(STANTON_GATEWAY, "Pyro");
 
   @Mock private UexClient uexClient;
   @Mock private JumpPointEdgeRepository edgeRepository;
   @Mock private OrbitRepository orbitRepository;
   @Mock private StarSystemRepository starSystemRepository;
+  @Mock private ApplicationEventPublisher events;
 
   @Captor private ArgumentCaptor<Iterable<JumpPointEdge>> saved;
   @Captor private ArgumentCaptor<Iterable<JumpPointEdge>> deleted;
@@ -88,16 +95,14 @@ class UexJumpPointSyncServiceTest {
             edgeRepository,
             orbitRepository,
             starSystemRepository,
-            new SyncChunkWriter(new RecordingTransactionManager(), progress));
+            new SyncChunkWriter(new RecordingTransactionManager(), progress),
+            events);
     lenient()
-        .when(orbitRepository.findUexRefs())
-        .thenReturn(
-            List.of(
-                new Ref(PYRO_GATEWAY, pyroGateway.getId()),
-                new Ref(STANTON_GATEWAY, stantonGateway.getId())));
+        .when(orbitRepository.findAll(any(Sort.class)))
+        .thenReturn(List.of(pyroGateway, stantonGateway));
     lenient()
-        .when(starSystemRepository.findUexRefs())
-        .thenReturn(List.of(new Ref(STANTON, stanton.getId()), new Ref(PYRO, pyro.getId())));
+        .when(starSystemRepository.findAll(any(Sort.class)))
+        .thenReturn(List.of(stanton, pyro));
     for (Orbit orbit : List.of(pyroGateway, stantonGateway)) {
       lenient().when(orbitRepository.getReferenceById(orbit.getId())).thenReturn(orbit);
     }
@@ -168,15 +173,43 @@ class UexJumpPointSyncServiceTest {
     assertThat(run.getSkipped()).isEqualTo(1);
   }
 
-  @Test
-  @DisplayName("of two edges between the same orbits the first is stored, the other is counted")
-  void keepsTheFirstOfTwoEdgesBetweenTheSameOrbits() {
+  @ParameterizedTest
+  @NullSource
+  @ValueSource(strings = {"Pyro", "Nowhere"})
+  @DisplayName("an edge whose orbit lies in another system or in none is skipped and counted")
+  void skipsAndCountsAnEdgeWithAnotherSystem(String ownSystem) {
+    pyroGateway.setStarSystemName(ownSystem);
+    Orbit other = orbit(500, "stanton");
+    when(orbitRepository.findAll(any(Sort.class)))
+        .thenReturn(List.of(pyroGateway, stantonGateway, other));
+    when(orbitRepository.getReferenceById(other.getId())).thenReturn(other);
     when(uexClient.getJumpPoints())
         .thenReturn(
             UexClient.FetchResult.of(
                 List.of(
                     OUTBOUND,
-                    new UexJumpPointDto(3, PYRO, STANTON, PYRO_GATEWAY, STANTON_GATEWAY))));
+                    INBOUND,
+                    new UexJumpPointDto(3, STANTON, PYRO, 500, STANTON_GATEWAY))));
+    when(edgeRepository.findAll()).thenReturn(List.of());
+
+    assertThat(service.syncJumpPoints()).isEqualTo(1);
+
+    verify(edgeRepository).saveAll(saved.capture());
+    assertThat(saved.getValue())
+        .extracting(edge -> edge.getOriginOrbit().getId())
+        .containsExactly(other.getId());
+    assertThat(run.getSkipped()).isEqualTo(2);
+  }
+
+  @Test
+  @DisplayName("of two edges between the same orbits the one with their systems is stored")
+  void keepsTheTrueOneOfTwoEdgesBetweenTheSameOrbits() {
+    when(uexClient.getJumpPoints())
+        .thenReturn(
+            UexClient.FetchResult.of(
+                List.of(
+                    new UexJumpPointDto(3, PYRO, STANTON, PYRO_GATEWAY, STANTON_GATEWAY),
+                    OUTBOUND)));
     when(edgeRepository.findAll()).thenReturn(List.of());
 
     assertThat(service.syncJumpPoints()).isEqualTo(1);
@@ -252,7 +285,19 @@ class UexJumpPointSyncServiceTest {
     assertNothingWritten();
   }
 
+  @Test
+  @DisplayName("a replaced graph is announced to the travel model")
+  void aReplacedGraphIsAnnounced() {
+    when(uexClient.getJumpPoints()).thenReturn(UexClient.FetchResult.of(List.of(OUTBOUND)));
+    when(edgeRepository.findAll()).thenReturn(List.of());
+
+    service.syncJumpPoints();
+
+    verify(events).publishEvent(new TravelDataChangedEvent());
+  }
+
   private void assertNothingWritten() {
+    verifyNoInteractions(events);
     verify(edgeRepository, never()).saveAll(any());
     verify(edgeRepository, never()).deleteAllInBatch(any());
   }
@@ -267,34 +312,19 @@ class UexJumpPointSyncServiceTest {
     return edge;
   }
 
-  private static StarSystem starSystem() {
+  private static StarSystem starSystem(int uexId, String name) {
     StarSystem system = new StarSystem();
     system.setId(UUID.randomUUID());
+    system.setIdSystem(uexId);
+    system.setName(name);
     return system;
   }
 
-  private static Orbit orbit() {
+  private static Orbit orbit(int uexId, String starSystem) {
     Orbit orbit = new Orbit();
     orbit.setId(UUID.randomUUID());
+    orbit.setIdOrbit(uexId);
+    orbit.setStarSystemName(starSystem);
     return orbit;
-  }
-
-  /**
-   * A plain key pair standing in for the repository projection.
-   *
-   * @param uexId the UEX id
-   * @param id the local id
-   */
-  private record Ref(Integer uexId, UUID id) implements UexKeyRef {
-
-    @Override
-    public Integer getUexId() {
-      return uexId;
-    }
-
-    @Override
-    public UUID getId() {
-      return id;
-    }
   }
 }

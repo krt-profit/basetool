@@ -94,12 +94,30 @@ export function chipsOf(filter) {
 function chipRow(chips, added) {
     return krtHtml`${chips.map(({ text, step }) => {
         const remove = mapText('filter.remove', text);
-        return krtHtml`<span class="filter-chip${added.has(text) ? ' is-added' : ''}">${text} <button type="button" class="filter-chip__remove" data-map-filter="${step}" aria-label="${remove}" title="${remove}"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-close"></use></svg></button></span>`;
+        return krtHtml`<span class="filter-chip${added.has(text) ? ' is-added' : ''}"><span class="filter-chip__text" title="${text}">${text}</span> <button type="button" class="filter-chip__remove" data-map-filter="${step}" aria-label="${remove}" title="${remove}"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-close"></use></svg></button></span>`;
     })}${
         chips.length > 1
-            ? krtHtml`<button type="button" class="filter-chips__reset" data-map-filter="${filterStep('reset')}">${mapText('filter.reset')}</button>`
+            ? krtHtml`<button type="button" class="filter-chips__reset" data-map-filter="${filterStep('reset')}">${mapText('filter.resetAll')}</button>`
             : ''
     }`;
+}
+
+/**
+ * Prepares who takes the focus when the chip that has it is taken away: the chip that moves up to its
+ * place, else the last one, else the filter button. The reset hands it to the filter button.
+ *
+ * @param {HTMLElement} row the row of the chips before the change
+ * @param {HTMLElement} button the filter button
+ * @returns {() => HTMLElement} names the heir after the change
+ */
+function chipHeir(row, button) {
+    const removes = () =>
+        /** @type {HTMLElement[]} */ ([...row.querySelectorAll('.filter-chip__remove')]);
+    const at = removes().findIndex((remove) => remove === document.activeElement);
+    return () => {
+        const left = removes();
+        return left[Math.min(at, left.length - 1)] ?? button;
+    };
 }
 
 /**
@@ -135,7 +153,8 @@ export function renderFilter({ menu, chips: row }, filter, model, system, stockL
     const badge = find('[data-map-filter-count]');
     badge.hidden = chips.length === 0;
     badge.textContent = String(chips.length);
-    updateRegion(row, chipRow(chips, added));
+    updateRegion(row, chipRow(chips, added), chipHeir(row, button));
+    row.hidden = chips.length === 0;
     for (const input of /** @type {NodeListOf<HTMLInputElement>} */ (
         menu.querySelectorAll('[data-map-layer]')
     )) {

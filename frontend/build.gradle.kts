@@ -1060,6 +1060,19 @@ val testSafeUrl =
     inputs.file(layout.projectDirectory.file("src/main/resources/static/js/kernel/safe-url.js"))
   }
 
+val testScrollCue =
+  registerNodeScriptTest(
+    "testScrollCue",
+    "Tests of the faded edges of tab strips and filter chips that scroll sideways.",
+    "scripts/krt-scroll-cue.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-scroll-cue.js"),
+    )
+  }
+
 val testTableSort =
   registerNodeScriptTest(
     "testTableSort",
@@ -1267,12 +1280,28 @@ val testShortcutsJs =
 val testNavRailJs =
   registerNodeScriptTest(
     "testNavRailJs",
-    "Regression tests for the icon rail: a rail item that survives a navigation refresh is bound once.",
+    "Regression tests for the icon rail: a rail item that survives a navigation refresh is bound once, the shield keeps its name.",
     "scripts/nav-rail.test.mjs",
     "npmSetup",
   ) {
     inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
     inputs.file(layout.projectDirectory.file("src/main/resources/static/js/kernel/nav-rail.js"))
+  }
+
+val testNavToggleNamesJs =
+  registerNodeScriptTest(
+    "testNavToggleNamesJs",
+    "Tests for the star and the start-page button: a press changes the state, never the name.",
+    "scripts/nav-toggle-names.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/kernel/nav-favourites.js"),
+    )
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/kernel/nav-start-page.js"),
+    )
   }
 
 val testSearchJs =
@@ -1673,6 +1702,28 @@ val testStarmapGlobeJs =
     inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/vendor"))
   }
 
+val testStarmapRegionJs =
+  registerNodeScriptTest(
+    "testStarmapRegionJs",
+    "Tests of the parts of the starmap page: written only when they change, their fields as the state says.",
+    "scripts/starmap-region.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/starmap"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+  }
+
+val testStarmapWaysJs =
+  registerNodeScriptTest(
+    "testStarmapWaysJs",
+    "Tests of the ways the starmap's layers draw: waypoints, arcs, exit marks and lines clear of the names.",
+    "scripts/starmap-ways.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/starmap"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+  }
+
 val testStarmapSearchJs =
   registerNodeScriptTest(
     "testStarmapSearchJs",
@@ -1783,6 +1834,21 @@ val testStarmapStepsJs =
     "npmSetup",
   ) {
     inputs.file(layout.projectDirectory.file("scripts/fake-page.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/starmap-page-harness.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/starmap"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+  }
+
+val testStarmapMeasureJs =
+  registerNodeScriptTest(
+    "testStarmapMeasureJs",
+    "Tests of measuring on the starmap: the chain of points, its values, its line and its controls.",
+    "scripts/starmap-measure.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/fake-page.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/starmap-page-harness.mjs"))
     inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
     inputs.files(starmapTexts)
     inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/starmap"))
@@ -2172,10 +2238,12 @@ tasks.named("check").configure {
     testTrustedTypesJs,
     testClientErrorCspJs,
     testSafeUrl,
+    testScrollCue,
     testTableSort,
     testReorderJs,
     testShortcutsJs,
     testNavRailJs,
+    testNavToggleNamesJs,
     testFavouriteOrderJs,
     testBoardSyncJs,
     testBankLiveSyncJs,
@@ -2223,6 +2291,9 @@ tasks.named("check").configure {
     testStarmapStockJs,
     testStarmapSurfaceJs,
     testStarmapStepsJs,
+    testStarmapMeasureJs,
+    testStarmapRegionJs,
+    testStarmapWaysJs,
     testStarmapTextsJs,
     testStarmapGoodFieldJs,
     testSearchableSelectJs,

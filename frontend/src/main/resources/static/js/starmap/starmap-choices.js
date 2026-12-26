@@ -17,7 +17,10 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-/** Remembers view, layers, star field, kinds and equipment per browser (REQ-UI-017). */
+/**
+ * Remembers view, layers, star field, kinds, equipment and the conditions of a measurement per browser
+ * (REQ-UI-017).
+ */
 
 import { ALL_EQUIPMENT } from '/js/starmap/starmap-equipment.js';
 import { ALL_KINDS } from '/js/starmap/starmap-kinds.js';
@@ -25,12 +28,22 @@ import { ALL_KINDS } from '/js/starmap/starmap-kinds.js';
 /** @import { FilterChoices } from '/js/starmap/starmap-filter.js' */
 
 /**
- * What the member chose in the map menu and the filter.
+ * What the member measures with.
+ *
+ * @typedef {object} MeasuringChoice
+ * @property {{ own: string | null, type: string | null, drive: string | null } | null} ship an own ship
+ *     or a ship type with the drive chosen for it, or null for none
+ * @property {boolean} avoid whether the avoided connections and systems count
+ */
+
+/**
+ * What the member chose on the page.
  *
  * @typedef {object} MapChoices
  * @property {string | null} view the view, or null while none was chosen
  * @property {Record<string, boolean>} layers the switched layers
  * @property {boolean} stars whether the star field shows
+ * @property {MeasuringChoice} measure what the member measures with
  * @property {FilterChoices} filter the switched kinds and the wanted equipment
  */
 
@@ -39,7 +52,29 @@ const STORAGE_KEY = 'starmap_choices';
 
 /** @returns {MapChoices} the choices of a member who made none */
 function untouched() {
-    return { view: null, layers: {}, stars: true, filter: { kinds: {}, equipment: [] } };
+    return {
+        view: null,
+        layers: {},
+        stars: true,
+        filter: { kinds: {}, equipment: [] },
+        measure: { ship: null, avoid: false },
+    };
+}
+
+/**
+ * Reads the conditions of a measurement.
+ *
+ * @param {any} stored what is stored of them
+ * @returns {MeasuringChoice} the conditions; a ship needs one source
+ */
+function measuringChoice(stored) {
+    const id = (/** @type {unknown} */ value) => (typeof value === 'string' ? value : null);
+    const { own, type, drive } = stored?.ship ?? {};
+    const ship = { own: id(own), type: id(type), drive: id(drive) };
+    return {
+        ship: (ship.own === null) === (ship.type === null) ? null : ship,
+        avoid: stored?.avoid === true,
+    };
 }
 
 /**
@@ -76,6 +111,7 @@ export function readChoices(storage) {
                 kinds: switchesOf(kinds, (kind) => ALL_KINDS.includes(kind)),
                 equipment: ALL_EQUIPMENT.filter((part) => (equipment || []).includes(part)),
             },
+            measure: measuringChoice(stored.measure),
         };
     } catch (_ignored) {
         return untouched();

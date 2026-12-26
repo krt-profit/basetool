@@ -20,8 +20,10 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.events.TravelDataChangedEvent;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncPublisher;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopic;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopicClass;
@@ -33,6 +35,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
@@ -48,12 +51,13 @@ class P4kCatalogueChangeTest {
 
   @Mock private MasterDataCacheEvictionService cacheEvictionService;
   @Mock private LiveSyncPublisher publisher;
+  @Mock private ApplicationEventPublisher events;
 
   private P4kCatalogueChange change;
 
   @BeforeEach
   void setUp() {
-    change = new P4kCatalogueChange(cacheEvictionService, new CatalogueLiveSync(publisher));
+    change = new P4kCatalogueChange(cacheEvictionService, new CatalogueLiveSync(publisher), events);
   }
 
   @AfterEach
@@ -75,6 +79,15 @@ class P4kCatalogueChangeTest {
     InOrder order = inOrder(cacheEvictionService, publisher);
     order.verify(cacheEvictionService).evictP4kSyncedMasterData();
     order.verify(publisher).publish(CATALOGUE, List.of("catalogue", "starmap"));
+  }
+
+  @Test
+  void insideATransaction_theTravelDataEventIsPublishedBeforeTheCommit() {
+    TransactionSynchronizationManager.initSynchronization();
+
+    change.announce();
+
+    verify(events).publishEvent(new TravelDataChangedEvent());
   }
 
   @Test

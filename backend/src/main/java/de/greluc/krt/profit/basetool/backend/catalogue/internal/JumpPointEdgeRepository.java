@@ -28,18 +28,16 @@ import org.springframework.data.jpa.repository.Query;
 public interface JumpPointEdgeRepository extends JpaRepository<JumpPointEdge, UUID> {
 
   /**
-   * Reads every edge with its gateway orbits and star systems in one query.
+   * Reads every edge with its gateway orbits in one query.
    *
-   * @return the edges, ordered by the names of the systems they lead from and to, then by id
+   * @return the edges in the order of their ids
    */
   @Query(
       """
       SELECT e FROM JumpPointEdge e
-      JOIN FETCH e.originStarSystem origin
       JOIN FETCH e.originOrbit
-      JOIN FETCH e.destinationStarSystem destination
       JOIN FETCH e.destinationOrbit
-      ORDER BY origin.name, destination.name, e.id
+      ORDER BY e.id
       """)
-  List<JumpPointEdge> findAllWithGateways();
+  List<JumpPointEdge> findAllWithOrbits();
 }

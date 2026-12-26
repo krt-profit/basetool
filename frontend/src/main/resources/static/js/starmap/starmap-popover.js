@@ -42,7 +42,9 @@ export function bindPopover(menu) {
         if (!menu.contains(/** @type {Node} */ (event.target))) show(false);
     });
     menu.addEventListener('keydown', (event) => {
-        if (event.key === 'Escape' && !event.defaultPrevented && !panel.hidden) close();
+        if (event.key !== 'Escape' || event.defaultPrevented || panel.hidden) return;
+        event.preventDefault();
+        close();
     });
     return { panel, close };
 }

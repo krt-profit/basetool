@@ -19,7 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.starmap.internal;
 
-import de.greluc.krt.profit.basetool.backend.catalogue.api.MapObjectFacts;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.MapObjectPresence;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -34,35 +34,39 @@ record MapObjectStanding(boolean drawn, @Nullable MapObjectMark mark) {
   /**
    * Finds an object's standing.
    *
-   * @param facts the object
-   * @return the standing, or {@code null} when the object appears nowhere
+   * @param presence what is known of the object
+   * @return the standing, or {@code null} when the object, one without a star system included,
+   *     appears nowhere
    */
   @Nullable
-  static MapObjectStanding of(@NotNull MapObjectFacts facts) {
-    return switch (facts.visibility()) {
+  static MapObjectStanding of(@NotNull MapObjectPresence presence) {
+    if (presence.systemId() == null) {
+      return null;
+    }
+    return switch (presence.visibility()) {
       case VISIBLE ->
-          facts.position() != null ? new MapObjectStanding(true, null) : withoutPosition(facts);
+          presence.placed() ? new MapObjectStanding(true, null) : withoutPosition(presence);
       case HIDDEN_BY_RULE -> {
-        if (facts.position() == null) {
-          yield withoutPosition(facts);
+        if (!presence.placed()) {
+          yield withoutPosition(presence);
         }
-        yield facts.storage() ? new MapObjectStanding(true, MapObjectMark.HIDDEN_IN_GAME) : null;
+        yield presence.storage() ? new MapObjectStanding(true, MapObjectMark.HIDDEN_IN_GAME) : null;
       }
-      case HIDDEN_BY_ADMIN -> listedStorage(facts, MapObjectMark.HIDDEN_BY_ADMIN);
-      case RETIRED -> listedStorage(facts, MapObjectMark.NOT_IN_GAME);
+      case HIDDEN_BY_ADMIN -> listedStorage(presence, MapObjectMark.HIDDEN_BY_ADMIN);
+      case RETIRED -> listedStorage(presence, MapObjectMark.NOT_IN_GAME);
     };
   }
 
   @Nullable
-  private static MapObjectStanding withoutPosition(@NotNull MapObjectFacts facts) {
-    return facts.linked() || facts.storage()
+  private static MapObjectStanding withoutPosition(@NotNull MapObjectPresence presence) {
+    return presence.linked() || presence.storage()
         ? new MapObjectStanding(false, MapObjectMark.POSITION_UNKNOWN)
         : null;
   }
 
   @Nullable
   private static MapObjectStanding listedStorage(
-      @NotNull MapObjectFacts facts, @NotNull MapObjectMark mark) {
-    return facts.storage() ? new MapObjectStanding(false, mark) : null;
+      @NotNull MapObjectPresence presence, @NotNull MapObjectMark mark) {
+    return presence.storage() ? new MapObjectStanding(false, mark) : null;
   }
 }

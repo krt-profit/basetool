@@ -51,7 +51,7 @@ public class StarmapPlaceService {
           if (facts.visibility() == MapObjectVisibility.RETIRED) {
             return Optional.of(StarmapPlaceDto.notInGame(facts));
           }
-          return facts.systemId() == null || MapObjectStanding.of(facts) == null
+          return facts.systemId() == null || MapObjectStanding.of(facts.presence()) == null
               ? Optional.empty()
               : Optional.of(StarmapPlaceDto.of(details));
         });

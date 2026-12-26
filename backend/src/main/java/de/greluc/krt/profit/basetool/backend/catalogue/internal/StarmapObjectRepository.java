@@ -175,6 +175,24 @@ public interface StarmapObjectRepository extends JpaRepository<StarmapObject, UU
   List<StarmapObject> findByIdIn(Collection<UUID> ids);
 
   /**
+   * Finds the objects of a set of ids and every object above them in the starmap tree.
+   *
+   * @param ids the ids
+   * @return the objects found
+   */
+  @Query(
+      value =
+          """
+          WITH RECURSIVE branch (id, parent_id) AS (
+            SELECT o.id, o.parent_id FROM starmap_object o WHERE o.id IN (:ids)
+            UNION
+            SELECT p.id, p.parent_id FROM starmap_object p JOIN branch b ON p.id = b.parent_id)
+          SELECT o.* FROM starmap_object o JOIN branch b ON b.id = o.id
+          """,
+      nativeQuery = true)
+  List<StarmapObject> findWithAncestors(@Param("ids") Collection<UUID> ids);
+
+  /**
    * Finds the objects whose storage one of a set of objects holds (REQ-P4K-083).
    *
    * @param inventoryIds the objects holding the storage

@@ -47,6 +47,8 @@ public enum SyncAggregate {
   ORBIT,
   /** Jump tunnels between gateway orbits, the system graph (REQ-TRADE-028). */
   JUMP_POINT,
+  /** Orbit-to-orbit distances, the fallback of a leg without positions (REQ-TRADE-010). */
+  ORBIT_DISTANCE,
   /** City reference catalogue. */
   CITY,
   /** Outpost reference catalogue. */

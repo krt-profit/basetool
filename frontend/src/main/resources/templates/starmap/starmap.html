@@ -58,13 +58,14 @@
                                 <h3 class="map-menu__title" id="starmap-kinds-title" th:text="#{starmap.page.filter.kindsTitle}">Arten</h3>
                                 <ul class="count-tiles" aria-labelledby="starmap-kinds-title" data-map-kinds></ul>
                                 <div class="map-filter__foot">
-                                    <button type="button" class="btn btn-ghost" data-map-filter="reset" th:text="#{starmap.page.filter.reset}">Zurücksetzen</button>
+                                    <button type="button" class="btn btn-ghost" data-map-filter="reset" th:text="#{filter.resetAll}">Alle zurücksetzen</button>
                                     <button type="button" class="btn btn-ghost" data-map-filter-done th:text="#{starmap.page.filter.done}">Fertig</button>
                                 </div>
                             </div>
                         </div>
+                        <button type="button" class="btn btn-ghost" id="starmap-measure-toggle" aria-pressed="false"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-ruler"/></svg> <span th:text="#{starmap.page.measure}">Messen</span></button>
                     </div>
-                    <div class="map-top__row" id="starmap-chips" role="group" th:aria-label="#{starmap.page.filter.chips}"></div>
+                    <div class="map-top__row map-top__row--chips" id="starmap-chips" role="group" hidden th:aria-label="#{starmap.page.filter.chips}"></div>
                 </div>
                 <div class="map-bottom">
                     <div id="starmap-status" role="status"></div>
@@ -83,6 +84,28 @@
             <aside class="map-page__panel map-page__panel--list" id="starmap-places" data-sheet="half" aria-labelledby="starmap-list-heading">
                 <h2 class="visually-hidden" id="starmap-list-heading" th:text="#{starmap.page.overview}">Übersicht</h2>
                 <button type="button" class="map-page__grip"><span id="starmap-list-grip"></span><span class="visually-hidden" th:text="#{starmap.page.grip}">Höhe der Liste ändern</span></button>
+                <section class="measure" id="starmap-measure" aria-labelledby="starmap-measure-title" hidden>
+                    <h3 class="place-list__title" id="starmap-measure-title" th:text="#{starmap.page.measure}">Messen</h3>
+                    <div id="starmap-measure-body"></div>
+                    <div class="measure__fields">
+                        <div class="form-group">
+                            <label for="starmap-measure-ship" th:text="#{starmap.page.measure.ship}">Schiff</label>
+                            <select id="starmap-measure-ship" disabled>
+                                <option value="" th:text="#{starmap.page.measure.ship.choose}">Schiff wählen</option>
+                            </select>
+                        </div>
+                        <div class="form-group" id="starmap-measure-drive-field" hidden>
+                            <label for="starmap-measure-drive" th:text="#{starmap.page.measure.drive}">Quantenantrieb</label>
+                            <select id="starmap-measure-drive"></select>
+                        </div>
+                        <div id="starmap-measure-ship-note"></div>
+                        <div class="route-avoid">
+                            <label class="krt-switch"><input type="checkbox" role="switch" id="starmap-measure-avoid" aria-describedby="starmap-measure-avoid-hint"><span th:text="#{starmap.page.measure.avoid}">Gemiedenes beachten</span></label>
+                            <p class="route-avoid__hint" id="starmap-measure-avoid-hint"></p>
+                        </div>
+                        <p class="measure__note" th:text="#{starmap.page.measure.fixed}">Entfernungen sind ungefähr: Im Spiel drehen sich Planeten und Monde, die Karte rechnet mit festen Positionen.</p>
+                    </div>
+                </section>
                 <div class="map-page__head"><div th:replace="~{kernel/fragments/components :: toolbarSearch('starmap-search', 'q', '', 'starmap.page.search')}"></div></div>
                 <div class="map-page__body map-page__body--flush" id="starmap-list" aria-busy="true"></div>
             </aside>
@@ -114,6 +137,8 @@
         'view.globe': /*[[#{starmap.page.view.globe}]]*/ '3D',
         'globe': /*[[#{starmap.page.globe}]]*/ 'Die 3D-Ansicht',
         'behind': /*[[#{starmap.page.behind}]]*/ 'auf der Rückseite',
+        'entry': /*[[#{starmap.page.entry}]]*/ 'von {0}',
+        'exit': /*[[#{starmap.page.exit}]]*/ 'weiter nach {0}',
         'systems': /*[[#{starmap.page.systems}]]*/ 'Systeme',
         'free': /*[[#{starmap.page.free}]]*/ 'Frei im System',
         'hit': /*[[#{starmap.page.hit}]]*/ '1 Treffer',
@@ -146,7 +171,7 @@
         'filter': /*[[#{starmap.page.filter}]]*/ 'Filter',
         'filter.active': /*[[#{starmap.page.filter.active}]]*/ 'Filter, {0} aktiv',
         'filter.remove': /*[[#{starmap.page.filter.remove}]]*/ 'Filter {0} entfernen',
-        'filter.reset': /*[[#{starmap.page.filter.reset}]]*/ 'Zurücksetzen',
+        'filter.resetAll': /*[[#{filter.resetAll}]]*/ 'Alle zurücksetzen',
         'filter.only': /*[[#{starmap.page.filter.only}]]*/ 'Nur {0}',
         'filter.kinds': /*[[#{starmap.page.filter.kinds}]]*/ '{0} von 9 Arten',
         'filter.withStock': /*[[#{starmap.page.filter.withStock}]]*/ 'Nur mit Bestand',
@@ -211,6 +236,66 @@
         'details.stale': /*[[#{starmap.page.details.stale}]]*/ 'Nicht aktualisiert. Du siehst den letzten Stand.',
         'details.failed': /*[[#{starmap.page.details.failed}]]*/ 'Die Details konnten nicht geladen werden.',
         'tab.overview': /*[[#{starmap.page.tab.overview}]]*/ 'Überblick',
+        'about': /*[[#{starmap.page.about}]]*/ '≈ {0}',
+        'measure': /*[[#{starmap.page.measure}]]*/ 'Messen',
+        'measure.from': /*[[#{starmap.page.measure.from}]]*/ 'Von hier messen',
+        'measure.started': /*[[#{starmap.page.measure.started}]]*/ 'Messung gestartet',
+        'measure.ended': /*[[#{starmap.page.measure.ended}]]*/ 'Messung beendet',
+        'measure.taken': /*[[#{starmap.page.measure.taken}]]*/ 'Letzter Punkt entfernt',
+        'measure.removed': /*[[#{starmap.page.measure.removed}]]*/ '{0} entfernt',
+        'measure.ship.choose': /*[[#{starmap.page.measure.ship.choose}]]*/ 'Schiff wählen',
+        'measure.ship.none': /*[[#{starmap.page.measure.ship.none}]]*/ 'Kein passendes Schiff',
+        'measure.ship.own': /*[[#{starmap.page.measure.ship.own}]]*/ '{0} (mein Hangar)',
+        'measure.lost.ships': /*[[#{starmap.page.measure.lost.ships}]]*/ 'Die Schiffe konnten nicht geladen werden.',
+        'measure.lost.drives': /*[[#{starmap.page.measure.lost.drives}]]*/ 'Die Quantenantriebe konnten nicht geladen werden.',
+        'measure.drive.own': /*[[#{starmap.page.measure.drive.own}]]*/ 'Antrieb des Schiffs',
+        'measure.drive.factory': /*[[#{starmap.page.measure.drive.factory}]]*/ 'Ab Werk: {0}',
+        'measure.drive.size': /*[[#{starmap.page.measure.drive.size}]]*/ 'Größe {0}',
+        'measure.drive.unchecked': /*[[#{starmap.page.measure.drive.unchecked}]]*/ 'Ob ein Antrieb in dieses Schiff passt, ist nicht bekannt.',
+        'measure.drive.used': /*[[#{starmap.page.measure.drive.used}]]*/ 'Gerechnet mit {0}',
+        'measure.drive.none': /*[[#{starmap.page.measure.drive.none}]]*/ 'Der Antrieb dieses Schiffs ist nicht bekannt, darum fehlt die Flugzeit. Wähle einen Antrieb.',
+        'measure.drive.SUBSTITUTE_VALUES': /*[[#{starmap.page.measure.drive.SUBSTITUTE_VALUES}]]*/ 'Geschätzt: Werte des Antriebs fehlen, der Mittelwert seiner Größe springt ein.',
+        'measure.drive.STALE_LOADOUT_ENTRY': /*[[#{starmap.page.measure.drive.STALE_LOADOUT_ENTRY}]]*/ 'Geschätzt: Der Antrieb im Loadout ist nicht mehr im Spiel, der ab Werk springt ein.',
+        'measure.drive.EMPTY_LOADOUT_SLOT': /*[[#{starmap.page.measure.drive.EMPTY_LOADOUT_SLOT}]]*/ 'Geschätzt: Im Loadout fehlt der Antrieb, der ab Werk springt ein.',
+        'measure.flightOnly': /*[[#{starmap.page.measure.flightOnly}]]*/ 'Flugzeit ohne Start und Landung',
+        'measure.avoid.hint': /*[[#{starmap.page.measure.avoid.hint}]]*/ 'Der Weg führt um Gemiedenes herum ({0}) und kann länger sein.',
+        'measure.avoid.none': /*[[#{starmap.page.measure.avoid.none}]]*/ 'Zurzeit meidest du keine Sprungverbindung und kein System.',
+        'measure.detour': /*[[#{starmap.page.measure.detour}]]*/ 'Umweg um {0}',
+        'measure.detour.longer': /*[[#{starmap.page.measure.detour.longer}]]*/ '{0} länger',
+        'measure.detour.shorter': /*[[#{starmap.page.measure.detour.shorter}]]*/ '{0} kürzer',
+        'measure.first': /*[[#{starmap.page.measure.first}]]*/ 'Wähle den ersten Punkt auf der Karte oder in der Liste.',
+        'measure.next': /*[[#{starmap.page.measure.next}]]*/ 'Wähle den nächsten Punkt.',
+        'measure.same': /*[[#{starmap.page.measure.same}]]*/ '{0} ist schon der letzte Punkt.',
+        'measure.full': /*[[#{starmap.page.measure.full}]]*/ 'Eine Messung hat höchstens {0} Punkte.',
+        'measure.cut': /*[[#{starmap.page.measure.cut}]]*/ 'Eine Messung hat höchstens {0} Punkte. Die übrigen sind entfallen.',
+        'measure.unfit': /*[[#{starmap.page.measure.unfit}]]*/ '{0} ist nicht mehr im Spiel und lässt sich nicht messen.',
+        'measure.back': /*[[#{starmap.page.measure.back}]]*/ 'Letzten Punkt entfernen',
+        'measure.body': /*[[#{starmap.page.measure.body}]]*/ '{0} selbst messen',
+        'measure.end': /*[[#{starmap.page.measure.end}]]*/ 'Beenden',
+        'measure.total': /*[[#{starmap.page.measure.total}]]*/ 'Gesamt: {0}',
+        'measure.missing': /*[[#{starmap.page.measure.missing}]]*/ 'nicht mehr auf der Karte',
+        'measure.remove': /*[[#{starmap.page.measure.remove}]]*/ 'Punkt entfernen',
+        'measure.asked': /*[[#{starmap.page.measure.asked}]]*/ 'wird berechnet',
+        'measure.open': /*[[#{starmap.page.measure.open}]]*/ 'noch nicht berechnet',
+        'measure.broken': /*[[#{starmap.page.measure.broken}]]*/ 'unbekannt',
+        'measure.unknown': /*[[#{starmap.page.measure.unknown}]]*/ 'unbekannt',
+        'measure.unreachable': /*[[#{starmap.page.measure.unreachable}]]*/ 'nicht erreichbar',
+        'measure.straight': /*[[#{starmap.page.measure.straight}]]*/ 'Luftlinie {0}',
+        'measure.via': /*[[#{starmap.page.measure.via}]]*/ 'über {0}',
+        'measure.limited': /*[[#{starmap.page.measure.limited}]]*/ 'Zu viele Messungen in kurzer Zeit. Es geht gleich weiter.',
+        'measure.failed': /*[[#{starmap.page.measure.failed}]]*/ 'Die Messung konnte nicht berechnet werden.',
+        'measure.estimate.ORBIT_DISTANCE': /*[[#{starmap.page.measure.estimate.ORBIT_DISTANCE}]]*/ 'geschätzt nach dem Abstand der Umlaufbahnen',
+        'measure.estimate.SURROUNDING_POSITION': /*[[#{starmap.page.measure.estimate.SURROUNDING_POSITION}]]*/ 'geschätzt nach der Lage des Himmelskörpers',
+        'measure.estimate.SURFACE_ARC': /*[[#{starmap.page.measure.estimate.SURFACE_ARC}]]*/ 'Flugzeit über der Oberfläche geschätzt',
+        'measure.estimate.BODY_CENTRE': /*[[#{starmap.page.measure.estimate.BODY_CENTRE}]]*/ 'geschätzt bis zur Mitte des Himmelskörpers, sein Radius ist nicht bekannt',
+        'measure.untimed.HEIGHT': /*[[#{starmap.page.measure.untimed.HEIGHT}]]*/ 'Höhe über dem Himmelskörper, ohne Flugzeit',
+        'measure.untimed.STAR': /*[[#{starmap.page.measure.untimed.STAR}]]*/ 'Zu einem Stern gibt es keine Flugzeit',
+        'measure.gap.NO_DISTANCE': /*[[#{starmap.page.measure.gap.NO_DISTANCE}]]*/ 'Die Lage eines Punktes ist nicht bekannt.',
+        'measure.gap.NO_PATH': /*[[#{starmap.page.measure.gap.NO_PATH}]]*/ 'Kein Weg an den Himmelskörpern vorbei ist bekannt.',
+        'measure.gap.NO_TUNNEL': /*[[#{starmap.page.measure.gap.NO_TUNNEL}]]*/ 'Keine Sprungverbindung zwischen den Systemen ist bekannt.',
+        'measure.closed.AVOIDED_CONNECTION': /*[[#{starmap.page.measure.closed.AVOIDED_CONNECTION}]]*/ 'Die Sprungverbindung wird gemieden.',
+        'measure.closed.AVOIDED_SYSTEM': /*[[#{starmap.page.measure.closed.AVOIDED_SYSTEM}]]*/ 'Das System wird gemieden.',
+        'measure.closed.SHIP_SIZE': /*[[#{starmap.page.measure.closed.SHIP_SIZE}]]*/ 'Das Schiff ist zu groß für den Sprungtunnel.',
         'auec': /*[[#{starmap.page.auec}]]*/ '{0} aUEC',
         'age.unknown': /*[[#{starmap.page.age.unknown}]]*/ 'Zeitpunkt unbekannt',
         'age.STALE': /*[[#{starmap.page.age.STALE}]]*/ 'veraltet, {0}',

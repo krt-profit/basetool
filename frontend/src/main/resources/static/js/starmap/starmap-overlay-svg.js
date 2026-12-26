@@ -20,24 +20,31 @@
 /** Draws the placed data of the layers with the patterns of the design system (REQ-MAP-031). */
 
 import { krtHtml } from '/js/kernel/krt-html.js';
+import { lengthOf } from '/js/starmap/starmap-courses.js';
 import { SIGN_SIZE } from '/js/starmap/starmap-node-signs.js';
 
-/** @import { LayerState } from '/js/starmap/starmap-layers.js' */
+/** @import { ScreenPoint } from '/js/starmap/starmap-frame.js' */
+/** @import { LayerPath, LayerState } from '/js/starmap/starmap-layers.js' */
 /** @import { MapOverlay } from '/js/starmap/starmap-overlay.js' */
+/** @import { WayExit } from '/js/starmap/starmap-ways.js' */
 
-/** @type {Record<LayerState, string>} */
+/** @type {Record<LayerState | 'through', string>} */
 const STATE_CLASS = {
     planned: '',
     current: ' is-current',
     done: ' is-done',
     unknown: ' is-unknown',
+    through: ' is-through',
 };
 
-/** The height of a badge, and the room beside its text, in pixels. */
-const BADGE = { height: 17, character: 6.6, padding: 12 };
+/** How far the text line of a way lies below its middle, in pixels. */
+const WAY_BASELINE = 4;
 
-/** How far the text of a way stands above it, in pixels. */
-const LABEL_RISE = 8;
+/** The radius of a waypoint, in pixels. */
+const POINT_RADIUS = 3;
+
+/** The height of an exit mark and of what a tap on it takes, in pixels. */
+const EXIT_HEIGHT = { box: 22, hit: 44 };
 
 /** The shortest way that carries an arrow, in pixels. */
 const ARROW_FROM = 40;
@@ -53,39 +60,87 @@ function decimal(value) {
 }
 
 /**
- * Draws the ways: their halo below all of them, then line, arrow and text.
+ * Writes the course of a line.
  *
- * @param {MapOverlay['paths']} paths the ways
+ * @param {ScreenPoint[]} points its points
+ * @returns {string} the value of `d`
+ */
+function courseText(points) {
+    return points
+        .map(([x, y], index) => `${index === 0 ? 'M' : 'L'}${decimal(x)} ${decimal(y)}`)
+        .join('');
+}
+
+/**
+ * Groups parts of a way in its look.
+ *
+ * @param {LayerPath['look']} look the look
+ * @param {KrtHtml | KrtHtml[]} inner the parts
+ * @returns {KrtHtml} the group
+ */
+function wayGroup(look, inner) {
+    return krtHtml`<g class="map-path${look === 'measure' ? ' map-path--measure' : ''}">${inner}</g>`;
+}
+
+/**
+ * Draws the ways: their halo below all of them, then lines, arrow and text, and the waypoints on top.
+ *
+ * @param {Pick<MapOverlay, 'paths' | 'points'>} overlay the placed ways
  * @returns {KrtHtml} the drawing
  */
-export function pathsMarkup(paths) {
-    const course = (/** @type {MapOverlay['paths'][number]} */ { from, to }) =>
-        `M${decimal(from[0])} ${decimal(from[1])}L${decimal(to[0])} ${decimal(to[1])}`;
-    const group = (/** @type {MapOverlay['paths'][number]} */ path, /** @type {KrtHtml} */ inner) =>
-        krtHtml`<g class="map-path${path.look === 'measure' ? ' map-path--measure' : ''}">${inner}</g>`;
-    return krtHtml`${paths.map((path) =>
-        group(path, krtHtml`<path class="map-path__halo" d="${course(path)}"></path>`),
-    )}${paths.map((path) => {
-        const [x, y] = [(path.from[0] + path.to[0]) / 2, (path.from[1] + path.to[1]) / 2];
-        const [dx, dy] = [path.to[0] - path.from[0], path.to[1] - path.from[1]];
-        const angle = (Math.atan2(dy, dx) * 180) / Math.PI;
-        const state = STATE_CLASS[path.state];
-        const arrow =
-            path.look === 'route' && path.state !== 'unknown' && Math.hypot(dx, dy) >= ARROW_FROM
-                ? krtHtml`<path class="map-path__arrow${state}" d="M-5 -5L5 0L-5 5" transform="translate(${decimal(
-                      x,
-                  )} ${decimal(y)}) rotate(${decimal(angle)})"></path>`
-                : '';
-        const label = path.label
-            ? krtHtml`<text class="map-path__label" x="${decimal(x)}" y="${decimal(
-                  y - LABEL_RISE,
-              )}">${path.label}</text>`
-            : '';
-        return group(
-            path,
-            krtHtml`<path class="map-path__line${state}" d="${course(path)}"></path>${arrow}${label}`,
+export function pathsMarkup({ paths, points }) {
+    return krtHtml`${paths.map(({ look, runs }) =>
+        wayGroup(
+            look,
+            runs.map(
+                (run) =>
+                    krtHtml`<path class="map-path__halo" d="${courseText(run.points)}"></path>`,
+            ),
+        ),
+    )}${paths.map(({ look, runs, state, label, middle }) => {
+        const stateClass = STATE_CLASS[state];
+        const length = Math.max(...runs.map((run) => lengthOf(run.points)));
+        const lines = runs.map(
+            (run) =>
+                krtHtml`<path class="map-path__line${run.through ? STATE_CLASS.through : stateClass}" d="${courseText(
+                    run.points,
+                )}"></path>`,
         );
-    })}`;
+        const arrow =
+            look === 'route' && state !== 'unknown' && length >= ARROW_FROM
+                ? krtHtml`<path class="map-path__arrow${stateClass}" d="M-5 -5L5 0L-5 5" transform="translate(${decimal(
+                      middle.at[0],
+                  )} ${decimal(middle.at[1])}) rotate(${decimal(middle.angle)})"></path>`
+                : '';
+        const text = label
+            ? krtHtml`<text class="map-path__label" x="${decimal(label.at[0])}" y="${decimal(
+                  label.at[1] + WAY_BASELINE,
+              )}">${label.text}</text>`
+            : '';
+        return wayGroup(look, krtHtml`${lines}${arrow}${text}`);
+    })}${points.map(({ at, look }) =>
+        wayGroup(
+            look,
+            krtHtml`<circle class="map-path__point" cx="${decimal(at[0])}" cy="${decimal(at[1])}" r="${POINT_RADIUS}"></circle>`,
+        ),
+    )}`;
+}
+
+/**
+ * Draws a mark where ways leave or enter the level, as a button that leads to the other level.
+ *
+ * @param {WayExit} exit the mark
+ * @returns {KrtHtml} the drawing
+ */
+function exitMarkup({ at, width, to, text }) {
+    const left = decimal(-width / 2);
+    const tall = (/** @type {number} */ height) =>
+        krtHtml`x="${left}" y="${-height / 2}" width="${decimal(width)}" height="${height}"`;
+    return krtHtml`<g class="map-exit" role="button" tabindex="0" data-map-exit="${to}" aria-label="${text.replace(/^‹ | ›$/g, '')}" transform="translate(${decimal(
+        at[0],
+    )} ${decimal(at[1])})"><rect class="map-exit__hit" ${tall(EXIT_HEIGHT.hit)}></rect><rect class="map-exit__box" ${tall(
+        EXIT_HEIGHT.box,
+    )} rx="4"></rect><text class="map-exit__text">${text}</text></g>`;
 }
 
 /**
@@ -97,7 +152,7 @@ export function pathsMarkup(paths) {
 export function signsMarkup({ signs }) {
     return krtHtml`${signs.map(({ at, sign, angle }) => {
         const [width, height] = SIGN_SIZE[sign];
-        const turned = sign === 'ship' ? krtHtml` rotate(${decimal(angle)})` : '';
+        const turned = angle !== 0 ? krtHtml` rotate(${decimal(angle)})` : '';
         return krtHtml`<use class="map-${sign.startsWith('stock-') ? 'stock' : sign}" href="#krt-map-${sign}" transform="translate(${decimal(
             at[0],
         )} ${decimal(at[1])})${turned}" x="${decimal(-width / 2)}" y="${decimal(
@@ -107,20 +162,20 @@ export function signsMarkup({ signs }) {
 }
 
 /**
- * Draws the badges of the layers.
+ * Draws the badges of the layers and the marks where ways leave the level.
  *
- * @param {Pick<MapOverlay, 'badges'>} overlay the placed data
+ * @param {Pick<MapOverlay, 'badges' | 'exits'>} overlay the placed data
  * @returns {KrtHtml} the drawing
  */
-export function badgesMarkup({ badges }) {
-    return krtHtml`${badges.map(({ at, text, state, look }) => {
-        const width = Math.max(20, text.length * BADGE.character + BADGE.padding);
+export function badgesMarkup({ badges, exits }) {
+    return krtHtml`${badges.map(({ box: [left, top, right, bottom], text, state, look }) => {
+        const [width, height] = [right - left, bottom - top];
         return krtHtml`<g class="map-badge${look === 'measure' ? ' map-badge--measure' : ''}${
             STATE_CLASS[state]
-        }" transform="translate(${decimal(at[0])} ${decimal(
-            at[1],
-        )})"><rect class="map-badge__box" x="${decimal(-width / 2)}" y="${-BADGE.height / 2}" width="${decimal(
+        }" transform="translate(${decimal((left + right) / 2)} ${decimal(
+            (top + bottom) / 2,
+        )})"><rect class="map-badge__box" x="${decimal(-width / 2)}" y="${decimal(-height / 2)}" width="${decimal(
             width,
-        )}" height="${BADGE.height}" rx="4"></rect><text class="map-badge__text">${text}</text></g>`;
-    })}`;
+        )}" height="${decimal(height)}" rx="4"></rect><text class="map-badge__text">${text}</text></g>`;
+    })}${exits.map(exitMarkup)}`;
 }

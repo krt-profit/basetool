@@ -41,7 +41,9 @@
       "refinery::api",
       "reputation::api",
       "scope::api",
-      "starmap::api"
+      "starmap::api",
+      "traderoute::api",
+      "travel::api"
     })
 package de.greluc.krt.profit.basetool.backend.bank;
 

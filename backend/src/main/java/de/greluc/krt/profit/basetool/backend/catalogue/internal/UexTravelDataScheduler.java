@@ -50,6 +50,7 @@ import org.springframework.stereotype.Component;
 public class UexTravelDataScheduler {
 
   private final UexJumpPointSyncService jumpPoints;
+  private final UexOrbitDistanceSyncService orbitDistances;
   private final SyncCoordinator syncCoordinator;
   private final SyncRunService syncRuns;
   private final TaskMetrics taskMetrics;
@@ -67,10 +68,24 @@ public class UexTravelDataScheduler {
         jumpPoints::syncJumpPoints);
   }
 
+  /** Stores the orbit distances UEX lists between every pair of live systems (REQ-TRADE-010). */
+  @Async(AsyncConfig.UEX_EXECUTOR)
+  @Scheduled(
+      fixedDelayString = "${krt.uex.scheduler-delay:86400000}",
+      initialDelayString = "${krt.uex.travel-data-initial-delay:600000}")
+  public void syncOrbitDistances() {
+    run(
+        "UEX orbit distances",
+        ScheduledJob.UEX_DISTANCE_SYNC,
+        SyncAggregate.ORBIT_DISTANCE,
+        orbitDistances::syncOrbitDistances);
+  }
+
   /** Publishes {@code basetool_scheduled_job_enabled = 1} for each job of this scheduler. */
   @PostConstruct
   void publishEnabledGauges() {
     taskMetrics.markEnabled(ScheduledJob.UEX_JUMP_POINT_SYNC);
+    taskMetrics.markEnabled(ScheduledJob.UEX_DISTANCE_SYNC);
   }
 
   private void run(

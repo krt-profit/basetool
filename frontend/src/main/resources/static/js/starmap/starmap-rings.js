@@ -86,7 +86,18 @@ export function isSeen(node, state, { width, height }) {
  * @param {Pick<SceneState, 'selected' | 'cursor'>} state the chosen object and the keyboard's node
  * @returns {ScreenBox} the box
  */
-export function nodeBox(node, state) {
+function nodeBox(node, state) {
     const r = outerRadius(node, state);
     return [node.x - r, node.y - r, node.x + r, node.y + r];
+}
+
+/**
+ * Boxes the markers of a level with their rings. Its own body has none.
+ *
+ * @param {MapNode[]} nodes all nodes on screen
+ * @param {Pick<SceneState, 'selected' | 'cursor'>} state the chosen object and the keyboard's node
+ * @returns {{ node: MapNode, box: ScreenBox }[]} the markers with their boxes
+ */
+export function markerBoxes(nodes, state) {
+    return nodes.filter(({ own }) => !own).map((node) => ({ node, box: nodeBox(node, state) }));
 }

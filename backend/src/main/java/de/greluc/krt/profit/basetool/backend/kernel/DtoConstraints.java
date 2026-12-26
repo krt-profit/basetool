@@ -33,6 +33,9 @@ public final class DtoConstraints {
   /** Max length of a short code (e.g. an external source code): 64 chars. */
   public static final int MAX_CODE = 64;
 
+  /** Most entries of one list a member filters or avoids by: 500. */
+  public static final int MAX_LISTED = 500;
+
   /**
    * Allows an empty value or one that starts with {@code https://} — the "plaintext link must be
    * https" rule shared by the Mission request DTOs. Pair with {@code message = "must start with

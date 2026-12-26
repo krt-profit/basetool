@@ -23,9 +23,9 @@
  */
 
 import { groupPlaces, pushApart } from '/js/starmap/starmap-crowding.js';
+import { liesOnScreen } from '/js/starmap/starmap-frame.js';
 import { placeLabels, placeRowLabels } from '/js/starmap/starmap-labels.js';
-import { placeNodeSigns } from '/js/starmap/starmap-node-signs.js';
-import { placeOverlay } from '/js/starmap/starmap-overlay.js';
+import { leadOverlay, placeMarks, placeOverlay } from '/js/starmap/starmap-overlay.js';
 
 /** @import { MapFrame, MapNode, MapSize } from '/js/starmap/starmap-frame.js' */
 /** @import { MapLabel } from '/js/starmap/starmap-labels.js' */
@@ -41,6 +41,7 @@ import { placeOverlay } from '/js/starmap/starmap-overlay.js';
  * @property {string | null} selected the chosen object
  * @property {string | null} cursor the node the keyboard stands on
  * @property {Set<string> | null} front the only places in front, or null when none steps back
+ * @property {Set<string> | null} named the only places that keep a name, or null when all may
  */
 
 /**
@@ -59,9 +60,6 @@ import { placeOverlay } from '/js/starmap/starmap-overlay.js';
  * @property {SceneState} state what the member chose
  */
 
-/** How far outside the map area a node still counts as on screen, in pixels. */
-const MARGIN = 20;
-
 /**
  * Whether a node lies on screen.
  *
@@ -69,8 +67,8 @@ const MARGIN = 20;
  * @param {MapSize} size the map area
  * @returns {boolean} true within the map area and its margin; always true for the own body
  */
-function onScreen({ own, x, y }, { width, height }) {
-    return own || (x > -MARGIN && y > -MARGIN && x < width + MARGIN && y < height + MARGIN);
+function onScreen({ own, x, y }, size) {
+    return own || liesOnScreen([x, y], size);
 }
 
 /**
@@ -91,27 +89,20 @@ export function composeScene(
     { layers, model },
     names = { kept: null, moving: false, now: 0 },
 ) {
-    const { front } = layers;
+    const { front, named } = layers;
     const single = new Set([...layers.single, ...(selected === null ? [] : [selected])]);
     const seen = frame.nodes.filter((node) => onScreen(node, size));
     const nodes =
         frame.nameWidth !== null ? seen : pushApart(groupPlaces(seen, size, single), size);
-    const arranged = frame.nameWidth !== null;
-    const { overlay, signBoxes } = placeOverlay(layers, nodes, model, (rows) =>
-        placeNodeSigns(rows, nodes, size, { selected, cursor }, arranged),
-    );
+    const state = { selected, cursor, front, named };
+    const level = { frame, nodes, model, size };
+    const { marks, boxes } = placeMarks(layers, level, { selected, cursor });
+    const led = leadOverlay(layers, level);
+    const ways = led.drawn.flatMap(({ runs }) => runs.map(({ points }) => points));
     const { labels, kept } =
         frame.nameWidth === null
-            ? placeLabels(nodes, size, { selected, cursor, single, front }, signBoxes, names)
-            : {
-                  labels: placeRowLabels(
-                      nodes,
-                      frame.nameWidth,
-                      { selected, cursor, front },
-                      signBoxes,
-                  ),
-                  kept: new Map(),
-              };
+            ? placeLabels(nodes, size, { ...state, single }, { marks: boxes, ways }, names)
+            : { labels: placeRowLabels(nodes, frame.nameWidth, state, boxes), kept: new Map() };
     return {
         nodes,
         labels,
@@ -121,8 +112,8 @@ export function composeScene(
         equator: frame.equator,
         behind: frame.behind ?? new Set(),
         globe: frame.globe,
-        overlay,
-        state: { selected, cursor, front },
+        overlay: placeOverlay(layers, level, { led, labels, marks, boxes }, state),
+        state,
     };
 }
 

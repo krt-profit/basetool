@@ -33,6 +33,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.uex.UexCommodity
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.uex.UexFactionDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.uex.UexJumpPointDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.uex.UexJurisdictionDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.uex.UexOrbitDistanceDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.uex.UexOutpostDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.uex.UexPoiDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.uex.UexSpaceStationDto;
@@ -423,6 +424,23 @@ class ExternalCatalogueMappingTest {
           "star_system_destination_name",
           "star_system_origin_name");
 
+  private static final Set<String> UEX_ORBIT_DISTANCE_KEYS =
+      Set.of(
+          "date_added",
+          "date_modified",
+          "distance",
+          "game_version",
+          "id",
+          "id_orbit_destination",
+          "id_orbit_origin",
+          "id_star_system_destination",
+          "id_star_system_origin",
+          "orbit_destination_name",
+          "orbit_origin_name",
+          "star_system_destination_name",
+          "star_system_name",
+          "star_system_origin_name");
+
   private static final Set<String> UEX_JURISDICTION_KEYS =
       Set.of(
           "date_added",
@@ -668,6 +686,7 @@ class ExternalCatalogueMappingTest {
     assertMapsOnlyServedNames(UexFactionDto.class, UEX_FACTION_KEYS);
     assertMapsOnlyServedNames(UexJumpPointDto.class, UEX_JUMP_POINT_KEYS);
     assertMapsOnlyServedNames(UexJurisdictionDto.class, UEX_JURISDICTION_KEYS);
+    assertMapsOnlyServedNames(UexOrbitDistanceDto.class, UEX_ORBIT_DISTANCE_KEYS);
     assertMapsOnlyServedNames(UexOutpostDto.class, UEX_OUTPOST_KEYS);
     assertMapsOnlyServedNames(UexPoiDto.class, UEX_POI_KEYS);
     assertMapsOnlyServedNames(UexSpaceStationDto.class, UEX_SPACE_STATION_KEYS);

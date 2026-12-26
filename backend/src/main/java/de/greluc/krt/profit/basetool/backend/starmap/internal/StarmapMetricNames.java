@@ -28,6 +28,21 @@ public final class StarmapMetricNames {
    */
   public static final String OBJECTS = "basetool.starmap.objects";
 
+  /**
+   * Counter {@code basetool_starmap_measurements_total{outcome}}: every measurement by its outcome
+   * (REQ-MAP-007).
+   */
+  public static final String MEASUREMENTS = "basetool.starmap.measurements";
+
+  /**
+   * Timer {@code basetool_starmap_measurement_duration_seconds}: how long a measurement takes
+   * (REQ-MAP-007).
+   */
+  public static final String MEASUREMENT_DURATION = "basetool.starmap.measurement.duration";
+
+  /** Rate-limit bucket label: the budget of the measurements of one account (REQ-SEC-033). */
+  public static final String BUCKET_SUBJECT_MEASURE = "subject_measure";
+
   /** Rate-limit bucket label: the budget of the filter reads of one account (REQ-SEC-033). */
   public static final String BUCKET_SUBJECT_MAP_FILTER = "subject_map_filter";
 

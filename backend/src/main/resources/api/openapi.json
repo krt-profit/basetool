@@ -88834,6 +88834,350 @@
         "x-domain" : "starmap"
       }
     },
+    "/api/v1/starmap/measurements" : {
+      "post" : {
+        "operationId" : "measure",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/MeasurementRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MeasurementResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Too Many Requests: a rate limit was exceeded (RATE_LIMIT_EXCEEDED); Retry-After says how many seconds to wait",
+            "headers" : {
+              "Retry-After" : {
+                "$ref" : "#/components/headers/Retry-After"
+              },
+              "X-Rate-Limit-Limit" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Limit"
+              },
+              "X-Rate-Limit-Remaining" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Remaining"
+              },
+              "X-Rate-Limit-Retry-After-Seconds" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Retry-After-Seconds"
+              }
+            }
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "tags" : [ "starmap" ],
+        "x-domain" : "starmap"
+      }
+    },
+    "/api/v1/starmap/measurements/drives" : {
+      "get" : {
+        "operationId" : "getMeasuringDrives",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "shipTypeId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MeasuringDrivesDto"
+                }
+              }
+            },
+            "description" : "OK",
+            "headers" : {
+              "Cache-Control" : {
+                "description" : "Caching policy: private, no-store",
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            }
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Too Many Requests: a rate limit was exceeded (RATE_LIMIT_EXCEEDED); Retry-After says how many seconds to wait",
+            "headers" : {
+              "Retry-After" : {
+                "$ref" : "#/components/headers/Retry-After"
+              },
+              "X-Rate-Limit-Limit" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Limit"
+              },
+              "X-Rate-Limit-Remaining" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Remaining"
+              },
+              "X-Rate-Limit-Retry-After-Seconds" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Retry-After-Seconds"
+              }
+            }
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "tags" : [ "starmap" ],
+        "x-domain" : "starmap"
+      }
+    },
+    "/api/v1/starmap/measurements/ships" : {
+      "get" : {
+        "operationId" : "getMeasuringShips",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MeasuringShipsDto"
+                }
+              }
+            },
+            "description" : "OK",
+            "headers" : {
+              "Cache-Control" : {
+                "description" : "Caching policy: private, no-store",
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            }
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Too Many Requests: a rate limit was exceeded (RATE_LIMIT_EXCEEDED); Retry-After says how many seconds to wait",
+            "headers" : {
+              "Retry-After" : {
+                "$ref" : "#/components/headers/Retry-After"
+              },
+              "X-Rate-Limit-Limit" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Limit"
+              },
+              "X-Rate-Limit-Remaining" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Remaining"
+              },
+              "X-Rate-Limit-Retry-After-Seconds" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Retry-After-Seconds"
+              }
+            }
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "tags" : [ "starmap" ],
+        "x-domain" : "starmap"
+      }
+    },
     "/api/v1/starmap/places" : {
       "get" : {
         "operationId" : "getPlace",
@@ -99493,6 +99837,20 @@
           }
         }
       },
+      "AvoidedConnection" : {
+        "type" : "object",
+        "properties" : {
+          "gatewayOrbitId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "otherGatewayOrbitId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "gatewayOrbitId", "otherGatewayOrbitId" ]
+      },
       "Axes" : {
         "type" : "object",
         "properties" : {
@@ -107702,6 +108060,21 @@
           }
         }
       },
+      "LeftOut" : {
+        "type" : "object",
+        "properties" : {
+          "firstGateway" : {
+            "type" : "string"
+          },
+          "reason" : {
+            "type" : "string",
+            "enum" : [ "AVOIDED_CONNECTION", "AVOIDED_SYSTEM", "SHIP_SIZE" ]
+          },
+          "secondGateway" : {
+            "type" : "string"
+          }
+        }
+      },
       "LeitungMemberDto" : {
         "type" : "object",
         "properties" : {
@@ -110304,6 +110677,234 @@
           }
         }
       },
+      "MeasuredDetourDto" : {
+        "type" : "object",
+        "properties" : {
+          "closed" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/LeftOut"
+            }
+          },
+          "extraMetres" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "extraSeconds" : {
+            "type" : "number",
+            "format" : "double"
+          }
+        }
+      },
+      "MeasuredDriveDto" : {
+        "type" : "object",
+        "properties" : {
+          "estimates" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "SUBSTITUTE_VALUES", "STALE_LOADOUT_ENTRY", "EMPTY_LOADOUT_SLOT" ]
+            },
+            "uniqueItems" : true
+          },
+          "gameItemId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "source" : {
+            "type" : "string",
+            "enum" : [ "CHOSEN", "LOADOUT", "FACTORY" ]
+          }
+        }
+      },
+      "MeasuredPathPointDto" : {
+        "type" : "object",
+        "properties" : {
+          "gateway" : {
+            "type" : "string"
+          },
+          "starmapObjectId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }
+      },
+      "MeasuredSectionDto" : {
+        "type" : "object",
+        "properties" : {
+          "closures" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "AVOIDED_CONNECTION", "AVOIDED_SYSTEM", "SHIP_SIZE" ]
+            },
+            "uniqueItems" : true
+          },
+          "detour" : {
+            "$ref" : "#/components/schemas/MeasuredDetourDto"
+          },
+          "estimates" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "ORBIT_DISTANCE", "SURROUNDING_POSITION", "BODY_CENTRE", "SURFACE_ARC" ]
+            },
+            "uniqueItems" : true
+          },
+          "gap" : {
+            "type" : "string",
+            "enum" : [ "NO_DISTANCE", "NO_PATH", "NO_TUNNEL" ]
+          },
+          "metres" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "path" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/MeasuredPathPointDto"
+            }
+          },
+          "seconds" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "KNOWN", "UNKNOWN", "UNREACHABLE" ]
+          },
+          "steps" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/MeasuredStepDto"
+            }
+          },
+          "straightMetres" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "untimed" : {
+            "type" : "string",
+            "enum" : [ "HEIGHT", "STAR" ]
+          }
+        }
+      },
+      "MeasuredStepDto" : {
+        "type" : "object",
+        "properties" : {
+          "entryGateway" : {
+            "type" : "string"
+          },
+          "exitGateway" : {
+            "type" : "string"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "JUMP", "ARC", "TUNNEL" ]
+          },
+          "metres" : {
+            "type" : "number",
+            "format" : "double"
+          }
+        }
+      },
+      "MeasurementRequest" : {
+        "type" : "object",
+        "properties" : {
+          "avoided" : {
+            "$ref" : "#/components/schemas/RouteAvoidances"
+          },
+          "points" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            },
+            "maxItems" : 10,
+            "minItems" : 2
+          },
+          "ship" : {
+            "$ref" : "#/components/schemas/MeasuringShip"
+          }
+        },
+        "required" : [ "points" ]
+      },
+      "MeasurementResponse" : {
+        "type" : "object",
+        "properties" : {
+          "distanceEstimated" : {
+            "type" : "boolean"
+          },
+          "drive" : {
+            "$ref" : "#/components/schemas/MeasuredDriveDto"
+          },
+          "metres" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "seconds" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "sections" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/MeasuredSectionDto"
+            }
+          },
+          "timeEstimated" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "MeasuringDrivesDto" : {
+        "type" : "object",
+        "properties" : {
+          "drives" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OfferedDrive"
+            }
+          },
+          "fitKnown" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "MeasuringShip" : {
+        "type" : "object",
+        "properties" : {
+          "hangarShipId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "quantumDriveId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "shipTypeId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }
+      },
+      "MeasuringShipsDto" : {
+        "type" : "object",
+        "properties" : {
+          "own" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OwnShip"
+            }
+          },
+          "types" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OfferedType"
+            }
+          }
+        }
+      },
       "MemberReputationEntryDto" : {
         "type" : "object",
         "properties" : {
@@ -112121,6 +112722,43 @@
           }
         }
       },
+      "OfferedDrive" : {
+        "type" : "object",
+        "properties" : {
+          "factory" : {
+            "type" : "boolean"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "nameDe" : {
+            "type" : "string"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "OfferedType" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "nameDe" : {
+            "type" : "string"
+          }
+        }
+      },
       "OlMemberResponse" : {
         "type" : "object",
         "properties" : {
@@ -112886,6 +113524,28 @@
             "type" : "string"
           },
           "starSystemName" : {
+            "type" : "string"
+          }
+        }
+      },
+      "OwnShip" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "shipTypeId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "typeName" : {
+            "type" : "string"
+          },
+          "typeNameDe" : {
             "type" : "string"
           }
         }
@@ -116941,7 +117601,7 @@
           "code" : {
             "type" : "string",
             "description" : "The stable reason, one of the values in x-problem-codes (the ProblemCode registry, REQ-API-019). The exchange operations under /api/v1/exchange answer the codes of the frozen exchange contract instead (ExchangeProblemException). The list grows; a client treats an unknown code by its status.",
-            "x-problem-codes" : [ "ACCESS_DENIED", "ACTING_MEMBER_REFUSED", "BAD_REQUEST", "BANK_ACCOUNT_CLOSED", "BANK_ACCOUNT_HAS_PENDING_REQUESTS", "BANK_ACCOUNT_NOT_EMPTY", "BANK_ALREADY_REVERSED", "BANK_APPROVER_NOTE_REQUIRED", "BANK_CARTEL_APPROVAL_REQUIRED", "BANK_FEE_EXCEEDS_AMOUNT", "BANK_FOUR_EYES_REQUIRED", "BANK_GRANTEE_MISSING_ROLE", "BANK_HOLDER_INACTIVE", "BANK_HOLDER_OVERDRAFT", "BANK_JUSTIFICATION_REQUIRED", "BANK_NOT_REVERSIBLE", "BANK_OPEN_REQUEST_CAP", "BANK_OVERDRAFT", "BANK_OWNER_APPROVAL_REQUIRED", "BANK_REQUEST_ALREADY_APPROVED", "BANK_REQUEST_NOT_PENDING", "BANK_SELF_TRANSFER", "BANK_SPLIT_NO_TARGETS", "BANK_SPLIT_TOO_SMALL", "BUSINESS_CONFLICT", "CATALOGUE_BLUEPRINT_RETIRED", "CATALOGUE_ITEM_RETIRED", "CATALOGUE_LOANER_PAIR_OVERRIDE_REFUSED", "CATALOGUE_LOANER_TEXT_MAPPING_REFUSED", "CATALOGUE_MATERIAL_RETIRED", "CATALOGUE_SHIP_TYPE_NOT_OFFERED", "CONSTRAINT_VIOLATION", "DATA_INTEGRITY_VIOLATION", "DUPLICATE_ENTITY", "ENTITY_IN_USE", "EXTERNAL_SERVICE_ERROR", "HANGAR_LOANERS_BUSY", "HANGAR_LOANER_WRITE_REFUSED", "HOME_LOCATION_ALREADY_CHOSEN", "HOME_LOCATION_NOT_ASKED", "HOME_LOCATION_NOT_OFFERED", "HOME_LOCATION_PHASE_CHANGED", "HOME_LOCATION_REQUIRED", "ILLEGAL_ARGUMENT", "INTERNAL_ERROR", "LAST_ADMIN", "LEADERSHIP_SEAT_REQUIRES_KRT_MEMBER", "LOCATION_NOT_OFFERED", "METHOD_NOT_ALLOWED", "MISSION_PARTICIPANT_REQUIRED", "MISSION_TEMPLATE_STALE", "MONEY_PROVISION_REFUSED", "NOT_ACCEPTABLE", "NOT_FOUND", "NO_ROLE", "OPTIMISTIC_LOCK", "OVER_ALLOCATION", "OWNER_ORG_UNIT_REQUIRED", "P4K_UPLOAD_REJECTED", "PENDING_APPROVAL", "PESSIMISTIC_LOCK", "PRODUCTION_ALLOCATION", "PURCHASING_ADVANCE_ABOVE_CLASS_SHARE", "PURCHASING_AMOUNT_EXCEEDS_NEED", "PURCHASING_BUDGET_EXCEEDED", "PURCHASING_COUNTERPARTY_IS_MEMBER", "PURCHASING_DEAL_STATE", "PURCHASING_DELEGATE_ACTIVE", "PURCHASING_DELIVERY_EXCEEDS_UNDELIVERED", "PURCHASING_DISABLED", "PURCHASING_FUNDING_ACCOUNT_MISSING", "PURCHASING_LIMIT_EXCEEDED", "PURCHASING_NEED_NOT_OPEN", "PURCHASING_NEED_NOT_PURCHASABLE", "PURCHASING_PARTNER_BLOCKED", "PURCHASING_PARTNER_NOT_KNOWN", "PURCHASING_PAUSED", "PURCHASING_PRICE_ABOVE_MAXIMUM", "PURCHASING_QUALITY_BELOW_TIER", "PURCHASING_SELF_ACCEPTANCE", "PURCHASING_SETTLEMENT_INVALID", "PURCHASING_TIER_NOT_ALLOWED", "PURCHASING_TOTAL_ABOVE_CLASS_MAXIMUM", "PURCHASING_TRANCHE_EXCEEDS_TOTAL", "RATE_LIMIT_EXCEEDED", "RELOCATION_PENDING", "REPORT_GENERATION_FAILED", "REQUEST_BODY_TOO_LARGE", "SERVICE_UNAVAILABLE", "SUPPLY_DISABLED", "SUPPLY_DONATION_DOES_NOT_FIT_NEED", "SUPPLY_DONATION_NOT_PLEDGED", "SUPPLY_NEED_NOT_OPEN", "SUPPLY_NEED_UNIT_MISMATCH", "SUPPLY_ROW_NOT_OWNED", "SUPPLY_UNIT_CANNOT_RAISE", "SUPPLY_UNIT_CANNOT_RECEIVE", "TERMS_NOT_ACCEPTED", "TYPE_MISMATCH", "UNAUTHENTICATED", "UNKNOWN_ROLE_PERMISSION", "UNSUPPORTED_MEDIA_TYPE", "VALIDATION_FAILED" ]
+            "x-problem-codes" : [ "ACCESS_DENIED", "ACTING_MEMBER_REFUSED", "BAD_REQUEST", "BANK_ACCOUNT_CLOSED", "BANK_ACCOUNT_HAS_PENDING_REQUESTS", "BANK_ACCOUNT_NOT_EMPTY", "BANK_ALREADY_REVERSED", "BANK_APPROVER_NOTE_REQUIRED", "BANK_CARTEL_APPROVAL_REQUIRED", "BANK_FEE_EXCEEDS_AMOUNT", "BANK_FOUR_EYES_REQUIRED", "BANK_GRANTEE_MISSING_ROLE", "BANK_HOLDER_INACTIVE", "BANK_HOLDER_OVERDRAFT", "BANK_JUSTIFICATION_REQUIRED", "BANK_NOT_REVERSIBLE", "BANK_OPEN_REQUEST_CAP", "BANK_OVERDRAFT", "BANK_OWNER_APPROVAL_REQUIRED", "BANK_REQUEST_ALREADY_APPROVED", "BANK_REQUEST_NOT_PENDING", "BANK_SELF_TRANSFER", "BANK_SPLIT_NO_TARGETS", "BANK_SPLIT_TOO_SMALL", "BUSINESS_CONFLICT", "CATALOGUE_BLUEPRINT_RETIRED", "CATALOGUE_ITEM_RETIRED", "CATALOGUE_LOANER_PAIR_OVERRIDE_REFUSED", "CATALOGUE_LOANER_TEXT_MAPPING_REFUSED", "CATALOGUE_MATERIAL_RETIRED", "CATALOGUE_SHIP_TYPE_NOT_OFFERED", "CONSTRAINT_VIOLATION", "DATA_INTEGRITY_VIOLATION", "DUPLICATE_ENTITY", "ENTITY_IN_USE", "EXTERNAL_SERVICE_ERROR", "HANGAR_LOANERS_BUSY", "HANGAR_LOANER_WRITE_REFUSED", "HOME_LOCATION_ALREADY_CHOSEN", "HOME_LOCATION_NOT_ASKED", "HOME_LOCATION_NOT_OFFERED", "HOME_LOCATION_PHASE_CHANGED", "HOME_LOCATION_REQUIRED", "ILLEGAL_ARGUMENT", "INTERNAL_ERROR", "LAST_ADMIN", "LEADERSHIP_SEAT_REQUIRES_KRT_MEMBER", "LOCATION_NOT_OFFERED", "METHOD_NOT_ALLOWED", "MISSION_PARTICIPANT_REQUIRED", "MISSION_TEMPLATE_STALE", "MONEY_PROVISION_REFUSED", "NOT_ACCEPTABLE", "NOT_FOUND", "NO_ROLE", "OPTIMISTIC_LOCK", "OVER_ALLOCATION", "OWNER_ORG_UNIT_REQUIRED", "P4K_UPLOAD_REJECTED", "PENDING_APPROVAL", "PESSIMISTIC_LOCK", "PRODUCTION_ALLOCATION", "PURCHASING_ADVANCE_ABOVE_CLASS_SHARE", "PURCHASING_AMOUNT_EXCEEDS_NEED", "PURCHASING_BUDGET_EXCEEDED", "PURCHASING_COUNTERPARTY_IS_MEMBER", "PURCHASING_DEAL_STATE", "PURCHASING_DELEGATE_ACTIVE", "PURCHASING_DELIVERY_EXCEEDS_UNDELIVERED", "PURCHASING_DISABLED", "PURCHASING_FUNDING_ACCOUNT_MISSING", "PURCHASING_LIMIT_EXCEEDED", "PURCHASING_NEED_NOT_OPEN", "PURCHASING_NEED_NOT_PURCHASABLE", "PURCHASING_PARTNER_BLOCKED", "PURCHASING_PARTNER_NOT_KNOWN", "PURCHASING_PAUSED", "PURCHASING_PRICE_ABOVE_MAXIMUM", "PURCHASING_QUALITY_BELOW_TIER", "PURCHASING_SELF_ACCEPTANCE", "PURCHASING_SETTLEMENT_INVALID", "PURCHASING_TIER_NOT_ALLOWED", "PURCHASING_TOTAL_ABOVE_CLASS_MAXIMUM", "PURCHASING_TRANCHE_EXCEEDS_TOTAL", "RATE_LIMIT_EXCEEDED", "RELOCATION_PENDING", "REPORT_GENERATION_FAILED", "REQUEST_BODY_TOO_LARGE", "SERVICE_UNAVAILABLE", "SUPPLY_DISABLED", "SUPPLY_DONATION_DOES_NOT_FIT_NEED", "SUPPLY_DONATION_NOT_PLEDGED", "SUPPLY_NEED_NOT_OPEN", "SUPPLY_NEED_UNIT_MISMATCH", "SUPPLY_ROW_NOT_OWNED", "SUPPLY_UNIT_CANNOT_RAISE", "SUPPLY_UNIT_CANNOT_RECEIVE", "TERMS_NOT_ACCEPTED", "TRADE_ROUTE_N_ABOVE_SEARCH_LIMIT", "TRADE_ROUTE_SYSTEM_UNREACHABLE", "TRADE_ROUTE_UNKNOWN_REFERENCE", "TYPE_MISMATCH", "UNAUTHENTICATED", "UNKNOWN_ROLE_PERMISSION", "UNSUPPORTED_MEDIA_TYPE", "VALIDATION_FAILED" ]
           },
           "correlationId" : {
             "type" : "string",
@@ -118858,6 +119518,30 @@
           }
         }
       },
+      "RouteAvoidances" : {
+        "type" : "object",
+        "properties" : {
+          "connections" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AvoidedConnection"
+            },
+            "maxItems" : 500,
+            "minItems" : 0,
+            "uniqueItems" : true
+          },
+          "starSystemIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            },
+            "maxItems" : 500,
+            "minItems" : 0,
+            "uniqueItems" : true
+          }
+        }
+      },
       "ScmdbDisableDto" : {
         "type" : "object",
         "properties" : {
@@ -120498,6 +121182,10 @@
             "items" : {
               "$ref" : "#/components/schemas/StarmapConnectionDto"
             }
+          },
+          "maxMeasuringPoints" : {
+            "type" : "integer",
+            "format" : "int32"
           },
           "systems" : {
             "type" : "array",

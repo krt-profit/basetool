@@ -241,7 +241,7 @@ class NavigationDesktopModesMvcTest {
         .doesNotContain("data-testid=\"nav-rail-admin\"");
     assertThat(adminRail)
         .contains("data-testid=\"nav-rail-avatar\"")
-        .contains("data-testid=\"nav-rail-admin\"");
+        .containsPattern("data-testid=\"nav-rail-admin\"[^>]*aria-label=\"Admin-Modus\"");
   }
 
   @Test

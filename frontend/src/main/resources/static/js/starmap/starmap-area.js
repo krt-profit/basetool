@@ -51,7 +51,9 @@ import { describeNode } from '/js/starmap/starmap-voice.js';
  * @property {SVGSVGElement} canvas the drawing
  * @property {HTMLCanvasElement} backdrop the canvas of the 3D drawing behind it
  * @property {HTMLElement} controls the buttons on the map
- * @property {HTMLElement[]} buttons every element with buttons that lies over the map
+ * @property {HTMLElement[]} buttons every element with buttons that lies over the map; the view
+ *     fits its level beside them
+ * @property {HTMLElement} chips the filter chips, beside which the level stands while room stays
  * @property {HTMLElement} up the button that goes one level up
  * @property {HTMLElement} voice the live region that says where the keyboard stands
  */
@@ -207,6 +209,25 @@ export class MapArea {
         this.act(() => this.navigator.open(id, this.stage.size()));
     }
 
+    /**
+     * Follows a way to the level where it goes on. The focus stays on the map.
+     *
+     * @param {string} level the level its exit mark names
+     */
+    leave(level) {
+        this.parts.canvas.focus({ preventScroll: true });
+        this.go(level);
+    }
+
+    /**
+     * Brings an object into view without choosing it.
+     *
+     * @param {string} id the object
+     */
+    look(id) {
+        this.act(() => this.navigator.look(id, this.stage.size()));
+    }
+
     /** Forgets the chosen object. */
     deselect() {
         this.act(() => this.navigator.deselect());
@@ -292,13 +313,26 @@ export class MapArea {
     bind() {
         const { canvas, controls } = this.parts;
         canvas.addEventListener('keydown', (event) => {
+            const exit = /** @type {Element} */ (event.target)
+                .closest('[data-map-exit]')
+                ?.getAttribute('data-map-exit');
+            if (exit && (event.key === 'Enter' || event.key === ' ')) {
+                event.preventDefault();
+                this.leave(exit);
+                return;
+            }
             const action = keyAction(event);
-            if (!action) return;
+            if (!action || (action.does === 'escape' && this.navigator.pick)) return;
             event.preventDefault();
             this.press(action, event.repeat);
         });
         bindGestures(canvas, {
             onTap: ([x, y]) => {
+                const exit = this.stage.exitAt([x, y]);
+                if (exit !== null) {
+                    this.leave(exit);
+                    return;
+                }
                 const node = nodeAt(this.stage.nodes(), x, y);
                 this.act(() => this.navigator.activate(node, this.stage.size()));
             },

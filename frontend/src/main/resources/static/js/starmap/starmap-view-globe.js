@@ -22,13 +22,14 @@
  * nodes like the flat views and tells the 3D drawing what lies behind them; it draws nothing itself.
  */
 
+import { partedRuns, pointsBetween, pointsOver } from '/js/starmap/starmap-courses.js';
 import { isLarge, objectNode } from '/js/starmap/starmap-frame.js';
 import { axesOf, facing, limitedPitch, projected } from '/js/starmap/starmap-globe-space.js';
 import { layOutLevel } from '/js/starmap/starmap-layout.js';
 import { freeRoom } from '/js/starmap/starmap-room.js';
 import { TopView } from '/js/starmap/starmap-view-top.js';
 
-/** @import { MapFrame, MapNode, MapSize } from '/js/starmap/starmap-frame.js' */
+/** @import { MapFrame, MapNode, MapSize, MapSpot } from '/js/starmap/starmap-frame.js' */
 /** @import { ViewPoint } from '/js/starmap/starmap-glide.js' */
 /** @import { GlobeScene, ScreenAxes, Turn } from '/js/starmap/starmap-globe-space.js' */
 /** @import { LaidLevel, LaidObject } from '/js/starmap/starmap-layout.js' */
@@ -40,6 +41,9 @@ import { TopView } from '/js/starmap/starmap-view-top.js';
  * @type {Readonly<Turn>}
  */
 const FIRST_TURN = { yaw: 0, pitch: 0.6 };
+
+/** How far below the surface a way may run and still lie on it, in unit space. */
+const SURFACE_SLACK = 1e-6;
 
 /** Places a level as a globe. Zooming about a point works as in *Aufsicht*; dragging turns. */
 export class GlobeView extends TopView {
@@ -54,6 +58,11 @@ export class GlobeView extends TopView {
     /** @returns {boolean} true, because a level can be turned at any zoom */
     get movable() {
         return true;
+    }
+
+    /** @returns {boolean} false, because the member chooses the part on screen */
+    get whole() {
+        return false;
     }
 
     /**
@@ -105,13 +114,17 @@ export class GlobeView extends TopView {
         const nodes = [];
         /** @type {Set<string>} */
         const behind = new Set();
+        /** @type {Map<string, MapSpot>} */
+        const spots = new Map();
         /** @type {GlobeScene['spheres']} */
         const spheres = [];
-        for (const { object, at } of laid.objects) {
+        for (const { object, at, marked } of laid.objects) {
             const own = object.id === focus;
             const { x, y, depth } = projected(at, axes);
-            if (!own && isHidden({ x, y, depth }, laid)) {
-                behind.add(object.id);
+            const hidden = !own && isHidden({ x, y, depth }, laid);
+            if (hidden || !marked) {
+                spots.set(object.id, { at: place([x, y]), through: hidden, dot: !marked });
+                if (marked) behind.add(object.id);
                 continue;
             }
             const look = own ? { own, radius: laid.radius * unit } : { zoom };
@@ -124,11 +137,25 @@ export class GlobeView extends TopView {
             }
         }
         const rings = laid.objects
-            .filter(({ object }) => object.body !== null && object.id !== focus)
+            .filter(({ object, marked }) => marked && object.body !== null && object.id !== focus)
             .map(({ at }) => ({ r: Math.hypot(at[0], at[1]), z: at[2] }))
             .filter(({ r }) => r > 0);
+        const byId = new Map(laid.objects.map(({ object, at }) => [object.id, at]));
         return {
+            focus,
             nodes,
+            spots,
+            course: (from, to, arc) => {
+                const [start, end] = [byId.get(from), byId.get(to)];
+                if (!start || !end) return null;
+                const points = arc ? pointsOver(start, end) : pointsBetween(start, end);
+                return partedRuns(
+                    points.map((at) => {
+                        const point = projected(at, axes);
+                        return { at: place([point.x, point.y]), through: isBeneath(point, laid) };
+                    }),
+                );
+            },
             lines: [],
             orbits: [],
             equator: null,
@@ -207,6 +234,18 @@ export class GlobeView extends TopView {
  */
 function isHidden({ x, y, depth }, { radius }) {
     return depth < 0 && Math.hypot(x, y) < radius;
+}
+
+/**
+ * Whether the level's own body covers a point of a way, which may also run through the body.
+ *
+ * @param {{ x: number, y: number, depth: number }} point the projected point
+ * @param {LaidLevel} level the level
+ * @returns {boolean} true below the side of the body that faces the viewer
+ */
+function isBeneath({ x, y, depth }, { radius }) {
+    const height = radius ** 2 - x ** 2 - y ** 2;
+    return height > 0 && depth < Math.sqrt(height) - SURFACE_SLACK;
 }
 
 /**

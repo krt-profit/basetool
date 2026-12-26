@@ -87,6 +87,7 @@ public class StarmapPlaces {
                 List.of(
                     new StarmapSystemDto(
                         UUID.randomUUID(), "Stanton", "decade", List.of(), objects)),
-                List.of()));
+                List.of(),
+                10));
   }
 }

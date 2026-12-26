@@ -152,6 +152,7 @@ public final class ApiDomains {
           Map.entry("MaterialExternalAliasController", "catalogue"),
           Map.entry("MaterialRequestController", "materialexchange"),
           Map.entry("MeController", "identity"),
+          Map.entry("MeasurementController", "starmap"),
           Map.entry("MyBlueprintSharingController", "identity"),
           Map.entry("MyHomeLocationController", "identity"),
           Map.entry("MyPayoutPreferenceController", "identity"),

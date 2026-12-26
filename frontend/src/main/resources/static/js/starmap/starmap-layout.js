@@ -47,6 +47,7 @@ const LEAST_REACH = 1.5;
  * @property {MapObject} object the object
  * @property {MapVector} at its place, the level's centre at the origin
  * @property {boolean} surface whether it stands on the surface of the level's own body
+ * @property {boolean} marked whether it has a marker; without one a way only passes it
  */
 
 /**
@@ -54,7 +55,8 @@ const LEAST_REACH = 1.5;
  *
  * @typedef {object} LaidLevel
  * @property {number} radius the radius of the level's own body, 0 for a star system
- * @property {LaidObject[]} objects the level's own body, if it has one, then what the level shows
+ * @property {LaidObject[]} objects the level's own body, if it has one, then what the level shows and
+ *     what a way passes
  */
 
 /**
@@ -98,6 +100,17 @@ function positioned(model, focus) {
 }
 
 /**
+ * Whether a level needs the place of an object.
+ *
+ * @param {StarmapModel} model the loaded objects
+ * @param {MapObject} object the object
+ * @returns {boolean} true when it shows or a way passes it
+ */
+function isNeeded(model, object) {
+    return model.shows(object) || model.passed.has(object.id);
+}
+
+/**
  * Lays a star system out around its star. The reach is that of every drawn object, so a switched
  * kind moves nothing.
  *
@@ -111,11 +124,11 @@ function layOutSystem(model, focus) {
     return {
         radius: 0,
         objects: all
-            .filter(({ object }) => model.shows(object))
+            .filter(({ object }) => isNeeded(model, object))
             .map(({ object, position }) => {
                 const distance = Math.hypot(...position);
                 const at = distance === 0 ? position : atDistance(position, share(distance, reach));
-                return { object, at, surface: false };
+                return { object, at, surface: false, marked: model.shows(object) };
             }),
     };
 }
@@ -161,9 +174,14 @@ function layOutBody(model, body) {
     return {
         radius,
         objects: [
-            { object: body, at: /** @type {MapVector} */ ([0, 0, 0]), surface: false },
+            {
+                object: body,
+                at: /** @type {MapVector} */ ([0, 0, 0]),
+                surface: false,
+                marked: true,
+            },
             ...all
-                .filter(({ object }) => model.shows(object))
+                .filter(({ object }) => isNeeded(model, object))
                 .map(({ object, offset, height, surface }) => ({
                     object,
                     at: atDistance(
@@ -171,6 +189,7 @@ function layOutBody(model, body) {
                         surface ? radius : inner + (1 - inner) * share(height, reach),
                     ),
                     surface,
+                    marked: model.shows(object),
                 })),
         ],
     };

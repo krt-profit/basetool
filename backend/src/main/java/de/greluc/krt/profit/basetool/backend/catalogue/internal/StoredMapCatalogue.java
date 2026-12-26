@@ -22,23 +22,27 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapCatalogueFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapCatalogueReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapObjectFacts;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.MapObjectPresence;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapObjectVisibility;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.MapPresenceReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapRedirectReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapStationLink;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapSystemFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapUexName;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.StarmapPosition;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.MapPlaceRepository.LinkedPlaceRow;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -47,12 +51,13 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
-class StoredMapCatalogue implements MapCatalogueReader, MapRedirectReader {
+class StoredMapCatalogue implements MapCatalogueReader, MapPresenceReader, MapRedirectReader {
 
   private static final Sort BY_ID = Sort.by("id");
 
   private final StarmapObjectRepository objects;
   private final StarSystemRepository starSystems;
+  private final MapPlaceRepository places;
   private final MapPlaceContentsReader contents;
   private final StarmapVisibility visibility;
   private final StarmapObjectRedirectRepository redirects;
@@ -71,6 +76,50 @@ class StoredMapCatalogue implements MapCatalogueReader, MapRedirectReader {
                     Boolean.TRUE.equals(system.getIsAvailableLive())))
             .toList(),
         factsOf(rows, rows, systems, contents.all()));
+  }
+
+  @NotNull
+  @Unmodifiable
+  @Override
+  public List<MapObjectPresence> presenceOf(@NotNull Set<UUID> ids) {
+    List<StarmapObject> withAncestors = objects.findWithAncestors(ids);
+    if (withAncestors.isEmpty()) {
+      return List.of();
+    }
+    Map<UUID, List<LinkedPlaceRow>> linked =
+        places
+            .findLinkedPlacesOf(withAncestors.stream().map(StarmapObject::getId).toList())
+            .stream()
+            .collect(Collectors.groupingBy(LinkedPlaceRow::getObjectId));
+    Set<UUID> storage = places.findStoragePlacesAmong(ids);
+    Set<String> liveSystems = visibility.liveSystems();
+    MapObjectSystems systemOf = systemsOf(starSystems.findAll(BY_ID), withAncestors, linked);
+    return withAncestors.stream()
+        .filter(object -> ids.contains(object.getId()))
+        .map(object ->
+            new MapObjectPresence(
+                object.getId(),
+                systemOf.systemOf(object),
+                visibilityOf(object, liveSystems),
+                object.position() != null,
+                linked.containsKey(object.getId()),
+                storage.contains(object.getId())))
+        .toList();
+  }
+
+  @NotNull
+  private static MapObjectSystems systemsOf(
+      @NotNull List<StarSystem> systems,
+      @NotNull Collection<StarmapObject> known,
+      @NotNull Map<UUID, List<LinkedPlaceRow>> linked) {
+    Map<UUID, List<String>> names = new HashMap<>();
+    linked.forEach((object, places) ->
+        names.put(
+            object,
+            places.stream()
+                .flatMap(place -> Stream.ofNullable(place.getStarSystemName()))
+                .toList()));
+    return new MapObjectSystems(StarSystemNames.of(systems), known, names);
   }
 
   @NotNull
@@ -109,15 +158,7 @@ class StoredMapCatalogue implements MapCatalogueReader, MapRedirectReader {
   @NotNull
   private Map<UUID, StarmapObject> lineOf(@NotNull UUID objectId) {
     Map<UUID, StarmapObject> line = new LinkedHashMap<>();
-    UUID next = objectId;
-    while (next != null && !line.containsKey(next)) {
-      StarmapObject object = objects.findById(next).orElse(null);
-      if (object == null) {
-        break;
-      }
-      line.put(next, object);
-      next = object.getParentId();
-    }
+    objects.findWithAncestors(Set.of(objectId)).forEach(object -> line.put(object.getId(), object));
     return line;
   }
 
@@ -137,7 +178,7 @@ class StoredMapCatalogue implements MapCatalogueReader, MapRedirectReader {
       @NotNull List<StarSystem> systems,
       @NotNull MapPlaceContents contents) {
     Set<String> liveSystems = visibility.liveSystems();
-    MapObjectSystems systemOf = new MapObjectSystems(systems, known, contents.linked());
+    MapObjectSystems systemOf = systemsOf(systems, known, contents.linked());
     return rows.stream()
         .map(row -> {
           UUID id = row.getId();
@@ -151,7 +192,7 @@ class StoredMapCatalogue implements MapCatalogueReader, MapRedirectReader {
               row.getName(),
               row.getNameDe(),
               contents.storage().get(id),
-              positionOf(row),
+              row.position(),
               row.getBodyRadius(),
               row.getSurfaceType(),
               visibilityOf(row, liveSystems),
@@ -200,13 +241,5 @@ class StoredMapCatalogue implements MapCatalogueReader, MapRedirectReader {
     return links.stream().anyMatch(LinkedPlaceRow::getStation)
         ? MapStationLink.STATION
         : MapStationLink.NONE;
-  }
-
-  @Nullable
-  private static StarmapPosition positionOf(@NotNull StarmapObject object) {
-    Double x = object.getPositionX();
-    Double y = object.getPositionY();
-    Double z = object.getPositionZ();
-    return x == null || y == null || z == null ? null : new StarmapPosition(x, y, z);
   }
 }

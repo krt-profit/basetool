@@ -946,9 +946,11 @@ design-system walk of every page on all six device classes):
   centred, transparent, positioned `::before` of `--touch-target`.
 - **A scrolling tab strip shows that it scrolls.** A `.tab-nav` whose tabs do not fit fades the edge
   behind which tabs are hidden (`mask-image`, `--space-8` wide) and drops the fade at the scroll end.
-  `kernel/krt-tab-scroll-cue.js` sets `is-clipped-start` / `is-clipped-end` from the scroll position
-  and a `ResizeObserver`; a scroll-driven animation would need no script but is not in Safari 18.4
-  or Firefox, both inside the browser floor. The guard fails a strip whose classes or mask disagree
+  The filter chips on the starmap fade the same way (REQ-MAP-012), and its measurement does at its upper
+  and lower edge (REQ-MAP-032).
+  `kernel/krt-scroll-cue.js` sets `is-clipped-start` / `is-clipped-end` from the scroll position,
+  a `ResizeObserver` and the parts that come and go; a scroll-driven animation would need no script
+  but is not in Safari 18.4 or Firefox, both inside the browser floor. The guard fails a strip whose classes or mask disagree
   with its scroll position.
 
 **Acceptance**
@@ -1277,13 +1279,13 @@ employee selection), Bank-Kontodetail chart range (both detail pages) and the Ko
 detail pages: `bank_account_tab_<user>`, `org_unit_bank_account_tab_<user>`), the bank request
 queue's status segment (one stored segment since 2026-10-03; a stored checkbox list migrates onto
 it, REQ-BANK-023),
-Sternenkarte (view, kinds, equipment, layers and star field, key `starmap_choices`, REQ-MAP-023/026/030/031), Admin: Audit-Log event-type (per domain), Missionsdaten + SK include-inactive toggles, and the
+Sternenkarte (view, kinds, equipment, layers, star field, and for measuring the ship with its drive and
+*Gemiedenes beachten*, key `starmap_choices`, REQ-MAP-004/005/023/026/030/031), Admin: Audit-Log event-type (per domain), Missionsdaten + SK include-inactive toggles, and the
 member selection of the personal-inventory/blueprints admin pages.
 
 On the starmap ([`starmap.md`](starmap.md)) the **commodity or item filter is a named exception** and
 starts empty, because a forgotten one looks like an empty map; *Nur Orte mit Bestand* and a stock source
-chosen from a celestial body are not remembered either. **Specified, not built:** for measuring, the
-starmap remembers the ship with its drive and *Gemiedenes beachten*.
+chosen from a celestial body are not remembered either.
 
 **Acceptance**
 
@@ -2480,6 +2482,14 @@ Segment toggles, the filter button, the title count and row icon buttons stood a
    segments stand in one column at the full width of their line, so none is left alone on a
    wrapped line.
    On/off options are `label.krt-switch` with `role="switch"`.
+   Several choices that hold at once are `button.krt-toggle[aria-pressed]` in a `.krt-toggles`,
+   which is a `role="group"` with a name or sits in a `fieldset` with its `legend`. A button that
+   stays on („Messen" on the starmap, „Bearbeiten" on a mission, „Als Startseite") is a `.btn-ghost`
+   or `.btn-secondary` with `aria-pressed`. Pressed, both look like a selected segment, and hover
+   only lifts the fill; the favourite star shows its state by its filled icon instead.
+   A button with `aria-pressed` has the same name in both states: the star is called
+   „<page> als Favorit", the shield „Admin-Modus". A button whose name changes with the state
+   („Anpassen" / „Fertig") carries no `aria-pressed`, so no screen reader hears the state twice.
 4. **Lists.** The page head uses `.count-badge` for its count. A toolbar, filter chips, table
    and pagination share one `section.list-panel` with the Design 3.0 box radius. The toolbar
    is inset by the shared spacing tokens and carries the local view selector when there is one.
@@ -2495,7 +2505,8 @@ Segment toggles, the filter button, the title count and row icon buttons stood a
    up/down buttons sit `--space-2` away from the value.
 
 **Enforced by:** `PagePatternFragmentsRenderTest`, the per-page pattern render tests,
-`SegmentedControlLayoutTest`, `AccessibleTextTintTest`, `ColourTokenCopyTest`, `CustomPropertyExistenceTest`, Stylelint ·
+`SegmentedControlLayoutTest`, `PressedControlsTest`, `nav-toggle-names.test.mjs`,
+`nav-rail.test.mjs`, `AccessibleTextTintTest`, `ColourTokenCopyTest`, `CustomPropertyExistenceTest`, Stylelint ·
 **Code:** `static/css/kernel/styles.css`, `kernel/fragments/components.html`,
 `kernel/fragments/page-head.html`, `static/js/kernel/krt-filter-panel.js` ·
 **Related:** REQ-UI-001, REQ-UI-006, REQ-UI-027
@@ -2676,7 +2687,7 @@ never an entity or an action; one bar per mode.
 
 **Editing.** „Anpassen" at the top of the drawer, the pinned sidebar (the rail opens its overlay,
 REQ-UI-026) and the phone menu shows per link star, hide and up/down, and per group up/down.
-Outside edit mode every page and tab header carries a star and „Als Startseite festlegen"
+Outside edit mode every page and tab header carries a star and „Als Startseite"
 (REQ-UI-034). Admin mode works the same way. The edit controls are at least 44 × 44 px up to
 1024 px and 32 px above (REQ-UI-009).
 
@@ -3059,7 +3070,7 @@ default. Dialogs follow REQ-UI-013; edit controls follow the size rule of REQ-UI
 **Start page.**
 
 - One per mode: any page or tab that can be a favourite, personal pages included. Chosen under
-  „Darstellung" in the profile and with „Als Startseite festlegen" next to the header star; stored
+  „Darstellung" in the profile and with „Als Startseite" next to the header star; stored
   in „Darstellung" (REQ-UI-032).
 - It opens after a plain login, on launching the installed app (REQ-UI-020) and, for the admin
   start page, on switching into admin mode. A deep link that triggered the login wins.
@@ -3073,8 +3084,8 @@ default. Dialogs follow REQ-UI-013; edit controls follow the size rule of REQ-UI
   list as before. The path comes from the entry registry, never from the request, and a key of the
   other mode is no start page of this one.
 - **The dashboard never redirects:** the logo, `/` and Alt+0 always open the dashboard.
-- **Header button.** „Als Startseite festlegen" sits next to the star on every page and tab that
-  can be a favourite; it turns into „Startseite entfernen" on the chosen page. A write is
+- **Header button.** „Als Startseite" sits next to the star on every page and tab that can be a
+  favourite; it is pressed on the chosen page, and a second press clears it. A write is
   `PUT /api/v1/navigation/preferences/appearance/start-page/{mode}` with the appearance version,
   which it bumps, so it conflicts with „Darstellung" writes and with nothing else.
 - **Profile select.** The select per mode lists the pages in `optgroup`s headed by their navigation

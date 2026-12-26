@@ -1,0 +1,48 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.traderoute.api;
+
+/** The bounds every route request is validated against. */
+public final class RouteRequestLimits {
+
+  /** The most ships of a request, counts included (REQ-TRADE-017). */
+  public static final int MAX_SHIPS = 10;
+
+  /** The fewest stops a request may ask for (REQ-TRADE-020). */
+  public static final int MIN_STOPS = 2;
+
+  /** The highest amount of a request in whole aUEC. */
+  public static final long MAX_AUEC = 1_000_000_000_000L;
+
+  /** The lowest limit on a mean danger or bug rating (REQ-TRADE-128). */
+  public static final String LOWEST_MEAN = "1";
+
+  /** The highest limit on a mean danger or bug rating (REQ-TRADE-128). */
+  public static final String HIGHEST_MEAN = "4.5";
+
+  /** The lowest limit on the availability in percent (REQ-TRADE-128). */
+  public static final int LOWEST_PERCENT = 10;
+
+  /** The highest limit on the availability in percent (REQ-TRADE-128). */
+  public static final int HIGHEST_PERCENT = 90;
+
+  /** Non-instantiable constant holder. */
+  private RouteRequestLimits() {}
+}

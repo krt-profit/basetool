@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.AcceptedItemTypes;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutFitReason;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutFitVerdict;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
@@ -45,12 +46,6 @@ import org.jetbrains.annotations.Unmodifiable;
  */
 final class LoadoutFitRule {
 
-  /** The subtype the game files give an item that names none. */
-  private static final String UNDEFINED_SUBTYPE = "UNDEFINED";
-
-  /** What joins a type and its subtype in a port's type entry. */
-  private static final char SUBTYPE_SEPARATOR = '.';
-
   /** The mark some tags carry in front. */
   private static final String TAG_MARK = "$";
 
@@ -60,8 +55,8 @@ final class LoadoutFitRule {
   /** Whether the game marks the port {@code uneditable}. */
   private final boolean fixed;
 
-  /** The port's type entries, each {@code Type} or {@code Type.SubType}. */
-  @NotNull private final List<String> types;
+  /** The item types the port takes. */
+  @NotNull private final AcceptedItemTypes types;
 
   /** The smallest item size the port takes, or {@code null}. */
   @Nullable private final Integer minSize;
@@ -97,7 +92,7 @@ final class LoadoutFitRule {
   private LoadoutFitRule(@NotNull LoadoutPortColumns port, @Nullable VehicleTags vehicle) {
     factoryOccupant = port.getGameItemId();
     fixed = port.getFlags().contains(LoadoutPortForest.UNEDITABLE);
-    types = List.copyOf(port.getTypes());
+    types = new AcceptedItemTypes(port.getTypes());
     minSize = port.getMinSize();
     maxSize = port.getMaxSize();
     requiredTags = normalized(port.getRequiredTags());
@@ -133,10 +128,7 @@ final class LoadoutFitRule {
    */
   @NotNull
   Set<String> takenTypes() {
-    return types.stream()
-        .map(LoadoutFitRule::typeOf)
-        .map(type -> type.toLowerCase(Locale.ROOT))
-        .collect(Collectors.toUnmodifiableSet());
+    return types.names();
   }
 
   /**
@@ -198,58 +190,21 @@ final class LoadoutFitRule {
   }
 
   /**
-   * Checks the item's type and subtype against the port's type entries. An entry without a subtype
-   * takes every subtype of its type, and an item without a subtype fits every entry of its type.
+   * Checks the item's type and subtype against the types the port takes.
    *
    * @param item the item's facts
    * @return the reason the type gives, or {@code null} when the port takes it
    */
   @Nullable
   private LoadoutFitReason type(@NotNull LoadoutCandidate item) {
-    if (types.isEmpty()) {
+    if (types.entries().isEmpty()) {
       return LoadoutFitReason.TYPE_MISMATCH;
     }
     String type = item.type();
     if (type == null || type.isBlank()) {
       return LoadoutFitReason.TYPE_UNKNOWN;
     }
-    for (String entry : types) {
-      int separator = entry.indexOf(SUBTYPE_SEPARATOR);
-      String entrySubType = separator < 0 ? null : entry.substring(separator + 1);
-      if (typeOf(entry).equalsIgnoreCase(type) && subTypeMatches(entrySubType, item.subType())) {
-        return null;
-      }
-    }
-    return LoadoutFitReason.TYPE_MISMATCH;
-  }
-
-  /**
-   * Returns the type of a port's type entry.
-   *
-   * @param entry the entry, {@code Type} or {@code Type.SubType}
-   * @return the part before the subtype
-   */
-  @NotNull
-  private static String typeOf(@NotNull String entry) {
-    int separator = entry.indexOf(SUBTYPE_SEPARATOR);
-    return separator < 0 ? entry : entry.substring(0, separator);
-  }
-
-  /**
-   * Tells whether a port entry's subtype takes an item's subtype.
-   *
-   * @param entrySubType the entry's subtype, or {@code null} when it names none
-   * @param itemSubType the item's subtype, or {@code null}
-   * @return {@code true} when either names none or both are equal
-   */
-  private static boolean subTypeMatches(
-      @Nullable String entrySubType, @Nullable String itemSubType) {
-    if (entrySubType == null || itemSubType == null) {
-      return true;
-    }
-    return anySubType(entrySubType)
-        || anySubType(itemSubType)
-        || entrySubType.equalsIgnoreCase(itemSubType);
+    return types.take(type, item.subType()) ? null : LoadoutFitReason.TYPE_MISMATCH;
   }
 
   /**
@@ -269,16 +224,6 @@ final class LoadoutFitRule {
     boolean below = minSize != null && size < minSize;
     boolean above = maxSize != null && size > maxSize;
     return below || above ? LoadoutFitReason.SIZE_OUT_OF_RANGE : null;
-  }
-
-  /**
-   * Tells whether a subtype names none, so it matches every subtype.
-   *
-   * @param subType the subtype
-   * @return {@code true} for a blank or {@code UNDEFINED} subtype
-   */
-  private static boolean anySubType(@NotNull String subType) {
-    return subType.isBlank() || UNDEFINED_SUBTYPE.equalsIgnoreCase(subType);
   }
 
   /**

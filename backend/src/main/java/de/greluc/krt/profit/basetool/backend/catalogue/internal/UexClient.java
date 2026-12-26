@@ -31,6 +31,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.uex.UexItemPrice
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.uex.UexJumpPointDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.uex.UexJurisdictionDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.uex.UexMoonDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.uex.UexOrbitDistanceDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.uex.UexOrbitDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.uex.UexOutpostDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.uex.UexPlanetDto;
@@ -267,6 +268,25 @@ public class UexClient {
   }
 
   /**
+   * Returns the orbit-to-orbit distances from one star system to another, or within one.
+   *
+   * @param originSystem the UEX id of the system the distances start in
+   * @param destinationSystem the UEX id of the system they end in
+   * @return the distances; {@code data} is empty on error or an empty 200
+   */
+  public FetchResult<UexOrbitDistanceDto> getOrbitDistances(
+      int originSystem, int destinationSystem) {
+    return fetchListWithOutcome(
+        uexProperties.orbitsDistancesEndpoint()
+            + "?id_star_system_origin="
+            + originSystem
+            + "&id_star_system_destination="
+            + destinationSystem,
+        new ParameterizedTypeReference<>() {},
+        "orbit distances");
+  }
+
+  /**
    * Returns all outposts.
    *
    * @return the outposts; {@code data} is empty on error or an empty 200
@@ -437,6 +457,7 @@ public class UexClient {
       case UexJumpPointDto dto -> dto.id() != null;
       case UexJurisdictionDto dto -> dto.id() != null;
       case UexMoonDto dto -> dto.id() != null;
+      case UexOrbitDistanceDto dto -> dto.id() != null;
       case UexOrbitDto dto -> dto.id() != null;
       case UexOutpostDto dto -> dto.id() != null;
       case UexPlanetDto dto -> dto.id() != null;

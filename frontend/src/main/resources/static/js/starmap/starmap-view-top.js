@@ -22,12 +22,14 @@
  * edges. It places the nodes and draws nothing.
  */
 
+import { partedRuns, pointsOver } from '/js/starmap/starmap-courses.js';
 import { objectNode, overviewFrame } from '/js/starmap/starmap-frame.js';
 import { layOutLevel } from '/js/starmap/starmap-layout.js';
 import { freeRoom } from '/js/starmap/starmap-room.js';
 
 /** @import { MapFrame, MapSize, ScreenPoint } from '/js/starmap/starmap-frame.js' */
 /** @import { ViewPoint } from '/js/starmap/starmap-glide.js' */
+/** @import { LaidObject } from '/js/starmap/starmap-layout.js' */
 /** @import { MapVector, StarmapModel } from '/js/starmap/starmap-model.js' */
 
 /** How far the view zooms in. */
@@ -95,6 +97,11 @@ export class TopView {
     /** @returns {boolean} whether the level is zoomed, so there is something to move to */
     get movable() {
         return this.scale > 1;
+    }
+
+    /** @returns {boolean} false, because the member chooses the part on screen */
+    get whole() {
+        return false;
     }
 
     /**
@@ -189,19 +196,41 @@ export class TopView {
         const laid = layOutLevel(model, focus);
         const [ox, oy] = place([0, 0]);
         const zoom = this.growth();
+        const spotOf = (/** @type {LaidObject} */ { at, surface }) =>
+            place(fromAbove(at, surface ? laid.radius : 0));
+        const byId = new Map(laid.objects.map((entry) => [entry.object.id, entry]));
         return {
-            nodes: laid.objects.map(({ object, at, surface }) => {
-                const own = object.id === focus;
-                return objectNode(
-                    model,
-                    object,
-                    place(fromAbove(at, surface ? laid.radius : 0)),
-                    own ? { own, radius: laid.radius * unit } : { zoom },
+            focus,
+            nodes: laid.objects
+                .filter(({ marked }) => marked)
+                .map((entry) => {
+                    const own = entry.object.id === focus;
+                    const look = own ? { own, radius: laid.radius * unit } : { zoom };
+                    return objectNode(model, entry.object, spotOf(entry), look);
+                }),
+            spots: new Map(
+                laid.objects
+                    .filter(({ marked }) => !marked)
+                    .map((entry) => [
+                        entry.object.id,
+                        { at: spotOf(entry), through: false, dot: true },
+                    ]),
+            ),
+            course: (from, to, arc) => {
+                const [start, end] = [byId.get(from), byId.get(to)];
+                if (!arc || !start?.surface || !end?.surface) return null;
+                return partedRuns(
+                    pointsOver(start.at, end.at).map((at) => ({
+                        at: place(fromAbove(at, laid.radius)),
+                        through: false,
+                    })),
                 );
-            }),
+            },
             lines: [],
             orbits: laid.objects
-                .filter(({ object }) => object.body !== null && object.id !== focus)
+                .filter(
+                    ({ object, marked }) => marked && object.body !== null && object.id !== focus,
+                )
                 .map(({ at }) => ({ x: ox, y: oy, r: Math.hypot(at[0], at[1]) * unit }))
                 .filter(({ r }) => r > 0),
             equator: laid.radius > 0 ? { x: ox, y: oy, r: laid.radius * unit * EQUATOR } : null,

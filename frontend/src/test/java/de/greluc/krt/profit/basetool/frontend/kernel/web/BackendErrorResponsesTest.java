@@ -117,6 +117,28 @@ class BackendErrorResponsesTest {
   }
 
   @Test
+  void propagate_relaysAfterWhatTimeTheBackendTakesTheNextRequest() {
+    HttpHeaders headers = new HttpHeaders();
+    headers.set(HttpHeaders.RETRY_AFTER, "7");
+    WebClientResponseException limited =
+        new WebClientResponseException(
+            429, "Too Many Requests", headers, new byte[0], StandardCharsets.UTF_8);
+
+    ResponseEntity<Object> response =
+        BackendErrorResponses.propagateBackendError(
+            new BackendServiceException(
+                "limited", limited, 429, "RATE_LIMIT_EXCEEDED", null, List.of(), null));
+
+    assertThat(response.getStatusCode().value()).isEqualTo(429);
+    assertThat(response.getHeaders().getFirst(HttpHeaders.RETRY_AFTER)).isEqualTo("7");
+    assertThat(
+            BackendErrorResponses.propagateBackendError(refusalWithBody("{}"))
+                .getHeaders()
+                .containsHeader(HttpHeaders.RETRY_AFTER))
+        .isFalse();
+  }
+
+  @Test
   void propagate_relaysNoPropertyWithoutABackendResponse() {
     BackendServiceException e =
         new BackendServiceException("down", null, 503, "UNKNOWN", null, List.of(), null);

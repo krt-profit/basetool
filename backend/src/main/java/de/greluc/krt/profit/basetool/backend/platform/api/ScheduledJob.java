@@ -79,6 +79,12 @@ public enum ScheduledJob {
    */
   UEX_JUMP_POINT_SYNC("uex_jump_point_sync"),
 
+  /**
+   * The daily UEX orbit-distance sync ({@code UexTravelDataScheduler}, REQ-TRADE-010); its items
+   * are the stored distances.
+   */
+  UEX_DISTANCE_SYNC("uex_distance_sync"),
+
   /** The ~daily Star Citizen wiki sync ({@code ScWikiScheduler}). */
   SCWIKI_SYNC("scwiki_sync"),
 

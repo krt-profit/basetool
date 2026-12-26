@@ -25,10 +25,18 @@
 import { isMarker } from '/js/starmap/starmap-crowding.js';
 import { leadsHome, standsByAnother } from '/js/starmap/starmap-leaders.js';
 import { runsThrough } from '/js/starmap/starmap-lines.js';
-import { nodeBox } from '/js/starmap/starmap-rings.js';
-import { clearance, hiddenArea, isCut, overlap, roomCost } from '/js/starmap/starmap-room.js';
+import { markerBoxes } from '/js/starmap/starmap-rings.js';
+import {
+    clearance,
+    hiddenArea,
+    hiddenParts,
+    isCut,
+    LINE_OVER,
+    overlap,
+    roomCost,
+} from '/js/starmap/starmap-room.js';
 
-/** @import { MapNode, MapSize } from '/js/starmap/starmap-frame.js' */
+/** @import { MapNode, MapSize, ScreenPoint } from '/js/starmap/starmap-frame.js' */
 /** @import { LabelSpot } from '/js/starmap/starmap-labels.js' */
 /** @import { MapLeader } from '/js/starmap/starmap-leaders.js' */
 /** @import { ScreenBox } from '/js/starmap/starmap-room.js' */
@@ -37,35 +45,31 @@ import { clearance, hiddenArea, isCut, overlap, roomCost } from '/js/starmap/sta
 /** From how much shared room on something is covered, in square pixels. */
 const COVERED = 1;
 
-/** What a line over something else costs the chosen name, as covered square pixels. */
-const LINE_OVER = 60;
-
 /** What the names of a level find on the map, those that are placed included. */
 export class NameRoom {
     /**
      * @param {MapNode[]} nodes the nodes on screen
      * @param {MapSize} size the map area
      * @param {Pick<SceneState, 'selected' | 'cursor'>} state the chosen object and the keyboard's node
-     * @param {ScreenBox[]} signs the boxes of the signs
+     * @param {{ marks: ScreenBox[], ways: ScreenPoint[][] }} drawn the boxes of the badges and signs, and
+     *     the lines of the ways
      */
-    constructor(nodes, size, { selected, cursor }, signs) {
+    constructor(nodes, size, { selected, cursor }, { marks, ways }) {
         this.selected = selected;
         this.size = size;
-        /** Marks, signs and names. */
-        this.taken = [
-            ...nodes.filter(({ own }) => !own).map((node) => nodeBox(node, { selected, cursor })),
-            ...signs,
-        ];
+        this.ways = ways;
+        /** Markers, badges, signs and names. */
+        this.taken = [...markerBoxes(nodes, { selected, cursor }).map(({ box }) => box), ...marks];
         /** @type {ScreenBox[]} */
         this.names = [];
         /** @type {MapLeader[]} */
         this.lines = [];
         this.costAmongAll = roomCost(size, this.taken);
         this.costAmongNames = roomCost(size, this.names);
-        const covered = size.covered ?? [];
+        const covered = hiddenParts(size);
         this.around = {
             nodes,
-            boxes: [...signs, ...covered],
+            boxes: [...marks, ...covered],
             lines: this.lines,
             state: { selected, cursor },
             size,
@@ -96,6 +100,16 @@ export class NameRoom {
      */
     isOffLines({ box }) {
         return !this.lines.some((line) => runsThrough(line, box));
+    }
+
+    /**
+     * Whether no way of a layer runs through a spot.
+     *
+     * @param {LabelSpot} spot the spot
+     * @returns {boolean} true for an open one
+     */
+    isOpen({ box }) {
+        return !this.ways.some((way) => runsThrough(way, box));
     }
 
     /**

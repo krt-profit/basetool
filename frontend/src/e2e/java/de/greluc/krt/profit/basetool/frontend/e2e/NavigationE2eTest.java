@@ -796,11 +796,13 @@ class NavigationE2eTest {
             E2eSupport.navigate(page, STACK.baseUrl() + "/missions");
             Locator admin = page.getByTestId("nav-rail-admin");
             assertThat(admin).hasAttribute("aria-pressed", "false");
+            assertThat(admin).hasAccessibleName("Admin-Modus");
             assertThat(page.getByTestId("nav-rail-group-operations")).isVisible();
             assertThat(page.getByTestId("nav-rail-group-admin-members")).isHidden();
 
             admin.click();
             assertThat(admin).hasAttribute("aria-pressed", "true");
+            assertThat(admin).hasAccessibleName("Admin-Modus");
             assertThat(page.getByTestId("nav-rail-group-admin-members")).isVisible();
             assertThat(page.getByTestId("nav-rail-group-operations")).isHidden();
             admin.click();

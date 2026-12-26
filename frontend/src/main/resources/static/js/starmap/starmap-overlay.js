@@ -22,163 +22,190 @@
  * the group, body or system that holds it on this level. It knows nothing of the page.
  */
 
-import { lineUp } from '/js/starmap/starmap-node-signs.js';
+import { joinBadges, placeBadges } from '/js/starmap/starmap-badges.js';
+import { liesOnScreen } from '/js/starmap/starmap-frame.js';
+import { systemTexts } from '/js/starmap/starmap-labels.js';
+import { lineUp, placeNodeSigns } from '/js/starmap/starmap-node-signs.js';
+import { markerBoxes } from '/js/starmap/starmap-rings.js';
+import { leadWays, placeWays } from '/js/starmap/starmap-ways.js';
 
-/** @import { MapNode, ScreenPoint } from '/js/starmap/starmap-frame.js' */
-/** @import { LayerPath, LayerSign, LayerState, LayerView } from '/js/starmap/starmap-layers.js' */
+/** @import { MarkBox } from '/js/starmap/starmap-beside.js' */
+/** @import { MapFrame, MapNode, MapSize } from '/js/starmap/starmap-frame.js' */
+/** @import { MapLabel } from '/js/starmap/starmap-labels.js' */
+/** @import { LayerPath, LayerState, LayerView } from '/js/starmap/starmap-layers.js' */
 /** @import { StarmapModel } from '/js/starmap/starmap-model.js' */
-/** @import { NodeSigns } from '/js/starmap/starmap-node-signs.js' */
 /** @import { ScreenBox } from '/js/starmap/starmap-room.js' */
+/** @import { SceneState } from '/js/starmap/starmap-scene.js' */
+/** @import { LedWays, MapAnchor, PlacedSign, PlacedWays } from '/js/starmap/starmap-ways.js' */
 
 /**
- * The placed data of the layers.
+ * What a level shows of the layers besides their ways.
  *
- * @typedef {object} MapOverlay
- * @property {{ from: ScreenPoint, to: ScreenPoint, state: LayerState, look: LayerPath['look'],
- *     label: string }[]} paths the ways
- * @property {{ at: ScreenPoint, text: string, state: LayerState, look: LayerPath['look'] }[]} badges
- *     the short texts, one per node and look
- * @property {{ at: ScreenPoint, sign: LayerSign['sign'], angle: number }[]} signs the signs with their
- *     middles; `angle` turns one on a way, in degrees
+ * @typedef {object} PlacedMarks
+ * @property {{ box: ScreenBox, text: string, state: LayerState | 'through', look: LayerPath['look'] }[]
+ *     } badges the short texts with their boxes, one per node and look
+ * @property {PlacedSign[]} signs the signs
  */
 
-/** How many short texts a node shows before the rest is counted. */
-const BADGE_TEXTS = 2;
+/** @typedef {PlacedWays & PlacedMarks} MapOverlay */
 
-/** From how many short texts on the rest is counted. */
-const BADGE_COUNT_FROM = 4;
+/**
+ * The composed level.
+ *
+ * @typedef {object} ComposedLevel
+ * @property {MapFrame} frame what the view shows
+ * @property {MapNode[]} nodes the nodes on screen, grouped and pushed apart
+ * @property {StarmapModel} model the loaded objects
+ * @property {MapSize} size the map area
+ */
 
-/** Where the short text of a node stands beside its middle, in pixels. */
-const BADGE_PLACE = { x: 13, y: -13 };
+/** The looks of the short texts; the first keeps the better spot at a node. */
+const LOOKS = /** @type {const} */ (['route', 'measure']);
 
 /** The order of the states when one node holds several stops. */
 const STATE_RANK = /** @type {const} */ (['current', 'planned', 'unknown', 'done']);
 
 /**
- * Finds the node that stands for an object on the level.
+ * Prepares the search for what stands for an object on the level: its own node, or that of its group,
+ * body or system. A node off the screen still leads a line.
  *
- * @param {StarmapModel} model the loaded objects
- * @param {Map<string, MapNode>} nodes the nodes by the objects they show
- * @param {string} id the object
- * @returns {MapNode | null} its own node, or that of its group, body or system; null when the level
- *     shows none of them
+ * @param {ComposedLevel} level the level
+ * @returns {(id: string) => MapAnchor | null} finds it; null when the level shows none of them
  */
-function anchorOf(model, nodes, id) {
-    /** @type {string | null} */
-    let at = id;
-    while (at !== null) {
-        const node = nodes.get(at);
-        if (node) return node.own && at !== id ? null : node;
-        at = model.objects.has(at) || model.systems.has(at) ? model.parentOf(at) : null;
+function anchorsOf({ frame, nodes, model, size }) {
+    /** @type {Map<string, { anchor: MapAnchor, own: boolean }>} */
+    const found = new Map();
+    const stand = (/** @type {MapNode} */ node, /** @type {boolean} */ seen) => {
+        const { id, x, y, r, own } = node;
+        const entry = { anchor: { id, x, y, r, through: false, dot: false, seen, node }, own };
+        for (const member of node.type === 'group' ? node.members : [id]) {
+            if (!found.has(member)) found.set(member, entry);
+        }
+    };
+    nodes.forEach((node) => stand(node, true));
+    frame.nodes.forEach((node) => stand(node, false));
+    for (const [id, { at, through, dot }] of frame.spots ?? []) {
+        const [x, y] = at;
+        const seen = liesOnScreen(at, size);
+        const anchor = { id, x, y, r: 0, through, dot, seen, node: null };
+        found.set(id, { anchor, own: false });
     }
-    return null;
+    return (id) => {
+        /** @type {string | null} */
+        let at = id;
+        while (at !== null) {
+            const entry = found.get(at);
+            if (entry) return entry.own && at !== id ? null : entry.anchor;
+            at = model.objects.has(at) || model.systems.has(at) ? model.parentOf(at) : null;
+        }
+        return null;
+    };
 }
 
 /**
- * Collects entries by node.
+ * Collects entries by what stands for their objects on screen.
  *
- * @template T
+ * @template {{ on: string }} T
  * @param {T[]} entries the entries
- * @param {(entry: T) => MapNode | null} find finds the node of an entry
- * @returns {Map<MapNode, T[]>} the entries of every node that has some
+ * @param {(id: string) => MapAnchor | null} anchor finds what stands for an object
+ * @returns {{ anchor: MapAnchor, entries: T[] }[]} the entries of every anchor that has some
  */
-function byNode(entries, find) {
-    /** @type {Map<MapNode, T[]>} */
+function byAnchor(entries, anchor) {
+    /** @type {Map<string, { anchor: MapAnchor, entries: T[] }>} */
     const found = new Map();
     for (const entry of entries) {
-        const node = find(entry);
-        if (node) found.set(node, [...(found.get(node) ?? []), entry]);
+        const at = anchor(entry.on);
+        if (!at?.seen) continue;
+        const held = found.get(at.id);
+        if (held) held.entries.push(entry);
+        else found.set(at.id, { anchor: at, entries: [entry] });
     }
-    return found;
+    return [...found.values()];
 }
 
 /**
- * Joins the short texts of a node, from four on with a count of the rest.
- *
- * @param {string[]} texts the texts
- * @returns {string} such as „1 · 5" or „1 · 5 · +2"
- */
-export function joinBadges(texts) {
-    const shown = texts.length < BADGE_COUNT_FROM ? texts : texts.slice(0, BADGE_TEXTS);
-    const rest = texts.length - shown.length;
-    return [...shown, ...(rest > 0 ? [`+${rest}`] : [])].join(' · ');
-}
-
-/**
- * Places the data of the layers.
+ * Places the short texts and the signs that stand beside nodes.
  *
  * @param {LayerView} layers the data
- * @param {MapNode[]} nodes the nodes on screen
- * @param {StarmapModel} model the loaded objects
- * @param {(rows: NodeSigns[]) => Map<MapNode, ScreenBox>} placeSigns finds the boxes of the signs that
- *     stand beside nodes
- * @returns {{ overlay: MapOverlay, signBoxes: Map<MapNode, ScreenBox> }} the placed data and the boxes
+ * @param {ComposedLevel} level the level
+ * @param {Pick<SceneState, 'selected' | 'cursor'>} state the chosen object and the keyboard's node
+ * @returns {{ marks: PlacedMarks, boxes: MarkBox[] }} the placed marks, and the room they take
  */
-export function placeOverlay(layers, nodes, model, placeSigns) {
-    const shown = new Map(
-        nodes.flatMap((node) =>
-            (node.type === 'group' ? node.members : [node.id]).map((id) => [id, node]),
-        ),
-    );
-    const anchor = (/** @type {string} */ id) => anchorOf(model, shown, id);
-    const way = (/** @type {{ from: string, to: string }} */ { from, to }) => {
-        const [start, end] = [anchor(from), anchor(to)];
-        return start && end && start !== end ? { start, end } : null;
-    };
-
-    const looks = /** @type {const} */ (['route', 'measure']);
-    const badges = looks.flatMap((look) =>
-        [
-            ...byNode(
-                layers.badges.filter((badge) => badge.look === look),
-                ({ on }) => anchor(on),
-            ),
-        ].map(([node, entries]) => ({
-            at: /** @type {ScreenPoint} */ ([node.x + BADGE_PLACE.x, node.y + BADGE_PLACE.y]),
+export function placeMarks(layers, level, state) {
+    const { frame, nodes, size } = level;
+    const arranged = frame.nameWidth !== null;
+    const anchor = anchorsOf(level);
+    const texts = LOOKS.flatMap((look) =>
+        byAnchor(
+            layers.badges.filter((badge) => badge.look === look),
+            anchor,
+        ).map(({ anchor: at, entries }) => ({
+            anchor: at,
             text: joinBadges(entries.map(({ text }) => text)),
-            state:
-                STATE_RANK.find((state) => entries.some((entry) => entry.state === state)) ??
-                'planned',
+            state: at.through
+                ? /** @type {const} */ ('through')
+                : (STATE_RANK.find((rank) => entries.some((entry) => entry.state === rank)) ??
+                  'planned'),
             look,
         })),
     );
+    const badges = placeBadges(texts, nodes, size, state, arranged);
     const standing = layers.signs.flatMap(({ on, sign }) =>
         typeof on === 'string' ? [{ on, sign }] : [],
     );
-    const rows = [...byNode(standing, ({ on }) => anchor(on))].map(([node, entries]) => ({
-        node,
-        signs: [...new Set(entries.map(({ sign }) => sign))],
-    }));
-    const signBoxes = placeSigns(rows);
-    const onNodes = rows.flatMap(({ node, signs }) =>
-        lineUp(signs, /** @type {ScreenBox} */ (signBoxes.get(node))).map((placed) => ({
-            ...placed,
-            angle: 0,
-        })),
+    const rows = placeNodeSigns(
+        byAnchor(standing, anchor).flatMap(({ anchor: { node }, entries }) =>
+            node ? [{ node, signs: [...new Set(entries.map(({ sign }) => sign))] }] : [],
+        ),
+        nodes,
+        badges.map(({ box }) => box),
+        size,
+        state,
+        arranged,
     );
-    const onWays = layers.signs.flatMap(({ on, sign }) => {
-        const found = typeof on === 'string' ? null : way(on);
-        if (!found) return [];
-        const { start, end } = found;
-        return [
-            {
-                at: /** @type {ScreenPoint} */ ([(start.x + end.x) / 2, (start.y + end.y) / 2]),
-                sign,
-                angle: (Math.atan2(end.y - start.y, end.x - start.x) * 180) / Math.PI,
-            },
-        ];
-    });
-    /** @type {MapOverlay} */
-    const overlay = {
-        paths: layers.paths.flatMap((path) => {
-            const found = way(path);
-            if (!found) return [];
-            const { start, end } = found;
-            const { state, look, label = '' } = path;
-            return [{ from: [start.x, start.y], to: [end.x, end.y], state, look, label }];
-        }),
-        badges,
-        signs: [...onNodes, ...onWays],
+    const signs = rows.flatMap((row) =>
+        lineUp(row.signs, row.box).map((placed) => ({ ...placed, angle: 0 })),
+    );
+    return {
+        marks: { badges, signs },
+        boxes: [...badges.map(({ anchor: { node }, box }) => ({ node, box })), ...rows],
     };
-    return { overlay, signBoxes };
+}
+
+/**
+ * Leads the ways of the layers over the level.
+ *
+ * @param {LayerView} layers the data
+ * @param {ComposedLevel} level the level
+ * @returns {LedWays} the ways, without their texts and signs
+ */
+export function leadOverlay(layers, level) {
+    const { frame, model } = level;
+    return leadWays(layers.paths, { anchor: anchorsOf(level), frame, model, focus: frame.focus });
+}
+
+/**
+ * Places what belongs to the ways between and around what already stands on the level.
+ *
+ * @param {LayerView} layers the data
+ * @param {ComposedLevel} level the level
+ * @param {{ led: LedWays, labels: MapLabel[], marks: PlacedMarks, boxes: MarkBox[] }} placed the
+ *     ways, the names, the marks and the room they take
+ * @param {Pick<SceneState, 'selected' | 'cursor'>} state the chosen object and the keyboard's node
+ * @returns {MapOverlay} the placed data of the layers
+ */
+export function placeOverlay(layers, level, { led, labels, marks, boxes }, state) {
+    const { frame, nodes, model, size } = level;
+    /** @type {ScreenBox[]} */
+    const taken = [
+        ...labels.map(({ box }) => box),
+        ...nodes
+            .filter(({ type }) => type === 'system')
+            .flatMap((node) => Object.values(systemTexts(node)).map(({ box }) => box)),
+        ...boxes.map(({ box }) => box),
+        ...markerBoxes(nodes, state).map(({ box }) => box),
+    ];
+    const leaders = labels.flatMap(({ leader }) => (leader ? [leader] : []));
+    const ways = placeWays(led, { frame, model, size, signs: layers.signs, taken, leaders });
+    return { ...ways, badges: marks.badges, signs: [...marks.signs, ...ways.signs] };
 }

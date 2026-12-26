@@ -89,6 +89,7 @@ export const FIRST_TAB = 'overview';
  * @typedef {object} DetailsHandlers
  * @property {() => void} onClose hears that they closed them
  * @property {() => void} onTab hears that another tab is on screen
+ * @property {(id: string) => void} onMeasure hears that they measure from an object
  */
 
 /** Shows the details of one place. */
@@ -99,7 +100,7 @@ export class PlaceDetails {
      * @param {DetailsTab[]} tabs the tabs in their order
      * @param {DetailsHandlers} handlers hears what a member does
      */
-    constructor(parts, model, tabs, { onClose, onTab }) {
+    constructor(parts, model, tabs, { onClose, onTab, onMeasure }) {
         this.parts = parts;
         this.model = model;
         this.tabs = tabs;
@@ -117,7 +118,11 @@ export class PlaceDetails {
         this.loads = new Map();
         parts.head.addEventListener('click', (event) => {
             const target = /** @type {Element} */ (event.target);
+            const measure = target.closest('[data-details-measure]');
+            const from =
+                measure instanceof HTMLElement ? measure.dataset.detailsMeasure : undefined;
             if (target.closest('[data-details-close]')) onClose();
+            else if (from) onMeasure(from);
         });
         parts.panel.addEventListener('keydown', (event) => {
             if (event.key === 'Escape' && !event.defaultPrevented) onClose();

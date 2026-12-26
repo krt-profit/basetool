@@ -1680,9 +1680,9 @@ reports.
   `basetool_scheduled_job_last_success_timestamp_seconds{task}` gauge,
   `basetool_scheduled_job_enabled{task}` gauge and — for the jobs that
   process a countable batch — `basetool_scheduled_job_items_total{task}` counter for the
-  twenty-one wrapped jobs (`user_sync`, `notification_retention`, `notification_timed`, `default_blueprint_provisioning`,
+  twenty-two wrapped jobs (`user_sync`, `notification_retention`, `notification_timed`, `default_blueprint_provisioning`,
   `rejected_registration_retention`, `audit_retention`,
-  `bank_ledger_integrity`, `job_order_integrity`, `uex_sync`, `uex_jump_point_sync`, `scwiki_sync`, `loaner_matrix_sync`,
+  `bank_ledger_integrity`, `job_order_integrity`, `uex_sync`, `uex_jump_point_sync`, `uex_distance_sync`, `scwiki_sync`, `loaner_matrix_sync`,
   `loaner_reconcile`, `business_metrics`,
   `exchange_registry_reconcile`, `exchange_change_retention`, `exchange_connection_retention`, `name_retention`,
   `erasure_register`, `job_order_exchange_fingerprint`, `job_order_exchange_window`) via `TaskMetrics` (`record`
@@ -1712,7 +1712,7 @@ reports.
   `rejected_registration_retention` / `audit_retention` / `exchange_change_retention` /
   `exchange_connection_retention` / `name_retention` / `erasure_register` /
   `job_order_exchange_window` / `loaner_reconcile` / `exchange_catalog_snapshot_build` /
-  `exchange_catalog_snapshot_retention` / `uex_jump_point_sync`, > 26 h),
+  `exchange_catalog_snapshot_retention` / `uex_jump_point_sync` / `uex_distance_sync`, > 26 h),
   `BankLedgerIntegritySweepStale` (`bank_ledger_integrity`, > 6 h, **critical** — while stale the
   violations gauge freezes and `BankLedgerIntegrityViolation` cannot fire),
   `JobOrderIntegritySweepStale` (`job_order_integrity`, > 6 h — same frozen-gauge trap for
@@ -2577,8 +2577,9 @@ reports.
   never becomes a label. The per-subject limiter (`SubjectRateLimitingFilter`, REQ-SEC-033) writes
   the same two counters with the bounded values `bucket="subject"` (writes and stream connects),
   `bucket="subject_export"` (the export carve-out, APPSEC-10) and one label per budget of single
-  operations, so far `bucket="subject_map_filter"` (REQ-MAP-035); all are covered by the `by
-  (application, bucket)` aggregation of `RateLimitRejectionRatioHigh` without a rule change.
+  operations, so far `bucket="subject_measure"` (REQ-MAP-007) and `bucket="subject_map_filter"`
+  (REQ-MAP-035); all are covered by the `by (application, bucket)` aggregation of
+  `RateLimitRejectionRatioHigh` without a rule change.
 
 - `basetool_api_client_requests_total{client_id}` counter (`ApiClientMetricsFilter`, A8) — one per
   authenticated `/api/**` request, keyed on the token's `azp` and bounded by
@@ -5408,8 +5409,8 @@ REQ-OBS-011, REQ-OBS-012 · **Issues:** #3109
 
 ### REQ-OBS-028 — The route tool is measured and alerted
 
-> [!note] Built so far: the job `uex_jump_point_sync` with its leg in `ScheduledJobStale`; everything
-> else is specified only. The route tool's own spec holds the rules
+> [!note] Built so far: the jobs `uex_jump_point_sync` and `uex_distance_sync` with their legs in
+> `ScheduledJobStale`; everything else is specified only. The route tool's own spec holds the rules
 > ([`trade-routes.md`](trade-routes.md), REQ-TRADE-177…182); this entry is the map the monitoring
 > plane reads them from.
 
@@ -5464,7 +5465,7 @@ split by length and channel, the refusals, the snapshot and price age, the switc
 ### REQ-OBS-029 — The starmap is measured and alerted
 
 > [!note] The rules are REQ-MAP-007 and REQ-MAP-036 of [`starmap.md`](starmap.md); this entry is the
-> map the monitoring plane reads them from. The two measuring metrics are specified, not implemented.
+> map the monitoring plane reads them from.
 
 - **Metrics.** `basetool_starmap_objects{kind}`, `basetool_starmap_measurements_total{outcome}` and
   `basetool_starmap_measurement_duration_seconds` on the backend job. Every label is a fixed
@@ -5474,7 +5475,9 @@ split by length and channel, the refusals, the snapshot and price age, the switc
   `StarmapSlow` (`apps.yml`), pinned by `starmap_objects_missing_test.yml`, `starmap_errors_test.yml`
   and `starmap_slow_test.yml`. The map's addresses are `/starmap*` on the frontend and
   `/api/v1/starmap*` on the backend, not the admin pages.
-- **Dashboard** `monitoring/grafana/dashboards/17-starmap.json`.
+- **Dashboard** `monitoring/grafana/dashboards/17-starmap.json`. It also shows the measurements and the
+  filter reads refused over their budgets, from the `bucket="subject_measure"` and
+  `bucket="subject_map_filter"` series of REQ-SEC-033.
 
 **Acceptance**
 

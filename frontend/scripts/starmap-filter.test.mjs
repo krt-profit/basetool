@@ -133,6 +133,9 @@ const EVERYTHING = ['aberdeen', 'base', 'camp', 'gate', 'hurston', 'lorville', '
         ['wreck'],
         'a match whose kind is off is told',
     );
+    two.bringForward({ single: new Set(['wreck']), paths: [] });
+    assert.equal(two.hiddenMatches().length, 0, 'one a layer keeps shown is not hidden');
+    two.bringForward({ single: new Set(), paths: [] });
     two.filter.switchKind('INSTALLATION', true);
     assert.ok(shown(two).includes('wreck'));
     two.filter.clearMatches();

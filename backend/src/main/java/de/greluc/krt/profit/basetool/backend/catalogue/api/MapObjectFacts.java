@@ -74,6 +74,16 @@ public record MapObjectFacts(
   }
 
   /**
+   * Returns what decides whether the starmap shows the object.
+   *
+   * @return its presence
+   */
+  @NotNull
+  public MapObjectPresence presence() {
+    return new MapObjectPresence(id, systemId, visibility, position != null, linked(), storage());
+  }
+
+  /**
    * Whether a UEX place is linked to the object.
    *
    * @return {@code true} with at least one link

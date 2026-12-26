@@ -47,7 +47,9 @@
       "reputation::api",
       "scope::api",
       "starmap::api",
-      "supply::api"
+      "supply::api",
+      "traderoute::api",
+      "travel::api"
     })
 package de.greluc.krt.profit.basetool.backend.privacy;
 

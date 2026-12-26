@@ -179,7 +179,8 @@ deliberately not pins opts out with an `image-pin-gate: ignore-file` marker in i
   refused uploads (REQ-OBS-022) and, in its row „Loaner", the
   loaner and concept-ship panels (see *Dashboard 12: the Loaner row* below). `17-starmap.json`
   („Starmap") shows the map objects by kind, the requests, errors and answer times of the map, the
-  cache of the star systems and the refused filter requests (REQ-MAP-036).
+  cache of the star systems, the refused filter requests (REQ-MAP-036), and the measurements by
+  outcome, their duration and those over the budget (REQ-OBS-029).
 
 > **Client attribution of relayed exchange calls (operator note).** `basetool_api_client_requests_total`
 > counts a call the ingest gateway relays for an exchange client under that client's registered id
