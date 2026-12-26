@@ -26,6 +26,7 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.UnmodifiableView;
 
 /**
@@ -48,15 +49,31 @@ final class StarmapParentLinks<V> {
    * @param link the object the row links to
    */
   void put(@NotNull StarmapPlaceRow row, @NotNull V link) {
-    if (row.name() == null) {
+    put(row.kind(), row.starSystem(), row.name(), link);
+  }
+
+  /**
+   * Records the link of a named place; a second, different link under the same name drops the name.
+   *
+   * @param kind the kind of place
+   * @param starSystem the star system's name, or {@code null}
+   * @param name the place's name; nothing is recorded without one
+   * @param link what the name stands for
+   */
+  void put(
+      @NotNull StarmapPlaceKind kind,
+      @Nullable String starSystem,
+      @Nullable String name,
+      @NotNull V link) {
+    if (name == null) {
       return;
     }
-    String key = StarmapNames.key(row.starSystem(), row.name());
-    Set<String> clashingOfKind = clashing.computeIfAbsent(row.kind(), _ -> new HashSet<>());
+    String key = StarmapNames.key(starSystem, name);
+    Set<String> clashingOfKind = clashing.computeIfAbsent(kind, _ -> new HashSet<>());
     if (clashingOfKind.contains(key)) {
       return;
     }
-    Map<String, V> ofKind = links.computeIfAbsent(row.kind(), _ -> new HashMap<>());
+    Map<String, V> ofKind = links.computeIfAbsent(kind, _ -> new HashMap<>());
     V previous = ofKind.putIfAbsent(key, link);
     if (previous != null && !previous.equals(link)) {
       ofKind.remove(key);

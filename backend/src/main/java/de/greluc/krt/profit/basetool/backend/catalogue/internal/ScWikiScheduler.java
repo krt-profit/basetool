@@ -190,6 +190,7 @@ public class ScWikiScheduler {
               MOON,
               ORBIT,
               JUMP_POINT,
+              ORBIT_DISTANCE,
               CITY,
               OUTPOST,
               POI,

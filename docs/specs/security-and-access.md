@@ -2484,6 +2484,7 @@ family decides, so a sub-family can differ from its parent.
 | `/api/v1/starmap/matches/**` | the places where the caller has stock, and what a member filters the map by |
 | `/api/v1/starmap/places/**` | the caller's own and unit stock at a place, beside its details, trade and shops |
 | `/api/v1/terms/**` | **new** — `/terms/status` is the caller's own acceptance |
+| `/api/v1/starmap/measurements/**` | what a member measures, the ship they fly and their own ships |
 
 Revalidatable: `announcements/current` (the public banner), `app`, `blueprints`, `cities`, `frequency-types`, `game-items`,
 `job-types`, `kommando-groups`, `locations`, `manufacturers`, `material-categories`,
@@ -2771,14 +2772,17 @@ bucket map MUST be bounded so a flood of distinct subjects cannot grow it withou
 > the bounded label `bucket="subject_export"`, which the existing per-bucket alert
 > `RateLimitRejectionRatioHigh` and the operations dashboard pick up without a change.
 
-**The starmap's reads have two buckets of their own**: measuring (specified, not built), 60 per minute
-(REQ-MAP-007), and the commodity and stock filters together, 120 per minute (REQ-MAP-035). Both are
+**The starmap's reads have two buckets of their own**: measuring, 60 per minute (REQ-MAP-007), and the
+commodity and stock filters together, 120 per minute (REQ-MAP-035). Both are
 separate from the write and export buckets, keep the rejection contract above, are configurable per
 host and count under the bounded labels `bucket="subject_measure"` and `bucket="subject_map_filter"`.
+A module gives an operation such a bucket by contributing a `SubjectBudget` bean; the operation then
+spends from it and never from the write bucket.
 
 **Acceptance**
 
-- [ ] A measurement spends from its own bucket and never from the write bucket.
+- [x] A measurement spends from its own bucket and never from the write bucket
+  (`SubjectRateLimitingFilterTest`, `RateLimitRuleCoverageTest`).
 - [x] A filter read spends from its own bucket and never from the write bucket
   (`StarmapControllerTest`, `RateLimitRuleCoverageTest`).
 - [x] A second write beyond the budget from the same subject is refused with `429` and a retry hint.
@@ -2797,7 +2801,7 @@ host and count under the bounded labels `bucket="subject_measure"` and `bucket="
 
 **Enforced by:** `SubjectRateLimitingFilterTest`, `SecurityFilterChainOrderTest` (the export sweep),
 `BackendPropertiesValidationTest`, `ProblemCodeRuntimeProbeTest` · **Code:** `SubjectRateLimitingFilter`,
-`RateLimitProperties.Subject`, `RateLimitProperties.Export`, `SecurityConfig`
+`SubjectBudget`, `RateLimitProperties.Subject`, `RateLimitProperties.Export`, `SecurityConfig`
 
 ### REQ-SEC-034 — A rejected registration MUST be recoverable through a supported admin action
 

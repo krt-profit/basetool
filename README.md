@@ -24,7 +24,7 @@ runbook. Individual features, plans and decisions are **not** re-documented here
 | Job orders | Track material, item and aUEC orders in one queue. Coordinate requesting and responsible units, promises, partial deliveries and handovers. Money actions offer Kartellbank and Bank-free handling. | [Order lifecycle and access](docs/specs/orders-core.md), [contributions and corrections](docs/specs/orders-material-claims.md), [aUEC](docs/specs/orders-auec.md), [Bank handling](docs/specs/orders-auec-bank.md) |
 | Hangar, Lager and refinery | Manage ships and loaners, personal and unit stock, reservations, minimum levels, refinery orders and material prices. Record blueprints and check which items a unit can craft. | [Hangar and loaners](docs/specs/hangar-loaners.md), [warehouse](docs/specs/inventory-lager.md), [refinery](docs/specs/refinery-orders-overview.md), [blueprints](docs/specs/personal-inventory-blueprints.md) |
 | Trade and supply | Offer or request materials and items, pledge donations against unit needs, and commission purchases through appointed delegates. | [Materialbörse](docs/specs/materialboerse.md), [Bedarf & Spenden](docs/specs/supply.md), [Ankauf](docs/specs/purchasing.md) |
-| Starmap | Find the game's places in three views, by name, kind, equipment, commodity or item. See prices, shops and the own and unit stock at each place, and open a place from the pages that name it. | [Starmap](docs/specs/starmap.md) |
+| Starmap | Find the game's places in three views, by name, kind, equipment, commodity or item. See prices, shops and the own and unit stock at each place, measure the distance and flight time over up to ten points, and open a place from the pages that name it. | [Starmap](docs/specs/starmap.md) |
 | Kartellbank | Manage accounts, grants, approvals and statements on an append-only double-entry ledger. Basetool bank roles and account grants govern staff access. | [Bank](docs/specs/bank.md), [role matrix](ROLES_AND_PERMISSIONS.md) |
 | Catalogue and game patches | Review source evidence from P4K, UEX and SC Wiki. Game text appears in English. A patch change can move or reset affected holdings and faction standings and prompt members for a home location. | [Catalogue](docs/specs/p4k-catalogue.md), [patch changes](docs/specs/patch-change.md) |
 | Organisation and personal workspace | Manage unit memberships and leadership, record in-game faction standings and see the standings of the unit's members and of members who share theirs with the whole Kartell, open a personalised dashboard, find accessible pages through quick search, and receive live updates and notifications. The UI defaults to German and also supports English. | [Ranks and permissions](docs/specs/role-model.md), [faction standings](docs/specs/member-reputation.md), [navigation and dashboards](docs/specs/ui-design-system.md), [notifications](docs/specs/notifications.md) |
@@ -450,16 +450,43 @@ These canonical Spring properties bound it and time the travel-data jobs:
 | --- | --- | --- |
 | `krt.uex.max-attempts` | `3` | Total attempts per read, the first one included (`1`–`5`). |
 | `krt.uex.retry-delay-millis` | `2000` | Pause before the first repetition; doubles before each further one (`1`–`10000` ms). |
-| `krt.uex.travel-data-initial-delay` | `600000` | Wait after the boot before the first run of the daily travel-data jobs (the jump points), so the UEX sweep has stored the orbits they bind to (ms). |
+| `krt.uex.travel-data-initial-delay` | `600000` | Wait after the boot before the first run of the daily travel-data jobs (the jump points and the orbit distances), so the UEX sweep has stored the orbits they bind to (ms). |
+
+### Trade-route stop limits
+
+The trade-route module reads its stop limits at startup and refuses to start when the search limit
+exceeds the route limit ([REQ-TRADE-033](docs/specs/trade-routes.md#req-trade-033--a-search-plans-up-to-the-search-limit-a-route-holds-up-to-the-route-limit)).
+These canonical Spring properties set them:
+
+| Property | Default | Contract |
+| --- | --- | --- |
+| `traderoute.limits.search` | `10` | Most stops a search plans; at least 2 and at most the route limit. |
+| `traderoute.limits.route` | `10` | Most stops any route holds, through editing, stored or flown; at least 2. |
+
+### Travel model
+
+Each backend replica keeps the positions, obstructions and system graph of the starmap in memory
+([REQ-TRADE-043](docs/specs/trade-routes.md#req-trade-043--the-engine-computes-on-an-in-memory-snapshot-per-data-version))
+and computes distances and flight times on it. These canonical Spring properties set it up:
+
+| Property | Default | Contract |
+| --- | --- | --- |
+| `travel.geometry.max-age` | `PT15M` | How long a replica uses a geometry before it reads the data again without an announced change; at least one second. |
+| `travel.time.alignment` | `PT10S` | Allowance per quantum jump for alignment and calibration ([REQ-TRADE-011](docs/specs/trade-routes.md#req-trade-011--quantum-travel-follows-the-two-stage-model-of-the-effective-drive)); not negative. |
+| `travel.time.crossing` | `PT5M` | What one jump tunnel costs from approach to exit ([REQ-TRADE-013](docs/specs/trade-routes.md#req-trade-013--a-jump-tunnel-crossing-costs-one-global-constant)); not negative. |
 
 ### Starmap
 
 The starmap groups places by celestial body
-([REQ-MAP-011](docs/specs/starmap.md#req-map-011--places-belong-to-the-nearest-body-and-the-map-has-four-levels)):
+([REQ-MAP-011](docs/specs/starmap.md#req-map-011--places-belong-to-the-nearest-body-and-the-map-has-four-levels))
+and measures the way between them
+([REQ-MAP-007](docs/specs/starmap.md#req-map-007--measuring-is-a-direct-request-that-works-whatever-the-trade-route-switch-says)):
 
 | Property | Default | Contract |
 | --- | --- | --- |
 | `starmap.grouping.max-distance` | `100000` | How far a place may lie from the centre of a planet or moon to belong to it, in kilometres; above zero. |
+| `starmap.measure.max-points` (`STARMAP_MEASURE_MAX_POINTS`) | `10` | The most points of a measurement, from two to ten. The frontend keeps the limit for up to six hours, so restart it together with the backend after a change. |
+| `starmap.measure.budget` (`STARMAP_MEASURE_BUDGET`) | `60` | How many measurements one member may send per minute; at least one. Over it the backend answers `429` with `Retry-After`. |
 | `starmap.shops.old-after-days` | `30` | Age in days from which on an item price is marked as old at a shop; above zero. |
 | `starmap.filter.budget` (`STARMAP_FILTER_BUDGET`) | `120` | How often one member may ask per minute for the places with stock or with a commodity or item; at least one. Over it the backend answers `429` with `Retry-After`. |
 

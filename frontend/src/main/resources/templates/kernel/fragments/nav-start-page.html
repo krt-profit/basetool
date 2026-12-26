@@ -6,8 +6,7 @@
         th:with="pressed=${navigationStartPages.isStartPage(entry)}"
         th:data-entry-key="${entry.key()}" th:data-mode="${navigationStartPages.modeOf(entry)}"
         th:aria-pressed="${pressed}" th:disabled="${!navigationAppearance.loaded()}"
-        th:data-label-add="#{nav.startPage.add}" th:data-label-remove="#{nav.startPage.remove}"
-        th:text="${pressed} ? #{nav.startPage.remove} : #{nav.startPage.add}">Als Startseite festlegen</button>
+        th:text="#{nav.startPage.toggle}">Als Startseite</button>
 
 <th:block th:fragment="selects">
     <div class="form-group" th:each="mode : ${ {'member', 'admin'} }"

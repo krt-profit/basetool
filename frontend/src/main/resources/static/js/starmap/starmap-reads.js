@@ -27,7 +27,7 @@ import { krtFetch } from '/js/kernel/krt-fetch.js';
 /** @import { ObjectAddress } from '/js/starmap/starmap-target.js' */
 
 /** The page's path, also the base of its reads. */
-const PAGE_URL = '/starmap';
+export const PAGE_URL = '/starmap';
 
 /** The HTTP statuses of an id that is malformed or that nothing has. */
 const UNKNOWN = [400, 404];

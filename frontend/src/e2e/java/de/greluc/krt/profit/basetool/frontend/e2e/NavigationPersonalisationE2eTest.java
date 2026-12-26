@@ -53,6 +53,9 @@ class NavigationPersonalisationE2eTest {
   private static final String USERNAME = System.getProperty("e2e.username", "test-member");
   private static final String PASSWORD = System.getProperty("e2e.password", "test-member-pw");
 
+  /** The name of the star on the missions page, pressed or not. */
+  private static final String STAR_NAME = "\u201eMissionen\u201c als Favorit";
+
   private static final String CLEAR_FAVOURITES =
       """
       async () => {
@@ -139,10 +142,12 @@ class NavigationPersonalisationE2eTest {
           page.evaluate("() => { window.__favouritesMarker = 'still-here'; }");
           assertThat(page.getByTestId("nav-favourites")).hasCount(0);
           int version = stateVersion(page, "data-version");
+          assertThat(page.getByTestId("nav-star")).hasAccessibleName(STAR_NAME);
 
           page.getByTestId("nav-star").click();
 
           assertThat(page.getByTestId("nav-star")).hasAttribute("aria-pressed", "true");
+          assertThat(page.getByTestId("nav-star")).hasAccessibleName(STAR_NAME);
           assertThat(page.getByTestId("nav-favourite-missions.list")).hasCount(1);
           assertThat(page.locator("[data-favourites-state]"))
               .hasAttribute("data-version", String.valueOf(version + 1));

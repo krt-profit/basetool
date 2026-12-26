@@ -23,6 +23,7 @@ import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
 import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository.StationStoragePlaceRow;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.events.TravelDataChangedEvent;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.UexStoragePlaceRows.NewReference;
 import de.greluc.krt.profit.basetool.backend.kernel.BusinessConflictException;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
@@ -35,6 +36,7 @@ import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -54,6 +56,7 @@ public class StarmapLinkChanger {
   private final UexStoragePlaceRows uexStoragePlaceRows;
   private final AuditRecorder auditRecorder;
   private final CatalogueChange catalogueChange;
+  private final ApplicationEventPublisher events;
 
   /**
    * Changes a row's link when the row still holds the link the admin saw. A city or space station
@@ -87,10 +90,11 @@ public class StarmapLinkChanger {
       throw new ObjectOptimisticLockingFailureException(change.kind().getTable(), id);
     }
     final List<NewReference> taken = settleStoragePlaces(change);
-    StarmapPlaceRow after = requireRow(change);
+    final StarmapPlaceRow after = requireRow(change);
     StationStoragePlaceRow storagePlace = uexStoragePlaceRows.storagePlacesByStation().get(id);
     recordLink(change, before, storagePlace, taken);
     catalogueChange.starmapLinksChanged();
+    events.publishEvent(new TravelDataChangedEvent());
     return StarmapPlaceLinkDto.of(
         after,
         object(after.starmapObjectId()),

@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.JumpTunnelSize;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kKeyedRow;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigins;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.StarmapPosition;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.SurfaceType;
 import de.greluc.krt.profit.basetool.backend.kernel.AbstractEntity;
 import de.greluc.krt.profit.basetool.backend.kernel.GameText;
@@ -42,6 +43,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
+import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -308,5 +310,22 @@ public class StarmapObject extends AbstractEntity<UUID> implements P4kKeyedRow {
    */
   public boolean hasPosition() {
     return positionX != null && positionY != null && positionZ != null;
+  }
+
+  /**
+   * Returns the position in the star system's frame.
+   *
+   * @return the position, or {@code null} without one or with a coordinate that is no finite number
+   */
+  @Nullable
+  StarmapPosition position() {
+    return isFinite(positionX) && isFinite(positionY) && isFinite(positionZ)
+        ? new StarmapPosition(positionX, positionY, positionZ)
+        : null;
+  }
+
+  @Contract("null -> false")
+  private static boolean isFinite(@Nullable Double coordinate) {
+    return coordinate != null && Double.isFinite(coordinate);
   }
 }

@@ -56,7 +56,8 @@ public class StarmapService {
   /**
    * Reads the star systems with their map objects and the jump connections between them.
    *
-   * @return the starmap; a connection to a system it does not show is left out
+   * @return the starmap with the limit of measuring; a connection to a system it does not show is
+   *     left out
    */
   @NotNull
   public StarmapResponse read() {
@@ -77,7 +78,8 @@ public class StarmapService {
         shown.entrySet().stream()
             .map(entry -> build(entry.getKey(), entry.getValue(), connections))
             .toList(),
-        connections);
+        connections,
+        properties.measure().maxPoints());
   }
 
   @NotNull
@@ -118,7 +120,7 @@ public class StarmapService {
     List<Shown> shown = new ArrayList<>();
     for (MapObjectFacts facts : all) {
       MapObjectStanding standing =
-          system.id().equals(facts.systemId()) ? MapObjectStanding.of(facts) : null;
+          system.id().equals(facts.systemId()) ? MapObjectStanding.of(facts.presence()) : null;
       if (standing != null) {
         shown.add(new Shown(facts, standing));
       }

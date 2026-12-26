@@ -151,7 +151,9 @@ function menu() {
     assert.deepEqual(heard, ['schema', ['own', false], ['stars', false]]);
     page.listeners.pointerdown({ target: panel });
     assert.equal(panel.hidden, false, 'a choice leaves the menu open');
-    root.listeners.keydown({ key: 'Escape' });
+    let claimed = 0;
+    root.listeners.keydown({ key: 'Escape', preventDefault: () => (claimed += 1) });
+    assert.equal(claimed, 1, 'the page leaves this Escape to the menu');
     assert.equal(panel.hidden, true);
     assert.equal(button.focused, 1, 'Escape gives the focus back');
     button.listeners.click();
@@ -170,12 +172,21 @@ function menu() {
     const same = (actual, expected) =>
         assert.equal(JSON.stringify(actual), JSON.stringify(expected));
     const noFilter = { kinds: {}, equipment: [] };
-    const first = { view: null, layers: {}, stars: true, filter: noFilter };
+    const measure = { ship: null, avoid: false };
+    const first = { view: null, layers: {}, stars: true, filter: noFilter, measure };
     same(readChoices(storage), first);
-    const chosen = { view: 'schema', layers: { own: false }, stars: false, filter: noFilter };
+    const chosen = {
+        view: 'schema',
+        layers: { own: false },
+        stars: false,
+        filter: noFilter,
+        measure: { ship: { own: null, type: 'gladius', drive: null }, avoid: true },
+    };
     storeChoices(storage, chosen);
     same(readChoices(storage), chosen);
     kept.starmap_choices = '{"view":7,"layers":{"own":"yes"},"stars":"no"}';
+    same(readChoices(storage), first);
+    kept.starmap_choices = '{"measure":{"ship":{"own":"a","type":"b"},"avoid":1}}';
     same(readChoices(storage), first);
     kept.starmap_choices = 'null';
     same(readChoices(storage), first);

@@ -59,11 +59,12 @@ const {
     starfieldMarkup,
     placeLabels,
     freeRoom,
+    hiddenArea,
     overlap,
     rowSymbol,
 } = vm.runInThisContext(`(() => { ${source}
 return { StarmapModel, TopView, SchemaView, GlobeView, layOutLevel, composeScene, shownIn, nodeAt, pushApart, sceneMarkup,
-    symbolOf, LayerRegistry, joinBadges, scatterStars, starfieldMarkup, placeLabels, freeRoom, overlap, rowSymbol }; })()`);
+    symbolOf, LayerRegistry, joinBadges, scatterStars, starfieldMarkup, placeLabels, freeRoom, hiddenArea, overlap, rowSymbol }; })()`);
 
 /** Composes a scene, without layers unless some are given. */
 function compose(frame, size, chosen, model = new StarmapModel(), layers = undefined) {
@@ -449,6 +450,11 @@ const BUTTONS = [
     [12, 12, 153, 56],
     [319, 90, 363, 290],
 ];
+/** The button that wraps into a second row, and the chip of a filter below it. */
+const SECOND_ROW = [[12, 72, 119, 116]];
+const CHIP = [12, 128, 304, 172];
+/** The box of some rows of filter chips below the buttons. */
+const chipRows = (rows) => [12, 128, 304, 128 + 52 * rows - 8];
 const COVERED = { width: 375, height: 300, touch: true, covered: BUTTONS };
 
 /** The box a name takes on screen, as wide as the widest letters. */
@@ -460,6 +466,15 @@ function nameBox({ x, y, anchor, text, count }) {
 
 {
     assert.deepEqual(freeRoom(MOUSE), { x: 500, y: 400, width: 1000, height: 800 });
+    const over = { ...MOUSE, covered: [[100, 100, 200, 200]], chips: [[300, 100, 400, 200]] };
+    for (const [box, hidden, where] of [
+        [[500, 500, 540, 510], 0, 'in sight'],
+        [[-10, 500, 30, 510], 100, 'over the edge'],
+        [[190, 150, 230, 160], 100, 'under a button'],
+        [[290, 150, 330, 160], 300, 'under a filter chip'],
+    ]) {
+        assert.equal(hiddenArea(over, box), hidden, `a name ${where}`);
+    }
     assert.deepEqual(freeRoom(COVERED), { x: 159.5, y: 178, width: 319, height: 244 });
     assert.deepEqual(
         freeRoom({ ...COVERED, covered: [[0, 0, 0, 0]] }),
@@ -480,10 +495,15 @@ function nameBox({ x, y, anchor, text, count }) {
         }),
     ]);
     for (const [name, View] of Object.entries({ TopView, GlobeView, SchemaView })) {
-        for (const focus of name === 'SchemaView' ? [null] : [null, 'stanton', 'hurston']) {
-            const scene = compose(new View().frame(under, focus, COVERED), COVERED, NOTHING);
+        for (const [focus, buttons, chips] of [null, 'stanton', 'hurston'].flatMap((level) => [
+            [level, BUTTONS, []],
+            [level, [...BUTTONS, ...SECOND_ROW], []],
+            [level, [...BUTTONS, ...SECOND_ROW], [CHIP]],
+        ])) {
+            const size = { ...COVERED, covered: buttons, chips };
+            const scene = compose(new View().frame(under, focus, size), size, NOTHING);
             assert.ok(scene.nodes.length > 1);
-            for (const button of BUTTONS) {
+            for (const button of [...buttons, ...chips]) {
                 for (const { id, x, y, r } of scene.nodes) {
                     const reach = r / Math.SQRT2;
                     const box = [x - reach, y - reach, x + reach, y + reach];
@@ -492,6 +512,27 @@ function nameBox({ x, y, anchor, text, count }) {
                 for (const label of scene.labels) {
                     assert.equal(overlap(nameBox(label), button), 0, `${name}: ${label.text}`);
                 }
+            }
+        }
+    }
+    for (const [name, View] of Object.entries({ TopView, GlobeView, SchemaView })) {
+        for (const height of [300, 667]) {
+            for (const rows of [1, 3, 5]) {
+                const covered = [...BUTTONS, ...SECOND_ROW];
+                const size = { ...COVERED, height, covered, chips: [chipRows(rows)] };
+                const at = `${name}, ${height} px, ${rows} rows of chips`;
+                const { nodes } = compose(new View().frame(under, 'hurston', size), size, NOTHING);
+                const shown = nodes.filter(
+                    ({ x, y, r }) =>
+                        x - r >= 0 &&
+                        x + r <= size.width &&
+                        y - r >= 0 &&
+                        y + r <= height &&
+                        covered.every((box) => overlap([x - r, y - r, x + r, y + r], box) === 0),
+                );
+                assert.ok(shown.length > 1, `${at}: only ${shown.map(({ id }) => id)}`);
+                const own = nodes.find(({ id }) => id === 'hurston');
+                assert.ok(own.r >= 10 && shown.includes(own), `${at}: the planet`);
             }
         }
     }
@@ -640,7 +681,12 @@ const TEST_LAYER = {
     on: true,
     supply: () => ({
         paths: [
-            { from: 'lorville', to: 'everus', state: 'current', look: 'route', label: '4 min' },
+            {
+                points: ['lorville', 'everus'],
+                state: 'current',
+                look: 'route',
+                label: '4 min',
+            },
         ],
         badges: [
             { on: 'lorville', text: '1', state: 'done', look: 'route' },
@@ -690,8 +736,9 @@ const LAYERED = [
     const scene = draw('hurston');
     const node = (id) => scene.nodes.find((one) => one.id === id);
     const { paths, badges, signs } = scene.overlay;
-    assert.deepEqual(paths[0].from, [node('lorville').x, node('lorville').y]);
-    assert.deepEqual(paths[0].to, [node('everus').x, node('everus').y]);
+    const { points } = paths[0].runs[0];
+    assert.deepEqual(points[0], [node('lorville').x, node('lorville').y]);
+    assert.deepEqual(points.at(-1), [node('everus').x, node('everus').y]);
     assert.deepEqual(
         badges.map(({ text, state }) => [text, state]),
         [
@@ -818,6 +865,7 @@ for (const size of [PHONE, MOUSE]) {
         view.pan(0, -size.height / 2, size);
     }
     assert.equal(seen.size, CROWDED.length, 'moving the tree reaches every row');
+    assert.equal(view.whole, true, 'and the list names all of them wherever it stands');
     const end = view.look().centre.y;
     view.pan(0, -1e6, size);
     assert.equal(view.look().centre.y, end, 'the tree cannot be lost');
@@ -875,6 +923,7 @@ for (const size of [PHONE, MOUSE]) {
     const layers = new LayerRegistry();
     layers.register(TEST_LAYER);
     const under = model(LAYERED);
+    under.bringForward(layers.collect(under));
     const drawn = [new TopView(), new SchemaView()].map((view) => {
         const chosen = { selected: 'everus', cursor: 'lorville' };
         const frame = view.frame(under, 'hurston', MOUSE);
@@ -884,7 +933,7 @@ for (const size of [PHONE, MOUSE]) {
         shown: [...shownIn(scene)].sort(),
         badges: scene.overlay.badges.map(({ text, state }) => [text, state]),
         signs: scene.overlay.signs.map(({ sign }) => sign),
-        paths: scene.overlay.paths.map(({ state, label }) => [state, label]),
+        paths: scene.overlay.paths.map(({ state, label }) => [state, label?.text]),
         chosen: /map-marker is-selected/.test(String(sceneMarkup(scene))),
         cursor: /map-marker is-cursor/.test(String(sceneMarkup(scene))),
     }));
@@ -922,8 +971,8 @@ for (const size of [PHONE, MOUSE]) {
         placeLabels(
             [{ ...planet, r, surface: 'DESERT' }],
             MOUSE,
-            { ...NOTHING, single: new Set(), front: null },
-            new Map(),
+            { ...NOTHING, single: new Set(), front: null, named: null },
+            { marks: [], ways: [] },
             { kept: null, moving: false, now: 0 },
         ).labels[0].x - planet.x;
     near(nameOf(20), 25, 'a small body is its disc');

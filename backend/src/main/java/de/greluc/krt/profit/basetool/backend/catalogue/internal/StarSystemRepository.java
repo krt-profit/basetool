@@ -44,4 +44,14 @@ public interface StarSystemRepository extends LookupTableRepository<StarSystem, 
    */
   @Query("SELECT e.idSystem AS uexId, e.id AS id FROM StarSystem e WHERE e.idSystem IS NOT NULL")
   List<UexKeyRef> findUexRefs();
+
+  /**
+   * Reads the (idSystem, local id) pair of every star system that is open in the live game.
+   *
+   * @return one row per live star system that carries a UEX id, by UEX id
+   */
+  @Query(
+      "SELECT e.idSystem AS uexId, e.id AS id FROM StarSystem e"
+          + " WHERE e.idSystem IS NOT NULL AND e.isAvailableLive = true ORDER BY e.idSystem")
+  List<UexKeyRef> findLiveUexRefs();
 }

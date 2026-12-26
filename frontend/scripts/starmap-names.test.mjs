@@ -65,9 +65,10 @@ const {
     LayerRegistry,
     outerRadius,
     overlap,
+    runsThrough,
 } = vm.runInThisContext(`(() => { ${source}
 return { StarmapModel, TopView, SchemaView, GlobeView, composeScene, sceneMarkup, LayerRegistry,
-    outerRadius, overlap }; })()`);
+    outerRadius, overlap, runsThrough }; })()`);
 
 const METRES = 1000;
 const HURSTON = 'Hurston';
@@ -611,7 +612,12 @@ function drawSigned(view, size, signs, names) {
     const { size } = SIZES.find(({ window }) => window === '1280x800');
     const scene = drawSigned(new GlobeView(), size, ['stock-own', 'warning']);
     const { x, y } = scene.nodes[0];
-    scene.overlay.badges.push({ at: [x, y], text: '3', state: 'planned', look: 'route' });
+    scene.overlay.badges.push({
+        box: [x - 10, y - 8, x + 10, y + 8],
+        text: '3',
+        state: 'planned',
+        look: 'route',
+    });
     const markup = String(sceneMarkup(scene));
     const lastSign = markup.lastIndexOf('href="#krt-map-warning"');
     assert.ok(lastSign > 0 && markup.indexOf('class="map-label') > lastSign, 'names cover signs');
@@ -937,4 +943,118 @@ for (const [name, View] of Object.entries({ SchemaView, TopView, GlobeView })) {
             `${name}: ${id} starts ${reach} px from its middle`,
         );
     }
+}
+
+/** Draws Pyro in the top view with the data of one layer and with chips that lie over the level. */
+function drawLayer(model, data, size, { zoom = 1, chips = [], names } = {}) {
+    const layers = new LayerRegistry();
+    layers.register({ id: 'test', name: 'Test', order: 1, on: true, supply: () => data });
+    const view = new TopView();
+    view.zoom(zoom, [size.width / 2, size.height / 2], size, 'pyro');
+    const over = { layers: layers.collect(model), model };
+    const frame = view.frame(model, 'pyro', size);
+    return composeScene(frame, { ...size, chips }, NOTHING, over, names);
+}
+
+/** A way between two objects. */
+const wayOf = (from, to) => ({ points: [from, to], state: 'planned', look: 'route' });
+
+/** The lines of the names that stand apart. */
+const linesOf = ({ labels }) => labels.flatMap(({ leader }) => (leader ? [leader] : []));
+
+for (const [from, to, zoom, width, height] of [
+    ['Pyro I', 'PYR1 L4', 1.25, 360, 640],
+    ['Pyro V', 'PYR6 L1', 1.125, 360, 640],
+    ['Patch City', 'PYR3 L4', 1.125, 390, 700],
+    ['Pyro I', 'PYR2 L5', 1.125, 844, 390],
+]) {
+    const paths = [{ ...wayOf(from, to), label: '4 min' }];
+    const scene = drawLayer(pyro, { paths }, { width, height, touch: true }, { zoom });
+    const lines = linesOf(scene);
+    const { label } = scene.overlay.paths[0];
+    assert.ok(lines.length > 0, `${from} to ${to}: names stand apart`);
+    assert.ok(
+        !label || !lines.some((line) => runsThrough(line, label.box)),
+        `${from} to ${to}: the text of a way lies on no line of a name`,
+    );
+}
+
+for (const on of ['PYR1 L1', 'PYR1 L2', 'PYR1 L5', 'PYR2 L3']) {
+    const size = { width: 360, height: 640, touch: true };
+    const badges = [{ on, text: '12', state: 'planned', look: 'route' }];
+    const scene = drawLayer(pyro, { badges }, size);
+    const [{ box }] = scene.overlay.badges;
+    assert.ok(
+        !linesOf(scene).some((line) => runsThrough(line, box)),
+        `the line of no name runs over the badge at ${on}`,
+    );
+}
+
+{
+    const size = { width: 644, height: 583, touch: false };
+    const opened = drawLayer(pyro, {}, size);
+    const { box, id } = opened.labels.find(({ leader }) => leader === null);
+    const chips = [box];
+    const rest = drawLayer(pyro, {}, size, { chips });
+    const names = { kept: opened.kept, moving: true, now: 0 };
+    const moved = drawLayer(pyro, {}, size, { chips, names });
+    for (const { labels } of [rest, moved]) {
+        const covered = labels.filter((label) => overlap(label.box, box) > 0);
+        assert.deepEqual(
+            covered.map(({ text }) => text),
+            [],
+            'no name stands under a filter chip',
+        );
+    }
+    assert.ok(
+        !moved.labels.some((label) => label.id === id),
+        'one that comes under it is left out',
+    );
+}
+
+{
+    const size = { width: 360, height: 640, touch: true };
+    const lines = linesOf(drawLayer(pyro, {}, size));
+    assert.ok(lines.length > 0, 'names stand apart');
+    for (const [from, to] of lines) {
+        const [x, y] = [0, 1].map((axis) => (from[axis] + to[axis]) / 2);
+        const chip = [x - 4, y - 4, x + 4, y + 4];
+        const drawn = linesOf(drawLayer(pyro, {}, size, { chips: [chip] }));
+        assert.ok(
+            !drawn.some((line) => runsThrough(line, chip)),
+            'the line of no name runs under a filter chip',
+        );
+    }
+}
+
+{
+    const size = { width: 644, height: 583, touch: false };
+    const model = modelOf(
+        'pyro',
+        PYRO.map((figure) => {
+            const dto = toDto(figure);
+            return {
+                ...dto,
+                name: dto.name.replace(/^PYR\d (L\d)$/, 'PYR-$1 Green Glade Station'),
+            };
+        }),
+    );
+    const { labels: before, kept } = drawLayer(model, {}, size);
+    const whole = before.filter((label) => label.text.endsWith('Station'));
+    let crossed = 0;
+    for (const [to] of PYRO.slice(1)) {
+        const path = wayOf(PYRO[0][0], to);
+        const names = { kept, moving: false, now: 0 };
+        const { labels, overlay } = drawLayer(model, { paths: [path] }, size, { names });
+        const [{ runs }] = overlay.paths;
+        for (const { id, text, box } of whole) {
+            if (runs.some(({ points }) => runsThrough(points, box))) crossed++;
+            if (labels.find((label) => label.id === id)?.text === text) continue;
+            assert.ok(
+                labels.some((other) => other.id !== id && overlap(other.box, box) > 0),
+                `a way to ${to} shortens ${text} although its place is free`,
+            );
+        }
+    }
+    assert.ok(crossed > 0, 'a way runs through a whole name somewhere');
 }

@@ -21,6 +21,7 @@
 
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { localisedName } from '/js/kernel/krt-localised-name.js';
+import { isMeasurable } from '/js/starmap/starmap-measurement.js';
 import { objectRow, pathOf, rowSymbol } from '/js/starmap/starmap-rows.js';
 import { mapText } from '/js/starmap/starmap-text.js';
 
@@ -30,6 +31,9 @@ import { mapText } from '/js/starmap/starmap-text.js';
 /** The id of the place's name, which labels the panel. */
 export const DETAILS_TITLE = 'starmap-details-title';
 
+/** The icon of measuring. */
+const RULER = krtHtml`<svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-ruler"></use></svg>`;
+
 /**
  * What the head says.
  *
@@ -38,6 +42,7 @@ export const DETAILS_TITLE = 'starmap-details-title';
  * @property {string} name the name
  * @property {string[]} facts what stands below the name
  * @property {string[]} [chips] what stands below both
+ * @property {string | null} [from] the object to measure from, or null when it cannot be measured
  */
 
 /**
@@ -46,18 +51,27 @@ export const DETAILS_TITLE = 'starmap-details-title';
  * @param {HeadFacts} head what it says
  * @returns {KrtHtml} the head
  */
-export function detailsHead({ row, name, facts, chips = [] }) {
+export function detailsHead({ row, name, facts, chips = [], from = null }) {
     const close = mapText('details.close');
+    const measure = mapText('measure.from');
     return krtHtml`<div class="place-head__top">${rowSymbol(
         row,
     )}<div class="place-head__name"><h2 class="place-head__title" id="${DETAILS_TITLE}" tabindex="-1" data-details-title>${name}</h2><p class="place-head__meta">${facts.join(
         ' · ',
-    )}</p></div><button type="button" class="btn btn-ghost btn-icon" data-details-close aria-label="${close}" title="${close}"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-close"></use></svg></button></div>${
+    )}</p></div>${
+        from === null
+            ? ''
+            : krtHtml`<button type="button" class="btn btn-ghost btn-icon place-head__measure" data-details-measure="${from}" aria-label="${measure}" title="${measure}">${RULER}</button>`
+    }<button type="button" class="btn btn-ghost btn-icon" data-details-close aria-label="${close}" title="${close}"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-close"></use></svg></button></div>${
         chips.length === 0
             ? ''
             : krtHtml`<div class="chip-line">${chips.map(
                   (chip) => krtHtml`<span class="chip chip--data">${chip}</span>`,
               )}</div>`
+    }${
+        from === null
+            ? ''
+            : krtHtml`<div class="place-head__actions"><button type="button" class="btn btn-ghost" data-details-measure="${from}">${RULER} <span>${measure}</span></button></div>`
     }`;
 }
 
@@ -84,5 +98,6 @@ export function renderHead(model, object, place) {
         name: object.name,
         facts: [row.sub, ...pathOf(model, object)],
         chips,
+        from: isMeasurable(object) ? object.id : null,
     });
 }
