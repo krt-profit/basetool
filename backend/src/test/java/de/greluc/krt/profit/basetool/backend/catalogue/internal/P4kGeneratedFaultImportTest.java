@@ -46,12 +46,13 @@ import tools.jackson.databind.node.ObjectNode;
 /**
  * Whatever is wrong with one value of the export, a run ends, keeps what it cannot read and names
  * it, and its preview tells what the APPLY does (REQ-P4K-003). The faults come from {@link
- * P4kCellFaults}: every place the reader reads, changed in every way its type allows; {@link
- * P4kFaultVerdict} tells what an import may do with them. Faults the reader makes the same of count
- * once, and faults that change different parts of the model share an import; one that changes what
- * it must not is halved until the fault stands alone. What the mass guard holds does not count: the
- * preview asks what the APPLY was told. Nor does a ship created for a pledge: its preview reads the
- * stored codes of the manufacturers.
+ * P4kCellFaults}: every place of a catalogue that states every value the model holds, changed in
+ * every way its type allows. {@link P4kFaultReader} reads each of them, and the model has to name
+ * each value it lacks. An import tries one fault per {@link Case#mark}, so every way from the model
+ * into the database; {@link P4kFaultVerdict} tells what it may do. Faults that change different
+ * parts of the model share an import; one that changes what it must not is halved until the fault
+ * stands alone. What the mass guard holds does not count: the preview asks what the APPLY was told.
+ * Nor does a ship created for a pledge: its preview reads the stored codes of the manufacturers.
  */
 @SpringBootTest
 @Transactional
@@ -69,16 +70,17 @@ class P4kGeneratedFaultImportTest {
   /** After how many failures the test stops to look for more. */
   private static final int MOST_FAILURES = 10;
 
+  /** Fewer faults than a catalogue that states every value has. */
+  private static final int FAULTS = 9_000;
+
   @Autowired private P4kImportService service;
   @Autowired private P4kImportJobRepository jobRepository;
   @Autowired private P4kImportChangeRepository changeRepository;
   @Autowired private EntityManager entityManager;
   @Autowired private JdbcTemplate jdbc;
 
-  private final P4kFaultPlan plan = new P4kFaultPlan();
-
   /** The valid catalogue, changed and put back for each import. */
-  private final ObjectNode root = plan.root();
+  private final ObjectNode root = new P4kFaultCatalogue().tree();
 
   /** What the valid catalogue stores. */
   private P4kStoredRows stored;
@@ -103,18 +105,24 @@ class P4kGeneratedFaultImportTest {
 
   @Test
   void oneBadValue_neitherEndsARun_norReplacesAStoredValueUnseen() {
-    List<String> failures = new ArrayList<>();
     importValid();
-    List<Case> cases = plan.cases(unstored, failures);
+    P4kFaultReader.Readings readings = P4kFaultReader.read(root, unstored);
+    List<Case> untold = P4kFaultVerdict.untold(readings.cases());
+    List<Case> overlooked = P4kFaultVerdict.overlooked(readings);
+    List<String> failures = new ArrayList<>();
 
-    for (List<Case> bundle : P4kFaultPlan.bundles(cases)) {
+    for (List<Case> bundle : P4kFaultPlan.bundles(readings.cases(), unstored)) {
       if (failures.size() < MOST_FAILURES) {
         search(bundle, true, failures);
       }
     }
 
-    assertThat(cases).hasSizeGreaterThan(1_000);
-    assertThat(failures).as("%d of %d faults", failures.size(), cases.size()).isEmpty();
+    assertThat(readings.cases()).hasSizeGreaterThan(FAULTS);
+    assertThat(P4kModelValues.unstated(root)).as("what no record states").isEmpty();
+    assertThat(readings.ended()).as("what ends the reading").isEmpty();
+    assertThat(untold).as("what the model does not name").isEmpty();
+    assertThat(overlooked).as("what the reader passes over").isEmpty();
+    assertThat(failures).as("what an import must not do").isEmpty();
   }
 
   /**

@@ -40,8 +40,8 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * The rows an import wrote, for telling what another one did to them. Versions, times, origins and
- * the columns every import writes anew do not count.
+ * The rows an import wrote, for telling what another one did to them. Versions, origins and the
+ * columns every import writes anew do not count, and of a time only whether there is one.
  */
 final class P4kStoredRows {
 
@@ -50,8 +50,14 @@ final class P4kStoredRows {
       "^(p4k_import.*|p4k_review.*|p4k_correction.*|.*_loadout_digest"
           + "|external_sync_report|.*audit.*|flyway.*|spring_session.*)$";
 
-  /** The columns that say when, how often and by whom a row was written. */
-  private static final String WRITTEN = "^(version|.*_at|.*origin.*)$";
+  /** The columns that say how often and by whom a row was written. */
+  private static final String WRITTEN = "^(version|.*origin.*)$";
+
+  /** What the name of a column that holds a time ends with. */
+  private static final String TIME = "_at";
+
+  /** What stands for any time. */
+  private static final String TIMED = "<time>";
 
   /** The columns that name the row a new one belongs to, whose id is new as well. */
   private static final String PARENTS = "^(requirement_group_id|parent_id)$";
@@ -138,7 +144,8 @@ final class P4kStoredRows {
   @NotNull
   private static Map<String, String> texts(@NotNull Map<String, Object> row) {
     Map<String, String> texts = new LinkedHashMap<>();
-    row.forEach((column, value) -> texts.put(column, text(value)));
+    row.forEach((column, value) ->
+        texts.put(column, column.endsWith(TIME) && value != null ? TIMED : text(value)));
     return texts;
   }
 
