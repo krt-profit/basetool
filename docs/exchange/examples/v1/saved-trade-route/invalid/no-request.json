@@ -45,7 +45,6 @@
         "danger": {
           "value": 2,
           "members": 4,
-          "conclusive": true,
           "ageDays": 2,
           "distribution": [
             {
@@ -106,7 +105,6 @@
         "danger": {
           "value": 2,
           "members": 4,
-          "conclusive": true,
           "ageDays": 2,
           "distribution": [
             {

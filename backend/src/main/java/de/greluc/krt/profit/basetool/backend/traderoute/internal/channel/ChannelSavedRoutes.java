@@ -24,6 +24,8 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteBase;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobChannel;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.SavedRouteVersions;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.SavedRouteView;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.RatedAnswers;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.RatingDisclosure;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteContent;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.saved.SavedRouteContent;
@@ -50,6 +52,7 @@ class ChannelSavedRoutes implements MemberSavedRoutes {
 
   private final SavedRouteService routes;
   private final CountingLoadouts loadouts;
+  private final RatingDisclosure disclosure;
 
   @NotNull
   @Override
@@ -58,7 +61,7 @@ class ChannelSavedRoutes implements MemberSavedRoutes {
     List<SavedRouteContent> stored = routes.contents(memberId);
     Predicate<RouteContent> counting =
         loadouts.in(stored.stream().map(SavedRouteContent::content).toList(), memberId);
-    return stored.stream().map(route -> view(route, counting)).toList();
+    return shown(stored.stream().map(route -> view(route, counting)).toList());
   }
 
   @NotNull
@@ -122,7 +125,8 @@ class ChannelSavedRoutes implements MemberSavedRoutes {
 
   @NotNull
   private SavedRouteView view(@NotNull SavedRouteContent stored, @NotNull UUID memberId) {
-    return view(stored, loadouts.in(List.of(stored.content()), memberId));
+    return shown(List.of(view(stored, loadouts.in(List.of(stored.content()), memberId))))
+        .getFirst();
   }
 
   @NotNull
@@ -142,6 +146,16 @@ class ChannelSavedRoutes implements MemberSavedRoutes {
         content.getRoute(),
         content.getDataVersion(),
         counting.test(content));
+  }
+
+  @NotNull
+  private List<SavedRouteView> shown(@NotNull List<SavedRouteView> views) {
+    return disclosure.of(
+        views,
+        (routes, shown) ->
+            routes.stream()
+                .map(view -> view.withRoute(RatedAnswers.route(view.route(), shown)))
+                .toList());
   }
 
   @NotNull

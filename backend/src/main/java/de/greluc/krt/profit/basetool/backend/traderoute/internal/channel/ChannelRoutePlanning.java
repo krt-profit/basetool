@@ -30,6 +30,8 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RoutePlanning;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteReplanRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.RatedAnswers;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.RatingDisclosure;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.RouteEdits;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobRoutes;
@@ -56,12 +58,13 @@ class ChannelRoutePlanning implements RoutePlanning {
   private final JobRoutes routes;
   private final SavedRouteOpening savedRoutes;
   private final SharedRouteOpening sharedRoutes;
+  private final RatingDisclosure disclosure;
 
   @NotNull
   @Override
   public RouteJob search(
       @NotNull UUID memberId, @NotNull RouteJobChannel channel, @NotNull RouteRequest request) {
-    return searches.search(request, new JobOwner(memberId, channel));
+    return shown(searches.search(request, new JobOwner(memberId, channel)));
   }
 
   @NotNull
@@ -73,10 +76,11 @@ class ChannelRoutePlanning implements RoutePlanning {
       @NotNull List<RouteShipEntry> ships,
       @NotNull RouteAdmission admission) {
     JobOwner owner = new JobOwner(memberId, channel);
-    return (ships.isEmpty()
-            ? savedRoutes.open(owner, routeId, admission)
-            : savedRoutes.openWith(owner, routeId, ships, admission))
-        .job();
+    return shown(
+        (ships.isEmpty()
+                ? savedRoutes.open(owner, routeId, admission)
+                : savedRoutes.openWith(owner, routeId, ships, admission))
+            .job());
   }
 
   @NotNull
@@ -86,7 +90,7 @@ class ChannelRoutePlanning implements RoutePlanning {
       @NotNull RouteJobChannel channel,
       @NotNull String code,
       @NotNull List<RouteShipEntry> ships) {
-    return sharedRoutes.open(new JobOwner(memberId, channel), code, ships).job();
+    return shown(sharedRoutes.open(new JobOwner(memberId, channel), code, ships).job());
   }
 
   @NotNull
@@ -102,7 +106,7 @@ class ChannelRoutePlanning implements RoutePlanning {
       @NotNull UUID memberId,
       @NotNull RouteJobChannel channel,
       @NotNull RouteReplanRequest request) {
-    return edits.replan(request, new JobOwner(memberId, channel), null);
+    return shown(edits.replan(request, new JobOwner(memberId, channel), null));
   }
 
   @NotNull
@@ -111,7 +115,7 @@ class ChannelRoutePlanning implements RoutePlanning {
       @NotNull UUID memberId,
       @NotNull RouteJobChannel channel,
       @NotNull RouteOptimiseRequest request) {
-    return edits.optimise(request, new JobOwner(memberId, channel), null);
+    return shown(edits.optimise(request, new JobOwner(memberId, channel), null));
   }
 
   @NotNull
@@ -120,7 +124,7 @@ class ChannelRoutePlanning implements RoutePlanning {
       @NotNull UUID memberId,
       @NotNull RouteJobChannel channel,
       @NotNull RouteCandidatesRequest request) {
-    return edits.candidates(request, new JobOwner(memberId, channel));
+    return shown(edits.candidates(request, new JobOwner(memberId, channel)));
   }
 
   @NotNull
@@ -129,20 +133,25 @@ class ChannelRoutePlanning implements RoutePlanning {
       @NotNull UUID memberId,
       @NotNull RouteJobChannel channel,
       @NotNull RouteAlternativesRequest request) {
-    return edits.alternatives(request, new JobOwner(memberId, channel));
+    return shown(edits.alternatives(request, new JobOwner(memberId, channel)));
   }
 
   @NotNull
   @Override
   public RouteJob read(
       @NotNull UUID memberId, @NotNull RouteJobChannel channel, @NotNull UUID jobId) {
-    return jobs.read(jobId, new JobOwner(memberId, channel));
+    return shown(jobs.read(jobId, new JobOwner(memberId, channel)));
   }
 
   @NotNull
   @Override
   public RouteJob stop(
       @NotNull UUID memberId, @NotNull RouteJobChannel channel, @NotNull UUID jobId) {
-    return jobs.stop(jobId, new JobOwner(memberId, channel));
+    return shown(jobs.stop(jobId, new JobOwner(memberId, channel)));
+  }
+
+  @NotNull
+  private RouteJob shown(@NotNull RouteJob job) {
+    return disclosure.of(job, RatedAnswers::job);
   }
 }

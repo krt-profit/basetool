@@ -186,7 +186,7 @@ class RouteChoicesTest {
   }
 
   private static RatingAggregate aggregate(RatingObject object, String mean) {
-    return new RatingAggregate(object, new BigDecimal(mean), 3, true, 0, List.of());
+    return new RatingAggregate(object, new BigDecimal(mean), 3, 0, List.of());
   }
 
   private RouteChoicesResponse choices(RouteData data, int searchLimit, int routeLimit) {

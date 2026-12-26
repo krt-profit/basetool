@@ -1303,7 +1303,6 @@ trade-route-job.schema.json#/$defs/onward/properties/estimated FACT_VALUE
 trade-route-job.schema.json#/$defs/onward/properties/profit FACT_VALUE
 trade-route-job.schema.json#/$defs/onward/properties/seconds FACT_VALUE
 trade-route-job.schema.json#/$defs/rating/properties/ageDays FACT_VALUE
-trade-route-job.schema.json#/$defs/rating/properties/conclusive FACT_VALUE
 trade-route-job.schema.json#/$defs/rating/properties/distribution/items/properties/percent FACT_VALUE
 trade-route-job.schema.json#/$defs/rating/properties/distribution/items/properties/value FACT_VALUE
 trade-route-job.schema.json#/$defs/rating/properties/members FACT_VALUE

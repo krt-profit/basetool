@@ -598,7 +598,7 @@ far. One ship's money never funds another ship's purchase. No member balance pre
   rows enter; off, stale rows and tight grades enter too, marked. Expired rows never enter.
 - **Rating thresholds**, all off by default: at most danger X (per place), at most bugs Y (per
   terminal), at least availability Z (per commodity at a terminal and side). A threshold excludes
-  only where the aggregate reached its minimum number of members; the ratings are always shown.
+  only where there is an aggregate (REQ-TRADE-125); an aggregate is shown whatever the thresholds.
   Danger and bugs move in half steps, availability in steps of 10 % (REQ-TRADE-128).
 
 **Acceptance**
@@ -2749,8 +2749,9 @@ spec).
 
 - One pool across all org units; there is no unit view and no rating scope in the result cache
   fingerprint (REQ-TRADE-040).
-- Other members, officers and admins see only aggregates. No read returns another member's report
-  or member id; the member id is kept for the weighting and the member's own list.
+- Other members, officers and admins see only aggregates, and those only from the minimum number of
+  members on (REQ-TRADE-125); an admin sees no more than any other member. No read returns another
+  member's report or member id; the member id is kept for the weighting and the member's own list.
 - A report's age shows in whole days ("heute", "vor 2 Tagen"), so a visit's time cannot be read off
   the newest report.
 
@@ -2782,7 +2783,7 @@ spec).
   on one side at one terminal), e.g. after a hotfix or a rebuild of a place. It names the number of
   reports removed and never who reported.
 - It sits on the place page (REQ-TRADE-129) behind the confirm dialog that names the consequence.
-  The new aggregate follows with the next data version.
+  The aggregate is gone with the next read (REQ-TRADE-125).
 - A reset also reaches an object that has left the catalogue; one that removes nothing is not audited.
 - The open list "Meine Meldungen" of each member who loses a report follows without a reload.
 
@@ -2858,18 +2859,41 @@ spec).
 
 **Enforced by:** `RatingAggregationTest`
 
-#### REQ-TRADE-125 — Below the minimum count an aggregate is shown, marked, and filters nothing
+#### REQ-TRADE-125 — Below the minimum count there is no aggregate, anywhere and for nobody
 
 - Minimum member counts: danger 3, bugs 3, availability 2 (`traderoute.ratings.min-members.danger`,
-  `.bugs`, `.availability`). Below it the aggregate is shown with the muted marker "wenige
-  Meldungen" (REQ-TRADE-077), and no threshold applies to it. An object without a counting report
-  shows "keine Meldungen".
+  `.bugs`, `.availability`; none can be set below 2). Below it no answer gives the mean, the
+  distribution, the member count or the age: not the web pages, not the Exchange API, not a job's
+  routes and candidates, not a stored copy (saved, shared, unit and mission routes, flights and their
+  history), and not the data export, which leaves the aggregates out of the member's routes.
+- **"Too few" and "none" are one state:** the aggregate is absent. Told apart, "too few" would state
+  that a single member reported an object's availability, and a member who reported it themselves
+  would learn whether anybody else did.
+- **The counts are read anew with every answer.** An aggregate is given only while the object still
+  has enough members with a counting report (REQ-TRADE-121, -122) and the aggregate itself was made
+  of as many. A deletion, an admin reset, a lapse of time, a patch change or a deleted account
+  therefore takes it out of every answer, stored copies included, with the next read. The violation
+  of a danger or bugs threshold (REQ-TRADE-128) goes with the aggregate that caused it.
+- **The planner knows no value below the minimum.** The data version holds no such aggregate, so
+  nothing is excluded, weighed or marked by it. It follows a lost member with the next hourly build
+  (REQ-TRADE-127).
+- A member always sees their own reports.
 
 **Acceptance**
 
-- [x] Two members' danger reports show the mean marked "wenige Meldungen" and exclude nothing.
+- [x] With enough members the pages and the Exchange answers show the aggregates of a rated stop.
+  *`RatingDisclosureIntegrationTest`, `ExchangeRatingDisclosureTest`.*
+- [x] One member less, by deletion, reset, expiry or account deletion, and none of them shows one, to
+  a member or an admin.
+  *`RatingDisclosureIntegrationTest`, `ExchangeRatingDisclosureTest`, `RatingDisclosureAdviceTest`.*
+- [x] Two members' danger reports make no aggregate and exclude nothing.
+  *`RatingAggregationTest`, `TerminalRulesTest`.*
+- [x] The member who reported still reads their own reports. *`RatingDisclosureIntegrationTest`.*
+- [x] The data export of a stored route holds no aggregate. *`DataExportEndStateTest`.*
 
-**Enforced by:** `RatingAggregationTest`, `TerminalRulesTest`, `:frontend:testRouteRatingsJs`
+**Enforced by:** `RatingAggregationTest`, `StopRatingServiceTest`, `RatingDisclosureTest`,
+`RatingDisclosureAdviceTest`, `RatingDisclosureIntegrationTest`, `ExchangeRatingDisclosureTest`,
+`TerminalRulesTest`, `DataExportEndStateTest`, `:frontend:testRouteRatingsJs`
 
 #### REQ-TRADE-126 — Danger and bugs show a mean; availability a reliability
 
@@ -2895,7 +2919,7 @@ spec).
   counted at the last one stays in place with its time, so a correction takes no vote away.
 - A member's own new report shows at once beside the aggregate as "deine Meldung"; it enters the
   aggregate with the next build. A route result carries the aggregates of its data version at every
-  stop and trade.
+  stop and trade, as far as they may still be shown (REQ-TRADE-125).
 
 **Acceptance**
 
@@ -2912,7 +2936,7 @@ spec).
 - "Höchstens Gefahr X" and "höchstens Bugs Y" from 1 to 4.5 in half steps, compared with the mean
   **as shown**, rounded to one decimal;
   "mindestens Verfügbarkeit Z" from 10 % to 90 % in steps of 10 %. All off by default (REQ-TRADE-026).
-- A threshold applies only to an aggregate at or above its minimum count (REQ-TRADE-125).
+- An object below the minimum count has no aggregate (REQ-TRADE-125), so no threshold excludes it.
 - Danger excludes every terminal of the place, bugs the terminal, availability that commodity on
   that side at that terminal; the terminal stays for its other offers.
 

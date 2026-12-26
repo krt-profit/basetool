@@ -1669,7 +1669,7 @@
       "title" : "A → B",
       "request" : "{}",
       "ships" : "[]",
-      "route" : "{}",
+      "route" : "{\"stops\": [{\"trades\": [{\"scu\": 5}], \"violations\": [\"EXCLUDED\"]}]}",
       "stop_count" : 2,
       "ship_count" : 1,
       "profit" : 1500,

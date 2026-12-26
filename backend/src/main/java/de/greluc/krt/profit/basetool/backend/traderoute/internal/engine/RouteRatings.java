@@ -30,11 +30,11 @@ import org.jetbrains.annotations.Unmodifiable;
 /**
  * The aggregates of one data version (REQ-TRADE-127).
  *
- * @param byObject the aggregate of each object somebody's report counts for
+ * @param byObject the aggregate of each object enough members report on
  */
 public record RouteRatings(@NotNull @Unmodifiable Map<RatingObject, RatingAggregate> byObject) {
 
-  /** The ratings when nobody reported anything. */
+  /** The ratings when nothing has enough reports. */
   public static final RouteRatings NONE = new RouteRatings(Map.of());
 
   /** Copies the map. */
@@ -46,7 +46,7 @@ public record RouteRatings(@NotNull @Unmodifiable Map<RatingObject, RatingAggreg
    * Finds the danger of a terminal's place.
    *
    * @param terminal the terminal
-   * @return the aggregate, or {@code null} without a report or without a place
+   * @return the aggregate, or {@code null} with too few reports or without a place
    */
   @Nullable
   public RatingAggregate dangerAt(@NotNull RouteTerminal terminal) {
@@ -59,7 +59,7 @@ public record RouteRatings(@NotNull @Unmodifiable Map<RatingObject, RatingAggreg
    * Finds the bugs of a terminal.
    *
    * @param terminalId the terminal
-   * @return the aggregate, or {@code null} without a report
+   * @return the aggregate, or {@code null} with too few reports
    */
   @Nullable
   public RatingAggregate bugsOf(@NotNull UUID terminalId) {
@@ -70,7 +70,7 @@ public record RouteRatings(@NotNull @Unmodifiable Map<RatingObject, RatingAggreg
    * Finds how reliable the shown stock or demand of an offer is.
    *
    * @param offer the offer
-   * @return the aggregate, or {@code null} without a report
+   * @return the aggregate, or {@code null} with too few reports
    */
   @Nullable
   public RatingAggregate availabilityOf(@NotNull RouteOffer offer) {

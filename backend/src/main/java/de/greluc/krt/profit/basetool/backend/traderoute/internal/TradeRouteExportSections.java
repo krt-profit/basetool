@@ -28,7 +28,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * The trade-route module's part of the Art. 15 / Art. 20 data export: the member's own stop
- * overheads, saved, shared and unit routes, stop reports (REQ-SEC-058).
+ * overheads, saved, shared and unit routes, stop reports (REQ-SEC-058). A route names no aggregate.
  */
 @Component
 class TradeRouteExportSections implements PersonalDataExportSection {
@@ -67,12 +67,13 @@ class TradeRouteExportSections implements PersonalDataExportSection {
                     + " computed from it.",
                 """
                 SELECT r.name, r.note, r.title, r.request::text AS request, r.ships::text AS ships,
-                       r.route::text AS route, r.stop_count, r.ship_count, r.profit, r.seconds,
+                       %s AS route, r.stop_count, r.ship_count, r.profit, r.seconds,
                        r.profit_per_hour, r.created_at, r.updated_at, r.last_opened_at
                 FROM trade_route_saved r
                 WHERE r.user_id = :userId
                 ORDER BY r.created_at, r.id
-                """)
+                """
+                    .formatted(ExportedRouteSql.withoutRatings("r.route")))
             .processedAs(Activity.OPERATIONS, Retention.ACCOUNT_LIFETIME, Source.MEMBER)
             .scrubbing("name", "note")
             .keeping("title", STOP_SEQUENCE),
@@ -84,12 +85,13 @@ class TradeRouteExportSections implements PersonalDataExportSection {
                     + " computed from it.",
                 """
                 SELECT r.name, r.title, r.request::text AS request, r.ships::text AS ships,
-                       r.route::text AS route, r.stop_count, r.ship_count, r.profit, r.seconds,
+                       %s AS route, r.stop_count, r.ship_count, r.profit, r.seconds,
                        r.profit_per_hour, r.created_at
                 FROM trade_route_shared r
                 WHERE r.user_id = :userId
                 ORDER BY r.created_at, r.id
-                """)
+                """
+                    .formatted(ExportedRouteSql.withoutRatings("r.route")))
             .processedAs(Activity.OPERATIONS, Retention.ACCOUNT_LIFETIME, Source.MEMBER)
             .scrubbing("name")
             .keeping("title", STOP_SEQUENCE),
@@ -101,14 +103,15 @@ class TradeRouteExportSections implements PersonalDataExportSection {
                     + " values and the route were computed from it.",
                 """
                 SELECT o.name AS org_unit, r.name, r.note, r.title, r.request::text AS request,
-                       r.ships::text AS ships, r.route::text AS route, r.stop_count, r.ship_count,
+                       r.ships::text AS ships, %s AS route, r.stop_count, r.ship_count,
                        r.profit, r.seconds, r.profit_per_hour, r.created_at, r.updated_at,
                        r.snapshot_at
                 FROM trade_route_unit r
                 JOIN org_unit o ON o.id = r.owning_org_unit_id
                 WHERE r.contributor_id = :userId
                 ORDER BY r.created_at, r.id
-                """)
+                """
+                    .formatted(ExportedRouteSql.withoutRatings("r.route")))
             .processedAs(Activity.OPERATIONS, Retention.UNLINKED_ON_DELETION, Source.MEMBER)
             .scrubbing("name", "note")
             .keeping("org_unit", "The name of the org unit that keeps the route.")

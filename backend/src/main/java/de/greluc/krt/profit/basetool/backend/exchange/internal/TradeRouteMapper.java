@@ -409,7 +409,6 @@ final class TradeRouteMapper {
     return new ExchangeTradeRatingDto(
         rating.value(),
         rating.members(),
-        rating.conclusive(),
         rating.ageDays(),
         rating.distribution().stream()
             .map(share ->

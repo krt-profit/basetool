@@ -474,7 +474,9 @@ one search), `…/jobs/candidates` (candidates for a position, optionally for on
 **Stop ratings** (REQ-TRADE-115…128):
 
 - `GET …/stop-ratings` (`exchange.stopratings.read`) answers the aggregates per place and terminal,
-  the data of the stop ratings page; `GET …/stop-ratings/mine` the member's own reports.
+  the data of the stop ratings page; `GET …/stop-ratings/mine` the member's own reports. An
+  aggregate below the minimum number of members is absent here, in job results, saved routes, the
+  flight and its history (REQ-TRADE-125).
 - `POST …/stop-ratings/reports` (`.write`) reports one rating under the web's rules (same-day
   replacement, one member one vote); `POST …/stop-ratings/reports/{id}/delete` deletes one's own.
   One report per request, no batch.

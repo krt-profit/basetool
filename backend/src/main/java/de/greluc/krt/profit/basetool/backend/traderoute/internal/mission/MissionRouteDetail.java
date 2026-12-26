@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.mission;
 
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRoute;
+import lombok.With;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -28,4 +29,5 @@ import org.jetbrains.annotations.NotNull;
  * @param summary the route
  * @param plan the stored plan
  */
-public record MissionRouteDetail(@NotNull MissionRouteSummary summary, @NotNull TradeRoute plan) {}
+public record MissionRouteDetail(
+    @NotNull MissionRouteSummary summary, @With @NotNull TradeRoute plan) {}

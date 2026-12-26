@@ -104,6 +104,11 @@ class DataExportEndStateTest {
   @Autowired private OrgUnitRepository orgUnitRepository;
 
   private static final String GOLDEN = "/privacy/personal-data-export-end-state.json";
+  private static final String RATED_ROUTE =
+      """
+      {"stops": [{"danger": {"members": 3}, "bugs": null, "violations": ["DANGER", "EXCLUDED"],
+        "trades": [{"scu": 5, "availability": {"members": 2}}]}]}
+      """;
 
   private static final String SUBJECT = "ZzzExportSubjectZzz";
   private static final String OTHER = "ZzzExportOtherZzz";
@@ -361,9 +366,11 @@ class DataExportEndStateTest {
       jdbc.update(
           "INSERT INTO trade_route_saved (id, user_id, name, note, last_opened_at, request, ships,"
               + " route, data_version, title, stop_count, ship_count, profit) VALUES (?, ?,"
-              + " 'Saved run', 'Saved note', now(), '{}', '[]', '{}', 'v1', 'A → B', 2, 1, 1500)",
+              + " 'Saved run', 'Saved note', now(), '{}', '[]', CAST(? AS jsonb), 'v1', 'A → B', 2,"
+              + " 1, 1500)",
           UUID.randomUUID(),
-          keeper);
+          keeper,
+          RATED_ROUTE);
       jdbc.update(
           "INSERT INTO trade_route_shared (id, user_id, name, request, ships, route,"
               + " data_version, title, stop_count, ship_count, profit) VALUES (?, ?,"

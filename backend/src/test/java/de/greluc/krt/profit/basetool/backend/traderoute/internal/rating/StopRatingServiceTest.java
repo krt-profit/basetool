@@ -79,6 +79,10 @@ class StopRatingServiceTest {
   private static final TradeRouteProperties PROPERTIES =
       BoundProperties.defaults(TradeRouteProperties.class);
 
+  /** Two bug reports make an aggregate. */
+  private static final TradeRouteProperties TWO_ARE_ENOUGH =
+      BoundProperties.bind(TradeRouteProperties.class, "ratings.min-members.bugs", 2);
+
   @Autowired private StopRatingRepository reports;
   @Autowired private StopRatingNames names;
   @Autowired private StopRatingReset reset;
@@ -115,12 +119,14 @@ class StopRatingServiceTest {
 
   private UUID member;
   private UUID other;
+  private UUID third;
 
   @BeforeEach
   void seed() {
     HangarFixtures accounts = HangarFixtures.of(context).withTag("Rating" + UUID.randomUUID());
     member = accounts.member("one").getId();
     other = accounts.member("two").getId();
+    third = accounts.member("three").getId();
     settings.putSettingValue("traderoutes.enabled", "true");
     jdbc.update("INSERT INTO terminal (id, name) VALUES (?, ?)", terminal, DESK);
     jdbc.update(
@@ -214,6 +220,7 @@ class StopRatingServiceTest {
 
   @Test
   void aNewReportEntersTheAggregateWithTheNextHour() {
+    at("2954-06-15T11:10:00Z").report(other, new StopRatingRequest(bugs, 4));
     at("2954-06-15T12:10:00Z").report(member, new StopRatingRequest(bugs, 4));
 
     assertThat(ratingsAt("2954-06-15T12:59:00Z").byObject()).isEmpty();
@@ -224,6 +231,7 @@ class StopRatingServiceTest {
   @Test
   void aNewReportShowsAtOnceBesideTheUnchangedAggregates() {
     at("2954-06-14T00:00:00Z").report(member, new StopRatingRequest(bugs, 2));
+    at("2954-06-14T00:00:00Z").report(third, new StopRatingRequest(bugs, 2));
     RouteRatings before = ratingsAt("2954-06-15T12:59:00Z");
 
     at(NOW.toString()).report(member, new StopRatingRequest(bugs, 5));
@@ -242,6 +250,7 @@ class StopRatingServiceTest {
 
   @Test
   void aReplacedReportCountsUntilTheNextFullHour() {
+    at("2954-06-15T09:30:00Z").report(other, new StopRatingRequest(bugs, 1));
     at("2954-06-15T09:30:00Z").report(member, new StopRatingRequest(bugs, 4));
     RouteRatings before = ratingsAt("2954-06-15T10:19:00Z");
 
@@ -257,9 +266,11 @@ class StopRatingServiceTest {
 
   @Test
   void ofTwoReportsThatMeetTheNewerValueThatCountedStays() {
-    report(4, "10:05", null, null);
+    for (UUID reporter : List.of(member, other)) {
+      report(reporter, 4, "10:05", null, null);
 
-    report(1, "11:40", 2, "10:30");
+      report(reporter, 1, "11:40", 2, "10:30");
+    }
 
     assertThat(ratingsAt("2954-06-15T11:45:00Z").bugsOf(terminal))
         .extracting(RatingAggregate::value)
@@ -269,11 +280,12 @@ class StopRatingServiceTest {
         .isEqualTo(new BigDecimal("1.0"));
   }
 
-  private void report(int value, String time, @Nullable Integer counted, @Nullable String at) {
+  private void report(
+      UUID reporter, int value, String time, @Nullable Integer counted, @Nullable String at) {
     Instant reportedAt = Instant.parse("2954-06-15T" + time + ":00Z");
     reports.report(
         UUID.randomUUID(),
-        member,
+        reporter,
         RatingScale.BUGS.name(),
         null,
         terminal,
@@ -290,8 +302,10 @@ class StopRatingServiceTest {
 
   @Test
   void aReplacedReportThatNeverCountedDoesNotCountLater() {
-    at("2954-06-15T10:05:00Z").report(member, new StopRatingRequest(bugs, 4));
-    at("2954-06-15T10:20:00Z").report(member, new StopRatingRequest(bugs, 2));
+    for (UUID reporter : List.of(member, other)) {
+      at("2954-06-15T10:05:00Z").report(reporter, new StopRatingRequest(bugs, 4));
+      at("2954-06-15T10:20:00Z").report(reporter, new StopRatingRequest(bugs, 2));
+    }
 
     assertThat(ratingsAt("2954-06-15T10:59:00Z").byObject()).isEmpty();
   }
@@ -301,25 +315,60 @@ class StopRatingServiceTest {
     RatingObject stock = RatingObject.availability(terminal, ore, TradeSide.PURCHASE);
     at("2954-06-10T00:00:00Z").report(member, new StopRatingRequest(bugs, 4));
     at("2954-06-10T00:00:00Z").report(member, new StopRatingRequest(stock, 0));
+    at("2954-06-10T00:00:00Z").report(other, new StopRatingRequest(stock, 0));
     at("2954-06-12T00:00:00Z").report(other, new StopRatingRequest(bugs, 2));
+    at("2954-06-12T00:00:00Z").report(third, new StopRatingRequest(bugs, 2));
     patch("2954-06-11T00:00:00Z");
     patch("2954-07-01T00:00:00Z");
 
     RouteRatings ratings = ratingsAt("2954-06-15T13:00:00Z");
 
     assertThat(ratings.byObject()).containsOnlyKeys(bugs);
-    assertThat(ratings.bugsOf(terminal)).extracting(RatingAggregate::members).isEqualTo(1);
+    assertThat(ratings.bugsOf(terminal)).extracting(RatingAggregate::members).isEqualTo(2);
     assertThat(at("2954-06-15T13:00:00Z").own(member)).isEmpty();
   }
 
   @Test
+  void anAggregateIsShownWhileItsLeastNumberOfMembersCount() {
+    RatingObject stock = RatingObject.availability(terminal, ore, TradeSide.PURCHASE);
+    for (UUID reporter : List.of(member, other)) {
+      at("2954-06-01T00:00:00Z").report(reporter, new StopRatingRequest(bugs, 4));
+      at("2954-06-02T00:00:00Z").report(reporter, new StopRatingRequest(bugs, 5));
+      at("2954-06-01T00:00:00Z").report(reporter, new StopRatingRequest(stock, 0));
+    }
+
+    assertThat(shownAt("2954-06-15T13:00:00Z", bugs, 3)).isFalse();
+    assertThat(shownAt("2954-06-15T13:00:00Z", stock, 2)).isTrue();
+    assertThat(shownAt("2954-06-15T13:00:00Z", stock, 1))
+        .as("an aggregate that stands for one member alone")
+        .isFalse();
+
+    at("2954-06-15T12:00:00Z").report(third, new StopRatingRequest(bugs, 1));
+    assertThat(shownAt("2954-06-15T13:00:00Z", bugs, 3)).isTrue();
+    assertThat(shownAt("2954-09-29T23:59:59Z", bugs, 3)).isTrue();
+    assertThat(shownAt("2954-09-30T00:00:01Z", bugs, 3)).as("two reports ended by age").isFalse();
+
+    patch("2954-06-14T00:00:00Z");
+    assertThat(shownAt("2954-06-15T13:00:00Z", bugs, 3)).isFalse();
+    assertThat(shownAt("2954-06-15T13:00:00Z", stock, 2)).isFalse();
+  }
+
+  private boolean shownAt(String time, RatingObject object, int members) {
+    return new StoredRatingReporters(reports, patches, PROPERTIES, clock(Instant.parse(time)))
+        .enoughFor(Set.of(object))
+        .test(new RatingAggregate(object, BigDecimal.ONE, members, 0, List.of()));
+  }
+
+  @Test
   void theAggregatesAreShownWithTheAvailabilityOfTheNamedTerminalsOnly() {
-    at("2954-06-15T00:00:00Z").report(member, new StopRatingRequest(bugs, 4));
-    at("2954-06-15T00:00:00Z")
-        .report(
-            member,
-            new StopRatingRequest(
-                RatingObject.availability(terminal, ore, TradeSide.PURCHASE), 100));
+    for (UUID reporter : List.of(member, other)) {
+      at("2954-06-15T00:00:00Z").report(reporter, new StopRatingRequest(bugs, 4));
+      at("2954-06-15T00:00:00Z")
+          .report(
+              reporter,
+              new StopRatingRequest(
+                  RatingObject.availability(terminal, ore, TradeSide.PURCHASE), 100));
+    }
     RouteData rated =
         new RouteData(
             data.catalogue(),
@@ -448,7 +497,7 @@ class StopRatingServiceTest {
   }
 
   private RouteRatings ratingsAt(String time) {
-    return new StoredRouteRatings(reports, patches, PROPERTIES).at(Instant.parse(time));
+    return new StoredRouteRatings(reports, patches, TWO_ARE_ENOUGH).at(Instant.parse(time));
   }
 
   private static Clock clock(Instant time) {

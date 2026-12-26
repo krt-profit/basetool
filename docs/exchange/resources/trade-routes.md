@@ -206,8 +206,8 @@ filters simply leave no trade.
   it as unknown, not as zero.
 - `priceAge` is `FRESH`, `STALE` or `EXPIRED`. Show the age beside the figures: prices are reported
   by players, and a route is a proposal, not a promise.
-- `danger`, `bugs` and `availability` are what members report, as aggregates. `conclusive` is
-  `false` while too few members did.
+- `danger`, `bugs` and `availability` are what members report, as aggregates. `null` is too few
+  reports or none ([stop ratings](stop-ratings.md)), also in a route saved while there were enough.
 - `legs[].detour` names the connections that are closed to the request on the direct way, and what
   the way around costs.
 - `runsCovered` tells how many of `plannedRuns` today's stock covers.

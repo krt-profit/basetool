@@ -10,7 +10,7 @@ together with `.read`. Like the whole [trade-route family](trade-routes.md) they
 
 | Route | Retention class | What a client may do with it |
 | --- | --- | --- |
-| `GET …/stop-ratings` | shared catalogue data | persist it; it follows the data version |
+| `GET …/stop-ratings` | shared catalogue data | persist it until the next read, which may hold fewer ratings of the same data version |
 | `GET …/stop-ratings/mine` and the write answers | the member's own data | persist them |
 
 The retention class is a condition of the approval ([becoming a client](../onboarding.md)).
@@ -19,12 +19,15 @@ The retention class is a condition of the approval ([becoming a client](../onboa
 
 `GET /exchange/v1/trade-routes/stop-ratings` answers all aggregates of the current data version:
 `places` with their `danger`, `terminals` with their `bugs` and the `availability` of the
-commodities somebody rated there. What is missing was not rated.
+commodities rated there.
 
 - `value` is the mean from 1 to 5, for availability the reliability in percent; newer reports weigh
   more. `distribution` holds the share of each step.
-- `conclusive` is `false` while too few members reported. Show such a rating as a hint; the filters
-  of a search leave it out as well.
+- There is a rating only once enough members reported: 3 for `DANGER` and `BUGS`, 2 for
+  `AVAILABILITY`. What is missing, or `null`, has too few reports or none; the answer does not tell
+  which. Show it as "too few reports". The filters of a search leave it out as well.
+- A rating disappears with the next read once fewer members report, for example after somebody
+  deletes a report. Do not keep showing an older one.
 - No answer names who reported.
 
 `GET /exchange/v1/trade-routes/stop-ratings/mine` lists the member's own reports that still count,

@@ -24,6 +24,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import lombok.With;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
@@ -42,7 +43,7 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param reportedAt when the price was reported
  * @param likely whether the stock or the demand is probably there (REQ-TRADE-005)
  * @param availability how reliable the members found the shown stock or demand, or {@code null}
- *     without a report
+ *     with too few reports
  */
 public record TradeRouteTrade(
     @NotNull UUID commodityId,
@@ -55,7 +56,7 @@ public record TradeRouteTrade(
     @NotNull TradePriceAge age,
     @NotNull Instant reportedAt,
     boolean likely,
-    @Nullable RatingAggregate availability) {
+    @With @Nullable RatingAggregate availability) {
 
   /** Copies the list. */
   public TradeRouteTrade {
