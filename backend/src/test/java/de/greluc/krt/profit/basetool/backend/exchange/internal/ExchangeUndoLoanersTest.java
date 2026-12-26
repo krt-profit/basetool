@@ -67,6 +67,8 @@ class ExchangeUndoLoanersTest {
   @Autowired private ExchangeShipWriteService shipWrites;
   @Autowired private ExchangeLoadoutWriteService loadoutWrites;
   @Autowired private ExchangeUndoService undoService;
+  @Autowired private ExchangeBulkUndoStep bulkUndoStep;
+  @Autowired private ExchangeBulkUndoRunRepository runs;
   @Autowired private ExchangeClientRepository clients;
   @Autowired private ApplicationEvents events;
   @Autowired private EntityManager entityManager;
@@ -137,6 +139,38 @@ class ExchangeUndoLoanersTest {
   }
 
   @Test
+  void anAdministratorsBulkUndo_sendsTheNoticeForTheirOwnHangarAsWell() {
+    ships(add("vk-1"));
+    LostLoadouts.give(jdbc, loaner(), 2);
+    actAs(caller.member());
+
+    LostLoadouts.announcedAtCommit(() ->
+        undoService.undoWithinRun(
+            caller.member(), client, hourAgo(), null, null, UUID.randomUUID()));
+
+    assertThat(LostLoadouts.told(events))
+        .containsExactly(LostLoadouts.notice(caller.member(), polaris.getName(), 2));
+  }
+
+  @Test
+  void aShipThatStaysForTheMembersOwnLoadout_isKeptOnTheRunWithThatReason() {
+    ships(add("vk-1"));
+    LostLoadouts.give(jdbc, granting(), 1);
+    ExchangeBulkUndoRun run = run();
+    actAs(admin);
+
+    bulkUndoStep.processMember(run, client, caller.member());
+    entityManager.flush();
+
+    assertThat(
+            jdbc.queryForList(
+                "SELECT reason FROM exchange_bulk_undo_skip WHERE run_id = ?",
+                String.class,
+                run.getId()))
+        .containsExactly("HOLDS_OWN_LOADOUTS");
+  }
+
+  @Test
   void aLoanerAnotherShipOfTheUndoGrants_keepsItsLoadouts() {
     UUID former = new UUID(-1L, ThreadLocalRandom.current().nextLong());
     jdbc.update(
@@ -171,11 +205,12 @@ class ExchangeUndoLoanersTest {
     ExchangeLoadoutChangeSet create =
         objectMapper.readValue(
             """
-            {"ops":[{"op":"create","externalId":"new","shipId":"%s","name":"Theirs"}]}
+            {"ops":[{"op":"create","externalId":"new","loanerId":"%s","name":"Theirs"}]}
             """
                 .formatted(loaner()),
             ExchangeLoadoutChangeSet.class);
     assertThat(loadoutWrites.apply(caller, create).applied()).isEqualTo(1);
+    readAgain();
 
     ExchangeUndoResultDto result = membersUndo();
 
@@ -208,7 +243,36 @@ class ExchangeUndoLoanersTest {
         objectMapper.readValue(
             "{\"ops\":[" + String.join(",", ops) + "]}", ExchangeShipChangeSet.class);
     assertThat(shipWrites.apply(caller, changes).applied()).isEqualTo(ops.length);
+    readAgain();
+  }
+
+  /** Drops the written entities, whose place in the journal the database generates. */
+  private void readAgain() {
     entityManager.flush();
+    entityManager.clear();
+  }
+
+  private @NotNull ExchangeBulkUndoRun run() {
+    return runs.saveAndFlush(
+        ExchangeBulkUndoRun.builder()
+            .id(UUID.randomUUID())
+            .exchangeClientId(client.getId())
+            .clientId(client.getClientId())
+            .since(hourAgo())
+            .status(ExchangeBulkUndoStatus.RUNNING)
+            .requestedBy(admin)
+            .startedAt(Instant.now())
+            .membersTotal(1)
+            .build());
+  }
+
+  private @NotNull UUID granting() {
+    return Objects.requireNonNull(
+        jdbc.queryForObject(
+            "SELECT id FROM ship WHERE owner_id = ? AND ship_type_id = ?",
+            UUID.class,
+            caller.member(),
+            kraken.getId()));
   }
 
   private @NotNull UUID loaner() {

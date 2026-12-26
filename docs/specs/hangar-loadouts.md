@@ -442,14 +442,15 @@ owner on 2026-12-24.
 | the member's own delete, „Hangar leeren" or change of a ship, the loaners it ends included | no |
 | the member's hangar import | no |
 | a connected application's own write | no |
-| an administrator's undo of an application's writes, for the loaners it ends | yes |
+| an administrator's bulk undo of an application's writes, for the loaners it ends | yes |
 | the member's undo of them, for the loaners it ends | no, its answer names the loadouts |
 | the erasure of the account | no |
 
 - The import and a connected application act for the member, so their writes count as the member's own.
 - An undo that takes back a ship the application created takes only the application's own loadouts along
   (REQ-LXCH-008), so it sends nothing for that ship.
-- An administrator who works in their own hangar is the member.
+- An administrator who works in their own hangar is the member. Their own bulk undo tells them all the
+  same, because its result names no loadout.
 - One change sends a member one notice, however many ships go and in however many steps. None is sent
   when no loadout went.
 - The notice carries no name of a loadout or of a ship.

@@ -230,7 +230,8 @@ The ports of the catalogue domains `loadouts` (REQ-CATX-025) and `items` (REQ-CA
   link, slots, paint or assignment changed since, whose name or place on the ship is taken, and a mark set
   since; as `GONE` one whose ship is gone or whose state the journal cannot read.
 - **Ships are set back first, then their loadouts, then the active marks.** An undo locks every ship it
-  touches at its start, in the ascending order of REQ-LXCH-006.
+  touches at its start, in the ascending order of REQ-LXCH-006. When it sets a ship back, the member's
+  loaners are among them, since the end of the undo can end or change any of them.
 - **The loadouts of a ship are set back together:** first the client's own go, then the others return in the
   reverse order of its writes. Names that went from one loadout to another go back, swapped ones included.
   A loadout that finds its name or place taken stays as it is, and so does each one that waits for it.
@@ -238,18 +239,24 @@ The ports of the catalogue domains `loadouts` (REQ-CATX-025) and `items` (REQ-CA
   one was deleted. The client's own delete of the active loadout and its own retype of the ship are no change
   by someone else. A retype journals the mark it clears, so the mark returns with the ship's type; one the
   member set since stays.
-- **An undo never deletes the member's own work.** A ship the client created stays as `CHANGED_AFTERWARDS`
+- **An undo never deletes the member's own work.** A ship the client created stays as `HOLDS_OWN_LOADOUTS`
   while it holds a loadout or note the client did not create, or that someone else changed since. A loadout
   the client created stays the same way while it has such a note.
 - **The loaners are brought in line once, after the loadouts and marks,** so a loaner another ship of the
   undo grants stays. One the member no longer holds takes its loadouts along (REQ-LOADOUT-019). The answer
   to the member's undo names them with the loaner's type, 100 at most and always the total; an
   administrator's undo sends the member the notice of REQ-LOADOUT-055 instead.
+- **A loadout the client created stays when the member shared it or chose it for an unfinished mission.** It
+  is skipped as `CHANGED_AFTERWARDS`, the answer tells the member why, and the ship the client created for it
+  stays as well.
 - A loadout or mark on a ship the client both created and deleted counts as set back.
 - **A ship the client deleted returns with its loadouts as they were before the client's first write.** The
   ship's journal state keeps the id and the counters of each loadout. A row without them brings the
   loadouts back as they were when the ship went, and skips each other write to them. The ship has a new id,
   so a second undo that reaches further back does not find it and skips its earlier loadout writes as `GONE`.
+- **An undo counts as a change by someone else for the next one.** Setting a name, link or slots back
+  raises the loadout's counter. A second undo that reaches back to the loadout's creation leaves it alone,
+  and with it the ship the client created for it.
 - An undo is one transaction: when a part of it fails unexpectedly, nothing is taken back.
 - Note writes are journaled as resource `LOADOUT_NOTE` with the note's counter and without its text, since
   the mass-change guard counts from the journal. The undo leaves them alone and does not mention them.
@@ -275,7 +282,12 @@ The ports of the catalogue domains `loadouts` (REQ-CATX-025) and `items` (REQ-CA
   loadout or did neither; one the member set since stays. *`ExchangeLoadoutUndoShipsTest`*
 - [x] A ship or loadout the client created stays while it holds the member's loadout, change or note, and
   goes with the client's own. *`ExchangeLoadoutUndoShipsTest`*
-- [x] An undo waits for the lowest ship before it locks a higher one. *`ExchangeLoadoutUndoShipsTest`*
+- [x] The mark returns to the active loadout the client deleted, also when it then activated another one,
+  retyped the ship or removed it. *`ExchangeLoadoutUndoShipsTest`*
+- [ ] A created loadout stays while the member's own share of it runs or an unfinished mission uses it; one
+  only the client shared goes.
+- [x] An undo waits for the lowest ship or loaner before it locks a higher one.
+  *`ExchangeLoadoutUndoShipsTest`*
 - [x] The loadouts of a loaner the undo ends are named to the member who undoes, and announced to the
   member when an administrator does; a loaner that is still granted keeps them. *`ExchangeUndoLoanersTest`*
 - [x] A delete counts whatever counters it sends, and two sets at once do not pass the guard together.

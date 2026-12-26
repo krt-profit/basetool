@@ -83,8 +83,9 @@ public class ExchangeShipJournal implements ExchangeEntryRestorer {
    * @param scope the member, the client and the member's memberships
    * @param group the client's writes to the ship and its links, newest first
    * @return {@code null} when restored, {@code CHANGED_AFTERWARDS} when something else changed the
-   *     ship or a ship the client created holds a loadout or note of somebody else, {@code GONE}
-   *     when it cannot be set back or its earlier state cannot be read
+   *     ship, {@code HOLDS_OWN_LOADOUTS} when a ship the client created holds a loadout or note
+   *     that is not the client's own, {@code GONE} when it cannot be set back or its earlier state
+   *     cannot be read
    */
   @Override
   public @Nullable String restore(
@@ -217,7 +218,7 @@ public class ExchangeShipJournal implements ExchangeEntryRestorer {
     }
     if (before == null) {
       if (scope.ships().holdOthersWork(shipId)) {
-        return ExchangeUndoService.CHANGED_AFTERWARDS;
+        return ExchangeUndoService.HOLDS_OWN_LOADOUTS;
       }
       if (ship.isPresent()) {
         shipCommands.deleteShip(member, shipId);

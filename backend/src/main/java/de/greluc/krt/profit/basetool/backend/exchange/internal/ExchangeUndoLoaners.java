@@ -56,15 +56,17 @@ class ExchangeUndoLoaners {
    * Settles the loaners; the undo took the member's loaner locks at its start.
    *
    * @param member the member
+   * @param bulk whether an administrator's bulk undo runs, whose loss the member hears of by a
+   *     notice
    * @return the loadouts that went with the loaners the member no longer holds
    */
   @NotNull
   @Unmodifiable
-  List<LostLoadout> settle(@NotNull UUID member) {
+  List<LostLoadout> settle(@NotNull UUID member, boolean bulk) {
     List<HeldLoaner> loaners = ships.findLoanersOf(member);
     Map<UUID, List<String>> names =
         loadouts.namesOnShips(member, loaners.stream().map(HeldLoaner::id).toList());
-    shipCommands.settleLoanersAfterUndo(member);
+    shipCommands.settleLoanersAfterUndo(member, bulk);
     if (names.isEmpty()) {
       return List.of();
     }

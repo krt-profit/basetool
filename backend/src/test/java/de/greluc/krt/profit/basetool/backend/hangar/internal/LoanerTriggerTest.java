@@ -33,9 +33,13 @@ class LoanerTriggerTest {
   void onlyWritesOfTheMemberAndTheErasure_areSilent() {
     assertThat(triggersWith(LoadoutLossNotice.NEVER))
         .containsExactlyInAnyOrder(
-            LoanerTrigger.IMPORT, LoanerTrigger.EXCHANGE, LoanerTrigger.ERASURE);
+            LoanerTrigger.IMPORT,
+            LoanerTrigger.EXCHANGE,
+            LoanerTrigger.EXCHANGE_UNDO,
+            LoanerTrigger.ERASURE);
     assertThat(triggersWith(LoadoutLossNotice.UNLESS_OWNER_ACTS))
-        .containsExactly(LoanerTrigger.SHIP_WRITE, LoanerTrigger.EXCHANGE_UNDO);
+        .containsExactly(LoanerTrigger.SHIP_WRITE);
+    assertThat(triggersWith(LoadoutLossNotice.ALWAYS)).contains(LoanerTrigger.EXCHANGE_BULK_UNDO);
   }
 
   private static EnumSet<LoanerTrigger> triggersWith(LoadoutLossNotice notice) {

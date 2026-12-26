@@ -19,14 +19,17 @@
 
 package de.greluc.krt.profit.basetool.backend.exchange.internal;
 
+import de.greluc.krt.profit.basetool.backend.hangar.api.HeldLoaner;
 import de.greluc.krt.profit.basetool.backend.hangar.api.HeldShipRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipCommands;
 import de.greluc.krt.profit.basetool.backend.loadout.api.StoredLoadoutReader;
 import de.greluc.krt.profit.basetool.backend.loadout.api.StoredShipLoadouts;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
@@ -50,17 +53,29 @@ class ExchangeUndoShipLocks {
    * @param member the member
    * @param clientId the client whose writes are undone
    * @param shipIds every ship and loaner the undo touches; an unknown one is left out
+   * @param settlesLoaners whether the undo sets ships back, which can end or change any loaner of
+   *     the member
    * @return the locked ships
    */
   @NotNull
   ExchangeUndoShips lock(
-      @NotNull UUID member, @NotNull String clientId, @NotNull Collection<UUID> shipIds) {
+      @NotNull UUID member,
+      @NotNull String clientId,
+      @NotNull Collection<UUID> shipIds,
+      boolean settlesLoaners) {
     if (shipIds.isEmpty()) {
       return ExchangeUndoShips.none();
     }
     shipCommands.lockLoaners(member);
+    Set<UUID> ids = new HashSet<>(shipIds);
+    if (settlesLoaners) {
+      ships.findLoanersOf(member).stream().map(HeldLoaner::id).forEach(ids::add);
+    }
     List<UUID> held =
-        ships.lockAllHeldByOrderById(shipIds, member).stream().map(Ship::getId).toList();
+        ships.lockAllHeldByOrderById(ids, member).stream()
+            .map(Ship::getId)
+            .filter(shipIds::contains)
+            .toList();
     Map<UUID, StoredShipLoadouts> stored = loadouts.onShips(member, held);
     return new ExchangeUndoShips(
         stored,

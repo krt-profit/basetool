@@ -73,6 +73,9 @@ public class ExchangeUndoService {
    */
   static final String GONE = "GONE";
 
+  /** The reason of a ship the client created that holds a loadout or note of the member's own. */
+  static final String HOLDS_OWN_LOADOUTS = "HOLDS_OWN_LOADOUTS";
+
   /**
    * The reason of a refinery pickup that booked stock, which the member takes back in the Lager.
    */
@@ -229,7 +232,11 @@ public class ExchangeUndoService {
             member,
             clientId,
             SingletonSupplier.of(() -> seatEligibility.findStampableOrgUnitIds(member)),
-            shipLocks.lock(member, clientId, shipsOf(groups, loadouts)));
+            shipLocks.lock(
+                member,
+                clientId,
+                shipsOf(groups, loadouts),
+                !of(groups, EnumSet.of(ExchangeResource.SHIP)).isEmpty()));
     Map<String, String> reasons = new HashMap<>();
     groups.forEach((key, group) -> {
       if (!concernsLoadouts(group)) {
@@ -266,7 +273,9 @@ public class ExchangeUndoService {
       counter(clientId, entryResource, RESTORED).increment();
     }
     List<LostLoadout> lostLoadouts =
-        touched.contains(ExchangeResource.SHIP) ? undoLoaners.settle(member) : List.of();
+        touched.contains(ExchangeResource.SHIP)
+            ? undoLoaners.settle(member, pools == null)
+            : List.of();
     if (!undone.isEmpty()) {
       journalRepository.markUndone(undone, clock.instant());
     }
@@ -399,7 +408,8 @@ public class ExchangeUndoService {
    *
    * @param journalEntryId the entry's newest journal entry
    * @param resource the entry's resource
-   * @param reason {@code CHANGED_AFTERWARDS}, {@code GONE} or {@code STOCK_BOOKED}
+   * @param reason {@code CHANGED_AFTERWARDS}, {@code GONE}, {@code HOLDS_OWN_LOADOUTS} or {@code
+   *     STOCK_BOOKED}
    */
   public record Skipped(
       @NotNull UUID journalEntryId, @NotNull ExchangeResource resource, @NotNull String reason) {}

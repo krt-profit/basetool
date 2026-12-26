@@ -74,6 +74,7 @@ class ExchangeLoadoutUndoShipsTest {
   private static final long SPAN_SECONDS = 3600;
   private static final Duration LOCK_WAIT = Duration.ofSeconds(30);
   private static final String CHANGED = "CHANGED_AFTERWARDS";
+  private static final String HOLDS_OWN = "HOLDS_OWN_LOADOUTS";
   private static final String LOCK_SHIP = "SELECT id FROM ship WHERE id = ? FOR UPDATE";
 
   @Autowired private WebApplicationContext context;
@@ -123,6 +124,68 @@ class ExchangeLoadoutUndoShipsTest {
     assertThat(undo().skipped()).isEmpty();
 
     assertThat(type()).isEqualTo(stage.type);
+    assertThat(active()).isEqualTo(named("Cargo"));
+  }
+
+  @Test
+  void theDeletedActiveLoadout_isActiveAgain_whenTheClientThenActivatedAnotherOne()
+      throws Exception {
+    UUID cargo = stored("Cargo");
+    UUID escort = stored("Escort");
+    mark(cargo, 0);
+    applied(delete(cargo));
+    applied(activate(escort, 2));
+
+    assertThat(undo().skipped()).isEmpty();
+
+    assertThat(names(ship)).containsExactlyInAnyOrder("Cargo", "Escort");
+    assertThat(active()).isEqualTo(named("Cargo"));
+  }
+
+  @Test
+  void theDeletedActiveLoadout_isActiveAgain_whenTheClientReplacedIt() throws Exception {
+    UUID cargo = stored("Cargo");
+    mark(cargo, 0);
+    applied(delete(cargo));
+    applied(create(ship, "New"));
+    applied(activate(linked(), 2));
+
+    assertThat(undo().skipped()).isEmpty();
+
+    assertThat(names(ship)).containsExactly("Cargo");
+    assertThat(active()).isEqualTo(named("Cargo"));
+  }
+
+  @Test
+  void theDeletedActiveLoadout_isActiveAgain_whenTheClientActivatedAnotherOneAndRetypedTheShip()
+      throws Exception {
+    UUID cargo = stored("Cargo");
+    UUID escort = stored("Escort");
+    mark(cargo, 0);
+    applied(delete(cargo));
+    applied(activate(escort, 2));
+    retype(otherType);
+
+    assertThat(undo().skipped()).isEmpty();
+
+    assertThat(type()).isEqualTo(stage.type);
+    assertThat(active()).isEqualTo(named("Cargo"));
+  }
+
+  @Test
+  void theDeletedActiveLoadout_isActiveAgain_whenTheClientActivatedAnotherOneAndRemovedTheShip()
+      throws Exception {
+    UUID cargo = stored("Cargo");
+    UUID escort = stored("Escort");
+    mark(cargo, 0);
+    applied(delete(cargo));
+    applied(activate(escort, 2));
+    remove(ship);
+
+    assertThat(undo().skipped()).isEmpty();
+
+    ship = onlyShip();
+    assertThat(names(ship)).containsExactlyInAnyOrder("Cargo", "Escort");
     assertThat(active()).isEqualTo(named("Cargo"));
   }
 
@@ -298,13 +361,34 @@ class ExchangeLoadoutUndoShipsTest {
     ship = low;
     retype(otherType);
     applied(create(high, "New"));
+
+    assertThat(undoWaitingFor(low, high).skipped()).isEmpty();
+  }
+
+  @Test
+  void aLoanerTheUndoEnds_isLockedBeforeAShipWithAHigherId() throws Exception {
+    UUID low = new UUID(0L, ThreadLocalRandom.current().nextLong());
+    UUID high = new UUID(Long.MAX_VALUE, ThreadLocalRandom.current().nextLong());
+    stage.ship(high, member, false);
+    ship = high;
+    retype(otherType);
+    stage.ship(low, member, true);
+
+    assertThat(undoWaitingFor(low, high).skipped()).isEmpty();
+
+    assertThat(type()).isEqualTo(stage.type);
+    assertThat(jdbc.queryForList("SELECT 1 FROM ship WHERE id = ?", low)).isEmpty();
+  }
+
+  private @NotNull ExchangeUndoResultDto undoWaitingFor(@NotNull UUID low, @NotNull UUID high)
+      throws Exception {
     try (ExecutorService pool = Executors.newSingleThreadExecutor();
         Connection blocker = dataSource.getConnection()) {
       blocker.setAutoCommit(false);
       lock(blocker, low, LOCK_SHIP);
       Future<ExchangeUndoResultDto> undo = pool.submit(this::undo);
       try {
-        await("the undo waits for the lower ship")
+        await("the undo waits for the lower one")
             .pollInterval(Duration.ofMillis(20))
             .atMost(LOCK_WAIT)
             .until(() -> waitsFor(pid(blocker)));
@@ -314,7 +398,7 @@ class ExchangeLoadoutUndoShipsTest {
         blocker.rollback();
         blocker.setAutoCommit(true);
       }
-      assertThat(undo.get(LOCK_WAIT.toSeconds(), TimeUnit.SECONDS).skipped()).isEmpty();
+      return undo.get(LOCK_WAIT.toSeconds(), TimeUnit.SECONDS);
     }
   }
 
@@ -349,8 +433,9 @@ class ExchangeLoadoutUndoShipsTest {
         .extracting(ExchangeUndoResultDto.Skipped::resource)
         .containsExactly(resources);
     assertThat(result.skipped())
-        .extracting(ExchangeUndoResultDto.Skipped::reason)
-        .containsOnly(CHANGED);
+        .allSatisfy(skipped ->
+            assertThat(skipped.reason())
+                .isEqualTo("SHIP".equals(skipped.resource()) ? HOLDS_OWN : CHANGED));
   }
 
   private @NotNull ExchangeUndoResultDto undo() {

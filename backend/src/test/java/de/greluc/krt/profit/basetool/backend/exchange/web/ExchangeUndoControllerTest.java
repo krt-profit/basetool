@@ -558,7 +558,7 @@ class ExchangeUndoControllerTest {
   }
 
   @Test
-  void undoingAnAddedShip_takesItsLoadoutsAlong_withoutANotice() throws Exception {
+  void undoingAnAddedShip_leavesItWithTheMembersOwnLoadouts_withoutANotice() throws Exception {
     write(
             "ships",
             ("{\"ops\":[{\"op\":\"upsert\",\"externalId\":\"vk-1\",\"shipType\":{\"bt\":\"%s\"},"
@@ -568,9 +568,15 @@ class ExchangeUndoControllerTest {
     UUID added = jdbc.queryForObject("SELECT id FROM ship WHERE owner_id = ?", UUID.class, member);
     LostLoadouts.give(jdbc, added, 2);
 
-    undo(Instant.now().minus(1, ChronoUnit.HOURS)).andExpect(jsonPath("$.restored").value(1));
+    undo(Instant.now().minus(1, ChronoUnit.HOURS))
+        .andExpect(jsonPath("$.restored").value(0))
+        .andExpect(jsonPath("$.leftOutTotal").value(1))
+        .andExpect(jsonPath("$.leftOut[0].reason").value("HOLDS_OWN_LOADOUTS"));
 
-    assertThat(names()).isEmpty();
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT COUNT(*) FROM ship_loadout WHERE ship_id = ?", Integer.class, added))
+        .isEqualTo(2);
     assertThat(LostLoadouts.told(events)).isEmpty();
   }
 

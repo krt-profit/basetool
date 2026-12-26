@@ -4919,9 +4919,9 @@ alerts never carry `source="P4K"`.
   `HangarMetricNames`, REQ-HANGAR-036) counts every loaner the reconciler adds (`change="added"`) or
   removes (`change="removed"`), once the trigger's transaction commits, so a trigger that rolls back
   counts nothing; `trigger` is a bounded enum (`ship_write`, `import`, `exchange`,
-  `exchange_undo`, `concept_mark`, `revision`, `mapping`, `override`, `pair_override`, `erasure`,
-  `ship_type_merge`, `account_merge`, `patch_change`, `repair` — a merge counts the duplicates it
-  drops and the reconcile after it, REQ-HANGAR-041; a patch change's wipe of in-game ships counts as
+  `exchange_undo`, `exchange_bulk_undo`, `concept_mark`, `revision`, `mapping`, `override`,
+  `pair_override`, `erasure`, `ship_type_merge`, `account_merge`, `patch_change`, `repair` — a merge
+  counts the duplicates it drops and the reconcile after it, REQ-HANGAR-041; a patch change's wipe of in-game ships counts as
   `patch_change`, REQ-PATCH-015; the daily repair run counts as `repair`; a rollback counts as
   `revision`), and every series is registered at zero at start. `LoanerMassRemoval` (`warning`)
   fires when catalogue triggers (`concept_mark`, `override`, `pair_override`, `revision`,

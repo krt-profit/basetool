@@ -41,8 +41,11 @@ enum LoanerTrigger {
   /** An Exchange ship change set. */
   EXCHANGE,
 
-  /** The undo of a client's ship writes, by the member or for them by an administrator. */
+  /** The member's undo of a client's ship writes. */
   EXCHANGE_UNDO,
+
+  /** An administrator's bulk undo of a client's ship writes. */
+  EXCHANGE_BULK_UNDO,
 
   /** The P4K catalogue moved a ship type's concept mark. */
   CONCEPT_MARK,
@@ -106,6 +109,7 @@ enum LoanerTrigger {
       case SHIP_WRITE,
           EXCHANGE,
           EXCHANGE_UNDO,
+          EXCHANGE_BULK_UNDO,
           CONCEPT_MARK,
           REVISION,
           MAPPING,
@@ -121,16 +125,18 @@ enum LoanerTrigger {
   /**
    * Whether the member hears of the loadouts an ended loaner takes along (REQ-LOADOUT-055).
    *
-   * @return {@link LoadoutLossNotice#NEVER} for a write that acts for the member and for the
-   *     erasure, {@link LoadoutLossNotice#UNLESS_OWNER_ACTS} for a write in the browser, which an
-   *     administrator may do for the member
+   * @return {@link LoadoutLossNotice#NEVER} for a write that acts for the member, for the member's
+   *     undo, whose answer names the loadouts, and for the erasure; {@link
+   *     LoadoutLossNotice#UNLESS_OWNER_ACTS} for a write in the browser, which an administrator may
+   *     do for the member
    */
   @NotNull
   LoadoutLossNotice lossNotice() {
     return switch (this) {
-      case SHIP_WRITE, EXCHANGE_UNDO -> LoadoutLossNotice.UNLESS_OWNER_ACTS;
-      case IMPORT, EXCHANGE, ERASURE -> LoadoutLossNotice.NEVER;
-      case CONCEPT_MARK,
+      case SHIP_WRITE -> LoadoutLossNotice.UNLESS_OWNER_ACTS;
+      case IMPORT, EXCHANGE, EXCHANGE_UNDO, ERASURE -> LoadoutLossNotice.NEVER;
+      case EXCHANGE_BULK_UNDO,
+          CONCEPT_MARK,
           REVISION,
           MAPPING,
           OVERRIDE,

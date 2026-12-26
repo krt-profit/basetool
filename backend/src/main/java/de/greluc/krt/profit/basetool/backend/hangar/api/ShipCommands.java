@@ -55,12 +55,13 @@ public interface ShipCommands {
 
   /**
    * Brings the member's loaners in line as {@link #settleLoaners(UUID)} does, after an undo of a
-   * client's ship writes. Unless the member undoes them, they hear of the loadouts an ended loaner
-   * takes along (REQ-LOADOUT-055).
+   * client's ship writes. After a bulk undo a notice tells the member of the loadouts an ended
+   * loaner takes along; the answer to the member's own undo names them (REQ-LOADOUT-055).
    *
    * @param member the member whose ships the undo set back
+   * @param bulk whether it was an administrator's bulk undo
    */
-  void settleLoanersAfterUndo(@NotNull UUID member);
+  void settleLoanersAfterUndo(@NotNull UUID member, boolean bulk);
 
   /**
    * Adds a ship a connected application creates for the member without naming a unit (REQ-XCH-017),

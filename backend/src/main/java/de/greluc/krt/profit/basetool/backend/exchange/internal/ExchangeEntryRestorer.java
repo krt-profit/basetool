@@ -46,8 +46,9 @@ interface ExchangeEntryRestorer {
    *
    * @param scope the member, the client and the member's memberships
    * @param group the client's writes to the entry, newest first
-   * @return {@code null} when restored, else {@code CHANGED_AFTERWARDS}, {@code GONE} or, for a
-   *     refinery pickup that booked stock, {@code STOCK_BOOKED}
+   * @return {@code null} when restored, else {@code CHANGED_AFTERWARDS}, {@code GONE}, for a ship
+   *     that holds loadouts of the member's own {@code HOLDS_OWN_LOADOUTS} or, for a refinery
+   *     pickup that booked stock, {@code STOCK_BOOKED}
    */
   @Nullable
   String restore(@NotNull UndoScope scope, @NotNull List<ExchangeJournalEntry> group);
