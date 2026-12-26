@@ -154,7 +154,8 @@ public class SharedRouteService implements MemberRoutes {
   }
 
   /**
-   * Ends everything a member shares, for a sharing ban.
+   * Ends everything a member shares, for a sharing ban. Every code of the member ends, also one
+   * whose route is gone. The routes are locked before their codes, as when one share ends.
    *
    * @param memberId the member
    * @return how many shares ended
@@ -162,8 +163,14 @@ public class SharedRouteService implements MemberRoutes {
   @Transactional
   int endAll(@NotNull UUID memberId) {
     List<SharedRoute> own = routes.lockAllOwn(memberId);
-    own.forEach(route -> end(route, sizeOf(route).with("cause", CAUSE_SHARING_BAN)));
-    return own.size();
+    int ended = codes.endAll(ShareKind.ROUTE, memberId).size();
+    routes.deleteAll(own);
+    own.forEach(route ->
+        announce(
+            route,
+            TradeRouteAuditEventType.SHARED_ROUTE_REVOKED,
+            sizeOf(route).with("cause", CAUSE_SHARING_BAN)));
+    return ended;
   }
 
   private void end(@NotNull SharedRoute route, @NotNull AuditDetails details) {

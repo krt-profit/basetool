@@ -170,6 +170,7 @@ public class UserAccountMergeService {
         total += column.rows();
       }
     }
+    entityManager.flush();
     entityManager.clear();
 
     AuditDetails details = AuditDetails.of("fromUser", sourceUserId).with("rows", total);

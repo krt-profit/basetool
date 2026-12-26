@@ -22,6 +22,8 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal.flight;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import de.greluc.krt.profit.basetool.backend.admin.api.SystemSettings;
+import de.greluc.krt.profit.basetool.backend.exchange.RouteToolSwitchRow;
 import de.greluc.krt.profit.basetool.backend.identity.api.KeycloakService;
 import de.greluc.krt.profit.basetool.backend.identity.api.RoleRepository;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
@@ -75,11 +77,13 @@ class SharingBanOnRoutesTest {
   @Autowired private SharedRouteService shares;
   @Autowired private ShareLookup lookup;
   @Autowired private SavedRouteService saved;
+  @Autowired private SystemSettings settings;
   @Autowired private JdbcTemplate jdbc;
   @Autowired private TransactionTemplate transactions;
   @MockitoBean private KeycloakService keycloakService;
   @RegisterExtension private final CommittedRows committed = new CommittedRows();
 
+  private RouteToolSwitchRow tool;
   private FlightWorld world;
   private RouteBase route;
   private UUID member;
@@ -88,6 +92,8 @@ class SharingBanOnRoutesTest {
 
   @BeforeEach
   void setUp() {
+    tool = new RouteToolSwitchRow(jdbc);
+    settings.putSettingValue(RouteToolSwitchRow.KEY, "true");
     world = new FlightWorld(context, committed);
     member = world.member();
     jdbc.update(
@@ -107,7 +113,8 @@ class SharingBanOnRoutesTest {
   }
 
   @AfterEach
-  void forgetTheDeletion() {
+  void cleanUp() {
+    tool.restore();
     jdbc.update("DELETE FROM erased_account WHERE id = ?", member);
   }
 
