@@ -183,7 +183,8 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
 - Stock is read again only while its tab or the details of a star system or celestial body are open, or
   a stock switch is on.
 - Every write that changes a stock the map shows announces the room of its row, whoever makes it: a
-  page, the Exchange, an import, or the erasure or merge of an account.
+  page, the Exchange, an import, the erasure or merge of an account, or a member's first org unit
+  joined or last one left, which moves their shared stock (REQ-INV-004).
 - A changed value is highlighted briefly in its row. A list is sorted again only when it is opened or
   searched anew, so no row jumps away under the reader.
 - An account outside the roles of the room `catalogue` sees a change on its next load.
@@ -195,6 +196,8 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
 - [x] Applying the hint keeps the selected object, its tab and the filters.
 - [x] Booking in, a handover, a delivery and the erasure or merge of an account update the stock on an
   open map.
+- [x] A member's first org unit joined and last one left announce the stock once when a row moved, and
+  not when none did (`InventoryOrgUnitReconcilerTest`).
 
 ### Place details
 
