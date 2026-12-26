@@ -23,6 +23,7 @@ import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
 import de.greluc.krt.profit.basetool.backend.audit.api.ConnectedAppsAuditEventType;
 import de.greluc.krt.profit.basetool.backend.exchange.api.ExchangeMetricNames;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeUndoResultDto.LostLoadout;
 import de.greluc.krt.profit.basetool.backend.hangar.api.LeftOutPart;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
@@ -89,6 +90,7 @@ public class ExchangeUndoService {
   private final ExchangeLoanerJournal loanerJournal;
   private final ExchangeLoadoutUndo loadoutUndo;
   private final ExchangeUndoShipLocks shipLocks;
+  private final ExchangeUndoLoaners undoLoaners;
   private final ExchangeOrgUnitService orgUnitService;
   private final OrgUnitSeatEligibility seatEligibility;
   private final AuditRecorder auditRecorder;
@@ -142,10 +144,12 @@ public class ExchangeUndoService {
         outcome.restored(),
         List.copyOf(skipped),
         outcome.leftOut().stream()
-            .limit(ExchangeUndoResultDto.MAX_LEFT_OUT)
+            .limit(ExchangeUndoResultDto.MAX_LISTED)
             .map(ExchangeUndoResultDto.LeftOutItem::of)
             .toList(),
-        outcome.leftOut().size());
+        outcome.leftOut().size(),
+        outcome.lostLoadouts().stream().limit(ExchangeUndoResultDto.MAX_LISTED).toList(),
+        outcome.lostLoadouts().size());
   }
 
   /**
@@ -181,7 +185,8 @@ public class ExchangeUndoService {
   }
 
   /**
-   * Restores every entry in scope and refreshes the member's pages for what changed.
+   * Restores every entry in scope, brings the member's loaners in line once after the ships and
+   * their loadouts, and refreshes the member's pages for what changed.
    *
    * @param member the member
    * @param clientId the client
@@ -260,6 +265,8 @@ public class ExchangeUndoService {
       }
       counter(clientId, entryResource, RESTORED).increment();
     }
+    List<LostLoadout> lostLoadouts =
+        touched.contains(ExchangeResource.SHIP) ? undoLoaners.settle(member) : List.of();
     if (!undone.isEmpty()) {
       journalRepository.markUndone(undone, clock.instant());
     }
@@ -268,7 +275,8 @@ public class ExchangeUndoService {
         restored,
         List.copyOf(skipped),
         List.copyOf(skippedEntries),
-        loadoutResult.leftOut());
+        loadoutResult.leftOut(),
+        lostLoadouts);
   }
 
   private static @NotNull List<List<ExchangeJournalEntry>> of(
@@ -377,12 +385,14 @@ public class ExchangeUndoService {
    * @param skipped the entries left alone, in the order they were met
    * @param skippedEntries the newest journal entry of each skipped entry, in the same order
    * @param leftOut the items the restored loadouts lost, by loadout
+   * @param lostLoadouts the loadouts that went with a loaner the undo ended, by loaner type
    */
   public record Outcome(
       int restored,
       @NotNull @Unmodifiable List<Skipped> skipped,
       @NotNull @Unmodifiable List<ExchangeJournalEntry> skippedEntries,
-      @NotNull @Unmodifiable List<LeftOutPart> leftOut) {}
+      @NotNull @Unmodifiable List<LeftOutPart> leftOut,
+      @NotNull @Unmodifiable List<LostLoadout> lostLoadouts) {}
 
   /**
    * One entry an undo left alone.

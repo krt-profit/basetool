@@ -240,8 +240,11 @@ The ports of the catalogue domains `loadouts` (REQ-CATX-025) and `items` (REQ-CA
   member set since stays.
 - **An undo never deletes the member's own work.** A ship the client created stays as `CHANGED_AFTERWARDS`
   while it holds a loadout or note the client did not create, or that someone else changed since. A loadout
-  the client created stays the same way while it has such a note. The loadouts of a loaner still go with the
-  loaner when the ship that grants it is set back (REQ-LOADOUT-019).
+  the client created stays the same way while it has such a note.
+- **The loaners are brought in line once, after the loadouts and marks,** so a loaner another ship of the
+  undo grants stays. One the member no longer holds takes its loadouts along (REQ-LOADOUT-019). The answer
+  to the member's undo names them with the loaner's type, 100 at most and always the total; an
+  administrator's undo sends the member the notice of REQ-LOADOUT-055 instead.
 - A loadout or mark on a ship the client both created and deleted counts as set back.
 - **A ship the client deleted returns with its loadouts as they were before the client's first write.** The
   ship's journal state keeps the id and the counters of each loadout. A row without them brings the
@@ -273,6 +276,8 @@ The ports of the catalogue domains `loadouts` (REQ-CATX-025) and `items` (REQ-CA
 - [x] A ship or loadout the client created stays while it holds the member's loadout, change or note, and
   goes with the client's own. *`ExchangeLoadoutUndoShipsTest`*
 - [x] An undo waits for the lowest ship before it locks a higher one. *`ExchangeLoadoutUndoShipsTest`*
+- [x] The loadouts of a loaner the undo ends are named to the member who undoes, and announced to the
+  member when an administrator does; a loaner that is still granted keeps them. *`ExchangeUndoLoanersTest`*
 - [x] A delete counts whatever counters it sends, and two sets at once do not pass the guard together.
   *`ExchangeLoadoutGuardTest`*
 - [x] A client whose only writes were notes does not appear in the admin's preview or picker.

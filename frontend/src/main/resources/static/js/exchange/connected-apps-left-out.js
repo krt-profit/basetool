@@ -35,9 +35,32 @@ export function leftOutLines(result, texts) {
         const part = localisedName(item.part, item.partDe);
         return part ? `${place} \u2013 ${part}` : place;
     });
-    const hidden = (result.leftOutTotal || 0) - items.length;
-    if (hidden > 0) {
-        lines.push(texts.more.replace('{0}', String(hidden)));
-    }
-    return lines;
+    return cut(lines, result.leftOutTotal, texts.more);
+}
+
+/**
+ * Lists the loadouts that went with a loaner an undo ended, one line each (REQ-LXCH-008).
+ *
+ * @param {Pick<ApiDto<'ExchangeUndoResultDto'>, 'lostLoadouts' | 'lostLoadoutsTotal'>} result the
+ *     undo's answer
+ * @param {{ more: string }} texts the closing line of a cut list with `{0}` for the number of
+ *     loadouts it does not show
+ * @returns {string[]} the lines, empty when none went
+ */
+export function lostLoadoutLines(result, texts) {
+    const lines = (result.lostLoadouts || []).map((lost) => `${lost.shipType}: ${lost.loadout}`);
+    return cut(lines, result.lostLoadoutsTotal, texts.more);
+}
+
+/**
+ * Closes a list the answer cut with the number of entries it does not show.
+ *
+ * @param {string[]} lines the shown entries
+ * @param {number | undefined} total how many there are
+ * @param {string} more the closing line with `{0}` for the number
+ * @returns {string[]} the lines
+ */
+function cut(lines, total, more) {
+    const hidden = (total || 0) - lines.length;
+    return hidden > 0 ? [...lines, more.replace('{0}', String(hidden))] : lines;
 }

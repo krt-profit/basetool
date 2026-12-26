@@ -81,7 +81,8 @@ class ExchangeLoadoutUndoLeftOutTest {
             .getId();
     stage = new ExchangeLoadoutStage(context, committed);
     ship = stage.ship(member, false);
-    jdbc.update("UPDATE game_item SET name = ?, name_de = ? WHERE id = ?", gunName, gunNameDe, stage.gun);
+    jdbc.update(
+        "UPDATE game_item SET name = ?, name_de = ? WHERE id = ?", gunName, gunNameDe, stage.gun);
     jdbc.update("UPDATE game_item SET name = ? WHERE id = ?", paintName, stage.paint);
   }
 
@@ -202,7 +203,7 @@ class ExchangeLoadoutUndoLeftOutTest {
   void aLongList_isCut_andTellsItsTotal() throws Exception {
     int more = 7;
     UUID escort = stored("Escort");
-    for (int slot = 0; slot < ExchangeUndoResultDto.MAX_LEFT_OUT + more; slot++) {
+    for (int slot = 0; slot < ExchangeUndoResultDto.MAX_LISTED + more; slot++) {
       set(escort, "gone_" + slot, stage.gun);
     }
     stage.removeShip(mockMvc, member, ship);
@@ -210,8 +211,8 @@ class ExchangeLoadoutUndoLeftOutTest {
 
     ExchangeUndoResultDto result = undo();
 
-    assertThat(result.leftOut()).hasSize(ExchangeUndoResultDto.MAX_LEFT_OUT);
-    assertThat(result.leftOutTotal()).isEqualTo(ExchangeUndoResultDto.MAX_LEFT_OUT + more);
+    assertThat(result.leftOut()).hasSize(ExchangeUndoResultDto.MAX_LISTED);
+    assertThat(result.leftOutTotal()).isEqualTo(ExchangeUndoResultDto.MAX_LISTED + more);
   }
 
   private @NotNull ExchangeUndoResultDto undo() {

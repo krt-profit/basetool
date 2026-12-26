@@ -31,17 +31,22 @@ import org.jetbrains.annotations.Unmodifiable;
  *
  * @param restored how many entries were set back to their state before the client's writes
  * @param skipped the entries left as they are, with the reason
- * @param leftOut the items restored loadouts lost, at most {@link #MAX_LEFT_OUT}
+ * @param leftOut the items restored loadouts lost, at most {@link #MAX_LISTED}
  * @param leftOutTotal how many items they lost
+ * @param lostLoadouts the loadouts that went with a loaner the undo ended, at most {@link
+ *     #MAX_LISTED}
+ * @param lostLoadoutsTotal how many loadouts went that way
  */
 public record ExchangeUndoResultDto(
     int restored,
     @NotNull @Unmodifiable List<Skipped> skipped,
     @NotNull @Unmodifiable List<LeftOutItem> leftOut,
-    int leftOutTotal) {
+    int leftOutTotal,
+    @NotNull @Unmodifiable List<LostLoadout> lostLoadouts,
+    int lostLoadoutsTotal) {
 
-  /** The most lost items one answer lists. */
-  public static final int MAX_LEFT_OUT = 100;
+  /** The most lost items, and the most lost loadouts, one answer lists. */
+  public static final int MAX_LISTED = 100;
 
   /**
    * One entry the undo left alone.
@@ -81,4 +86,12 @@ public record ExchangeUndoResultDto(
       return new LeftOutItem(item.loadout(), item.slot(), item.name(), item.nameDe());
     }
   }
+
+  /**
+   * One loadout that went with a loaner the member no longer holds (REQ-LXCH-008).
+   *
+   * @param loadout the loadout's name
+   * @param shipType the name of the loaner's type
+   */
+  public record LostLoadout(@NotNull String loadout, @NotNull String shipType) {}
 }

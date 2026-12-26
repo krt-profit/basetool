@@ -69,6 +69,12 @@ public class HangarShipCommands implements ShipCommands {
 
   @Override
   @Transactional(propagation = Propagation.MANDATORY)
+  public void settleLoanersAfterUndo(@NotNull UUID member) {
+    memberLoaners.settle(member, LoanerTrigger.EXCHANGE_UNDO);
+  }
+
+  @Override
+  @Transactional(propagation = Propagation.MANDATORY)
   public @NotNull Ship addShipForClient(@NotNull UUID member, @NotNull ShipRequestDto ship) {
     return hangarService.addShipForClient(member, ship);
   }

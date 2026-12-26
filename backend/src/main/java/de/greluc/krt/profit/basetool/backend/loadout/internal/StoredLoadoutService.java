@@ -35,7 +35,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Reads the counters of whole ships' loadouts. It writes nothing. */
+/** Reads the counters and names of whole ships' loadouts. It writes nothing. */
 @Service
 @RequiredArgsConstructor
 public class StoredLoadoutService implements StoredLoadoutReader {
@@ -75,6 +75,21 @@ public class StoredLoadoutService implements StoredLoadoutReader {
                       mark.getMarkVersion(),
                       byShip.getOrDefault(shipId, List.of()));
                 }));
+  }
+
+  @Override
+  @Transactional(propagation = Propagation.MANDATORY)
+  public @NotNull @Unmodifiable Map<UUID, List<String>> namesOnShips(
+      @NotNull UUID memberId, @NotNull Collection<UUID> shipIds) {
+    return shipIds.isEmpty()
+        ? Map.of()
+        : held.findOnShips(memberId, shipIds).stream()
+            .collect(
+                Collectors.collectingAndThen(
+                    Collectors.groupingBy(
+                        HeldLoadout::shipId,
+                        Collectors.mapping(HeldLoadout::name, Collectors.toUnmodifiableList())),
+                    Map::copyOf));
   }
 
   private @NotNull Map<UUID, Map<UUID, Long>> notesOf(@NotNull List<HeldLoadout> loadouts) {

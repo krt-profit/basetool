@@ -20,12 +20,16 @@
 package de.greluc.krt.profit.basetool.backend.loadout.api;
 
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
 
-/** Reads the counters of whole ships' loadouts, so that an undo can tell whose work they are. */
+/**
+ * Reads the loadouts of whole ships, so that an undo can tell whose work they are and which ones a
+ * ship takes along.
+ */
 public interface StoredLoadoutReader {
 
   /**
@@ -39,4 +43,16 @@ public interface StoredLoadoutReader {
   @NotNull
   @Unmodifiable
   Map<UUID, StoredShipLoadouts> onShips(@NotNull UUID memberId, @NotNull Collection<UUID> shipIds);
+
+  /**
+   * Reads what the loadouts of some of a member's ships are called, inside the caller's transaction
+   * and with one query.
+   *
+   * @param memberId the member's {@code app_user.id}
+   * @param shipIds the ships
+   * @return the names, member free text, of every ship of the member that has a loadout
+   */
+  @NotNull
+  @Unmodifiable
+  Map<UUID, List<String>> namesOnShips(@NotNull UUID memberId, @NotNull Collection<UUID> shipIds);
 }

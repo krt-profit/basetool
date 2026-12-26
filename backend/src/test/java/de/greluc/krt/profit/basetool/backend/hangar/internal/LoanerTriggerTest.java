@@ -35,7 +35,7 @@ class LoanerTriggerTest {
         .containsExactlyInAnyOrder(
             LoanerTrigger.IMPORT, LoanerTrigger.EXCHANGE, LoanerTrigger.ERASURE);
     assertThat(triggersWith(LoadoutLossNotice.UNLESS_OWNER_ACTS))
-        .containsExactly(LoanerTrigger.SHIP_WRITE);
+        .containsExactly(LoanerTrigger.SHIP_WRITE, LoanerTrigger.EXCHANGE_UNDO);
   }
 
   private static EnumSet<LoanerTrigger> triggersWith(LoadoutLossNotice notice) {

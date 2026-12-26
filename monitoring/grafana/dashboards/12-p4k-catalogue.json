@@ -1616,7 +1616,7 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "description": "basetool_loaner_changes_total: the loaners the reconciler added and removed per hour, by trigger (ship_write, import, exchange, concept_mark, revision, mapping, override, pair_override, erasure, ship_type_merge, account_merge, patch_change, repair) and change. LoanerMassRemoval fires when catalogue triggers remove more than 20 within an hour. REQ-HANGAR-036, REQ-HANGAR-041, REQ-OBS-011.",
+      "description": "basetool_loaner_changes_total: the loaners the reconciler added and removed per hour, by trigger (ship_write, import, exchange, exchange_undo, concept_mark, revision, mapping, override, pair_override, erasure, ship_type_merge, account_merge, patch_change, repair) and change. LoanerMassRemoval fires when catalogue triggers remove more than 20 within an hour. REQ-HANGAR-036, REQ-HANGAR-041, REQ-OBS-011.",
       "id": 21,
       "title": "Loaner changes by trigger",
       "type": "timeseries",

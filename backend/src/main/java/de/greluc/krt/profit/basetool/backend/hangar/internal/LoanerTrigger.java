@@ -38,8 +38,11 @@ enum LoanerTrigger {
   /** The member's hangar import. */
   IMPORT,
 
-  /** An Exchange ship change set or the undo of one. */
+  /** An Exchange ship change set. */
   EXCHANGE,
+
+  /** The undo of a client's ship writes, by the member or for them by an administrator. */
+  EXCHANGE_UNDO,
 
   /** The P4K catalogue moved a ship type's concept mark. */
   CONCEPT_MARK,
@@ -102,6 +105,7 @@ enum LoanerTrigger {
     return switch (this) {
       case SHIP_WRITE,
           EXCHANGE,
+          EXCHANGE_UNDO,
           CONCEPT_MARK,
           REVISION,
           MAPPING,
@@ -118,12 +122,13 @@ enum LoanerTrigger {
    * Whether the member hears of the loadouts an ended loaner takes along (REQ-LOADOUT-055).
    *
    * @return {@link LoadoutLossNotice#NEVER} for a write that acts for the member and for the
-   *     erasure, {@link LoadoutLossNotice#UNLESS_OWNER_ACTS} for a web write
+   *     erasure, {@link LoadoutLossNotice#UNLESS_OWNER_ACTS} for a write in the browser, which an
+   *     administrator may do for the member
    */
   @NotNull
   LoadoutLossNotice lossNotice() {
     return switch (this) {
-      case SHIP_WRITE -> LoadoutLossNotice.UNLESS_OWNER_ACTS;
+      case SHIP_WRITE, EXCHANGE_UNDO -> LoadoutLossNotice.UNLESS_OWNER_ACTS;
       case IMPORT, EXCHANGE, ERASURE -> LoadoutLossNotice.NEVER;
       case CONCEPT_MARK,
           REVISION,

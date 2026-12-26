@@ -18,8 +18,9 @@
  */
 
 /**
- * Regression tests for the items an undo names as lost (REQ-LOADOUT-019): one line per slot or
- * paint, and a closing line when the answer lists only a part of them.
+ * Regression tests for the items and loadouts an undo names as lost (REQ-LOADOUT-019,
+ * REQ-LXCH-008): one line per slot or paint and per loadout, and a closing line when the answer
+ * lists only a part of them.
  */
 
 import assert from 'node:assert/strict';
@@ -29,6 +30,7 @@ import { flattenModule } from './flatten-module.mjs';
 const context = vm.createContext({ document: { documentElement: { lang: 'de' } } });
 vm.runInContext(flattenModule('exchange/connected-apps-left-out.js'), context);
 const leftOutLines = vm.runInContext('leftOutLines', context);
+const lostLoadoutLines = vm.runInContext('lostLoadoutLines', context);
 
 const TEXTS = { paint: 'Lackierung', more: '\u2026 und {0} weitere' };
 
@@ -54,4 +56,18 @@ assert.deepEqual(
     ['Escort: nose/gun \u2013 Badger', '\u2026 und 7 weitere'],
     'a cut list says how many items it does not show',
 );
-assert.deepEqual(lines({ leftOut: [], leftOutTotal: 0 }), [], 'an undo that lost nothing lists nothing');
+assert.deepEqual(
+    lines({ leftOut: [], leftOutTotal: 0 }),
+    [],
+    'an undo that lost nothing lists nothing',
+);
+assert.deepEqual(
+    [
+        ...lostLoadoutLines(
+            { lostLoadouts: [{ loadout: 'Cargo', shipType: 'Polaris' }], lostLoadoutsTotal: 3 },
+            TEXTS,
+        ),
+    ],
+    ['Polaris: Cargo', '\u2026 und 2 weitere'],
+    'a loadout that went with a loaner is named by the loaner and its own name',
+);

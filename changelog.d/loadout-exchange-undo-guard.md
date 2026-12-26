@@ -5,5 +5,6 @@
   Schiff kehrt mit seinen Loadouts so zurück, wie sie vor der ersten Änderung der Anwendung waren. Teile
   und Lackierungen, die es im Katalog nicht mehr gibt, nennt die Seite je Loadout. Ein Schiff, das die
   Anwendung angelegt hat, bleibt stehen, wenn du daran eigene Loadouts oder Notizen hast.
+  Fällt dabei ein Loaner weg, erfährst du, welche Loadouts mit ihm gelöscht wurden.
 - **Datenaustausch: Massenänderungen.** Kürzt eine verbundene Anwendung einen Lagerposten in mehreren
   Schritten derselben Übertragung, zählt der Schutz vor Massenänderungen das wie eine einzige Kürzung.

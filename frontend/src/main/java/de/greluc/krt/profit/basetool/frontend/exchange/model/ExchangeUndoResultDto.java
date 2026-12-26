@@ -31,13 +31,18 @@ import org.jetbrains.annotations.Nullable;
  * @param skipped the entries left as they are, with the reason
  * @param leftOut the items restored loadouts lost, cut to a bounded list (REQ-LOADOUT-019)
  * @param leftOutTotal how many items they lost
+ * @param lostLoadouts the loadouts that went with a loaner the undo ended, cut to a bounded list
+ *     (REQ-LXCH-008)
+ * @param lostLoadoutsTotal how many loadouts went that way
  */
 @DtoMirror
 public record ExchangeUndoResultDto(
     int restored,
     @NotNull List<Skipped> skipped,
     @NotNull List<LeftOutItem> leftOut,
-    int leftOutTotal) {
+    int leftOutTotal,
+    @NotNull List<LostLoadout> lostLoadouts,
+    int lostLoadoutsTotal) {
 
   /**
    * One entry the undo left alone.
@@ -61,4 +66,12 @@ public record ExchangeUndoResultDto(
       @Nullable String slot,
       @Nullable String part,
       @Nullable String partDe) {}
+
+  /**
+   * One loadout that went with a loaner the member no longer holds.
+   *
+   * @param loadout the loadout's name
+   * @param shipType the name of the loaner's type
+   */
+  public record LostLoadout(@NotNull String loadout, @NotNull String shipType) {}
 }

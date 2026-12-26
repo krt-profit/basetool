@@ -112,7 +112,8 @@ and applies the difference to their loaner rows, synchronously in the transactio
   them as repairs.
 - **Member triggers**, each reconciling the member it writes: a create, retype or delete in „Meine
   Schiffe" and the admin member hangar and „Hangar leeren" (`SHIP_WRITE`), the hangar import
-  (`IMPORT`), an Exchange ship change set and its undo (`EXCHANGE`, once per batch), and a patch
+  (`IMPORT`), an Exchange ship change set (`EXCHANGE`, once per batch) and the
+  undo of a client's ship writes (`EXCHANGE_UNDO`, once per undo), and a patch
   change that wipes in-game ships, once for every owner of a wiped ship (`PATCH_CHANGE`,
   REQ-PATCH-015). The account erasure deletes the member's loaners with the ships (`ERASURE`,
   counted, no reconcile).

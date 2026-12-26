@@ -351,7 +351,7 @@ web, naming its client (REQ-AUDIT-005):
   flag; count and whether all units were in scope), a member's home location for every ship
   (`HANGAR_HOME_LOCATION_SET`, subject the location) and a reconcile that changed a member's
   loaners (`HANGAR_LOANERS_RECONCILED`, REQ-HANGAR-036: target the member, no subject, details
-  `trigger` — `SHIP_WRITE`, `IMPORT`, `EXCHANGE`, `CONCEPT_MARK`, `OVERRIDE`, `REVISION`,
+  `trigger` — `SHIP_WRITE`, `IMPORT`, `EXCHANGE`, `EXCHANGE_UNDO`, `CONCEPT_MARK`, `OVERRIDE`, `REVISION`,
   `MAPPING`, `PAIR_OVERRIDE`, `SHIP_TYPE_MERGE`, `ACCOUNT_MERGE`, `PATCH_CHANGE` (a patch change's
   wipe of in-game ships) or `REPAIR` (the daily repair run) — and `added` / `removed` as ship-type
   ids and `detachedUnits`; the actor is whoever

@@ -106543,6 +106543,16 @@
             "type" : "integer",
             "format" : "int32"
           },
+          "lostLoadouts" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/LostLoadout"
+            }
+          },
+          "lostLoadoutsTotal" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
           "restored" : {
             "type" : "integer",
             "format" : "int32"
@@ -112042,6 +112052,17 @@
             "format" : "uuid"
           },
           "name" : {
+            "type" : "string"
+          }
+        }
+      },
+      "LostLoadout" : {
+        "type" : "object",
+        "properties" : {
+          "loadout" : {
+            "type" : "string"
+          },
+          "shipType" : {
             "type" : "string"
           }
         }

@@ -28,7 +28,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
 import org.springframework.data.repository.query.Param;
 
-/** Locks entries of one member's hangar, own ships and loaners alike. */
+/** Locks entries of one member's hangar, own ships and loaners alike, and lists its loaners. */
 public interface HeldShipRepository extends Repository<Ship, UUID> {
 
   /**
@@ -43,4 +43,16 @@ public interface HeldShipRepository extends Repository<Ship, UUID> {
   @Lock(LockModeType.PESSIMISTIC_WRITE)
   @Query("SELECT s FROM Ship s WHERE s.id IN :ids AND s.owner.id = :owner ORDER BY s.id")
   List<Ship> lockAllHeldByOrderById(@Param("ids") Collection<UUID> ids, @Param("owner") UUID owner);
+
+  /**
+   * Lists a member's loaners, hidden ones included.
+   *
+   * @param owner the member
+   * @return the loaners
+   */
+  @Query(
+      "SELECT new de.greluc.krt.profit.basetool.backend.hangar.api.HeldLoaner(s.id,"
+          + " s.shipType.name) FROM Ship s WHERE s.owner.id = :owner AND"
+          + ShipRepository.IS_LOANER)
+  List<HeldLoaner> findLoanersOf(@Param("owner") UUID owner);
 }
