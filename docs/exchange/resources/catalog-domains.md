@@ -313,8 +313,8 @@ unencrypted; a list whose membership is not attested is empty there.
 
 `variantOfBt` is `null` when the Basetool holds no type of the base's GUID. A list is `null` when
 it is not known. `cargoScu` is `null` when only the installed total is known: never plan with
-`installedScu` in its place. `name`, `role` and `career` are member-only; the description, insurance and
-fuel are not delivered.
+`installedScu` in its place. `name`, `role` and `career` are member-only; the description,
+insurance and fuel are not delivered.
 
 ### `loadouts`
 
