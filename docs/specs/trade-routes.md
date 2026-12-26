@@ -2722,7 +2722,10 @@ in both message bundles. Phone means up to 768 px.
   for, or a message says that this route is gone.
 - A computed route is stored for the fleet, on the version of the plan and with the changes of the form it
   was computed for. Beside a search that is still asked for or was refused, the route of today stays the one
-  of today. Storing a plan leaves a search that was asked for since the press on the page.
+  of today. Storing a plan leaves a search that was asked for since the press on the page. A route that
+  is not the stored plan keeps the name of its tab and its ships when another fleet is stored. When
+  every search asked for while the plan was still being read is refused, the route of today is computed
+  after all.
 - A dialog that marks, replans, extends or settles the shown route belongs to that route, and a report
   goes to the terminal the dialog names. When another plan or another route of the result shows by the
   time of a press in it, or when the ways it offers arrive, the dialog closes, a message says so and

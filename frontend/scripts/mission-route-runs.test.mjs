@@ -25,6 +25,7 @@
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { route, stop, trade } from './route-harness.mjs';
 import { openPage, settle } from './route-page.mjs';
 import { randomFrom, routeAt, SlowBackend } from './slow-backend.mjs';
 
@@ -176,6 +177,111 @@ test('a search asked for while the plan is read is not replaced by the route of 
 
     assert.equal(it.page.asked(`POST ${ONE}/open`).length, 0);
     assert.match(it.label(), /mission\.tab\.search/);
+});
+
+for (const [name, arrivals] of [
+    ['before', [['/search', BUSY], ['/drives']]],
+    ['after', [['/drives'], ['/search', BUSY]]],
+]) {
+    test(`a search refused ${name} the plan is read leaves the route of today to be computed`, async () => {
+        const it = await tile();
+        await it.page.press('[data-mission-open]');
+        await it.page.press(OPTIMISE);
+        for (const arrival of arrivals) await it.arrive(...arrival);
+        await it.arrive('/open');
+
+        assert.match(it.label(), /mission\.tab\.today/);
+        assert.equal(it.page.document.querySelector('.route-card__title').textContent, 'today 1');
+        assert.equal(it.page.did.errors.length, 1);
+        assert.match(it.page.did.errors[0], /busy/);
+    });
+}
+
+/** A found route whose cargo names the ship that carries it. */
+const withCargo = ({ backend }, title) => {
+    const cargo = (side) => [trade(side, { scuPerShip: [1] })];
+    return backend.found(
+        route([stop('a', cargo('PURCHASE')), stop('b', cargo('SALE'))], { title }),
+    );
+};
+
+/** The ships the open tab names. */
+const shipNames = ({ page }) => page.document.querySelector('[data-panel-shown]').textContent;
+
+test('the route of today keeps the ships it was computed for when another fleet is stored', async () => {
+    const it = await tile();
+    await it.page.press('[data-mission-open]');
+    await it.arrive('/drives');
+    await it.arrive('/open', withCargo(it, 'today'));
+    swapUnits(it);
+    await it.applyFleet();
+    await it.arrive('/plan');
+    await it.arrive('/content');
+    await it.page.press(TODAY);
+
+    assert.deepEqual(it.mission.routes[0].ships[0].unitId, 'beta');
+    assert.match(it.label(), /mission\.tab\.today/);
+    assert.match(shipNames(it), /alpha/);
+    assert.doesNotMatch(shipNames(it), /beta/);
+});
+
+test('a search keeps its name and its ships when another fleet is stored', async () => {
+    const it = await openedTile();
+    swapUnits(it);
+    await it.page.press(OPTIMISE);
+    await it.arrive('/search', withCargo(it, 'search'));
+    assert.match(shipNames(it), /beta/);
+    swapUnits(it);
+    await it.applyFleet();
+    await it.arrive('/plan');
+    await it.arrive('/content');
+    await it.page.press(TODAY);
+
+    assert.match(it.label(), /mission\.tab\.search/);
+    assert.match(shipNames(it), /beta/);
+    assert.doesNotMatch(shipNames(it), /alpha/);
+});
+
+test('the stored route of a search keeps its ships when another fleet is stored', async () => {
+    const it = await openedTile();
+    swapUnits(it);
+    await it.page.press(OPTIMISE);
+    await it.arrive('/search', withCargo(it, 'search'));
+    await it.page.press(ADOPT);
+    await it.arrive('');
+    await it.arrive('/content');
+    swapUnits(it);
+    await it.applyFleet();
+    await it.arrive('/plan');
+    await it.arrive('/content');
+    await it.page.press(TODAY);
+
+    assert.match(it.label(), /mission\.tab\.today/);
+    assert.equal(it.mission.routes[0].ships[0].unitId, 'alpha');
+    assert.match(shipNames(it), /beta/);
+    assert.doesNotMatch(shipNames(it), /alpha/);
+});
+
+test('a fleet is stored once a tool that was switched off for long answers again', async () => {
+    const it = await openedTile();
+    swapUnits(it);
+    await it.applyFleet();
+    const { body } = it.backend.open.at(-1).find();
+    await it.arrive('/plan', { status: 202, body: { ...body, status: 'RUNNING', result: null } });
+    for (let read = 0; read < 8; read += 1) {
+        it.page.did.timers.findLast((timer) => timer?.delay >= 2_000).run();
+        await settle();
+        await it.arrive(`/${body.id}`, { status: 404, body: { code: 'TRADE_ROUTES_DISABLED' } });
+        assert.match(it.page.notice(), /status\.off/);
+    }
+    it.page.did.timers.findLast((timer) => timer?.delay >= 2_000).run();
+    await settle();
+    await it.arrive(`/${body.id}`, { body });
+    await it.arrive('/content');
+
+    assert.equal(it.page.notice(), null);
+    assert.deepEqual(it.page.asked(STORE)[0].payload.fleet, ['beta']);
+    assert.deepEqual(it.page.did.errors, []);
 });
 
 test('an expired route of today is planned anew itself, not the refused search', async () => {

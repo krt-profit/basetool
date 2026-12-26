@@ -53,6 +53,7 @@ import { draftOf } from '/js/traderoute/route-request.js';
 import { routeCard } from '/js/traderoute/route-result.js';
 import { contentOf } from '/js/traderoute/route-content.js';
 import { missionSource } from '/js/traderoute/route-source.js';
+import { refusalText } from '/js/traderoute/route-status.js';
 import { bindStopIndex, stopIndex } from '/js/traderoute/route-stop-index.js';
 import { routeText } from '/js/traderoute/route-text.js';
 import { routeFetch } from '/js/traderoute/route-write.js';
@@ -94,7 +95,7 @@ import { stateOf, storeWork, workOf } from '/js/traderoute/route-work.js';
  *
  * @typedef {object} Moment
  * @property {symbol | null} asking the last press that computes a route for the second tab
- * @property {FleetSearch | null} search the search whose route shows there
+ * @property {FleetSearch | null} search the search whose route is stored, null for another route
  */
 
 /** The answer to a write that is based on an older state. */
@@ -133,6 +134,10 @@ export class MissionRoutePanel {
         this.drives = new Map();
         /** The last press that computes today's route or a search. */
         this.asking = /** @type {symbol | null} */ (null);
+        /** Settles once the last search ended or was refused. */
+        this.searching = /** @type {Promise<boolean> | null} */ (null);
+        /** Whether the plan is read, after which today's route is asked for. */
+        this.isOpening = false;
         this.alone = oneAtATime();
         /** Removing does not wait for a running write: its question comes at once. */
         this.aloneRemoving = oneAtATime();
@@ -184,9 +189,13 @@ export class MissionRoutePanel {
                     if (action === 'again') void this.recompute();
                     else void this.alone(() => this.adopt());
                 },
-                fleet: () => {
-                    const { search } = this.view.work;
-                    return search ? this.fleetNames(search.units) : this.ships();
+                fleet: () => this.computedShips(),
+                onRefused: (refusal) => {
+                    const { shortSearchStops } = ports.choices.limits;
+                    if (this.isOpening) {
+                        showFrontendErrorToast(refusalText(refusal, shortSearchStops));
+                    }
+                    return false;
                 },
                 onDrawn: () => this.drawTabs(),
             },
@@ -242,14 +251,16 @@ export class MissionRoutePanel {
         });
     }
 
+    /** @returns {ReturnType<typeof plannedShips>} the ships the route on the second tab is computed for */
+    computedShips() {
+        const { search, ships } = this.view.work;
+        if (search) return this.fleetNames(search.units);
+        return (this.outdated() && ships) || this.ships();
+    }
+
     /** @returns {boolean} whether the stored plan changed since today's route was asked for */
     outdated() {
         return this.view.work.source?.contentVersion !== this.route().contentVersion;
-    }
-
-    /** @returns {Moment} what the tile does now */
-    moment() {
-        return { asking: this.asking, search: this.view.work.search ?? null };
     }
 
     /**
@@ -280,16 +291,36 @@ export class MissionRoutePanel {
     }
 
     /**
-     * Reads the stored plan and lets a job plan its cargo on today's data, unless a search is asked for
-     * before it was read.
+     * Reads the stored plan and lets a job plan its cargo on today's data, unless a search that is asked
+     * for before it was read finds something else to show.
      */
     async open() {
         const asking = Symbol('open');
         this.asking = asking;
-        if (!(await this.read()) || this.left || this.asking !== asking) return;
+        this.isOpening = true;
+        const isNeeded =
+            (await this.read()) && (this.asking === asking || !(await this.showsSearch()));
+        this.isOpening = false;
+        if (!isNeeded || this.left) return;
         await showComputed(this.view, `${this.url}/open`, undefined, {
             source: this.source(null),
+            ships: this.ships(),
         });
+    }
+
+    /**
+     * Waits for the searches that are asked for.
+     *
+     * @returns {Promise<boolean>} whether the second tab shows a job, false when all were refused
+     */
+    async showsSearch() {
+        /** @type {Promise<boolean> | null} */
+        let last;
+        do {
+            last = this.searching;
+            await last;
+        } while (last !== this.searching);
+        return this.view.work.job !== null;
     }
 
     /** Computes today's route or the search once more, on the plan as it is stored now. */
@@ -552,12 +583,13 @@ export class MissionRoutePanel {
         };
         this.asking = Symbol('search');
         this.show('today');
-        await showComputed(
+        this.searching = showComputed(
             this.view,
             `${missionRoutesUrl(this.ports.missionId)}/search`,
             { fleet, routeId: this.routeId, pinnedTerminalIds: this.form.pins() },
             { source: this.source(null), search },
         );
+        await this.searching;
     }
 
     /**
@@ -581,7 +613,7 @@ export class MissionRoutePanel {
         if (this.form.refuseOutdated()) return;
         const { form } = this;
         const { version: contentVersion } = form;
-        const moment = this.moment();
+        const moment = { asking: this.asking, search: null };
         const { fleet: chosen, times } = form.edits.upToNow();
         const none = !this.route().fleetSelected && form.fleet().length === 0;
         const fleet = none ? null : this.chosenFleet();
@@ -606,8 +638,8 @@ export class MissionRoutePanel {
      * the plan.
      */
     async adopt() {
-        const { source, search } = this.view.work;
-        const moment = this.moment();
+        const { source, search = null } = this.view.work;
+        const moment = { asking: this.asking, search };
         const storable = await this.view.writable(() => !this.left);
         if (!storable) return;
         const plan = {
@@ -619,8 +651,8 @@ export class MissionRoutePanel {
     }
 
     /**
-     * Replaces the stored plan and shows it, unless another route was asked for since the press. The
-     * route of a search that showed at the press counts as today's from then on.
+     * Replaces the stored plan and shows it, unless another route was asked for since the press. A
+     * stored route of a search counts as today's from then on.
      *
      * @param {StorableRoute} storable the computed route
      * @param {NewPlan} plan what else it says
@@ -642,7 +674,10 @@ export class MissionRoutePanel {
         this.form.stored(held, contentVersion, body?.summary?.contentVersion);
         if (this.asking === pressed.asking) this.shown = 'plan';
         const { work } = this.view;
-        if (work.search === pressed.search) work.search = null;
+        if (pressed.search && work.search === pressed.search) {
+            work.ships = this.fleetNames(pressed.search.units);
+            work.search = null;
+        }
         await this.ports.onChanged();
     }
 

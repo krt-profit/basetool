@@ -25,6 +25,7 @@ import { draftOf } from '/js/traderoute/route-request.js';
 /** @import { RouteDraft } from '/js/traderoute/route-request.js' */
 /** @import { EditedParts } from '/js/traderoute/mission-form-edits.js' */
 /** @import { RouteJob } from '/js/traderoute/route-job.js' */
+/** @import { PlannedShip } from '/js/traderoute/route-timeline.js' */
 
 /**
  * Where an opened route comes from.
@@ -72,6 +73,8 @@ import { draftOf } from '/js/traderoute/route-request.js';
  *     computed or an opened one
  * @property {RouteSource | null} source the stored route it was opened from
  * @property {FleetSearch | null} [search] the search the job answers, only in a mission
+ * @property {PlannedShip[]} [ships] the ships of the stored plan the job was asked for, only in a
+ *     mission
  * @property {string[]} saved the routes stored from this state, each named by `keyOf`
  */
 

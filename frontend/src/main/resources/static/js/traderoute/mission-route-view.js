@@ -28,6 +28,7 @@ import { workOf } from '/js/traderoute/route-work.js';
 import { routeFetch } from '/js/traderoute/route-write.js';
 
 /** @import { RouteChoices } from '/js/traderoute/route-choices.js' */
+/** @import { JobRefusal } from '/js/traderoute/route-job.js' */
 /** @import { RouteButton } from '/js/traderoute/route-result.js' */
 /** @import { PlannedShip } from '/js/traderoute/route-timeline.js' */
 /** @import { FleetSearch, RouteSource, RouteWork } from '/js/traderoute/route-work.js' */
@@ -40,6 +41,8 @@ import { routeFetch } from '/js/traderoute/route-write.js';
  * @property {(action: string) => void} onAction hears a pressed action
  * @property {() => PlannedShip[]} fleet names the ships of the routes
  * @property {() => void} [onDrawn] hears that the routes were drawn
+ * @property {(refusal: JobRefusal) => boolean} [onRefused] hears why a job did not start; true when
+ *     the page says so itself
  */
 
 /**
@@ -73,14 +76,15 @@ export function missionView(status, result, choices, ports) {
  * @param {RouteView} view the view
  * @param {string} url where the job starts
  * @param {unknown} payload the body of the request
- * @param {{ source?: RouteSource | null, search?: FleetSearch | null }} about the mission route the
- *     job starts from and the search it answers
+ * @param {{ source?: RouteSource | null, search?: FleetSearch | null, ships?: PlannedShip[] }} about
+ *     the mission route the job starts from, the search it answers and the ships of a stored plan
  * @returns {Promise<boolean>} settles once the job ended or was refused: whether it found a route
  */
-export function showComputed(view, url, payload, { source = null, search = null }) {
+export function showComputed(view, url, payload, { source = null, search = null, ships }) {
     return view.open(url, payload, (job) => {
         view.work.source = source;
         view.work.search = search;
+        view.work.ships = ships;
         view.work.draft = draftOf(job.request);
         view.work.asked = draftOf(job.request);
         return job;
