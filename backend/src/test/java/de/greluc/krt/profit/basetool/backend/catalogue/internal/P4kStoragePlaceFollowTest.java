@@ -496,6 +496,31 @@ class P4kStoragePlaceFollowTest {
     assertHeldForReview(placeId);
   }
 
+  @ParameterizedTest
+  @EnumSource(
+      value = P4kReviewResolution.class,
+      names = {"KEEP", "APPLIED"})
+  void theLossOfAPlace_opensACase_alsoWhenAnAdminClosedItsLinkCaseBefore(
+      P4kReviewResolution resolution) {
+    UUID placeId = placeOnCity();
+    runs.apply(tree(lorville(OLD), lorville(TWIN)), false);
+    P4kReviewCase closed = cases().getFirst();
+    assertThat(closed.getReason()).isEqualTo(P4kReviewReason.STARMAP_LINK_PROTECTED);
+    closed.setStatus(P4kReviewStatus.REVIEWED);
+    closed.setResolution(resolution);
+    caseRepository.saveAndFlush(closed);
+
+    runs.apply(tree(lorville(TWIN)), false);
+
+    assertThat(objectRepository.findById(placeId).orElseThrow().getP4kDeletedAt()).isNotNull();
+    assertThat(cases())
+        .singleElement()
+        .satisfies(c -> {
+          assertThat(c.getReason()).isEqualTo(P4kReviewReason.STORAGE_REGISTRATION_GONE);
+          assertThat(c.getRowId()).isEqualTo(placeId);
+        });
+  }
+
   @Test
   void aNamesakeFirstListedByARunThatCouldNotReadEveryGuid_movesNothing_andOpensOneCase() {
     UUID placeId = placeOnCity();

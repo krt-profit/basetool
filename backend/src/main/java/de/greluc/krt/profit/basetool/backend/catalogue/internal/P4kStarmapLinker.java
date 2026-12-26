@@ -205,7 +205,8 @@ public class P4kStarmapLinker {
   /**
    * Links the rows of the places whose object left the game to the new object their place follows
    * them to. A place without one keeps its rows' links; when they match objects nonetheless, it
-   * raises one link case, else its storage case follows (REQ-P4K-088).
+   * raises one link case, else, and when an admin closed that case before, its storage case follows
+   * (REQ-P4K-088).
    *
    * @param gone the places and their rows
    * @param successors the GUID of the new object of each place that has one
@@ -227,8 +228,9 @@ public class P4kStarmapLinker {
       if (object == null || successor == null) {
         StarmapPlaceRow matched = held.reviewRow();
         if (matched != null) {
-          pass.review(new PlaceRecord(matched), P4kReviewReason.STARMAP_LINK_PROTECTED);
-          reviewed.add(place);
+          if (pass.review(new PlaceRecord(matched), P4kReviewReason.STARMAP_LINK_PROTECTED)) {
+            reviewed.add(place);
+          }
         }
         held.rows()
             .forEach(row -> pass.run().record(row, pass.guidById().get(row.starmapObjectId())));
@@ -401,10 +403,11 @@ public class P4kStarmapLinker {
      *
      * @param record the row
      * @param reason why it is up for review
+     * @return {@code false} when an admin closed the case, so it stays closed
      */
-    void review(@NotNull PlaceRecord record, @NotNull P4kReviewReason reason) {
+    boolean review(@NotNull PlaceRecord record, @NotNull P4kReviewReason reason) {
       found.add(new P4kRunResolvedCases.Found(record.caseGuid(), reason));
-      report().review(KIND, record, record.caseGuid(), reason, null);
+      return report().review(KIND, record, record.caseGuid(), reason, null);
     }
   }
 

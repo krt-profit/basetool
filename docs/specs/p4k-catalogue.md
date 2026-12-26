@@ -3487,7 +3487,8 @@ is hidden from players (`visibleToPlayer` `false`) or holds impounded goods (`im
 `true`). Such an object opens one review case `STORAGE_REGISTRATION_GONE` of kind
 `STARMAP_OBJECT` (REQ-P4K-016) with the object's GUID and row; the report names it by the curated
 name of its place. A place whose GUID moves in the same run (REQ-P4K-116) is checked against its new
-game data, and one whose link case that requirement opens gets no second case. Every run closes the
+game data, and one whose link case that requirement opens gets no second case. When an admin closed
+that link case before, the run opens this one, so a place never loses its object unseen. Every run closes the
 case of an object no offered place sits on, whatever its catalogue states. With a place on the object a
 run closes the case once the storage is back, and reopens a case it closed; a run
 that does not state the registrations checks only the objects a complete starmap catalogue no longer
@@ -3512,7 +3513,8 @@ path. V494 adds the reason to `p4k_review_case`; the open cases count in
 - [x] A registration hidden from players or holding impounded goods opens the case; a redirect to a
   known object opens none.
 - [x] A hidden place opens no case.
-- [x] An object a complete starmap catalogue no longer lists opens the case for the place on it.
+- [x] An object a complete starmap catalogue no longer lists opens the case for the place on it, also
+  when an admin kept or settled the link case of its city or station before.
 - [x] A run that does not state the registrations opens no case for an object it lists and leaves an
   open one open.
 - [x] A registration or a redirect the catalogue cannot read opens no case and leaves an open one open,
@@ -3938,13 +3940,13 @@ two rows and the feeds announce a place's entries once.
   matches while that place protects its link, nor one an admin linked to an outpost before.
 - [x] A station for which the import finds an object of another type by its name, and another one by its
   nickname, moves nothing, and the only object of two stations moves neither place.
-- [x] An object of the name below another parent, an unplaced duplicate, an object of the nickname or one
-  spelled without spaces beside the match moves nothing. The only object moves the place also when the
 - [x] A namesake below the same or another parent that vanished in the same run or an earlier one, or that
   an admin hid, moves nothing.
 - [x] A station that got a new GUID before it had a place keeps its place at every later change.
 - [x] Two namesakes that left before one object came move nothing.
 - [x] An outpost or a point of interest of the name moves nothing.
+- [x] An object of the name below another parent, an unplaced duplicate, an object of the nickname or one
+  spelled without spaces beside the match moves nothing. The only object moves the place also when the
   catalogue states that it has no position.
 - [x] Nothing moves when the APPLY directly before was partial, held an object without a readable GUID,
   or no longer listed the old object; after one the mass guard held back that listed it the place moves.
