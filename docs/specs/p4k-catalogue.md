@@ -4211,7 +4211,8 @@ are `null` when the export omits them, an item port's (REQ-P4K-101) the same. A 
 what the ship uses the grid at that port for, from `cargo.mounts[].purpose` of its base facts
 (REQ-P4K-031). It belongs to the mount and never to the grid's item. A purpose the catalogue leaves
 open or cannot read, and every other one of a ship whose mounts cannot all be read, keeps the stored
-one without its origin while the port holds the same item, else it is `null`; `null` means unknown, not freight. Most are ordinary words of the game for a place, a side or a
+one without its origin while the port holds the same item, else it is `null`; the purposes that can be
+read are stored all the same; `null` means unknown, not freight. Most are ordinary words of the game for a place, a side or a
 body slot, which `P4kPortFlagWords` lists; every other word is one `UNKNOWN_VALUE` row per run and
 kind (field `mountFlags.unknownWords`, `new_value` the word, `old_value` the ports that carry it) on
 the first listed ship or item with such a port, whether the Basetool holds its row or not. A damaged

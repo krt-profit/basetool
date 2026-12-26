@@ -284,8 +284,11 @@ class P4kCargoRoleImportTest {
     apply(known);
     ObjectNode unreadable = cargo(null, null, null, 14.0);
     P4kReducedRecords.cargoMount(unreadable, SHIP, null, NOSE, 0);
+    P4kReducedRecords.cargoMount(unreadable, SHIP, "freight", NOSE);
 
     apply(unreadable);
+    assertThat(port(NOSE_NAME).getCargoPurpose()).isEqualTo(CargoPurpose.FREIGHT);
+    assertThat(unreadable()).contains("cargo.mounts");
     assertThat(port("hardpoint_class_2").getCargoPurpose()).isEqualTo(CargoPurpose.CRAFTING);
     assertThat(port("hardpoint_class_2").getCargoPurposeValueOrigin()).isNull();
 
