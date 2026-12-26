@@ -1194,6 +1194,8 @@ No notice carries a loadout's name, a code, a report's text or the reporter.
   member with a loadout that it made stale, healed, put to rest or woke up, or whose stored quality it
   flagged or cleared. A type change announces to the ship's owner, and a concept mark to every owner of a
   ship of that type, when it is set and when it is lifted.
+- A value that becomes disputed or is settled (REQ-LCALC-011) announces like a concept mark, and to the
+  rooms of the running shares of that ship type.
 
 **Acceptance**
 

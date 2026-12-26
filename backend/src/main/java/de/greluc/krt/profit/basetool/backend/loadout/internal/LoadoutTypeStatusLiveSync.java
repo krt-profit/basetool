@@ -41,9 +41,7 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class LoadoutTypeStatusLiveSync implements ShipTypeStatusObserver {
 
-  private final LoadoutRepository loadouts;
-  private final LoadoutLiveSync liveSync;
-  private final LoadoutShares shares;
+  private final LoadoutTypeSignals signals;
 
   @Override
   @Transactional(propagation = Propagation.MANDATORY)
@@ -55,8 +53,7 @@ public class LoadoutTypeStatusLiveSync implements ShipTypeStatusObserver {
             .map(ShipTypeStatusChange::shipTypeId)
             .toList();
     if (!moved.isEmpty()) {
-      loadouts.findOwnersOfTypes(moved).forEach(liveSync::loadoutsChanged);
-      shares.changed(loadouts.findIdsOfTypes(moved));
+      signals.changed(moved);
     }
     return Map.of();
   }

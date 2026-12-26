@@ -46,6 +46,7 @@ class LoadoutDisputes {
 
   private final LoadoutValueReportRepository reports;
   private final DisputedValueRepository disputed;
+  private final LoadoutTypeSignals signals;
   private final ApplicationEventPublisher eventPublisher;
   private final Clock clock;
 
@@ -67,7 +68,7 @@ class LoadoutDisputes {
 
   /**
    * Marks a value once enough members reported it off in the same direction, and tells the
-   * administrators of a new mark.
+   * administrators and the open loadout pages of a new mark.
    *
    * @param reported the value
    * @param shipType the name of its ship type
@@ -86,16 +87,19 @@ class LoadoutDisputes {
             clock.instant());
     if (marked > 0) {
       eventPublisher.publishEvent(LoadoutNotices.valueDisputed(reported.shipTypeId(), shipType));
+      signals.changed(List.of(reported.shipTypeId()));
     }
   }
 
   /**
-   * Takes the mark from a value.
+   * Takes the mark from a value and tells the open loadout pages when it carried one.
    *
    * @param reported the value
    */
   void settle(@NotNull ReportedValue reported) {
-    disputed.unmark(reported);
+    if (disputed.unmark(reported) > 0) {
+      signals.changed(List.of(reported.shipTypeId()));
+    }
   }
 
   private static long reporters(@NotNull List<LoadoutValueReport> reports, int direction) {

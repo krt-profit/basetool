@@ -59,6 +59,9 @@ class LoadoutRoomsTest {
 
   @Autowired private LoadoutCommandService commands;
   @Autowired private LoadoutNoteService notes;
+  @Autowired private LoadoutShareService sharing;
+  @Autowired private LoadoutShares shares;
+  @Autowired private LoadoutValueModeration moderation;
   @Autowired private SquadronRepository squadrons;
   @Autowired private ApplicationContext context;
   @MockitoSpyBean private LiveSyncPublisher publisher;
@@ -121,6 +124,40 @@ class LoadoutRoomsTest {
     notes.delete(member, loadout, note.id(), note.version());
 
     verify(publisher, never()).publishAfterCommit(eq(hangar()), any());
+  }
+
+  @Test
+  void aValueThatBecomesDisputedOrIsSettled_reachesThePagesOfItsShipType_onceEach() {
+    ValuedLoadout valued = ValuedLoadout.of(context);
+    ValuedLoadout.Held first = valued.held("first");
+    ValuedLoadout.Held bystander = valued.held("bystander");
+    sharing.share(bystander.member().getId(), bystander.id());
+    LiveSyncTopic share =
+        LiveSyncTopic.of(
+            LiveSyncTopicClass.LOADOUT_SHARE, shares.shareIdOf(bystander.id()).orElseThrow());
+    valued.report(first, 30.0, null);
+    valued.report(valued.held("second"), 30.0, null);
+    clearInvocations(publisher);
+
+    valued.report(valued.held("third"), 30.0, null);
+    heardOnce(own(first), own(bystander), share);
+    valued.report(valued.held("fourth"), 30.0, null);
+    verify(publisher, never()).publishAfterCommit(eq(share), any());
+
+    moderation.close(
+        new ValueReportsCloseRequest(valued.alpha(), LoadoutReportOutcome.REJECTED, 4));
+    heardOnce(own(first), own(bystander), share);
+  }
+
+  private void heardOnce(LiveSyncTopic... rooms) {
+    for (LiveSyncTopic room : rooms) {
+      verify(publisher).publishAfterCommit(eq(room), any());
+    }
+    clearInvocations(publisher);
+  }
+
+  private static LiveSyncTopic own(ValuedLoadout.Held held) {
+    return LiveSyncTopic.of(LiveSyncTopicClass.LOADOUTS_OWN, held.member().getId());
   }
 
   private void heard() {

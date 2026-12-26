@@ -66,6 +66,7 @@ public interface DisputedValueRepository extends Repository<DisputedValue, Dispu
    * Takes the mark from a value.
    *
    * @param reported the value
+   * @return {@code 0} when the value carried no mark
    */
   @Modifying(flushAutomatically = true, clearAutomatically = true)
   @Query(
@@ -75,7 +76,7 @@ public interface DisputedValueRepository extends Repository<DisputedValue, Dispu
         AND d.buildVersion = :#{#reported.buildVersion()}
         AND d.formulaVersion = :#{#reported.formulaVersion()}
       """)
-  void unmark(@Param("reported") ReportedValue reported);
+  int unmark(@Param("reported") ReportedValue reported);
 
   /**
    * Lists the disputed values of a ship type.
