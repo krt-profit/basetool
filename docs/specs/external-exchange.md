@@ -1515,8 +1515,10 @@ change set refuses exactly the types `catalog/resolve` answers `holdable: false`
   its snapshot never carry one, and a `link`, an `upsert` with `shipId` or a `remove` naming a
   loaner's id is `rejected / IS_LOANER`; no ship op locks (`lockOwnedById`), changes or counts a
   `LOANER` row. The member's own ships a change set names are locked in ascending id order before the
-  first op is planned (`ExchangeNamedShipLocks`), so a batch and a bulk change in the web queue
-  instead of deadlocking, whatever order the client names the ships in. A change set's creates, retypes and removals change the member's loaners once,
+  first op is planned (`ExchangeNamedShipLocks`), and the mission units of the ships it removes or
+  retypes in ascending id order before the first op is applied (`ShipCommands#lockMissionUnits`), so
+  a batch and a bulk change in the web queue instead of deadlocking, whatever order the client names
+  the ships in. A change set's creates, retypes and removals change the member's loaners once,
   after the batch (REQ-HANGAR-036); so does its undo, and a loaner that returns starts afresh with a
   new `loanerId`; no undo restores a loaner itself. A client reads the loaners from their own feed,
   `GET /exchange/v1/me/loaners` (REQ-XCH-058), and changes them through their own change sets
@@ -4589,7 +4591,8 @@ retypes or removes a loaner: the member holds them by the grant rule alone (REQ-
   with `409 RELOCATION_PENDING`.
 - **Locks.** The plan takes the member's loaner locks first (REQ-HANGAR-036,
   `ShipCommands#lockLoaners`), since a hide or a show moves the member's marks, then the
-  member's loaners the ops name, in ascending id order (`ExchangeNamedShipLocks`). A catalogue update that holds the
+  member's loaners the ops name, in ascending id order (`ExchangeNamedShipLocks`), and before the
+  first op is applied the mission units of the loaners it hides. A catalogue update that holds the
   loaner-grants lock past the 1.5 s bound refuses the whole set with `409 HANGAR_LOANERS_BUSY`, as
   it does a ship change set.
 - **Journal and undo.** The journaled resource `LOANER` (REQ-XCH-022, ADR-0285) with one journal

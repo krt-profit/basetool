@@ -323,7 +323,7 @@ their active mark; a dropped one takes its loadouts with it (REQ-LOADOUT-019, RE
   account rows. Before the ships move it drops the source's loaners of the types the target holds;
   the source's other loaners move with its ships. The merge moves the source's unit
   responsibilities only later (`MissionUserReassignment`), so a dropped loaner leaves its units
-  through `ShipLeavesMissionsObserver#shipLeaves` with the merge's `AccountMerge`: a unit the source
+  through `ShipLeavesMissionsObserver#shipsLeave` with the merge's `AccountMerge`: a unit the source
   is responsible for addresses its gap notice to the target, any other unit to its responsible
   member as before, and the mission leadership is told as always. The target is reconciled
   afterwards (`ACCOUNT_MERGE`). A dropped duplicate is in `HANGAR_LOANERS_RECONCILED` against the source

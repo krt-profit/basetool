@@ -29,13 +29,30 @@ import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.NativeQuery;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 /** Spring Data repository for Mission Unit. */
 public interface MissionUnitRepository extends JpaRepository<MissionUnit, UUID> {
-  /** Derived Spring-Data query - returns entities matching {@code ShipId}. */
-  List<MissionUnit> findByShipId(UUID shipId);
+  /**
+   * Finds the mission units that carry one of the given ships.
+   *
+   * @param shipIds the ships
+   * @return the units, ordered by id
+   */
+  List<MissionUnit> findByShipIdInOrderById(Collection<UUID> shipIds);
+
+  /**
+   * Locks the mission units that carry one of the given ships, by their ids, until the transaction
+   * ends. Rows that only refer to a unit can still be written.
+   *
+   * @param shipIds the ships, at least one
+   * @return the locked units' ids
+   */
+  @NativeQuery(
+      "SELECT id FROM mission_unit WHERE ship_id IN (:shipIds) ORDER BY id FOR NO KEY UPDATE")
+  List<UUID> lockIdsCarrying(@Param("shipIds") Collection<UUID> shipIds);
 
   /**
    * Counts the given ships at least one mission unit carries, for the loaner dry run

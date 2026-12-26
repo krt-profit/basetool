@@ -118,7 +118,7 @@ class HangarUserErasureTest {
     InOrder order = inOrder(shipLeavesMissionsObserver, shipRepository);
     order.verify(shipLeavesMissionsObserver).beforeOwnerShipsDelete(userId);
     order.verify(shipRepository).deleteByOwnerId(userId);
-    verify(shipLeavesMissionsObserver, never()).shipLeaves(any(), any());
+    verify(shipLeavesMissionsObserver, never()).shipsLeave(any(), any());
   }
 
   @Test

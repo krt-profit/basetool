@@ -186,7 +186,8 @@ public class ExchangeShipWriteService
    * Writes the planned links, creates, updates and removals, then brings the member's loaners in
    * line once, counting the loaners it added and removed and the mission units the removals, the
    * retypes to a concept type and the removed loaners detach, and refreshes the member's hangar
-   * afterwards; a dry run counts none.
+   * afterwards; a dry run counts none. The mission units of the ships the batch removes or retypes
+   * are locked together before the first op writes.
    *
    * @param caller the caller
    * @param batch the change set's id
@@ -200,6 +201,13 @@ public class ExchangeShipWriteService
       @NotNull UUID batch,
       @NotNull List<Planned<Change>> plan,
       boolean dryRun) {
+    if (!dryRun) {
+      shipCommands.lockMissionUnits(
+          plan.stream()
+              .map(p -> p instanceof Write<Change>(Change change) ? leavingShip(change) : null)
+              .filter(Objects::nonNull)
+              .toList());
+    }
     return new Execution<>() {
       private int detached;
       private LoanerSettlement loaners = LoanerSettlement.NONE;
@@ -711,6 +719,23 @@ public class ExchangeShipWriteService
     return CLIENT_CHANNEL.equals(change.getSourceChannel())
         && caller.clientId().equals(change.getSourceClient())
         && caller.installationKey().equals(change.getSourceKey());
+  }
+
+  /**
+   * Names the ship a planned change may take out of its mission units.
+   *
+   * @param planned the change
+   * @return the ship of a removal or a retype, or {@code null} for any other change
+   */
+  private static @Nullable UUID leavingShip(@NotNull Change planned) {
+    return switch (planned) {
+      case Remove remove -> remove.shipId();
+      case Update update ->
+          Objects.equals(update.before().shipType(), update.dto().shipTypeId())
+              ? null
+              : update.shipId();
+      case Link _, Create _ -> null;
+    };
   }
 
   /**

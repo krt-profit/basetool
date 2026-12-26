@@ -264,9 +264,10 @@ public class HangarLoanerVisibility {
       Instant now = clock.instant();
       for (Ship loaner : loaners) {
         marks.hide(userId, loaner.getShipType().getId(), now);
-        detached +=
-            shipLeavesMissionsObserver.shipLeaves(loaner.getId(), ShipLeaveCause.LOANER_HIDDEN);
       }
+      detached =
+          shipLeavesMissionsObserver.shipsLeave(
+              loaners.stream().map(Ship::getId).toList(), ShipLeaveCause.LOANER_HIDDEN);
     } else {
       marks.show(userId, loaners.stream().map(loaner -> loaner.getShipType().getId()).toList());
     }

@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.hangar.api;
 
+import java.util.Collection;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -42,6 +43,14 @@ public interface ShipCommands {
    *     bound; the caller's transaction can only roll back
    */
   void lockLoaners(@NotNull UUID member);
+
+  /**
+   * Locks the mission units that carry some ships, in ascending id order, before a batch of writes
+   * releases them one after the other; the caller holds the ships' row locks.
+   *
+   * @param shipIds the ships the batch deletes, retypes or hides
+   */
+  void lockMissionUnits(@NotNull Collection<UUID> shipIds);
 
   /**
    * Brings the member's loaners in line with their ships after a batch of writes; the caller took

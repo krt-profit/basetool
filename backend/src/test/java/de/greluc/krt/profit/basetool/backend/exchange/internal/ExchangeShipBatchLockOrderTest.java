@@ -31,10 +31,13 @@ import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarShipOriginSer
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.kernel.Roles;
 import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
+import de.greluc.krt.profit.basetool.backend.support.CrossedMissionUnits;
 import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
 import de.greluc.krt.profit.basetool.backend.support.LockRace;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -49,8 +52,9 @@ import tools.jackson.databind.ObjectMapper;
 
 /**
  * Plays a client's batch that names a member's ships or loaners in descending id order against the
- * member's own bulk change, which locks them in ascending order. The batches are dry runs, which
- * take the same locks and write nothing.
+ * member's own bulk change, which locks them in ascending order; these batches are dry runs, which
+ * take the same locks and write nothing. A batch that releases several mission units runs for real
+ * against a writer that locks the units in ascending order.
  */
 @SpringBootTest
 class ExchangeShipBatchLockOrderTest {
@@ -100,7 +104,7 @@ class ExchangeShipBatchLockOrderTest {
         objectMapper.readValue(
             batch(
                 "{\"op\":\"link\",\"externalId\":\"vk-%1$s\",\"shipId\":\"%1$s\"}",
-                ascending.reversed()),
+                ascending.reversed(), true),
             ExchangeShipChangeSet.class);
 
     ExchangeChangeResultDto result =
@@ -125,7 +129,7 @@ class ExchangeShipBatchLockOrderTest {
         objectMapper.readValue(
             batch(
                 "{\"op\":\"update\",\"loanerId\":\"%s\",\"version\":0,\"fitted\":true}",
-                ascending.reversed()),
+                ascending.reversed(), true),
             ExchangeLoanerChangeSet.class);
 
     ExchangeChangeResultDto result =
@@ -139,14 +143,65 @@ class ExchangeShipBatchLockOrderTest {
     assertThat(result.applied()).isEqualTo(2);
   }
 
+  @Test
+  void aShipBatchThatRemovesTheShipsOfTwoUnitsAndAUnitWriter_doNotDeadlock() throws Exception {
+    ShipType type = hangar.shipType("Gladius", true);
+    List<UUID> removed =
+        List.of(hangar.ship(member, type).getId(), hangar.ship(member, type).getId());
+    ExchangeShipChangeSet batch =
+        objectMapper.readValue(
+            batch("{\"op\":\"remove\",\"shipId\":\"%s\",\"version\":0}", removed, false),
+            ExchangeShipChangeSet.class);
+
+    assertReleased(removed, () -> shipWrites.applyConfirmed(caller, batch));
+  }
+
+  @Test
+  void aLoanerBatchThatHidesTheLoanersOfTwoUnitsAndAUnitWriter_doNotDeadlock() throws Exception {
+    List<UUID> hidden =
+        List.of(
+            hangar.ship(member, hangar.shipType("Polaris", true), HangarFixtures.LOANER).getId(),
+            hangar.ship(member, hangar.shipType("Mole", true), HangarFixtures.LOANER).getId());
+    ExchangeLoanerChangeSet batch =
+        objectMapper.readValue(
+            batch("{\"op\":\"hide\",\"loanerId\":\"%s\"}", hidden, false),
+            ExchangeLoanerChangeSet.class);
+
+    assertReleased(hidden, () -> loanerWrites.applyConfirmed(caller, batch));
+  }
+
+  private void assertReleased(List<UUID> ships, Supplier<ExchangeChangeResultDto> write)
+      throws Exception {
+    registerClient();
+    CrossedMissionUnits units =
+        CrossedMissionUnits.carrying(jdbc, committed, ships.getFirst(), ships.getLast());
+
+    ExchangeChangeResultDto result = units.besideAUnitWriter(race, null, write);
+
+    assertThat(result.applied()).isEqualTo(2);
+    assertThat(result.detachedFromMissions()).isEqualTo(2);
+    assertThat(units.ships()).hasSize(2).containsOnlyNulls();
+  }
+
+  /** Registers the caller's client, which a batch that writes journals its changes for. */
+  private void registerClient() {
+    ExchangeClient client = new ExchangeClient();
+    client.setClientId(caller.clientId());
+    client.setDisplayName("Lock test");
+    client.setStatus(ExchangeClientStatus.ACTIVE);
+    client.setCapabilities(EnumSet.of(ExchangeCapability.HANGAR_WRITE));
+    committed.exchangeClient(
+        context.getBean(ExchangeClientRepository.class).saveAndFlush(client).getId());
+  }
+
   private List<UUID> ships(User holder) {
     return jdbc.queryForList(
         "SELECT id FROM ship WHERE owner_id = ? ORDER BY id", UUID.class, holder.getId());
   }
 
-  private static String batch(String op, List<UUID> ships) {
+  private static String batch(String op, List<UUID> ships, boolean dryRun) {
     return ships.stream()
         .map(op::formatted)
-        .collect(Collectors.joining(",", "{\"dryRun\":true,\"ops\":[", "]}"));
+        .collect(Collectors.joining(",", "{\"dryRun\":" + dryRun + ",\"ops\":[", "]}"));
   }
 }

@@ -26,6 +26,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.LoanerGrants;
 import de.greluc.krt.profit.basetool.backend.hangar.api.AccountMerge;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLeaveCause;
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLeavesMissionsObserver;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLoadoutCount;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.LoanerPlan.EndedLoaner;
@@ -89,6 +90,7 @@ class LoanerHoldings {
   private final LoanerRowRepository rows;
   private final ShipRepository shipRepository;
   private final HangarShipRemoval shipRemoval;
+  private final ShipLeavesMissionsObserver shipLeavesMissionsObserver;
   private final HomeLocationPreference homeLocations;
   private final UserRepository userRepository;
   private final OrgUnitStampingService orgUnitStampingService;
@@ -287,7 +289,7 @@ class LoanerHoldings {
 
   /**
    * Deletes the loaner rows the members no longer hold, member by member, releasing their mission
-   * units.
+   * units, which it locks for all members first.
    *
    * @param ended the rows to delete, locked
    * @param removal deletes one member's locked rows and returns how many units they were detached
@@ -312,6 +314,7 @@ class LoanerHoldings {
                     ship -> Objects.requireNonNull(memberByLoaner.get(ship.getId())),
                     TreeMap::new,
                     Collectors.toList()));
+    shipLeavesMissionsObserver.lockUnitsOf(memberByLoaner.keySet());
     byMember.forEach((member, ships) -> {
       releasedByMember.put(member, removal.apply(ships));
       removedByMember.put(

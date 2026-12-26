@@ -61,11 +61,10 @@ public record UnitShipRelease(
    * Captures what a loaded unit names before its ship is cleared.
    *
    * @param unit the unit that still carries the ship
-   * @param shipId the ship that leaves the unit
+   * @param ship the ship that leaves the unit
    * @return the release of that unit
    */
-  static @NotNull UnitShipRelease of(@NotNull MissionUnit unit, @NotNull UUID shipId) {
-    Ship ship = unit.getShip();
+  static @NotNull UnitShipRelease of(@NotNull MissionUnit unit, @NotNull Ship ship) {
     return new UnitShipRelease(
         unit.getId(),
         unit.getName(),
@@ -73,8 +72,8 @@ public record UnitShipRelease(
         unit.getMission().getName(),
         unit.getMission().getStatus(),
         unit.getResponsibleUser() == null ? null : unit.getResponsibleUser().getId(),
-        shipId,
-        ship == null || ship.getShipType() == null ? null : ship.getShipType().getName());
+        ship.getId(),
+        ship.getShipType() == null ? null : ship.getShipType().getName());
   }
 
   /**

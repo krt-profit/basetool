@@ -228,13 +228,12 @@ class HangarServiceTest {
     ship2.setId(shipId2);
 
     when(shipRepository.lockAllOwnedByOrderById(userId)).thenReturn(List.of(ship1, ship2));
-    when(shipLeavesMissionsObserver.shipLeaves(shipId1, ShipLeaveCause.DELETED)).thenReturn(1);
-    when(shipLeavesMissionsObserver.shipLeaves(shipId2, ShipLeaveCause.DELETED)).thenReturn(0);
+    List<UUID> shipIds = List.of(shipId1, shipId2);
+    when(shipLeavesMissionsObserver.shipsLeave(shipIds, ShipLeaveCause.DELETED)).thenReturn(1);
 
     hangarService.deleteAllShipsForUser(userId);
 
-    verify(shipLeavesMissionsObserver).shipLeaves(shipId1, ShipLeaveCause.DELETED);
-    verify(shipLeavesMissionsObserver).shipLeaves(shipId2, ShipLeaveCause.DELETED);
+    verify(shipLeavesMissionsObserver).shipsLeave(shipIds, ShipLeaveCause.DELETED);
     verify(entityManager, times(1)).flush();
     verify(shipRepository, times(1)).deleteAll(List.of(ship1, ship2));
     verify(auditService)
@@ -253,7 +252,7 @@ class HangarServiceTest {
 
     hangarService.deleteAllShipsForUser(userId);
 
-    verify(shipLeavesMissionsObserver, never()).shipLeaves(any(), any());
+    verify(shipLeavesMissionsObserver, never()).shipsLeave(any(), any());
     verify(shipRepository, never()).deleteAll(anyList());
     verify(entityManager, never()).flush();
     verifyNoInteractions(auditService);
@@ -353,13 +352,14 @@ class HangarServiceTest {
     de.greluc.krt.profit.basetool.backend.orgunit.api.Squadron unit = squadron(UUID.randomUUID());
     ship.setOwningOrgUnit(unit);
     when(shipRepository.lockAllByIdOrderById(List.of(shipId))).thenReturn(List.of(ship));
-    when(shipLeavesMissionsObserver.shipLeaves(shipId, ShipLeaveCause.DELETED)).thenReturn(1);
+    when(shipLeavesMissionsObserver.shipsLeave(List.of(shipId), ShipLeaveCause.DELETED))
+        .thenReturn(1);
 
     hangarService.deleteShip(userId, shipId);
 
     verify(unitLiveSync).shipsChanged(List.of(unit));
 
-    verify(shipLeavesMissionsObserver).shipLeaves(shipId, ShipLeaveCause.DELETED);
+    verify(shipLeavesMissionsObserver).shipsLeave(List.of(shipId), ShipLeaveCause.DELETED);
     verify(auditService)
         .record(
             eq(HangarAuditEventType.HANGAR_SHIP_DELETED),

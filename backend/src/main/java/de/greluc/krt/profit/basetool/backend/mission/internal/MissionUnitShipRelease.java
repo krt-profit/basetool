@@ -23,6 +23,7 @@ import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
 import de.greluc.krt.profit.basetool.backend.audit.api.MissionAuditEventType;
 import de.greluc.krt.profit.basetool.backend.hangar.api.AccountMerge;
+import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLeaveCause;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLeavesMissionsObserver;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserService;
@@ -35,6 +36,7 @@ import de.greluc.krt.profit.basetool.backend.notification.api.events.ActorRef;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.function.UnaryOperator;
 import lombok.RequiredArgsConstructor;
@@ -67,31 +69,47 @@ public class MissionUnitShipRelease implements ShipLeavesMissionsObserver {
 
   @Override
   @Transactional(propagation = Propagation.MANDATORY)
-  public int shipLeaves(@NotNull UUID shipId, @NotNull ShipLeaveCause cause) {
-    return release(shipId, cause, UnaryOperator.identity());
+  public void lockUnitsOf(@NotNull Collection<UUID> shipIds) {
+    if (!shipIds.isEmpty()) {
+      missionUnitRepository.lockIdsCarrying(shipIds);
+    }
   }
 
   @Override
   @Transactional(propagation = Propagation.MANDATORY)
-  public int shipLeaves(
-      @NotNull UUID shipId, @NotNull ShipLeaveCause cause, @NotNull AccountMerge merge) {
-    return release(shipId, cause, unitRelease -> unitRelease.withResponsibleMerged(merge));
+  public int shipsLeave(@NotNull Collection<UUID> shipIds, @NotNull ShipLeaveCause cause) {
+    return release(shipIds, cause, UnaryOperator.identity());
+  }
+
+  @Override
+  @Transactional(propagation = Propagation.MANDATORY)
+  public int shipsLeave(
+      @NotNull Collection<UUID> shipIds,
+      @NotNull ShipLeaveCause cause,
+      @NotNull AccountMerge merge) {
+    return release(shipIds, cause, unitRelease -> unitRelease.withResponsibleMerged(merge));
   }
 
   /**
-   * Releases the ship from the units its cause names, each reported as {@code addressing} makes it.
+   * Releases the ships from the units their cause names, each reported as {@code addressing} makes
+   * it. Locks the units of all ships before it writes the first one, since every flush in between
+   * locks the units written so far.
    *
-   * @param shipId the ship that leaves its missions
-   * @param cause why it leaves them
+   * @param shipIds the ships that leave their missions
+   * @param cause why they leave them
    * @param addressing what each unit's release names as its responsible member
    * @return the number of mission units released
    */
   private int release(
-      @NotNull UUID shipId,
+      @NotNull Collection<UUID> shipIds,
       @NotNull ShipLeaveCause cause,
       @NotNull UnaryOperator<UnitShipRelease> addressing) {
+    if (shipIds.isEmpty()) {
+      return 0;
+    }
+    missionUnitRepository.lockIdsCarrying(shipIds);
     List<MissionUnit> units =
-        missionUnitRepository.findByShipId(shipId).stream()
+        missionUnitRepository.findByShipIdInOrderById(shipIds).stream()
             .filter(unit ->
                 cause.leavesFinishedMissions()
                     || !UnitShipRelease.isFinished(unit.getMission().getStatus()))
@@ -101,7 +119,8 @@ public class MissionUnitShipRelease implements ShipLeavesMissionsObserver {
     }
     ActorRef actor = userService.currentActor();
     for (MissionUnit unit : units) {
-      UnitShipRelease release = addressing.apply(UnitShipRelease.of(unit, shipId));
+      Ship ship = Objects.requireNonNull(unit.getShip());
+      UnitShipRelease release = addressing.apply(UnitShipRelease.of(unit, ship));
       unit.setShip(null);
       missionUnitRepository.save(unit);
       report(release, cause, actor);

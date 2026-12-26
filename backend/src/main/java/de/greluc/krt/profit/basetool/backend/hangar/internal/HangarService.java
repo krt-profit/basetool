@@ -473,7 +473,8 @@ public class HangarService {
     }
     int detached =
         leavesMissions
-            ? shipLeavesMissionsObserver.shipLeaves(saved.getId(), ShipLeaveCause.NOT_FLIGHT_READY)
+            ? shipLeavesMissionsObserver.shipsLeave(
+                List.of(saved.getId()), ShipLeaveCause.NOT_FLIGHT_READY)
             : 0;
     return new ShipUpdate(saved, detached);
   }
@@ -495,7 +496,7 @@ public class HangarService {
   /**
    * Deletes a ship owned by {@code userId} after detaching it from any mission units; the member's
    * loaners follow (REQ-HANGAR-036). The ship and the loaners that end or change with it are locked
-   * together, in ascending id order, before a mission unit is written.
+   * together, in ascending id order, then the mission units that carry them.
    *
    * @param userId calling user's id
    * @param shipId ship primary key
@@ -509,8 +510,10 @@ public class HangarService {
   public int deleteShip(@NotNull UUID userId, @NotNull UUID shipId) {
     memberLoaners.lock(userId);
     Set<UUID> loaners = memberLoaners.writtenWithout(userId, shipId);
-    shipRepository.lockIds(Stream.concat(Stream.of(shipId), loaners.stream()).toList());
+    List<UUID> written = Stream.concat(Stream.of(shipId), loaners.stream()).toList();
+    shipRepository.lockIds(written);
     Ship ship = requireDeletable(userId, shipId);
+    shipLeavesMissionsObserver.lockUnitsOf(written);
     int detached = removeShip(userId, ship, LoadoutLossNotice.UNLESS_OWNER_ACTS);
     memberLoaners.settle(userId, LoanerTrigger.SHIP_WRITE);
     return detached;
@@ -573,17 +576,17 @@ public class HangarService {
   /**
    * Removes every ship a member owns („Hangar leeren"), with the unit-detach-then-delete sequence
    * of {@link #deleteShip}; the member's loaners leave with their granting ships (REQ-HANGAR-036).
-   * The ships are locked and go in ascending id order, as every writer of several ships takes them.
+   * The ships, loaners included, are locked in ascending id order, then the mission units that
+   * carry them.
    *
    * @param userId owning user's id
    */
   @Transactional
   public void deleteAllShipsForUser(@NotNull UUID userId) {
     memberLoaners.lock(userId);
-    List<Ship> ships =
-        shipRepository.lockAllOwnedByOrderById(userId).stream()
-            .filter(ship -> !ship.isLoaner())
-            .toList();
+    List<Ship> owned = shipRepository.lockAllOwnedByOrderById(userId);
+    shipLeavesMissionsObserver.lockUnitsOf(owned.stream().map(Ship::getId).toList());
+    List<Ship> ships = owned.stream().filter(ship -> !ship.isLoaner()).toList();
     if (ships.isEmpty()) {
       log.debug("deleteAllShipsForUser: no ships found for user {}", userId);
     } else {

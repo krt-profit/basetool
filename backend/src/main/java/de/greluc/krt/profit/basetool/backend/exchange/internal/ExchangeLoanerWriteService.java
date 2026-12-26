@@ -184,7 +184,8 @@ public class ExchangeLoanerWriteService
 
   /**
    * Writes the planned updates, hides and shows, counting the mission units the hides release, and
-   * refreshes the member's hangar afterwards; a dry run counts none.
+   * refreshes the member's hangar afterwards; a dry run counts none. The mission units of the
+   * loaners the batch hides are locked together before the first op writes.
    *
    * @param caller the client, installation and member the batch writes for
    * @param batch the change set's id
@@ -198,6 +199,16 @@ public class ExchangeLoanerWriteService
       @NotNull UUID batch,
       @NotNull List<Planned<Change>> plan,
       boolean dryRun) {
+    if (!dryRun) {
+      shipCommands.lockMissionUnits(
+          plan.stream()
+              .map(p ->
+                  p instanceof Write<Change>(Visibility(UUID loanerId, var _, boolean hide)) && hide
+                      ? loanerId
+                      : null)
+              .filter(Objects::nonNull)
+              .toList());
+    }
     return new Execution<>() {
       private int detached;
 

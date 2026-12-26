@@ -37,12 +37,12 @@ import org.jetbrains.annotations.NotNull;
 import org.springframework.stereotype.Component;
 
 /**
- * The ordinary deletion path of ships: each ship first leaves its missions through {@link
- * ShipLeavesMissionsObserver} with its cause, {@link ShipLeaveCause#DELETED} for a deleted ship and
- * {@link ShipLeaveCause#LOANER_ENDED} for a loaner the member no longer holds, so a mission unit is
- * released with its notice, then the ships go with their loadouts and the unit hangar overviews
- * refresh after the commit. A member who did not remove a ship themself hears of the loadouts that
- * went with it (REQ-LOADOUT-055). The caller records its own audit event.
+ * The ordinary deletion path of ships: the ships first leave their missions through {@link
+ * ShipLeavesMissionsObserver} with their cause, {@link ShipLeaveCause#DELETED} for a deleted ship
+ * and {@link ShipLeaveCause#LOANER_ENDED} for a loaner the member no longer holds, so a mission
+ * unit is released with its notice, then the ships go with their loadouts and the unit hangar
+ * overviews refresh after the commit. A member who did not remove a ship themself hears of the
+ * loadouts that went with it (REQ-LOADOUT-055). The caller records its own audit event.
  */
 @Component
 @RequiredArgsConstructor
@@ -68,7 +68,7 @@ class HangarShipRemoval {
       @NotNull List<Ship> ships, @NotNull ShipLeaveCause cause, @NotNull LoadoutLossNotice notice) {
     return remove(
         ships,
-        shipId -> shipLeavesMissionsObserver.shipLeaves(shipId, cause),
+        shipIds -> shipLeavesMissionsObserver.shipsLeave(shipIds, cause),
         (ship, loadouts) -> noteLoss(notice, ship, ship.getOwner().getId(), loadouts));
   }
 
@@ -87,28 +87,27 @@ class HangarShipRemoval {
       @NotNull List<Ship> ships, @NotNull ShipLeaveCause cause, @NotNull AccountMerge merge) {
     return remove(
         ships,
-        shipId -> shipLeavesMissionsObserver.shipLeaves(shipId, cause, merge),
+        shipIds -> shipLeavesMissionsObserver.shipsLeave(shipIds, cause, merge),
         (ship, loadouts) -> noteLoss(LoadoutLossNotice.ALWAYS, ship, merge.target(), loadouts));
   }
 
   /**
-   * Lets each ship leave its missions, then deletes the ships.
+   * Lets the ships leave their missions, then deletes them.
    *
    * @param ships the managed ships to delete
-   * @param leave releases one ship's mission units and returns how many it released
+   * @param leave releases the ships' mission units and returns how many it released
    * @param loss notes the number of loadouts one ship takes along
    * @return what the ships took along
    */
   @NotNull
   private RemovedShips remove(
       @NotNull List<Ship> ships,
-      @NotNull ToIntFunction<UUID> leave,
+      @NotNull ToIntFunction<List<UUID>> leave,
       @NotNull ObjLongConsumer<Ship> loss) {
-    final Map<UUID, ShipLoadoutCount> loadouts =
-        shipLoadoutObserver.shipsLeave(ships.stream().map(Ship::getId).toList());
-    int detached = 0;
+    List<UUID> shipIds = ships.stream().map(Ship::getId).toList();
+    final Map<UUID, ShipLoadoutCount> loadouts = shipLoadoutObserver.shipsLeave(shipIds);
+    final int detached = leave.applyAsInt(shipIds);
     for (Ship ship : ships) {
-      detached += leave.applyAsInt(ship.getId());
       ShipLoadoutCount taken = loadouts.get(ship.getId());
       if (taken != null) {
         loss.accept(ship, taken.loadouts());
