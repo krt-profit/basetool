@@ -1602,6 +1602,24 @@ val testFlightEditsJs =
     inputs.dir(layout.projectDirectory.dir("src/main/resources/templates/traderoute"))
   }
 
+val testFlightStartJs =
+  registerNodeScriptTest(
+    "testFlightStartJs",
+    "Tests of the start of a flight and of the bar every page shows while the member flies (REQ-TRADE-134, REQ-TRADE-135, REQ-TRADE-161).",
+    "scripts/flight-start.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/mini-dom.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/flight-harness.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/flight-page.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/route-harness.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/route-page.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/traderoute"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/templates/traderoute"))
+  }
+
 val testFlightStoreJs =
   registerNodeScriptTest(
     "testFlightStoreJs",
@@ -2414,6 +2432,7 @@ tasks.named("check").configure {
     testRefineryOrdersFilterJs,
     testReputationUnitJs,
     testFlightEditsJs,
+    testFlightStartJs,
     testFlightStoreJs,
     testFlightTicksJs,
     testFlightViewJs,

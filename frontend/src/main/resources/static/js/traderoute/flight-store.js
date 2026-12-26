@@ -27,7 +27,7 @@
 /** The address of the member's flight. */
 const FLIGHT = '/api/proxy/trade-routes/flight';
 
-/** The HTTP status of a member who flies nothing. */
+/** The HTTP status of a write to a flight that is over. */
 const NONE = 404;
 
 /** The statuses after which only the server knows whether a write counts: no answer, no flight, an
@@ -48,7 +48,8 @@ const UNSETTLED = [0, NONE, 409];
  * What the store works with.
  *
  * @typedef {object} FlightPorts
- * @property {Pick<KrtFetchApi, 'write' | 'getJson'>} fetch the requests
+ * @property {Pick<KrtFetchApi, 'write' | 'getJson'>} fetch the requests; a read without a body says
+ *     that the member flies nothing
  * @property {() => boolean} online whether the browser has a connection
  */
 
@@ -59,6 +60,15 @@ const UNSETTLED = [0, NONE, 409];
  * @param {Flight | null} flight the flight, or null when the member flies nothing
  * @param {{ foreign: boolean }} change whether another device changed it
  * @returns {void}
+ */
+
+/**
+ * Tells whether a flight is as an unconfirmed write wants it.
+ *
+ * @callback Reached
+ * @param {Flight | null} flight the flight as the server has it
+ * @param {number} status the HTTP status of the write, 0 without an answer
+ * @returns {boolean} true when the write counts
  */
 
 /**
@@ -172,9 +182,9 @@ export class FlightStore {
     /** @returns {Promise<Flight | null | undefined>} the flight, undefined when nobody answers */
     async ask() {
         try {
-            return (await this.ports.fetch.getJson(FLIGHT)) ?? undefined;
-        } catch (error) {
-            return /** @type {{ status?: number }} */ (error).status === NONE ? null : undefined;
+            return await this.ports.fetch.getJson(FLIGHT);
+        } catch (_ignored) {
+            return undefined;
         }
     }
 
@@ -185,8 +195,8 @@ export class FlightStore {
      * @param {'POST' | 'PUT'} method how
      * @param {string} path what of the flight, empty for the flight itself
      * @param {unknown} payload the body
-     * @param {{ flightOf?: (body: any) => Flight | null, reached?: (flight: Flight | null) => boolean }} [how]
-     *     finds the flight in the answer, and whether a flight is as the write wants it
+     * @param {{ flightOf?: (body: any) => Flight | null, reached?: Reached }} [how] finds the flight in
+     *     the answer, and whether a flight is as the write wants it
      * @returns {Promise<FlightOutcome>} how it ended
      */
     write(method, path, payload, { flightOf = (body) => body, reached = () => false } = {}) {
@@ -226,7 +236,7 @@ export class FlightStore {
      *
      * @param {number} status the HTTP status, 0 without an answer
      * @param {string | null} message the reason of the server
-     * @param {(flight: Flight | null) => boolean} reached whether a flight is as the write wants it
+     * @param {Reached} reached whether a flight is as the write wants it
      * @returns {Promise<FlightOutcome>} how it ended
      */
     async settle(status, message, reached) {
@@ -234,9 +244,29 @@ export class FlightStore {
         const flight = await this.ask();
         if (flight === undefined) return { ok: false, reason: 'offline' };
         this.take(flight, false);
-        if (reached(flight)) return { ok: true };
+        if (reached(flight, status)) return { ok: true };
         if (flight === null) return { ok: false, reason: 'ended', message };
         return { ok: false, reason: status === 0 ? 'offline' : 'changed', message };
+    }
+
+    /**
+     * Starts a flight in the place of the shown one, which ends as abandoned.
+     *
+     * @param {{ jobId: string, routeIndex: number, sourceKind: string, savedRouteId?: string | null,
+     *     unitRouteId?: string | null }} request the computed route and what it was opened from
+     * @returns {Promise<FlightOutcome>} how it ended
+     */
+    start(request) {
+        const replacesFlightId = this.flight?.id ?? null;
+        return this.write(
+            'POST',
+            '',
+            { ...request, replacesFlightId },
+            {
+                reached: (flight, status) =>
+                    status === 0 && flight !== null && flight.id !== replacesFlightId,
+            },
+        );
     }
 
     /** @returns {string} the path of the shown flight */

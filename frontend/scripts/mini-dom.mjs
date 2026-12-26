@@ -23,7 +23,7 @@
  * tags, ids, classes, attributes, `:has()` and descendants.
  */
 
-const VOID_TAGS = new Set(['input', 'br', 'use', 'path', 'hr', 'img']);
+const VOID_TAGS = new Set(['input', 'br', 'use', 'path', 'hr', 'img', 'link']);
 const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'", '#x2F': '/' };
 const TOKEN =
     /<!--[\s\S]*?-->|<\/([\w:-]+)\s*>|<([\w:-]+)((?:\s+[^\s=>/]+(?:="[^"]*")?)*)\s*(\/?)>/g;

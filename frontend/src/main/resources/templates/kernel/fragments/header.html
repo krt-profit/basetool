@@ -56,6 +56,9 @@
             <script type="module" th:src="@{/js/notification/notifications.js}" th:attr="nonce=${cspNonce}"></script>
         </th:block>
     </nav>
+    <th:block th:if="${flightTopic != null}">
+        <th:block th:replace="~{traderoute/fragments/flight-bar :: flightBar}" />
+    </th:block>
 </header>
 </body>
 </html>

@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.frontend.traderoute.client;
 
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
+import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendServiceException;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.FlightHistoryDetail;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.FlightHistoryLine;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.FlightMarksRequest;
@@ -32,6 +33,7 @@ import de.greluc.krt.profit.basetool.frontend.traderoute.model.RouteJob;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.SavedRouteLabel;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.SavedRouteSummary;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
@@ -50,6 +52,9 @@ public class FlightBackendClient {
   private static final String HISTORY = "/api/v1/trade-routes/flight-history";
   private static final String ENTRY = HISTORY + "/{entryId}";
 
+  /** The problem code of a member who flies nothing. */
+  private static final String NO_FLIGHT = "TRADE_ROUTE_NO_FLIGHT";
+
   private static final ParameterizedTypeReference<List<FlightHistoryLine>> LINES =
       new ParameterizedTypeReference<>() {};
 
@@ -59,10 +64,18 @@ public class FlightBackendClient {
   /**
    * Reads the flight the member flies.
    *
-   * @return the flight
+   * @return the flight, empty for a member who flies nothing
    */
-  public MemberFlight current() {
-    return backendApiClient.get(CURRENT, MemberFlight.class);
+  @NotNull
+  public Optional<MemberFlight> current() {
+    try {
+      return Optional.ofNullable(backendApiClient.get(CURRENT, MemberFlight.class));
+    } catch (BackendServiceException e) {
+      if (NO_FLIGHT.equals(e.getProblemCode())) {
+        return Optional.empty();
+      }
+      throw e;
+    }
   }
 
   /**

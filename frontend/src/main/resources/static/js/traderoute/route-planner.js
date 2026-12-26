@@ -103,6 +103,7 @@ function pageOf(source) {
  * @property {(conflict: Conflict) => Promise<'reload' | 'save' | null>} conflicted asks what becomes
  *     of an update whose route changed or is gone
  * @property {(view: RouteView) => Promise<void>} share shares the shown route
+ * @property {(view: RouteView) => Promise<void>} fly flies the shown route
  * @property {(view: RouteView, onAdded: AddedToUnit) => Promise<void>} toUnit adds the shown route to a unit
  * @property {(editor: RouteEditor, position: number) => void} insertStop lets the member choose a
  *     terminal for a further stop
@@ -271,6 +272,7 @@ export class RoutePlanner {
         if (action === 'save') this.save();
         if (action === 'update') this.update();
         if (action === 'share') this.ports.share(this.view);
+        if (action === 'fly') this.ports.fly(this.view);
         if (action === 'unit') this.toUnit();
         if (action === 'search') this.search();
     }

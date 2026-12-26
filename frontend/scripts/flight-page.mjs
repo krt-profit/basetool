@@ -32,37 +32,40 @@ const TOPIC = 'traderoutes:member';
  *
  * @param {object | null} state the flight, or null when the member flies nothing
  * @param {Record<string, (payload: any) => object>} [answers] what the backend answers beside it
+ * @param {object} [page] what else the page opens with
  * @returns {Promise<any>} the page with the flight the backend holds in `held.state`
  */
-export async function openFlight(state, answers = {}) {
+export async function openFlight(state, answers = {}, page = {}) {
     const held = { state };
-    const page = await openPage({
+    const opened = await openPage({
         templates: [
             'planner',
             'fragments/route-form',
             'fragments/route-dialogs',
             'fragments/flight-layer',
+            'fragments/flight-bar',
         ],
-        entry: 'trade-routes-planner',
+        entry: ['flight-bar', 'trade-routes-planner'],
         root: 'route-planner',
         data: { liveSyncTopic: TOPIC },
+        topic: TOPIC,
         hash: '#flight',
         answers: {
             ...READS,
-            [`GET ${FLIGHT}`]: () =>
-                held.state ? { body: held.state } : { status: 404, body: { code: 'NONE' } },
+            [`GET ${FLIGHT}`]: () => (held.state ? { body: held.state } : { status: 204 }),
             ...answers,
         },
-    });
-    const view = () => page.document.getElementById('flight-layer-content');
-    return {
         ...page,
+    });
+    const view = () => opened.document.getElementById('flight-layer-content');
+    return {
+        ...opened,
         held,
         settle,
         view,
         text: () => view().textContent.replace(/\s+/g, ' '),
         signal: async () => {
-            page.did.topics[TOPIC].onChanged(['flight']);
+            opened.did.topics[TOPIC].onChanged(['flight']);
             await settle();
         },
     };

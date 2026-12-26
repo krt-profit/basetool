@@ -2521,6 +2521,8 @@ in both message bundles. Phone means up to 768 px.
   entry, "Als neue Einheitsroute speichern" and "Als meine Route speichern" for everyone.
 - **Shared:** CTA "Als meine Route speichern", Losfliegen, "Im Planer bearbeiten", "Mit meinem
   Schiff berechnen" and Für Einheit; after an edit only "Als meine Route speichern".
+- "Losfliegen" stays after an edit and flies the current step (REQ-TRADE-134). A mission route opened in
+  the planner is not flown from there but from its mission (REQ-TRADE-162).
 - "Mit meinem Schiff berechnen" opens the planner with the ship group open.
 
 **Acceptance**
@@ -3434,11 +3436,14 @@ label is in both message bundles. Phone means up to 768 px.
 
 While a personal flight runs and its view is closed, a sticky bar under the header reads "Flug
 läuft", the route name, "Stopp n von m · <terminal>" or "unterwegs nach <terminal>", with CTA
-"Fortsetzen". The stop index sits under it (REQ-TRADE-078).
+"Fortsetzen", which opens the flight on the planner page. The stop index sits under it where it shows
+(REQ-TRADE-078). A page asks for the flight when it loads, when the member comes back to it and after
+a reconnect; it hears the member's room while a flight runs.
 
 **Acceptance**
 
-- [ ] Ending the flight on another device removes the bar in place.
+- [x] Ending the flight on another device removes the bar in place.
+  *`flight-start.test.mjs`.*
 
 #### REQ-TRADE-162 — The mission tab shows a running and the last mission flight
 

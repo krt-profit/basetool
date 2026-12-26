@@ -86,6 +86,23 @@ test('editing takes the route and its source to the planner', async () => {
     assert.equal(page.kept().job.id, 'open1');
 });
 
+test('"Losfliegen" flies an expired route as it was opened anew and shows the flight', async () => {
+    const page = await sharedPage({
+        [`GET ${ROUTES}/jobs/open1`]: () => EXPIRED,
+        [`GET ${ROUTES}/flight`]: () => ({ status: 204 }),
+        [`POST ${ROUTES}/flight`]: () => ({ status: 201, body: { id: 'flight' } }),
+    });
+    await page.press('[data-route-action="fly"]');
+
+    assert.deepEqual(page.asked(`POST ${ROUTES}/flight`)[0].payload, {
+        jobId: 'open2',
+        routeIndex: 0,
+        sourceKind: 'SHARED',
+        replacesFlightId: null,
+    });
+    assert.deepEqual(page.did.addresses, ['/trade-routes#flight']);
+});
+
 test('an expired route is opened anew before it is saved', async () => {
     const page = await sharedPage({
         [`GET ${ROUTES}/jobs/open1`]: () => EXPIRED,

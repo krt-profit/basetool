@@ -352,7 +352,7 @@ class RouteProxyControllerTest {
   }
 
   @Test
-  void anEndedFlightLeavesNoContentAndNoFlightIsNamedByItsCode() throws Exception {
+  void anEndedFlightAndAMemberWithoutAFlightLeaveNoContent() throws Exception {
     FlightWriteRequest seen = new FlightWriteRequest(3L);
     server.enqueue(new MockResponse().setResponseCode(204));
     server.enqueue(new MockResponse().setResponseCode(204));
@@ -363,8 +363,18 @@ class RouteProxyControllerTest {
     assertThat(flights.abandon(ID, seen).getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
     assertThat(asked()).isEqualTo("POST /api/v1/trade-routes/flight/" + ID + "/abandon");
     ResponseEntity<Object> none = flights.current();
-    assertThat(none.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
-    assertThat(String.valueOf(none.getBody())).contains("TRADE_ROUTE_NO_FLIGHT");
+    assertThat(none.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+    assertThat(none.getHeaders().getCacheControl()).isEqualTo("no-store");
+  }
+
+  @Test
+  void aFlightNobodyCouldReadIsNoMissingFlight() {
+    server.enqueue(problem(404, "TRADE_ROUTES_DISABLED"));
+
+    ResponseEntity<Object> answer = flights.current();
+
+    assertThat(answer.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+    assertThat(String.valueOf(answer.getBody())).contains("TRADE_ROUTES_DISABLED");
   }
 
   @Test

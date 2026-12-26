@@ -21,15 +21,22 @@ package de.greluc.krt.profit.basetool.frontend.traderoute.web;
 
 import de.greluc.krt.profit.basetool.frontend.kernel.layout.LayoutContextLoader;
 import de.greluc.krt.profit.basetool.frontend.kernel.layout.UsesLayoutModel;
+import de.greluc.krt.profit.basetool.frontend.kernel.livesync.LiveSyncTopicClass;
+import de.greluc.krt.profit.basetool.frontend.kernel.security.CurrentUser;
 import de.greluc.krt.profit.basetool.frontend.kernel.security.FrontendAuthHelperService;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.core.oidc.user.OidcUser;
+import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ModelAttribute;
 
 /**
- * Exposes {@code tradeRoutesEnabled} to every page that renders the layout, so the navigation shows
- * the route tool only while it is on (REQ-TRADE-168). Fails closed.
+ * Tells every page that renders the layout whether the route tool is on, so the navigation and the
+ * bar of a running flight show only then (REQ-TRADE-161, REQ-TRADE-168). Fails closed.
  */
 @ControllerAdvice(annotations = UsesLayoutModel.class)
 @RequiredArgsConstructor
@@ -39,15 +46,31 @@ public class TradeRouteNavigationAdvice {
   private final FrontendAuthHelperService authHelper;
 
   /**
-   * Whether the navigation shows the pages of the route tool.
+   * Exposes {@code tradeRoutesEnabled}, {@code true} for an authenticated caller on a rendered page
+   * while the tool is on, and {@code flightTopic}, the live-sync room of a member who may fly, else
+   * {@code null}.
    *
    * @param request the current request, whose handler decides whether a layout is rendered
-   * @return {@code true} for an authenticated caller on a rendered page while the tool is on
+   * @param principal the signed-in member
+   * @param model the model of the page
    */
-  @ModelAttribute("tradeRoutesEnabled")
-  public boolean tradeRoutesEnabled(HttpServletRequest request) {
-    return LayoutContextLoader.needsLayoutModel(request)
-        && authHelper.isAuthenticated()
-        && featureState.enabled();
+  @ModelAttribute
+  public void exposeTradeRoutes(
+      HttpServletRequest request,
+      @AuthenticationPrincipal @Nullable OidcUser principal,
+      @NotNull Model model) {
+    boolean enabled =
+        LayoutContextLoader.needsLayoutModel(request)
+            && authHelper.isAuthenticated()
+            && featureState.enabled();
+    model.addAttribute("tradeRoutesEnabled", enabled);
+    model.addAttribute("flightTopic", enabled ? flightTopic(principal) : null);
+  }
+
+  private @Nullable String flightTopic(@Nullable OidcUser principal) {
+    String memberId = CurrentUser.userIdText(principal);
+    return memberId != null && authHelper.isMemberOrAbove()
+        ? LiveSyncTopicClass.TRADE_ROUTES_OWN.topic(memberId)
+        : null;
   }
 }

@@ -3,7 +3,7 @@
 <body>
 <th:block th:fragment="routeI18n">
 <script th:inline="javascript" th:attr="nonce=${cspNonce}">
-    window.krtRouteI18n = {
+    window.krtRouteI18n = Object.assign(window.krtRouteI18n || {}, {
         'age.minutes': /*[[#{traderoute.page.age.minutes}]]*/ 'age.minutes',
         'age.hours': /*[[#{traderoute.page.age.hours}]]*/ 'age.hours',
         'age.days': /*[[#{traderoute.page.age.days}]]*/ 'age.days',
@@ -634,7 +634,16 @@
         'operation.column.profit': /*[[#{traderoute.page.operation.column.profit}]]*/ 'operation.column.profit',
         'operation.column.duration': /*[[#{traderoute.page.operation.column.duration}]]*/ 'operation.column.duration',
         'operation.column.rate': /*[[#{traderoute.page.operation.column.rate}]]*/ 'operation.column.rate',
-    };
+        'action.fly': /*[[#{traderoute.page.action.fly}]]*/ 'action.fly',
+        'flight.lost': /*[[#{traderoute.page.flight.lost}]]*/ 'flight.lost',
+        'flight.replace': /*[[#{traderoute.page.flight.replace}]]*/ 'flight.replace',
+        'flight.replace.title': /*[[#{traderoute.page.flight.replace.title}]]*/ 'flight.replace.title',
+        'flight.replace.text': /*[[#{traderoute.page.flight.replace.text}]]*/ 'flight.replace.text',
+        'flight.replace.not': /*[[#{traderoute.page.flight.replace.not}]]*/ 'flight.replace.not',
+        'flight.start.offline': /*[[#{traderoute.page.flight.start.offline}]]*/ 'flight.start.offline',
+        'flight.start.changed': /*[[#{traderoute.page.flight.start.changed}]]*/ 'flight.start.changed',
+        'flight.start.refused': /*[[#{traderoute.page.flight.start.refused}]]*/ 'flight.start.refused',
+    });
 </script>
 </th:block>
 </body>

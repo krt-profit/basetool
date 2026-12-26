@@ -54,6 +54,25 @@ export const settle = async () => {
     }
 };
 
+/** Joins rooms, whose listeners `topics` holds as one per room, until the last one leaves. */
+function rooms(topics) {
+    const listeners = new Map();
+    return (topic, hear) => {
+        const all = listeners.get(topic) ?? new Set();
+        listeners.set(topic, all.add(hear));
+        topics[topic] = {
+            onChanged: (sections) => all.forEach((one) => one.onChanged(sections)),
+            onResync: () => all.forEach((one) => one.onResync?.()),
+        };
+        return {
+            unsubscribe: () => {
+                all.delete(hear);
+                if (all.size === 0) delete topics[topic];
+            },
+        };
+    };
+}
+
 /** Keeps values like a browser's storage. */
 function storage() {
     const held = new Map();
@@ -69,11 +88,12 @@ function storage() {
  *
  * @param {object} page the page
  * @param {string[]} page.templates the templates its elements come from
- * @param {string} page.entry the script it loads, below `static/js/traderoute`
+ * @param {string | string[]} page.entry the scripts it loads, below `static/js/traderoute`
  * @param {Record<string, (payload: any) => { status?: number, body?: unknown, headers?: object }>} page.answers
  *     the backend, one answer per `METHOD address`; anything else is a 404
  * @param {Record<string, string>} [page.data] the data of the page's root element
  * @param {string} [page.root] the id of that element
+ * @param {string} [page.topic] the member's room, which the bar of a running flight hears
  * @param {string} [page.hash] the fragment of its address
  * @param {object} [page.work] the working state the tab kept
  * @param {object} [page.form] the form values the browser kept
@@ -85,6 +105,7 @@ export async function openPage({
     answers,
     data = {},
     root,
+    topic,
     hash = '',
     work,
     form,
@@ -93,6 +114,7 @@ export async function openPage({
     for (const [key, value] of Object.entries(data)) {
         document.getElementById(root).dataset[key] = value;
     }
+    if (topic) document.getElementById('flight-bar').dataset.liveSyncTopic = topic;
     const did = {
         asked: [],
         errors: [],
@@ -102,6 +124,8 @@ export async function openPage({
         addresses: [],
         timers: [],
         topics: {},
+        heard: {},
+        confirms: [],
         sure: true,
     };
     const answer = (method, url, payload) => {
@@ -120,7 +144,7 @@ export async function openPage({
     const window = {
         krtRouteI18n: TEXTS,
         krtI18nText: (value) => value,
-        addEventListener() {},
+        addEventListener: (type, run) => (did.heard[type] ??= []).push(run),
         navigator: { onLine: true },
         matchMedia: () => ({ matches: true, addEventListener() {} }),
         sessionStorage: tab,
@@ -152,7 +176,7 @@ export async function openPage({
                 throw Object.assign(new Error('read'), { status, code: body?.code });
             },
         },
-        krtLiveSync: { subscribe: (topic, hear) => (did.topics[topic] = hear) },
+        krtLiveSync: { subscribe: rooms(did.topics) },
         krtModal: {
             open: (id) => did.opened.push(id),
             close: (id) => did.closed.push(id),
@@ -160,17 +184,26 @@ export async function openPage({
         toasts: {
             showFrontendErrorToast: (text) => did.errors.push(text),
             showFrontendSuccessToast: (text) => did.successes.push(text),
-            showKrtConfirm: async () => did.sure,
+            showKrtConfirm: async (...texts) => {
+                did.confirms.push(texts);
+                return did.sure;
+            },
         },
     };
     Object.assign(globalThis, { document, window, Node: { ELEMENT_NODE: 1 } });
     globalThis.MutationObserver = class {
         observe() {}
     };
-    const module = vm.runInThisContext(bundleModule(`traderoute/${entry}.js`, STUBS));
+    const module = vm.runInThisContext(
+        bundleModule(
+            [entry].flat().map((name) => `traderoute/${name}.js`),
+            STUBS,
+        ),
+    );
     await settle();
     return {
         module,
+        window,
         document,
         did,
         asked: (call) => did.asked.filter((request) => request.call === call),

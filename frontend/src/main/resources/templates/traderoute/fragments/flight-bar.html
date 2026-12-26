@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<th:block th:fragment="flightBar">
+<link rel="stylesheet" th:href="@{/css/pages/traderoute/flight-bar.css}">
+<section id="flight-bar" class="flight-bar" hidden data-testid="flight-bar" aria-labelledby="flight-bar-title" th:data-live-sync-topic="${flightTopic}">
+    <strong class="flight-bar__title" id="flight-bar-title" th:text="#{traderoute.flight.bar}">Flug l&auml;uft</strong>
+    <span class="flight-bar__name" data-flight-bar="name"></span>
+    <span class="flight-bar__place" data-flight-bar="place"></span>
+    <a class="btn btn--cta flight-bar__open" th:href="@{/trade-routes#flight}" data-testid="flight-bar-open" th:text="#{traderoute.flight.continue}">Fortsetzen</a>
+</section>
+<script th:inline="javascript" th:attr="nonce=${cspNonce}">
+    window.krtRouteI18n = Object.assign(window.krtRouteI18n || {}, {
+        'flight.bar.stop': /*[[#{traderoute.page.flight.bar.stop}]]*/ 'flight.bar.stop',
+        'flight.bar.leg': /*[[#{traderoute.page.flight.bar.leg}]]*/ 'flight.bar.leg',
+        'flight.foreign': /*[[#{traderoute.page.flight.foreign}]]*/ 'flight.foreign',
+        'flight.over': /*[[#{traderoute.page.flight.over}]]*/ 'flight.over',
+        'flight.device': /*[[#{traderoute.page.flight.device}]]*/ 'flight.device',
+        'flight.device.PHONE': /*[[#{traderoute.page.flight.device.PHONE}]]*/ 'flight.device.PHONE',
+        'flight.device.DESKTOP': /*[[#{traderoute.page.flight.device.DESKTOP}]]*/ 'flight.device.DESKTOP',
+    });
+</script>
+<script type="module" th:src="@{/js/traderoute/flight-bar.js}" th:attr="nonce=${cspNonce}"></script>
+</th:block>
+</body>
+</html>

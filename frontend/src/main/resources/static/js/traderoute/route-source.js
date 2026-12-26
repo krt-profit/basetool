@@ -24,6 +24,7 @@
 
 import { isEnded, JOB_EXPIRED } from '/js/traderoute/route-job.js';
 import { storedRouteUrl } from '/js/traderoute/route-address.js';
+import { LEAST_STOPS } from '/js/traderoute/route-request.js';
 import { routeText } from '/js/traderoute/route-text.js';
 import { computedRoute, isStored, keyOf, stateOf } from '/js/traderoute/route-work.js';
 
@@ -81,6 +82,20 @@ function buttonsWhile(running) {
 }
 
 /**
+ * Names the action that flies the shown route (REQ-TRADE-134).
+ *
+ * @param {RouteWork} work the working state
+ * @param {boolean} running whether its job still runs
+ * @param {RouteButton['kind']} [kind] how it looks
+ * @returns {RouteButton} the action, which a route with a single stop cannot take
+ */
+function flyButton(work, running, kind = 'btn-outline') {
+    const { job, index = 0 } = stateOf(work) ?? {};
+    const stops = job?.result?.routes?.[index]?.stops ?? [];
+    return { id: 'fly', key: 'action.fly', kind, disabled: running || stops.length < LEAST_STOPS };
+}
+
+/**
  * Names the actions of a route whose source is an own saved route.
  *
  * @param {RouteWork} work the working state
@@ -92,12 +107,17 @@ function savedButtons(work, running) {
     const passOn = [more('share', 'action.share'), more('unit', 'action.unit')];
     if (showsSource(work)) {
         return [
-            { id: 'save', key: 'action.saved', kind: 'btn--cta', disabled: true },
+            flyButton(work, running, 'btn--cta'),
             ...passOn,
             { id: 'search', key: 'action.searchAgain', kind: 'btn-ghost' },
         ];
     }
-    return [main('update', 'action.update'), more('save', 'action.saveNew'), ...passOn];
+    return [
+        main('update', 'action.update'),
+        more('save', 'action.saveNew'),
+        flyButton(work, running),
+        ...passOn,
+    ];
 }
 
 /**
@@ -124,11 +144,18 @@ function saveButton(work, running, key) {
 function unitButtons(work, running) {
     const { main, more } = buttonsWhile(running);
     const save = saveButton(work, running, 'action.saveOwn');
-    if (showsSource(work)) return [save, more('share', 'action.share')];
+    if (showsSource(work)) {
+        return [
+            flyButton(work, running, 'btn--cta'),
+            { ...save, kind: 'btn-ghost' },
+            more('share', 'action.share'),
+        ];
+    }
     const anew = more('unit', 'action.unitNew');
+    const fly = flyButton(work, running);
     return work.source?.manageable
-        ? [main('update', 'action.updateUnit'), anew, { ...save, kind: 'btn-ghost' }]
-        : [save, anew];
+        ? [main('update', 'action.updateUnit'), anew, { ...save, kind: 'btn-ghost' }, fly]
+        : [save, anew, fly];
 }
 
 /**
@@ -152,11 +179,12 @@ export function plannerButtons(work) {
         ];
     }
     const unit = more('unit', 'action.unit');
+    const fly = flyButton(work, running);
     if (kind === 'shared') {
         const save = saveButton(work, running, 'action.saveOwn');
-        return showsSource(work) ? [save, unit] : [save];
+        return showsSource(work) ? [save, fly, unit] : [save, fly];
     }
-    return [saveButton(work, running, 'action.save'), more('share', 'action.share'), unit];
+    return [saveButton(work, running, 'action.save'), fly, more('share', 'action.share'), unit];
 }
 
 /**
@@ -169,12 +197,16 @@ export function pageButtons(work) {
     const { job } = work;
     const running = !job || !isEnded(job);
     const { more } = buttonsWhile(running);
-    return [
-        saveButton(work, running, 'action.saveOwn'),
-        more('edit', 'action.edit'),
-        more('ship', 'action.ownShip'),
-        work.source?.kind === 'unit' ? more('share', 'action.share') : more('unit', 'action.unit'),
-    ];
+    const save = saveButton(work, running, 'action.saveOwn');
+    const change = [more('edit', 'action.edit'), more('ship', 'action.ownShip')];
+    return work.source?.kind === 'unit'
+        ? [
+              flyButton(work, running, 'btn--cta'),
+              { ...save, kind: 'btn-ghost' },
+              ...change,
+              more('share', 'action.share'),
+          ]
+        : [save, flyButton(work, running), ...change, more('unit', 'action.unit')];
 }
 
 /**

@@ -1,0 +1,53 @@
+@layer page {
+    .flight-bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--space-2) var(--space-4);
+        margin-top: var(--space-3);
+        padding-top: var(--space-3);
+        border-top: var(--border-hairline);
+    }
+
+    .flight-bar[hidden] {
+        display: none;
+    }
+
+    .flight-bar__title {
+        color: var(--color-primary);
+    }
+
+    .flight-bar__name,
+    .flight-bar__place {
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+
+    .flight-bar__name {
+        color: var(--color-text-strong);
+    }
+
+    .flight-bar__open {
+        margin-left: auto;
+    }
+
+    @media (width <= 768px) {
+        .flight-bar {
+            gap: var(--space-1) var(--space-3);
+        }
+
+        .flight-bar__name {
+            flex: 1 1 100%;
+            order: 1;
+        }
+
+        .flight-bar__place {
+            flex: 1 1 100%;
+            order: 2;
+        }
+
+        .flight-bar__open {
+            min-height: var(--touch-target);
+        }
+    }
+}

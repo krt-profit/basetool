@@ -1,0 +1,193 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+/** Tests of "Losfliegen" and of the bar every page shows while the member flies. */
+
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { flight, later } from './flight-harness.mjs';
+import { FLIGHT, openFlight } from './flight-page.mjs';
+import { job, route, stop } from './route-harness.mjs';
+
+const START = `POST ${FLIGHT}`;
+const HELD = 'GET /api/proxy/trade-routes/jobs/job';
+const SAVED = {
+    kind: 'saved',
+    id: 'r1',
+    name: 'Gold',
+    note: null,
+    code: null,
+    contentVersion: 3,
+    stored: 'job:0',
+};
+
+/** Opens the planner on a computed route, with the flight that runs or none. */
+async function openPlanner(state, { source = null, answers = {} } = {}) {
+    const shown = job([route([stop('a', []), stop('b', [])])]);
+    const page = await openFlight(
+        state,
+        {
+            [HELD]: () => ({ body: shown }),
+            [START]: ({ replacesFlightId }) => {
+                if ((page.held.state?.id ?? null) !== replacesFlightId) {
+                    return { status: 409, body: { code: 'TRADE_ROUTE_FLIGHT_RUNS' } };
+                }
+                page.held.state = flight(['a', 'b'], { id: 'new' });
+                return { status: 201, body: page.held.state };
+            },
+            ...answers,
+        },
+        { hash: '', work: { draft: {}, job: shown, asked: {}, source } },
+    );
+    const bar = page.document.getElementById('flight-bar');
+    return {
+        ...page,
+        bar,
+        fly: () => page.press('[data-route-action="fly"]'),
+        layer: () => page.did.opened.length > 0,
+    };
+}
+
+test('"Losfliegen" names the shown job result and opens the flight', async () => {
+    const page = await openPlanner(null);
+    assert.equal(page.bar.hidden, true);
+    await page.fly();
+    assert.deepEqual(page.asked(START).at(-1).payload, {
+        jobId: 'job',
+        routeIndex: 0,
+        sourceKind: 'COMPUTED',
+        replacesFlightId: null,
+    });
+    assert.deepEqual(page.did.confirms, []);
+    assert.equal(page.layer(), true);
+    assert.equal(page.bar.hidden, false);
+});
+
+test('a flight of a stored route names it', async () => {
+    const saved = await openPlanner(null, { source: SAVED });
+    await saved.fly();
+    const { sourceKind, savedRouteId } = saved.asked(START).at(-1).payload;
+    assert.deepEqual([sourceKind, savedRouteId], ['SAVED', 'r1']);
+
+    const { startedFrom } = saved.module;
+    assert.deepEqual(startedFrom({ kind: 'unit', id: 'u1' }), {
+        sourceKind: 'UNIT',
+        unitRouteId: 'u1',
+    });
+    assert.deepEqual(startedFrom({ kind: 'shared', id: null }), { sourceKind: 'SHARED' });
+});
+
+test('a running flight is only replaced once the member agrees', async () => {
+    const page = await openPlanner(flight(['a', 'b'], { id: 'old' }));
+    page.say(false);
+    await page.fly();
+    assert.match(page.did.confirms[0][0], /^flight\.replace\.title/);
+    assert.deepEqual(page.asked(START), []);
+    assert.equal(page.layer(), false);
+
+    page.say(true);
+    await page.fly();
+    assert.equal(page.asked(START).at(-1).payload.replacesFlightId, 'old');
+    assert.equal(page.layer(), true);
+});
+
+test('a flight another device started meanwhile is neither replaced nor opened', async () => {
+    const page = await openPlanner(null, {
+        answers: {
+            [START]: () => {
+                page.held.state = flight(['a', 'b'], { id: 'other' });
+                return { status: 409, body: { code: 'TRADE_ROUTE_FLIGHT_RUNS' } };
+            },
+        },
+    });
+    await page.fly();
+    assert.match(page.did.errors.at(-1), /^flight\.start\.changed/);
+    assert.equal(page.layer(), false);
+    assert.equal(page.asked(START).length, 1);
+});
+
+test('a start whose answer got lost counts when the new flight runs', async () => {
+    const page = await openPlanner(null, {
+        answers: {
+            [START]: () => {
+                page.held.state = flight(['a', 'b'], { id: 'new' });
+                return { status: 0 };
+            },
+        },
+    });
+    page.window.krtFetch.write = async ({ method, url }) => {
+        page.did.asked.push({ call: `${method} ${url}` });
+        page.held.state = flight(['a', 'b'], { id: 'new' });
+        return { ok: false, status: 0, body: null };
+    };
+    await page.fly();
+    assert.equal(page.layer(), true);
+    assert.deepEqual(page.did.errors, []);
+});
+
+test('the bar names the route and the place, and follows the other devices', async () => {
+    const state = flight(['a', 'b']);
+    const page = await openPlanner(state);
+    const text = () => page.bar.textContent.replace(/\s+/g, ' ');
+    assert.match(text(), /Terminal a → Terminal b flight\.bar\.stop<1\|2>/);
+    page.held.state = later(state, { step: 1 });
+    await page.signal();
+    assert.match(text(), /flight\.bar\.leg<Terminal b/);
+    assert.match(page.did.successes.at(-1), /^flight\.foreign/);
+    page.window.krtRouteI18n = { 'flight.bar.stop': '{0}/{1} {2}' };
+    assert.equal(page.module.whereabouts(state), '1/2 Terminal a');
+});
+
+test('ending the flight on another device removes the bar in place', async () => {
+    const page = await openPlanner(flight(['a', 'b']));
+    assert.equal(page.bar.hidden, false);
+    page.held.state = null;
+    await page.signal();
+    assert.equal(page.bar.hidden, true);
+    assert.match(page.did.successes.at(-1), /^flight\.over/);
+});
+
+test('a page of a member who flies nothing hears no flight, but reads on returning to it', async () => {
+    const page = await openFlight(null, {}, { hash: '', entry: 'flight-bar' });
+    const bar = page.document.getElementById('flight-bar');
+    assert.deepEqual(Object.keys(page.did.topics), []);
+    page.held.state = flight(['a', 'b']);
+    page.did.heard.online.forEach((run) => run());
+    await page.settle();
+    assert.equal(bar.hidden, false);
+    assert.equal(Object.keys(page.did.topics).length, 2);
+    page.held.state = null;
+    await page.signal();
+    assert.deepEqual(Object.keys(page.did.topics), []);
+});
+
+test('"Fortsetzen" on the planner opens the flight without a new page', async () => {
+    const page = await openPlanner(flight(['a', 'b']));
+    page.window.location.hash = '#flight';
+    page.did.heard.hashchange.forEach((run) => run());
+    await page.settle();
+    assert.equal(page.layer(), true);
+});
+
+test('a flight started on the phone shows on the open planner', async () => {
+    const page = await openPlanner(null);
+    page.held.state = flight(['a', 'b']);
+    await page.signal();
+    assert.equal(page.bar.hidden, false);
+});

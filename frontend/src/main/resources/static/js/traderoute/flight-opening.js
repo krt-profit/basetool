@@ -31,9 +31,6 @@ import { routeText } from '/js/traderoute/route-text.js';
 
 /** @import { RouteChoices } from '/js/traderoute/route-choices.js' */
 
-/** What a page's address ends in to open the flight. */
-export const FLIGHT_HASH = '#flight';
-
 /** Takes the flight out of the address, so a reload does not open it again. */
 function forgetFlight() {
     const { pathname, search } = window.location;

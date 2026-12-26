@@ -54,7 +54,7 @@ function server() {
         fetch: {
             getJson: async (url) => {
                 const { status, body } = await wait(`GET ${url}`);
-                if (status === 200) return body;
+                if (status === 200 || status === 204) return body;
                 throw Object.assign(new Error('read'), { status });
             },
             write: async ({ method, url, payload, onError, onNetworkError }) => {
@@ -74,7 +74,7 @@ async function opened(state, online = () => true) {
     const heard = [];
     store.listen((shown, change) => heard.push({ shown, ...change }));
     const read = store.read();
-    await backend.answer(state ? 200 : 404, state);
+    await backend.answer(state ? 200 : 204, state);
     await read;
     backend.sent.length = 0;
     return { store, backend, heard };
@@ -247,7 +247,7 @@ test('an end nobody confirmed counts once the flight is gone', async () => {
         call: `POST ${FLIGHT}/flight-1/abandon`,
         payload: { routeCounter: 4 },
     });
-    await backend.answer(404);
+    await backend.answer(204);
     assert.deepEqual(await write, { ok: true });
     assert.equal(heard.at(-1).shown, null);
     assert.equal(heard.at(-1).foreign, false);
@@ -257,7 +257,7 @@ test('a write to a flight that ended elsewhere says so', async () => {
     const { store, backend } = await opened(flight(['a', 'b']));
     const write = store.writeRoute('POST', 'undo');
     await backend.answer(404, { detail: 'gone' });
-    await backend.answer(404);
+    await backend.answer(204);
     assert.deepEqual(await write, { ok: false, reason: 'ended', message: 'gone' });
 });
 

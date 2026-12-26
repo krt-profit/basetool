@@ -61,12 +61,22 @@ public class FlightProxyController {
   /**
    * Reads the flight the member flies.
    *
-   * @return the flight, or the backend's failure
+   * @return the flight, {@code 204} for a member who flies nothing, or the backend's failure
    */
   @GetMapping("/flight")
   @NotNull
   public ResponseEntity<Object> current() {
-    return answer("Reading the flight", flights::current);
+    return relay(
+        log,
+        "Reading the flight",
+        () ->
+            flights
+                .current()
+                .<ResponseEntity<Object>>map(
+                    flight -> ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(flight))
+                .orElseGet(
+                    () ->
+                        ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build()));
   }
 
   /**

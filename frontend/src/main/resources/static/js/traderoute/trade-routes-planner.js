@@ -22,8 +22,10 @@
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { readRouteAvoidances, storeRouteAvoidances } from '/js/kernel/krt-route-avoidances.js';
 import { showKrtConfirm } from '/js/kernel/toast.js';
-import { continueFlight, FLIGHT_HASH } from '/js/traderoute/flight-opening.js';
-import { followMemberFlight } from '/js/traderoute/member-flight.js';
+import { continueFlight } from '/js/traderoute/flight-opening.js';
+import { fly } from '/js/traderoute/flight-start.js';
+import { FLIGHT_SECTION, memberFlight } from '/js/traderoute/member-flight.js';
+import { FLIGHT_HASH } from '/js/traderoute/route-address.js';
 import { askAboutConflict } from '/js/traderoute/route-conflict-dialog.js';
 import { editDialogs } from '/js/traderoute/route-edit-dialogs.js';
 import {
@@ -218,6 +220,9 @@ async function start() {
             conflicted: askAboutConflict,
             share,
             toUnit,
+            fly: async (view) => {
+                if (await fly(view)) await continueFlight(choices);
+            },
             follow: bindStopIndex(result),
             ratings: { read: readRatings, report: openReportDialog },
         },
@@ -238,6 +243,7 @@ async function start() {
             if (sections.includes('jobs')) planner.signalled();
             if (sections.includes('reports')) planner.view.ratings.refresh();
             if (sections.includes('saved')) showSavedCount();
+            if (sections.includes(FLIGHT_SECTION)) void memberFlight.read();
         },
         onResync: () => {
             planner.signalled();
@@ -246,8 +252,11 @@ async function start() {
         onData: () => planner.view.showNews(),
     });
     if (window.location.hash === SHIPS) planner.form.openGroup('ships');
-    followMemberFlight(liveSyncTopic);
-    if (window.location.hash === FLIGHT_HASH) void continueFlight(choices);
+    const openAsked = () => {
+        if (window.location.hash === FLIGHT_HASH) void continueFlight(choices);
+    };
+    window.addEventListener('hashchange', openAsked);
+    openAsked();
     if (savedRoute) planner.openStored('saved', savedRoute, forgetSavedRoute);
 }
 

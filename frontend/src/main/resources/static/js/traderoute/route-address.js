@@ -19,6 +19,12 @@
 
 /** The addresses of the stored routes, which belong to a member, a unit or a mission. */
 
+/** What the address of the planner ends in to open the member's flight. */
+export const FLIGHT_HASH = '#flight';
+
+/** The page that shows the member's flight. */
+export const FLIGHT_PAGE = `/trade-routes${FLIGHT_HASH}`;
+
 /**
  * The stored routes a name, a note and versions belong to.
  *

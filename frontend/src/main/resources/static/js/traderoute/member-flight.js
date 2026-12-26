@@ -27,7 +27,7 @@ import { hearRoutes } from '/js/traderoute/route-live.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
 /** The section of the member's room that announces a change of the flight. */
-const SECTION = 'flight';
+export const FLIGHT_SECTION = 'flight';
 
 /** The flight. */
 export const memberFlight = new FlightStore({
@@ -36,8 +36,8 @@ export const memberFlight = new FlightStore({
 });
 
 /**
- * Reads the flight and again after every signal, every return to the tab and every reconnect, and
- * says when another device changed it.
+ * Reads the flight and again after every return to the tab and every reconnect. While one runs, it
+ * hears the member's room, reads after every signal and says when another device changed it.
  *
  * @param {string | undefined} topic the member's live-sync room
  */
@@ -45,18 +45,28 @@ export function followMemberFlight(topic) {
     const read = () => {
         void memberFlight.read();
     };
+    const hear = () =>
+        hearRoutes(topic, {
+            onOwn: (sections) => {
+                if (sections.includes(FLIGHT_SECTION)) read();
+            },
+            onResync: read,
+            onData: read,
+            onJoined: read,
+        });
+    /** @type {(() => void) | null} */
+    let leave = null;
     memberFlight.listen((flight, { foreign }) => {
+        if (flight) {
+            leave ??= hear();
+        } else {
+            leave?.();
+            leave = null;
+        }
         if (!foreign) return;
         showFrontendSuccessToast(
             flight ? routeText('flight.foreign', deviceName(flight)) : routeText('flight.over'),
         );
-    });
-    hearRoutes(topic, {
-        onOwn: (sections) => {
-            if (sections.includes(SECTION)) read();
-        },
-        onResync: read,
-        onData: read,
     });
     document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible') read();
