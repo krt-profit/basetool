@@ -56,7 +56,7 @@ where one exists. Architecture decisions have a separate [ADR register](../adr/R
 | --- | --- | --- |
 | [Data and persistence](data-persistence.md) | DB/DATA | Current |
 | [P4K catalogue import](p4k-catalogue.md) | P4K | Implemented |
-| [Starmap](starmap.md) | MAP | In progress · [#2827](https://github.com/krt-profit/basetool/issues/2827) |
+| [Starmap](starmap.md) | MAP | Implemented · [#2827](https://github.com/krt-profit/basetool/issues/2827) |
 | [Shared stock entries, grouping and allocations](inventory-lager.md) | INV | Current |
 | [Game items in stock](inventory-items.md) | INV/ORDERS | Current |
 | [Material quantities (SCU and pieces)](inv-material-quantities.md) | INV | Current |

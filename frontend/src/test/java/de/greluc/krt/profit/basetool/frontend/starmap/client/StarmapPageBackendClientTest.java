@@ -64,11 +64,12 @@ class StarmapPageBackendClientTest {
             + "\",\"name\":\"Port\",\"uexNames\":[],\"kind\":\"STATION\","
             + "\"position\":{\"x\":-12850457093,\"y\":0,\"z\":1},\"drawn\":true,"
             + "\"shownAtFirst\":true,\"equipment\":[\"REFINERY\"],\"terminals\":[],"
-            + "\"shops\":[]}]}],\"connections\":[]}");
+            + "\"shops\":[]}]}],\"connections\":[],\"maxMeasuringPoints\":4}");
 
     StarmapResponse starmap = client.starmap();
 
     assertThat(starmap).isNotNull();
+    assertThat(starmap.maxMeasuringPoints()).isEqualTo(4);
     assertThat(starmap.systems())
         .singleElement()
         .satisfies(system -> {
@@ -117,7 +118,7 @@ class StarmapPageBackendClientTest {
   }
 
   @Test
-  void theDrivesOfAShipTypeAreReadFromItsPath() {
+  void theDrivesNameTheShipTypeInTheQueryString() {
     backend.answerJson(
         "{\"fitKnown\":false,\"drives\":[{\"id\":\""
             + STANTON
@@ -130,6 +131,6 @@ class StarmapPageBackendClientTest {
             new MeasuringDrivesDto(
                 false,
                 List.of(new MeasuringDrivesDto.OfferedDrive(STANTON, "Beacon", null, 1, true))));
-    backend.expect("GET", "/api/v1/starmap/measurements/ship-types/" + STANTON + "/drives");
+    backend.expect("GET", "/api/v1/starmap/measurements/drives?shipTypeId=" + STANTON);
   }
 }

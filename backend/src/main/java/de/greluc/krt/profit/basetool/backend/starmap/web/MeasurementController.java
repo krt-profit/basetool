@@ -31,13 +31,16 @@ import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Measuring on the starmap, open to every signed-in member (REQ-MAP-007). */
+/**
+ * Measuring on the starmap, open to every signed-in member (REQ-MAP-007). A ship type is named in
+ * the query string only, which no log line carries (REQ-MAP-035).
+ */
 @RestController
 @RequestMapping(MeasurementBudgetConfig.MEASUREMENTS_PATH)
 @RequiredArgsConstructor
@@ -74,8 +77,8 @@ public class MeasurementController {
    * @param shipTypeId the ship type
    * @return the drives, none for a type that takes none
    */
-  @GetMapping("/ship-types/{shipTypeId}/drives")
-  public MeasuringDrivesDto getMeasuringDrives(@PathVariable UUID shipTypeId) {
+  @GetMapping("/drives")
+  public MeasuringDrivesDto getMeasuringDrives(@RequestParam UUID shipTypeId) {
     return choices.drives(shipTypeId);
   }
 }

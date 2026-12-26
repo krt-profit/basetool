@@ -104,6 +104,7 @@
                             <label class="krt-switch"><input type="checkbox" role="switch" id="starmap-measure-avoid" aria-describedby="starmap-measure-avoid-hint"><span th:text="#{starmap.page.measure.avoid}">Gemiedenes beachten</span></label>
                             <p class="route-avoid__hint" id="starmap-measure-avoid-hint"></p>
                         </div>
+                        <p class="measure__note" th:text="#{starmap.page.measure.fixed}">Entfernungen sind ungefähr: Im Spiel drehen sich Planeten und Monde, die Karte rechnet mit festen Positionen.</p>
                     </div>
                 </section>
                 <th:block th:replace="~{traderoute/fragments/starmap-route :: routeSection}"></th:block>
@@ -267,7 +268,8 @@
         'measure.first': /*[[#{starmap.page.measure.first}]]*/ 'Wähle den ersten Punkt auf der Karte oder in der Liste.',
         'measure.next': /*[[#{starmap.page.measure.next}]]*/ 'Wähle den nächsten Punkt.',
         'measure.same': /*[[#{starmap.page.measure.same}]]*/ '{0} ist schon der letzte Punkt.',
-        'measure.full': /*[[#{starmap.page.measure.full}]]*/ 'Eine Messung hat höchstens zehn Punkte.',
+        'measure.full': /*[[#{starmap.page.measure.full}]]*/ 'Eine Messung hat höchstens {0} Punkte.',
+        'measure.cut': /*[[#{starmap.page.measure.cut}]]*/ 'Eine Messung hat höchstens {0} Punkte. Die übrigen sind entfallen.',
         'measure.unfit': /*[[#{starmap.page.measure.unfit}]]*/ '{0} ist nicht mehr im Spiel und lässt sich nicht messen.',
         'measure.back': /*[[#{starmap.page.measure.back}]]*/ 'Letzten Punkt entfernen',
         'measure.body': /*[[#{starmap.page.measure.body}]]*/ '{0} selbst messen',

@@ -25,7 +25,6 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.kernel.BusinessConflictException;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
-import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
@@ -35,6 +34,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -58,6 +58,7 @@ class P4kStarmapReviewActions implements P4kReviewActionProvider {
   private final StoragePlaceRelinker storagePlaceRelinker;
   private final LocationRepository locationRepository;
   private final UexStoragePlaceRows uexStoragePlaceRows;
+  private final StarmapRunHistory runHistory;
 
   @Override
   public boolean supports(@NotNull P4kKind kind) {
@@ -76,7 +77,10 @@ class P4kStarmapReviewActions implements P4kReviewActionProvider {
     links.forEach(source -> kind(source.review()).ifPresent(kinds::add));
     P4kStarmapReviewIndex index =
         new P4kStarmapReviewIndex(
-            P4kStarmapTree.stored(objectRepository.findAll()), placeRows, kinds);
+            P4kStarmapTree.stored(objectRepository.findAll()),
+            placeRows,
+            kinds,
+            runHistory.sinceNewestComparison());
     Placed placed = placed();
     Map<UUID, P4kReviewReadiness> readiness = new HashMap<>();
     for (P4kReviewCaseSource source : links) {
@@ -102,7 +106,8 @@ class P4kStarmapReviewActions implements P4kReviewActionProvider {
     }
     P4kStarmapTree tree = P4kStarmapTree.stored(objectRepository.findAll());
     P4kStarmapReviewIndex index =
-        new P4kStarmapReviewIndex(tree, placeRows, Set.of(kind.orElseThrow()));
+        new P4kStarmapReviewIndex(
+            tree, placeRows, Set.of(kind.orElseThrow()), runHistory.sinceNewestComparison());
     StarmapPlaceRow row = index.subject(review.guid());
     Placed placed = placed();
     Match match = match(index, review, row, placed);
@@ -123,22 +128,29 @@ class P4kStarmapReviewActions implements P4kReviewActionProvider {
       return new P4kReviewOptions(match.readiness(), row.reviewPath(), List.of(), storagePlace);
     }
     UUID ancestor = match.ancestor();
-    boolean exact = !match.exact().isEmpty();
+    Stream<StarmapObject> compatible =
+        match.exact().isEmpty() && ancestor != null
+            ? tree.all().stream().filter(object -> index.compatible(row, ancestor, object))
+            : Stream.empty();
+    Stream<StarmapObject> proposed =
+        Stream.of(
+                match.exact().stream().sorted(P4kStarmapReviewIndex.BY_LABEL),
+                index.matches(row).stream(),
+                index.namesakes(row).stream(),
+                compatible.sorted(P4kStarmapReviewIndex.BY_LABEL))
+            .flatMap(objects -> objects);
     List<P4kReviewCandidate> candidates =
-        (exact
-                ? match.exact().stream()
-                : tree.all().stream()
-                    .filter(object ->
-                        ancestor != null
-                            && index.compatible(row, ancestor, object)
-                            && placed.isTarget(row, object)))
-            .sorted(
-                Comparator.comparing(P4kStarmapTree::objectLabel, String.CASE_INSENSITIVE_ORDER)
-                    .thenComparing(object -> Objects.requireNonNull(object.getId())))
+        proposed
+            .filter(object -> placed.isTarget(row, object))
+            .distinct()
             .limit(MAX_ALTERNATIVES)
             .map(object ->
                 candidate(
-                    tree, object, placeObject, placed.joined(row, object), ancestor != null, exact))
+                    tree,
+                    object,
+                    placeObject,
+                    placed.joined(row, object),
+                    index.evidence(row, ancestor, object)))
             .toList();
     return new P4kReviewOptions(match.readiness(), row.reviewPath(), candidates, storagePlace);
   }
@@ -240,7 +252,8 @@ class P4kStarmapReviewActions implements P4kReviewActionProvider {
   /**
    * Computes the readiness and eligible exact matches from the same current parent scope. A row an
    * admin linked is settled, and so is a linked row, unless the case is about its protected link,
-   * whose current object is no candidate.
+   * whose current object is no candidate. When the object of the row's storage place left the game,
+   * the import has doubted even a single match (REQ-P4K-116), so the case asks for a check.
    *
    * @param index the current request's UEX and P4K lookup
    * @param review the case
@@ -263,21 +276,23 @@ class P4kStarmapReviewActions implements P4kReviewActionProvider {
     }
     List<StarmapObject> exact =
         index.exact(row, ancestor).stream().filter(object -> placed.isTarget(row, object)).toList();
+    boolean doubted = protectedLink && placed.hasLostObject(row, index);
     return new Match(
-        exact.size() == 1 ? P4kReviewReadiness.ACTIONABLE : P4kReviewReadiness.CHECK_REQUIRED,
+        exact.size() == 1 && !doubted
+            ? P4kReviewReadiness.ACTIONABLE
+            : P4kReviewReadiness.CHECK_REQUIRED,
         ancestor,
         exact);
   }
 
   /**
-   * Builds the link action and reports the evidence that scoped the target.
+   * Builds the link action towards a target.
    *
    * @param tree the tree supplying the target path
    * @param object the target
    * @param placeObject the object the source's storage place stands for, or {@code null}
    * @param joined the name of the target's storage place that can take the source, or {@code null}
-   * @param parentMatched whether the target falls below a linked UEX parent
-   * @param nameMatched whether the normalized English name matches
+   * @param evidence what speaks for the target
    * @return the link proposal
    */
   private static P4kReviewCandidate candidate(
@@ -285,20 +300,7 @@ class P4kStarmapReviewActions implements P4kReviewActionProvider {
       @NotNull StarmapObject object,
       @Nullable StarmapObject placeObject,
       @Nullable String joined,
-      boolean parentMatched,
-      boolean nameMatched) {
-    List<P4kReviewEvidence> evidence;
-    if (!parentMatched) {
-      evidence = List.of(P4kReviewEvidence.SAME_TYPE, P4kReviewEvidence.SAME_NAME);
-    } else if (nameMatched) {
-      evidence =
-          List.of(
-              P4kReviewEvidence.PARENT_LINK,
-              P4kReviewEvidence.SAME_TYPE,
-              P4kReviewEvidence.SAME_NAME);
-    } else {
-      evidence = List.of(P4kReviewEvidence.PARENT_LINK, P4kReviewEvidence.SAME_TYPE);
-    }
+      @NotNull List<P4kReviewEvidence> evidence) {
     StarmapObject left =
         placeObject == null || Objects.equals(placeObject.getId(), object.getId())
             ? null
@@ -344,6 +346,20 @@ class P4kStarmapReviewActions implements P4kReviewActionProvider {
       return place == null
           || place.getLocationId().equals(object.getId())
           || !names.containsKey(object.getId());
+    }
+
+    /**
+     * Whether the object of a location's storage place left the game, marked as gone or not, or is
+     * hidden.
+     *
+     * @param row the location
+     * @param index the current request's UEX and P4K lookup
+     * @return {@code false} also for a location without a storage place
+     */
+    private boolean hasLostObject(
+        @NotNull StarmapPlaceRow row, @NotNull P4kStarmapReviewIndex index) {
+      StationStoragePlaceRow place = byStation.get(row.id());
+      return place != null && !index.isInGame(place.getLocationId());
     }
 
     /**

@@ -144,7 +144,7 @@ export class TradeTab {
      * @returns {Promise<ApiDto<'StarmapTradeDto'>>} the terminals
      */
     read(id) {
-        return krtFetch.getJson(`/starmap/places/${encodeURIComponent(id)}/trade`);
+        return krtFetch.getJson(`/starmap/places/trade?id=${encodeURIComponent(id)}`);
     }
 
     /**

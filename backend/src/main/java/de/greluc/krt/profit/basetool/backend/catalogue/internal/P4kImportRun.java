@@ -192,6 +192,20 @@ public class P4kImportRun extends AbstractEntity<UUID> {
   }
 
   /**
+   * Whether this run compared every row of a kind with its catalogue, which no run does whose
+   * catalogue is partial or holds a record without a readable GUID.
+   *
+   * @param kind the kind
+   * @return {@code false} also when the run holds no result of the kind
+   */
+  boolean isJudged(@NotNull P4kKind kind) {
+    return kinds.stream()
+        .filter(row -> row.getKind() == kind)
+        .map(P4kImportRunKind::getSweep)
+        .anyMatch(sweep -> sweep != null && sweep.isJudged());
+  }
+
+  /**
    * Stamps the snapshot of the pledge dataset the run read (REQ-P4K-087); a date that does not
    * parse as an ISO day stays empty.
    *

@@ -90,6 +90,20 @@ export function createReviewDetail({ pageUrl, t, sections, onApplied, onConflict
     }
 
     /**
+     * Lists the match and conflict signals of a candidate.
+     *
+     * @param {string[]} evidence the signals
+     * @returns {KrtHtml | string} the list, empty without a signal
+     */
+    function evidenceList(evidence) {
+        return evidence.length
+            ? krtHtml`<ul class="p4k-review-evidence">${evidence.map(
+                  (signal) => krtHtml`<li>${t(`reviewEvidence.${signal}`)}</li>`,
+              )}</ul>`
+            : '';
+    }
+
+    /**
      * Renders a candidate and its match and conflict signals.
      *
      * @param {Candidate} candidate the catalogue target
@@ -108,9 +122,7 @@ export function createReviewDetail({ pageUrl, t, sections, onApplied, onConflict
             <div class="p4k-review-heading"><h5>${candidate.name || t('noRow')}</h5>${preview}</div>
             ${candidateFacts(candidate)}
             <p class="form-hint">${t(`reviewAction.${action}`)}</p>
-            <ul class="p4k-review-evidence">${(candidate.evidence || []).map(
-                (signal) => krtHtml`<li>${t(`reviewEvidence.${signal}`)}</li>`,
-            )}</ul>
+            ${evidenceList(candidate.evidence || [])}
         </li>`;
     }
 
