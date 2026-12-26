@@ -33,6 +33,7 @@ import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarShipOriginSer
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.kernel.DomainProblem;
 import de.greluc.krt.profit.basetool.backend.kernel.Roles;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCommands;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCreateRequest;
 import de.greluc.krt.profit.basetool.backend.mission.api.Mission;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionParticipant;
@@ -75,7 +76,7 @@ class BusyShipRefusalTest {
   @Autowired private JdbcTemplate jdbc;
   @Autowired private MissionRepository missions;
   @Autowired private MissionStructureService structure;
-  @Autowired private LoadoutService loadouts;
+  @Autowired private LoadoutCommands loadouts;
   @Autowired private LoadoutShareService sharing;
   @Autowired private LoadoutTakeOverService takeOver;
   @Autowired private HangarService hangarService;
