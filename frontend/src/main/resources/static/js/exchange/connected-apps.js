@@ -26,6 +26,7 @@ import {
     leftOutLines,
     lostLoadoutLines,
 } from '/js/exchange/connected-apps-left-out.js';
+import { undoOutcomeUnknown } from '/js/exchange/connected-apps-undo-outcome.js';
 
 function initConnectedApps() {
     const BASE = '/connected-apps';
@@ -71,6 +72,7 @@ function initConnectedApps() {
      *     inactiveLoadoutsTitle: string,
      *     leftOut: { paint: string, more: string },
      *     unnamed: string,
+     *     unknown: { title: string, body: string, reload: string, dismiss: string },
      *     reasons: Record<string, string>,
      *     resources: Record<string, string>,
      * }} the texts, the reason and resource labels keyed by their backend codes
@@ -91,6 +93,12 @@ function initConnectedApps() {
             inactiveLoadoutsTitle: text('inactiveLoadoutsTitle'),
             leftOut: { paint: text('leftOutPaint'), more: text('leftOutMore') },
             unnamed: text('unnamed'),
+            unknown: {
+                title: text('unknownTitle'),
+                body: text('unknownBody'),
+                reload: text('unknownReload'),
+                dismiss: text('unknownDismiss'),
+            },
             reasons: {
                 CHANGED_AFTERWARDS: text('reasonChangedAfterwards'),
                 GONE: text('reasonGone'),
@@ -166,6 +174,23 @@ function initConnectedApps() {
         box.hidden = false;
     }
 
+    /**
+     * Says that the outcome of an undo is open and offers to reload, when its answer leaves that open.
+     *
+     * @param {number} status the answer's HTTP status, or 0 when none arrived
+     * @returns {Promise<boolean>} whether the failure is reported
+     */
+    async function reportUnknownOutcome(status) {
+        if (!undoOutcomeUnknown(status)) {
+            return false;
+        }
+        const { title, body, reload, dismiss } = undoI18n.unknown;
+        if (await showKrtConfirm(title, body, reload, dismiss)) {
+            window.location.reload();
+        }
+        return true;
+    }
+
     const undoForm = document.getElementById('ca-undo-form');
     if (undoForm instanceof HTMLFormElement) {
         undoForm.addEventListener('submit', (event) => {
@@ -191,6 +216,8 @@ function initConnectedApps() {
                     showUndoResult(result);
                     return refreshApps();
                 },
+                onError: reportUnknownOutcome,
+                onNetworkError: () => reportUnknownOutcome(0),
             });
         });
     }

@@ -93,6 +93,7 @@
       "exchange/connected-apps-confirm.js",
       "exchange/connected-apps-hidden-loaners.js",
       "exchange/connected-apps-left-out.js",
+      "exchange/connected-apps-undo-outcome.js",
       "exchange/connected-apps.js"
     ],
     "hangar": [

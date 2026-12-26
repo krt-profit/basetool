@@ -1907,7 +1907,9 @@ other**, the member's own and an administrator's: the second one finds what the 
 a removed entry comes back once. Each undo takes the member's undo lock before it reads the journal and
 before every other lock; a bulk undo undoes each member in a transaction of its own and holds one of
 these locks at a time (REQ-XCH-034). The wait for the lock ends with the general query timeout of 30 s
-(`APP_DB_QUERY_TIMEOUT_MS`), and the undo then changes nothing.
+(`APP_DB_QUERY_TIMEOUT_MS`), and the undo then changes nothing. An undo that waits later, for a ship or a
+stock lot, can outlast the page's request and still commit. The member's page then does not say that
+nothing changed: it says that the outcome is open and offers to reload (`undoOutcomeUnknown`).
 
 A stock journal without recoverable physical quantity identity still supports the same ordinary
 quantity undo. Its restored unknown portion contributes to current stock coverage, but cannot
@@ -1935,6 +1937,8 @@ action and preserves the existing public skip reasons.
   *`ExchangeLoanerWriteControllerTest`, `ExchangeBulkUndoControllerTest`.*
 - [x] Of two undos of the same span at once the second finds nothing left, and a removed ship comes back
   once. *`ExchangeUndoControllerTest`.*
+- [x] The page of an undo without an answer says that the outcome is open and offers to reload.
+  *`connected-apps-undo-outcome.test.mjs`, `ConnectedAppsPageControllerMvcTest`.*
 - [x] Several writes of one change set to one entry are taken back to the state before the first.
   *`ExchangeLoadoutUndoTest`.*
 - [x] An entry without a change-log entry is skipped, the reach follows the configured retention, a

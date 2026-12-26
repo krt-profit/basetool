@@ -564,6 +564,7 @@ class ConnectedAppsPageControllerMvcTest {
         .andExpect(status().isOk())
         .andExpect(content().string(containsString("data-ca-undo")))
         .andExpect(content().string(containsString("data-inactive-loadouts-title=\"")))
+        .andExpect(content().string(containsString("data-unknown-title=\"")))
         .andExpect(content().string(containsString("id=\"ca-undo-modal\"")))
         .andExpect(content().string(containsString("id=\"ca-undo-result\"")));
   }

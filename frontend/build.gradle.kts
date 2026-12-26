@@ -1883,6 +1883,21 @@ val testUndoLeftOutJs =
     )
   }
 
+val testUndoOutcomeJs =
+  registerNodeScriptTest(
+    "testUndoOutcomeJs",
+    "Regression tests for the undo answers that leave open whether the undo happened.",
+    "scripts/connected-apps-undo-outcome.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(
+      layout.projectDirectory.file(
+        "src/main/resources/static/js/exchange/connected-apps-undo-outcome.js",
+      ),
+    )
+  }
+
 val testOwnerPickerJs =
   registerNodeScriptTest(
     "testOwnerPickerJs",
@@ -2155,6 +2170,7 @@ tasks.named("check").configure {
     testShipDataLiveSyncJs,
     testHiddenLoanersJs,
     testUndoLeftOutJs,
+    testUndoOutcomeJs,
     testOwnerPickerJs,
     testOrdersDetailProductionJs,
     testOrgUnitContextSyncJs,
