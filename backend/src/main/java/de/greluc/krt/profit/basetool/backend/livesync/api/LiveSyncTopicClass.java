@@ -257,7 +257,7 @@ public enum LiveSyncTopicClass {
       case BLUEPRINTS_OWN -> BLUEPRINTS_OWN_SECTIONS;
       case REPUTATION_OWN, REPUTATION_UNITS -> Set.of("standings");
       case MISSION_TEMPLATES -> Set.of("list");
-      case MISSION -> Set.of("crew", "finance", "routes");
+      case MISSION -> Set.of("crew", "finance", "routes", "flight");
       case OPERATION -> Set.of("missions");
       case MATERIALBOARD -> MATERIALBOARD_SECTIONS;
       case REFINERY -> Set.of("queue");

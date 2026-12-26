@@ -80,6 +80,10 @@ class FlightLoading extends AbstractEntity<UUID> {
   @Nullable
   private Long actualPrice;
 
+  @Column(name = "ticked_by")
+  @Nullable
+  private UUID tickedBy;
+
   /**
    * Stores a job nobody ticked yet.
    *
@@ -105,10 +109,16 @@ class FlightLoading extends AbstractEntity<UUID> {
     this.plannedPrice = job.plannedPrice();
   }
 
-  /** Ticks the job, or unticks it without anything traded. */
-  void setActual(FlownTrade.@Nullable Actual actual) {
+  /**
+   * Ticks the job, or unticks it without anything traded.
+   *
+   * @param actual what was traded, or {@code null}
+   * @param memberId who ticked it, or {@code null} where nobody is named
+   */
+  void setActual(FlownTrade.@Nullable Actual actual, @Nullable UUID memberId) {
     this.actualScu = actual == null ? null : actual.scu();
     this.actualPrice = actual == null ? null : actual.price();
+    this.tickedBy = actual == null ? null : memberId;
   }
 
   /** Whether the job is ticked. */

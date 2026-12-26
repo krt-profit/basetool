@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal.flight;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteMark;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRoute;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.PlannedTrade;
 import jakarta.persistence.Column;
 import jakarta.persistence.Embeddable;
 import java.util.List;
@@ -31,10 +32,12 @@ import lombok.NoArgsConstructor;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * A route of a flight, its marks included, with the request it answers. It keeps no comparison with
- * the route it was edited from, whose figures may come from a ship this one does not name.
+ * the route it was edited from, whose figures may come from a ship this one does not name, only the
+ * cargo of the last full plan.
  */
 @Embeddable
 @Getter
@@ -48,6 +51,15 @@ class FlightPlan {
   @JdbcTypeCode(SqlTypes.JSON)
   @Column(nullable = false)
   private TradeRoute route;
+
+  /**
+   * The cargo of the last full plan when the route was only cut from it, or {@code null} when the
+   * route is that plan (REQ-TRADE-057).
+   */
+  @JdbcTypeCode(SqlTypes.JSON)
+  @Column(name = "full_plan")
+  @Nullable
+  private List<PlannedTrade> fullPlan;
 
   /** The data the route was planned on. */
   @Column(name = "data_version", nullable = false)
@@ -70,15 +82,32 @@ class FlightPlan {
       @NotNull TradeRoute route,
       @NotNull String dataVersion,
       int plannedFromStop) {
+    this(
+        request, route.withChange(null), PlannedTrade.cutFrom(route), dataVersion, plannedFromStop);
+  }
+
+  private FlightPlan(
+      @NotNull RouteRequest request,
+      @NotNull TradeRoute route,
+      @Nullable List<PlannedTrade> fullPlan,
+      @NotNull String dataVersion,
+      int plannedFromStop) {
     this.request = request;
-    this.route = route.withChange(null);
+    this.route = route;
+    this.fullPlan = fullPlan;
     this.dataVersion = dataVersion;
     this.plannedFromStop = plannedFromStop;
+  }
+
+  /** Keeps everything but the request. */
+  @NotNull
+  FlightPlan withRequest(@NotNull RouteRequest asked) {
+    return new FlightPlan(asked, route, fullPlan, dataVersion, plannedFromStop);
   }
 
   /** Keeps everything but the marks. */
   @NotNull
   FlightPlan withMarks(@NotNull List<RouteMark> marks) {
-    return new FlightPlan(request, route.withMarks(marks), dataVersion, plannedFromStop);
+    return new FlightPlan(request, route.withMarks(marks), fullPlan, dataVersion, plannedFromStop);
   }
 }

@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.frontend.traderoute.model;
 
 import de.greluc.krt.profit.basetool.frontend.kernel.model.BackendEnumAsString;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.DtoMirror;
+import de.greluc.krt.profit.basetool.frontend.kernel.model.UserReferenceDto;
 import java.math.BigDecimal;
 import java.util.UUID;
 
@@ -39,6 +40,7 @@ import java.util.UUID;
  * @param actualScu what was traded, or {@code null} while the job is not ticked
  * @param actualPrice the actual price, or {@code null} while the job is not ticked
  * @param version the version a write has to name
+ * @param tickedBy who ticked it in a mission flight, or {@code null}
  */
 @DtoMirror
 public record FlightLoadingJob(
@@ -52,4 +54,5 @@ public record FlightLoadingJob(
     BigDecimal plannedPrice,
     Integer actualScu,
     BigDecimal actualPrice,
-    long version) {}
+    long version,
+    UserReferenceDto tickedBy) {}

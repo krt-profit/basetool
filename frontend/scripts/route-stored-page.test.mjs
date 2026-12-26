@@ -94,7 +94,9 @@ test('"Losfliegen" flies an expired route as it was opened anew and shows the fl
     });
     await page.press('[data-route-action="fly"]');
 
-    assert.deepEqual(page.asked(`POST ${ROUTES}/flight`)[0].payload, {
+    const { startId, ...request } = page.asked(`POST ${ROUTES}/flight`)[0].payload;
+    assert.ok(startId);
+    assert.deepEqual(request, {
         jobId: 'open2',
         routeIndex: 0,
         sourceKind: 'SHARED',

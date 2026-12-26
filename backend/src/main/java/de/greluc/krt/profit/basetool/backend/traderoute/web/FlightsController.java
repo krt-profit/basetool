@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.traderoute.web;
 
 import de.greluc.krt.profit.basetool.backend.platform.api.CurrentUserId;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightDevice;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightEnded;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightMarksRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightStartRequest;
@@ -32,8 +33,10 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.flight.FlightCh
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flight.FlightEnding;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flight.FlightProgress;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flight.FlightStarting;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.flight.FlightWriter;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -41,6 +44,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.jetbrains.annotations.Nullable;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -48,13 +52,15 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
  * Flies the caller's one route (REQ-TRADE-133). The member always comes from the token; another
- * member's flight answers like none.
+ * member's flight answers like none. A call that names the flight of a mission changes that one, as
+ * far as the mission lets the caller (REQ-TRADE-137).
  */
 @RestController
 @RequestMapping("/api/v1/trade-routes/flight")
@@ -80,7 +86,9 @@ public class FlightsController {
   @ApiResponses({
     @ApiResponse(responseCode = "200", description = "The flight."),
     @ApiResponse(responseCode = "401", description = "Authentication required."),
-    @ApiResponse(responseCode = "403", description = "The caller is no member."),
+    @ApiResponse(
+        responseCode = "403",
+        description = "The caller is no member or may only watch the flight."),
     @ApiResponse(responseCode = "404", description = "The tool is off, or TRADE_ROUTE_NO_FLIGHT.")
   })
   public MemberFlight showFlight(@CurrentUserId UUID memberId) {
@@ -91,6 +99,7 @@ public class FlightsController {
    * Starts a flight on a route one of the caller's jobs found.
    *
    * @param request the job's route and what it was opened from
+   * @param device the kind of device the page names, or {@code null}
    * @param memberId the caller
    * @return the flight
    */
@@ -100,30 +109,43 @@ public class FlightsController {
       summary = "Fly a computed route.",
       description = "The server takes the route from the job; a body with more is a 400.")
   @ApiResponses({
-    @ApiResponse(responseCode = "201", description = "The flight."),
+    @ApiResponse(
+        responseCode = "201",
+        description = "The flight, also when a request with this start id began it before."),
     @ApiResponse(
         responseCode = "400",
         description = "Validation failed, or the route has a single stop."),
     @ApiResponse(responseCode = "401", description = "Authentication required."),
-    @ApiResponse(responseCode = "403", description = "The caller is no member."),
+    @ApiResponse(
+        responseCode = "403",
+        description = "The caller is no member or may only watch the flight."),
     @ApiResponse(
         responseCode = "404",
         description = "The tool is off, the job has expired or the saved route is gone."),
     @ApiResponse(
         responseCode = "409",
-        description = "TRADE_ROUTE_FLIGHT_RUNNING or TRADE_ROUTE_BASE_NOT_USABLE."),
+        description =
+            "TRADE_ROUTE_FLIGHT_RUNNING, TRADE_ROUTE_FLIGHT_START_USED or"
+                + " TRADE_ROUTE_BASE_NOT_USABLE."),
     @ApiResponse(responseCode = "503", description = "The jobs cannot be read right now.")
   })
   public MemberFlight startFlight(
-      @Valid @RequestBody FlightStartRequest request, @CurrentUserId UUID memberId) {
-    return starting.start(ownerOf(memberId), request);
+      @Valid @RequestBody FlightStartRequest request,
+      @Parameter(
+              description = "The kind of device: PHONE or DESKTOP; anything else counts as none.")
+          @RequestHeader(name = FlightDevice.HEADER, required = false)
+          @Nullable
+          String device,
+      @CurrentUserId UUID memberId) {
+    return starting.start(writerOf(memberId, device), request);
   }
 
   /**
    * Moves the convoy one step.
    *
    * @param flightId the flight
-   * @param request the step it is at and the one to take
+   * @param request the step it is at, the one to take and the counter of the steps
+   * @param device the kind of device the page names, or {@code null}
    * @param memberId the caller
    * @return the flight
    */
@@ -137,17 +159,26 @@ public class FlightsController {
         responseCode = "400",
         description = "Validation failed, or TRADE_ROUTE_POSITION_INVALID."),
     @ApiResponse(responseCode = "401", description = "Authentication required."),
-    @ApiResponse(responseCode = "403", description = "The caller is no member."),
+    @ApiResponse(
+        responseCode = "403",
+        description = "The caller is no member or may only watch the flight."),
     @ApiResponse(
         responseCode = "404",
         description = "The tool is off or the caller flies no such route."),
-    @ApiResponse(responseCode = "409", description = "The convoy is at another step.")
+    @ApiResponse(
+        responseCode = "409",
+        description = "The convoy is at another step or its step counter is stale.")
   })
   public MemberFlight moveFlight(
       @PathVariable UUID flightId,
       @Valid @RequestBody FlightStepRequest request,
+      @Parameter(
+              description = "The kind of device: PHONE or DESKTOP; anything else counts as none.")
+          @RequestHeader(name = FlightDevice.HEADER, required = false)
+          @Nullable
+          String device,
       @CurrentUserId UUID memberId) {
-    return progress.step(ownerOf(memberId), flightId, request);
+    return progress.step(writerOf(memberId, device), flightId, request);
   }
 
   /**
@@ -156,6 +187,7 @@ public class FlightsController {
    * @param flightId the flight
    * @param loadingId the loading job
    * @param request what was traded and the version of the job the caller sees
+   * @param device the kind of device the page names, or {@code null}
    * @param memberId the caller
    * @return the flight with what a new plan of the rest changed
    */
@@ -170,7 +202,9 @@ public class FlightsController {
         description =
             "Validation failed, TRADE_ROUTE_POSITION_INVALID or TRADE_ROUTE_TICK_OUT_OF_BOUNDS."),
     @ApiResponse(responseCode = "401", description = "Authentication required."),
-    @ApiResponse(responseCode = "403", description = "The caller is no member."),
+    @ApiResponse(
+        responseCode = "403",
+        description = "The caller is no member or may only watch the flight."),
     @ApiResponse(
         responseCode = "404",
         description = "The tool is off, or there is no such flight or loading job."),
@@ -181,8 +215,13 @@ public class FlightsController {
       @PathVariable UUID flightId,
       @PathVariable UUID loadingId,
       @Valid @RequestBody FlightTickRequest request,
+      @Parameter(
+              description = "The kind of device: PHONE or DESKTOP; anything else counts as none.")
+          @RequestHeader(name = FlightDevice.HEADER, required = false)
+          @Nullable
+          String device,
       @CurrentUserId UUID memberId) {
-    return progress.tick(ownerOf(memberId), flightId, loadingId, request);
+    return progress.tick(writerOf(memberId, device), flightId, loadingId, request);
   }
 
   /**
@@ -190,6 +229,7 @@ public class FlightsController {
    *
    * @param flightId the flight
    * @param request all marks and the route counter the caller sees
+   * @param device the kind of device the page names, or {@code null}
    * @param memberId the caller
    * @return the flight
    */
@@ -203,7 +243,9 @@ public class FlightsController {
         responseCode = "400",
         description = "Validation failed, or TRADE_ROUTE_MARK_INVALID."),
     @ApiResponse(responseCode = "401", description = "Authentication required."),
-    @ApiResponse(responseCode = "403", description = "The caller is no member."),
+    @ApiResponse(
+        responseCode = "403",
+        description = "The caller is no member or may only watch the flight."),
     @ApiResponse(
         responseCode = "404",
         description = "The tool is off or the caller flies no such route."),
@@ -212,8 +254,13 @@ public class FlightsController {
   public MemberFlight markFlight(
       @PathVariable UUID flightId,
       @Valid @RequestBody FlightMarksRequest request,
+      @Parameter(
+              description = "The kind of device: PHONE or DESKTOP; anything else counts as none.")
+          @RequestHeader(name = FlightDevice.HEADER, required = false)
+          @Nullable
+          String device,
       @CurrentUserId UUID memberId) {
-    return changes.mark(ownerOf(memberId), flightId, request);
+    return changes.mark(writerOf(memberId, device), flightId, request);
   }
 
   /**
@@ -221,6 +268,7 @@ public class FlightsController {
    *
    * @param flightId the flight
    * @param request the route counter the caller sees
+   * @param device the kind of device the page names, or {@code null}
    * @param memberId the caller
    * @return the flight
    */
@@ -230,7 +278,9 @@ public class FlightsController {
     @ApiResponse(responseCode = "200", description = "The flight."),
     @ApiResponse(responseCode = "400", description = "Validation failed."),
     @ApiResponse(responseCode = "401", description = "Authentication required."),
-    @ApiResponse(responseCode = "403", description = "The caller is no member."),
+    @ApiResponse(
+        responseCode = "403",
+        description = "The caller is no member or may only watch the flight."),
     @ApiResponse(
         responseCode = "404",
         description = "The tool is off or the caller flies no such route."),
@@ -239,8 +289,13 @@ public class FlightsController {
   public MemberFlight undoFlightEdit(
       @PathVariable UUID flightId,
       @Valid @RequestBody FlightWriteRequest request,
+      @Parameter(
+              description = "The kind of device: PHONE or DESKTOP; anything else counts as none.")
+          @RequestHeader(name = FlightDevice.HEADER, required = false)
+          @Nullable
+          String device,
       @CurrentUserId UUID memberId) {
-    return changes.undo(ownerOf(memberId), flightId, request.routeCounter());
+    return changes.undo(writerOf(memberId, device), flightId, request.routeCounter());
   }
 
   /**
@@ -248,6 +303,7 @@ public class FlightsController {
    *
    * @param flightId the flight
    * @param request the route counter the caller sees
+   * @param device the kind of device the page names, or {@code null}
    * @param memberId the caller
    * @return the flight
    */
@@ -257,7 +313,9 @@ public class FlightsController {
     @ApiResponse(responseCode = "200", description = "The flight."),
     @ApiResponse(responseCode = "400", description = "Validation failed."),
     @ApiResponse(responseCode = "401", description = "Authentication required."),
-    @ApiResponse(responseCode = "403", description = "The caller is no member."),
+    @ApiResponse(
+        responseCode = "403",
+        description = "The caller is no member or may only watch the flight."),
     @ApiResponse(
         responseCode = "404",
         description = "The tool is off or the caller flies no such route."),
@@ -266,8 +324,13 @@ public class FlightsController {
   public MemberFlight redoFlightEdit(
       @PathVariable UUID flightId,
       @Valid @RequestBody FlightWriteRequest request,
+      @Parameter(
+              description = "The kind of device: PHONE or DESKTOP; anything else counts as none.")
+          @RequestHeader(name = FlightDevice.HEADER, required = false)
+          @Nullable
+          String device,
       @CurrentUserId UUID memberId) {
-    return changes.redo(ownerOf(memberId), flightId, request.routeCounter());
+    return changes.redo(writerOf(memberId, device), flightId, request.routeCounter());
   }
 
   /**
@@ -275,6 +338,7 @@ public class FlightsController {
    *
    * @param flightId the flight
    * @param request the route counter the caller sees
+   * @param device the kind of device the page names, or {@code null}
    * @param memberId the caller
    * @return the flight with what the new plan of the rest changed
    */
@@ -286,7 +350,9 @@ public class FlightsController {
         responseCode = "400",
         description = "Validation failed, or a ship cannot fly a trade route any more."),
     @ApiResponse(responseCode = "401", description = "Authentication required."),
-    @ApiResponse(responseCode = "403", description = "The caller is no member."),
+    @ApiResponse(
+        responseCode = "403",
+        description = "The caller is no member or may only watch the flight."),
     @ApiResponse(
         responseCode = "404",
         description = "The tool is off or the caller flies no such route."),
@@ -300,8 +366,13 @@ public class FlightsController {
   public MemberFlight takeFlightShips(
       @PathVariable UUID flightId,
       @Valid @RequestBody FlightWriteRequest request,
+      @Parameter(
+              description = "The kind of device: PHONE or DESKTOP; anything else counts as none.")
+          @RequestHeader(name = FlightDevice.HEADER, required = false)
+          @Nullable
+          String device,
       @CurrentUserId UUID memberId) {
-    return changes.takeShips(ownerOf(memberId), flightId, request.routeCounter());
+    return changes.takeShips(writerOf(memberId, device), flightId, request.routeCounter());
   }
 
   /**
@@ -320,7 +391,9 @@ public class FlightsController {
         responseCode = "400",
         description = "Validation failed, or TRADE_ROUTE_POSITION_INVALID."),
     @ApiResponse(responseCode = "401", description = "Authentication required."),
-    @ApiResponse(responseCode = "403", description = "The caller is no member."),
+    @ApiResponse(
+        responseCode = "403",
+        description = "The caller is no member or may only watch the flight."),
     @ApiResponse(
         responseCode = "404",
         description = "The tool is off or the caller flies no such route."),
@@ -347,7 +420,9 @@ public class FlightsController {
     @ApiResponse(responseCode = "200", description = "The flight's entry in the history."),
     @ApiResponse(responseCode = "400", description = "Validation failed."),
     @ApiResponse(responseCode = "401", description = "Authentication required."),
-    @ApiResponse(responseCode = "403", description = "The caller is no member."),
+    @ApiResponse(
+        responseCode = "403",
+        description = "The caller is no member or may only watch the flight."),
     @ApiResponse(
         responseCode = "404",
         description = "The tool is off or the caller flies no such route."),
@@ -358,6 +433,10 @@ public class FlightsController {
       @Valid @RequestBody FlightWriteRequest request,
       @CurrentUserId UUID memberId) {
     return new FlightEnded(ending.abandon(ownerOf(memberId), flightId, request.routeCounter()));
+  }
+
+  private static FlightWriter writerOf(UUID memberId, @Nullable String device) {
+    return new FlightWriter(ownerOf(memberId), FlightDevice.of(device));
   }
 
   private static JobOwner ownerOf(UUID memberId) {

@@ -28,6 +28,7 @@ import java.util.List;
  * @param routesVersion the counter of the order
  * @param limit how many routes a mission holds
  * @param manageable whether the member may change the routes
+ * @param frozen whether the mission is completed or cancelled, so that no flight starts
  * @param units the units of the mission
  * @param routes the routes in their order
  * @param chains what each unit in a fleet flies in turn
@@ -37,6 +38,7 @@ public record MissionRoutesResponse(
     long routesVersion,
     int limit,
     boolean manageable,
+    boolean frozen,
     List<MissionFleetUnit> units,
     List<MissionRouteSummary> routes,
     List<RouteChain> chains) {}

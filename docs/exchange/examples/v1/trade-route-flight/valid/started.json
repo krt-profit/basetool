@@ -4,6 +4,7 @@
   "startedAt": "2026-12-20T18:00:00Z",
   "lastWriteAt": "2026-12-20T18:07:30Z",
   "step": 0,
+  "stepCounter": 0,
   "routeCounter": 0,
   "request": {
     "ships": [
@@ -310,6 +311,7 @@
     "change": null
   },
   "dataVersion": "9f2c41d07be35a68",
+  "dataAt": "2026-12-20T18:30:12Z",
   "pricesChanged": false,
   "loadingJobs": [
     {

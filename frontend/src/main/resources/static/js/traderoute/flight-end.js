@@ -21,7 +21,7 @@
 
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { showFrontendSuccessToast } from '/js/kernel/toast.js';
-import { entryOf, flownAgain, readEntry } from '/js/traderoute/flight-entry.js';
+import { entryOf, flownAgain, ownEntryUrl, readEntry } from '/js/traderoute/flight-entry.js';
 import { FLIGHTS_PAGE } from '/js/traderoute/route-address.js';
 import { openSaveDialog } from '/js/traderoute/route-dialogs.js';
 import { money } from '/js/traderoute/route-format.js';
@@ -79,12 +79,12 @@ function figure(key, value) {
 /**
  * Renders the end of a flight.
  *
- * @param {string} id the entry of the history
  * @param {EndedFlight} entry the ended flight
- * @param {string | undefined} start the name of the terminal the next route can start at
- * @returns {KrtHtml} the outcome, the money, the way to go on and the buttons
+ * @param {{ kept: KrtHtml, on?: KrtHtml, buttons?: KrtHtml }} parts where the entry stays, and for an own
+ *     flight the way to go on and what can be done with it
+ * @returns {KrtHtml} the outcome, the money, the given parts and the button that closes the screen
  */
-function endMarkup(id, { line = {} }, start) {
+function endMarkup({ line = {} }, { kept, on, buttons }) {
     const { title, outcome, stopReached = 0, earned, planned } = line;
     return krtHtml`<div class="krt-modal-body flight-body"><section class="card flight-step" aria-labelledby="flight-end">
         <h3 class="flight-step__name" id="flight-end" tabindex="-1">${title}</h3>
@@ -93,24 +93,56 @@ function endMarkup(id, { line = {} }, start) {
             stopReached,
         )}</span></p>
         <div class="route-figures">${figure('flight.end.earned', earned)}${figure('flight.end.planned', planned)}</div>
-        <p class="text-muted">${routeText('flight.end.kept')} <a data-flight-history href="${FLIGHTS_PAGE}">${routeText(
-            'flight.end.flights',
-        )}</a></p>
-    </section>${
-        start === undefined
-            ? ''
-            : krtHtml`<section class="card flight-step" aria-labelledby="flight-on"><h3 class="section-title" id="flight-on">${routeText(
-                  'flight.on',
-              )}</h3><p>${routeText('flight.on.text', start)}</p><button type="button" class="btn btn-outline" data-flight-end="on">${routeText(
-                  'flight.on.build',
-              )}</button></section>`
-    }</div><div class="krt-modal-foot flight-foot"><button type="button" class="btn btn-ghost" data-flight-end="save">${routeText(
-        'entry.save',
-    )}</button><a class="btn btn-outline" data-flight-again href="${flownAgain(id)}">${routeText(
-        'entry.again',
-    )}</a><button type="button" class="btn btn--cta" data-flight-end="close">${routeText(
+        <p class="text-muted">${kept}</p>
+    </section>${on}</div><div class="krt-modal-foot flight-foot">${buttons}<button type="button" class="btn btn--cta" data-flight-end="close">${routeText(
         'flight.end.close',
     )}</button></div>`;
+}
+
+/**
+ * Renders the card that starts the next route.
+ *
+ * @param {string | undefined} start the name of the terminal it can start at
+ * @returns {KrtHtml | undefined} the card, or nothing without such a terminal
+ */
+function onwardCard(start) {
+    if (start === undefined) return undefined;
+    return krtHtml`<section class="card flight-step" aria-labelledby="flight-on"><h3 class="section-title" id="flight-on">${routeText(
+        'flight.on',
+    )}</h3><p>${routeText('flight.on.text', start)}</p><button type="button" class="btn btn-outline" data-flight-end="on">${routeText(
+        'flight.on.build',
+    )}</button></section>`;
+}
+
+/**
+ * Hears the buttons of an end screen.
+ *
+ * @param {HTMLElement} host the element it is drawn into
+ * @param {Record<string, () => unknown>} actions what each button does
+ */
+function hearButtons(host, actions) {
+    host.addEventListener('click', (event) => {
+        const button = /** @type {Element} */ (event.target).closest('button');
+        actions[button?.dataset.flightEnd ?? '']?.();
+    });
+}
+
+/**
+ * Shows the end of a mission's flight, which stays with its mission route.
+ *
+ * @param {HTMLElement} host the element it is drawn into
+ * @param {EndedHere} ended the flight
+ * @param {{ entries: string, close: () => void }} ports where the ended flights of the mission route are, and
+ *     what closes the screen
+ * @returns {Promise<boolean>} whether its entry could be read
+ */
+export async function showMissionEnd(host, { flight, entryId }, { entries, close }) {
+    const id = entryId ?? (await entryOf(flight, entries));
+    const entry = id && (await readEntry(`${entries}/${id}`));
+    if (!entry) return false;
+    krtHtml.set(host, endMarkup(entry, { kept: krtHtml`${routeText('mission.flight.kept')}` }));
+    hearButtons(host, { close });
+    return true;
 }
 
 /**
@@ -123,12 +155,24 @@ function endMarkup(id, { line = {} }, start) {
  */
 export async function showEnd(host, { flight, entryId }, { choices, buildOn, close }) {
     const id = entryId ?? (await entryOf(flight));
-    const entry = id && (await readEntry(id));
+    const entry = id && (await readEntry(ownEntryUrl(id)));
     if (!entry) return false;
     const start = nextStart(entry, choices);
-    krtHtml.set(host, endMarkup(id, entry, start?.name));
-    /** @type {Record<string, () => unknown>} */
-    const actions = {
+    krtHtml.set(
+        host,
+        endMarkup(entry, {
+            kept: krtHtml`${routeText('flight.end.kept')} <a data-flight-history href="${FLIGHTS_PAGE}">${routeText(
+                'flight.end.flights',
+            )}</a>`,
+            on: onwardCard(start?.name),
+            buttons: krtHtml`<button type="button" class="btn btn-ghost" data-flight-end="save">${routeText(
+                'entry.save',
+            )}</button><a class="btn btn-outline" data-flight-again href="${flownAgain(id)}">${routeText(
+                'entry.again',
+            )}</a>`,
+        }),
+    );
+    hearButtons(host, {
         close,
         save: () =>
             openSaveDialog(
@@ -142,10 +186,6 @@ export async function showEnd(host, { flight, entryId }, { choices, buildOn, clo
             close();
             showFrontendSuccessToast(routeText('flight.on.done', start.name ?? ''));
         },
-    };
-    host.addEventListener('click', (event) => {
-        const button = /** @type {Element} */ (event.target).closest('button');
-        actions[button?.dataset.flightEnd ?? '']?.();
     });
     return true;
 }

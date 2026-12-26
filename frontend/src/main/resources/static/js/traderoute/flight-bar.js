@@ -19,25 +19,11 @@
 
 /** The bar of every page while the member flies (REQ-TRADE-161). */
 
-import { placeOf } from '/js/traderoute/flight-state.js';
+import { whereabouts } from '/js/traderoute/flight-whereabouts.js';
 import { followMemberFlight, memberFlight } from '/js/traderoute/member-flight.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
 /** @import { Flight } from '/js/traderoute/flight-state.js' */
-
-/**
- * Says where the convoy is, with the terminal's name.
- *
- * @param {Flight} flight the flight
- * @returns {string} the stop of how many, or where the convoy flies to
- */
-export function whereabouts(flight) {
-    const { target, onLeg, stops } = placeOf(flight);
-    const terminal = flight.route?.stops?.[target]?.terminalName ?? '';
-    return onLeg
-        ? routeText('flight.bar.leg', terminal)
-        : routeText('flight.bar.stop', target + 1, stops, terminal);
-}
 
 /**
  * Shows the flight in the bar.

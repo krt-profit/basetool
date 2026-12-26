@@ -8,6 +8,11 @@
       "type": "object",
       "description": "Starts a flight on a route a job found.",
       "properties": {
+        "startId": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The id the client makes for one wish of the member to fly, kept for every repeat. While its flight runs the answer is that flight; once it has ended it is 409 TRADE_ROUTE_FLIGHT_START_USED."
+        },
         "jobId": {
           "type": "string",
           "format": "uuid",
@@ -21,6 +26,7 @@
         }
       },
       "required": [
+        "startId",
         "jobId",
         "routeIndex"
       ],
@@ -44,12 +50,18 @@
           "type": "integer",
           "minimum": 0,
           "description": "The step it takes, one more or one less."
+        },
+        "stepCounter": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "The flight's stepCounter the client shows; a stale one is 409 VERSION_CONFLICT."
         }
       },
       "required": [
         "flightId",
         "fromStep",
-        "toStep"
+        "toStep",
+        "stepCounter"
       ],
       "additionalProperties": false
     },

@@ -4,6 +4,7 @@
   "startedAt": "2026-12-20T18:00:00Z",
   "lastWriteAt": "2026-12-20T18:07:30Z",
   "step": 0,
+  "stepCounter": 0,
   "request": {
     "ships": [
       {

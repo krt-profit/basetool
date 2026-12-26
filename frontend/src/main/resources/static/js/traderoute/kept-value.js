@@ -17,7 +17,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-/** Keeps values of the route tool in the browser, which may refuse to. */
+/** Keeps values as JSON in a storage of the browser that may refuse. */
 
 /**
  * Reads what is stored under a key.

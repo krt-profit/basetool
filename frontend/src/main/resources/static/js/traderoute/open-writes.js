@@ -28,7 +28,8 @@
  *   the flight still decides.
  * - `lost`: it can no longer count.
  *
- * What the page says stands until the member puts it away, the next write counts or the flight is over.
+ * What the page says stands until the member puts it away, the next write counts or the flight is over. Of
+ * two writes to one address it speaks about the later one, and of the earlier one only when it counts.
  */
 
 /** @import { Aim } from '/js/traderoute/flight-aims.js' */
@@ -54,6 +55,7 @@ export const OPEN_FOR = 60_000;
  * @property {boolean | null} told whether the server said that it counts, null while it said neither
  * @property {'running' | 'arrived' | Word} state how it stands
  * @property {boolean} noted whether the member put away what the page says about it
+ * @property {boolean} replaced whether the member wrote to the same address again
  */
 
 /**
@@ -61,6 +63,7 @@ export const OPEN_FOR = 60_000;
  *
  * @typedef {object} WriteNews
  * @property {boolean} late whether one counts after all
+ * @property {'route' | 'flight' | null} vague what is as one wants it, although it may be the work of others
  * @property {boolean} lost whether one can no longer count
  * @property {boolean} missed whether one did not arrive so far
  * @property {boolean} gone whether one to a flight that is over does not count
@@ -70,6 +73,7 @@ export const OPEN_FOR = 60_000;
 /** @returns {WriteNews} no news */
 export const noNews = () => ({
     late: false,
+    vague: null,
     lost: false,
     missed: false,
     gone: false,
@@ -118,32 +122,31 @@ export class OpenWrites {
     }
 
     /**
-     * Finds a start before another one that may still count.
+     * Finds what the page has to say, first of all that something is unknown.
      *
-     * @param {OpenWrite} start the later start
-     * @returns {OpenWrite | undefined} the earlier one, of which there is at most one
+     * @param {Flight | null} flight the flight that shows
+     * @returns {Word | null} the word, of a start only while no other flight than the one it replaces runs
      */
-    startBefore(start) {
-        return [...this.all].find(
-            (write) => write !== start && write.aim.starts && mayCount(write),
+    wordOn(flight) {
+        const said = new Set(
+            [...this.all].filter((write) => isSaid(write, flight)).map(({ state }) => state),
         );
-    }
-
-    /** @returns {Word | null} what the page has to say, first of all that something is unknown */
-    get word() {
-        const said = new Set([...this.all].filter(({ noted }) => !noted).map(({ state }) => state));
         const words = /** @type {const} */ (['unknown', 'lost', 'missed']);
         return words.find((word) => said.has(word)) ?? null;
     }
 
     /**
-     * Follows a write in the place of an earlier one to the same address.
+     * Follows a write. An earlier one to the same address may still count, but the page speaks about the
+     * later one.
      *
      * @param {OpenWrite} write the write
      * @param {'running' | 'unknown'} state how it stands
      */
     follow(write, state) {
-        if (write.url !== null) this.forget(({ url }) => url === write.url);
+        for (const earlier of this.all) {
+            earlier.replaced ||=
+                earlier !== write && write.url !== null && earlier.url === write.url;
+        }
         write.state = state;
         this.all.add(write);
     }
@@ -199,7 +202,9 @@ export class OpenWrites {
                 write.state = 'arrived';
                 if (state === 'running') continue;
                 this.all.delete(write);
-                news.late = true;
+                const vague = write.told ? null : (aim.vague?.(flight) ?? null);
+                news.vague ??= vague;
+                news.late ||= vague === null;
                 news.over ||= aim.ends === true;
             } else if (state !== 'running') {
                 const word = this.deny(write, verdict, flight, now);
@@ -218,10 +223,11 @@ export class OpenWrites {
      * @param {Flight | null | undefined} flight the state
      * @param {number} now the time in milliseconds
      * @returns {'lost' | 'missed' | 'gone' | null} what is new about it, null when nothing is, as for a
-     *     missed write that the member put away or whose flight is over
+     *     missed write that the member put away or whose flight is over, and for one that a later one
+     *     replaced
      */
     deny(write, verdict, flight, now) {
-        const { aim, noted } = write;
+        const { aim, noted, replaced } = write;
         const wasMissed = isMissed(write);
         if (verdict === 'open') {
             if (wasMissed || now - write.sentAt < OPEN_FOR) return null;
@@ -230,8 +236,8 @@ export class OpenWrites {
             write.state = 'lost';
         }
         const isMeant = isAbout(write, flight ?? null);
-        if (wasMissed && (noted || !isMeant)) {
-            this.all.delete(write);
+        if (replaced || (wasMissed && (noted || !isMeant))) {
+            if (isDenied(write)) this.all.delete(write);
             return null;
         }
         write.noted = false;
@@ -246,6 +252,16 @@ export class OpenWrites {
  * @returns {boolean} true once that is known
  */
 const isDenied = ({ state }) => state === 'lost';
+
+/**
+ * Whether the page speaks about a write.
+ *
+ * @param {OpenWrite} write the write
+ * @param {Flight | null} flight the flight that shows
+ * @returns {boolean} false once the member put that away, and for a start on a flight that came of another one
+ */
+const isSaid = (write, flight) =>
+    !write.noted && (!write.aim.starts || flight === null || isAbout(write, flight));
 
 /**
  * Whether a write did not arrive so far.

@@ -121,6 +121,9 @@ public enum TradeRouteProblemCode implements ProblemCode {
   /** The member flies another route already (REQ-TRADE-135). */
   TRADE_ROUTE_FLIGHT_RUNNING(HttpStatus.CONFLICT),
 
+  /** The flight this start began has ended already (REQ-TRADE-135). */
+  TRADE_ROUTE_FLIGHT_START_USED(HttpStatus.CONFLICT),
+
   /** The flight changed while an edit of it was computed (REQ-TRADE-146). */
   TRADE_ROUTE_FLIGHT_CHANGED(HttpStatus.CONFLICT),
 
@@ -129,6 +132,11 @@ public enum TradeRouteProblemCode implements ProblemCode {
 
   /** The cargo aboard does not fit what a ship can hold today (REQ-TRADE-133). */
   TRADE_ROUTE_FLIGHT_CARGO_ABOARD(HttpStatus.CONFLICT),
+
+  /**
+   * Today's data plans no cargo for the flown stops, so no stored route is made (REQ-TRADE-148).
+   */
+  TRADE_ROUTE_FLIGHT_NOT_PLANNABLE(HttpStatus.CONFLICT),
 
   /** The org unit keeps as many routes as a unit may (REQ-TRADE-093). */
   TRADE_ROUTE_UNIT_LIMIT_REACHED(HttpStatus.CONFLICT),

@@ -35,6 +35,7 @@ import de.greluc.krt.profit.basetool.backend.exchange.ExchangePublishedSchemas;
 import de.greluc.krt.profit.basetool.backend.kernel.Roles;
 import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import de.greluc.krt.profit.basetool.backend.support.StatementCounter;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.PriceSyncReader;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteBase;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobChannel;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobLoadout;
@@ -77,6 +78,7 @@ class ExchangeSavedTradeRoutesTest {
 
   @Autowired private WebApplicationContext context;
   @Autowired private RouteJobs jobs;
+  @Autowired private PriceSyncReader syncs;
   @Autowired private JdbcTemplate jdbc;
   @RegisterExtension private final CommittedRows committed = new CommittedRows();
 
@@ -120,6 +122,28 @@ class ExchangeSavedTradeRoutesTest {
     assertThat(route.at("/route/index").asInt()).isZero();
     assertThat(route.path("dataVersion").asString()).isEqualTo(JobsForSaving.DATA_VERSION);
     assertThat(route.at("/request/maxStops").asInt()).isEqualTo(3);
+  }
+
+  @Test
+  void aRouteTellsTheLastPriceSyncWhileItsDataIsInForce() throws Exception {
+    String id = saved(job(made.route()));
+    String syncedAt = world.syncPrices().toString();
+
+    assertThat(assertAnswers(world.read(SAVED + "/" + id, READ), 200).has("dataAt")).isFalse();
+    assertThat(assertAnswers(world.read(SAVED, READ), 200).at("/items/0").has("dataAt")).isFalse();
+
+    jdbc.update(
+        "UPDATE trade_route_saved SET data_version = ? WHERE id = ?",
+        syncs.current().dataVersion(),
+        UUID.fromString(id));
+    MockHttpServletResponse detail = world.read(SAVED + "/" + id, READ);
+    ExchangePublishedSchemas.assertMatches(
+        "saved-trade-route.schema.json", detail.getContentAsString(), "the route");
+    MockHttpServletResponse list = world.read(SAVED, READ);
+    ExchangePublishedSchemas.assertMatches(
+        "saved-trade-route-list.schema.json", list.getContentAsString(), "the list");
+    assertThat(assertAnswers(detail, 200).path("dataAt").asString()).isEqualTo(syncedAt);
+    assertThat(assertAnswers(list, 200).at("/items/0/dataAt").asString()).isEqualTo(syncedAt);
   }
 
   @Test

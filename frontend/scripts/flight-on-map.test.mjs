@@ -117,6 +117,8 @@ window.cancelOpening = cancelOpening;
     '/js/traderoute/member-flight.js': `
 import { FlightStore } from '/js/traderoute/flight-store.js';
 export const memberFlight = new FlightStore({
+    home: '/flight',
+    attempt: { meet: () => false },
     fetch: window.flightFetch,
     online: () => window.connected,
     now: () => Date.now(),
@@ -147,6 +149,7 @@ class Backend {
     constructor(state) {
         this.state = state;
         this.steps = [];
+        this.counters = [];
         this.fails = false;
         this.code = null;
     }
@@ -158,13 +161,16 @@ class Backend {
             const status = this.code ? 404 : 503;
             throw Object.assign(new Error('refused'), { status, problem: { code: this.code } });
         }
-        const { fromStep, toStep } = request.payload;
+        const { fromStep, toStep, stepCounter } = request.payload;
+        this.counters.push(stepCounter);
         this.steps.push(`${fromStep}>${toStep}`);
-        if (this.state.step !== fromStep && this.state.step !== toStep) {
+        const outdated = this.state.step !== fromStep || this.state.stepCounter !== stepCounter;
+        if (this.state.step !== toStep && outdated) {
             request.onError(409, {});
             return { ok: false, status: 409, body: null };
         }
-        if (this.state.step === fromStep) this.state = later(this.state, { step: toStep });
+        if (outdated) return { ok: true, status: 200, body: copy(this.state) };
+        this.state = later(this.state, { step: toStep });
         return { ok: true, status: 200, body: copy(this.state) };
     }
 }
@@ -215,6 +221,15 @@ async function openFlight(state, { backend = new Backend(state), real = null, ..
         },
     };
 }
+
+test('a step names the counter of the flight the list shows', async () => {
+    const page = await openFlight(ticked(flying({ step: 1, stepCounter: 7 })));
+    await page.press('on');
+    page.backend.state = { ...page.backend.state, step: 1, stepCounter: 9 };
+    await page.signal();
+    await page.press('on');
+    assert.deepEqual(page.backend.counters, [7, 9]);
+});
 
 test('the map shows where the convoy is, and the list says it in words', async () => {
     const page = await openFlight(ticked(flying({ step: 1 })));

@@ -25,8 +25,9 @@ and note, the stops, the ships by type, the figures and the two counters. A memb
 
 `GET /exchange/v1/trade-routes/saved-routes/{id}` adds the request and the whole snapshot, in the
 form a [job result](trade-routes.md) has. Nothing is computed: the figures are those of the last
-computation, at the data version `dataVersion` names. The read does not count as opening the route,
-so `lastOpenedAt` stays.
+computation, at the data version `dataVersion` names. `dataAt` tells when the prices of that version
+were last synced; it is absent once newer data is in force. The read does not count as opening the
+route, so `lastOpenedAt` stays.
 
 An id that is unknown or belongs to another member is `404 TRADE_ROUTE_NOT_FOUND`.
 
@@ -72,7 +73,8 @@ Every write takes an `Idempotency-Key` and one unit of the daily write quota
   `note` the route has none afterwards.
 - `jobId` names a job of the same client that ended at most 30 minutes ago, `routeIndex` one of the
   routes in its result. An expired job is `404 TRADE_ROUTE_JOB_EXPIRED`, a job without such a route
-  `409 TRADE_ROUTE_BASE_NOT_USABLE`.
+  `409 TRADE_ROUTE_BASE_NOT_USABLE`. So is the job of an edit in flight: its route holds what the
+  member really bought, and a saved route is a plan.
 - A body with any other property, such as stops, prices or a plan, is `400 SCHEMA_INVALID`.
 - The two counters are independent: a rename never conflicts with a new content. A stale one is
   `409 VERSION_CONFLICT`; read the route again and let the member decide.

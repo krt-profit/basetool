@@ -352,6 +352,7 @@ exempt-column|system_setting.setting_value
 exempt-column|terms_acceptance.terms_version
 exempt-column|trade_route_flight.data_version
 exempt-column|trade_route_flight.last_client
+exempt-column|trade_route_flight.last_device
 exempt-column|trade_route_flight.source_kind
 exempt-column|trade_route_flight_history.data_version
 exempt-column|trade_route_flight_history.outcome

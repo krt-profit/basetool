@@ -22,7 +22,6 @@ package de.greluc.krt.profit.basetool.backend.exchange.internal.dto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeSavedTradeRouteListDto.ExchangeSavedTradeShipsDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeSavedTradeRouteListDto.ExchangeSavedTradeStopDto;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightOutcome;
-import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightSourceKind;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -53,7 +52,7 @@ public record ExchangeTradeFlightHistoryDto(@NotNull List<ExchangeEndedTradeFlig
    */
   public record ExchangeEndedTradeFlightDto(
       @NotNull UUID id,
-      @NotNull FlightSourceKind source,
+      @NotNull ExchangeFlightSource source,
       @NotNull FlightOutcome outcome,
       int stopReached,
       @NotNull Instant endedAt,

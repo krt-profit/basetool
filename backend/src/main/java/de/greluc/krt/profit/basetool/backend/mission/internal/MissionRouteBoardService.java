@@ -23,9 +23,10 @@ import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserDtoRedaction;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserReferenceDto;
+import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.mission.api.Mission;
-import de.greluc.krt.profit.basetool.backend.mission.api.MissionCrew;
+import de.greluc.krt.profit.basetool.backend.mission.api.MissionPart;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionParticipantRepository;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionRepository;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionRouteBoard;
@@ -38,11 +39,10 @@ import de.greluc.krt.profit.basetool.backend.platform.api.AuthHelperService;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Objects;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -62,7 +62,7 @@ class MissionRouteBoardService implements MissionRouteBoard {
   private final MissionAccessPolicy access;
   private final AuthHelperService callers;
   private final UserMapper users;
-  private final MissionNotificationPublisher publisher;
+  private final UserRepository accounts;
 
   @NotNull
   @Override
@@ -98,31 +98,40 @@ class MissionRouteBoardService implements MissionRouteBoard {
   public List<RouteUnit> units(@NotNull UUID missionId) {
     Set<UUID> roster = participants.findRegisteredUserIdsByMission(missionId);
     UUID caller = callers.currentUserId().orElse(null);
+    Set<UUID> flown = caller == null ? Set.of() : units.findFlownBy(missionId, caller);
     return units.findBoardByMissionId(missionId).stream()
         .sorted(
             Comparator.comparing(MissionUnit::getName, String.CASE_INSENSITIVE_ORDER)
                 .thenComparing(MissionUnit::getId))
-        .map(unit -> unitFor(unit, roster, caller))
+        .map(unit -> unitFor(unit, roster, caller, flown.contains(unit.getId())))
         .toList();
   }
 
+  @NotNull
   @Override
-  @Transactional(propagation = Propagation.MANDATORY)
-  public void planChanged(
-      @NotNull UUID missionId,
-      @NotNull UUID routeId,
-      int position,
-      @NotNull Collection<UUID> unitIds) {
-    Set<UUID> roster = participants.findRegisteredUserIdsByMission(missionId);
-    Set<UUID> recipients =
-        units.findBoardByMissionId(missionId).stream()
-            .filter(unit -> unitIds.contains(unit.getId()))
-            .flatMap(MissionRouteBoardService::membersOf)
-            .filter(roster::contains)
-            .collect(Collectors.toUnmodifiableSet());
-    if (!recipients.isEmpty()) {
-      publisher.routePlanChanged(load(missionId), routeId, position, recipients);
-    }
+  @Transactional(readOnly = true)
+  public MissionPart partOf(@NotNull UUID missionId, @NotNull UUID memberId) {
+    return new MissionPart(
+        missions.findOwnerUserIdById(missionId).filter(memberId::equals).isPresent()
+            || missions.findManagerUserIdsById(missionId).contains(memberId),
+        units.findFlownBy(missionId, memberId));
+  }
+
+  @NotNull
+  @Override
+  @Transactional(readOnly = true)
+  public String nameOf(@NotNull UUID missionId) {
+    return load(missionId).getName();
+  }
+
+  @NotNull
+  @Override
+  @Transactional(readOnly = true)
+  public Map<UUID, UserReferenceDto> peers(@NotNull Collection<UUID> members) {
+    return accounts.findAllById(members).stream()
+        .collect(
+            Collectors.toUnmodifiableMap(
+                User::getId, user -> UserDtoRedaction.toPeerReference(users.toReferenceDto(user))));
   }
 
   @NotNull
@@ -142,13 +151,14 @@ class MissionRouteBoardService implements MissionRouteBoard {
   @NotNull
   private RouteMission described(@NotNull Mission mission) {
     boolean manages = access.canManageLoadedMission(mission, callers.rawAuthentication());
-    boolean inCircle =
-        !UnitShipRelease.isFinished(mission.getStatus()) && (manages || isRegistered(mission));
+    boolean finished = UnitShipRelease.isFinished(mission.getStatus());
+    boolean inCircle = !finished && (manages || isRegistered(mission));
     return new RouteMission(
         mission.getId(),
         mission.getName(),
         mission.getOperationId(),
         MissionSection.ROUTES.current(mission),
+        finished,
         manages,
         callers.isAdmin() || inCircle);
   }
@@ -163,7 +173,7 @@ class MissionRouteBoardService implements MissionRouteBoard {
 
   @NotNull
   private RouteUnit unitFor(
-      @NotNull MissionUnit unit, @NotNull Set<UUID> roster, @Nullable UUID caller) {
+      @NotNull MissionUnit unit, @NotNull Set<UUID> roster, @Nullable UUID caller, boolean aboard) {
     Ship ship = unit.getShip();
     UUID ownerId = ship == null ? null : ship.getOwner().getId();
     return new RouteUnit(
@@ -174,7 +184,7 @@ class MissionRouteBoardService implements MissionRouteBoard {
         ship == null ? null : peer(ship.getOwner()),
         ownerId != null && roster.contains(ownerId),
         caller != null && caller.equals(ownerId),
-        caller != null && membersOf(unit).anyMatch(caller::equals));
+        aboard);
   }
 
   @Nullable
@@ -188,16 +198,5 @@ class MissionRouteBoardService implements MissionRouteBoard {
   @Nullable
   private UserReferenceDto peer(@NotNull User owner) {
     return UserDtoRedaction.toPeerReference(users.toReferenceDto(owner));
-  }
-
-  /** Names the owner of the unit's hangar ship and the members of its crew, guests left out. */
-  @NotNull
-  private static Stream<UUID> membersOf(@NotNull MissionUnit unit) {
-    Stream<User> owner = Stream.ofNullable(unit.getShip()).map(Ship::getOwner);
-    Stream<User> crew =
-        unit.getCrew().stream()
-            .map(MissionCrew::getParticipant)
-            .map(participant -> participant.getUser());
-    return Stream.concat(owner, crew).filter(Objects::nonNull).map(User::getId);
   }
 }

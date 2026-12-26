@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.exchange.internal.dto;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRouteJobDto.ExchangeTradeJobShipDto;
 import java.time.Instant;
 import java.util.List;
@@ -36,6 +37,7 @@ import org.jetbrains.annotations.Nullable;
  * @param contentVersion the counter of its content
  * @param lastOpenedAt when it was opened last, or saved
  * @param dataVersion the data version its snapshot was computed with
+ * @param dataAt when the prices of that data were last synced, absent once other data is in force
  * @param request what it was computed for
  * @param ships the ships it counts with, one entry per ship
  * @param frozenShipValues whether some ship counts with the values it was shared with, which the
@@ -50,6 +52,7 @@ public record ExchangeSavedTradeRouteDto(
     long contentVersion,
     @NotNull Instant lastOpenedAt,
     @NotNull String dataVersion,
+    @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable Instant dataAt,
     @NotNull ExchangeTradeRouteRequestDto request,
     @NotNull List<ExchangeTradeJobShipDto> ships,
     boolean frozenShipValues,

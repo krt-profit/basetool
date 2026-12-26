@@ -34,7 +34,7 @@ import java.util.UUID;
  * @param shipTypeNameDe the German name of the type, or {@code null} without one
  * @param owner the owner of its hangar ship, or {@code null} when it flies a type only
  * @param countsAsType whether its hangar ship counts as its type
- * @param aboard whether the member owns the ship or belongs to the crew
+ * @param aboard whether the member flies the unit
  * @param scu the hold a route would count with
  * @param obstacle why it cannot join, or {@code null} when it can
  */

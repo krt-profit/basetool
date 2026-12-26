@@ -27,8 +27,8 @@ import { leg } from './route-harness.mjs';
 
 /** Answers a move with the flight at the wanted step. */
 const moving = (state) => ({
-    [`POST ${FLIGHT}/flight-1/position`]: ({ toStep }) => ({
-        body: later(state, { step: toStep }, toStep),
+    [`POST ${FLIGHT}/flight-1/position`]: ({ toStep, stepCounter }) => ({
+        body: later(state, { step: toStep, stepCounter: stepCounter + 1 }, toStep),
     }),
 });
 
@@ -123,17 +123,17 @@ test('a reason for an estimate the page has no words for stands as another reaso
 });
 
 test('"Angekommen", "Zurück" and "Stopp erledigt" move the convoy one step from where it shows', async () => {
-    const state = flight(['a', 'b', 'c'], { step: 1 });
+    const state = flight(['a', 'b', 'c'], { step: 1, stepCounter: 1 });
     const { press, asked, view } = await openFlight(state, moving(state));
     const moves = () => asked(`POST ${FLIGHT}/flight-1/position`).map(({ payload }) => payload);
     await press('[data-flight-act="on"]');
-    assert.deepEqual(moves().at(-1), { fromStep: 1, toStep: 2 });
+    assert.deepEqual(moves().at(-1), { fromStep: 1, toStep: 2, stepCounter: 1 });
     assert.match(view().querySelector('#flight-step').textContent, /Terminal b/);
     assert.ok(view().querySelector('[data-flight-act="back"]') === null);
     await press('[data-flight-act="on"]');
-    assert.deepEqual(moves().at(-1), { fromStep: 2, toStep: 3 });
+    assert.deepEqual(moves().at(-1), { fromStep: 2, toStep: 3, stepCounter: 2 });
     await press('[data-flight-act="back"]');
-    assert.deepEqual(moves().at(-1), { fromStep: 3, toStep: 2 });
+    assert.deepEqual(moves().at(-1), { fromStep: 3, toStep: 2, stepCounter: 3 });
 });
 
 test('a step nobody confirmed says so and leaves the convoy where it is', async () => {
@@ -211,7 +211,7 @@ test("a reader's view carries no enabled write control", async () => {
     new module.FlightView(host, {
         store,
         choices: { terminal: () => undefined, commodity: () => undefined, shipName: () => 'Rosi' },
-        rights: { fly: false, abandon: false },
+        rights: () => ({ fly: false, abandon: false }),
         ratings: { read: async () => null, report: () => {} },
     });
     assert.match(host.textContent, /flight\.readOnly/);

@@ -19,9 +19,9 @@
 
 /** Keeps the working state of the browser tab and the form's last values (REQ-TRADE-027, REQ-TRADE-048). */
 
+import { keep, readKept } from '/js/traderoute/kept-value.js';
 import { RouteHistory } from '/js/traderoute/route-history.js';
 import { draftOf } from '/js/traderoute/route-request.js';
-import { keep, readKept } from '/js/traderoute/route-storage.js';
 
 /** @import { RouteDraft } from '/js/traderoute/route-request.js' */
 /** @import { RouteJob } from '/js/traderoute/route-job.js' */

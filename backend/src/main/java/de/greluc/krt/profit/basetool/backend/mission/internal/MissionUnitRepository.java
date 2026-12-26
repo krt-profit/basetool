@@ -24,6 +24,7 @@ import jakarta.persistence.LockModeType;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
@@ -47,6 +48,26 @@ public interface MissionUnitRepository extends JpaRepository<MissionUnit, UUID> 
       WHERE u.mission.id = :missionId
       """)
   List<MissionUnit> findBoardByMissionId(@Param("missionId") UUID missionId);
+
+  /**
+   * Finds the units a member flies: the ones they are responsible for, the ones that name nobody
+   * and fly the member's ship, and the ones of their crews. The answer comes from the database, not
+   * from units read before.
+   *
+   * @param missionId the mission
+   * @param memberId the member
+   * @return the units' ids
+   */
+  @Query(
+      """
+      SELECT u.id FROM MissionUnit u LEFT JOIN u.responsibleUser r
+      LEFT JOIN u.ship s LEFT JOIN s.owner o
+      WHERE u.mission.id = :missionId
+      AND (r.id = :memberId OR (r.id IS NULL AND o.id = :memberId)
+        OR EXISTS (SELECT 1 FROM MissionCrew c JOIN c.participant p
+          WHERE c.missionUnit = u AND p.user.id = :memberId))
+      """)
+  Set<UUID> findFlownBy(@Param("missionId") UUID missionId, @Param("memberId") UUID memberId);
 
   /** Derived Spring-Data query - returns entities matching {@code ShipId}. */
   List<MissionUnit> findByShipId(UUID shipId);

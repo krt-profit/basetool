@@ -31,6 +31,8 @@ schemas refuse them.
 - The results of `candidates` and `alternatives` are lists: naming one as a base is
   `409 TRADE_ROUTE_BASE_NOT_USABLE`, as is a route index the result does not have or a job that is
   still running.
+- The result of an edit in flight is no base either: the base of the next edit is the
+  [flight](trade-route-flight.md#editing-the-route-in-flight) itself.
 - An expired base is `404 TRADE_ROUTE_JOB_EXPIRED`, as is one of the web or of another client. Go on
   with a `replan` without `base`.
 - A `request` replaces the base's as a whole and follows the rules of a

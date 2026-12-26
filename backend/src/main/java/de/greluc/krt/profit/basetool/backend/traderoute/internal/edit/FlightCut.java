@@ -34,6 +34,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteQue
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.Underway;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.FlightState;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.FlownRoute;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.PlannedTrade;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -305,28 +306,14 @@ final class FlightCut {
   /**
    * Reads the cargo that can still be carried, whatever became of the rest of the plan.
    *
+   * @param kept whether it comes from the last full plan instead of the present route
    * @return the trades, those of the cargo aboard bought at {@link Underway#ABOARD}
    */
   @NotNull
   @Unmodifiable
-  List<PlannedTrade> planned() {
-    if (!underway) {
-      return PlannedTrade.of(state.route());
-    }
-    List<UUID> terminals =
-        Stream.concat(
-                Stream.of(Underway.ABOARD),
-                state.route().stops().subList(openStop, state.route().stops().size()).stream()
-                    .map(TradeRouteStop::terminalId))
-            .toList();
-    return flown.restLots().stream()
-        .map(lot ->
-            new PlannedTrade(
-                lot.commodityId(),
-                terminals.get(lot.buyStop()),
-                terminals.get(lot.sellStop()),
-                lot.scuPerShip()))
-        .toList();
+  List<PlannedTrade> planned(boolean kept) {
+    List<PlannedTrade> plan = kept ? state.lastFullPlan() : PlannedTrade.of(state.route());
+    return underway ? flown.restOf(plan) : plan;
   }
 
   /** Lists as what a trade of the whole route can appear in the rest. */

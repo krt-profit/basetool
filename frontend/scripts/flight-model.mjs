@@ -41,6 +41,8 @@ const MOST_TIMERS = 3_000;
 const JOBS = '/api/proxy/trade-routes/jobs/';
 const STALE = { status: 409, body: { code: 'TRADE_ROUTE_FLIGHT_CHANGED' } };
 const GONE = { status: 404, body: null };
+const RUNNING = { status: 409, body: { code: 'TRADE_ROUTE_FLIGHT_RUNNING' } };
+const USED = { status: 409, body: { code: 'TRADE_ROUTE_FLIGHT_START_USED' } };
 
 /** Builds a generator of random numbers that starts at a seed (mulberry32). */
 export function dice(seed) {
@@ -96,14 +98,27 @@ export function clock() {
 export class Server {
     constructor() {
         this.writes = 0;
-        this.begin();
+        /** The ids of the starts that began a flight. */
+        this.used = new Set();
+        this.start({ startId: 'first' });
     }
 
-    /** Begins a flight, which takes the place of the one that runs. */
-    begin() {
+    /**
+     * Starts a flight, which takes the place of the one it names. A start whose id began the flight that
+     * runs finds that one, and one whose flight is over is refused.
+     */
+    start({ startId, replacesFlightId = null, jobId = 'job', routeIndex = 0 }) {
+        if (this.flight?.startId === startId) return { status: 201, body: this.flight };
+        if (this.used.has(startId)) return USED;
+        if (this.flight && !this.runs(replacesFlightId)) return RUNNING;
+        this.used.add(startId);
         Object.assign(this, { past: [], future: [] });
-        this.flight = flight(['a', 'b', 'c', 'd'], { id: `flight-${this.writes}` });
-        return this.store({});
+        this.flight = flight(['a', 'b', 'c', 'd'], {
+            id: `flight-${this.writes}`,
+            startId,
+            startedFrom: { jobId, routeIndex },
+        });
+        return { ...this.store({}), status: 201 };
     }
 
     /** Stores what a write changes. */
@@ -125,7 +140,7 @@ export class Server {
     /** Takes a write to the flight. */
     write(url, payload) {
         const [id, what, jobId] = url.split('/flight/')[1]?.split('/') ?? [];
-        if (!id) return this.canBegin(payload.replacesFlightId) ? this.begin() : STALE;
+        if (!id) return this.start(payload);
         if (!this.flight || !this.runs(id)) return GONE;
         if (what === 'position') return this.move(payload);
         if (what === 'loading-jobs') return this.tick(jobId, payload);
@@ -146,13 +161,11 @@ export class Server {
         return (this.flight?.id ?? null) === id;
     }
 
-    /** Whether a start is taken: no flight runs, or the one it names. */
-    canBegin(replacesFlightId) {
-        return this.flight === null || this.runs(replacesFlightId);
-    }
-
-    move({ fromStep, toStep }) {
-        return this.flight.step === fromStep ? this.store({ step: toStep }) : STALE;
+    move({ fromStep, toStep, stepCounter }) {
+        const { step, stepCounter: counter } = this.flight;
+        if (step === toStep) return { status: 200, body: this.flight };
+        if (step !== fromStep || counter !== stepCounter) return STALE;
+        return this.store({ step: toStep, stepCounter: counter + 1 });
     }
 
     tick(id, { version, scu = null, price = null }) {
@@ -268,7 +281,7 @@ export function net({ luck, time, server, owner, applied, changed }) {
             );
             if (status === 0) onNetworkError();
             else if (status >= 400) onError(status, body, { headers: new Headers() });
-            return { ok: status === 200, status, body };
+            return { ok: status < 300 && status > 0, status, body };
         },
     };
     return { fetch, state };

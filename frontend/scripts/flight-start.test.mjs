@@ -31,6 +31,7 @@ const START = `POST ${FLIGHT}`;
 const ANSWER_WITHIN = 10_000;
 
 const HELD = 'GET /api/proxy/trade-routes/jobs/job';
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const SAVED = {
     kind: 'saved',
     id: 'r1',
@@ -41,6 +42,13 @@ const SAVED = {
     stored: 'job:0',
 };
 
+const RUNNING = { status: 409, body: { code: 'TRADE_ROUTE_FLIGHT_RUNNING' } };
+const USED = { status: 409, body: { code: 'TRADE_ROUTE_FLIGHT_START_USED' } };
+
+/** Builds the flight the server starts for a request. */
+const startedBy = ({ startId, jobId, routeIndex }, id = 'new') =>
+    flight(['a', 'b'], { id, startId, startedFrom: { jobId, routeIndex } });
+
 /** Opens the planner on a computed route, with the flight that runs or none. */
 async function openPlanner(state, { source = null, answers = {} } = {}) {
     const shown = job([route([stop('a', []), stop('b', [])])]);
@@ -48,11 +56,9 @@ async function openPlanner(state, { source = null, answers = {} } = {}) {
         state,
         {
             [HELD]: () => ({ body: shown }),
-            [START]: ({ replacesFlightId }) => {
-                if ((page.held.state?.id ?? null) !== replacesFlightId) {
-                    return { status: 409, body: { code: 'TRADE_ROUTE_FLIGHT_RUNS' } };
-                }
-                page.held.state = flight(['a', 'b'], { id: 'new' });
+            [START]: (request) => {
+                if ((page.held.state?.id ?? null) !== request.replacesFlightId) return RUNNING;
+                page.held.state = startedBy(request);
                 return { status: 201, body: page.held.state };
             },
             ...answers,
@@ -66,6 +72,11 @@ async function openPlanner(state, { source = null, answers = {} } = {}) {
         fly: () => page.press('[data-route-action="fly"]'),
         status: () => page.document.getElementById('route-status').textContent,
         layer: () => page.did.opened.length > 0,
+        starts: () => page.asked(START).map(({ payload }) => payload),
+        /** Lets the first start arrive. */
+        land: () => {
+            page.held.state = startedBy(page.asked(START)[0].payload);
+        },
     };
 }
 
@@ -73,7 +84,9 @@ test('"Losfliegen" names the shown job result and opens the flight', async () =>
     const page = await openPlanner(null);
     assert.equal(page.bar.hidden, true);
     await page.fly();
-    assert.deepEqual(page.asked(START).at(-1).payload, {
+    const { startId, ...request } = page.starts().at(-1);
+    assert.match(startId, UUID);
+    assert.deepEqual(request, {
         jobId: 'job',
         routeIndex: 0,
         sourceKind: 'COMPUTED',
@@ -136,7 +149,7 @@ test('a start that never arrived is said to be none', async (context) => {
     await page.signal();
     assert.match(page.status(), /^flight\.start\.offline/, 'the word of the later start stays');
 
-    page.held.state = flight(['a', 'b'], { id: 'new' });
+    page.land();
     await page.signal();
     assert.doesNotMatch(page.status(), /flight\.start/);
     assert.match(page.did.successes.at(-1), /^flight\.late/);
@@ -162,23 +175,105 @@ test('a start refused late is said to be none, unless a later one has its own wo
         assert.match(page.status(), isLast ? /^flight\.start\.refused/ : /^flight\.start\.offline/);
     }
 });
-test('a second start that meets the first says that the first one runs', async (context) => {
+
+/** Answers the first start with an error and every later one like the server, whose used ids it holds. */
+function firstLost(page) {
+    const used = new Set();
+    let isFirst = true;
+    return (request) => {
+        if (isFirst) {
+            isFirst = false;
+            return { status: 504 };
+        }
+        const { state } = page().held;
+        if (state?.startId === request.startId) return { status: 201, body: state };
+        if (used.has(request.startId)) return USED;
+        used.add(request.startId);
+        page().held.state = startedBy(request, `flight-${used.size}`);
+        return { status: 201, body: page().held.state };
+    };
+}
+
+test('a repeated start is the same attempt until a flight comes of it', async (context) => {
     const timeIsUp = stopClock(context);
-    const answers = [
-        () => ({ status: 504 }),
-        () => {
-            page.held.state = flight(['a', 'b'], { id: 'first' });
-            return { status: 409, body: { code: 'TRADE_ROUTE_FLIGHT_RUNNING' } };
-        },
-    ];
-    const page = await openPlanner(null, { answers: { [START]: () => answers.shift()() } });
+    const page = await openPlanner(null, { answers: { [START]: firstLost(() => page) } });
     await page.fly();
     await timeIsUp(page);
     await page.fly();
-    assert.equal(page.asked(START).length, 2);
+    assert.equal(page.layer(), true);
+    page.held.state = null;
+    await page.signal();
+    await page.fly();
+    const [first, repeat, next] = page.starts().map(({ startId }) => startId);
+    assert.equal(
+        repeat,
+        first,
+        'the server can tell that the first one asks for a flight of its own',
+    );
+    assert.notEqual(next, first);
+});
+
+test('a second start on another route says that the flight of the first one runs', async () => {
+    const page = await openPlanner(null, {
+        answers: {
+            [START]: ({ startId }) => {
+                if (page.starts().length === 1) return { status: 504 };
+                page.held.state = startedBy({ startId, jobId: 'job', routeIndex: 1 });
+                return { status: 201, body: page.held.state };
+            },
+        },
+    });
+    await page.fly();
+    await page.fly();
     assert.match(page.status(), /^flight\.start\.earlier/);
+    assert.equal(page.layer(), false);
     assert.equal(page.bar.hidden, false);
-    assert.deepEqual(page.did.errors, []);
+});
+
+test('a start whose attempt had its flight already says so, and the next one is new', async () => {
+    const answers = [() => ({ status: 504 }), () => USED];
+    const page = await openPlanner(null, {
+        answers: {
+            [START]: (request) => {
+                const answer = answers.shift();
+                if (answer) return answer();
+                page.held.state = startedBy(request);
+                return { status: 201, body: page.held.state };
+            },
+        },
+    });
+    await page.fly();
+    await page.fly();
+    assert.match(page.status(), /^flight\.start\.used/);
+    assert.equal(page.layer(), false);
+    await page.fly();
+    const ids = page.starts().map(({ startId }) => startId);
+    assert.equal(ids[1], ids[0]);
+    assert.notEqual(ids[2], ids[1]);
+    assert.equal(page.layer(), true);
+});
+
+test('a flight of another device is not taken for the start that is open', async (context) => {
+    const timeIsUp = stopClock(context);
+    const page = await openPlanner(null, { answers: { [START]: () => ({ status: 504 }) } });
+    await page.fly();
+    page.held.state = flight(['c', 'd'], { id: 'other', startId: 'elsewhere' });
+    await page.signal();
+    assert.match(page.status(), /^flight\.start\.other/);
+    assert.match(page.did.successes.at(-1), /^flight\.foreign/);
+    assert.equal(page.did.successes.length, 1);
+    assert.equal(page.document.querySelector('[data-flight-bar="unsure"]').hidden, true);
+
+    await page.fly();
+    assert.match(page.status(), /^flight\.start\.unknown/);
+    page.held.state = null;
+    await page.signal();
+    await timeIsUp(page);
+    assert.match(page.status(), /^flight\.start\.missed/);
+    page.land();
+    await page.signal();
+    assert.match(page.did.successes.at(-1), /^flight\.late/);
+    assert.doesNotMatch(page.status(), /flight\.start/);
 });
 
 test('a start that arrives after a later one failed takes its reason away', async () => {
@@ -187,7 +282,7 @@ test('a start that arrives after a later one failed takes its reason away', asyn
     page.window.navigator.onLine = false;
     await page.fly();
     assert.match(page.status(), /^flight\.start\.offline/);
-    page.held.state = flight(['a', 'b'], { id: 'new' });
+    page.land();
     page.did.heard.online.forEach((run) => run());
     await page.settle();
     assert.doesNotMatch(page.status(), /flight\.start/);
@@ -199,7 +294,7 @@ test('a flight another device started meanwhile is neither replaced nor opened',
         answers: {
             [START]: () => {
                 page.held.state = flight(['a', 'b'], { id: 'other' });
-                return { status: 409, body: { code: 'TRADE_ROUTE_FLIGHT_RUNS' } };
+                return { status: 409, body: { code: 'TRADE_ROUTE_FLIGHT_RUNNING' } };
             },
         },
     });
@@ -214,7 +309,7 @@ test('a start says so when the flight it replaces ended meanwhile', async () => 
         answers: {
             [START]: () => {
                 page.held.state = null;
-                return { status: 409, body: { code: 'TRADE_ROUTE_FLIGHT_RUNS' } };
+                return { status: 409, body: { code: 'TRADE_ROUTE_FLIGHT_RUNNING' } };
             },
         },
     });
@@ -232,9 +327,9 @@ test('a start whose answer got lost counts when the new flight runs', async () =
             },
         },
     });
-    page.window.krtFetch.write = async ({ method, url }) => {
+    page.window.krtFetch.write = async ({ method, url, payload }) => {
         page.did.asked.push({ call: `${method} ${url}` });
-        page.held.state = flight(['a', 'b'], { id: 'new' });
+        page.held.state = startedBy(payload);
         return { ok: false, status: 0, body: null };
     };
     await page.fly();
@@ -320,7 +415,7 @@ test('a start that arrives late counts whatever becomes of a write to the flight
     await page.fly();
     assert.match(page.status(), /^flight\.start\.unknown/);
 
-    page.held.state = flight(['a', 'b'], { id: 'new' });
+    page.land();
     page.did.heard.online.forEach((run) => run());
     await page.settle();
     assert.doesNotMatch(page.status(), /flight\.start/);
@@ -368,7 +463,7 @@ for (const [name, answer] of Object.entries(GIVEN_UP)) {
         await timeIsUp(page);
         assert.match(page.status(), /^flight\.start\.missed/);
 
-        page.held.state = flight(['a', 'b'], { id: 'new' });
+        page.land();
         await page.signal();
         assert.doesNotMatch(page.status(), /flight\.start/);
     });

@@ -20,8 +20,6 @@
 package de.greluc.krt.profit.basetool.frontend.traderoute.client;
 
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
-import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendServiceException;
-import de.greluc.krt.profit.basetool.frontend.kernel.web.SectionFallback;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.FlightEnded;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.FlightHistoryDetail;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.FlightHistoryLine;
@@ -62,9 +60,6 @@ public class FlightBackendClient {
   private static final String HISTORY = "/api/v1/trade-routes/flight-history";
   private static final String ENTRY = HISTORY + "/{entryId}";
 
-  /** The problem code of a member who flies nothing. */
-  private static final String NO_FLIGHT = "TRADE_ROUTE_NO_FLIGHT";
-
   private static final ParameterizedTypeReference<List<FlightHistoryLine>> LINES =
       new ParameterizedTypeReference<>() {};
 
@@ -78,15 +73,7 @@ public class FlightBackendClient {
    */
   @NotNull
   public Optional<MemberFlight> current() {
-    try {
-      return Optional.ofNullable(backendApiClient.get(CURRENT, MemberFlight.class));
-    } catch (BackendServiceException e) {
-      SectionFallback.rethrowHandOff(e);
-      if (NO_FLIGHT.equals(e.getProblemCode())) {
-        return Optional.empty();
-      }
-      throw e;
-    }
+    return RunningFlight.of(() -> backendApiClient.get(CURRENT, MemberFlight.class));
   }
 
   /**

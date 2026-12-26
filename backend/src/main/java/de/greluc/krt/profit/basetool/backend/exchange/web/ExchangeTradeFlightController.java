@@ -113,13 +113,18 @@ public class ExchangeTradeFlightController {
   @PreAuthorize(FLY)
   @Operation(
       summary = "Exchange: start flying a computed trade route",
-      description = "Gateway-only. A running flight is never replaced.")
+      description =
+          "Gateway-only. A running flight is never replaced; a repeated startId answers its"
+              + " flight.")
   @ApiResponse(responseCode = "201", description = "The flight")
   @ApiResponse(
       responseCode = "403",
       description = "A loadout or hangar ship the client may not read counts in it")
   @ApiResponse(responseCode = "404", description = "No such job, or it expired")
-  @ApiResponse(responseCode = "409", description = "No route of the job, or a flight runs already")
+  @ApiResponse(
+      responseCode = "409",
+      description =
+          "No route of the job, another flight runs, or the flight with that startId has ended")
   public ResponseEntity<ExchangeTradeFlightDto> start(
       @NotNull @Valid @RequestBody ExchangeTradeFlightStartDto body,
       @NotNull Authentication authentication) {

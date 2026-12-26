@@ -44,10 +44,9 @@ class FlightMetrics {
   private static final String STARTED = "started";
 
   /** Missions fly routes of their own, which carry another kind. */
-  private static final String PERSONAL = "personal";
+  private final Map<Kind, Counter> started;
 
-  private final Counter started;
-  private final Map<FlightOutcome, Counter> ended;
+  private final Map<Kind, Map<FlightOutcome, Counter>> ended;
   private final Map<Part, Counter> conflicts;
 
   /**
@@ -56,8 +55,12 @@ class FlightMetrics {
    * @param registry the meters of the application
    */
   FlightMetrics(@NotNull MeterRegistry registry) {
-    this.started = flights(registry, STARTED);
-    this.ended = countersOf(FlightOutcome.class, outcome -> flights(registry, tag(outcome)));
+    this.started = countersOf(Kind.class, kind -> flights(registry, kind, STARTED));
+    this.ended =
+        countersOf(
+            Kind.class,
+            kind ->
+                countersOf(FlightOutcome.class, outcome -> flights(registry, kind, tag(outcome))));
     this.conflicts =
         countersOf(
             Part.class,
@@ -69,22 +72,24 @@ class FlightMetrics {
   }
 
   @NotNull
-  private static Counter flights(@NotNull MeterRegistry registry, @NotNull String outcome) {
+  private static Counter flights(
+      @NotNull MeterRegistry registry, @NotNull Kind kind, @NotNull String outcome) {
     return Counter.builder(FLIGHTS)
         .description("Flights that started or ended.")
-        .tag("kind", PERSONAL)
+        .tag("kind", tag(kind))
         .tag("outcome", outcome)
         .register(registry);
   }
 
   /** Counts a start once it is committed. */
-  void started() {
-    countCommitted(started);
+  void started(@NotNull Flight flight) {
+    countCommitted(Objects.requireNonNull(started.get(Kind.of(flight))));
   }
 
   /** Counts an end once it is committed. */
-  void ended(@NotNull FlightOutcome outcome) {
-    countCommitted(Objects.requireNonNull(ended.get(outcome)));
+  void ended(@NotNull Flight flight, @NotNull FlightOutcome outcome) {
+    countCommitted(
+        Objects.requireNonNull(Objects.requireNonNull(ended.get(Kind.of(flight))).get(outcome)));
   }
 
   private static void countCommitted(@NotNull Counter counter) {
@@ -103,8 +108,8 @@ class FlightMetrics {
   }
 
   @NotNull
-  private static <E extends Enum<E>> Map<E, Counter> countersOf(
-      @NotNull Class<E> type, @NotNull Function<E, Counter> counter) {
+  private static <E extends Enum<E>, C> Map<E, C> countersOf(
+      @NotNull Class<E> type, @NotNull Function<E, C> counter) {
     return Arrays.stream(type.getEnumConstants())
         .collect(
             Collectors.toMap(
@@ -124,5 +129,16 @@ class FlightMetrics {
     LOADING,
     /** The stops, the plan and the marks. */
     ROUTE
+  }
+
+  /** Who flies. */
+  private enum Kind {
+    PERSONAL,
+    MISSION;
+
+    @NotNull
+    private static Kind of(@NotNull Flight flight) {
+      return flight.isOfMission() ? MISSION : PERSONAL;
+    }
   }
 }

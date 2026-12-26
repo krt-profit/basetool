@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.traderoute.api;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import jakarta.validation.Valid;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
@@ -54,19 +55,33 @@ public interface MemberFlights {
   FlightView lock(@NotNull UUID memberId);
 
   /**
+   * Finds the flight a request with this start id started (REQ-TRADE-135). No other start of the
+   * member goes on until the transaction ends.
+   *
+   * @param memberId the member
+   * @param startId the start id
+   * @return the running flight, or empty when no request with that id landed
+   * @throws TradeRouteProblemException when the flight with that start id has ended
+   */
+  @NotNull
+  Optional<FlightView> landed(@NotNull UUID memberId, @NotNull UUID startId);
+
+  /**
    * Starts a flight on a computed route. A running flight is never replaced.
    *
    * @param memberId the member
    * @param channel the channel the job was started through
+   * @param startId the id the caller made for this start
    * @param jobId the job
    * @param routeIndex the route's place in its result, counted from zero
-   * @return the flight
+   * @return the flight with that start id
    * @throws TradeRouteProblemException when the job has no such route or a flight runs
    */
   @NotNull
   FlightView start(
       @NotNull UUID memberId,
       @NotNull RouteJobChannel channel,
+      @NotNull UUID startId,
       @NotNull UUID jobId,
       int routeIndex);
 

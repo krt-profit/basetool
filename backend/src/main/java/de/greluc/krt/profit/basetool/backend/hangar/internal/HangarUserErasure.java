@@ -21,7 +21,7 @@ package de.greluc.krt.profit.basetool.backend.hangar.internal;
 
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLeavesMissionsObserver;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
-import de.greluc.krt.profit.basetool.backend.platform.api.PreparedUserErasureParticipant;
+import de.greluc.krt.profit.basetool.backend.platform.api.UserErasureParticipant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -32,22 +32,19 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Deletes a departing member's ships, their loaners among them, for the account deletion. It takes
- * the member's loaner locks before the account rows are locked (REQ-SEC-046, REQ-HANGAR-036), so a
- * hangar write of the member that holds them and references the account never waits for the
- * deletion while the deletion waits for it.
+ * Deletes a departing member's ships, their loaners among them, for the account deletion. {@link
+ * HangarUserErasureLock} holds the member's loaner locks by then.
  */
 @Component
 @RequiredArgsConstructor
 @Transactional(propagation = Propagation.MANDATORY)
-public class HangarUserErasure implements PreparedUserErasureParticipant {
+public class HangarUserErasure implements UserErasureParticipant {
 
   static final int POSITION = 30;
 
   private final ShipRepository shipRepository;
   private final ShipLeavesMissionsObserver shipLeavesMissionsObserver;
   private final HangarUnitLiveSync unitLiveSync;
-  private final LoanerLocks loanerLocks;
   private final LoanerRowRepository loanerRows;
   private final LoanerMetrics loanerMetrics;
 
@@ -59,16 +56,6 @@ public class HangarUserErasure implements PreparedUserErasureParticipant {
   @Override
   public int position() {
     return POSITION;
-  }
-
-  /**
-   * Takes the shared loaner-grants lock and the member's loaner lock.
-   *
-   * @param userId the departing member's {@code app_user.id}
-   */
-  @Override
-  public void prepareErasure(@NotNull UUID userId) {
-    loanerLocks.forMembers(List.of(userId));
   }
 
   /**

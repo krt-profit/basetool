@@ -22,7 +22,7 @@
 import { krtLiveSync } from '/js/kernel/krt-live-sync.js';
 import { krtPageSections } from '/js/kernel/krt-page-sections.js';
 import { groupedCode, shareLink } from '/js/kernel/krt-share-code.js';
-import { deleteEntry, openEntry } from '/js/traderoute/flight-entry.js';
+import { deleteEntry, flownAgain, openEntry, ownEntryUrl } from '/js/traderoute/flight-entry.js';
 import { age, time } from '/js/traderoute/route-format.js';
 import {
     copy,
@@ -101,7 +101,11 @@ const saveFlight = (entryId, title) =>
  *
  * @param {string} id the entry
  */
-const showFlight = (id) => openEntry(id, (title) => saveFlight(id, title));
+const showFlight = (id) =>
+    openEntry(ownEntryUrl(id), {
+        again: flownAgain(id),
+        save: (title) => saveFlight(id, title),
+    });
 
 /** @type {Record<string, (data: DOMStringMap) => void>} */
 const ACTIONS = {

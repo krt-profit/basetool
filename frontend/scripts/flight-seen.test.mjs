@@ -164,7 +164,9 @@ test('a mark is about the terminal its dialog names', async () => {
 test('a double tap on "Stopp erledigt" does not skip the leg', async () => {
     const state = flight(['a', 'b', 'c']);
     const page = await openFlight(state, {
-        [MOVE]: ({ toStep }) => ({ body: later(state, { step: toStep }, toStep) }),
+        [MOVE]: ({ toStep, stepCounter }) => ({
+            body: later(state, { step: toStep, stepCounter: stepCounter + 1 }, toStep),
+        }),
     });
     const tap = async () => {
         page.view().querySelector('[data-flight-act="on"]').click();
@@ -174,11 +176,11 @@ test('a double tap on "Stopp erledigt" does not skip the leg', async () => {
     await tap();
     assert.deepEqual(
         page.asked(MOVE).map(({ payload }) => payload),
-        [{ fromStep: 0, toStep: 1 }],
+        [{ fromStep: 0, toStep: 1, stepCounter: 0 }],
     );
     await page.elapse(500);
     await tap();
-    assert.deepEqual(page.asked(MOVE).at(-1).payload, { fromStep: 1, toStep: 2 });
+    assert.deepEqual(page.asked(MOVE).at(-1).payload, { fromStep: 1, toStep: 2, stepCounter: 1 });
 });
 
 test('the foot is locked while a move runs', async () => {
@@ -206,7 +208,7 @@ test('a step another device took under the finger is not taken twice', async () 
     page.held.state = later(state, { step: 1 });
     await page.signal();
     await finger.release();
-    assert.deepEqual(page.asked(MOVE).at(-1).payload, { fromStep: 0, toStep: 1 });
+    assert.deepEqual(page.asked(MOVE).at(-1).payload, { fromStep: 0, toStep: 1, stepCounter: 0 });
     assert.equal(page.notice(), '', 'the convoy is where the member wanted it');
 });
 

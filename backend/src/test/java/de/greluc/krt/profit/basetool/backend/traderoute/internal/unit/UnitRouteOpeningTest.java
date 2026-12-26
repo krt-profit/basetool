@@ -51,6 +51,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /** Opening a unit route reads one state of it and writes nothing (REQ-TRADE-096). */
 class UnitRouteOpeningTest {
@@ -72,6 +73,7 @@ class UnitRouteOpeningTest {
   void setUp() {
     unit.setId(UUID.randomUUID());
     when(access.canRead(unit.getId())).thenReturn(true);
+    when(access.canRead(any(UnitRoute.class))).thenCallRealMethod();
     when(access.rightsOf(READER.memberId())).thenReturn(mock(UnitRouteAccess.Rights.class));
     when(routes.findLine(ROUTE)).thenAnswer(_ -> Optional.of(line()));
     when(routes.findById(ROUTE)).thenAnswer(_ -> Optional.of(stored()));
@@ -87,6 +89,7 @@ class UnitRouteOpeningTest {
                 mock(SourceRoutes.class),
                 mock(AuditRecorder.class),
                 mock(TradeRouteLiveSync.class),
+                mock(TransactionTemplate.class),
                 Clock.systemUTC()),
             reopening);
   }

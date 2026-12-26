@@ -39,6 +39,17 @@ export function traded(key, scu, price) {
 }
 
 /**
+ * Says that a loading job is done.
+ *
+ * @param {LoadingJob} job the job
+ * @returns {string} that it is ticked, with the member who did it in a flight several fly
+ */
+function tickedText({ tickedBy }) {
+    const name = tickedBy?.effectiveName;
+    return name ? routeText('flight.job.tickedBy', name) : routeText('flight.job.ticked');
+}
+
+/**
  * Writes what is planned, or what was traded instead.
  *
  * @param {LoadingJob} job the job
@@ -50,7 +61,7 @@ export function amounts(job) {
         return krtHtml`${traded('flight.job.planned', plannedScu, plannedPrice)}`;
     }
     const actual = traded('flight.job.actual', actualScu, actualPrice);
-    const ticked = routeText('flight.job.ticked');
+    const ticked = tickedText(job);
     if (!isDeviating(job)) return krtHtml`${actual} · ${ticked}`;
     return krtHtml`${actual} <span class="flight-job__instead">${traded(
         'flight.job.instead',

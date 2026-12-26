@@ -20,7 +20,9 @@
 package de.greluc.krt.profit.basetool.frontend.traderoute.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
@@ -106,6 +108,18 @@ class FlightDeviceRelayTest {
         .andExpect(status().isBadRequest());
 
     assertThat(server.getRequestCount()).isZero();
+  }
+
+  @Test
+  void theFlightTellsWhichDeviceChangedItLast() throws Exception {
+    server.enqueue(
+        new MockResponse()
+            .setHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
+            .setBody("{\"step\":1,\"lastDevice\":\"PHONE\"}"));
+
+    page.perform(get(PROXY + "/flight"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.lastDevice").value("PHONE"));
   }
 
   private RecordedRequest relayed(MockHttpServletRequestBuilder call) throws Exception {

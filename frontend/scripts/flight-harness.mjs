@@ -51,6 +51,7 @@ export function flight(ids, extra = {}) {
         lastWriteAt: '2026-01-01T10:00:00Z',
         lastClient: null,
         step: 0,
+        stepCounter: 0,
         routeCounter: 0,
         request: { objective: 'PROFIT_PER_HOUR', maxStops: ids.length },
         ships: [{ shipTypeId: 'cutlass', plannedScu: 46 }],
@@ -69,9 +70,10 @@ export function flight(ids, extra = {}) {
     };
 }
 
-/** Builds the state after another write. */
+/** Builds the state after another write, which counts the steps it moved the convoy. */
 export const later = (before, extra, minute = 1) => ({
     ...before,
+    stepCounter: before.stepCounter + Math.abs((extra.step ?? before.step) - before.step),
     lastWriteAt: `2026-01-01T11:${String(minute).padStart(2, '0')}:00Z`,
     ...extra,
 });

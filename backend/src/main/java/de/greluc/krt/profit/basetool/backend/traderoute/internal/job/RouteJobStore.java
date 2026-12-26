@@ -197,12 +197,13 @@ class RouteJobStore {
   }
 
   /**
-   * Forgets a job.
+   * Forgets a job, which then takes no place among those its member keeps.
    *
    * @param ticket the job
    */
   void forget(@NotNull JobTicket ticket) {
     store.remove(JOB + ticket.id());
+    store.take(KEPT + ticket.owner().memberId(), KeptJob.of(ticket).text());
   }
 
   /**

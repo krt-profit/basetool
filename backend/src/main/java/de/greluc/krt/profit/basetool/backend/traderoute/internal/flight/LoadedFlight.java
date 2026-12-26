@@ -25,6 +25,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.FlightBas
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.FlightState;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
@@ -49,6 +50,7 @@ record LoadedFlight(@NotNull Flight flight, @NotNull @Unmodifiable List<FlightLo
         flight.getPlan().getRequest(),
         flight.getShips(),
         flight.getPlan().getRoute(),
+        flight.getPlan().getFullPlan(),
         position(),
         loadings.stream().map(FlightLoading::job).toList());
   }
@@ -62,7 +64,13 @@ record LoadedFlight(@NotNull Flight flight, @NotNull @Unmodifiable List<FlightLo
   @NotNull
   FlightBase base() {
     return new FlightBase(
-        flight.getId(), flight.getRouteCounter(), flight.getPlan().getDataVersion(), state());
+        flight.getId(),
+        flight.getRouteCounter(),
+        flight.getPlan().getDataVersion(),
+        state(),
+        false,
+        null,
+        Set.of());
   }
 
   @NotNull

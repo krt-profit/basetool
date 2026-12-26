@@ -35,6 +35,7 @@ class FlightExportSections implements PersonalDataExportSection {
 
   private static final int FLIGHT_POSITION = 550;
   private static final int TRADES_POSITION = 560;
+  private static final int MISSION_TICKS_POSITION = 562;
   private static final int EARLIER_PLANS_POSITION = 565;
   private static final int HISTORY_POSITION = 570;
   private static final String STOP_SEQUENCE =
@@ -50,7 +51,7 @@ class FlightExportSections implements PersonalDataExportSection {
                 "The route the member flies: its request, how far it got and the last write.",
                 """
                 SELECT f.source_kind, f.source_name, f.request::text AS request, f.position_step,
-                       f.planned_profit, f.started_at, f.last_write_at, f.last_client,
+                       f.planned_profit, f.started_at, f.last_write_at, f.last_client, f.last_device,
                        f.created_at, f.updated_at
                 FROM trade_route_flight f
                 WHERE f.user_id = :userId
@@ -72,6 +73,21 @@ class FlightExportSections implements PersonalDataExportSection {
                 ORDER BY l.stop_index, l.ship_index, l.side, l.commodity_id
                 """)
             .processedAs(Activity.OPERATIONS, Retention.ACCOUNT_LIFETIME, Source.MEMBER),
+        new Section(
+                MISSION_TICKS_POSITION,
+                "tradeRouteMissionFlightTicks",
+                ART_15_20,
+                "The loading jobs the member ticked in the running flight of a mission's fleet.",
+                """
+                SELECT f.started_at, l.stop_index, l.ship_index, l.commodity_id, l.side,
+                       l.actual_scu, l.actual_price, l.updated_at
+                FROM trade_route_flight_loading l
+                JOIN trade_route_flight f ON f.id = l.flight_id
+                WHERE l.ticked_by = :userId
+                ORDER BY f.started_at, l.flight_id, l.stop_index, l.ship_index, l.side,
+                         l.commodity_id
+                """)
+            .processedAs(Activity.OPERATIONS, Retention.UNLINKED_ON_DELETION, Source.MEMBER),
         new Section(
                 EARLIER_PLANS_POSITION,
                 "tradeRouteFlightEarlierPlans",

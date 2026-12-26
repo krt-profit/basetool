@@ -26,6 +26,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteDescriber;
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -37,6 +38,8 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param request the working request of the route
  * @param ships what the route counts with for each ship, frozen at the start
  * @param route the whole route, what was flown included
+ * @param fullPlan the cargo of the last full plan when the route was only cut from it, or {@code
+ *     null} when the route is that plan
  * @param position where the convoy is
  * @param jobs the loading jobs of the whole route
  */
@@ -44,12 +47,14 @@ public record FlightState(
     @NotNull RouteRequest request,
     @NotNull @Unmodifiable List<RouteJobShip> ships,
     @NotNull TradeRoute route,
+    @Nullable @Unmodifiable List<PlannedTrade> fullPlan,
     @NotNull ConvoyPosition position,
     @NotNull @Unmodifiable List<FlownTrade> jobs) {
 
   /** Copies the lists. */
   public FlightState {
     ships = List.copyOf(ships);
+    fullPlan = fullPlan == null ? null : List.copyOf(fullPlan);
     jobs = List.copyOf(jobs);
   }
 
@@ -60,6 +65,17 @@ public record FlightState(
    */
   public boolean isUnderway() {
     return position.openStop() > 0 || jobs.stream().anyMatch(FlownTrade::isTicked);
+  }
+
+  /**
+   * Reads the cargo of the last full plan, which a kept plan refers to (REQ-TRADE-057).
+   *
+   * @return the trades, whatever became of them since
+   */
+  @NotNull
+  @Unmodifiable
+  public List<PlannedTrade> lastFullPlan() {
+    return Objects.requireNonNullElseGet(fullPlan, () -> PlannedTrade.of(route));
   }
 
   /**

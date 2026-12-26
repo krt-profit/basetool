@@ -22,8 +22,8 @@
  * tab, survive a reload and have no address.
  */
 
+import { keep, readKept } from '/js/traderoute/kept-value.js';
 import { mapUrl } from '/js/traderoute/map-route-address.js';
-import { keep, readKept } from '/js/traderoute/route-storage.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
 /** @import { ReadNote } from '/js/starmap/starmap-notes.js' */

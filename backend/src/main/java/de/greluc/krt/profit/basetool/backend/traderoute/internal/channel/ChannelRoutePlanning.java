@@ -102,7 +102,7 @@ class ChannelRoutePlanning implements RoutePlanning {
       @NotNull UUID memberId,
       @NotNull RouteJobChannel channel,
       @NotNull RouteReplanRequest request) {
-    return edits.replan(request, new JobOwner(memberId, channel));
+    return edits.replan(request, new JobOwner(memberId, channel), null);
   }
 
   @NotNull
@@ -111,7 +111,7 @@ class ChannelRoutePlanning implements RoutePlanning {
       @NotNull UUID memberId,
       @NotNull RouteJobChannel channel,
       @NotNull RouteOptimiseRequest request) {
-    return edits.optimise(request, new JobOwner(memberId, channel));
+    return edits.optimise(request, new JobOwner(memberId, channel), null);
   }
 
   @NotNull

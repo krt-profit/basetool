@@ -83,7 +83,17 @@ public class RouteJobs {
           .filter(replaced -> !older.equals(Optional.of(replaced)))
           .ifPresent(search -> discard(search, owner));
     }
+    keep(ticket);
+  }
+
+  private void keep(@NotNull JobTicket ticket) {
     store.keep(ticket, properties.jobs().kept()).forEach(this::drop);
+  }
+
+  /** Whether a newer search of its member and channel took a job's place. */
+  private boolean isOvertaken(@NotNull JobTicket ticket) {
+    return ticket.kind().isSearch()
+        && !store.searchOf(ticket.owner()).equals(Optional.of(ticket.id()));
   }
 
   private void discard(@NotNull UUID searchId, @NotNull JobOwner owner) {
@@ -249,6 +259,14 @@ public class RouteJobs {
           return winner.get();
         }
         store.save(ticket, run);
+        keep(ticket);
+        if (isOvertaken(ticket)) {
+          final Started left =
+              leave(ticket, RouteJobStatus.DISCARDED).orElseThrow(RouteJobs::expired);
+          place.giveUp();
+          forgetUnused(run.id());
+          return left;
+        }
         store.replace(task.fingerprint(), run.id());
       }
       runner.launch(place, run, ticket, task.work());

@@ -23,6 +23,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteStop;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search.LegTimes;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search.WantedLot;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.PlannedTrade;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;

@@ -27,6 +27,7 @@ import { routeText } from '/js/traderoute/route-text.js';
 /** @import { FlightNotices } from '/js/traderoute/flight-notices.js' */
 /** @import { Flight } from '/js/traderoute/flight-state.js' */
 /** @import { FlightStore } from '/js/traderoute/flight-store.js' */
+/** @import { LabelledKind } from '/js/traderoute/route-address.js' */
 /** @import { Conflict } from '/js/traderoute/route-source.js' */
 /** @import { LiveRoute } from '/js/traderoute/route-storing.js' */
 /** @import { FlownRoute } from '/js/traderoute/route-work.js' */
@@ -34,7 +35,8 @@ import { routeText } from '/js/traderoute/route-text.js';
 /**
  * A stored route a flight was started from.
  *
- * @typedef {ApiDto<'SavedRouteSummary'> & Pick<ApiDto<'UnitRouteSummary'>, 'unit' | 'manageable'>} StoredSource
+ * @typedef {Pick<ApiDto<'SavedRouteSummary'>, 'id' | 'name' | 'contentVersion'>
+ *     & Pick<ApiDto<'UnitRouteSummary'>, 'unit' | 'manageable'>} StoredSource
  */
 
 /**
@@ -55,16 +57,49 @@ import { routeText } from '/js/traderoute/route-text.js';
  */
 
 /**
+ * The stored route a flight was started from.
+ *
+ * @typedef {{ kind: LabelledKind, id: string, missionId?: string }} StoredFrom
+ */
+
+/**
  * Names the stored route a flight was started from.
  *
  * @param {Flight} flight the flight
- * @returns {{ kind: 'saved' | 'unit', id: string } | null} its kind and id, or null for any other source
+ * @returns {StoredFrom | null} the route, or null for any other source
  */
-function storedFrom({ sourceKind, savedRouteId, unitRouteId }) {
+function storedFrom({ sourceKind, savedRouteId, unitRouteId, mission }) {
     if (sourceKind === 'SAVED' && savedRouteId) return { kind: 'saved', id: savedRouteId };
     if (sourceKind === 'UNIT' && unitRouteId) return { kind: 'unit', id: unitRouteId };
+    if (sourceKind === 'MISSION' && mission) {
+        const { missionRouteId: id = '', missionId } = mission;
+        return { kind: 'mission', id, missionId };
+    }
     return null;
 }
+
+/**
+ * Reads the stored route a flight was started from.
+ *
+ * @param {Pick<KrtFetchApi, 'getJson'>} fetch the requests
+ * @param {StoredFrom} from the route
+ * @returns {Promise<StoredSource | null>} the route as it is now, or null when it is gone
+ */
+async function readSource(fetch, from) {
+    if (from.kind === 'mission') {
+        return (await fetch.getJson(storedRouteUrl('mission', from))).summary;
+    }
+    /** @type {StoredSource[]} */
+    const routes = await fetch.getJson(storedRoutesUrl(from.kind));
+    return routes.find((route) => route.id === from.id) ?? null;
+}
+
+/** The texts of replacing the source, by its kind. */
+const UPDATE_KEYS = /** @type {const} */ ({
+    saved: 'action.update',
+    unit: 'action.updateUnit',
+    mission: 'action.updateMission',
+});
 
 /**
  * Names the route of a flight for a request.
@@ -79,6 +114,7 @@ const SAVE_KEYS = /** @type {Record<string, string>} */ ({
     SAVED: 'flight.store.new',
     SHARED: 'action.saveOwn',
     UNIT: 'action.saveOwn',
+    MISSION: 'action.saveOwn',
 });
 
 /** Stores the route of a flight. */
@@ -109,9 +145,7 @@ export class FlightWriteBack {
         const from = storedFrom(flight);
         if (!from) return;
         try {
-            /** @type {StoredSource[]} */
-            const routes = await this.ports.fetch.getJson(storedRoutesUrl(from.kind));
-            this.source = routes.find(({ id }) => id === from.id) ?? null;
+            this.source = await readSource(this.ports.fetch, from);
         } catch (_ignored) {
             this.source = null;
         }
@@ -136,15 +170,15 @@ export class FlightWriteBack {
      * @returns {StoreWay[]} the ways, the source first
      */
     ways(flight) {
-        const { sourceKind } = flight;
+        const { sourceKind, mission } = flight;
         const source = this.sourceOf(flight);
-        const unit = sourceKind === 'UNIT';
+        const kind = storedFrom(flight)?.kind;
+        const allowed =
+            kind === 'saved' || mission?.manages === true || source?.manageable === true;
         /** @type {StoreWay[]} */
         const ways = [{ way: 'save', key: SAVE_KEYS[sourceKind ?? ''] ?? 'action.save' }];
-        if (unit) ways.unshift({ way: 'unit', key: 'action.unitNew' });
-        if (source && (!unit || source.manageable === true)) {
-            ways.unshift({ way: 'update', key: unit ? 'action.updateUnit' : 'action.update' });
-        }
+        if (kind === 'unit') ways.unshift({ way: 'unit', key: 'action.unitNew' });
+        if (kind && source && allowed) ways.unshift({ way: 'update', key: UPDATE_KEYS[kind] });
         return ways;
     }
 
@@ -196,7 +230,7 @@ export class FlightWriteBack {
             {
                 fetch: this.ports.fetch,
                 onStored: (route) => {
-                    this.source = route;
+                    this.source = from.kind === 'mission' ? route.summary : route;
                 },
                 onConflict: (conflict) => void this.settle(conflict),
                 onLost: () => this.notices.tell('store', routeText('store.unknown')),

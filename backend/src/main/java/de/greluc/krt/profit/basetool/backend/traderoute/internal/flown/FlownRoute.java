@@ -21,10 +21,8 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal.flown;
 
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteLeg;
-import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteLot;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteShare;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteStop;
-import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeSide;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteDescriber;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.Underway;
 import java.util.ArrayList;
@@ -119,58 +117,15 @@ public final class FlownRoute {
   }
 
   /**
-   * Lists the planned lots that still can be carried, at the landings of the rest: what a ship did
-   * not load is not aboard, and what it sold is gone.
+   * Lists the cargo of a plan that can still be carried.
    *
-   * @return the lots, zero being the landing of the cargo aboard
+   * @param plan the plan of the whole route
+   * @return the trades, those of the cargo aboard bought at {@link Underway#ABOARD}
    */
   @NotNull
   @Unmodifiable
-  public List<TradeRouteLot> restLots() {
-    List<TradeRouteLot> rest = new ArrayList<>();
-    for (TradeRouteLot lot : state.route().lots()) {
-      if (lot.sellStop() < openStop) {
-        continue;
-      }
-      List<Integer> aboard = new ArrayList<>();
-      List<Integer> ashore = new ArrayList<>();
-      for (int ship = 0; ship < lot.scuPerShip().size(); ship++) {
-        int scu = isSold(lot, ship) ? 0 : lot.scuPerShip().get(ship);
-        boolean loaded = isLoaded(lot, ship);
-        aboard.add(loaded ? scu : 0);
-        ashore.add(loaded || lot.buyStop() < openStop ? 0 : scu);
-      }
-      addLot(rest, lot, 0, aboard);
-      addLot(rest, lot, lot.buyStop() - offset(), ashore);
-    }
-    return List.copyOf(rest);
-  }
-
-  private void addLot(
-      @NotNull List<TradeRouteLot> rest,
-      @NotNull TradeRouteLot lot,
-      int buyStop,
-      @NotNull List<Integer> scuPerShip) {
-    if (scuPerShip.stream().anyMatch(scu -> scu > 0)) {
-      rest.add(
-          new TradeRouteLot(
-              lot.commodityId(),
-              buyStop,
-              lot.sellStop() - offset(),
-              scuPerShip,
-              lot.purchasePrice(),
-              lot.salePrice()));
-    }
-  }
-
-  private boolean isSold(@NotNull TradeRouteLot lot, int ship) {
-    return done.isTicked(
-        new FlownTrade.Key(lot.sellStop(), ship, lot.commodityId(), TradeSide.SALE));
-  }
-
-  private boolean isLoaded(@NotNull TradeRouteLot lot, int ship) {
-    return done.isTicked(
-        new FlownTrade.Key(lot.buyStop(), ship, lot.commodityId(), TradeSide.PURCHASE));
+  public List<PlannedTrade> restOf(@NotNull List<PlannedTrade> plan) {
+    return new RestCargo(state, done).of(plan);
   }
 
   /**

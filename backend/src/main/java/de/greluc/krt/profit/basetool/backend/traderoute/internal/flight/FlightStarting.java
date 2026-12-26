@@ -19,12 +19,11 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.flight;
 
-import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightOutcome;
+import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightSourceKind;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightStartRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.MemberFlight;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteBase;
-import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequestLimits;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
@@ -33,13 +32,14 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobRoutes;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.saved.SavedRouteService;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.unit.UnitRouteService;
 import java.time.Clock;
-import java.time.temporal.ChronoUnit;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /** Lets a member fly a computed route (REQ-TRADE-134, REQ-TRADE-135). */
@@ -51,33 +51,77 @@ public class FlightStarting {
   private final SavedRouteService saved;
   private final UnitRouteService units;
   private final FlightRepository repository;
+  private final EndedFlightRepository history;
   private final RunningFlights flights;
   private final FlightEnding ending;
   private final FlightViews views;
   private final Clock clock;
 
   /**
-   * Starts a flight. A running flight ends as abandoned when the request names it.
+   * Starts a flight. A running flight ends as abandoned when the request names it. A request that
+   * repeats the start of the running flight changes nothing.
    *
-   * @param owner the member and the channel the job was started through
+   * @param writer the member and the channel the job was started through
    * @param request the job's route and what it was opened from
-   * @return the flight
-   * @throws TradeRouteProblemException when the member has no such route, the route has a single
-   *     stop, or a flight runs that the request does not name
+   * @return the flight with that start id
+   * @throws TradeRouteProblemException when the flight with that start id has ended, the member has
+   *     no such route, the route has a single stop, or a flight runs that the request does not name
    */
   @NotNull
   @Transactional
-  public MemberFlight start(@NotNull JobOwner owner, @NotNull FlightStartRequest request) {
+  public MemberFlight start(@NotNull FlightWriter writer, @NotNull FlightStartRequest request) {
+    JobOwner owner = writer.owner();
     UUID memberId = owner.memberId();
-    JobRoute found = computed.read(new RouteBase(request.jobId(), request.routeIndex()), owner);
-    if (found.route().ownStops().size() < RouteRequestLimits.MIN_STOPS) {
-      throw new TradeRouteProblemException(
-          TradeRouteProblemCode.TRADE_ROUTE_STOPS_INVALID, "error.traderoute.flight.stops");
+    Flight running = lockRunning(memberId);
+    Optional<MemberFlight> landed = landedOf(running, memberId, request.startId());
+    if (landed.isPresent()) {
+      return landed.get();
     }
-    Source source = sourceOf(memberId, request);
+    Flight flight =
+        flightOf(
+            computed.read(new RouteBase(request.jobId(), request.routeIndex()), owner),
+            memberId,
+            sourceOf(memberId, request));
+    flight.setStartId(request.startId());
+    flight.setStartJobId(request.jobId());
+    flight.setStartRouteIndex(request.routeIndex());
+    if (running != null) {
+      replace(running, request);
+    }
+    return views.of(flights.start(flight, writer), null);
+  }
+
+  /**
+   * Finds the flight a request with this start id started. No other start of the member goes on
+   * until the transaction ends.
+   *
+   * @param memberId the member
+   * @param startId the start id
+   * @return the running flight, or empty when no request with that id landed
+   * @throws TradeRouteProblemException when the flight with that start id has ended
+   */
+  @NotNull
+  @Transactional(propagation = Propagation.MANDATORY)
+  public Optional<MemberFlight> landed(@NotNull UUID memberId, @NotNull UUID startId) {
+    return landedOf(lockRunning(memberId), memberId, startId);
+  }
+
+  @Nullable
+  private Flight lockRunning(@NotNull UUID memberId) {
     repository.lockStart(memberId);
-    repository.lockByUserId(memberId).ifPresent(running -> replace(running, request));
-    return views.of(flights.start(flightOf(found, memberId, source), owner), null);
+    return repository.lockByUserId(memberId).orElse(null);
+  }
+
+  @NotNull
+  private Optional<MemberFlight> landedOf(
+      @Nullable Flight running, @NotNull UUID memberId, @NotNull UUID startId) {
+    if (running != null && startId.equals(running.getStartId())) {
+      return Optional.of(views.of(flights.loaded(running), null));
+    }
+    if (history.existsByUserIdAndStartId(memberId, startId)) {
+      throw RunningFlights.startUsed();
+    }
+    return Optional.empty();
   }
 
   private void replace(@NotNull Flight running, @NotNull FlightStartRequest request) {
@@ -85,7 +129,7 @@ public class FlightStarting {
       throw new TradeRouteProblemException(
           TradeRouteProblemCode.TRADE_ROUTE_FLIGHT_RUNNING, "error.traderoute.flight.running");
     }
-    ending.end(flights.loaded(running), FlightOutcome.ABANDONED);
+    ending.end(flights.loaded(running), FlightEnd.ABANDONED, running.pilotId());
   }
 
   /** Finds what the flight was opened from; a route the member cannot read answers like none. */
@@ -98,8 +142,8 @@ public class FlightStarting {
           saved.content(memberId, request.savedRouteId()).summary().name());
     }
     if (request.unitRouteId() != null) {
-      return new Source(
-          FlightSourceKind.UNIT, request.unitRouteId(), units.nameOf(request.unitRouteId()));
+      String _ = Entities.require(units.nameOf(request.unitRouteId()), "Unit route not found");
+      return new Source(FlightSourceKind.UNIT, request.unitRouteId(), null);
     }
     return new Source(
         Objects.requireNonNullElse(request.sourceKind(), FlightSourceKind.COMPUTED), null, null);
@@ -107,15 +151,13 @@ public class FlightStarting {
 
   @NotNull
   private Flight flightOf(@NotNull JobRoute found, @NotNull UUID memberId, @NotNull Source source) {
-    Flight flight = new Flight();
+    Flight flight =
+        Flight.of(
+            found.request(), found.ships(), found.route(), found.dataVersion(), clock.instant());
     flight.setUserId(memberId);
     flight.setSourceKind(source.kind());
     flight.setSourceId(source.id());
     flight.setSourceName(source.name());
-    flight.setStartedAt(clock.instant().truncatedTo(ChronoUnit.MICROS));
-    flight.setShips(found.ships());
-    flight.setPlan(new FlightPlan(found.request(), found.route(), found.dataVersion(), 0));
-    flight.setPlannedProfit(found.route().profit());
     return flight;
   }
 
@@ -124,7 +166,7 @@ public class FlightStarting {
    *
    * @param kind its kind
    * @param id the stored route, or {@code null} without one
-   * @param name what that route is called
+   * @param name what the member's saved route is called, or {@code null} for any other source
    */
   private record Source(@NotNull FlightSourceKind kind, @Nullable UUID id, @Nullable String name) {}
 }

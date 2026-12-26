@@ -19,7 +19,6 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.flight;
 
-import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightOutcome;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteProperties;
 import java.time.Clock;
 import java.time.Instant;
@@ -92,7 +91,7 @@ class FlightCleanup {
         transaction.execute(_ ->
             repository
                 .lockExpired(flightId, lastWrite)
-                .map(flight -> ending.end(flights.loaded(flight), FlightOutcome.EXPIRED))
+                .map(flight -> ending.end(flights.loaded(flight), FlightEnd.EXPIRED, null))
                 .isPresent()));
   }
 }

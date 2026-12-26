@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.exchange.internal.dto;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRouteDto.ExchangeTradeDurationDto;
 import java.time.Instant;
 import java.util.List;
@@ -43,6 +44,7 @@ public record ExchangeSavedTradeRouteListDto(@NotNull List<ExchangeSavedTradeRou
    * @param contentVersion the counter of its content
    * @param lastOpenedAt when it was opened last, or saved
    * @param dataVersion the data version it was computed with last
+   * @param dataAt when the prices of that data were last synced, absent once other data is in force
    * @param stops its stops in order
    * @param ships its ships by type
    * @param figuresWithheld whether its figures are withheld, since a loadout or hangar ship the
@@ -59,6 +61,7 @@ public record ExchangeSavedTradeRouteListDto(@NotNull List<ExchangeSavedTradeRou
       long contentVersion,
       @NotNull Instant lastOpenedAt,
       @NotNull String dataVersion,
+      @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable Instant dataAt,
       @NotNull List<ExchangeSavedTradeStopDto> stops,
       @NotNull List<ExchangeSavedTradeShipsDto> ships,
       boolean figuresWithheld,

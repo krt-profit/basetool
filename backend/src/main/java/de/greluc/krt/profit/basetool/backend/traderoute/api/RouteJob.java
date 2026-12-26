@@ -46,6 +46,8 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param improvements how many better results it published while it ran
  * @param result what it found, the best so far while it runs; {@code null} before the first find
  * @param holdings which of the member's own things its figures come from; it stays in the backend
+ * @param ofFlight whether it changed the route of a flight, so that its result holds what was
+ *     really bought; it stays in the backend
  */
 public record RouteJob(
     @NotNull UUID id,
@@ -61,7 +63,8 @@ public record RouteJob(
     int ahead,
     int improvements,
     @Nullable TradeRouteResult result,
-    @JsonIgnore @Schema(hidden = true) @NotNull MemberHoldings holdings) {
+    @JsonIgnore @Schema(hidden = true) @NotNull MemberHoldings holdings,
+    @JsonIgnore @Schema(hidden = true) boolean ofFlight) {
 
   /** Copies the ships. */
   public RouteJob {

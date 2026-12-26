@@ -51,6 +51,11 @@
             "maxLength": 100,
             "description": "The data version it was computed with last."
           },
+          "dataAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the prices of that data were last synced; absent once other data is in force, or when nobody knows."
+          },
           "stops": {
             "type": "array",
             "maxItems": 200,

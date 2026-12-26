@@ -24,6 +24,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteMark;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteTakenTrade;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteFigures;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.PlannedTrade;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;

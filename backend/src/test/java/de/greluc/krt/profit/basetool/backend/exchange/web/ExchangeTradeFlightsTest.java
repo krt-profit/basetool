@@ -34,9 +34,12 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import de.greluc.krt.profit.basetool.backend.exchange.ExchangePublishedSchemas;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeCapability;
 import de.greluc.krt.profit.basetool.backend.kernel.Roles;
+import de.greluc.krt.profit.basetool.backend.orgunit.api.SquadronRepository;
 import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import de.greluc.krt.profit.basetool.backend.support.HeldRows;
+import de.greluc.krt.profit.basetool.backend.support.OrgUnitFixtures;
 import de.greluc.krt.profit.basetool.backend.traderoute.CommittedTradeMarket;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightDevice;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightSourceKind;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightStartRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.MemberFlight;
@@ -53,6 +56,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.RandomRoutes;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flight.FlightChanges;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flight.FlightEnding;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flight.FlightStarting;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.flight.FlightWriter;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.RouteJobs;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.saved.JobsForSaving;
@@ -69,6 +73,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.web.context.WebApplicationContext;
 import tools.jackson.databind.JsonNode;
@@ -87,6 +92,8 @@ class ExchangeTradeFlightsTest {
   @Autowired private RouteJobs jobs;
   @Autowired private FlightStarting starting;
   @Autowired private FlightChanges changes;
+  @Autowired private SquadronRepository squadrons;
+  @Autowired private JdbcTemplate jdbc;
   @RegisterExtension private final CommittedRows committed = new CommittedRows();
 
   private ExchangeTradeRouteWorld world;
@@ -122,9 +129,9 @@ class ExchangeTradeFlightsTest {
     assertThat(bought.path("change").isNull()).as("as planned, nothing is planned anew").isTrue();
     assertThat(bought.path("routeCounter").asLong())
         .isEqualTo(started.path("routeCounter").asLong());
-    flight(send("/position", step(flight, 0, 1)), 200);
-    JsonNode arrived = flight(send("/position", step(flight, 1, 2)), 200);
-    assertThat(flight(send("/position", step(flight, 1, 2)), 200))
+    flight(send("/position", step(flight, 0, 1, 0)), 200);
+    JsonNode arrived = flight(send("/position", step(flight, 1, 2, 1)), 200);
+    assertThat(flight(send("/position", step(flight, 1, 2, 1)), 200))
         .as("a repeated step")
         .isEqualTo(arrived);
     assertThat(arrived.path("step").asInt()).isEqualTo(2);
@@ -145,12 +152,29 @@ class ExchangeTradeFlightsTest {
   }
 
   @Test
+  void jobAndFlightTellTheLastPriceSyncOfTheirData() throws Exception {
+    String syncedAt = world.syncPrices().toString();
+    String planned = planned();
+    assertThat(assertAnswers(world.read(JOBS + planned, PLAN), 200).at("/result/dataAt").asString())
+        .isEqualTo(syncedAt);
+    String flight = flight(world.send(FLIGHT, start(planned), FLY), 201).path("id").asString();
+    assertThat(flight(world.read(FLIGHT, FLY), 200).path("dataAt").asString()).isEqualTo(syncedAt);
+
+    jdbc.update(
+        "UPDATE trade_route_flight SET data_version = 'gone' WHERE id = ?",
+        UUID.fromString(flight));
+
+    assertThat(flight(world.read(FLIGHT, FLY), 200).has("dataAt")).isFalse();
+  }
+
+  @Test
   void aFlightStartedOnTheWebIsNeverReplaced_andGoesOnHere() throws Exception {
     JobOwner web = new JobOwner(world.member(), RouteJobChannel.WEB);
     MemberFlight flown =
         starting.start(
-            web,
+            new FlightWriter(web, FlightDevice.DESKTOP),
             new FlightStartRequest(
+                UUID.randomUUID(),
                 UUID.fromString(planned(web, 1)),
                 0,
                 FlightSourceKind.COMPUTED,
@@ -163,9 +187,44 @@ class ExchangeTradeFlightsTest {
 
     JsonNode seen = flight(world.read(FLIGHT, FLY), 200);
     assertThat(seen.path("id").asString()).isEqualTo(flown.id().toString());
-    JsonNode moved = flight(send("/position", step(flown.id().toString(), 0, 1)), 200);
+    JsonNode moved = flight(send("/position", step(flown.id().toString(), 0, 1, 0)), 200);
     assertThat(moved.path("step").asInt()).isEqualTo(1);
-    assertThat(changes.show(world.member()).step()).isEqualTo(1);
+    assertThat(changes.show(world.member()))
+        .returns(1, flight -> flight.step())
+        .returns(world.client(), flight -> flight.lastClient())
+        .returns(null, flight -> flight.lastDevice());
+  }
+
+  @Test
+  void aFlightFromAUnitRouteIsShownWithoutTheRoutesName() throws Exception {
+    String flight = started().path("id").asString();
+    UUID route = unitRoute();
+    jdbc.update(
+        "UPDATE trade_route_flight SET source_kind = 'UNIT', source_id = ? WHERE id = ?",
+        route,
+        UUID.fromString(flight));
+
+    JsonNode seen = flight(world.read(FLIGHT, FLY), 200);
+
+    assertThat(seen.path("source").asString()).isEqualTo("UNIT");
+    assertThat(seen.toString()).doesNotContain("Unit haul", route.toString());
+  }
+
+  /** Stores a route of a unit the member does not belong to. */
+  @NotNull
+  private UUID unitRoute() {
+    UUID route = UUID.randomUUID();
+    String tag = "F" + route.toString().substring(0, 8);
+    UUID unit =
+        committed.orgUnit(
+            OrgUnitFixtures.persistedSquadron(squadrons, "Unit " + tag, tag, null).getId());
+    jdbc.update(
+        "INSERT INTO trade_route_unit (id, owning_org_unit_id, name, snapshot_at, request, ships,"
+            + " route, data_version, title, stop_count, ship_count, profit)"
+            + " VALUES (?, ?, 'Unit haul', now(), '{}', '[]', '{}', 'v1', 'A → C', 2, 1, 10)",
+        route,
+        unit);
+    return route;
   }
 
   @Test
@@ -175,7 +234,9 @@ class ExchangeTradeFlightsTest {
     JsonNode second = started();
 
     assertRefused(
-        send("/position", step(first.path("id").asString(), 0, 1)), 404, "TRADE_ROUTE_NO_FLIGHT");
+        send("/position", step(first.path("id").asString(), 0, 1, 0)),
+        404,
+        "TRADE_ROUTE_NO_FLIGHT");
     for (String write : List.of("/undo", "/redo", "/finish", "/abandon")) {
       assertRefused(send(write, counter(first)), 404, "TRADE_ROUTE_NO_FLIGHT");
     }
@@ -183,6 +244,92 @@ class ExchangeTradeFlightsTest {
     assertRefused(tick(first, 0, ""), 404, "TRADE_ROUTE_NO_FLIGHT");
 
     assertThat(flight(world.read(FLIGHT, FLY), 200)).isEqualTo(second);
+  }
+
+  @Test
+  void aStepThatLandsAfterTheConvoyCameBackMovesNothing() throws Exception {
+    String flight = started().path("id").asString();
+    String late = step(flight, 0, 1, 0);
+    JsonNode moved = flight(send("/position", late), 200);
+    assertThat(flight(send("/position", late), 200)).as("repeated at once").isEqualTo(moved);
+    int seen = moved.path("stepCounter").asInt();
+    JsonNode back = flight(send("/position", step(flight, 1, 0, seen)), 200);
+
+    assertRefused(send("/position", late), 409, "OPTIMISTIC_LOCK");
+
+    assertThat(flight(world.read(FLIGHT, FLY), 200)).isEqualTo(back);
+    assertThat(back.path("step").asInt()).isZero();
+    assertThat(back.path("stepCounter").asInt()).isEqualTo(2);
+  }
+
+  @Test
+  void aRepeatedStartAnswersItsFlight_andStartsNothingOnceThatEnded() throws Exception {
+    UUID startId = UUID.randomUUID();
+    String start = start(startId, planned());
+    String afterTheJobExpired = start(startId, UUID.randomUUID().toString());
+    String flight = flight(world.send(FLIGHT, start, FLY), 201).path("id").asString();
+    JsonNode moved = flight(send("/position", step(flight, 0, 1, 0)), 200);
+
+    assertThat(flight(world.send(FLIGHT, start, FLY), 201)).isEqualTo(moved);
+    assertThat(flight(world.send(FLIGHT, afterTheJobExpired, FLY), 201)).isEqualTo(moved);
+    assertAnswers(send("/abandon", counter(moved)), 200);
+
+    assertRefused(world.send(FLIGHT, start, FLY), 409, "TRADE_ROUTE_FLIGHT_START_USED");
+    assertRefused(
+        world.send(FLIGHT, afterTheJobExpired, FLY), 409, "TRADE_ROUTE_FLIGHT_START_USED");
+    assertRefused(world.read(FLIGHT, FLY), 404, "TRADE_ROUTE_NO_FLIGHT");
+    assertThat(history().path("items").size()).isOne();
+  }
+
+  @Test
+  void aRefusedStartKeepsItsId() throws Exception {
+    JsonNode running = started();
+    UUID startId = UUID.randomUUID();
+    String start = start(startId, planned());
+    assertRefused(world.send(FLIGHT, start, FLY), 409, "TRADE_ROUTE_FLIGHT_RUNNING");
+    assertAnswers(send("/abandon", counter(running)), 200);
+
+    flight(world.send(FLIGHT, start, FLY), 201);
+
+    assertThat(changes.show(world.member()).startId()).isEqualTo(startId);
+  }
+
+  @Test
+  void whatLandsAfterAChangeBackChangesNothing() throws Exception {
+    JsonNode started = started();
+    JsonNode job = flight(tick(started, 0, ""), 200).path("loadingJobs").get(0);
+    flight(
+        send(
+            "/loading-jobs/" + job.path("id").asString(),
+            "{\"ticked\":false,\"version\":%d}".formatted(job.path("version").asLong())),
+        200);
+    JsonNode marked = flight(send("/marks", marks(started, 40)), 200);
+    JsonNode undone = flight(send("/undo", counter(marked)), 200);
+    JsonNode redone = flight(send("/redo", counter(undone)), 200);
+    JsonNode now = flight(send("/undo", counter(redone)), 200);
+
+    assertRefused(tick(started, 0, ""), 409, "OPTIMISTIC_LOCK");
+    assertRefused(send("/marks", marks(started, 40)), 409, "OPTIMISTIC_LOCK");
+    assertRefused(send("/undo", counter(marked)), 409, "OPTIMISTIC_LOCK");
+    assertRefused(send("/redo", counter(undone)), 409, "OPTIMISTIC_LOCK");
+    assertRefused(
+        world.send(JOBS + "replan", "{\"base\":" + counter(started) + "}", PLAN + "," + FLY),
+        409,
+        "TRADE_ROUTE_BASE_NOT_USABLE");
+
+    assertThat(flight(world.read(FLIGHT, FLY), 200)).isEqualTo(now);
+  }
+
+  @Test
+  void anAbandonThatLandsLateEndsAFlightThatWentOn() throws Exception {
+    JsonNode started = started();
+    flight(tick(started, 0, ""), 200);
+    flight(send("/position", step(started.path("id").asString(), 0, 1, 0)), 200);
+
+    assertAnswers(send("/abandon", counter(started)), 200);
+
+    assertThat(history().at("/items/0/outcome").asString()).isEqualTo("ABANDONED");
+    assertRefused(send("/abandon", counter(started)), 404, "TRADE_ROUTE_NO_FLIGHT");
   }
 
   @Test
@@ -277,8 +424,9 @@ class ExchangeTradeFlightsTest {
             jobs, web, new RandomRoutes().route(), JobsForSaving.REQUEST, List.of(outfitted));
     MemberFlight flown =
         starting.start(
-            web,
+            FlightWriter.of(web),
             new FlightStartRequest(
+                UUID.randomUUID(),
                 source.jobId(),
                 source.routeIndex(),
                 FlightSourceKind.COMPUTED,
@@ -291,7 +439,7 @@ class ExchangeTradeFlightsTest {
         "{\"flightId\":\"%s\",\"routeCounter\":%d}".formatted(id, flown.routeCounter());
 
     assertRefused(world.read(FLIGHT, FLY), 403, "SCOPE_MISSING");
-    assertRefused(send("/position", step(id, 0, 1)), 403, "SCOPE_MISSING");
+    assertRefused(send("/position", step(id, 0, 1, 0)), 403, "SCOPE_MISSING");
     assertRefused(
         send(
             "/loading-jobs/" + flown.loadingJobs().getFirst().id(),
@@ -334,6 +482,7 @@ class ExchangeTradeFlightsTest {
 
     assertThat(started.at("/request/ships/0/hangarShip").asString()).isEqualTo(ship);
     assertRefused(world.read(FLIGHT, FLY), 403, "SCOPE_MISSING");
+    assertRefused(world.send(FLIGHT, start, FLY), 403, "SCOPE_MISSING");
     assertRefused(send("/abandon", counter(started)), 403, "SCOPE_MISSING");
     assertRefused(
         world.send(JOBS + "replan", "{\"base\":" + counter(started) + "}", PLAN + "," + FLY),
@@ -367,8 +516,9 @@ class ExchangeTradeFlightsTest {
         JobsForSaving.ended(jobs, web, new RandomRoutes().route(), shared, JobsForSaving.SHIPS);
 
     starting.start(
-        web,
+        FlightWriter.of(web),
         new FlightStartRequest(
+            UUID.randomUUID(),
             source.jobId(),
             source.routeIndex(),
             FlightSourceKind.SHARED,
@@ -405,7 +555,7 @@ class ExchangeTradeFlightsTest {
 
   @Test
   void theSameStepSentTwiceAtOnceMovesTheConvoyOnce() throws Exception {
-    String step = step(started().path("id").asString(), 0, 1);
+    String step = step(started().path("id").asString(), 0, 1, 0);
 
     assertThat(together(() -> send("/position", step), () -> send("/position", step)))
         .containsExactly(200, 200);
@@ -419,7 +569,7 @@ class ExchangeTradeFlightsTest {
 
     assertThat(
             together(
-                () -> send("/position", step(started.path("id").asString(), 0, 1)),
+                () -> send("/position", step(started.path("id").asString(), 0, 1, 0)),
                 () -> send("/marks", marks(started, 40))))
         .containsExactly(200, 200);
 
@@ -604,12 +754,18 @@ class ExchangeTradeFlightsTest {
 
   @NotNull
   private static String start(@NotNull String job) {
-    return "{\"jobId\":\"%s\",\"routeIndex\":0}".formatted(job);
+    return start(UUID.randomUUID(), job);
   }
 
   @NotNull
-  private static String step(@NotNull String flight, int from, int to) {
-    return "{\"flightId\":\"%s\",\"fromStep\":%d,\"toStep\":%d}".formatted(flight, from, to);
+  private static String start(@NotNull UUID startId, @NotNull String job) {
+    return "{\"startId\":\"%s\",\"jobId\":\"%s\",\"routeIndex\":0}".formatted(startId, job);
+  }
+
+  @NotNull
+  private static String step(@NotNull String flight, int from, int to, int counter) {
+    return "{\"flightId\":\"%s\",\"fromStep\":%d,\"toStep\":%d,\"stepCounter\":%d}"
+        .formatted(flight, from, to, counter);
   }
 
   @NotNull

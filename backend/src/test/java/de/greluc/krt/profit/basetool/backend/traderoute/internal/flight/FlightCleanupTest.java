@@ -26,7 +26,6 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightOutcome;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteSettings;
 import java.time.Clock;
 import java.time.Duration;
@@ -66,14 +65,14 @@ class FlightCleanupTest {
     when(repository.lockExpired(eq(BROKEN), any())).thenThrow(broken);
     when(repository.lockExpired(eq(SOUND), any())).thenReturn(Optional.of(sound));
     when(flights.loaded(sound)).thenReturn(loaded);
-    when(ending.end(any(), any())).thenReturn(new UUID(2, 1));
+    when(ending.end(any(), any(), any())).thenReturn(new UUID(2, 1));
 
     assertThatThrownBy(cleanup::run)
         .isInstanceOf(IllegalStateException.class)
         .hasMessageContaining("1 of 2")
         .hasSuppressedException(broken);
 
-    verify(ending).end(loaded, FlightOutcome.EXPIRED);
+    verify(ending).end(loaded, FlightEnd.EXPIRED, null);
     verify(history).deleteEndedBefore(any());
   }
 }

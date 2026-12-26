@@ -33,10 +33,12 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import de.greluc.krt.profit.basetool.backend.exchange.ExchangePublishedSchemas;
 import de.greluc.krt.profit.basetool.backend.kernel.Roles;
 import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.KindMinutes;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.LoadingMode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteBase;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobChannel;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteStopTimes;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteStop;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RandomRoutes;
@@ -200,7 +202,9 @@ class ExchangeTradeRouteJobsTest {
         "{\"ships\":[%s],\"offers\":{\"minAvailabilityPercent\":15}}",
         "{\"ships\":[%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s]}",
         "{\"ships\":[%s],\"startTerminal\":{\"name\":\"Area 18\"}}",
-        "{\"ships\":[%s],\"objective\":\"CHEAPEST\"}"
+        "{\"ships\":[%s],\"objective\":\"CHEAPEST\"}",
+        "{\"ships\":[%s],\"stopTimes\":{\"stopOverheads\":{\"city\":121}}}",
+        "{\"ships\":[%s],\"stopTimes\":{\"convoySurcharges\":{\"other\":-1}}}"
       })
   void aRequestTheWebRefusesStartsNoJob(String body) throws Exception {
     JsonNode problem = assertAnswers(search(body.replace("%s", ship())), 400);
@@ -309,6 +313,26 @@ class ExchangeTradeRouteJobsTest {
     JsonNode second = assertAnswers(search(first.path("request").toString()), 202);
 
     assertThat(second.path("request")).isEqualTo(first.path("request"));
+  }
+
+  @Test
+  void aRequestWithStopTimesOfItsOwnIsComputedWithThem() throws Exception {
+    String times =
+        "{\"stopOverheads\":{\"spaceStation\":1,\"city\":2,\"outpost\":3,\"other\":4},"
+            + "\"convoySurcharges\":{\"city\":0}}";
+
+    JsonNode job =
+        assertAnswers(search("{\"ships\":[%s],\"stopTimes\":%s}".formatted(ship(), times)), 202);
+
+    assertThat(
+            jobs.read(
+                    UUID.fromString(job.path("id").asString()),
+                    new JobOwner(world.member(), new RouteJobChannel(world.client())))
+                .request()
+                .stopTimes())
+        .isEqualTo(
+            new RouteStopTimes(new KindMinutes(1, 3, 2, 4), new KindMinutes(null, null, 0, null)));
+    assertThat(job.at("/request/stopTimes").toString()).isEqualTo(times);
   }
 
   private MockHttpServletResponse search(@NotNull String body) throws Exception {

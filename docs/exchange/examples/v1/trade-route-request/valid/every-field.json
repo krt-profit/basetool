@@ -73,5 +73,16 @@
     ],
     "starSystems": []
   },
-  "plannedRuns": 3
+  "plannedRuns": 3,
+  "stopTimes": {
+    "stopOverheads": {
+      "spaceStation": 5,
+      "city": 15,
+      "outpost": 5,
+      "other": 5
+    },
+    "convoySurcharges": {
+      "spaceStation": 0
+    }
+  }
 }

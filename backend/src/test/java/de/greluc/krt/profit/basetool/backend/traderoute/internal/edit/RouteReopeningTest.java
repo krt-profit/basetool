@@ -458,7 +458,8 @@ class RouteReopeningTest {
         0,
         0,
         outcome.result(),
-        task.holdings());
+        task.holdings(),
+        false);
   }
 
   private static RouteShipResolver fleet(RouteWorld today, boolean owned) {

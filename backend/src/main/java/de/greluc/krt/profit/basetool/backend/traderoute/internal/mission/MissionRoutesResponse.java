@@ -29,6 +29,7 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param routesVersion the counter of the order; adding, removing and reordering echo it
  * @param limit how many routes a mission holds
  * @param manageable whether the caller may change the routes
+ * @param frozen whether the mission is completed or cancelled, so that no flight starts
  * @param units the units of the mission, for the choice of a fleet
  * @param routes the routes
  * @param chains what each unit in a fleet flies in turn
@@ -37,6 +38,7 @@ public record MissionRoutesResponse(
     long routesVersion,
     int limit,
     boolean manageable,
+    boolean frozen,
     @NotNull @Unmodifiable List<MissionFleetUnit> units,
     @NotNull @Unmodifiable List<MissionRouteSummary> routes,
     @NotNull @Unmodifiable List<RouteChain> chains) {

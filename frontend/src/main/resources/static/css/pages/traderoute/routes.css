@@ -8,7 +8,9 @@
     .mission-route__plan,
     .mission-route__fleet,
     .mission-crew,
-    .mission-crew__routes {
+    .mission-crew__routes,
+    .mission-flight,
+    .mission-flight__ships {
         display: grid;
         grid-template-columns: minmax(0, 1fr);
         gap: var(--space-4);
@@ -16,7 +18,8 @@
 
     .mission-routes__list,
     .mission-crew__routes,
-    .mission-crew__stops {
+    .mission-crew__stops,
+    .mission-flight__ships {
         margin: 0;
         padding: 0;
         list-style: none;
@@ -53,6 +56,25 @@
 
     .mission-crew {
         border-color: var(--color-primary);
+    }
+
+    .mission-flight p,
+    .mission-flight__last {
+        margin: 0;
+        overflow-wrap: anywhere;
+    }
+
+    .mission-flight__ships {
+        grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr));
+        gap: var(--space-2) var(--space-4);
+    }
+
+    .mission-flight__ships li {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--space-2);
+        justify-content: space-between;
+        overflow-wrap: anywhere;
     }
 
     .mission-crew__transfer {

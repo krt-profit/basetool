@@ -28,6 +28,7 @@ import de.greluc.krt.profit.basetool.frontend.kernel.model.DtoMirror;
  *
  * @param fromStep the step the caller sees
  * @param toStep the step to take: the next one, or on a leg the one before
+ * @param stepCounter the step counter the caller last saw
  */
 @DtoMirror
-public record FlightStepRequest(Integer fromStep, Integer toStep) {}
+public record FlightStepRequest(Integer fromStep, Integer toStep, Integer stepCounter) {}

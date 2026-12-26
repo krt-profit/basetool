@@ -28,18 +28,24 @@ import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
 /**
- * The route a member flies, as every channel shows it (REQ-TRADE-133). Amounts are aUEC.
+ * The route a member or the fleet of a mission flies (REQ-TRADE-133). Amounts are aUEC.
  *
  * @param id the flight
+ * @param startId the id its start carried, or {@code null} when it carried none
+ * @param startedFrom the computed route its start named, or {@code null} for a mission flight
  * @param sourceKind what it was started from
  * @param savedRouteId the saved route it was started from, or {@code null} for any other source
  * @param unitRouteId the unit route it was started from, or {@code null} for any other source
- * @param sourceName what that saved or unit route was called at the start, or {@code null} for any
- *     other source
+ * @param sourceName what the saved route was called at the start or the unit or mission route is
+ *     called, or {@code null} for any other source and for a unit route that is gone or that the
+ *     caller may not read
  * @param startedAt when it started
  * @param lastWriteAt when somebody last changed it
  * @param lastClient the exchange client behind that change, or {@code null} for the web
+ * @param lastDevice the kind of device behind that change in the web, or {@code null} for an
+ *     exchange client, a mission flight and a page that named none
  * @param step twice the position of the stop, counted from zero, and one more on the leg after it
+ * @param stepCounter the counter of its steps on and back, which nothing else moves
  * @param routeCounter the counter of its stops, plan and marks
  * @param request the request of the route
  * @param ships what the route counts with for each ship, frozen at the start
@@ -54,9 +60,12 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param undoSteps how many edits can be undone
  * @param redoSteps how many undone edits can be repeated
  * @param change what the re-plan of this very write changed, or {@code null} without one
+ * @param mission the mission it belongs to, or {@code null} for a member's own flight
  */
 public record MemberFlight(
     @NotNull UUID id,
+    @Nullable UUID startId,
+    @Nullable FlightOrigin startedFrom,
     @NotNull FlightSourceKind sourceKind,
     @Nullable UUID savedRouteId,
     @Nullable UUID unitRouteId,
@@ -64,7 +73,9 @@ public record MemberFlight(
     @NotNull Instant startedAt,
     @NotNull Instant lastWriteAt,
     @Nullable String lastClient,
+    @Nullable FlightDevice lastDevice,
     int step,
+    int stepCounter,
     long routeCounter,
     @NotNull RouteRequest request,
     @NotNull @Unmodifiable List<RouteJobShip> ships,
@@ -78,7 +89,8 @@ public record MemberFlight(
     @NotNull BigDecimal aboardValue,
     int undoSteps,
     int redoSteps,
-    @Nullable TradeRouteChange change) {
+    @Nullable TradeRouteChange change,
+    @Nullable MissionFlightPart mission) {
 
   /** Copies the lists. */
   public MemberFlight {

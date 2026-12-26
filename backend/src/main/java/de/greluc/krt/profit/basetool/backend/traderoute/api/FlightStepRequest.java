@@ -28,6 +28,9 @@ import jakarta.validation.constraints.NotNull;
  *
  * @param fromStep the step the caller sees
  * @param toStep the step to take: the next one, or on a leg the one before
+ * @param stepCounter the counter of the steps the caller sees
  */
 public record FlightStepRequest(
-    @NotNull @Min(0) Integer fromStep, @NotNull @Min(0) Integer toStep) {}
+    @NotNull @Min(0) Integer fromStep,
+    @NotNull @Min(0) Integer toStep,
+    @NotNull @Min(0) Integer stepCounter) {}

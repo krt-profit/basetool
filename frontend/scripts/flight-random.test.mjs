@@ -27,9 +27,18 @@ import test from 'node:test';
 import { clock, dice, net, SECOND, Server } from './flight-model.mjs';
 import { load } from './route-harness.mjs';
 
-const { FlightStore, FlightEditor, ...intents } = load(
-    ['flight-editor', 'flight-store', 'flight-intents'],
-    ['FlightStore', 'FlightEditor', 'inserting', 'moving', 'pinning', 'removing', 'replanning'],
+const { FlightStore, FlightEditor, StartAttempt, ...intents } = load(
+    ['flight-editor', 'flight-store', 'flight-intents', 'start-attempt'],
+    [
+        'FlightStore',
+        'FlightEditor',
+        'StartAttempt',
+        'inserting',
+        'moving',
+        'pinning',
+        'removing',
+        'replanning',
+    ],
 );
 
 const SEQUENCES = 2_500;
@@ -140,13 +149,33 @@ function hasNoSteps({ undoSteps, redoSteps }) {
     return undoSteps + redoSteps === 0;
 }
 
-/** Describes a start, which a member can do with or without a flight. */
-const starting = ({ store }, seen) => ({
-    send: () =>
-        store.start({ jobId: 'job', routeIndex: 0, sourceKind: 'COMPUTED' }, seen?.id ?? null),
-    still: (now, was) => now?.id === was.id,
-    like: (now) => now !== null && now.id !== seen?.id,
-});
+/**
+ * Describes a start, which a member can do with or without a flight. Once it counts, the flight has to be the
+ * one of its attempt on its route.
+ */
+const starting = ({ store, luck, faults }, seen) => {
+    const routeIndex = luck.oneOf([0, 1]);
+    let startId;
+    return {
+        send: async () => {
+            const start = store.start(
+                { jobId: 'job', routeIndex, sourceKind: 'COMPUTED' },
+                seen?.id ?? null,
+            );
+            startId = store.ports.attempt.id;
+            const outcome = await start;
+            const isOnRoute = store.flight?.startedFrom.routeIndex === routeIndex;
+            if (outcome.ok && !isOnRoute)
+                faults.push('the flight of another route is taken for the start');
+            if (outcome.reason === 'earlier' && (isOnRoute || store.flight?.startId !== startId)) {
+                faults.push('the flight that runs did not come of an earlier start');
+            }
+            return outcome;
+        },
+        still: (now, was) => now?.id === was.id,
+        like: (now) => startId !== undefined && now?.startId === startId,
+    };
+};
 
 /** Opens the store and the editor of a page on the model. */
 function open(seed) {
@@ -172,7 +201,25 @@ function open(seed) {
         if (state.good || luck.chance(0.6)) time.later(() => void page.store.read(), SECOND / 5);
     };
     const { later, cancel } = time;
-    page.store = new FlightStore({ fetch, later, cancel, online: () => true, now: () => time.now });
+    let attempts = 0;
+    const held = new Map();
+    const storage = {
+        getItem: (key) => held.get(key) ?? null,
+        setItem: (key, value) => held.set(key, value),
+    };
+    page.store = new FlightStore({
+        home: '/api/proxy/trade-routes/flight',
+        fetch,
+        later,
+        cancel,
+        online: () => true,
+        now: () => time.now,
+        attempt: new StartAttempt(
+            '',
+            () => storage,
+            () => `attempt-${(attempts += 1)}`,
+        ),
+    });
     page.editor = new FlightEditor(
         page.store,
         { limits: { shortSearchStops: 5 } },
@@ -234,15 +281,6 @@ function checkWord({ store, asked, faults }) {
         faults.push(`"${word}" is about no write to this flight`);
 }
 
-/**
- * Whether the end of an earlier write of a kind is still open. Of two without an answer the page follows
- * the later one, so the earlier one can pass for the change of another device.
- */
-const isOpen = ({ asked, store }, kind) =>
-    asked.some(
-        ({ name, ended, write }) => name === kind && (!ended || (write && store.awaits(write))),
-    );
-
 /** Lets the member do something. */
 function act(page) {
     const { store, editor, luck, line, asked } = page;
@@ -251,7 +289,7 @@ function act(page) {
     const starts = seen === null || luck.chance(0.05);
     const name = starts ? 'start' : luck.oneOf(Object.keys(ACTS));
     const { can = true, ...wanted } = starts ? starting(page, seen) : ACTS[name](page, seen);
-    if (!can || (page.alone && isOpen(page, name))) return;
+    if (!can) return;
     const mine = { name, on: seen?.id ?? null, ...wanted };
     asked.push(mine);
     page.expected = null;
@@ -283,21 +321,24 @@ function checkEnds({ store, asked, faults }) {
 function interfere(page) {
     const { server, luck, signal, store, editor, asked } = page;
     const { flight } = server;
-    if (!flight) return;
     const isQuiet = !store.unsure && !editor.busy && asked.every(({ ended }) => ended);
-    const { id, step, routeCounter } = flight;
+    const { id, step, stepCounter, routeCounter } = flight ?? {};
     const to = `/flight/${id}`;
-    luck.oneOf([
+    const start = () => server.start({ startId: `other-${server.writes}`, replacesFlightId: id });
+    const change = luck.oneOf([
         () =>
             server.write(`${to}/position`, {
                 fromStep: step,
+                stepCounter,
                 toStep: step > 2 ? step - 1 : step + 1,
             }),
         () => server.write(`${to}/marks`, { routeCounter, marks: [] }),
         () =>
             server.write(`${to}/loading-jobs/buy`, { ...flight.loadingJobs[0], scu: 3, price: 5 }),
         () => server.edit({ base: { flightId: id, routeCounter } }),
-    ])();
+    ]);
+    if (luck.chance(0.1)) start();
+    else if (flight) change();
     if (isQuiet && server.flight !== flight) page.expected = server.flight.lastWriteAt;
     signal();
 }

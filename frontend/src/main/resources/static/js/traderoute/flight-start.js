@@ -23,10 +23,15 @@ import { showKrtConfirm } from '/js/kernel/toast.js';
 import { memberFlight } from '/js/traderoute/member-flight.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
-/** @import { FlightOutcome } from '/js/traderoute/flight-store.js' */
-/** @import { OpenWrite } from '/js/traderoute/open-writes.js' */
+/** @import { FlightOutcome, FlightStore } from '/js/traderoute/flight-store.js' */
 /** @import { RouteView } from '/js/traderoute/route-view.js' */
-/** @import { RouteSource } from '/js/traderoute/route-work.js' */
+/** @import { ComputedRoute, RouteSource } from '/js/traderoute/route-work.js' */
+
+/** Why a flight did not start where the page has a text of its own. */
+const OWN_WORDS = ['offline', 'changed', 'earlier', 'used'];
+
+/** The start of each flight whose word shows, as only the last one may change it. */
+const lastStarts = /** @type {WeakMap<FlightStore, FlightOutcome>} */ (new WeakMap());
 
 /**
  * Names what a flight is started from.
@@ -42,29 +47,69 @@ export function startedFrom(source) {
 }
 
 /**
- * Says above the route that nobody knows whether the flight started, and what the flight tells about it
- * later. Each word is said once, so it does not replace that of a later start.
+ * Shows a reason in the page, or takes it away without one.
  *
- * @param {RouteView} view the result
- * @param {OpenWrite} start the start
+ * @callback Tell
+ * @param {string | null} text the reason
+ * @returns {void}
  */
-function showUnknown(view, start) {
-    view.showProblem(routeText('flight.start.unknown'));
-    let told = start.state;
-    const stop = memberFlight.listen(() => {
-        if (!memberFlight.awaits(start)) stop();
-        const { state } = start;
-        if (state === told) return;
-        if (state === 'arrived') view.renderStatus();
-        else if (told === 'unknown') {
-            view.showProblem(routeText(`flight.start.${state === 'missed' ? state : 'refused'}`));
-        }
-        told = state;
+
+/**
+ * Says why a flight did not start, and what the flight tells later about a start nobody confirmed. The
+ * word of a later start stays until one of them arrives.
+ *
+ * @param {FlightStore} store holds the flight
+ * @param {FlightOutcome} outcome how the start ended
+ * @param {Tell} tell shows it
+ */
+export function sayNotStarted(store, outcome, tell) {
+    lastStarts.set(store, outcome);
+    const { write: start } = outcome;
+    if (!start) {
+        tell(notStarted(outcome));
+        return;
+    }
+    let told = standing(store, start);
+    tell(routeText(`flight.start.${told}`));
+    const stop = store.listen(() => {
+        if (!store.awaits(start)) stop();
+        const now = standing(store, start);
+        if (now === told) return;
+        told = now;
+        if (now === 'arrived') tell(null);
+        else if (lastStarts.get(store) === outcome) tell(routeText(`flight.start.${now}`));
     });
 }
 
 /**
- * Flies the shown route. The member decides first about a flight that still runs.
+ * Names how a start without an answer stands.
+ *
+ * @param {FlightStore} store holds the flight
+ * @param {import('/js/traderoute/open-writes.js').OpenWrite} start the start
+ * @returns {string} its state, `refused` once it can no longer count and `other` while a flight runs that
+ *     came of another start
+ */
+function standing({ flight }, { state, aim }) {
+    if (state === 'arrived') return state;
+    if (state === 'lost') return 'refused';
+    return flight !== null && flight.id !== aim.flightId ? 'other' : state;
+}
+
+/**
+ * Names why a flight did not start.
+ *
+ * @param {FlightOutcome} outcome how the start ended
+ * @returns {string} the reason of the server, or what the page knows itself
+ */
+function notStarted({ reason, message }) {
+    const isOwn = OWN_WORDS.includes(reason ?? '');
+    return isOwn
+        ? routeText(`flight.start.${reason}`)
+        : (message ?? routeText('flight.start.refused'));
+}
+
+/**
+ * Flies the shown route.
  *
  * @param {RouteView} view the result
  * @returns {Promise<boolean>} whether the flight runs
@@ -72,9 +117,22 @@ function showUnknown(view, start) {
 export async function fly(view) {
     view.renderStatus();
     const { route } = (await view.storable()) ?? {};
-    if (!route) return false;
+    const tell = (/** @type {string | null} */ text) =>
+        text === null ? view.renderStatus() : view.showProblem(text);
+    return route ? flyRoute(route, view.work.source, tell) : false;
+}
+
+/**
+ * Flies a computed route. The member decides first about a flight that still runs.
+ *
+ * @param {ComputedRoute} route the route
+ * @param {RouteSource | null} source the stored route behind it
+ * @param {Tell} tell shows why it does not fly
+ * @returns {Promise<boolean>} whether the flight runs
+ */
+export async function flyRoute(route, source, tell) {
     if (!(await memberFlight.read())) {
-        view.showProblem(routeText('flight.lost'));
+        tell(routeText('flight.lost'));
         return false;
     }
     const { flight } = memberFlight;
@@ -87,29 +145,10 @@ export async function fly(view) {
             routeText('flight.replace.not'),
         ));
     if (!sure) return false;
-    const { ok, reason, message, write } = await memberFlight.start(
-        { ...route, ...startedFrom(view.work.source) },
+    const outcome = await memberFlight.start(
+        { ...route, ...startedFrom(source) },
         flight?.id ?? null,
     );
-    if (ok) return true;
-    if (write) {
-        showUnknown(view, write);
-        return false;
-    }
-    view.showProblem(notStarted(reason, message));
-    return false;
-}
-
-/**
- * Names why a flight did not start.
- *
- * @param {FlightOutcome['reason']} reason how the start ended
- * @param {FlightOutcome['message']} message the reason of the server
- * @returns {string} the text
- */
-function notStarted(reason, message) {
-    if (reason === 'offline' || reason === 'changed' || reason === 'earlier') {
-        return routeText(`flight.start.${reason}`);
-    }
-    return message ?? routeText('flight.start.refused');
+    if (!outcome.ok) sayNotStarted(memberFlight, outcome, tell);
+    return outcome.ok;
 }

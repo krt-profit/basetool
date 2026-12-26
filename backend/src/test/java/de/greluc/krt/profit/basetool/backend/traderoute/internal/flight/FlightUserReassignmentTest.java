@@ -20,11 +20,14 @@
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.flight;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 
 import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightHistoryLine;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightOutcome;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.MemberFlight;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCode;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -82,6 +85,38 @@ class FlightUserReassignmentTest {
         .returns(FlightOutcome.ABANDONED, FlightHistoryLine::outcome)
         .returns(flight.route().title(), FlightHistoryLine::title);
     assertThat(history.list(emptied.member())).isEmpty();
+  }
+
+  @Test
+  void twoAccountsThatUsedTheSameStartIdsStillBecomeOne() {
+    FlightWorld surviving = new FlightWorld(context, committed);
+    ending.abandon(emptied.owner, flight.id(), flight.routeCounter());
+    UUID both = UUID.randomUUID();
+    UUID crossed = UUID.randomUUID();
+    flownBy(surviving, both);
+    flownBy(emptied, both);
+    flownBy(surviving, crossed);
+    MemberFlight running = emptied.launch(crossed, job(emptied), null);
+
+    merge(surviving.member());
+
+    ending.abandon(surviving.owner, running.id(), running.routeCounter());
+    assertThat(history.list(surviving.member())).hasSize(5);
+    assertThat(history.list(emptied.member())).isEmpty();
+    assertThatExceptionOfType(TradeRouteProblemException.class)
+        .isThrownBy(() -> surviving.launch(crossed, job(surviving), null))
+        .returns(
+            TradeRouteProblemCode.TRADE_ROUTE_FLIGHT_START_USED,
+            TradeRouteProblemException::getProblemCode);
+  }
+
+  private void flownBy(FlightWorld world, UUID startId) {
+    MemberFlight ended = world.launch(startId, job(world), null);
+    ending.abandon(world.owner, ended.id(), ended.routeCounter());
+  }
+
+  private static UUID job(FlightWorld world) {
+    return world.planned(world.request(null), world.market.a, world.market.b).id();
   }
 
   @Test

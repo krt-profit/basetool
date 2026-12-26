@@ -19,19 +19,15 @@
 
 /** Opens the member's own flight in the full-screen layer (REQ-TRADE-155). */
 
-import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { showFrontendErrorToast } from '/js/kernel/toast.js';
 import { answerWithin } from '/js/traderoute/answer-time.js';
+import { timers } from '/js/traderoute/browser-flight.js';
 import { claimLayer } from '/js/traderoute/flight-claim.js';
 import { showEnd } from '/js/traderoute/flight-end.js';
-import { flightFetch } from '/js/traderoute/flight-fetch.js';
 import { flightHeading } from '/js/traderoute/flight-head.js';
 import { openFlight } from '/js/traderoute/flight-layer.js';
+import { flightTools } from '/js/traderoute/flight-tools.js';
 import { memberFlight } from '/js/traderoute/member-flight.js';
-import { openReportDialog } from '/js/traderoute/rating-report.js';
-import { openSaveDialog, openUnitDialog } from '/js/traderoute/route-dialogs.js';
-import { editDialogs } from '/js/traderoute/route-edit-dialogs.js';
-import { readRatings } from '/js/traderoute/route-reads.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
 /** @import { BuildOn } from '/js/traderoute/flight-end.js' */
@@ -46,13 +42,6 @@ import { routeText } from '/js/traderoute/route-text.js';
  * @property {BuildOn} buildOn starts a route where the flight ended
  * @property {FlightViewPorts['onMap']} [onMap] names the starmap with the flight, left out over the map
  */
-
-/** What measures the time of the page. */
-const TIMERS = {
-    later: (/** @type {() => void} */ run, /** @type {number} */ delay) =>
-        window.setTimeout(run, delay),
-    cancel: (/** @type {number} */ handle) => window.clearTimeout(handle),
-};
 
 /**
  * An opening of the flight.
@@ -99,7 +88,7 @@ export function continueFlight(prepare) {
  */
 async function toolsOf(prepare) {
     try {
-        return await answerWithin(prepare(), null, TIMERS);
+        return await answerWithin(prepare(), null, timers);
     } catch (_ignored) {
         return null;
     }
@@ -127,22 +116,10 @@ async function readAndOpen(prepare, isDue) {
         return;
     }
     openFlight({
+        ...flightTools(choices),
         store: memberFlight,
-        choices,
-        rights: { fly: true, abandon: true },
-        ratings: { read: readRatings, report: openReportDialog },
-        edit: {
-            fetch: flightFetch,
-            ...TIMERS,
-            dialogs: editDialogs,
-        },
-        stored: {
-            fetch: krtFetch,
-            save: (route, title) =>
-                openSaveDialog(route, title, choices.limits.savedRoutes, () => {}),
-            toUnit: (route, title, unitId) => openUnitDialog(route, title, unitId, () => {}),
-        },
         onMap,
+        rights: () => ({ fly: true, abandon: true }),
         heading: flightHeading,
         showEnd: (host, ended, close) => showEnd(host, ended, { choices, buildOn, close }),
         onClosed: forgetFlight,
