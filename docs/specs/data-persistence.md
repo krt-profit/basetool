@@ -876,7 +876,8 @@ Each writer therefore evicts the caches it can make stale **on completion**, thr
 - **An eviction also covers the reads that are under way.** This holds for what `@Cacheable` methods
   store, whoever evicts. A value read before an eviction is not stored after it. A transaction that has
   evicted stores nothing in that cache, and its eviction clears again when it ends, before the change is
-  announced. `@Cacheable(sync = true)` and `@CachePut` are refused, because they store past this guard.
+  announced. Every other read fills the cache, also inside a caller's transaction
+  (`CatalogueCachedReadsTest`). `@Cacheable(sync = true)` and `@CachePut` are refused, because they store past this guard.
   Three cases stay open: a read in a transaction or persistence context that still sees the rows from
   before the change, a write that reads its own change through the cache and fails before it evicts, and
   a value stored on the cache itself, such as by `Cache.get` with a loader

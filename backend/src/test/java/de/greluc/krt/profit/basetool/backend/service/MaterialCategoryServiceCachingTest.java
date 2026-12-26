@@ -30,6 +30,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.MasterDataCacheE
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.MaterialCategoryRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.MaterialCategoryService;
 import de.greluc.krt.profit.basetool.backend.platform.api.CacheConfig;
+import de.greluc.krt.profit.basetool.backend.support.CachesEmptiedAroundTransaction;
 import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -50,7 +51,7 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @SpringBootTest
 @Transactional
-class MaterialCategoryServiceCachingTest {
+class MaterialCategoryServiceCachingTest implements CachesEmptiedAroundTransaction {
 
   @Autowired private MaterialCategoryService materialCategoryService;
   @Autowired private MaterialCategoryRepository materialCategoryRepository;
@@ -61,7 +62,7 @@ class MaterialCategoryServiceCachingTest {
   private MaterialCategory good;
 
   @BeforeEach
-  void seedAndClearCache() {
+  void seed() {
     materialCategoryRepository.deleteAll();
 
     ore = new MaterialCategory();
@@ -71,8 +72,6 @@ class MaterialCategoryServiceCachingTest {
     good = new MaterialCategory();
     good.setName("Manufactured Good");
     materialCategoryRepository.save(good);
-
-    cacheManager.getCacheNames().forEach(name -> cacheManager.getCache(name).clear());
   }
 
   private Cache cache() {

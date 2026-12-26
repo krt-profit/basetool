@@ -27,6 +27,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.Terminal;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.TerminalRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.TerminalService;
 import de.greluc.krt.profit.basetool.backend.platform.api.CacheConfig;
+import de.greluc.krt.profit.basetool.backend.support.CachesEmptiedAroundTransaction;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -45,7 +46,7 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @SpringBootTest
 @Transactional
-class TerminalServiceCachingTest {
+class TerminalServiceCachingTest implements CachesEmptiedAroundTransaction {
 
   @Autowired private TerminalService terminalService;
   @Autowired private TerminalRepository terminalRepository;
@@ -55,7 +56,7 @@ class TerminalServiceCachingTest {
   private Terminal beta;
 
   @BeforeEach
-  void seedAndClearCache() {
+  void seed() {
     terminalRepository.deleteAll();
 
     alpha = new Terminal();
@@ -65,8 +66,6 @@ class TerminalServiceCachingTest {
     beta = new Terminal();
     beta.setName("Beta Terminal");
     terminalRepository.save(beta);
-
-    cacheManager.getCacheNames().forEach(name -> cacheManager.getCache(name).clear());
   }
 
   private Cache cache() {

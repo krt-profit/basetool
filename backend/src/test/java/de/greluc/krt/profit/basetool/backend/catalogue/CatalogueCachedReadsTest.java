@@ -24,6 +24,7 @@ import static de.greluc.krt.profit.basetool.backend.support.StatementCounter.pre
 import static org.assertj.core.api.Assertions.assertThat;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.City;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.CityDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CityRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.FrequencyType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.FrequencyTypeRepository;
@@ -80,6 +81,7 @@ import java.util.Deque;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -90,6 +92,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.cache.CacheManager;
@@ -262,7 +266,25 @@ class CatalogueCachedReadsTest {
           .as("%s is read cold after the mutation", eviction.label())
           .isGreaterThan(warmStatements);
       eviction.pinAfter().accept(after.result());
+      assertThat(preparedBy(() -> eviction.read().get()))
+          .as("%s is cached again after the mutation", eviction.label())
+          .isLessThanOrEqualTo(TRANSACTION_STAMP_STATEMENTS);
     }
+  }
+
+  @ParameterizedTest(name = "read-only: {0}")
+  @ValueSource(booleans = {true, false})
+  @DisplayName("a read in a caller's transaction that evicts nothing fills the cache")
+  void aReadInACallersTransactionFillsTheCache(boolean readOnly) {
+    TransactionTemplate caller =
+        new TransactionTemplate(
+            Objects.requireNonNull(transactionTemplate.getTransactionManager()));
+    caller.setReadOnly(readOnly);
+
+    CityDto read = caller.execute(status -> cityController.getCity(cityId));
+
+    assertThat(read).isNotNull();
+    assertThat(cityController.getCity(cityId)).isSameAs(read);
   }
 
   private record Read(String label, Supplier<Object> call, Consumer<JsonNode> pin) {}

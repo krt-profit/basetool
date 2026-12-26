@@ -33,7 +33,7 @@ import org.springframework.cache.interceptor.SimpleCacheResolver;
  * Opens each {@link EvictionGuardedCache} for one read before a {@code @Cacheable} method runs
  * (REQ-DATA-011).
  */
-class EvictionGuardedCacheResolver extends SimpleCacheResolver {
+public class EvictionGuardedCacheResolver extends SimpleCacheResolver {
 
   /**
    * Creates the resolver.

@@ -27,6 +27,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.Outpost;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.OutpostRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.OutpostService;
 import de.greluc.krt.profit.basetool.backend.platform.api.CacheConfig;
+import de.greluc.krt.profit.basetool.backend.support.CachesEmptiedAroundTransaction;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -47,7 +48,7 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @SpringBootTest
 @Transactional
-class OutpostServiceCachingTest {
+class OutpostServiceCachingTest implements CachesEmptiedAroundTransaction {
 
   @Autowired private OutpostService outpostService;
   @Autowired private OutpostRepository outpostRepository;
@@ -57,7 +58,7 @@ class OutpostServiceCachingTest {
   private Outpost beta;
 
   @BeforeEach
-  void seedAndClearCache() {
+  void seed() {
     outpostRepository.deleteAll();
 
     alpha = new Outpost();
@@ -67,8 +68,6 @@ class OutpostServiceCachingTest {
     beta = new Outpost();
     beta.setName("Beta Outpost");
     outpostRepository.save(beta);
-
-    cacheManager.getCacheNames().forEach(name -> cacheManager.getCache(name).clear());
   }
 
   private Cache cache() {

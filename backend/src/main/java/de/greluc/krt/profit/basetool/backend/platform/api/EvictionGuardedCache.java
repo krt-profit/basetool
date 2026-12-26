@@ -33,7 +33,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
  * and the end of the transaction it ran in (REQ-DATA-011). It guards the reads opened with {@link
  * #forOneRead()}, not a store on the cache itself.
  */
-class EvictionGuardedCache extends CaffeineCache {
+public class EvictionGuardedCache extends CaffeineCache {
 
   private final Object lock = new Object();
 
