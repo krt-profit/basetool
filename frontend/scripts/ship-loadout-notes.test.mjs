@@ -116,6 +116,21 @@ test('a note deleted elsewhere is created anew by the next save', async () => {
     assert.equal(it.server.note('l1', 'nose'), 'neu');
 });
 
+for (const [what, meanwhile] of [
+    ['changed', ({ server }) => server.setNote('l1', 'nose', 'fremd')],
+    ['deleted', ({ server }) => server.loadouts.get('l1').notes.clear()],
+]) {
+    test(`a note ${what} elsewhere is not called saved when it cannot be shown`, async () => {
+        const it = openNoted({
+            net: ({ url }) => ({ delay: 20, lost: url.endsWith('/draft') }),
+        });
+        meanwhile(it);
+        await save(it);
+        assert.deepEqual(it.said, []);
+        assert.equal(it.note('nose').value, 'alt');
+    });
+}
+
 test('deleting a note that is gone already leaves an empty field without a notice', async () => {
     const it = openNoted();
     it.server.loadouts.get('l1').notes.clear();

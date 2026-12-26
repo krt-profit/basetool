@@ -854,6 +854,7 @@ It can be opened. A slot that differs, or that has a note or a mark of its own, 
 - [x] After every action, in a wide and a narrow window, the focus is on the page, and on the loadout's
   name only in the cases above.
 - [x] A note and a name whose answer got lost are saved by the next press, without a conflict.
+- [x] A note whose stored state cannot be read after a refusal is not called saved.
 - [x] After a deletion made on another page, a message holds each text that was typed and not saved.
 
 **Tests:** `ship-loadout-draft.test.mjs`, `ship-loadout-notes.test.mjs`, `ship-loadout-hands.test.mjs`,
