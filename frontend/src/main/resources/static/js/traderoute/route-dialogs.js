@@ -409,14 +409,16 @@ export async function deleteRoute(kind, route, onDone) {
 }
 
 /**
- * Shows one of the two views of the share dialog.
+ * Shows one of the two views of the share dialog, which takes the line for the messages along.
  *
  * @param {boolean} isShared whether it shows the code and no longer asks for a name
  */
 function showShareView(isShared) {
+    const line = document.querySelector('#route-share-modal [data-dialog-notice]');
     for (const [view, isShown] of Object.entries({ form: !isShared, done: isShared })) {
-        element(`route-share-${view}`).hidden = !isShown;
-        element(`route-share-${view}-actions`).hidden = !isShown;
+        const part = element(`route-share-${view}`);
+        part.hidden = !isShown;
+        if (line && isShown) part.querySelector('.krt-modal-body')?.append(line);
     }
 }
 
