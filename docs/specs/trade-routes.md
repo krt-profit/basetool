@@ -3076,13 +3076,16 @@ and channel shows the same state. The decision is recorded in
 #### REQ-TRADE-141 — Marks and the new-prices recheck work in a flight as flight state
 
 - Sold-out and no-demand marks (REQ-TRADE-059) and their alternatives (REQ-TRADE-060) work at the
-  current stop and after it; in a flight they are flight state and reach every device.
+  current stop and after it; in a flight they are flight state and reach every device. Setting or
+  lifting one keeps the plan. Goods that are aboard already get no list of other buyers; the mark
+  dialog offers the re-plan and a further stop instead.
 - After a price sync the flight view shows "Neue Preise – Route prüfen" (REQ-TRADE-008); a click
   re-plans the rest as an edit step (REQ-TRADE-145). The flight never changes by itself.
 
 **Acceptance**
 
-- [ ] A mark set on one device shows on the member's other devices.
+- [x] A mark set on one device shows on the member's other devices.
+  *`flight-edits.test.mjs`.*
 - [x] A price sync during a flight changes nothing until the click.
   *`FlightsTest`.*
 
@@ -3125,7 +3128,8 @@ Einkaufswert" beside it.
 
 **Acceptance**
 
-- [ ] A tick on the phone updates the open flight view on the desktop without a reload.
+- [x] A tick on the phone updates the open flight view on the desktop without a reload.
+  *`flight-ticks.test.mjs`.*
 
 ### Edits in flight
 
@@ -3393,11 +3397,13 @@ label is in both message bundles. Phone means up to 768 px.
   REQ-TRADE-144.
 - "Flug inzwischen geändert" (REQ-TRADE-146) is a danger banner that names what changed and on which
   device ("Dein Handy hat … abgehakt, während deine Änderung lief.") and the step not applied, with
-  "Erneut ausführen" and "Verwerfen".
+  "Erneut ausführen" and "Verwerfen". An exchange client is named by its name, a device nobody knows
+  as "Ein anderes Gerät"; the toast of REQ-TRADE-144 names it the same way.
 
 **Acceptance**
 
-- [ ] A conflicting edit job shows the banner and leaves the flight unchanged.
+- [x] A conflicting edit job shows the banner and leaves the flight unchanged.
+  *`flight-edits.test.mjs`, `FlightEditApplyTest`.*
 
 #### REQ-TRADE-159 — "Route anpassen" opens the flight's timeline with the server-held undo
 

@@ -19,8 +19,11 @@
 
 /** Ticks the loading jobs of a flight and keeps what the member is entering (REQ-TRADE-156). */
 
-import { isTicked, placeOf } from '/js/traderoute/flight-state.js';
+import { traded } from '/js/traderoute/flight-job.js';
+import { isTicked } from '/js/traderoute/flight-state.js';
+import { routeText } from '/js/traderoute/route-text.js';
 
+/** @import { FlightNews } from '/js/traderoute/flight-news.js' */
 /** @import { FlightOutcome, FlightStore, Tick } from '/js/traderoute/flight-store.js' */
 /** @import { Flight, LoadingJob } from '/js/traderoute/flight-state.js' */
 
@@ -31,26 +34,6 @@ import { isTicked, placeOf } from '/js/traderoute/flight-state.js';
  * @property {LoadingJob} job the job
  * @property {string} scu the entered quantity
  * @property {string} price the entered price
- */
-
-/**
- * A tick after which the rest of the route was planned anew.
- *
- * @typedef {object} Replanned
- * @property {LoadingJob} job the job as it showed before the tick
- * @property {Tick} tick what the member stated
- * @property {Flight} flight the flight with the new plan
- * @property {ApiDto<'TradeRouteChange'>} change what the new plan changed
- */
-
-/**
- * What the drawing of a stop shows of the member's entries.
- *
- * @typedef {object} TickDesk
- * @property {ReadonlyMap<string, boolean>} pending the jobs whose tick is under way, with the state
- *     the member wants
- * @property {ValuesForm | null} form the open form
- * @property {Replanned | null} replanned the tick that planned the rest anew last
  */
 
 /**
@@ -68,22 +51,37 @@ function formOf(job) {
     };
 }
 
+/**
+ * Says what a tick stated.
+ *
+ * @param {LoadingJob} job the job as it showed before
+ * @param {Tick} tick the tick
+ * @returns {string} the job with what was traded and planned, or that its tick was taken back
+ */
+function tickText({ side, commodityName = '', plannedScu, plannedPrice }, tick) {
+    const what = `${routeText(`side.${side}`)} ${commodityName}`;
+    if (!tick.ticked) return routeText('flight.card.unticked', what);
+    const actual = traded('flight.job.actual', tick.scu, tick.price);
+    return `${what}: ${actual} ${traded('flight.job.instead', plannedScu, plannedPrice)}`;
+}
+
 /** Ticks the loading jobs of a flight. */
 export class FlightTicks {
     /**
      * @param {FlightStore} store holds the flight
+     * @param {FlightNews} news hears of a new plan of the rest
      * @param {() => void} draw draws the flight again
      * @param {(outcome: FlightOutcome) => boolean} settled takes the end of a write and tells whether
      *     it counts
      */
-    constructor(store, draw, settled) {
+    constructor(store, news, draw, settled) {
         this.store = store;
+        this.news = news;
         this.draw = draw;
         this.settled = settled;
         /** @type {Map<string, boolean>} */
         this.pending = new Map();
         this.form = /** @type {ValuesForm | null} */ (null);
-        this.replanned = /** @type {Replanned | null} */ (null);
     }
 
     /**
@@ -132,10 +130,35 @@ export class FlightTicks {
         /** @type {Flight | undefined} */
         const flight = outcome.body;
         if (outcome.ok) {
-            this.replanned = flight?.change ? { job, tick, flight, change: flight.change } : null;
+            this.tell(job, tick, flight);
             if (this.form?.job.id === id) this.form = null;
         }
         return this.settled(outcome);
+    }
+
+    /**
+     * Tells of the new plan a tick brought about.
+     *
+     * @param {LoadingJob} job the job as it showed before
+     * @param {Tick} tick the tick
+     * @param {Flight | undefined} flight the flight after it
+     */
+    tell(job, tick, flight) {
+        if (!flight?.change) {
+            this.news.tell(null);
+            return;
+        }
+        const { side, stop = 0, commodityId = '', plannedScu = 0 } = job;
+        this.news.tell({
+            flight,
+            what: tickText(job, tick),
+            change: flight.change,
+            ticked: tick.ticked,
+            short:
+                side === 'PURCHASE' && tick.ticked && tick.scu < plannedScu
+                    ? { stop, commodityId, side }
+                    : undefined,
+        });
     }
 
     /**
@@ -171,21 +194,5 @@ export class FlightTicks {
         });
         // The member has seen the current state by now, so the next press is about that one.
         if (!counts && this.form === form) form.job = this.job(job.id) ?? job;
-    }
-
-    /**
-     * Finds the tick whose new plan is still the one in force at the stop of the convoy.
-     *
-     * @param {Flight} flight the flight as it shows
-     * @returns {Replanned | null} the tick, or null once the route or the place changed
-     */
-    explained(flight) {
-        const { replanned } = this;
-        const same =
-            replanned?.flight.id === flight.id &&
-            replanned?.flight.routeCounter === flight.routeCounter &&
-            replanned?.flight.step === flight.step &&
-            !placeOf(flight).onLeg;
-        return same ? replanned : null;
     }
 }

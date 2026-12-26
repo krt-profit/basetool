@@ -1,0 +1,264 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+/** Tests of the edits of a flight: marks, new prices, ships and an edit the flight outran. */
+
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { flight, later, load as loading } from './flight-harness.mjs';
+import { FLIGHT, openFlight } from './flight-page.mjs';
+import { job } from './route-harness.mjs';
+
+const JOBS = '/api/proxy/trade-routes/jobs';
+const MARKS = `PUT ${FLIGHT}/flight-1/marks`;
+const REPLAN = `POST ${JOBS}/replan`;
+const SOLD_OUT = { terminalId: 'a', commodityId: 'gold', side: 'PURCHASE', remainingScu: 3 };
+const CHANGE = { keptPlan: false, before: { profit: 1000 }, lines: [] };
+
+/** Answers the marks with the flight that holds them. */
+const marking =
+    (state) =>
+    ({ marks, routeCounter }) => ({
+        body: later(state, { route: { ...state.route, marks }, routeCounter: routeCounter + 1 }),
+    });
+
+/** Answers a job that ended at once. */
+const ended = (result) => ({ status: 202, body: job([], { result }) });
+
+/** Finds the banner of an edit that was not applied. */
+const banner = ({ view }) => view().querySelector('[data-flight-conflict]');
+
+test('"Ausverkauft" and "Keine Nachfrage" stand at each open job of their side', async () => {
+    const state = flight(['a', 'b'], {
+        loadingJobs: [
+            loading('buy', 0, 'PURCHASE'),
+            loading('sell', 0, 'SALE', { commodityId: 'spice' }),
+            loading('done', 0, 'PURCHASE', { commodityId: 'spice', actualScu: 10, actualPrice: 5 }),
+        ],
+    });
+    const { view } = await openFlight(state);
+    assert.deepEqual(
+        view()
+            .querySelectorAll('[data-route-edit="mark"]')
+            .map(({ dataset }) => [dataset.side, dataset.commodity]),
+        [
+            ['SALE', 'spice'],
+            ['PURCHASE', 'gold'],
+        ],
+    );
+});
+
+test('a mark is written to the flight and offers another way for the trade', async () => {
+    const state = flight(['a', 'b'], { routeCounter: 2 });
+    const page = await openFlight(state, {
+        [MARKS]: marking(state),
+        [`POST ${JOBS}/alternatives`]: () => ended({ alternatives: [] }),
+    });
+    await page.press('[data-route-edit="mark"]');
+    const { document, did } = page;
+    document.getElementById('route-mark-left').value = '3';
+    document.getElementById('route-mark-form').onsubmit({ preventDefault() {} });
+    await page.settle();
+    assert.deepEqual(page.asked(MARKS).at(-1).payload, { marks: [SOLD_OUT], routeCounter: 2 });
+    assert.equal(did.opened.at(-1), 'route-other-way-modal');
+    assert.deepEqual(page.asked(`POST ${JOBS}/alternatives`).at(-1).payload, {
+        edit: { base: { flightId: 'flight-1', routeCounter: 3 } },
+        stop: 0,
+    });
+    assert.match(page.text(), /marked\.PURCHASE<3\|/);
+    assert.ok(page.view().querySelector('[data-route-edit="mark"]') === null);
+});
+
+test('a mark another device set shows here, and can be taken back', async () => {
+    const state = flight(['a', 'b']);
+    const page = await openFlight(state, { [MARKS]: marking(state) });
+    page.held.state = later(state, {
+        route: { ...state.route, marks: [SOLD_OUT] },
+        routeCounter: 1,
+    });
+    await page.signal();
+    assert.match(page.text(), /marked\.PURCHASE<3\|/);
+    await page.press('[data-route-edit="unmark"]');
+    assert.deepEqual(page.asked(MARKS).at(-1).payload, { marks: [], routeCounter: 1 });
+});
+
+test('goods aboard have no other buyer to choose, only a new plan or a further stop', async () => {
+    const state = flight(['a', 'b'], { step: 2 });
+    state.route.lots = [{ commodityId: 'gold', buyStop: 0, sellStop: 1 }];
+    state.route.marks = [{ ...SOLD_OUT, terminalId: 'b', side: 'SALE' }];
+    const page = await openFlight(state);
+    await page.press('[data-route-edit="alternatives"]');
+    const list = page.document.getElementById('route-other-way-list');
+    assert.match(list.textContent, /way\.aboard/);
+    assert.deepEqual(page.asked(`POST ${JOBS}/alternatives`), []);
+});
+
+test('new prices change nothing until the member checks the route', async () => {
+    const state = flight(['a', 'b'], { pricesChanged: true, routeCounter: 4 });
+    const page = await openFlight(state, {
+        [REPLAN]: () => {
+            page.held.state = later(state, { pricesChanged: false, routeCounter: 5 });
+            return ended({ routes: [{ ...state.route, change: CHANGE }] });
+        },
+    });
+    assert.deepEqual(page.asked(REPLAN), []);
+    await page.press('[data-route-edit="check"]');
+    const { edit, mode } = page.asked(REPLAN).at(-1).payload;
+    assert.deepEqual(edit.base, { flightId: 'flight-1', routeCounter: 4 });
+    assert.equal(edit.stops, undefined);
+    assert.equal(mode, 'REPLAN');
+    assert.match(page.view().querySelector('[data-flight-card]').textContent, /step\.checked/);
+    assert.ok(page.view().querySelector('[data-flight-hint="prices"]') === null);
+    assert.deepEqual(page.did.successes, []);
+});
+
+test('while an edit runs the view says so and starts no other one', async () => {
+    const page = await openFlight(flight(['a', 'b'], { pricesChanged: true }), {
+        [REPLAN]: () => ({ status: 202, body: job([], { status: 'RUNNING', result: null }) }),
+    });
+    await page.press('[data-route-edit="check"]');
+    assert.match(page.text(), /edit\.running/);
+    assert.equal(page.view().querySelector('[data-route-edit="check"]').disabled, true);
+    assert.equal(page.view().querySelector('[data-route-edit="mark"]').disabled, true);
+    page.view().querySelector('[data-route-edit="check"]').fire('click');
+    await page.settle();
+    assert.equal(page.asked(REPLAN).length, 1);
+});
+
+test('an edit the flight outran shows what changed and where, and leaves the flight', async () => {
+    const state = flight(['a', 'b'], { pricesChanged: true });
+    const answers = [{ refusal: 'TRADE_ROUTE_FLIGHT_CHANGED', routes: [] }, { routes: [] }];
+    const page = await openFlight(state, {
+        [REPLAN]: () => {
+            const [result] = answers.splice(0, 1);
+            page.held.state = later(state, {
+                routeCounter: 1,
+                lastDevice: 'PHONE',
+                loadingJobs: [
+                    { ...state.loadingJobs[0], actualScu: 6, actualPrice: 5, version: 1 },
+                    state.loadingJobs[1],
+                ],
+            });
+            return ended(result);
+        },
+    });
+    await page.press('[data-route-edit="check"]');
+    const text = banner(page).textContent;
+    assert.match(text, /flight\.conflict\.by<flight\.device\.PHONE</);
+    assert.match(text, /flight\.conflict\.ticked<side\.PURCHASE<\{0\}\|\{1\}> Gold · Terminal a\|/);
+    assert.match(text, /flight\.conflict\.route/);
+    assert.match(text, /flight\.conflict\.edit<step\.checked/);
+    assert.match(page.text(), /flight\.job\.actual<6\|/);
+    assert.ok(page.view().querySelector('[data-flight-card]') === null);
+    await page.press('[data-flight-act="again"]');
+    assert.equal(page.asked(REPLAN).at(-1).payload.edit.base.routeCounter, 1);
+    assert.ok(banner(page) === null);
+});
+
+test('an edit on an older state of the flight shows the same banner, which can be dropped', async () => {
+    const state = flight(['a', 'b'], { pricesChanged: true });
+    const page = await openFlight(state, {
+        [REPLAN]: () => {
+            page.held.state = later(state, { step: 1, lastClient: 'VerseKit' });
+            return { status: 409, body: { code: 'CONFLICT', detail: 'stale' } };
+        },
+    });
+    await page.press('[data-route-edit="check"]');
+    assert.match(banner(page).textContent, /flight\.conflict\.by<VerseKit\|/);
+    assert.match(banner(page).textContent, /flight\.position\.leg<2\|2>/);
+    await page.press('[data-flight-act="drop"]');
+    assert.ok(banner(page) === null);
+    assert.equal(page.asked(REPLAN).length, 1);
+});
+
+test('an edit that found no route says why without a banner', async () => {
+    const page = await openFlight(flight(['a', 'b'], { pricesChanged: true }), {
+        [REPLAN]: () => ended({ refusal: 'TRADE_ROUTE_SYSTEM_UNREACHABLE', routes: [] }),
+    });
+    await page.press('[data-route-edit="check"]');
+    assert.match(page.did.errors.at(-1), /^refused\.TRADE_ROUTE_SYSTEM_UNREACHABLE/);
+    assert.ok(banner(page) === null);
+    assert.equal(page.view().querySelector('[data-route-edit="check"]').disabled, false);
+});
+
+test('new ship values are only offered, and taking them over shows the new plan', async () => {
+    const state = flight(['a', 'b'], {
+        routeCounter: 1,
+        ships: [{ hangarShipId: 'mine', shipTypeId: 'hull', plannedScu: 46 }],
+        shipStates: [{ aboard: [], gone: false, valuesChanged: true }],
+    });
+    const SHIPS = `POST ${FLIGHT}/flight-1/ships`;
+    const page = await openFlight(state, {
+        [SHIPS]: () => ({
+            body: later(state, { routeCounter: 2, change: CHANGE, shipStates: [{ aboard: [] }] }),
+        }),
+    });
+    assert.match(page.text(), /flight\.ships\.changed<Rosi \(Hull C\)\|/);
+    assert.deepEqual(page.asked(SHIPS), []);
+    await page.press('[data-route-edit="ships"]');
+    assert.deepEqual(page.asked(SHIPS).at(-1).payload, { routeCounter: 1 });
+    assert.match(page.view().querySelector('[data-flight-card]').textContent, /ships\.taken/);
+});
+
+test('a purchase below the plan offers to mark it as sold out', async () => {
+    const state = flight(['a', 'b']);
+    const page = await openFlight(state, {
+        [`PUT ${FLIGHT}/flight-1/loading-jobs/buy`]: ({ scu, price }) => ({
+            body: later(state, {
+                routeCounter: 1,
+                change: CHANGE,
+                loadingJobs: [
+                    { ...state.loadingJobs[0], actualScu: scu, actualPrice: price, version: 1 },
+                    state.loadingJobs[1],
+                ],
+            }),
+        }),
+    });
+    await page.press('[data-flight-act="values"]');
+    const field = page.view().querySelector('[data-flight-value="scu"]');
+    field.value = '6';
+    field.fire('input');
+    page.view().querySelector('[data-flight-values]').fire('submit');
+    await page.settle();
+    await page.press('[data-flight-card] [data-route-edit="mark"]');
+    assert.equal(page.did.opened.at(-1), 'route-mark-modal');
+    assert.match(page.document.getElementById('route-mark-what').textContent, /Gold\|Terminal a>/);
+});
+
+test('the dialogs of a page edit the route they were opened for last', async () => {
+    const page = await openFlight(null);
+    const { editDialogs } = page.module;
+    const marked = [];
+    const editor = (name) => ({
+        choices: { commodity: () => ({ name: 'Gold' }), limits: { routeStops: 10 } },
+        route: () => ({ stops: [{ terminalName: name }] }),
+        nameOf: () => name,
+        mark: async () => {
+            marked.push(name);
+            return false;
+        },
+    });
+    const trade = { stop: 0, commodityId: 'gold', side: 'PURCHASE' };
+    editDialogs.markTrade(editor('planner'), trade);
+    editDialogs.markTrade(editor('flight'), trade);
+    assert.match(page.document.getElementById('route-mark-what').textContent, /Gold\|flight>/);
+    page.document.getElementById('route-mark-form').onsubmit({ preventDefault() {} });
+    await page.settle();
+    assert.deepEqual(marked, ['flight']);
+});

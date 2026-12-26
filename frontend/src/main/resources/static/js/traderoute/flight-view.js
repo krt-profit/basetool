@@ -30,15 +30,21 @@ import {
     showKrtConfirm,
 } from '/js/kernel/toast.js';
 import { replannedCard } from '/js/traderoute/flight-card.js';
+import { conflictBanner } from '/js/traderoute/flight-conflict.js';
+import { FlightEditor } from '/js/traderoute/flight-editor.js';
 import { flightHead } from '/js/traderoute/flight-head.js';
+import { flightHints } from '/js/traderoute/flight-hints.js';
 import { legStep, nextStops } from '/js/traderoute/flight-leg.js';
+import { FlightNews } from '/js/traderoute/flight-news.js';
 import { openAt, placeOf } from '/js/traderoute/flight-state.js';
 import { stopStep } from '/js/traderoute/flight-stop.js';
 import { FlightTicks } from '/js/traderoute/flight-ticks.js';
 import { afterPress } from '/js/traderoute/route-drawing.js';
 import { RouteRatings } from '/js/traderoute/route-ratings.js';
+import { workingStatus } from '/js/traderoute/route-status.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
+/** @import { FlightEditorPorts } from '/js/traderoute/flight-editor.js' */
 /** @import { FlightOutcome, FlightStore } from '/js/traderoute/flight-store.js' */
 /** @import { Flight, FlightRights, FlightScene } from '/js/traderoute/flight-state.js' */
 /** @import { RouteChoices } from '/js/traderoute/route-choices.js' */
@@ -53,6 +59,8 @@ import { routeText } from '/js/traderoute/route-text.js';
  * @property {RouteChoices} choices the choices, which know the terminals and commodities
  * @property {FlightRights} rights what the member may do
  * @property {RouteRatingPorts} ratings reads and takes the member's reports
+ * @property {Pick<FlightEditorPorts, 'fetch' | 'later' | 'cancel' | 'dialogs'>} edit what an edit of
+ *     the route works with
  * @property {number} [ship] the ship whose share shows first, the whole convoy when left out
  * @property {PlannedShip[]} [fleet] the names of its ships, left out where the choices name them
  */
@@ -86,11 +94,17 @@ export class FlightView {
         /** Draws the flight, after a press on it ended. */
         this.draw = afterPress(host, () => this.drawNow());
         this.ratings = new RouteRatings(host, ports.choices, ports.ratings, () => this.draw());
-        this.ticks = new FlightTicks(
-            ports.store,
-            () => this.draw(),
-            (outcome) => this.settled(outcome),
-        );
+        this.news = new FlightNews();
+        const draw = () => this.draw();
+        const settled = (/** @type {FlightOutcome} */ outcome) => this.settled(outcome);
+        this.ticks = new FlightTicks(ports.store, this.news, draw, settled);
+        this.editor = new FlightEditor(ports.store, ports.choices, {
+            ...ports.edit,
+            news: this.news,
+            draw,
+            settled,
+            failed: showFrontendErrorToast,
+        });
         /**
          * What the buttons do, given the id of the loading job a button is about.
          *
@@ -105,10 +119,18 @@ export class FlightView {
             on: () => this.move(1),
             values: (about) => this.ticks.switchForm(about),
             abandon: () => this.abandon(),
+            again: () => this.editor.again(),
+            drop: () => this.editor.drop(),
         };
         this.bind();
-        this.leave = ports.store.listen(() => this.draw());
+        this.unlisten = ports.store.listen(draw);
         this.draw();
+    }
+
+    /** Stops following the flight. */
+    leave() {
+        this.unlisten();
+        this.editor.leave();
     }
 
     /**
@@ -125,8 +147,9 @@ export class FlightView {
     bind() {
         this.host.addEventListener('click', (event) => {
             const button = /** @type {Element} */ (event.target).closest('button');
-            const { flightAct = '', flightAbout } = button?.dataset ?? {};
+            const { flightAct = '', flightAbout, routeEdit } = button?.dataset ?? {};
             this.actions[flightAct]?.(flightAbout);
+            if (routeEdit) this.editor.act(routeEdit, button?.dataset);
         });
         this.host.addEventListener('change', (event) => {
             const field = /** @type {HTMLInputElement | HTMLSelectElement} */ (event.target);
@@ -197,9 +220,8 @@ export class FlightView {
     scene(flight) {
         const { choices, rights, fleet } = this.ports;
         const { ship, ratings } = this;
-        const { pending, form } = this.ticks;
-        const desk = { pending, form, replanned: this.ticks.explained(flight) };
-        return { flight, choices, rights, fleet, ship, ratings, desk };
+        const { ticks: desk, editor: editing } = this;
+        return { flight, choices, rights, fleet, ship, ratings, desk, editing };
     }
 
     /** Draws the flight. Once it ended, the last drawing stays until the surface closes the view. */
@@ -208,12 +230,13 @@ export class FlightView {
         if (!flight) return;
         const scene = this.scene(flight);
         const { onLeg } = placeOf(flight);
+        const replanned = this.news.about(flight);
         patchHtml(this.part('head'), flightHead(scene));
         patchHtml(
             this.part('body'),
-            krtHtml`${onLeg ? legStep(scene) : stopStep(scene)}${
-                scene.desk.replanned ? replannedCard(scene.desk.replanned, scene) : ''
-            }${nextStops(scene, this.all)}`,
+            krtHtml`${this.edit(scene)}${onLeg ? legStep(scene) : stopStep(scene)}${
+                replanned ? replannedCard(replanned, scene) : ''
+            }${flightHints(scene)}${nextStops(scene, this.all)}`,
         );
         // A tapped checkbox no longer follows its attribute.
         for (const box of this.host.querySelectorAll('[data-flight-tick]')) {
@@ -223,6 +246,20 @@ export class FlightView {
         patchHtml(this.part('foot'), krtHtml`${foot}`);
         this.part('foot').hidden = foot.length === 0;
         this.ratings.follow(flight.route?.stops ?? []);
+    }
+
+    /**
+     * Renders the state of an edit.
+     *
+     * @param {FlightScene} scene the flight
+     * @returns {KrtHtml | null} that it runs, why it was not applied, or null without one
+     */
+    edit({ flight, editing: { pending, refused } }) {
+        if (pending) {
+            const { markup } = workingStatus('edit.running');
+            return krtHtml`<div class="alert alert-info route-status" role="status">${markup}</div>`;
+        }
+        return refused && conflictBanner(refused, flight);
     }
 
     /**

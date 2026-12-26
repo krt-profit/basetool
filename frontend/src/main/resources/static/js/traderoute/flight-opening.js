@@ -19,11 +19,13 @@
 
 /** Opens the member's own flight in the full-screen layer (REQ-TRADE-155). */
 
+import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { showFrontendErrorToast } from '/js/kernel/toast.js';
 import { flightHeading } from '/js/traderoute/flight-head.js';
 import { openFlight } from '/js/traderoute/flight-layer.js';
 import { memberFlight } from '/js/traderoute/member-flight.js';
 import { openReportDialog } from '/js/traderoute/rating-report.js';
+import { editDialogs } from '/js/traderoute/route-edit-dialogs.js';
 import { readRatings } from '/js/traderoute/route-reads.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
@@ -55,6 +57,12 @@ export async function continueFlight(choices) {
         choices,
         rights: { fly: true, abandon: true },
         ratings: { read: readRatings, report: openReportDialog },
+        edit: {
+            fetch: krtFetch,
+            later: (run, delay) => window.setTimeout(run, delay),
+            cancel: (handle) => window.clearTimeout(handle),
+            dialogs: editDialogs,
+        },
         heading: flightHeading,
         onClosed: forgetFlight,
     });

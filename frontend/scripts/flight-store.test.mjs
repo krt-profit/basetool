@@ -118,6 +118,20 @@ test('the echo of an own write and a state that stayed tell nobody', async () =>
     assert.equal(heard.length, 2);
 });
 
+test('the route an own edit brought about is no foreign change, the one after it is', async () => {
+    const before = flight(['a', 'b']);
+    const { store, backend, heard } = await opened(before);
+    store.awaited = true;
+    for (const routeCounter of [1, 2]) {
+        store.read();
+        await backend.answer(200, later(before, { routeCounter }, routeCounter));
+    }
+    assert.deepEqual(
+        heard.slice(1).map(({ foreign }) => foreign),
+        [false, true],
+    );
+});
+
 test('newer prices show without a word about another device', async () => {
     const before = flight(['a', 'b']);
     const { store, backend, heard } = await opened(before);

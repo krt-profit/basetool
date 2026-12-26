@@ -67,7 +67,7 @@ function button(action, text, { disabled = false, reason, kind = 'btn-ghost' } =
 /**
  * Names a step.
  *
- * @param {EditStep | null} step the step, or null for the computed route
+ * @param {Pick<EditStep, 'what' | 'about'> | null} step the step, or null for the computed route
  * @returns {string} what it did
  */
 export function stepText(step) {
@@ -199,12 +199,13 @@ function gapButton(route, position, { locked, routeStops, endTerminalId }) {
  *
  * @param {TradeAtStop} trade the trade
  * @param {boolean} locked whether every edit has to wait
+ * @param {string} [key] the name of its text, which says what the terminal is out of when left out
  * @returns {KrtHtml} the button
  */
-function markButton({ stop, commodityId, side }, locked) {
+export function markButton({ stop, commodityId, side }, locked, key = `mark.set.${side}`) {
     return krtHtml`<button type="button" class="btn btn-ghost btn-xs" data-route-edit="mark" data-stop="${stop}" data-commodity="${commodityId}" data-side="${side}"${
         locked ? krtHtml` disabled` : ''
-    }>${routeText(`mark.set.${side}`)}</button>`;
+    }>${routeText(key)}</button>`;
 }
 
 /**
@@ -213,10 +214,10 @@ function markButton({ stop, commodityId, side }, locked) {
  * @param {Route} route the route
  * @param {number} stop the position of the stop
  * @param {string[]} sides what the route can do there
- * @param {EditState} state what the controls depend on
+ * @param {Pick<EditState, 'locked' | 'nameOf'>} state what the controls depend on
  * @returns {KrtHtml[]} a row per mark with what can be done about it
  */
-function markRows({ stops = [], marks = [] }, stop, sides, { locked, nameOf }) {
+export function markRows({ stops = [], marks = [] }, stop, sides, { locked, nameOf }) {
     return marks
         .filter(
             ({ terminalId, side }) =>

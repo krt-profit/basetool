@@ -26,7 +26,7 @@ import { editStops, isAppended } from '/js/traderoute/route-stops.js';
 import { terminalList, terminalsFor } from '/js/traderoute/route-terminal-search.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
-/** @import { RouteEditor } from '/js/traderoute/route-editor.js' */
+/** @import { DialogEditor } from '/js/traderoute/route-edit-dialogs.js' */
 /** @import { JobPorts } from '/js/traderoute/route-job.js' */
 
 /** The id of the dialog. */
@@ -49,7 +49,7 @@ function dialogPart(id) {
 /** Lets a member choose a terminal for a further stop. */
 export class StopDialog {
     /**
-     * @param {RouteEditor} editor edits the shown route
+     * @param {DialogEditor} editor edits the shown route; every opening can be about another one
      * @param {Pick<JobPorts, 'fetch' | 'later' | 'cancel'> & { storage: () => Storage }} ports what
      *     the ranking works with
      */
@@ -77,9 +77,8 @@ export class StopDialog {
     open(position, soldCommodityId) {
         const { editor } = this;
         const route = editor.route();
-        const { job, asked } = editor.state();
         const stops = editStops(route);
-        const request = asked ?? editor.work.draft;
+        const request = editor.request();
         this.position = position;
         this.appended = isAppended(route, position, request.endTerminalId);
         const fixedEnd = position < stops.length;
@@ -105,7 +104,7 @@ export class StopDialog {
                 !soldCommodityId &&
                 stops.length - (fixedEnd ? 1 : 0) >= LEAST_TO_HOLD,
             stops: (route.stops ?? []).length,
-            ships: (job.ships ?? []).length,
+            ships: editor.ships().length,
             verb,
         });
         krtModal.open(DIALOG, { focus: dialogPart('route-stop-panel') });
@@ -114,14 +113,13 @@ export class StopDialog {
     /** Draws what the search for a terminal finds. */
     renderSearch() {
         const { value } = /** @type {HTMLInputElement} */ (dialogPart('route-stop-search'));
-        const { asked } = this.editor.state();
         const found = terminalsFor(this.choices, value);
         krtHtml.set(
             dialogPart('route-stop-found'),
             found.length > 0
                 ? terminalList(
                       found,
-                      asked ?? this.editor.work.draft,
+                      this.editor.request(),
                       this.taken ?? new Set(),
                       this.appended ? 'candidate.append' : 'candidate.insert',
                   )

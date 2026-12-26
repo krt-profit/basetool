@@ -22,10 +22,14 @@
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { jobRow } from '/js/traderoute/flight-job.js';
 import { jobsAt, placeOf } from '/js/traderoute/flight-state.js';
+import { markRows } from '/js/traderoute/route-edit-controls.js';
 import { routeText } from '/js/traderoute/route-text.js';
 import { placeOfStop, stopTime, terminalSymbols } from '/js/traderoute/route-way.js';
 
 /** @import { FlightScene } from '/js/traderoute/flight-state.js' */
+
+/** What can be marked at a stop. */
+const SIDES = ['PURCHASE', 'SALE'];
 
 /**
  * Renders the step at a stop.
@@ -34,10 +38,16 @@ import { placeOfStop, stopTime, terminalSymbols } from '/js/traderoute/route-way
  * @returns {KrtHtml} the terminal, its ratings and the loading jobs, sales first
  */
 export function stopStep(scene) {
-    const { flight, choices, ratings, ship } = scene;
+    const { flight, choices, ratings, ship, rights, editing } = scene;
     const { stop, stops } = placeOf(flight);
     const here = flight.route?.stops?.[stop] ?? {};
     const jobs = jobsAt(flight, stop, ship);
+    const marks = rights.fly
+        ? markRows(flight.route ?? {}, stop, SIDES, {
+              locked: editing.pending !== null,
+              nameOf: (id) => choices.commodity(id)?.name ?? routeText('chip.gone'),
+          })
+        : [];
     return krtHtml`<section class="card flight-step" aria-labelledby="flight-step">
         <p class="text-muted">${routeText('flight.position', stop + 1, stops)}</p>
         <h3 class="flight-step__name" id="flight-step" tabindex="-1">${here.terminalName}</h3>
@@ -50,6 +60,7 @@ export function stopStep(scene) {
                 ? krtHtml`<ul class="flight-jobs">${jobs.map((job) => jobRow(job, scene))}</ul>`
                 : krtHtml`<p class="text-muted">${routeText('stop.empty')}</p>`
         }
+        ${marks.length > 0 ? krtHtml`<ul class="flight-jobs">${marks}</ul>` : ''}
         ${stopTime(here)}
     </section>`;
 }

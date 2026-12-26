@@ -110,6 +110,8 @@ export class FlightStore {
         this.reading = /** @type {Promise<boolean> | null} */ (null);
         /** Whether the read under way may miss a change. */
         this.overtaken = false;
+        /** Whether the server may change the route for an edit of this page. */
+        this.awaited = false;
     }
 
     /**
@@ -136,8 +138,10 @@ export class FlightStore {
         this.known = true;
         if (!first && alike(before, flight)) return;
         const changed = before?.id !== flight?.id || before?.lastWriteAt !== flight?.lastWriteAt;
+        const own = this.awaited && before?.routeCounter !== flight?.routeCounter;
+        if (own) this.awaited = false;
         for (const listener of [...this.listeners]) {
-            listener(flight, { foreign: foreign && !first && changed });
+            listener(flight, { foreign: foreign && !first && changed && !own });
         }
     }
 

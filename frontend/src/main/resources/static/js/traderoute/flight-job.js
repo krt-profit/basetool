@@ -22,11 +22,14 @@
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { isDeviating, isTicked, routeOf } from '/js/traderoute/flight-state.js';
 import { decimal } from '/js/traderoute/route-format.js';
+import { markButton } from '/js/traderoute/route-edit-controls.js';
 import { commodityMarkers } from '/js/traderoute/route-markers.js';
+import { isMarked } from '/js/traderoute/route-marks.js';
 import { shipLabel } from '/js/traderoute/route-timeline.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
 /** @import { FlightScene, LoadingJob } from '/js/traderoute/flight-state.js' */
+/** @import { TradeAtStop } from '/js/traderoute/route-marks.js' */
 /** @import { ValuesForm } from '/js/traderoute/flight-ticks.js' */
 
 /**
@@ -91,6 +94,23 @@ function valuesForm({ job, scu, price }) {
 }
 
 /**
+ * Renders the buttons of a loading job.
+ *
+ * @param {LoadingJob} job the job
+ * @param {FlightScene} scene the flight, which the member flies
+ * @returns {KrtHtml} the traded values, and the mark of a job that is open and not marked
+ */
+function jobButtons(job, { flight, desk, editing }) {
+    const { id = '', stop = 0, commodityId = '' } = job;
+    /** @type {TradeAtStop} */
+    const trade = { stop, commodityId, side: job.side === 'SALE' ? 'SALE' : 'PURCHASE' };
+    const marked = isMarked(flight.route ?? {}, trade);
+    return krtHtml`<div class="flight-job__acts"><button type="button" class="btn btn-ghost" data-flight-act="values" data-flight-about="${id}" aria-expanded="${desk.form?.job.id === id}">${routeText(
+        'flight.values',
+    )}</button>${isTicked(job) || marked ? '' : markButton(trade, editing.pending !== null)}</div>`;
+}
+
+/**
  * Renders a loading job.
  *
  * @param {LoadingJob} job the job
@@ -109,10 +129,6 @@ export function jobRow(job, scene) {
     )}</span> <strong>${commodityName}</strong> ${commodityMarkers(choices.commodity(commodityId))}${
         convoy ? krtHtml` <span class="text-muted">${shipLabel(routeOf(scene), ship)}</span>` : ''
     }</span><span class="flight-job__sum">${amounts(job)}</span></span></label>${
-        rights.fly
-            ? krtHtml`<button type="button" class="btn btn-ghost" data-flight-act="values" data-flight-about="${id}" aria-expanded="${form !== null}">${routeText(
-                  'flight.values',
-              )}</button>`
-            : ''
+        rights.fly ? jobButtons(job, scene) : ''
     }</div>${form && rights.fly ? valuesForm(form) : ''}</li>`;
 }

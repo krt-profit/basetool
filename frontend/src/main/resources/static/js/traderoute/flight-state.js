@@ -21,10 +21,16 @@
 
 /** @import { RouteChoices } from '/js/traderoute/route-choices.js' */
 /** @import { RouteRatings } from '/js/traderoute/route-ratings.js' */
-/** @import { TickDesk } from '/js/traderoute/flight-ticks.js' */
+/** @import { FlightEdit } from '/js/traderoute/flight-editor.js' */
+/** @import { ValuesForm } from '/js/traderoute/flight-ticks.js' */
 /** @import { PlannedShip, TimelineSource } from '/js/traderoute/route-timeline.js' */
 
-/** @typedef {ApiDto<'MemberFlight'> & { sourceName?: string | null }} Flight */
+/**
+ * The flight of a member, with the name of its source and the kind of device that changed it last.
+ *
+ * @typedef {ApiDto<'MemberFlight'>
+ *     & { sourceName?: string | null, lastDevice?: 'PHONE' | 'DESKTOP' | null }} Flight
+ */
 /** @typedef {ApiDto<'FlightLoadingJob'>} LoadingJob */
 
 /**
@@ -197,7 +203,10 @@ export function unsoldOf(flight) {
  * @property {RouteChoices} choices the choices, which know the terminals and commodities
  * @property {Pick<RouteRatings, 'at'>} ratings the ratings of its stops
  * @property {FlightRights} rights what the member may do
- * @property {TickDesk} desk what the member is entering
+ * @property {{ pending: ReadonlyMap<string, boolean>, form: ValuesForm | null }} desk the jobs whose
+ *     tick is under way, with the state the member wants, and the open form
+ * @property {{ pending: FlightEdit | null, refused: FlightEdit | null }} editing the edit that runs and
+ *     the one that was not applied
  * @property {number | null} ship the ship whose share shows, null for the whole convoy
  * @property {PlannedShip[]} [fleet] the names of its ships, left out where the choices name them
  */

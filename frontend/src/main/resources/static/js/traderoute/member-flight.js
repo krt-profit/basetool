@@ -21,6 +21,7 @@
 
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { showFrontendSuccessToast } from '/js/kernel/toast.js';
+import { deviceName } from '/js/traderoute/flight-device.js';
 import { FlightStore } from '/js/traderoute/flight-store.js';
 import { hearRoutes } from '/js/traderoute/route-live.js';
 import { routeText } from '/js/traderoute/route-text.js';
@@ -45,7 +46,10 @@ export function followMemberFlight(topic) {
         void memberFlight.read();
     };
     memberFlight.listen((flight, { foreign }) => {
-        if (foreign) showFrontendSuccessToast(routeText(flight ? 'flight.foreign' : 'flight.over'));
+        if (!foreign) return;
+        showFrontendSuccessToast(
+            flight ? routeText('flight.foreign', deviceName(flight)) : routeText('flight.over'),
+        );
     });
     hearRoutes(topic, {
         onOwn: (sections) => {

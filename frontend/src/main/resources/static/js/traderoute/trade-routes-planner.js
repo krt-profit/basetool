@@ -25,6 +25,7 @@ import { showKrtConfirm } from '/js/kernel/toast.js';
 import { continueFlight, FLIGHT_HASH } from '/js/traderoute/flight-opening.js';
 import { followMemberFlight } from '/js/traderoute/member-flight.js';
 import { askAboutConflict } from '/js/traderoute/route-conflict-dialog.js';
+import { editDialogs } from '/js/traderoute/route-edit-dialogs.js';
 import {
     openCodeDialog,
     openSaveDialog,
@@ -32,7 +33,6 @@ import {
     openUnitDialog,
 } from '/js/traderoute/route-dialogs.js';
 import { hearRoutes } from '/js/traderoute/route-live.js';
-import { MarkDialog } from '/js/traderoute/route-mark-dialog.js';
 import { RoutePlanner } from '/js/traderoute/route-planner.js';
 import { openReportDialog } from '/js/traderoute/rating-report.js';
 import {
@@ -41,7 +41,6 @@ import {
     readRatings,
     readRouteChoices,
 } from '/js/traderoute/route-reads.js';
-import { StopDialog } from '/js/traderoute/route-stop-dialog.js';
 import { bindStopIndex } from '/js/traderoute/route-stop-index.js';
 import { openStopTimes } from '/js/traderoute/route-stop-times.js';
 import { readForm, readWork, storeForm, storeWork, workOf } from '/js/traderoute/route-work.js';
@@ -163,31 +162,6 @@ async function toUnit(view, onAdded) {
     );
 }
 
-/** The dialogs of the editor, once one was asked for. */
-let dialogs = /** @type {{ stop: StopDialog, mark: MarkDialog } | null} */ (null);
-
-/**
- * Finds the dialogs that edit a route.
- *
- * @param {RouteEditor} editor edits the shown route
- * @returns {{ stop: StopDialog, mark: MarkDialog }} the dialogs
- */
-function dialogsOf(editor) {
-    if (dialogs) return dialogs;
-    const ports = {
-        fetch: krtFetch,
-        later: (/** @type {() => void} */ run, /** @type {number} */ delay) =>
-            window.setTimeout(run, delay),
-        cancel: (/** @type {number} */ handle) => window.clearTimeout(handle),
-    };
-    const stop = new StopDialog(editor, { ...ports, storage: tabStorage });
-    const mark = new MarkDialog(editor, ports, (position, commodityId) =>
-        stop.open(position, commodityId),
-    );
-    dialogs = { stop, mark };
-    return dialogs;
-}
-
 /** Takes the opened route out of the address, so a reload shows the working state of the tab. */
 function forgetSavedRoute() {
     const { pathname, hash } = window.location;
@@ -239,9 +213,7 @@ async function start() {
             keepWork: (kept) => storeWork(tabStorage, kept),
             storage: tabStorage,
             confirm: showKrtConfirm,
-            insertStop: (editor, position) => dialogsOf(editor).stop.open(position),
-            markTrade: (editor, trade) => dialogsOf(editor).mark.open(trade),
-            otherWay: (editor, trade) => dialogsOf(editor).mark.offer(trade),
+            ...editDialogs,
             save,
             conflicted: askAboutConflict,
             share,
