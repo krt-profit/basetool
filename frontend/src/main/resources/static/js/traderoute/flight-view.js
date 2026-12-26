@@ -298,7 +298,8 @@ export class FlightView {
     }
 
     /**
-     * Moves the convoy and shows the new step from its top. While one step is under way, no other starts.
+     * Moves the convoy and shows the new step from its top, unless the timeline shows by then. While one
+     * step is under way, no other starts.
      *
      * @param {Flight} flight the flight as the member saw it
      * @param {1 | -1} by on, or back from a leg
@@ -309,7 +310,7 @@ export class FlightView {
         this.draw();
         const outcome = await this.ports.store.move(flight, by);
         this.sending = null;
-        if (outcome.ok) this.top = '#flight-step';
+        if (outcome.ok && !this.adjusting) this.top = '#flight-step';
         this.settled(outcome);
     }
 
@@ -386,10 +387,13 @@ export class FlightView {
     /**
      * Describes what is drawn.
      *
-     * @param {Flight} flight the flight
-     * @returns {FlightScene} the flight with what the view knows
+     * @param {Flight} sent the flight as the backend sent it
+     * @returns {FlightScene} the flight with the ratings that count and what the view knows
      */
-    scene(flight) {
+    scene(sent) {
+        const { route = {}, request } = sent;
+        this.ratings.follow(route.stops ?? []);
+        const flight = { ...sent, route: this.ratings.complete(route, request?.offers ?? {}) };
         const { choices, fleet } = this.ports;
         const { ship, ratings } = this;
         const rights = this.ports.rights(flight);
@@ -436,7 +440,6 @@ export class FlightView {
             scene.adjusting ? '#flight-adjust' : '#flight-step',
         );
         this.showTop();
-        this.ratings.follow(flight.route?.stops ?? []);
         this.follow();
     }
 

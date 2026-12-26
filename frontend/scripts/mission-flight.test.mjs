@@ -22,11 +22,11 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { combined, flight, later, load, ratedFlight } from './flight-harness.mjs';
+import { combined, flight, later, load, ratedFlight, ratingsRead } from './flight-harness.mjs';
 import { elapse, stopClock } from './flight-page.mjs';
 import { ONE, PLAN, ROUTES, summary, tab, unit } from './mission-page.mjs';
 import { job, load as loadModules } from './route-harness.mjs';
-import { settle } from './route-page.mjs';
+import { READ_RATINGS, settle } from './route-page.mjs';
 
 const { FLEET_TEXTS } = loadModules(['flight-text'], ['FLEET_TEXTS']);
 const RESOURCES = new URL('../src/main/resources/', import.meta.url);
@@ -276,14 +276,29 @@ test('a reader watches without a single control, live', async () => {
 
 test('a mission flight drops a combined rating too few members stand for by now', async () => {
     const running = shared();
-    const page = await opened({ flown: ratedFlight(running, combined(4.25)) });
+    let today = combined(4.25);
+    const page = await opened({
+        flown: ratedFlight(running, today),
+        answers: { [READ_RATINGS]: () => ratingsRead(running, today) },
+    });
     await page.act('join');
     const said = () => page.view().querySelector('#flight-stop .route-ratings').textContent;
     assert.match(said(), /4,3/);
+    today = null;
+    page.did.topics.own.onChanged(['reports']);
+    await settle();
+    assert.match(said(), /rating\.none/);
+    today = combined(3.5);
+    page.held.flown = ratedFlight(running, today);
+    await page.refresh();
+    page.did.topics.own.onResync();
+    await settle();
+    assert.match(said(), /3,5/);
+    today = null;
     page.held.flown = ratedFlight(running, null);
     await page.refresh();
     assert.match(said(), /rating\.none/);
-    assert.doesNotMatch(said(), /4,3|rating\.members/);
+    assert.doesNotMatch(said(), /3,5|4,3|rating\.members/);
 });
 
 test('the rights of a watcher follow the flight', async () => {

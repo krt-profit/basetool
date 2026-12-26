@@ -665,7 +665,7 @@ export class RouteView {
             return;
         }
         this.ratings.follow(routes[shown].stops ?? []);
-        const route = this.ratings.complete(routes[shown], job.request?.offers);
+        const route = this.ratings.complete(routes[shown], job.request?.offers ?? {});
         const { editor } = this.ports;
         const tabs = routeTabs(routes, shown, editor?.edited(), this.work.built !== null);
         keepFocus(

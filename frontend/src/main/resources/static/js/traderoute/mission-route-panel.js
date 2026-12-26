@@ -411,8 +411,10 @@ export class MissionRoutePanel {
 
     /** Draws the stored plan. */
     renderPlan() {
-        const route = this.detail?.plan;
-        if (!route) return;
+        const plan = this.detail?.plan;
+        if (!plan) return;
+        this.ratings.follow(plan.stops ?? []);
+        const route = this.ratings.complete(plan);
         const { ships = [] } = this.route();
         patchHtml(
             this.plan,
@@ -427,7 +429,6 @@ export class MissionRoutePanel {
                 [],
             )}`,
         );
-        this.ratings.follow(route.stops ?? []);
     }
 
     /**

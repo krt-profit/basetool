@@ -21,6 +21,7 @@
 
 import { readRouteAvoidances, storeRouteAvoidances } from '/js/kernel/krt-route-avoidances.js';
 import { showKrtConfirm } from '/js/kernel/toast.js';
+import { rateOpenFlight } from '/js/traderoute/flight-layer.js';
 import { continueFlight } from '/js/traderoute/flight-opening.js';
 import { fly } from '/js/traderoute/flight-start.js';
 import { FLIGHT_SECTION, memberFlight } from '/js/traderoute/member-flight.js';
@@ -289,16 +290,20 @@ async function start() {
     });
     part('route-reset').addEventListener('click', () => planner.reset());
     part('route-times').addEventListener('click', () => openStopTimes());
+    const rate = () => {
+        void planner.view.ratings.refresh();
+        rateOpenFlight();
+    };
     hearRoutes(liveSyncTopic, {
         onOwn: (sections) => {
             if (sections.includes('jobs')) planner.signalled();
-            if (sections.includes('reports')) planner.view.ratings.refresh();
+            if (sections.includes('reports')) rate();
             if (sections.includes('saved')) showSavedCount();
             if (sections.includes(FLIGHT_SECTION)) void memberFlight.read();
         },
         onResync: () => {
             planner.signalled();
-            planner.view.ratings.refresh();
+            rate();
             showSavedCount();
         },
         onData: () => planner.view.showNews(),

@@ -88,6 +88,28 @@ export function ratedFlight(state, rating) {
     return { ...state, route: { ...state.route, stops } };
 }
 
+/**
+ * Answers the read of all ratings with what enough members say about the first stop of a flight.
+ *
+ * @param {object} state the flight
+ * @param {object | null} rating the rating, or null below the minimum of members
+ * @returns {object} the answer, for a stop whose place is `place-` and its id
+ */
+export function ratingsRead(state, rating) {
+    const [{ terminalId, trades }] = state.route.stops;
+    const objects = [
+        { scale: 'DANGER', placeId: `place-${terminalId}` },
+        { scale: 'BUGS', terminalId },
+        ...trades.map(({ commodityId, side }) => ({
+            scale: 'AVAILABILITY',
+            terminalId,
+            commodityId,
+            side,
+        })),
+    ];
+    return { body: { ratings: rating ? objects.map((object) => ({ ...rating, object })) : [] } };
+}
+
 /** Tells a write how it ended the way the requests of the route tool do. One that stores nothing hears of all. */
 export function endWrite({ stores = true, onError, onLost, onNetworkError }, status, body) {
     if (stores && (status === 0 || status >= 500)) onLost();

@@ -23,7 +23,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { job, route, stop, trade } from './route-harness.mjs';
 import { lostAnswers } from './lost-answers.mjs';
-import { EDGE, later, laterEach, openPage, READS, settle } from './route-page.mjs';
+import { EDGE, later, laterEach, openPage, READ_RATINGS, READS, settle } from './route-page.mjs';
 
 const JOBS = '/api/proxy/trade-routes/jobs';
 const RATINGS = '/api/proxy/trade-routes/ratings';
@@ -1334,23 +1334,23 @@ test('a press on a route opens nothing once another route of the result shows', 
 /** A combined rating of three members. */
 const rating = (object, value) => ({ object, value, members: 3, ageDays: 1, distribution: [] });
 
-/** The reads of the ratings of the stops a and b. */
-const READ_RATINGS = `GET ${RATINGS}?terminalId=a&terminalId=b`;
-
 /** A request that allows bugs up to a mean of 3. */
 const LIMITED = { ...REQUEST, offers: { maxBugs: 3 } };
 
 /** Opens the planner on a rated route, and once more in the same tab with the ratings of then. */
-async function rated(later) {
+async function rated(then) {
     const bugs = rating({ scale: 'BUGS', terminalId: 'a' }, 4.2);
     const gold = { scale: 'AVAILABILITY', terminalId: 'a', commodityId: 'gold', side: 'PURCHASE' };
     const buy = trade('PURCHASE', { availability: rating(gold, 60) });
     const judged = stop('a', [buy], { danger: null, bugs, violations: ['BUGS', 'EXCLUDED'] });
     const running = found('old', { status: 'RUNNING', result: null });
     const result = { routes: [route([judged, stop('b', [])])] };
+    const all = { ratings: [bugs, rating(gold, 60)] };
     const first = await planner({
+        data: { liveSyncTopic: 'own' },
         work: kept({ job: running }),
         answers: {
+            [READ_RATINGS]: () => ({ body: { ratings: all.ratings } }),
             [`GET ${JOBS}/old`]: () => ({
                 body: found('old', { request: LIMITED, result }),
             }),
@@ -1359,10 +1359,24 @@ async function rated(later) {
     const text = (page) => page.document.getElementById('route-result').textContent;
     const again = await planner({
         work: first.kept(),
-        answers: { [READ_RATINGS]: later(bugs, rating(gold, 60)) },
+        answers: { [READ_RATINGS]: then(bugs, rating(gold, 60)) },
     });
-    return { before: text(first), kept: JSON.stringify(first.kept()), after: text(again) };
+    const before = text(first);
+    all.ratings = [];
+    first.did.topics.own.onChanged(['reports']);
+    await settle();
+    const dropped = text(first);
+    return { before, dropped, kept: JSON.stringify(first.kept()), after: text(again) };
 }
+
+test('a found route drops the ratings the last answer no longer holds', async () => {
+    const { before, dropped } = await rated(() => () => ({ body: {} }));
+
+    assert.match(before, /violation\.BUGS.*rating\.bugs[^:]*: 4,2.*rating\.availability<60/s);
+    assert.match(dropped, /rating\.bugs[^:]*: rating\.none/);
+    assert.doesNotMatch(dropped, /4,2|rating\.availability|violation\.BUGS/);
+    assert.match(dropped, /violation\.EXCLUDED/);
+});
 
 test('a reload shows no rating that too few members stand for by now', async () => {
     const { before, kept: held, after } = await rated(() => () => ({ body: { ratings: [] } }));
@@ -1453,6 +1467,7 @@ test('the tab keeps an edit without its combined ratings', async () => {
     const page = await planner({
         work: kept({ job: body }),
         answers: {
+            [READ_RATINGS]: () => ({ body: { ratings: [bugs] } }),
             [`GET ${JOBS}/old`]: () => ({ body }),
             [`POST ${JOBS}/replan`]: () => ({
                 status: 202,

@@ -3194,8 +3194,12 @@ spec).
 - A stored route that is shown without being computed anew, a mission's stored plan or one that is
   "nicht berechenbar", carries **today's** ratings, not those it was stored with. What its stops
   break of the request by danger and bugs is judged with them; every other violation stays as stored.
-- A route view reads the ratings again once its connection is back and when the member reports from
-  another page or device.
+- A route view, an open flight included, reads the ratings again once its connection is back and when
+  the member reports from another page or device.
+- Of the ratings a route came with and those a view read, the last answer counts, a missing aggregate
+  as much as a shown one. A route that comes again with the ratings it had is no newer answer: a flight
+  carries those it was planned with. A route that comes with others counts until the ratings are read
+  again, which the view does at once.
 - The terminal picker of the request (forced and excluded terminals, REQ-TRADE-073) shows danger and
   bugs per option and links to the place page.
 - The price pages under `/materials/…` stay as they are.
@@ -3205,6 +3209,9 @@ spec).
 - [x] Each route view shows the same aggregates for one stop on one data version.
 - [x] A stored plan and a route that cannot be computed show today's ratings.
 - [x] A stop's violation of a rating threshold never contradicts the mean beside it.
+- [x] The planner, a mission's stored plan, the route computed on today's data and an open flight drop
+  an aggregate the last answer no longer holds. *`route-ratings.test.mjs`, `route-planner.test.mjs`,
+  `mission-routes-page.test.mjs`, `flight-view.test.mjs`, `mission-flight.test.mjs`.*
 - [x] An open flight drops an aggregate with the first read that no longer holds it, and an ended flight
   shows none. *`flight-view.test.mjs`, `flight-adjust.test.mjs`, `mission-flight.test.mjs`,
   `flight-entry.test.mjs`.*

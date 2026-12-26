@@ -383,6 +383,88 @@ test('a route stop shows the own report once it was read, and reads once per set
     assert.deepEqual(addresses(text), ['/trade-routes/ratings/places/place-a']);
 });
 
+/** Shows routes that call at terminal a; the reads of their ratings are answered by hand. */
+function rateRoutes() {
+    const open = [];
+    const ratings = new RouteRatings(
+        { addEventListener: () => {} },
+        choicesOf([terminal('a')]),
+        { read: () => new Promise((...ends) => open.push(ends)), report: () => {} },
+        () => {},
+    );
+    const settle = () => new Promise((resolve) => setImmediate(resolve));
+    return {
+        reads: () => open.length,
+        refresh: () => void ratings.refresh(),
+        show: (stops, limits) => {
+            ratings.follow(stops);
+            return ratings.complete({ stops }, limits).stops[0];
+        },
+        answer: async (...given) => {
+            open.at(-1)[0](new StopRatings({ ratings: given }));
+            await settle();
+        },
+        fail: async () => {
+            open.at(-1)[1](new Error('offline'));
+            await settle();
+        },
+    };
+}
+
+/** Builds the stops of a route as the backend sends them with their ratings. */
+const ratedStops = ({ danger = null, bugs = null, availability = null }, violations = []) => [
+    stop('a', [trade('PURCHASE', { availability })], { danger, bugs, violations }),
+];
+
+/** Names the values of a completed stop. */
+const valuesOf = ({ danger, bugs, trades: [{ availability }] }) =>
+    [danger, bugs, availability].map((rating) => rating?.value ?? null);
+
+test('of the route and the read of its ratings the last answer counts', async () => {
+    const came = { danger: aggregate(DANGER_A, 4), bugs: aggregate(BUGS_A, 4.2) };
+    const { show, answer, fail, refresh, reads } = rateRoutes();
+    assert.deepEqual(valuesOf(show(ratedStops(came))), [4, 4.2, null]);
+    await answer(aggregate(BUGS_A, 3.5), aggregate(GOLD_A, 60));
+    assert.deepEqual(valuesOf(show(ratedStops(came))), [null, 3.5, 60]);
+    assert.equal(reads(), 1);
+
+    assert.deepEqual(valuesOf(show(ratedStops({}))), [null, null, null]);
+    assert.equal(reads(), 2);
+    await fail();
+    assert.deepEqual(valuesOf(show(ratedStops({}))), [null, null, null]);
+    refresh();
+    await answer(aggregate(BUGS_A, 2));
+    assert.deepEqual(valuesOf(show(ratedStops({}))), [null, 2, null]);
+    assert.equal(reads(), 3);
+});
+
+test('what a stop breaks by its ratings is judged by those beside it', async () => {
+    const limits = { maxDanger: 3, maxBugs: 3 };
+    const stops = ratedStops({ bugs: aggregate(BUGS_A, 4.2) }, ['BUGS', 'EXCLUDED']);
+    const { show, answer, refresh } = rateRoutes();
+    assert.deepEqual(show(stops, limits).violations, ['BUGS', 'EXCLUDED']);
+    await answer(aggregate(DANGER_A, 3.1), aggregate(BUGS_A, 3));
+    assert.deepEqual(show(stops, limits).violations, ['EXCLUDED', 'DANGER']);
+    refresh();
+    await answer();
+    assert.deepEqual(show(stops, limits).violations, ['EXCLUDED']);
+});
+
+test('without the limits a violation stays only while its rating is no better', async () => {
+    const stops = ratedStops({ bugs: aggregate(BUGS_A, 4.2) }, ['BUGS', 'EXCLUDED']);
+    const { show, answer, refresh } = rateRoutes();
+    const after = async (...given) => {
+        refresh();
+        await answer(...given);
+        return show(stops).violations;
+    };
+    assert.deepEqual(show(stops).violations, ['BUGS', 'EXCLUDED']);
+    assert.deepEqual(await after(aggregate(BUGS_A, 4.2)), ['BUGS', 'EXCLUDED']);
+    assert.deepEqual(await after(aggregate(BUGS_A, 5)), ['BUGS', 'EXCLUDED']);
+    assert.deepEqual(await after(aggregate(BUGS_A, 4.1)), ['EXCLUDED']);
+    assert.deepEqual(await after(aggregate(DANGER_A, 5)), ['EXCLUDED']);
+});
+
 test('a chosen terminal of the request leads to the page of its place, a commodity nowhere', () => {
     const chips = ['forced', 'included'].map((name) => ({ getAttribute: () => name }));
     const form = { querySelectorAll: () => chips };

@@ -59,6 +59,14 @@ const LAYER = 'flight-layer';
  */
 const part = (id) => /** @type {HTMLElement} */ (document.getElementById(id));
 
+/** The ratings of the flight that is open, null while none is. */
+let openRatings = /** @type {FlightView['ratings'] | null} */ (null);
+
+/** Reads the ratings of the open flight anew. */
+export function rateOpenFlight() {
+    void openRatings?.refresh();
+}
+
 /** @returns {HTMLElement} an element that fills the layer */
 function viewHost() {
     const host = document.createElement('div');
@@ -106,6 +114,7 @@ export function openFlight(ports) {
         ...ports,
         onEnded: (flight, entryId) => void ended(flight, entryId),
     });
+    openRatings = view.ratings;
     const name = () => {
         if (!store.flight) return;
         flown = store.flight;
@@ -124,6 +133,7 @@ export function openFlight(ports) {
     const leave = () => {
         unlisten();
         view.leave();
+        openRatings = null;
     };
     layer.addEventListener(
         'close',
