@@ -31,7 +31,6 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -90,11 +89,7 @@ final class P4kReducedBlueprints {
   private static final String RECORD_INDEX = "recordIndex";
 
   private final List<Identity> blueprints = new ArrayList<>();
-  private final Set<Long> numbers = new HashSet<>();
-
-  /** The record numbers several blueprints state, which name none of them. */
-  private final Set<Long> repeated = new HashSet<>();
-
+  private final P4kReducedRecordNumbers<Long> numbers = new P4kReducedRecordNumbers<>();
   private final Map<Long, JsonNode> presentations = new HashMap<>();
   private final Map<Long, List<ReadTier>> tiers = new HashMap<>();
   private final List<Function<P4kReducedTexts, P4kBlueprintCategoryDto>> categories =
@@ -142,9 +137,7 @@ final class P4kReducedBlueprints {
     switch (path) {
       case BLUEPRINTS -> {
         Long number = P4kReducedCells.whole(row.get(RECORD_INDEX));
-        if (number != null && !numbers.add(number)) {
-          repeated.add(number);
-        }
+        numbers.accept(number);
         blueprints.add(
             new Identity(
                 number,
@@ -192,7 +185,8 @@ final class P4kReducedBlueprints {
   List<P4kBlueprintDto> blueprints(@NotNull P4kReducedTexts texts, boolean complete) {
     List<P4kBlueprintDto> out = new ArrayList<>(blueprints.size());
     for (Identity blueprint : blueprints) {
-      Long number = repeated.contains(blueprint.recordIndex()) ? null : blueprint.recordIndex();
+      Long stated = blueprint.recordIndex();
+      Long number = stated == null || numbers.isRepeated(stated) ? null : stated;
       List<ReadTier> read =
           number == null
               ? List.of()
