@@ -101,8 +101,8 @@ export function isRouteAddress({ kind, id, missionId = '' }) {
  * @param {MapRouteAddress} route the route
  * @returns {route is FlightAddress} false for a stored route
  */
-export function isFlight({ kind }) {
-    return kind === 'flight' || kind === 'missionFlight';
+export function isFlight(route) {
+    return route.kind === 'flight' || route.kind === 'missionFlight';
 }
 
 /**

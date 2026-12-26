@@ -21,7 +21,7 @@
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { flight, later, load as job } from './flight-harness.mjs';
+import { later, load as job } from './flight-harness.mjs';
 import {
     Backend,
     BODY,
