@@ -722,6 +722,14 @@ groups:
           summary: "409 optimistic-lock conflict spike"
           description: "The backend is returning 409 optimistic-lock conflicts at an elevated rate — a likely locking/version-propagation regression."
 
+      - alert: BackendWriteQueryTimeouts
+        expr: sum(increase(basetool_http_error_total{code="QUERY_TIMEOUT"}[15m])) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "Writes ended by the query timeout (backend)"
+          description: "In the last 15 minutes the general query timeout (30 s) ended a statement of a request that can write. Nothing was saved and the user was asked to try again (409 PESSIMISTIC_LOCK), so no 5xx shows it. Either the write waited for a lock another transaction held, or its own statement is slow. The backend's WARN line 'A write ran into the query timeout' names the route and the correlation id; look for a patch change, a catalogue import or a long statement at that time."
+
       - alert: IdentityProviderUnavailable
         expr: >-
           (

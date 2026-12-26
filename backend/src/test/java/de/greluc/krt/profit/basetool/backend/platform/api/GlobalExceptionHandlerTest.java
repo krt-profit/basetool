@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.platform.api;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -38,6 +39,7 @@ import de.greluc.krt.profit.basetool.backend.kernel.DuplicateEntityException;
 import de.greluc.krt.profit.basetool.backend.kernel.EntityInUseException;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import de.greluc.krt.profit.basetool.backend.kernel.ProblemResponseFactory;
+import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import jakarta.persistence.EntityNotFoundException;
@@ -249,6 +251,40 @@ class GlobalExceptionHandlerTest {
         handler.handleQueryTimeout(timeout, read),
         HttpStatus.INTERNAL_SERVER_ERROR,
         GlobalExceptionHandler.CODE_INTERNAL_ERROR);
+  }
+
+  @Test
+  void aWriteTheQueryTimeoutEnded_isCountedApartFromALostLock_andWarned() {
+    Counter timeouts =
+        meterRegistry
+            .get(MetricNames.HTTP_ERROR)
+            .tag(MetricNames.TAG_CODE, "QUERY_TIMEOUT")
+            .counter();
+    assertEquals(0.0d, timeouts.count(), "the series exists before the first timeout");
+    Logger logger = (Logger) LoggerFactory.getLogger(GlobalExceptionHandler.class);
+    ListAppender<ILoggingEvent> appender = new ListAppender<>();
+    appender.start();
+    logger.addAppender(appender);
+    try {
+      handler.handleQueryTimeout(
+          new QueryTimeoutException("canceling statement"),
+          new MockHttpServletRequest("POST", "/api/v1/test"));
+    } finally {
+      logger.detachAppender(appender);
+    }
+
+    assertEquals(1.0d, timeouts.count());
+    assertNull(
+        meterRegistry
+            .find(MetricNames.HTTP_ERROR)
+            .tag(MetricNames.TAG_CODE, GlobalExceptionHandler.CODE_PESSIMISTIC_LOCK)
+            .counter());
+    assertTrue(
+        appender.list.stream()
+            .anyMatch(line ->
+                line.getLevel() == Level.WARN
+                    && line.getFormattedMessage()
+                        .startsWith("A write ran into the query timeout for POST")));
   }
 
   @Test

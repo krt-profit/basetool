@@ -791,15 +791,18 @@ migrations use raw JDBC and are unaffected**, and a long migration is never kill
 generous so legitimate load-all reads and batch syncs never trip it; environments with deliberately
 long batch queries raise it via the env override.
 
-A request that can write and meets the timeout waited for locks, so it rolls back whole and is
-answered `409 PESSIMISTIC_LOCK`, which asks to try again; a read that meets it is answered `500`.
+A request that can write and meets the timeout rolls back whole and is answered
+`409 PESSIMISTIC_LOCK`, which asks to try again; a read that meets it is answered `500`. The write
+may have waited for a lock or been slow itself, so each one is counted and reported
+(`BackendWriteQueryTimeouts`, REQ-OBS-011).
 
 **Acceptance**
 
 - [x] A query that runs longer than the configured timeout is cancelled and surfaces as a
   `jakarta.persistence.QueryTimeoutException` rather than pinning the connection until it completes.
 - [x] Flyway migrations are not subject to the timeout.
-- [x] A write the timeout ended is answered `409 PESSIMISTIC_LOCK`, a read `500`.
+- [x] A write the timeout ended is answered `409 PESSIMISTIC_LOCK`, counted, logged at WARN and
+  reported by an alert; a read is answered `500`.
 
 **Enforced by:** `QueryTimeoutConfigTest` (real Postgres `pg_sleep` exceeding a short configured
 timeout), `GlobalExceptionHandlerTest`, `PatchChangeQueryTimeoutTest` · **Code:**

@@ -589,6 +589,10 @@ A token whose `azp` names no known client drove `/api/**` for 10 minutes. Either
 
 Check recent deploys; look for a coarse lock or a missed `data-version` propagation on the affected surface.
 
+### BackendWriteQueryTimeouts
+
+The general query timeout (30 s) ended a statement of a request that can write; the user got `409 PESSIMISTIC_LOCK` and nothing was saved, so the 5xx rate does not show it. The database gives the same error for a statement that waited for a lock and for one that is slow. In Loki, the backend's WARN line `A write ran into the query timeout` names the route and the correlation id. A patch change, a catalogue import or another long transaction at that time points to a lock: `basetool_loaner_grants_wait_seconds` and the audit log show it. If there was none, or the same route returns, the statement itself is slow: look at its plan and at the backend latency on dashboard `03`.
+
 ### IdentityProviderUnavailable
 
 Check Keycloak reachability / DNS before 5xx surfaces to users. The ingest gateway's 503 for a full DPoP replay store is subtracted (its auth-failure reason `dpop_store_full`); `IngestDpopReplayCacheFull` covers that.

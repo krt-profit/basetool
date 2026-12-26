@@ -57,6 +57,9 @@ public abstract class ConcurrencyProblemHandlers extends ProblemSupport {
   private static final Pattern CONSTRAINT_NAME_PATTERN =
       Pattern.compile("constraint\\s+\"?([A-Za-z0-9_]+)\"?");
 
+  /** The code a write the query timeout ended is counted with; its answer carries another. */
+  static final String COUNTED_QUERY_TIMEOUT = "QUERY_TIMEOUT";
+
   /** The methods of requests that only read. */
   private static final Set<String> READS = Set.of(HttpMethod.GET.name(), HttpMethod.HEAD.name());
 
@@ -74,6 +77,8 @@ public abstract class ConcurrencyProblemHandlers extends ProblemSupport {
       MessageSource messageSource,
       MeterRegistry meterRegistry) {
     super(problemProperties, problemResponseFactory, messageSource, meterRegistry);
+    // An alert on an increase misses the first one unless the series exists before it.
+    meterRegistry.counter(MetricNames.HTTP_ERROR, MetricNames.TAG_CODE, COUNTED_QUERY_TIMEOUT);
   }
 
   /**
@@ -136,14 +141,15 @@ public abstract class ConcurrencyProblemHandlers extends ProblemSupport {
   @ExceptionHandler(PessimisticLockingFailureException.class)
   public ResponseEntity<ProblemDetail> handlePessimisticLocking(
       PessimisticLockingFailureException ex, HttpServletRequest request) {
-    return lockConflict(ex, request);
+    return lockConflict(ex, request, CODE_PESSIMISTIC_LOCK, "Pessimistic locking conflict");
   }
 
   /**
-   * Maps a statement the general query timeout ended (REQ-DATA-009). In a request that can write it
-   * waited for locks longer than the timeout, one or several in turn, so the answer is the one of
-   * {@link #handlePessimisticLocking}: nothing was stored, try again. A read waits for no lock, so
-   * a timeout there stays an unexpected error.
+   * Maps a statement the general query timeout ended (REQ-DATA-009). A request that can write is
+   * answered as by {@link #handlePessimisticLocking}: nothing was stored, try again. Whether it
+   * waited for a lock or was slow itself cannot be told from the exception, so it is counted under
+   * a code of its own, which an alert reads (REQ-OBS-011). For a read the timeout stays an
+   * unexpected error.
    *
    * @param ex thrown {@link QueryTimeoutException}
    * @param request servlet request for instance URI + access-log enrichment
@@ -154,12 +160,12 @@ public abstract class ConcurrencyProblemHandlers extends ProblemSupport {
       QueryTimeoutException ex, HttpServletRequest request) {
     return READS.contains(request.getMethod())
         ? handleAllExceptions(ex, request)
-        : lockConflict(ex, request);
+        : lockConflict(ex, request, COUNTED_QUERY_TIMEOUT, "A write ran into the query timeout");
   }
 
   private ResponseEntity<ProblemDetail> lockConflict(
-      DataAccessException ex, HttpServletRequest request) {
-    countHttpError(CODE_PESSIMISTIC_LOCK);
+      DataAccessException ex, HttpServletRequest request, String countedCode, String logPrefix) {
+    countHttpError(countedCode);
     ProblemDetail pd =
         problem(
             HttpStatus.CONFLICT,
@@ -168,11 +174,7 @@ public abstract class ConcurrencyProblemHandlers extends ProblemSupport {
             request,
             "pessimistic-lock",
             CODE_PESSIMISTIC_LOCK);
-    logProblem(
-        request,
-        pd,
-        "Pessimistic locking conflict",
-        Map.of("exception", ex.getClass().getSimpleName()));
+    logProblem(request, pd, logPrefix, Map.of("exception", ex.getClass().getSimpleName()));
     return toEntity(pd);
   }
 

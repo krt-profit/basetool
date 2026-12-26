@@ -2155,7 +2155,11 @@ reports.
   is still exported.
 - `basetool_http_error_total{code}` counter at the `GlobalExceptionHandler` 409/401/403 methods
   (`OPTIMISTIC_LOCK` = optimistic-locking regression indicator, `PESSIMISTIC_LOCK`,
-  `UNAUTHENTICATED`, `ACCESS_DENIED`) plus two filter-level codes that bypass the advice and are
+  `UNAUTHENTICATED`, `ACCESS_DENIED`, and `QUERY_TIMEOUT` for a write the general query timeout
+  ended, REQ-DATA-009: its answer is `409 PESSIMISTIC_LOCK`, so no 5xx shows it, and a wait for a
+  lock cannot be told from a slow statement. It is counted under `QUERY_TIMEOUT` alone, logged at
+  WARN, exists at zero from the start, and `BackendWriteQueryTimeouts` (`warning`) fires on every
+  one within 15 minutes; a read that meets the timeout stays a `500`) plus two filter-level codes that bypass the advice and are
   incremented directly at their servlet-filter reject site: `SERVICE_UNAVAILABLE`
   (`IdentityProviderUnavailableFilter`, an unreachable Keycloak JWKS re-mapped to a retryable 503,
   REQ-SEC-024) and `PENDING_APPROVAL` (`PendingApprovalAccessFilter`, the REQ-SEC-017 403 that
