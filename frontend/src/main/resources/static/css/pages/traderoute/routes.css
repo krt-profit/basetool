@@ -266,7 +266,7 @@
 
     .route-fields :is(input, select),
     .route-times input,
-    .mission-routes .data-table :is(input:not([type='checkbox']), select),
+    .mission-routes .data-table :where(input:not([type='checkbox']), select),
     .rating-ask > select {
         width: 100%;
         min-width: 0;
@@ -686,7 +686,7 @@
             width: 4.5rem;
         }
 
-        .mission-route__fleet [data-fleet-drive] {
+        .mission-route__fleet select[data-fleet-drive] {
             min-width: 9.5rem;
         }
     }

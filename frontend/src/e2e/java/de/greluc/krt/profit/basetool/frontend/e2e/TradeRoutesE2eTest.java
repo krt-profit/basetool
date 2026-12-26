@@ -58,6 +58,7 @@ class TradeRoutesE2eTest {
   private static final String SHIP_TYPE = "0e2e0000-0000-4000-8000-000000009250";
   private static final String SYSTEM = "0e2e0000-0000-4000-8000-000000009200";
   private static final String MINE = "0e2e0000-0000-4000-8000-000000009201";
+  private static final String HAULER = "0e2e0000-0000-4000-8000-000000009250";
   private static final int PHONE_WIDTH = 360;
   private static final int PHONE_HEIGHT = 780;
   private static final int WINDOW_HEIGHT = 800;
@@ -278,6 +279,11 @@ class TradeRoutesE2eTest {
     BackendSeeder seeder = new BackendSeeder();
     String operation = seeder.createOperation(USERNAME, PASSWORD, name);
     String mission = seeder.createMissionInOperation(USERNAME, PASSWORD, name, false, operation);
+    seeder.postBody(
+        USERNAME,
+        PASSWORD,
+        "/api/v1/missions/" + mission + "/units",
+        "{\"name\":\"Bravo Frachtsicherung\",\"shipTypeId\":\"" + HAULER + "\"}");
     String tab = STACK.baseUrl() + "/missions/" + mission + "?tab=routes";
     try (BrowserContext context = signedIn(new Browser.NewContextOptions())) {
       Page watching = context.newPage();
@@ -300,6 +306,7 @@ class TradeRoutesE2eTest {
         assertThat(watching.locator("[data-mission-route]").filter(named(name))).hasCount(1);
         page.locator("[data-mission-open]").click();
         assertThat(page.locator("[data-mission-plan] [data-route-stop-tile]")).hasCount(2);
+        assertThat(page.locator("[data-fleet-drive]")).isVisible();
         PageLayout.assertTidyAt(page, WINDOW_HEIGHT, WINDOW_WIDTHS);
 
         E2eSupport.navigate(page, STACK.baseUrl() + "/operations/" + operation);
