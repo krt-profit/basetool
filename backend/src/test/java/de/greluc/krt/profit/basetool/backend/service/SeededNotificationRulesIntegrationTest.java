@@ -312,6 +312,11 @@ class SeededNotificationRulesIntegrationTest {
             false,
             SelectorKind.EVENT_RECIPIENT),
         rule(
+            NotificationEventType.LOADOUT_DELETED_BY_ADMIN,
+            NotificationType.LOADOUT_DELETED_BY_ADMIN,
+            false,
+            SelectorKind.EVENT_RECIPIENT),
+        rule(
             NotificationEventType.HANGAR_LOADOUTS_LOST,
             NotificationType.HANGAR_LOADOUTS_LOST,
             false,

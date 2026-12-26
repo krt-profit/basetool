@@ -150,17 +150,19 @@
     </th:block>
 </th:block>
 
-<div th:fragment="table" class="lo-editor">
+<div th:fragment="table" class="lo-editor" th:classappend="${reading != null} ? 'lo-editor--reading'">
     <div class="lo-editor__slots">
         <section th:each="band : ${bands}" class="card card--flush lo-band" data-testid="loadout-band"
+                 th:classappend="${reading != null and !reading.groupDeviates(band)} ? 'lo-factory'"
                  th:with="headingId=|loadout-band-${band.group().name()}|" th:attr="aria-labelledby=${headingId}">
             <h2 class="lo-band__title" th:id="${headingId}" th:text="#{__${'loadout.group.' + band.group().name()}__}">Waffen</h2>
             <ul class="lo-rows">
-                <li th:each="row : ${band.rows()}">
+                <li th:each="row : ${band.rows()}" th:classappend="${reading != null and !reading.deviates(row)} ? 'lo-factory'">
                     <th:block th:if="${#lists.isEmpty(row.members())}">
                         <th:block th:replace="~{loadout/fragments/editor :: slotItem(${row})}"></th:block>
                     </th:block>
                     <details th:unless="${#lists.isEmpty(row.members())}" class="lo-run" data-testid="loadout-run"
+                             data-preserve-open th:id="|loadout-run-${row.slot().path()}|"
                              th:attr="data-slot-name=${row.name()},data-item-id=${row.slot().part() == null ? null : row.slot().part().itemId()}">
                         <summary><th:block th:insert="~{loadout/fragments/editor :: slotRow(${row}, ${#lists.size(row.members())})}"></th:block><svg
                             class="krt-icon" aria-hidden="true"><use href="#krt-icon-chevron-down"/></svg></summary>
@@ -170,13 +172,14 @@
                             <th:block th:replace="~{loadout/fragments/editor :: slotEdits(${row}, 'run')}"></th:block>
                         </div>
                         <ul class="lo-rows">
-                            <li th:each="member : ${row.members()}"><th:block th:replace="~{loadout/fragments/editor :: slotItem(${member})}"></th:block></li>
+                            <li th:each="member : ${row.members()}" th:classappend="${reading != null and !reading.deviates(member)} ? 'lo-factory'"><th:block th:replace="~{loadout/fragments/editor :: slotItem(${member})}"></th:block></li>
                         </ul>
                     </details>
                 </li>
             </ul>
         </section>
-        <section class="card card--flush lo-band" aria-labelledby="loadout-band-paint" data-testid="loadout-paint">
+        <section class="card card--flush lo-band" aria-labelledby="loadout-band-paint" data-testid="loadout-paint"
+                 th:classappend="${reading != null and resolved.paint() == null} ? 'lo-factory'">
             <h2 class="lo-band__title" id="loadout-band-paint" th:text="#{loadout.group.paint}">Lackierung</h2>
             <div class="lo-row lo-indent-0">
                 <span class="lo-row__part" th:text="${resolved.paint() == null} ? #{loadout.paint.factory} : ${resolved.paint().part().displayName(#locale)}">Lackierung ab Werk</span>
@@ -241,7 +244,7 @@
                     <h3 th:text="#{loadout.values.powerPools}">Energie-Pools</h3>
                     <dl><div th:each="pool : ${values.powerPools()}" class="lo-value"><dt th:text="${pool.label()}">Waffen</dt><dd th:text="${pool.text()}">4 Segmente</dd></div></dl>
                 </section>
-                <section th:if="${!#lists.isEmpty(values.parts())}" class="lo-values" data-testid="loadout-part-values">
+                <section th:if="${reading == null and !#lists.isEmpty(values.parts())}" class="lo-values" data-testid="loadout-part-values">
                     <h3 th:text="#{loadout.values.parts}">Werte je Teil</h3>
                     <details th:each="part : ${values.parts()}" class="lo-part-values" data-testid="loadout-part-details">
                         <summary><span th:text="${part.count() == 1} ? ${part.name()} : |${part.count()}× ${part.name()}|">2&times; Attrition-3</span><svg
@@ -311,10 +314,10 @@
     </div>
 </div>
 
-<th:block th:fragment="slotItem(row)">
-    <span th:if="${draftBar == null or !(row.changeable() or row.slot().weaponAssignable())}"
-          th:replace="~{loadout/fragments/editor :: slotRow(${row}, 1)}"></span>
-    <details th:unless="${draftBar == null or !(row.changeable() or row.slot().weaponAssignable())}" class="lo-run"
+<th:block th:fragment="slotItem(row)" th:with="edited=${draftBar != null and (row.changeable() or row.slot().weaponAssignable())}">
+    <th:block th:if="${reading != null}"><th:block th:replace="~{loadout/fragments/reading :: slot(${row})}"></th:block></th:block>
+    <th:block th:if="${reading == null and !edited}"><span th:replace="~{loadout/fragments/editor :: slotRow(${row}, 1)}"></span></th:block>
+    <details th:if="${edited}" class="lo-run"
              data-testid="loadout-slot"
              th:attr="data-slot=${row.slot().path()},data-slot-name=${row.name()},data-item-id=${row.slot().part() == null ? null : row.slot().part().itemId()}">
         <summary><span th:replace="~{loadout/fragments/editor :: slotRow(${row}, 1)}"></span><svg

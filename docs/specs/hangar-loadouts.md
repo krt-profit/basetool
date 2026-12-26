@@ -872,6 +872,11 @@ the bottom, and compares with the default loadout only.
 - [ ] A loadout that changes while the window is open is shown anew; one the reader may no longer see
   closes with a notice.
 
+**Tests:** `MemberLoadoutsMvcTest`, `SharedLoadoutServiceTest`, `loadout-window.test.mjs`
+
+> Built: the window, its table with both switches, and its use in the member hangar; the page behind a
+> share code shows the same table. Open: the unit overview and the mission pages.
+
 #### REQ-LOADOUT-036 — An admin reads a member's loadouts and can delete one
 
 The member hangar (REQ-HANGAR-011) shows per ship the number of loadouts and the active one, and opens
@@ -884,8 +889,10 @@ Erkul link.
 
 **Acceptance**
 
-- [ ] An admin's read has no field for notes, and an admin's create or edit is refused.
-- [ ] After an admin deleted a loadout, its owner has a notice.
+- [x] An admin's read has no field for notes, and an admin's create or edit is refused.
+- [x] After an admin deleted a loadout, its owner has a notice.
+
+**Tests:** `MemberLoadoutControllerTest`, `MemberLoadoutsMvcTest`, `loadout-window.test.mjs`
 
 ### Sharing by code
 
@@ -1049,11 +1056,10 @@ bans or lifts.
 **Acceptance**
 
 - [x] Only an admin opens the page and calls its endpoints.
-- [ ] A ban set on the page, on a share or in the member hangar shows in the third tab.
+- [x] A ban set on the page, on a share or in the member hangar shows in the third tab.
 
-**Tests:** `AdminLoadoutReportsMvcTest`, `SharingBanControllerTest`, `loadout-sharing.test.mjs`
-
-> Built: the page `/admin/loadout-reports`. The member hangar's action is open.
+**Tests:** `AdminLoadoutReportsMvcTest`, `SharingBanControllerTest`, `loadout-sharing.test.mjs`,
+`loadout-window.test.mjs`
 
 ### Audit, notices and live update
 
@@ -1135,11 +1141,12 @@ No notice carries a loadout's name, a code, a report's text or the reporter.
 > hangar sends, and the notices of a sharing ban, `SHARING_BAN_SET` and `SHARING_BAN_LIFTED`
 > (`SharingBanControllerTest`), and those of a reported share and of a share an admin ended,
 > `LOADOUT_SHARE_REPORTED` and `LOADOUT_SHARE_ENDED_BY_ADMIN`, and that of a disputed value,
-> `LOADOUT_VALUE_DISPUTED`. The notice of a loadout an admin deleted comes with the deletion.
+> `LOADOUT_VALUE_DISPUTED`, and that of a loadout an admin deleted, `LOADOUT_DELETED_BY_ADMIN`
+> (`MemberLoadoutControllerTest`).
 
 **Acceptance**
 
-- [ ] Muting one of the first two is refused (REQ-NOTIF-027).
+- [x] Muting one of the first two is refused (REQ-NOTIF-027; `NotificationMuteServiceTest`).
 - [x] A second report on the same share sends no notice while the first is open
   (`LoadoutShareReportServiceTest`).
 
@@ -1173,7 +1180,7 @@ No notice carries a loadout's name, a code, a report's text or the reporter.
 **Acceptance**
 
 - [ ] An admin's subscribe to `loadouts:{userId}` of another member is refused.
-- [ ] A note write sends nothing to `hangar:{userId}`.
+- [x] A note write sends nothing to `hangar:{userId}` (`LoadoutRoomsTest`).
 - [x] Only the id a read with the code gave admits to `loadout-share:{id}`; an ended share, the loadout's
   id and an unknown id get the same answer.
 - [x] After the end by the owner, a deletion or a ban, the room of the ended share carries no signal of a

@@ -123,7 +123,8 @@ final class LoadoutViewMapper {
         slot.unknownPart(),
         entry(slot.entry()),
         mount,
-        set == null ? null : set.assignment());
+        set == null ? null : set.assignment(),
+        slot.deviates());
   }
 
   /**

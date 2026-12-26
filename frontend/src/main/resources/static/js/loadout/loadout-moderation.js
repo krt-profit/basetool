@@ -28,8 +28,8 @@ export const REPORTS_URL = '/admin/loadout-reports';
 /**
  * Builds the writer of a page that renders its section anew after each write.
  *
- * @param {{ sections: KrtPageSections, section: string, text: (name: string) => string }} page the
- *     page's sections, the one to render and its texts
+ * @param {{ sections: Pick<KrtPageSections, 'write' | 'refresh'>, section: string,
+ *     text: (name: string) => string }} page the page's sections, the one to render and its texts
  * @returns {(method: string, path: string, success: string, payload?: object) => Promise<boolean>}
  *     sends a write below {@link REPORTS_URL} and tells whether it was accepted
  */
@@ -69,7 +69,8 @@ export function initModeration(send, text) {
         );
     });
     krtEvents.on('click', 'loadout-sharing-ban', async (button) => {
-        const title = `${text('banTitle')}: ${button.dataset.name || ''}`;
+        const { name } = button.dataset;
+        const title = name ? `${text('banTitle')}: ${name}` : text('banTitle');
         if (!(await showKrtConfirm(title, text('banQuestion'), text('banTitle')))) return;
         await send('PUT', `/bans/${encodeURIComponent(button.dataset.memberId || '')}`, 'banned');
     });

@@ -112,6 +112,8 @@ class SharedLoadoutMvcTest {
         .contains("Waffenplatz Nase")
         .contains("data-testid=\"loadout-values\"")
         .contains("data-testid=\"shared-loadout-quality\"")
+        .contains("data-testid=\"loadout-only-deviations\"")
+        .doesNotContain("data-testid=\"loadout-comparison\"")
         .contains("data-live-sync-topic=\"loadout-share:" + SHARE + "\"");
   }
 
@@ -237,7 +239,8 @@ class SharedLoadoutMvcTest {
             false,
             new SharedEntryDto(
                 stale ? MISSILE : GUN, stale, false, LoadoutFitVerdict.FITS, List.of()),
-            null);
+            null,
+            !stale);
     return new SharedLoadoutDto(
         LOADOUT,
         SHARE,
@@ -252,7 +255,8 @@ class SharedLoadoutMvcTest {
         0,
         dormant
             ? null
-            : new SharedCalculationDto("4.8.0-live.1", 2, Set.of(), values("hardpoint_nose")),
+            : new SharedCalculationDto(
+                "4.8.0-live.1", 2, Set.of(), values("hardpoint_nose"), values("hardpoint_nose")),
         owner);
   }
 

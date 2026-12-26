@@ -5,6 +5,19 @@
     #member-ship-unit-modal [hidden] {
         display: none;
     }
+    .member-sharing {
+        padding: var(--space-2) var(--space-4);
+        border-bottom: 1px solid var(--color-gray-3);
+        color: var(--color-gray-1);
+        font-size: var(--fs-sm);
+    }
+    .member-loadouts-open {
+        place-self: flex-start start;
+        max-width: 100%;
+        white-space: normal;
+        text-align: left;
+        overflow-wrap: anywhere;
+    }
     #member-ship-modal .btn {
         font-family: var(--font-body);
         font-weight: 700;

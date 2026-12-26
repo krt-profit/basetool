@@ -23,8 +23,6 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
-import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
@@ -46,10 +44,7 @@ public class SharedLoadoutService {
   private final SharedLoadoutOpening opening;
   private final LoadoutShares shares;
   private final LoadoutEquipmentStore store;
-  private final ShipLoadoutReader reader;
-  private final LoadoutCalculator calculator;
-  private final LoadoutCalculationMetrics metrics;
-  private final LoadoutDisputes disputes;
+  private final ShownLoadoutReader reader;
   private final LoadoutShareReportRepository reports;
 
   /**
@@ -65,10 +60,7 @@ public class SharedLoadoutService {
       @Nullable String code, @NotNull UUID readerId, boolean administrator) {
     SharedLoadout shared = opening.open(code, readerId);
     ShipType type = shared.ship().getShipType();
-    LoadoutEquipment equipment = store.of(shared.loadout()).withoutProvenance();
-    ShipLoadout loadout = reader.read(type, equipment);
-    ResolvedLoadout resolved = loadout.resolved();
-    boolean dormant = loadout.dormant();
+    ShownLoadout shown = reader.read(type, store.of(shared.loadout()).withoutProvenance());
     return new SharedLoadoutDto(
         shared.loadout().getId(),
         Entities.require(shares.shareIdOf(shared.loadout().getId()), NOT_FOUND),
@@ -77,11 +69,11 @@ public class SharedLoadoutService {
         type.getId(),
         type.getName(),
         shared.loadout().getBuildVersion(),
-        dormant,
-        LoadoutViewMapper.paint(resolved.paint()),
-        slots(loadout, equipment),
-        dormant ? 0 : resolved.withoutSlot().size(),
-        dormant ? null : calculated(type, equipment, resolved),
+        shown.dormant(),
+        shown.paint(),
+        shown.slots().stream().map(SharedSlotDto::of).toList(),
+        shown.entriesWithoutSlot(),
+        shown.calculation(),
         administrator ? owner(shared) : null);
   }
 
@@ -95,24 +87,6 @@ public class SharedLoadoutService {
     if (!shares.runs(shareId)) {
       throw new NotFoundException(NOT_FOUND);
     }
-  }
-
-  private static @NotNull List<SharedSlotDto> slots(
-      @NotNull ShipLoadout loadout, @NotNull LoadoutEquipment equipment) {
-    return new LoadoutViewMapper(loadout.catalogue(), Map.of(), Map.of(), equipment.assignments())
-        .slots(loadout.resolved()).stream().map(SharedSlotDto::of).toList();
-  }
-
-  private @NotNull SharedCalculationDto calculated(
-      @NotNull ShipType type,
-      @NotNull LoadoutEquipment equipment,
-      @NotNull ResolvedLoadout resolved) {
-    return metrics.time(() ->
-        new SharedCalculationDto(
-            calculator.build(),
-            LoadoutCalculator.FORMULA_VERSION,
-            disputes.of(type.getId(), calculator.build()),
-            calculator.values(type, equipment, resolved, calculator.parts(resolved))));
   }
 
   private @NotNull SharedLoadoutOwnerDto owner(@NotNull SharedLoadout shared) {

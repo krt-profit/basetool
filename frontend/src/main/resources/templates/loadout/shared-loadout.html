@@ -112,6 +112,7 @@
             <p class="form-hint" data-testid="shared-loadout-quality" th:text="#{loadout.shared.quality}">Die Werte sind ohne Herstellungsqualit&auml;t berechnet.</p>
             <p th:if="${shared.entriesWithoutSlot() > 0}" class="alert alert-warning" data-testid="shared-loadout-without-slot"
                th:text="${shared.entriesWithoutSlot() == 1} ? #{loadout.shared.withoutSlot.one} : #{loadout.shared.withoutSlot.many(${shared.entriesWithoutSlot()})}">2 Eintr&auml;ge haben keinen Slot mehr.</p>
+            <div th:replace="~{loadout/fragments/reading :: controls}"></div>
             <div th:replace="~{loadout/fragments/editor :: table}"></div>
         </th:block>
     </th:block>

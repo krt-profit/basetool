@@ -167,6 +167,7 @@ public final class ApiDomains {
           Map.entry("MyPayoutPreferenceController", "identity"),
           Map.entry("MySalePriceBasisController", "inventory"),
           Map.entry("MySelectionSaleValueController", "inventory"),
+          Map.entry("MemberLoadoutController", "loadout"),
           Map.entry("MemberMembershipController", "identity"),
           Map.entry("MissionCheckInController", "mission"),
           Map.entry("MissionController", "mission"),

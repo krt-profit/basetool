@@ -1440,6 +1440,23 @@ val testShipLoadoutValuesJs =
     )
   }
 
+val testLoadoutWindowJs =
+  registerNodeScriptTest(
+    "testLoadoutWindowJs",
+    "Regression tests for the window that shows a loadout to someone who cannot edit it.",
+    "scripts/loadout-window.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.files(
+      layout.projectDirectory.file("src/main/resources/static/js/loadout/loadout-moderation.js"),
+      layout.projectDirectory.file("src/main/resources/static/js/loadout/loadout-reading.js"),
+      layout.projectDirectory.file("src/main/resources/static/js/loadout/loadout-values-bar.js"),
+      layout.projectDirectory.file("src/main/resources/static/js/loadout/loadout-window.js"),
+      layout.projectDirectory.file("src/main/resources/static/js/loadout/member-loadouts.js"),
+    )
+  }
+
 val testLoadoutSharingJs =
   registerNodeScriptTest(
     "testLoadoutSharingJs",
@@ -2314,6 +2331,7 @@ tasks.named("check").configure {
     testShipLoadoutNotesJs,
     testShipLoadoutValuesJs,
     testLoadoutSharingJs,
+    testLoadoutWindowJs,
     testRefusedShipTypesJs,
     testMissionTemplateSourceJs,
     testNotificationBellLabelJs,

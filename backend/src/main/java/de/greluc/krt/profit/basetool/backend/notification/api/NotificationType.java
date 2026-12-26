@@ -465,6 +465,12 @@ public enum NotificationType {
   LOADOUT_SHARE_ENDED_BY_ADMIN,
 
   /**
+   * An administrator deleted a loadout of the recipient (REQ-LOADOUT-036), rendered with the name
+   * of the ship's type {@code shipType}.
+   */
+  LOADOUT_DELETED_BY_ADMIN,
+
+  /**
    * A revision of the loaner matrix waits (REQ-HANGAR-033), rendered with its stamp {@code
    * revision} and the number {@code open} of its open texts; its {@code reasonCode} picks the text.
    */
@@ -630,6 +636,7 @@ public enum NotificationType {
           SHARING_BAN_SET,
           SHARING_BAN_LIFTED,
           LOADOUT_SHARE_ENDED_BY_ADMIN,
+          LOADOUT_DELETED_BY_ADMIN,
           USER_ROLE_CHANGED ->
           false;
       case JOB_ORDER_CREATED,

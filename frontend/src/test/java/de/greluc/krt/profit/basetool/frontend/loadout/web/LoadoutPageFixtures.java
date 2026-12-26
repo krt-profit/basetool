@@ -114,8 +114,23 @@ final class LoadoutPageFixtures {
             ? LoadoutSlotGroup.MISSILES
             : LoadoutSlotGroup.WEAPONS;
     return new ResolvedSlotDto(
-        path, parent, name, group, null, null, 1, 3, false, false, origin, part, false, entry,
-        false, null);
+        path,
+        parent,
+        name,
+        group,
+        null,
+        null,
+        1,
+        3,
+        false,
+        false,
+        origin,
+        part,
+        false,
+        entry,
+        false,
+        null,
+        origin == PartOrigin.ENTRY);
   }
 
   static ResolvedEntryDto entry(LoadoutPartDto part, boolean stale) {

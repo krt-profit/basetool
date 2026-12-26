@@ -80,6 +80,38 @@ class PartDetails {
   @NotNull
   @Unmodifiable
   List<PartValues> of(@NotNull LoadoutValuesDto values, @NotNull Locale locale) {
+    return written(values, locale).values().stream()
+        .collect(
+            Collectors.groupingBy(
+                lines -> new PartValues(lines.name, 1, lines.lines),
+                LinkedHashMap::new,
+                Collectors.summingInt(lines -> 1)))
+        .entrySet()
+        .stream()
+        .map(equal ->
+            new PartValues(equal.getKey().name(), equal.getValue(), equal.getKey().lines()))
+        .toList();
+  }
+
+  /**
+   * Lists the values of the parts by the slot they are mounted on.
+   *
+   * @param values the calculator's answer
+   * @param locale the page's language
+   * @return the values by slot path; a part without one is left out
+   */
+  @NotNull
+  @Unmodifiable
+  Map<String, List<PartValueLine>> bySlot(
+      @NotNull LoadoutValuesDto values, @NotNull Locale locale) {
+    return written(values, locale).entrySet().stream()
+        .collect(
+            Collectors.toUnmodifiableMap(
+                Map.Entry::getKey, written -> List.copyOf(written.getValue().lines)));
+  }
+
+  private @NotNull Map<String, Lines> written(
+      @NotNull LoadoutValuesDto values, @NotNull Locale locale) {
     Map<String, Lines> bySlot = new LinkedHashMap<>();
     values
         .damage()
@@ -97,18 +129,8 @@ class PartDetails {
         .travel()
         .signatures()
         .forEach(part -> addSignature(at(bySlot, part.part(), locale), part.signature()));
-    return bySlot.values().stream()
-        .filter(lines -> !lines.lines.isEmpty())
-        .collect(
-            Collectors.groupingBy(
-                lines -> new PartValues(lines.name, 1, lines.lines),
-                LinkedHashMap::new,
-                Collectors.summingInt(lines -> 1)))
-        .entrySet()
-        .stream()
-        .map(equal ->
-            new PartValues(equal.getKey().name(), equal.getValue(), equal.getKey().lines()))
-        .toList();
+    bySlot.values().removeIf(lines -> lines.lines.isEmpty());
+    return bySlot;
   }
 
   /**

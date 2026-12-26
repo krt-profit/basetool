@@ -33,13 +33,15 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param formulaVersion the version of p4kx's formula contract they are computed by
  * @param disputed the values three members reported off for this ship type (REQ-LCALC-011)
  * @param values the values
+ * @param standard the values of the default loadout with the same weapon assignment
  */
 @DtoMirror
 public record SharedCalculationDto(
     @Nullable String buildVersion,
     int formulaVersion,
     @NotNull @Unmodifiable Set<LoadoutValueKind> disputed,
-    @NotNull LoadoutValuesDto values) {
+    @NotNull LoadoutValuesDto values,
+    @NotNull LoadoutValuesDto standard) {
 
   /**
    * Copies the disputed values.
@@ -48,6 +50,7 @@ public record SharedCalculationDto(
    * @param formulaVersion the version of the formula contract
    * @param disputed the disputed values
    * @param values the values
+   * @param standard the values of the default loadout
    */
   public SharedCalculationDto {
     disputed = Set.copyOf(disputed);

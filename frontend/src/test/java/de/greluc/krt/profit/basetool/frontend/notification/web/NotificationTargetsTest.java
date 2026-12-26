@@ -99,6 +99,7 @@ class NotificationTargetsTest {
     assertEquals("/hangar", target("SHARING_BAN_SET", "LOADOUTS"));
     assertEquals("/hangar", target("SHARING_BAN_LIFTED", "LOADOUTS"));
     assertEquals("/hangar", target("LOADOUT_SHARE_ENDED_BY_ADMIN", "LOADOUTS"));
+    assertEquals("/hangar", target("LOADOUT_DELETED_BY_ADMIN", "LOADOUTS"));
     assertEquals("/hangar", target("HANGAR_LOADOUTS_LOST", "HANGAR"));
     assertEquals(
         "/refinery-orders/" + ID, target("REFINERY_ORDER_CHANGED_BY_OTHER", "REFINERY_ORDER"));

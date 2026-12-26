@@ -5,6 +5,7 @@
     <th:block th:fragment="extraLinks">
 <link rel="stylesheet" th:href="@{/css/hangar/hangar-ships.css}">
 <link rel="stylesheet" th:href="@{/css/pages/hangar/member-hangar.css}">
+<link rel="stylesheet" th:href="@{/css/pages/loadout/ship-loadouts.css}">
     </th:block>
 </head>
 <body>
@@ -35,6 +36,14 @@
       th:data-bulk-visibility-action="@{/admin/members/{id}/hangar/loaners/bulk-visibility(id=${memberId})}"
       th:data-hidden-count-template="#{hangar.loaner.hidden.count}"
       th:data-member-told="#{memberHangar.toast.memberTold}"
+      th:data-loadout-delete-title="#{loadout.delete.title}"
+      th:data-loadout-delete-question="#{memberHangar.loadouts.delete.question}"
+      th:data-loadout-deleted="#{memberHangar.loadouts.deleted}"
+      th:data-load-error="#{loadout.error.refresh}"
+      th:data-ban-title="#{admin.loadoutReports.ban}"
+      th:data-ban-question="#{admin.loadoutReports.ban.question}"
+      th:data-banned="#{admin.loadoutReports.banned}"
+      th:data-lifted="#{admin.loadoutReports.lifted}"
       th:data-bulk-unit-success="#{hangar.bulk.unit.success}"
       th:data-bulk-unit-success-partial="#{hangar.bulk.unit.success.partial}"
       th:data-bulk-unit-none="#{hangar.bulk.unit.none}"
@@ -80,6 +89,13 @@
             <div hidden id="member-hangar-stats" th:data-total="${shownCount}"
                  th:data-kind-ship="${shipKindCount}" th:data-kind-loaner="${loanerKindCount}"
                  th:data-hidden-loaners="${hiddenLoanerCount}"></div>
+            <div th:if="${sharingBanned != null}" class="lo-share member-sharing" data-testid="member-sharing">
+                <span th:text="${sharingBanned} ? #{memberHangar.sharing.banned} : #{memberHangar.sharing.allowed}">Darf Loadouts und Routen per Code teilen.</span>
+                <button th:if="${sharingBanned}" type="button" class="btn btn-ghost btn-xs" data-trigger="loadout-sharing-lift"
+                        data-testid="loadout-sharing-lift" th:data-member-id="${memberId}" th:text="#{admin.loadoutReports.lift}">Sperre aufheben</button>
+                <button th:unless="${sharingBanned}" type="button" class="btn btn-quiet-danger btn-xs" data-trigger="loadout-sharing-ban"
+                        data-testid="loadout-sharing-ban" th:data-member-id="${memberId}" th:text="#{admin.loadoutReports.ban}">Teilen sperren</button>
+            </div>
             <div class="table-responsive" th:if="${!#lists.isEmpty(ships)}">
                 <table class="data-table data-table--stack data-table--wrap-actions hangar-table">
                     <thead>
@@ -132,6 +148,12 @@
                                         <span th:unless="${loaner}" class="cell-sub"><span th:text="${named ? hull : #messages.msg('hangar.ship.unnamed')}">Drake Cutlass Black</span><span
                                               class="hangar-row__loc" th:if="${locName != null}"> · <span th:replace="~{starmap/fragments/place-map :: name(${locId}, ${locName}, 'stock')}">Area18</span></span></span>
                                         <th:block th:replace="~{hangar/fragments/ship-meta :: shipMeta(${ship})}"></th:block>
+                                        <button th:if="${loadoutMarks.containsKey(ship.id)}" type="button" class="btn btn-ghost btn-xs member-loadouts-open"
+                                                th:with="mark=${loadoutMarks.get(ship.id)}"
+                                                data-trigger="member-loadouts-open" data-testid="member-loadouts-open"
+                                                th:data-url="@{/admin/members/{id}/hangar/ships/{ship}/loadouts(id=${memberId},ship=${ship.id})}"
+                                                ><span th:text="${mark.loadouts() == 1} ? #{memberHangar.loadouts.one} : #{memberHangar.loadouts.many(${mark.loadouts()})}">2 Loadouts</span>
+                                            <span th:text="|&middot; | + (${mark.activeLoadoutId() == null} ? #{memberHangar.loadouts.noneActive} : #{memberHangar.loadouts.active(${mark.activeName()})})">&middot; aktiv: Eskorte</span></button>
                                         <span th:replace="~{hangar/fragments/loaner :: grants(${ship})}"></span>
                                     </span>
                                 </div>
@@ -212,6 +234,7 @@
         <th:block th:replace="~{hangar/fragments/loaner :: bulkVisibility('member-hangar-bulk-visibility', 'member-hangar')}"></th:block>
     </div>
 
+    <th:block th:replace="~{loadout/fragments/reading :: dialog}"></th:block>
     <th:block th:replace="~{kernel/fragments/modal-wrapper :: modal(modalId='member-ship-modal', titleKey='hangar.ship.modal_title', variant='krt-modal--wide', titleId='member-ship-modal-title', closeTrigger='', closeClass='close-member-ship-modal', body=~{::member-ship-modal-body})}">
         <th:block th:ref="member-ship-modal-body">
             <form id="member-ship-form" data-testid="member-hangar-form" data-krt-draft="member-hangar-ship" data-krt-draft-version="1" method="post" th:object="${shipForm}"
@@ -319,6 +342,6 @@
     </th:block>
 </main>
 </th:block>
-<th:block th:fragment="pageTail"><script type="module" th:src="@{/js/hangar/member-hangar.js}" th:attr="nonce=${cspNonce}"></script></th:block>
+<th:block th:fragment="pageTail"><script type="module" th:src="@{/js/hangar/member-hangar.js}" th:attr="nonce=${cspNonce}"></script><script type="module" th:src="@{/js/loadout/member-loadouts.js}" th:attr="nonce=${cspNonce}"></script></th:block>
 </body>
 </html>

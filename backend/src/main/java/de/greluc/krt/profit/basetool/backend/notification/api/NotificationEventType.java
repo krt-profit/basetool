@@ -546,6 +546,12 @@ public enum NotificationEventType {
   LOADOUT_SHARE_ENDED_BY_ADMIN,
 
   /**
+   * An administrator deleted a loadout of a member (REQ-LOADOUT-036). The default rule notifies
+   * that member, the actor included.
+   */
+  LOADOUT_DELETED_BY_ADMIN,
+
+  /**
    * A kept revision of the loaner matrix started waiting for text confirmations or for an
    * administrator to apply it past the half-rows threshold (REQ-HANGAR-033). The default rule
    * notifies the admins; the event clears the earlier waiting notice.

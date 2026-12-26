@@ -1325,7 +1325,8 @@ show it. ² Also the `Catalogue Curator`, as today (REQ-SEC-095).
 > and takes it over onto an own ship of the same type (`/api/v1/loadouts/shared`, the page `/loadouts/code/{code}`, `isAuthenticated()`);
 > only an admin reads the owner there. The same member may report it
 > (`/api/v1/loadouts/shared/reports`, `isAuthenticated()`); an admin lists and closes the reports and ends
-> any share (`/api/v1/loadouts/reported-shares`, `ADMIN`). The owner reports a wrong value of an own loadout
+> any share (`/api/v1/loadouts/reported-shares`, `ADMIN`). An admin reads the loadouts of a member without
+> anything about notes and deletes one (`/api/v1/loadouts/members/{memberId}/**`, in the member hangar, `ADMIN`). The owner reports a wrong value of an own loadout
 > (`/api/v1/loadouts/{loadoutId}/value-reports`, `isAuthenticated()`), and an admin lists and closes these
 > reports (`/api/v1/loadouts/reported-values`, `ADMIN`), both on the page `/admin/loadout-reports`. The owner of a ship on a mission's roster chooses its loadout for the
 > mission (`/api/v1/missions/{missionId}/units/{unitId}/loadout`, `isAuthenticated()`); a unit without a ship

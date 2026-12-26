@@ -305,6 +305,32 @@
     .lo-part-values[open] > summary > .krt-icon {
         transform: rotate(180deg);
     }
+    .lo-reading {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--space-2) var(--space-4);
+        margin-bottom: var(--space-3);
+    }
+    .lo-reading > .form-hint {
+        flex-basis: 100%;
+        margin: 0;
+    }
+    .lo-no-deviation,
+    .lo-only-deviations .lo-factory,
+    .lo-editor--reading .lo-value__difference {
+        display: none;
+    }
+    .lo-only-deviations .lo-no-deviation,
+    .lo-compare .lo-editor--reading .lo-value__difference {
+        display: block;
+    }
+    .krt-modal.lo-window {
+        max-width: 1240px;
+    }
+    .lo-window .lo-editor__values {
+        top: 0;
+    }
     .lo-phonebar {
         display: none;
     }

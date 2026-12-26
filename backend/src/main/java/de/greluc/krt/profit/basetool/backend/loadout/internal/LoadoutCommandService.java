@@ -51,13 +51,14 @@ class LoadoutCommandService implements LoadoutCommands {
   private final LoadoutEquipmentService equipment;
   private final LoadoutMoveService moves;
   private final ActiveLoadoutService activeLoadouts;
+  private final LoadoutLiveSync liveSync;
 
   @Override
   public @NotNull LoadoutDto create(
       @NotNull UUID userId, @NotNull UUID shipId, @NotNull LoadoutCreateRequest request) {
     LoadoutLimitChecks.requireName(request.name());
     LoadoutLimitChecks.requireLink(request.erkulUrl());
-    return loadouts.create(userId, shipId, request);
+    return announced(userId, loadouts.create(userId, shipId, request));
   }
 
   @Override
@@ -67,7 +68,7 @@ class LoadoutCommandService implements LoadoutCommands {
       @NotNull LoadoutCopyRequest request,
       @NotNull NotesAccess access) {
     LoadoutLimitChecks.requireName(request.name());
-    return loadouts.copy(userId, loadoutId, request, access);
+    return announced(userId, loadouts.copy(userId, loadoutId, request, access));
   }
 
   @Override
@@ -76,7 +77,7 @@ class LoadoutCommandService implements LoadoutCommands {
     LoadoutLimitChecks.requireVersion(request.labelVersion());
     LoadoutLimitChecks.requireName(request.name());
     LoadoutLimitChecks.requireLink(request.erkulUrl());
-    return loadouts.changeLabel(userId, loadoutId, request);
+    return announced(userId, loadouts.changeLabel(userId, loadoutId, request));
   }
 
   @Override
@@ -84,7 +85,7 @@ class LoadoutCommandService implements LoadoutCommands {
       @NotNull UUID userId, @NotNull UUID loadoutId, @NotNull LoadoutEquipmentRequest request) {
     LoadoutLimitChecks.requireVersion(request.equipmentVersion());
     LoadoutLimitChecks.requireSettings(request.entries(), request.assignments());
-    return equipment.save(userId, loadoutId, request);
+    return announced(userId, equipment.save(userId, loadoutId, request));
   }
 
   @Override
@@ -95,14 +96,14 @@ class LoadoutCommandService implements LoadoutCommands {
       @NotNull NotesAccess access) {
     LoadoutLimitChecks.requireVersion(request.equipmentVersion());
     LoadoutLimitChecks.requireSlots(Arrays.asList(request.from(), request.to()));
-    return moves.move(userId, loadoutId, request, access);
+    return announced(userId, moves.move(userId, loadoutId, request, access));
   }
 
   @Override
   public @NotNull ActiveLoadoutDto changeActive(
       @NotNull UUID userId, @NotNull UUID shipId, @NotNull ActiveLoadoutRequest request) {
     LoadoutLimitChecks.requireVersion(request.activeVersion());
-    return activeLoadouts.change(userId, shipId, request);
+    return announced(userId, activeLoadouts.change(userId, shipId, request));
   }
 
   @Override
@@ -112,7 +113,7 @@ class LoadoutCommandService implements LoadoutCommands {
     LoadoutLimitChecks.requireSettings(request.entries(), request.assignments());
     LoadoutLimitChecks.requireSlots(request.resetEntries());
     LoadoutLimitChecks.requireSlots(request.resetAssignments());
-    return equipment.change(userId, loadoutId, request);
+    return announced(userId, equipment.change(userId, loadoutId, request));
   }
 
   @Override
@@ -121,10 +122,17 @@ class LoadoutCommandService implements LoadoutCommands {
     LoadoutLimitChecks.requireVersion(seen.labelVersion());
     LoadoutLimitChecks.requireVersion(seen.equipmentVersion());
     loadouts.delete(userId, loadoutId, seen);
+    liveSync.hangarChanged(userId);
   }
 
   @Override
   public void delete(@NotNull UUID userId, @NotNull UUID loadoutId) {
     loadouts.delete(userId, loadoutId, null);
+    liveSync.hangarChanged(userId);
+  }
+
+  private <T> @NotNull T announced(@NotNull UUID userId, @NotNull T written) {
+    liveSync.hangarChanged(userId);
+    return written;
   }
 }

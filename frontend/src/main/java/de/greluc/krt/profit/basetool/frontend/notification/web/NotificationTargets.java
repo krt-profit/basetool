@@ -205,6 +205,7 @@ final class NotificationTargets {
           Map.entry("SHARING_BAN_SET", page(HANGAR)),
           Map.entry("SHARING_BAN_LIFTED", page(HANGAR)),
           Map.entry("LOADOUT_SHARE_ENDED_BY_ADMIN", page(HANGAR)),
+          Map.entry("LOADOUT_DELETED_BY_ADMIN", page(HANGAR)),
           Map.entry(
               "LOADOUT_SHARE_REPORTED", forViewer(Viewer::admin, page("/admin/loadout-reports"))),
           Map.entry(

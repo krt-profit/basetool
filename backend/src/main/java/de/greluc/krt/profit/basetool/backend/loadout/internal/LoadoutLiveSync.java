@@ -45,13 +45,25 @@ class LoadoutLiveSync {
   private final LiveSyncPublisher publisher;
 
   /**
-   * Announces that the loadouts of a member read differently.
+   * Announces that the loadouts of a member read differently, to the member's pages and to the
+   * hangar room.
    *
    * @param member the member's {@code app_user.id}
    */
   void loadoutsChanged(@NotNull UUID member) {
     publisher.publishAfterCommit(
         LiveSyncTopic.of(LiveSyncTopicClass.LOADOUTS_OWN, member), LOADOUTS);
+    hangarChanged(member);
+  }
+
+  /**
+   * Announces to the hangar room, which administrators may hear, that a loadout of the member
+   * changed. A write of a note alone never calls it.
+   *
+   * @param member the member's {@code app_user.id}
+   */
+  void hangarChanged(@NotNull UUID member) {
+    publisher.publishAfterCommit(LiveSyncTopic.of(LiveSyncTopicClass.HANGAR_OWN, member), LOADOUTS);
   }
 
   /**

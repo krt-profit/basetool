@@ -81,7 +81,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const hangarSections = krtPageSections.create({
         topicClass: 'HANGAR_OWN',
-        sections: { ships: { container: '#hangar-results' } },
+        sections: {
+            ships: { container: '#hangar-results' },
+            loadouts: { container: '#hangar-results' },
+        },
         pageUrl: currentListUrl,
         topic: hangarTopic,
         receiver: { coalesceMs: 1500 },

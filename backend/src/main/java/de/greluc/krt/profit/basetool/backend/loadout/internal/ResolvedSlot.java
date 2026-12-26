@@ -113,6 +113,22 @@ record ResolvedSlot(
   }
 
   /**
+   * Tells whether the member's entry puts another part on the port than its factory one, an empty
+   * slot in place of a factory part included.
+   *
+   * @return {@code false} for a port without an entry that counts, and for an entry that names the
+   *     factory part
+   */
+  boolean deviates() {
+    if (origin != PartOrigin.ENTRY) {
+      return false;
+    }
+    return itemId == null
+        ? port.itemGuid() != null || port.itemUnresolved()
+        : !itemId.equals(port.itemId());
+  }
+
+  /**
    * Returns the item type of the part.
    *
    * @return the type as the game files spell it, or {@code null} without a part or a known type

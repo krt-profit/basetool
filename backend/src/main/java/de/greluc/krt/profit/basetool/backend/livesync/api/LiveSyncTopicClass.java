@@ -69,7 +69,10 @@ public enum LiveSyncTopicClass {
   /** Shared purchasing-deal views. */
   PURCHASING_DEALS("purchasing-deals", false, "purchasing_deals"),
 
-  /** A member's own hangar, keyed by the member's id. */
+  /**
+   * A member's own hangar, keyed by the member's id; an administrator may listen too, so {@code
+   * loadouts} says that a loadout changed and never that a note did (REQ-LOADOUT-048).
+   */
   HANGAR_OWN("hangar", true, "hangar_own"),
 
   /** One org unit's hangar overview, keyed by the unit's id (ADR-0260). */
@@ -167,6 +170,7 @@ public enum LiveSyncTopicClass {
 
   private static final Set<String> INVENTORY_ALL_SECTIONS = Set.of("stock", "stock-levels");
   private static final Set<String> SHIPS_SECTIONS = Set.of("ships");
+  private static final Set<String> HANGAR_OWN_SECTIONS = Set.of("ships", "loadouts");
   private static final Set<String> BLUEPRINTS_OWN_SECTIONS = Set.of("list");
   private static final Set<String> LOADOUTS_OWN_SECTIONS = Set.of("loadouts");
   private static final Set<String> MATERIALBOARD_SECTIONS = Set.of("board");
@@ -247,7 +251,8 @@ public enum LiveSyncTopicClass {
       case SUPPLY_NEEDS -> Set.of("needs", "mine", "stats");
       case SUPPLY_DONATIONS -> Set.of("donations");
       case PURCHASING_DEALS -> Set.of("deals");
-      case HANGAR_OWN, HANGAR_UNIT, HANGAR_UNITS -> SHIPS_SECTIONS;
+      case HANGAR_OWN -> HANGAR_OWN_SECTIONS;
+      case HANGAR_UNIT, HANGAR_UNITS -> SHIPS_SECTIONS;
       case BLUEPRINTS_OWN -> BLUEPRINTS_OWN_SECTIONS;
       case REPUTATION_OWN, REPUTATION_UNITS -> Set.of("standings");
       case LOADOUTS_OWN -> LOADOUTS_OWN_SECTIONS;

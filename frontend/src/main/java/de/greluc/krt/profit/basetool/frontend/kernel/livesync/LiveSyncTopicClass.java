@@ -197,7 +197,7 @@ public enum LiveSyncTopicClass {
   HANGAR_OWN(
       "hangar",
       true,
-      Set.of("ships"),
+      Set.of("ships", "loadouts"),
       false,
       "hangar_own",
       null,

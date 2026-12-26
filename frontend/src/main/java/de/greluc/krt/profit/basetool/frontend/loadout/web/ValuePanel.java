@@ -97,7 +97,7 @@ class ValuePanel {
   }
 
   /**
-   * Writes the values of a shared loadout.
+   * Writes the values of a loadout on view, compared with the default loadout.
    *
    * @param calculated the calculator's answer
    * @param names the names of the slots by path
@@ -111,8 +111,8 @@ class ValuePanel {
       @NotNull Locale locale) {
     Writing writing = new Writing(calculated.disputed(), names, locale);
     return new ValuesView(
-        groups(calculated.values(), null, writing),
-        weaponGroups(calculated.values(), null, writing),
+        groups(calculated.values(), calculated.standard(), writing),
+        weaponGroups(calculated.values(), calculated.standard(), writing),
         partDetails.of(calculated.values(), locale),
         partDetails.powerPools(calculated.values().resources().powerPools(), locale),
         List.of(),

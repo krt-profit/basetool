@@ -60,6 +60,8 @@ class NotificationMuteServiceTest {
             NotificationType.ACCOUNT_DELETION_REQUESTED,
             NotificationType.ACCOUNT_DELETION_REQUEST_DECLINED,
             NotificationType.EXCHANGE_INSTALLATION_CONNECTED,
+            NotificationType.LOADOUT_DELETED_BY_ADMIN,
+            NotificationType.LOADOUT_SHARE_ENDED_BY_ADMIN,
             NotificationType.PURCHASING_DELIVERY_RECORDED,
             NotificationType.PURCHASING_DELIVERY_DECIDED,
             NotificationType.PURCHASING_SETTLEMENT_OVERDUE,

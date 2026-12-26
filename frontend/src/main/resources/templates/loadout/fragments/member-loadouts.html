@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<th:block th:fragment="window">
+    <p th:if="${inspected == null}" class="alert alert-info" role="status" data-loadout-gone data-testid="loadout-window-gone"
+       th:text="#{loadout.window.gone}">Dieses Loadout gibt es nicht mehr.</p>
+    <th:block th:if="${inspected != null}">
+        <div class="lo-bar">
+            <div class="form-group lo-field">
+                <label for="loadout-window-choice" th:text="#{loadout.window.choice}">Loadout</label>
+                <select id="loadout-window-choice" data-testid="loadout-window-choice">
+                    <option th:each="loadout : ${ship.loadouts()}" th:value="${loadout.id()}" th:selected="${loadout.id() == inspected.loadoutId()}"
+                            th:text="${loadout.id() == ship.activeLoadoutId()} ? #{loadout.window.choice.active(${loadout.name()})} : ${loadout.name()}">Eskorte (aktiv)</option>
+                </select>
+            </div>
+            <div class="lo-actions">
+                <button type="button" class="btn btn-quiet-danger" data-trigger="member-loadout-delete" data-testid="member-loadout-delete"
+                        th:data-url="@{/admin/members/{member}/hangar/loadouts/{loadout}(member=${memberId},loadout=${inspected.loadoutId()})}"
+                        th:data-name="${inspected.name()}" th:text="#{loadout.action.delete}">L&ouml;schen</button>
+            </div>
+        </div>
+        <p class="lo-facts" data-testid="loadout-window-facts"><span th:text="${ship.shipTypeName()}">Constellation Andromeda</span>
+            <span th:if="${inspected.buildVersion() != null}" class="lo-build" th:text="#{loadout.facts.build(${inspected.buildVersion()})}">Gespeichert mit Build 4.8.0.</span>
+            <a th:if="${inspected.erkulUrl() != null}" th:href="${inspected.erkulUrl()}" target="_blank" rel="noopener noreferrer"
+               data-testid="loadout-window-erkul"><span th:text="#{loadout.facts.erkul}">Build bei Erkul</span> <svg
+                class="krt-icon" aria-hidden="true"><use href="#krt-icon-external-link"/></svg></a></p>
+        <p th:if="${inspected.dormant()}" class="alert alert-info" role="status" data-testid="loadout-window-dormant"
+           th:text="#{loadout.window.dormant}">Derzeit nicht verf&uuml;gbar.</p>
+        <th:block th:unless="${inspected.dormant()}">
+            <p th:if="${inspected.entriesWithoutSlot() > 0}" class="alert alert-warning" data-testid="loadout-window-without-slot"
+               th:text="${inspected.entriesWithoutSlot() == 1} ? #{loadout.shared.withoutSlot.one} : #{loadout.shared.withoutSlot.many(${inspected.entriesWithoutSlot()})}">2 Eintr&auml;ge haben keinen Slot mehr.</p>
+            <div th:replace="~{loadout/fragments/reading :: controls}"></div>
+            <div th:replace="~{loadout/fragments/editor :: table}"></div>
+        </th:block>
+    </th:block>
+</th:block>
+</body>
+</html>

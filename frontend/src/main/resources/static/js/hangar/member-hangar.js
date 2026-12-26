@@ -203,14 +203,33 @@ function initMemberHangar() {
 
     const memberSections = krtPageSections.create({
         topicClass: 'HANGAR_OWN',
-        sections: { ships: { container: RESULTS } },
+        sections: { ships: { container: RESULTS }, loadouts: { container: RESULTS, signal: true } },
         pageUrl() {
             const query = new URLSearchParams(window.location.search).toString();
             return `${baseUrl}${query ? `?${query}` : ''}`;
         },
         topic: memberTopic,
-        receiver: { coalesceMs: 1500 },
+        receiver: { coalesceMs: 1500, refresh: applyPeerChange },
     });
+    document.addEventListener('krt:loadouts-written', () => {
+        memberSections.refresh('ships', { broadcast: false });
+    });
+
+    /**
+     * Shows a peer's change. One of a loadout shows an open window anew at once and leaves the list
+     * to the rules of its own section.
+     *
+     * @param {string[]} keys the changed sections
+     * @param {(keys: string[]) => void} run re-renders sections
+     */
+    function applyPeerChange(keys, run) {
+        const listed = keys.filter((key) => key !== 'loadouts');
+        if (listed.length < keys.length) {
+            document.dispatchEvent(new CustomEvent('krt:loadouts-changed'));
+            memberSections.receiver?.apply(['ships']);
+        }
+        if (listed.length) run(listed);
+    }
 
     /**
      * Re-reads the list after one of this page's writes and tells the member's other open hangar

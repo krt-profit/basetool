@@ -22,14 +22,10 @@ package de.greluc.krt.profit.basetool.frontend.loadout.web;
 import de.greluc.krt.profit.basetool.frontend.kernel.livesync.LiveSyncTopicClass;
 import de.greluc.krt.profit.basetool.frontend.kernel.web.SectionFallback;
 import de.greluc.krt.profit.basetool.frontend.loadout.client.LoadoutShareBackendClient;
-import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutBand;
-import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutValuesDto;
-import de.greluc.krt.profit.basetool.frontend.loadout.model.SharedCalculationDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.SharedLoadoutDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.TakeOverShipDto;
 import java.util.List;
 import java.util.Locale;
-import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.NotNull;
@@ -54,22 +50,18 @@ class SharedLoadoutPage {
   }
 
   private final LoadoutShareBackendClient shares;
-  private final LoadoutTable table;
-  private final RowValues rowValues;
-  private final ValuePanel valuePanel;
+  private final LoadoutReadings readings;
 
   /**
    * Fills the model.
    *
    * @param model receives {@code shared}, {@code shareTopic}, {@code takeOverShips} and {@code
-   *     takeOverObstacle}, both {@code null} when the ships could not be read, and what the slot
-   *     table reads
+   *     takeOverObstacle}, both {@code null} when the ships could not be read, and what {@link
+   *     LoadoutReadings} fills
    * @param shared the shared loadout
    * @param locale the page's language
    */
   void fill(@NotNull Model model, @NotNull SharedLoadoutDto shared, @NotNull Locale locale) {
-    SharedCalculationDto calculation = shared.calculation();
-    LoadoutValuesDto values = calculation == null ? null : calculation.values();
     List<TakeOverShipDto> ships =
         shared.dormant()
             ? null
@@ -80,13 +72,7 @@ class SharedLoadoutPage {
         "shareTopic", LiveSyncTopicClass.LOADOUT_SHARE.topic(shared.shareId().toString()));
     model.addAttribute("takeOverShips", ships);
     model.addAttribute("takeOverObstacle", ships == null ? null : obstacle(shared, ships));
-    model.addAttribute("resolved", shared);
-    List<LoadoutBand> bands =
-        table.bands(shared.resolvedSlots(), rowValues.bySlot(values, locale), Set.of(), locale);
-    model.addAttribute("bands", bands);
-    model.addAttribute(
-        "values",
-        calculation == null ? null : valuePanel.of(calculation, SlotTrails.byPath(bands), locale));
+    readings.fill(model, shared, locale);
   }
 
   private static @Nullable Obstacle obstacle(

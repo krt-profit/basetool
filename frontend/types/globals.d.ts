@@ -868,6 +868,10 @@ interface DocumentEventMap {
     'krt:mission-resync': CustomEvent<null>;
     /** Fired when stock changed locally outside the Lager scripts, so the personal Lager re-renders. */
     'krt:inventory-changed': CustomEvent<null>;
+    /** Fired when a peer changed a loadout the page shows, so an open loadout window re-renders. */
+    'krt:loadouts-changed': CustomEvent<null>;
+    /** Fired after a loadout script of the page wrote, so the page re-renders its own list. */
+    'krt:loadouts-written': CustomEvent<null>;
 }
 
 /** Fetches combobox options on demand for a query, given the select it serves. */

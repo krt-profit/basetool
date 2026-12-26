@@ -41,6 +41,7 @@ import org.jetbrains.annotations.Nullable;
  * @param unknownPart whether it holds a factory part the catalogue does not know
  * @param entry what the owner set, or {@code null} without an entry
  * @param weaponAssignment who fires it where the owner said so, or {@code null}
+ * @param deviates whether an entry that counts puts another part here than the factory one
  */
 @DtoMirror
 public record SharedSlotDto(
@@ -57,7 +58,8 @@ public record SharedSlotDto(
     @Nullable LoadoutPartDto part,
     boolean unknownPart,
     @Nullable SharedEntryDto entry,
-    @Nullable WeaponAssignment weaponAssignment) {
+    @Nullable WeaponAssignment weaponAssignment,
+    boolean deviates) {
 
   /**
    * Gives the slot the form the slot table reads; a reader can assign nothing.
@@ -82,6 +84,7 @@ public record SharedSlotDto(
         unknownPart,
         entry == null ? null : entry.resolved(),
         false,
-        weaponAssignment);
+        weaponAssignment,
+        deviates);
   }
 }

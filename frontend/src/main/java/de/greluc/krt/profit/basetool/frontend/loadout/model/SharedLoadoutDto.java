@@ -58,7 +58,8 @@ public record SharedLoadoutDto(
     @NotNull @Unmodifiable List<SharedSlotDto> slots,
     int entriesWithoutSlot,
     @Nullable SharedCalculationDto calculation,
-    @Nullable SharedLoadoutOwnerDto owner) {
+    @Nullable SharedLoadoutOwnerDto owner)
+    implements ReadableLoadout {
 
   /**
    * Copies the slots.
@@ -81,11 +82,7 @@ public record SharedLoadoutDto(
     slots = List.copyOf(slots);
   }
 
-  /**
-   * Gives the slots the form the slot table reads.
-   *
-   * @return the slots in the same order
-   */
+  @Override
   public @NotNull @Unmodifiable List<ResolvedSlotDto> resolvedSlots() {
     return slots.stream().map(SharedSlotDto::resolved).toList();
   }

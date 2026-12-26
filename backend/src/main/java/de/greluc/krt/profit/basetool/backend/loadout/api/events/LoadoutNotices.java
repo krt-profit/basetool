@@ -139,13 +139,19 @@ public final class LoadoutNotices {
    */
   @NotNull
   public static NoticeEvent shareEndedByAdmin(@NotNull UUID memberId, @NotNull String shipType) {
-    return NoticeEvent.builder()
-        .eventType(NotificationEventType.LOADOUT_SHARE_ENDED_BY_ADMIN)
-        .entityType(LOADOUTS_ENTITY_TYPE)
-        .entityId(memberId)
-        .contextRecipientUserId(memberId)
-        .renderParams(Map.of(SHIP_TYPE, shipType))
-        .build();
+    return byAdmin(NotificationEventType.LOADOUT_SHARE_ENDED_BY_ADMIN, memberId, shipType);
+  }
+
+  /**
+   * An administrator deleted a loadout of a member (REQ-LOADOUT-036).
+   *
+   * @param memberId the loadout's owner, the single recipient
+   * @param shipType the name of the ship's type
+   * @return the event
+   */
+  @NotNull
+  public static NoticeEvent deletedByAdmin(@NotNull UUID memberId, @NotNull String shipType) {
+    return byAdmin(NotificationEventType.LOADOUT_DELETED_BY_ADMIN, memberId, shipType);
   }
 
   /**
@@ -162,6 +168,18 @@ public final class LoadoutNotices {
         .eventType(NotificationEventType.LOADOUT_VALUE_DISPUTED)
         .entityType(VALUE_ENTITY_TYPE)
         .entityId(shipTypeId)
+        .renderParams(Map.of(SHIP_TYPE, shipType))
+        .build();
+  }
+
+  @NotNull
+  private static NoticeEvent byAdmin(
+      @NotNull NotificationEventType eventType, @NotNull UUID memberId, @NotNull String shipType) {
+    return NoticeEvent.builder()
+        .eventType(eventType)
+        .entityType(LOADOUTS_ENTITY_TYPE)
+        .entityId(memberId)
+        .contextRecipientUserId(memberId)
         .renderParams(Map.of(SHIP_TYPE, shipType))
         .build();
   }

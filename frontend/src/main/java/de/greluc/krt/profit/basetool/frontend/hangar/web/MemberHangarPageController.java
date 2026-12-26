@@ -37,12 +37,18 @@ import de.greluc.krt.profit.basetool.frontend.kernel.layout.UsesLayoutModel;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.PageResponse;
 import de.greluc.krt.profit.basetool.frontend.kernel.security.Roles;
 import de.greluc.krt.profit.basetool.frontend.kernel.web.SectionFallback;
+import de.greluc.krt.profit.basetool.frontend.loadout.client.MemberLoadoutBackendClient;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.MemberLoadoutMarksDto;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.ShipLoadoutMark;
 import de.greluc.krt.profit.basetool.frontend.orgunit.model.OrgUnitMembershipOptionDto;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.Contract;
@@ -88,6 +94,9 @@ public class MemberHangarPageController {
   /** Reads the member's ships, the member and the member's org units, and sends the writes. */
   private final HangarBackendClient hangarClient;
 
+  /** Reads how many loadouts the listed ships have. */
+  private final MemberLoadoutBackendClient memberLoadouts;
+
   /** Runs the page's independent reads in parallel. */
   private final ParallelPageLoader parallelPageLoader;
 
@@ -112,8 +121,8 @@ public class MemberHangarPageController {
    *     loaners too (REQ-HANGAR-044); anything else leaves them out
    * @param fragment {@code "results"} renders only the ship-list fragment (REQ-FE-005)
    * @param model model populated with the member, the ship page, the search, whether any filter is
-   *     active, the kind and hidden-loaner counts, the form catalogues and the member's hangar
-   *     live-sync room
+   *     active, the kind and hidden-loaner counts, the loadouts of the ships, the form catalogues
+   *     and the member's hangar live-sync room
    * @return the {@code hangar/member-hangar} view, or its {@code memberHangarResults} fragment
    */
   @NotNull
@@ -152,6 +161,7 @@ public class MemberHangarPageController {
     model.addAttribute("ships", ships.content() != null ? ships.content() : List.of());
     model.addAttribute("shipsPage", ships);
     model.addAttribute("shownCount", shown != null ? shown : ships.totalElements());
+    addLoadoutMarks(userId, ships.content(), model);
     model.addAttribute("search", filter.search());
     model.addAttribute("kind", filter.kindParam());
     model.addAttribute("shipKindCount", shipKindFuture.join());
@@ -223,6 +233,30 @@ public class MemberHangarPageController {
     model.addAttribute("loanerGrants", loanerGrantsFuture.join());
     model.addAttribute("memberHangarLiveSyncTopic", "hangar:" + userId);
     return "hangar/member-hangar";
+  }
+
+  /**
+   * Adds the loadouts of the listed ships and the member's sharing ban; what cannot be read is left
+   * out of the page (REQ-LOADOUT-036).
+   *
+   * @param userId the member
+   * @param ships the listed ships, or {@code null} without a list
+   * @param model model that receives {@code loadoutMarks}, the marks by ship, and {@code
+   *     sharingBanned}, {@code null} when unknown
+   */
+  private void addLoadoutMarks(
+      @NotNull UUID userId, @Nullable List<ShipDto> ships, @NotNull Model model) {
+    List<UUID> shipIds = ships == null ? List.of() : ships.stream().map(ShipDto::id).toList();
+    MemberLoadoutMarksDto read =
+        SectionFallback.load(
+            log, "member-loadouts", () -> memberLoadouts.marks(userId, shipIds), null);
+    model.addAttribute(
+        "loadoutMarks",
+        read == null
+            ? Map.of()
+            : read.ships().stream()
+                .collect(Collectors.toMap(ShipLoadoutMark::shipId, Function.identity())));
+    model.addAttribute("sharingBanned", read == null ? null : read.sharingBanned());
   }
 
   /**

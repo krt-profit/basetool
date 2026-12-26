@@ -179,6 +179,33 @@ class SharedLoadoutServiceTest {
   }
 
   @Test
+  void theStandardValues_areThoseOfTheDefaultLoadout_withTheSameAssignment() {
+    save(0, entry(SHIELD, parts.otherShield));
+
+    LoadoutCalculationDto standard =
+        calculation.calculate(
+            member.getId(), ship, new LoadoutCalculationRequest(List.of(), assignments()));
+
+    SharedCalculationDto shared = Objects.requireNonNull(read().calculation());
+    assertThat(shared.standard()).isEqualTo(standard.values()).isNotEqualTo(shared.values());
+  }
+
+  @Test
+  void aSlotDeviates_onlyWithAnotherPartThanTheFactoryOne() {
+    assertThat(read().slots()).isNotEmpty().noneMatch(SharedSlotDto::deviates);
+
+    save(0, entry(SHIELD, parts.shield));
+    assertThat(slot(read(), SHIELD).deviates()).isFalse();
+
+    save(1, entry(SHIELD, parts.otherShield));
+    assertThat(slot(read(), SHIELD).deviates()).isTrue();
+    assertThat(slot(read(), NOSE).deviates()).isFalse();
+
+    save(2, entry(SHIELD, null));
+    assertThat(slot(read(), SHIELD).deviates()).isTrue();
+  }
+
+  @Test
   void onlyAnAdministrator_readsTheOwner() {
     SharedLoadoutDto shared = service.read(code, reader, true);
 

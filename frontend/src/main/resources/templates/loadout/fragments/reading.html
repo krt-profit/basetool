@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--/* The switches above a loadout nobody edits; the script puts their state on the container. */-->
+<div th:fragment="controls" class="lo-reading" data-testid="loadout-reading">
+    <label class="krt-switch" for="loadout-only-deviations">
+        <input type="checkbox" role="switch" id="loadout-only-deviations" data-testid="loadout-only-deviations">
+        <span th:text="#{loadout.reading.onlyDeviations}">Nur Abweichungen vom Standard</span>
+    </label>
+    <label th:if="${values != null}" class="krt-switch" for="loadout-compare-default">
+        <input type="checkbox" role="switch" id="loadout-compare-default" data-testid="loadout-compare-default">
+        <span th:text="#{loadout.reading.compare}">Mit dem Standard-Loadout vergleichen</span>
+    </label>
+    <p th:if="${#sets.isEmpty(reading.deviating())}" class="form-hint lo-no-deviation" data-testid="loadout-no-deviation"
+       th:text="#{loadout.reading.noDeviation}">Kein Teil weicht vom Standard ab.</p>
+</div>
+
+<th:block th:fragment="slot(row)">
+    <th:block th:unless="${reading.opens(row)}"><span th:replace="~{loadout/fragments/editor :: slotRow(${row}, 1)}"></span></th:block>
+    <details th:if="${reading.opens(row)}" class="lo-run" data-preserve-open data-testid="loadout-slot-values"
+             th:id="|loadout-slot-${row.slot().path()}|">
+        <summary><span th:replace="~{loadout/fragments/editor :: slotRow(${row}, 1)}"></span><svg
+            class="krt-icon" aria-hidden="true"><use href="#krt-icon-chevron-down"/></svg></summary>
+        <div class="lo-panel lo-values">
+            <p th:if="${row.stale() and row.slot().entry() != null and row.slot().entry().part() != null}" class="form-hint"
+               th:text="#{loadout.reading.stale(${row.slot().entry().part().displayName(#locale)})}">Attrition-3 passt nicht mehr. Es z&auml;hlt das Werksteil.</p>
+            <dl>
+                <div th:each="quality : ${reading.qualitiesOf(row)}" class="lo-value" data-testid="loadout-reading-quality">
+                    <dt th:text="${quality.name() == null} ? #{loadout.reading.quality.position(${quality.number()})} : #{loadout.reading.quality(${quality.numbered()} ? |${quality.name()} (${quality.number()})| : ${quality.name()})}">Qualit&auml;t: Emitter</dt>
+                    <dd th:text="${quality.quality()}">640</dd>
+                </div>
+                <div th:each="line : ${reading.valuesOf(row)}" class="lo-value">
+                    <dt><span th:text="${line.label()}">Flugweite</span>
+                        <span th:if="${line.assumption() != null}" class="chip chip--info" th:text="#{loadout.chip.estimated}">Gesch&auml;tzt</span></dt>
+                    <dd th:text="${line.text()}">2.400 m</dd>
+                </div>
+            </dl>
+            <ul th:if="${!#lists.isEmpty(reading.assumptionsOf(row))}" class="lo-assumptions">
+                <li th:each="assumption : ${reading.assumptionsOf(row)}"><strong th:text="|#{loadout.chip.estimated}:|">Gesch&auml;tzt:</strong>
+                    <span th:text="#{__${'loadout.assumption.' + assumption.name()}__}">Die Annahme.</span></li>
+            </ul>
+        </div>
+    </details>
+</th:block>
+
+<!--/* The dialog a page opens a loadout in; the script fills its container. */-->
+<th:block th:fragment="dialog">
+    <th:block th:replace="~{kernel/fragments/modal-wrapper :: modal(modalId='loadout-window-modal', titleKey='loadout.window.title', variant='lo-window', body=~{::loadout-window-body})}">
+        <th:block th:ref="loadout-window-body">
+            <div class="krt-modal-body">
+                <div id="loadout-window" data-testid="loadout-window"
+                     th:attr="data-load-error=#{loadout.error.refresh},data-gone=#{loadout.window.gone}"></div>
+            </div>
+        </th:block>
+    </th:block>
+</th:block>
+</body>
+</html>
