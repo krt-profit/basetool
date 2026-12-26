@@ -121,6 +121,11 @@ function sourceOf(searched) {
         : { [NAMED[kind]]: /** @type {HTMLSelectElement} */ (dialogPart('route')).value };
 }
 
+/** Closes the dialog without adding a route. */
+export function closeAddDialog() {
+    krtModal.close(`${ADD_DIALOG}-modal`);
+}
+
 /**
  * Asks for a source, a name and a note and adds the route.
  *
@@ -159,7 +164,7 @@ export function openAddDialog(missionId, { routesVersion }, searched, onDone) {
             errorMessage: routeText('mission.failed'),
             submitter: event.submitter,
             onSuccess: (stored) => {
-                krtModal.close(`${ADD_DIALOG}-modal`);
+                closeAddDialog();
                 onDone(stored);
             },
         });

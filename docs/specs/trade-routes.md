@@ -2536,8 +2536,8 @@ Decided by the owner on 2026-12-26.
   once the mission is over, the drive out of a loadout is for its owner and admins only.
 - Completing, cancelling and reopening a mission publishes the section `routes` (REQ-TRADE-185). An open
   tab then drops a running computation, its result, a running fleet search and what the manager typed
-  and did not store, and shows the stored plan alone with a line that says why. Reopening brings
-  computing, the marks and adding back, for an opened plan at once.
+  and did not store, closes the dialog that adds a route, and shows the stored plan alone with a line
+  that says why. Reopening brings computing, the marks and adding back, for an opened plan at once.
 - A transfer leg of a route chain (REQ-TRADE-103) is stored nowhere. It is computed from the stored
   stops and drives on the current map.
 
@@ -2551,8 +2551,8 @@ Decided by the owner on 2026-12-26.
   the same time.
 - [x] A copy flies the ships of the stored plan and names a reader outside the circle no drive of a
   loadout.
-- [x] A tab that is open while the mission ends leaves its computation and shows the stored plan alone;
-  once the mission is opened again it computes again.
+- [x] A tab that is open while the mission ends leaves its computation, closes the dialog that adds a
+  route and shows the stored plan alone; once the mission is opened again it computes again.
 
 **Enforced by:** `MissionRouteViewsTest`, `MissionRouteJobsTest`, `MissionRouteFreezeTest`,
 `MissionRoutesControllerTest`, `RouteLockOrderIntegrationTest`, `MissionNotificationPublisherTest`,

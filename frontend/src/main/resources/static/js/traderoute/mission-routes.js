@@ -26,7 +26,7 @@ import { showFrontendErrorToast } from '/js/kernel/toast.js';
 import { heldDraw } from '/js/traderoute/held-draw.js';
 import { crewCards, ownChains } from '/js/traderoute/mission-crew-card.js';
 import { plainFleet, startingFleet } from '/js/traderoute/mission-fleet-form.js';
-import { openAddDialog } from '/js/traderoute/mission-route-add.js';
+import { closeAddDialog, openAddDialog } from '/js/traderoute/mission-route-add.js';
 import { MissionRouteList } from '/js/traderoute/mission-route-list.js';
 import { MissionRoutePanel } from '/js/traderoute/mission-route-panel.js';
 import { missionView, showComputed } from '/js/traderoute/mission-route-view.js';
@@ -123,12 +123,16 @@ class MissionRoutesTab {
      */
     take(routes) {
         if ((routes.routesVersion ?? 0) < (this.routes.routesVersion ?? 0)) return;
+        const isEnding = routes.frozen && !this.routes.frozen;
         this.routes = routes;
         if (this.panel && !routes.routes?.some(({ id }) => id === this.panel?.routeId)) {
             this.panel.view.jobs.leave();
             this.panel = null;
         }
-        if (routes.frozen) this.closeSearch();
+        if (isEnding) {
+            this.closeSearch();
+            closeAddDialog();
+        }
         this.draw();
     }
 
@@ -257,6 +261,7 @@ class MissionRoutesTab {
         const choices = await this.readChoices();
         if (!choices) return;
         if (this.panel) await this.toggle(this.panel.routeId);
+        if (this.routes.frozen) return;
         tabPart('found').hidden = false;
         const flying = fleet.map(({ unitId }) => /** @type {string} */ (unitId));
         this.search ??= {
@@ -287,7 +292,7 @@ class MissionRoutesTab {
         if (!this.search) return;
         const { view, fleet } = this.search;
         const storable = await view.storable();
-        if (!storable || storable.renewed) return;
+        if (!storable || storable.renewed || this.routes.frozen) return;
         openAddDialog(
             this.missionId,
             this.routes,
@@ -301,7 +306,7 @@ class MissionRoutesTab {
 
     /** Takes the search and its result off the page. */
     closeSearch() {
-        this.search?.view.jobs.leave();
+        this.search?.view.forget();
         tabPart('result').replaceChildren();
         tabPart('found').hidden = true;
     }

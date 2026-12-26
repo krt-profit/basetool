@@ -732,3 +732,46 @@ test('a mission that ends and reopens during the first reading computes its rout
 
     assert.equal(page.asked(`POST ${ONE}/open`).length, 1);
 });
+
+test('a search asked for as the mission ends does not start', async () => {
+    const choices = Promise.withResolvers();
+    const { page, told } = await tab({
+        slow: { '/api/proxy/trade-routes/choices': choices.promise },
+    });
+    await page.press('#mission-routes-search');
+    await told({ frozen: true });
+    choices.resolve(READS['GET /api/proxy/trade-routes/choices']().body);
+    await settle();
+
+    assert.equal(page.document.getElementById('mission-routes-found').hidden, true);
+    assert.equal(page.asked(`POST ${ROUTES}/search`).length, 0);
+});
+
+test('a found route opens no dialog once the mission ended', async () => {
+    const slow = {};
+    const { page, told } = await tab({
+        slow,
+        answers: { [`POST ${ROUTES}/search`]: () => ({ body: job([PLAN]) }) },
+    });
+    await page.press('#mission-routes-search');
+    const held = Promise.withResolvers();
+    slow[JOB] = held.promise;
+    await page.press('[data-route-action="adopt"]');
+    await told({ frozen: true });
+    held.resolve(job([PLAN]));
+    await settle();
+
+    assert.ok(!page.did.opened.includes(ADD_MODAL));
+});
+
+test('the end of the mission closes the open dialog that adds a route', async () => {
+    const { page, told } = await tab();
+    await page.press('#mission-routes-add');
+    assert.ok(page.did.opened.includes(ADD_MODAL));
+    await told({ routesVersion: 2 });
+    assert.deepEqual(page.did.closed, []);
+
+    await told({ frozen: true });
+    assert.deepEqual(page.did.closed, [ADD_MODAL]);
+    assert.equal(page.document.getElementById('mission-routes-frozen').hidden, false);
+});
