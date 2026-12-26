@@ -29,6 +29,7 @@ import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -733,4 +734,18 @@ public interface RefineryOrderRepository extends JpaRepository<RefineryOrder, UU
       @Nullable String createdClient,
       @Nullable Instant pickedUpAt,
       @Nullable String pickedUpClient) {}
+
+  /**
+   * Finds the missions linked to an order of the member that carries expenses.
+   *
+   * @param ownerId the owning member
+   * @return the mission ids
+   */
+  @Query(
+      """
+      SELECT DISTINCT r.missionId FROM RefineryOrder r
+      WHERE r.owner.id = :ownerId AND r.missionId IS NOT NULL
+        AND COALESCE(r.expenses, 0) + COALESCE(r.otherExpenses, 0) > 0
+      """)
+  Set<UUID> findMissionIdsWithCostsAdvancedBy(@Param("ownerId") UUID ownerId);
 }

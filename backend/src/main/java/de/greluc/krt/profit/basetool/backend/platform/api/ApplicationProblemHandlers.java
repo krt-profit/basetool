@@ -95,7 +95,9 @@ public abstract class ApplicationProblemHandlers extends RequestProblemHandlers 
       @NotNull AppException ex, HttpServletRequest request) {
     boolean suppressed = ex.disclosurePolicy() == ErrorDisclosurePolicy.SUPPRESSED;
     String detail =
-        suppressed ? tr(ex.detailKey()) : resolveDetail(ex.getMessage(), ex.detailKey());
+        suppressed
+            ? tr(ex.detailKey())
+            : resolveDetail(ex.getMessage(), ex.messageArguments(), ex.detailKey());
     ProblemDetail pd =
         problem(ex.status(), tr(ex.titleKey()), detail, request, ex.typeSuffix(), ex.code());
     if (suppressed) {
@@ -318,7 +320,7 @@ public abstract class ApplicationProblemHandlers extends RequestProblemHandlers 
         problem(
             AppExceptionKind.NOT_FOUND.status(),
             tr(AppExceptionKind.NOT_FOUND.titleKey()),
-            resolveDetail(ex.getMessage(), AppExceptionKind.NOT_FOUND.detailKey()),
+            resolveDetail(ex.getMessage(), List.of(), AppExceptionKind.NOT_FOUND.detailKey()),
             request,
             AppExceptionKind.NOT_FOUND.typeSuffix(),
             AppExceptionKind.NOT_FOUND.code());
