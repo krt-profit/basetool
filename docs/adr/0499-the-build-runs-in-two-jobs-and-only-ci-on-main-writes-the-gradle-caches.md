@@ -1,6 +1,6 @@
 # ADR-0499 — The build runs in two jobs, and only CI on `main` writes the Gradle caches
 
-- **Status:** Accepted
+- **Status:** Accepted · amended by [ADR-0502](0502-the-backends-tests-run-in-two-parallel-jobs.md): the backend's tests run in two jobs
 - **Date:** 2026-12-23
 - **Deciders:** Repository owner (@greluc)
 - **Related:** spec REQ-OPS-074, REQ-OPS-044, REQ-OPS-049, REQ-OPS-054 ([`deployment-delivery.md`](../specs/deployment-delivery.md)), REQ-MOD-005 ([`module-boundaries.md`](../specs/module-boundaries.md)) · amends [ADR-0276](0276-every-main-push-gets-its-own-ci-run-and-a-superseded-one-skips.md), [ADR-0325](0325-dependencies-are-checked-against-the-github-advisory-database.md) · [ADR-0246](0246-pull-requests-merge-through-a-merge-queue-not-the-strict-up-to-date-policy.md), [ADR-0310](0310-the-superseded-check-runs-only-on-a-main-push.md), [ADR-0498](0498-pull-requests-run-the-whole-e2e-suite-on-chromium-and-the-browser-sensitive-part-on-the-others.md)
