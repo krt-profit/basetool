@@ -99,19 +99,24 @@ class ExchangeLoadoutUndo {
   }
 
   /**
-   * Holds the items of every loadout the undo can bring back, before it writes one.
+   * Holds the items of every loadout and stock entry the undo can bring back, before it writes one.
    *
    * @param writes the client's writes
    * @param captured the loadouts captured with the ships the client deleted
+   * @param stock the items of the stock entries
    */
-  void holdItems(@NotNull ExchangeLoadoutWrites writes, @NotNull List<JsonNode> captured) {
+  void holdItems(
+      @NotNull ExchangeLoadoutWrites writes,
+      @NotNull List<JsonNode> captured,
+      @NotNull Set<UUID> stock) {
     restorer.holdItems(
         writes.byShip().values().stream()
             .flatMap(ship -> ship.loadoutsNewestFirst().stream())
             .map(Changed::before)
             .filter(Objects::nonNull)
             .toList(),
-        captured);
+        captured,
+        stock);
   }
 
   /**

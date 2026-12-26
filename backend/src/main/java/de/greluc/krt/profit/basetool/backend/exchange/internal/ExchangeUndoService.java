@@ -208,25 +208,20 @@ public class ExchangeUndoService {
               entry.getResource().name() + ':' + entry.getEntityKey(), _ -> new ArrayList<>())
           .add(entry);
     }
+    List<List<ExchangeJournalEntry>> ships = of(groups, EnumSet.of(ExchangeResource.SHIP));
+    ExchangeLoadoutWrites loadouts =
+        loadoutUndo.read(of(groups, EnumSet.of(ExchangeResource.LOADOUT)), ships);
+    loadoutUndo.holdItems(
+        loadouts, shipJournal.capturedLoadouts(ships), stockRestoration.itemsOf(groups.values()));
     refineryOrderJournal.lock(member, of(groups, EnumSet.of(ExchangeResource.REFINERY_ORDER)));
     ExchangeStockRestoration.Action stock =
         stockRestoration.prepare(member, groups.values(), pools);
-    ExchangeLoadoutWrites loadouts =
-        loadoutUndo.read(
-            of(groups, EnumSet.of(ExchangeResource.LOADOUT)),
-            of(groups, EnumSet.of(ExchangeResource.SHIP)));
     ExchangeEntryRestorer.UndoScope scope =
         new ExchangeEntryRestorer.UndoScope(
             member,
             clientId,
             SingletonSupplier.of(() -> seatEligibility.findStampableOrgUnitIds(member)),
-            shipLocks.lock(
-                member,
-                clientId,
-                shipsOf(groups, loadouts),
-                !of(groups, EnumSet.of(ExchangeResource.SHIP)).isEmpty()));
-    loadoutUndo.holdItems(
-        loadouts, shipJournal.capturedLoadouts(of(groups, EnumSet.of(ExchangeResource.SHIP))));
+            shipLocks.lock(member, clientId, shipsOf(groups, loadouts), !ships.isEmpty()));
     Map<String, ExchangeUndoSkipReason> reasons = new HashMap<>();
     groups.forEach((key, group) -> {
       if (!concernsLoadouts(group)) {

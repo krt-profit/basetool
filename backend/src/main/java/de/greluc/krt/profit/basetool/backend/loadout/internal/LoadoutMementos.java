@@ -169,18 +169,23 @@ class LoadoutMementos {
   }
 
   /**
-   * Holds every item of several loadouts against a merge in one pass.
+   * Holds every item of several loadouts, and some more, against a merge in one pass.
    *
    * @param loadouts the loadouts
    * @param captured the loadouts captured with their ships
+   * @param others the other items
    */
   @Transactional(propagation = Propagation.MANDATORY)
   public void holdItems(
-      @NotNull Collection<LoadoutMemento.Kept> loadouts, @NotNull Collection<JsonNode> captured) {
+      @NotNull Collection<LoadoutMemento.Kept> loadouts,
+      @NotNull Collection<JsonNode> captured,
+      @NotNull Collection<UUID> others) {
     List<LoadoutMemento.Kept> all = new ArrayList<>(loadouts);
     captured.forEach(
         ship -> all.addAll(objectMapper.treeToValue(ship, LoadoutMemento.class).loadouts()));
-    itemHold.hold(itemIds(all));
+    Set<UUID> items = itemIds(all);
+    items.addAll(others);
+    itemHold.hold(items);
   }
 
   private static @NotNull LoadoutMemento.Kept kept(

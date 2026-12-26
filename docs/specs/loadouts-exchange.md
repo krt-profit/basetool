@@ -242,9 +242,12 @@ The ports of the catalogue domains `loadouts` (REQ-CATX-025) and `items` (REQ-CA
 - **Ships are set back first, then their loadouts, then the active marks.** An undo locks every ship it
   touches at its start, in the ascending order of REQ-LXCH-006. When it sets a ship back, the member's
   loaners are among them, since the end of the undo can end or change any of them. The marks of those ships
-  follow in the same order, and then the items of every loadout that can return, in one statement by id.
-- **An undo locks the refinery orders it sets back before any stock row or ship,** after the member's undo
-  lock (REQ-XCH-022) and the Profit hierarchy's shared lock (REQ-PATCH-065), since a patch change takes stock and ships under its exclusive one.
+  follow in the same order.
+- **An undo holds the items it can write once, before every other row:** those of the loadouts that can
+  return and those of the personal and shared stock it sets back, in one statement by id, right after the
+  member's undo lock (REQ-XCH-022). A catalogue item merge locks its two items in that order.
+- **An undo locks the refinery orders it sets back before any stock row or ship,** after the items and the
+  Profit hierarchy's shared lock (REQ-PATCH-065), since a patch change takes stock and ships under its exclusive one.
 - **The loadouts of a ship are set back together:** first the client's own go, then the others return in the
   reverse order of its writes. Names that went from one loadout to another go back, swapped ones included.
   A loadout that finds its name or place taken stays as it is, and so does each one that waits for it.
@@ -339,8 +342,9 @@ The ports of the catalogue domains `loadouts` (REQ-CATX-025) and `items` (REQ-CA
   *`ExchangeLoadoutUndoShipsTest`*
 - [x] An undo locks the marks of its ships in ascending order of the ids, and its refinery orders before its
   stock rows and its ships. *`ExchangeLoadoutLockOrderTest`*
-- [x] An undo of several loadouts, and one that brings several ships with loadouts back, waits for a merge of
-  two of their items and then restores them. *`ExchangeLoadoutItemRaceTest`*
+- [x] An undo of several loadouts, one that brings several ships with loadouts back, and one of a loadout
+  beside personal or shared stock waits for a merge of two of their items and then restores them.
+  *`ExchangeLoadoutItemRaceTest`*
 - [x] The loadouts of a loaner the undo ends are named to the member who undoes, and announced to the
   member when an administrator does; a loaner that is still granted keeps them. *`ExchangeUndoLoanersTest`*
 - [x] A delete counts whatever counters it sends, and two sets at once do not pass the guard together.

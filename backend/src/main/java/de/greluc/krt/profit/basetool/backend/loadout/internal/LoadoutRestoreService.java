@@ -61,8 +61,11 @@ public class LoadoutRestoreService implements LoadoutRestorer {
 
   @Override
   public void holdItems(
-      @NotNull Collection<LoadoutState> formers, @NotNull Collection<JsonNode> captured) {
-    mementos.holdItems(formers.stream().map(LoadoutRestoreService::kept).toList(), captured);
+      @NotNull Collection<LoadoutState> formers,
+      @NotNull Collection<JsonNode> captured,
+      @NotNull Collection<UUID> others) {
+    mementos.holdItems(
+        formers.stream().map(LoadoutRestoreService::kept).toList(), captured, others);
   }
 
   @Override

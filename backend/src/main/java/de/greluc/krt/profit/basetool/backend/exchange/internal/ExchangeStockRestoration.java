@@ -39,6 +39,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -60,6 +61,32 @@ class ExchangeStockRestoration {
   private final ExchangeHistoricalStockLots catalogue;
   private final ExchangeChangeRepository changes;
   private final ExchangeOrgUnitService orgUnits;
+
+  /**
+   * Lists the items of every lot and shared entry the groups can bring back, which the caller holds
+   * against a merge before {@link #prepare} writes the first of them (REQ-LXCH-008).
+   *
+   * @param groups the journal entries by entry, stock or not
+   * @return the items' ids
+   */
+  Set<UUID> itemsOf(@NotNull Collection<List<ExchangeJournalEntry>> groups) {
+    return ExchangeHistoricalStockLots.itemsOf(
+        groups.stream().flatMap(List::stream).flatMap(this::lotKeys));
+  }
+
+  private Stream<String> lotKeys(ExchangeJournalEntry entry) {
+    return switch (entry.getResource()) {
+      case STOCK -> Stream.of(entry.getEntityKey());
+      case ORG_STOCK ->
+          Stream.concat(sharedLot(entry.getBeforeState()), sharedLot(entry.getAfterState()));
+      case BLUEPRINT, SHIP, REFINERY_ORDER, LOANER, LOADOUT, LOADOUT_NOTE -> Stream.empty();
+    };
+  }
+
+  private Stream<String> sharedLot(@Nullable String json) {
+    var state = orgJournal.read(json);
+    return state == null ? Stream.empty() : Stream.of(state.lotKey());
+  }
 
   /** Prepares every stock group and executes only its confirmed named-entry prefix. */
   Action prepare(

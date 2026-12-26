@@ -39,13 +39,17 @@ public interface LoadoutRestorer {
 
   /**
    * Holds every item that several loadouts name against a merge until the transaction ends, all in
-   * one pass by id as a merge takes them (REQ-LOADOUT-020). Call it before the first of them comes
-   * back.
+   * one pass by id as a merge takes them (REQ-LOADOUT-020). Call it before the transaction's first
+   * write that names an item.
    *
    * @param formers the loadouts as they are to be again
    * @param captured the captured loadouts of the ships that come back
+   * @param others the items the transaction's other writes name
    */
-  void holdItems(@NotNull Collection<LoadoutState> formers, @NotNull Collection<JsonNode> captured);
+  void holdItems(
+      @NotNull Collection<LoadoutState> formers,
+      @NotNull Collection<JsonNode> captured,
+      @NotNull Collection<UUID> others);
 
   /**
    * Puts loadouts of one ship back together, so one may take the name or the place another of them

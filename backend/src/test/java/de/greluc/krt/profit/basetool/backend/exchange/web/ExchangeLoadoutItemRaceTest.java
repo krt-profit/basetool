@@ -24,7 +24,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeCaller;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeOrgStockWriteService;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeStockWriteService;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeUndoService;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeOrgStockChangeSet;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeStockChangeSet;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCommands;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCreateRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutDraft;
@@ -32,6 +37,7 @@ import de.greluc.krt.profit.basetool.backend.loadout.api.SlotEntryRequest;
 import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
 import de.greluc.krt.profit.basetool.backend.support.LockRace;
+import de.greluc.krt.profit.basetool.backend.support.TestPlaces;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -57,17 +63,25 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.context.WebApplicationContext;
+import tools.jackson.databind.ObjectMapper;
 
 /**
- * A write of several loadouts that names both items of a merge, the one the merge locks last first,
- * does not end in a deadlock with it (REQ-LXCH-006, REQ-LOADOUT-020). Writes commit.
+ * A write of several loadouts, or an undo of loadouts and stock, that names both items of a merge,
+ * the one the merge locks last first, does not end in a deadlock with it (REQ-LXCH-006,
+ * REQ-LXCH-008, REQ-LOADOUT-020). Writes commit.
  */
 @SpringBootTest
 class ExchangeLoadoutItemRaceTest {
 
+  private static final int PIECES = 2;
+  private static final String PLACE = "Item race ";
+
   @Autowired private WebApplicationContext context;
   @Autowired private LoadoutCommands commands;
   @Autowired private ExchangeUndoService undoService;
+  @Autowired private ExchangeStockWriteService stockWrites;
+  @Autowired private ExchangeOrgStockWriteService orgStockWrites;
+  @Autowired private ObjectMapper objectMapper;
   @Autowired private GameItemRepository items;
   @Autowired private TransactionTemplate transactions;
   @Autowired private JdbcTemplate jdbc;
@@ -157,6 +171,36 @@ class ExchangeLoadoutItemRaceTest {
         .containsExactly(high, low);
   }
 
+  @Test
+  void anUndoOfASharedEntryAndALoadout_waitsForTheMerge_andThenBringsBothBack() throws Exception {
+    UUID pool = pool();
+    UUID entry = stock(high, pool);
+    UUID ship = stage.ship(member, false);
+    UUID loadout = loadout(ship, "First", low);
+    assertThat(orgStockWrites.applyConfirmed(caller(), bookOut(pool, entry)).applied())
+        .isEqualTo(1);
+    applied(slot(loadout, null), 1);
+
+    assertThat(besideAMerge(this::undone)).isEqualTo(2);
+
+    assertThat(guns(ship)).containsExactly(low);
+    assertThat(pieces(high)).isEqualTo(PIECES);
+  }
+
+  @Test
+  void anUndoOfALoadoutAndAPersonalLot_waitsForTheMerge_andThenBringsBothBack() throws Exception {
+    UUID lot = stock(low, null);
+    UUID ship = stage.ship(member, false);
+    UUID loadout = loadout(ship, "First", high);
+    assertThat(stockWrites.applyConfirmed(caller(), emptied(low, lot)).applied()).isEqualTo(1);
+    applied(slot(loadout, null), 1);
+
+    assertThat(besideAMerge(this::undone)).isEqualTo(2);
+
+    assertThat(guns(ship)).containsExactly(high);
+    assertThat(pieces(low)).isEqualTo(PIECES);
+  }
+
   /**
    * Runs a write that starts while a merge of the two items waits for the first of them, and lets
    * the merge go on once the write waits as well.
@@ -233,6 +277,81 @@ class ExchangeLoadoutItemRaceTest {
                 "SELECT equipment_version FROM ship_loadout WHERE id = ?", Long.class, loadout),
             "{\"slot\":\"%s\",\"itemBt\":%s}"
                 .formatted(ExchangeLoadoutStage.NOSE, gun == null ? null : "\"" + gun + "\""));
+  }
+
+  private @NotNull ExchangeCaller caller() {
+    return new ExchangeCaller(member, stage.client, ExchangeLoadoutStage.KEY);
+  }
+
+  /** Stores a unit whose pool the member writes as its Logistician. */
+  private @NotNull UUID pool() {
+    UUID unit = UUID.randomUUID();
+    jdbc.update(
+        "INSERT INTO org_unit (id, kind, name, shorthand, active, is_profit_eligible)"
+            + " VALUES (?, 'SPECIAL_COMMAND', ?, ?, TRUE, FALSE)",
+        unit,
+        "Pool " + unit,
+        "L" + unit.toString().substring(0, 8));
+    jdbc.update(
+        "INSERT INTO org_unit_membership (user_id, org_unit_id, role, is_logistician)"
+            + " VALUES (?, ?, 'MEMBER', TRUE)",
+        member,
+        unit);
+    return committed.orgUnit(unit);
+  }
+
+  /**
+   * Stores pieces of an item the member holds at a place of its own.
+   *
+   * @param item the item
+   * @param pool the unit that shares them, or {@code null} for the member's own
+   * @return the entry's id, which its place has as well
+   */
+  private @NotNull UUID stock(@NotNull UUID item, @Nullable UUID pool) {
+    UUID id = UUID.randomUUID();
+    committed.place(TestPlaces.insertLocation(jdbc, id, PLACE + id));
+    jdbc.update(
+        "INSERT INTO inventory_item (id, version, user_id, game_item_id, location_id, amount,"
+            + " personal, stolen, owning_org_unit_id) VALUES (?, 0, ?, ?, ?, ?, ?, FALSE, ?)",
+        id,
+        member,
+        item,
+        id,
+        PIECES,
+        pool == null,
+        pool);
+    return id;
+  }
+
+  private @NotNull ExchangeOrgStockChangeSet bookOut(@NotNull UUID pool, @NotNull UUID entry) {
+    return objectMapper.readValue(
+        """
+        {"dryRun":false,"ops":[{"op":"book-out","unit":"%s","entry":"%s","version":0,
+          "quantity":{"amount":%d,"unit":"PIECE"}}]}
+        """
+            .formatted(pool, entry, PIECES),
+        ExchangeOrgStockChangeSet.class);
+  }
+
+  private @NotNull ExchangeStockChangeSet emptied(@NotNull UUID item, @NotNull UUID place) {
+    return objectMapper.readValue(
+        """
+        {"dryRun":false,"ops":[{"op":"set-quantity","material":{"bt":"%s"},
+          "location":{"name":"%s"},"quality":0,"stolen":false,
+          "quantity":{"amount":0,"unit":"PIECE"},"expectedQuantity":{"amount":%d,"unit":"PIECE"}}]}
+        """
+            .formatted(item, PLACE + place, PIECES),
+        ExchangeStockChangeSet.class);
+  }
+
+  private int pieces(@NotNull UUID item) {
+    return Objects.requireNonNull(
+        jdbc.queryForObject(
+            "SELECT COALESCE(SUM(amount), 0)::int FROM inventory_item"
+                + " WHERE user_id = ? AND game_item_id = ?",
+            Integer.class,
+            member,
+            item));
   }
 
   private void applied(@NotNull String ops, int count) {
