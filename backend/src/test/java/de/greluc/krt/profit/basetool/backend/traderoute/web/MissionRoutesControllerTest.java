@@ -474,8 +474,9 @@ class MissionRoutesControllerTest {
         .andExpect(jsonPath("$.plan.stops").isNotEmpty());
     ended(perform(reader, post(path("/" + first + "/copy")), ""), reader);
     perform(manager, put(path("/" + first + "/label")), label(0)).andExpect(status().isOk());
-    perform(manager, put(path("/order")), order(2, second, first)).andExpect(status().isOk());
-    perform(manager, delete(path("/" + second)).param("routesVersion", "3"), "")
+    int version = JsonPath.read(body(list(reader)), "$.routesVersion");
+    perform(manager, put(path("/order")), order(version, second, first)).andExpect(status().isOk());
+    perform(manager, delete(path("/" + second)).param("routesVersion", "" + (version + 1)), "")
         .andExpect(status().isOk());
 
     turn("PLANNED");
@@ -483,7 +484,7 @@ class MissionRoutesControllerTest {
         .andExpect(jsonPath("$.frozen").value(false))
         .andExpect(jsonPath("$.routes[0].fleetChanged").value(true));
     ended(perform(reader, post(path("/" + first + "/open")), ""), reader);
-    add(4).andExpect(status().isCreated());
+    add(version + 2).andExpect(status().isCreated());
   }
 
   @Test
