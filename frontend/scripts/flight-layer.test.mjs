@@ -22,7 +22,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { flight, load as loading } from './flight-harness.mjs';
-import { FLIGHT, openFlight } from './flight-page.mjs';
+import { FLIGHT, openFlight, REST } from './flight-page.mjs';
 
 const LAYER = 'flight-layer';
 const FINISH = `POST ${FLIGHT}/flight-1/finish`;
@@ -96,4 +96,12 @@ test('the late end of a view that is gone leaves the open one alone', async () =
     assert.match(page.text(), /flight\.position<1\|2> Terminal b/);
     assert.deepEqual(page.did.closed, []);
     assert.ok(!page.did.successes.some((text) => text.startsWith('flight.over')));
+});
+
+test('a view that is closed waits for nothing', async () => {
+    const page = await openFlight(flight(['a', 'b'], { step: 1 }), {}, { rested: false });
+    const waiting = () => Object.values(page.did.timers).filter(({ delay }) => delay === REST);
+    assert.equal(waiting().length, 1, 'its buttons rest at first');
+    page.document.getElementById(LAYER).fire('close');
+    assert.equal(waiting().length, 0);
 });
