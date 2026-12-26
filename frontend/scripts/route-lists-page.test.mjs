@@ -198,6 +198,28 @@ test('a report whose refresh failed does not pull the focus later', async () => 
     assert.ok(page.document.activeElement === elsewhere);
 });
 
+test('a report refused late leaves the answers of the dialog that is open by then', async () => {
+    const send = later();
+    const page = await place({
+        [RATED]: () => ({ body: { reportable: [good('PURCHASE'), good('SALE')] } }),
+        [`POST ${RATINGS}`]: () => send.answer,
+    });
+    const form = page.document.getElementById('rating-report-modal-form');
+    await page.press(`[data-rating-report="${keyOf('SALE')}"]`);
+    await page.press('[data-rating-ask]');
+    form.fire('submit', { submitter: form.querySelector('[type="submit"]') });
+    page.dismiss('rating-report-modal');
+    await page.press(`[data-rating-report="${keyOf('PURCHASE')}"]`);
+    await page.press('[data-rating-ask][data-rating-value="0"]');
+    await send.arrive({ status: 422, body: { detail: 'refused' } });
+
+    const pressed = page.document.querySelectorAll('[data-rating-ask][aria-pressed="true"]');
+    assert.deepEqual(
+        pressed.map(({ dataset }) => dataset.ratingValue),
+        ['0'],
+    );
+});
+
 /** Opens the page with the stored routes of a member of two units. */
 const lists = (answers = {}) =>
     openPage({

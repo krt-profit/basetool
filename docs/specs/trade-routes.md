@@ -2683,7 +2683,8 @@ in both message bundles. Phone means up to 768 px.
 - A dialog that marks, replans, extends or settles the shown route belongs to that route, and a report
   goes to the terminal the dialog names. When another plan or another route of the result shows by the
   time of a press in it, or when the ways it offers arrive, the dialog closes, a message says so and
-  nothing is sent. The answer to a dialog that was closed changes no later opening and opens no page.
+  nothing is sent. The answer to a dialog that was closed changes no later opening, the answers chosen in
+  it included, and opens no page.
 - An edit that still runs when another result takes the place of its route ends with the same message.
 - About a route the manager took out of the mission, a plan that is still being stored or computed says
   nothing any more. A removal that fails leaves the messages as they are.

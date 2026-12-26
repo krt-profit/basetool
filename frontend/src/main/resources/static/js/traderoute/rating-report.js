@@ -227,7 +227,7 @@ export function openReportDialog(title, asks, onSent) {
         if (sent > 0) onSent();
         if (sent < reports.length) {
             answers.forget(sent);
-            showAnswers(list, answers);
+            if (dialog.isShown()) showAnswers(list, answers);
             return;
         }
         dialog.close();

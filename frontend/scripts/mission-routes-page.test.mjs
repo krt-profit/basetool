@@ -886,22 +886,27 @@ test('a refused plan is told while its route could not be removed', async () => 
     assert.deepEqual(page.did.errors, ['not yours', 'too many ships']);
 });
 
-test('a fleet plan that fails after its route was removed says nothing', async () => {
-    const plan = later();
-    const { page, open } = await waitingTab({ [`GET ${JOB}`]: () => ({ body: {} }) });
-    page.answers[`POST ${ONE}/plan`] = () => plan.answer;
-    page.answers[`DELETE ${ONE}?routesVersion=1`] = () => ({
-        body: { routesVersion: 2, limit: 10, manageable: true, routes: [summary(1, 'm2')] },
-    });
-    await open('m1');
-    const form = page.document.querySelector('[data-panel-fleet]');
-    form.fire('submit', { submitter: form.querySelector('[type="submit"]') });
-    await does(page, 'remove');
-    await plan.arrive({ status: 404, body: { detail: 'no such route' } });
+for (const [name, answer] of Object.entries({
+    fails: { status: 404, body: { detail: 'no such route' } },
+    ends: { body: job([PLAN]) },
+})) {
+    test(`a fleet plan that ${name} after its route was removed says nothing`, async () => {
+        const plan = later();
+        const { page, open } = await waitingTab({ [`GET ${JOB}`]: () => ({ body: {} }) });
+        page.answers[`POST ${ONE}/plan`] = () => plan.answer;
+        page.answers[`DELETE ${ONE}?routesVersion=1`] = () => ({
+            body: { routesVersion: 2, limit: 10, manageable: true, routes: [summary(1, 'm2')] },
+        });
+        await open('m1');
+        const form = page.document.querySelector('[data-panel-fleet]');
+        form.fire('submit', { submitter: form.querySelector('[type="submit"]') });
+        await does(page, 'remove');
+        await plan.arrive(answer);
 
-    assert.deepEqual([page.did.errors, page.did.successes.length], [[], 1]);
-    assert.equal(page.asked(`PUT ${ONE}/content`).length, 0);
-});
+        assert.deepEqual([page.did.errors, page.did.successes.length], [[], 1]);
+        assert.equal(page.asked(`PUT ${ONE}/content`).length, 0);
+    });
+}
 
 test('an added route whose answer is lost counts as added once the mission shows it', async () => {
     for (const shownAtOnce of [true, false]) {
