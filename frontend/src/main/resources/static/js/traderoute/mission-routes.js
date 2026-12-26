@@ -21,12 +21,14 @@
 
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtHtml } from '/js/kernel/krt-html.js';
+import { patchHtml } from '/js/kernel/krt-patch.js';
 import { showFrontendErrorToast } from '/js/kernel/toast.js';
+import { heldDraw } from '/js/traderoute/held-draw.js';
 import { crewCards, ownChains } from '/js/traderoute/mission-crew-card.js';
 import { plainFleet, startingFleet } from '/js/traderoute/mission-fleet-form.js';
 import { openAddDialog } from '/js/traderoute/mission-route-add.js';
+import { MissionRouteList } from '/js/traderoute/mission-route-list.js';
 import { MissionRoutePanel } from '/js/traderoute/mission-route-panel.js';
-import { routeTile } from '/js/traderoute/mission-route-tile.js';
 import { missionView, showComputed } from '/js/traderoute/mission-route-view.js';
 import { oneAtATime } from '/js/traderoute/one-at-a-time.js';
 import { missionRoutesUrl, storedRouteUrl } from '/js/traderoute/route-address.js';
@@ -72,6 +74,9 @@ class MissionRoutesTab {
         /** The routes whose plan could not be read. */
         this.lostPlans = /** @type {Set<string>} */ (new Set());
         this.alone = oneAtATime();
+        this.list = new MissionRouteList(tabPart('list'));
+        /** Draws the tab, after a press on it ended. */
+        this.draw = heldDraw(tabPart('tab'), () => this.render());
         this.panel = /** @type {MissionRoutePanel | null} */ (null);
         this.search = /** @type {{ view: RouteView, fleet: string[] } | null} */ (null);
         this.choices = /** @type {Promise<RouteChoices> | null} */ (null);
@@ -96,22 +101,45 @@ class MissionRoutesTab {
 
     /** Reads the mission's routes and draws them in place. */
     async refresh() {
-        const before = this.panel?.route();
+        /** @type {MissionRoutes} */
+        let routes;
         try {
-            this.routes = await krtFetch.getJson(this.url, { key: 'mission-routes' });
+            routes = await krtFetch.getJson(this.url, { key: 'mission-routes' });
         } catch (error) {
             const lost = /** @type {Error} */ (error).name !== 'AbortError';
             tabPart('lost').hidden = !lost;
             return;
         }
         tabPart('lost').hidden = true;
-        if (this.panel && !this.routes.routes?.some(({ id }) => id === this.panel?.routeId)) {
+        this.take(routes);
+        await this.panel?.refresh();
+        await this.readPlans();
+    }
+
+    /**
+     * Takes a state of the mission's routes, unless their order is older than the known one.
+     *
+     * @param {MissionRoutes} routes the state
+     */
+    take(routes) {
+        if ((routes.routesVersion ?? 0) < (this.routes.routesVersion ?? 0)) return;
+        this.routes = routes;
+        if (this.panel && !routes.routes?.some(({ id }) => id === this.panel?.routeId)) {
             this.panel.view.jobs.leave();
             this.panel = null;
         }
-        this.render();
-        if (this.panel && before) await this.panel.refresh(before);
-        await this.readPlans();
+        this.draw();
+    }
+
+    /**
+     * Shows a change this page made. The next one can name the new order at once, whatever becomes of
+     * the reading that follows.
+     *
+     * @param {MissionRoutes} [answer] the routes as the write answered with them
+     */
+    async changed(answer) {
+        if (answer) this.take(answer);
+        await this.refresh();
     }
 
     /** Draws the head, the tiles and the crew's cards; the opened plan stays as it is. */
@@ -126,32 +154,13 @@ class MissionRoutesTab {
             button.hidden = !manageable;
             /** @type {HTMLButtonElement} */ (button).disabled = routes.length >= limit;
         }
-        const list = tabPart('list');
-        krtHtml.set(
-            list,
-            krtHtml`${routes.map((route, index) =>
-                routeTile(route, {
-                    index,
-                    count: routes.length,
-                    manageable,
-                    open: route.id === this.panel?.routeId,
-                }),
-            )}`,
-        );
-        if (this.panel) {
-            list.querySelector(
-                `[data-mission-route="${this.panel.routeId}"] [data-mission-plan]`,
-            )?.append(this.panel.box);
-        }
+        this.list.draw(routes, manageable, this.panel);
         this.renderCrew();
     }
 
     /** Draws the cards of the member's own units. */
     renderCrew() {
-        krtHtml.set(
-            tabPart('crew'),
-            krtHtml`${crewCards(this.routes, this.plans, this.lostPlans)}`,
-        );
+        patchHtml(tabPart('crew'), krtHtml`${crewCards(this.routes, this.plans, this.lostPlans)}`);
     }
 
     /** Reads the plans the member's own units fly and draws their cards with them. */
@@ -165,7 +174,7 @@ class MissionRoutesTab {
         );
         if (outdated.length === 0) return;
         await Promise.all(outdated.map(({ id = '' }) => this.readPlan(id)));
-        this.renderCrew();
+        this.draw();
     }
 
     /**
@@ -204,13 +213,11 @@ class MissionRoutesTab {
                 missionId: this.missionId,
                 choices,
                 routes: () => this.routes,
-                onChanged: () => this.refresh(),
+                onChanged: (answer) => this.changed(answer),
             });
         }
-        this.render();
-        /** @type {HTMLElement | null} */ (
-            tabPart('list').querySelector(`[data-mission-route="${routeId}"] [data-mission-open]`)
-        )?.focus();
+        this.draw();
+
         await this.panel?.open();
     }
 
@@ -226,7 +233,7 @@ class MissionRoutesTab {
         const from = routeIds.indexOf(routeId);
         const to = way === 'up' ? from - 1 : from + 1;
         [routeIds[from], routeIds[to]] = [routeIds[to], routeIds[from]];
-        await krtFetch.write({
+        const { ok, body } = await krtFetch.write({
             method: 'PUT',
             url: `${this.url}/order`,
             payload: { routesVersion, routeIds },
@@ -234,12 +241,7 @@ class MissionRoutesTab {
             errorMessage: routeText('mission.failed'),
             submitter: false,
         });
-        await this.refresh();
-        const tile = tabPart('list').querySelector(`[data-mission-route="${routeId}"]`);
-        const again = tile?.querySelector(`[data-mission-move="${way}"]:not(:disabled)`);
-        /** @type {HTMLElement | null | undefined} */ (
-            again ?? tile?.querySelector('[data-mission-move]:not(:disabled)')
-        )?.focus();
+        await this.changed(ok ? body : undefined);
     }
 
     /** Searches routes for every unit that can join, to add one of them. */
@@ -288,9 +290,9 @@ class MissionRoutesTab {
             this.missionId,
             this.routes,
             { source: storable.route, fleet, title: view.title() },
-            () => {
+            (stored) => {
                 this.closeSearch();
-                void this.refresh();
+                void this.changed(stored);
             },
         );
     }
@@ -325,7 +327,12 @@ class MissionRoutesTab {
         document
             .getElementById('mission-routes-add')
             ?.addEventListener('click', () =>
-                openAddDialog(this.missionId, this.routes, null, () => void this.refresh()),
+                openAddDialog(
+                    this.missionId,
+                    this.routes,
+                    null,
+                    (stored) => void this.changed(stored),
+                ),
             );
         document
             .getElementById('mission-routes-search')

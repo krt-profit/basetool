@@ -27,6 +27,7 @@ import { job, load, route, stop, trade } from './route-harness.mjs';
 const {
     crewCards,
     firstRoute,
+    fixedStops,
     fleetTable,
     operationRoutes,
     ownChains,
@@ -55,6 +56,7 @@ const {
     [
         'crewCards',
         'firstRoute',
+        'fixedStops',
         'fleetTable',
         'operationRoutes',
         'ownChains',
@@ -238,13 +240,22 @@ test('the form reads the flying units with their capital, reserve and drive', ()
 
 test('the stored pins are set, and a route too long for a search offers none', () => {
     const planned = route([stop('a', [], { pinned: true }), stop('b', [])]);
-    const switches = String(pinnedStops(planned, 6));
+    const switches = String(pinnedStops(planned, 6, null));
 
     assert.match(switches, /aria-pressed="true" data-mission-pin="a">1 · Terminal a/);
     assert.match(switches, /aria-pressed="false" data-mission-pin="b"/);
-    const long = String(pinnedStops(planned, 1));
+    const long = String(pinnedStops(planned, 1, null));
     assert.doesNotMatch(long, /data-mission-pin/);
     assert.match(long, /mission\.pins\.long&lt;1/);
+});
+
+test('the chosen stops take the place of the stored pins, on the route and in its order', () => {
+    const planned = route([stop('a', [], { pinned: true }), stop('b', []), stop('c', [])]);
+
+    assert.deepEqual(fixedStops(planned, 6, null), ['a']);
+    assert.deepEqual(fixedStops(planned, 6, []), []);
+    assert.deepEqual(fixedStops(planned, 6, ['gone', 'c', 'b']), ['b', 'c']);
+    assert.deepEqual(fixedStops(planned, 2, ['b']), []);
 });
 
 test('an empty stop time is left out, a zero is kept', () => {

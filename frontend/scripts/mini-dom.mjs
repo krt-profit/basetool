@@ -29,7 +29,7 @@ const TOKEN =
     /<!--[\s\S]*?-->|<\/([\w:-]+)\s*>|<([\w:-]+)((?:\s+[^\s=>/]+(?:="[^"]*")?)*)\s*(\/?)>/g;
 const ATTRIBUTE = /([^\s=]+)(?:="([^"]*)")?/g;
 const SIMPLE =
-    /:(has|not)\(((?:[^()]|\([^()]*\))*)\)|:(disabled|checked)|\[([\w-]+)(?:="([^"]*)")?\]|\.([\w-]+)|#([\w-]+)|([\w-]+|\*)/gy;
+    /:(has|not)\(((?:[^()]|\([^()]*\))*)\)|:(disabled|checked|focus)|\[([\w-]+)(?:="([^"]*)")?\]|\.([\w-]+)|#([\w-]+)|([\w-]+|\*)/gy;
 
 const decode = (text) => text.replace(/&(\w+|#\w+);/g, (whole, name) => ENTITIES[name] ?? whole);
 const attributeOf = (name) =>
@@ -206,7 +206,10 @@ class MiniElement {
     }
 
     append(...nodes) {
-        for (const node of nodes) this.childNodes.push(this.adopt(node));
+        for (const node of nodes) {
+            this.adopt(node);
+            this.childNodes.push(node);
+        }
     }
 
     replaceChildren(...nodes) {
@@ -230,6 +233,12 @@ class MiniElement {
 
     remove() {
         this.parentNode?.drop(this);
+    }
+
+    before(node) {
+        const { parentNode } = this;
+        parentNode.adopt(node);
+        parentNode.childNodes.splice(parentNode.childNodes.indexOf(this), 0, node);
     }
 
     replaceWith(node) {
@@ -285,7 +294,9 @@ class MiniElement {
                     : test === 'not'
                       ? !this.matches(inner)
                       : state
-                        ? this.hasAttribute(state)
+                        ? state === 'focus'
+                            ? this.page.active === this
+                            : this.hasAttribute(state)
                         : attribute
                           ? value === undefined
                               ? this.hasAttribute(attribute)
@@ -344,6 +355,7 @@ class MiniElement {
     /** Takes back what was typed into the fields of a form. */
     reset() {
         for (const field of this.querySelectorAll('input, textarea')) field.typed = undefined;
+        for (const option of this.querySelectorAll('option')) option.chosen = undefined;
     }
 }
 

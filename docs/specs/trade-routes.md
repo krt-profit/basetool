@@ -2377,7 +2377,8 @@ Recorded in
 - "Für die Flotte optimieren" runs the full route search with the fleet as the ship list and the
   mission route's request (filters, objective, lists), for an existing route, pinned stops allowed,
   or for a new one. The stops of the stored route can be fixed beside the fleet; with a fixed stop
-  the search works as in REQ-TRADE-058, without one the whole route is searched anew.
+  the search works as in REQ-TRADE-058, without one the whole route is searched anew. The search
+  counts with the stored stop times, which the form says beside them.
 - The result replaces the stored plan only when the manager adopts it ("In den Einsatz
   übernehmen"); the notice of REQ-TRADE-100 follows.
 
@@ -2615,12 +2616,20 @@ in both message bundles. Phone means up to 768 px.
   the key figures, the per-ship table and the timeline with per-ship lists; for managers "Im Planer bearbeiten", "Für die Flotte
   optimieren" and "Aus dem Einsatz entfernen".
 - Besides the fleet table and the stop times the plan carries no edit control.
+- A refresh or another order leaves the opened plan, the field in use and what is typed on the page.
+  When the page itself stores a plan, what the plan does not hold (stop times beside an adopted
+  search, a value typed meanwhile, the chosen fixed stops) stays an unsaved change of the new plan.
+  After a change by somebody else the unsaved changes stay too, but the form says that they are based
+  on the old plan and stores none of them until the manager shows the new one.
 
 **Acceptance**
 
 - [x] A reader who does not manage the mission sees no write control.
+- [x] A price sync or a peer's reorder takes neither the focus nor a typed value from the opened plan.
+- [x] Storing the route of today or a fleet loses nothing the manager typed and did not store.
 
-**Enforced by:** `:frontend:testMissionRoutesJs`, `MissionRoutesTabRenderTest`
+**Enforced by:** `:frontend:testMissionRoutesJs`, `:frontend:testMissionRoutesPageJs`,
+`MissionRoutesTabRenderTest`
 
 #### REQ-TRADE-113 — A crew's part is a card above the mission's routes
 

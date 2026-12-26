@@ -24,47 +24,53 @@ import { editStops } from '/js/traderoute/route-stops.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
 /**
- * Renders a switch per stop, set for the ones the stored route holds fixed.
+ * Whether a route is too long for a search around fixed stops.
  *
  * @param {ApiDto<'TradeRoute'>} route the stored route
  * @param {number} searchStops the most stops a search plans
+ * @returns {boolean} whether no stop can be fixed
+ */
+const isTooLong = ({ stops = [] }, searchStops) => stops.length > searchStops;
+
+/**
+ * Finds the fixed stops.
+ *
+ * @param {ApiDto<'TradeRoute'>} route the stored route
+ * @param {number} searchStops the most stops a search plans
+ * @param {string[] | null} chosen the terminals the manager chose, null for those of the stored route
+ * @returns {string[]} the terminals of the route whose stops keep their position
+ */
+export function fixedStops(route, searchStops, chosen) {
+    if (isTooLong(route, searchStops)) return [];
+    const fixed = editStops(route)
+        .filter(({ terminalId, pinned }) => (chosen ? chosen.includes(terminalId) : pinned))
+        .map(({ terminalId }) => terminalId);
+    return [...new Set(fixed)];
+}
+
+/**
+ * Renders a switch per stop, set for the fixed ones.
+ *
+ * @param {ApiDto<'TradeRoute'>} route the stored route
+ * @param {number} searchStops the most stops a search plans
+ * @param {string[] | null} chosen the terminals the manager chose, null for those of the stored route
  * @returns {KrtHtml} the switches, or why no stop can be fixed
  */
-export function pinnedStops(route, searchStops) {
-    const long = (route.stops ?? []).length > searchStops;
+export function pinnedStops(route, searchStops, chosen) {
+    const long = isTooLong(route, searchStops);
+    const fixed = fixedStops(route, searchStops, chosen);
     return krtHtml`<fieldset class="route-set"><legend class="form-label">${routeText(
         'mission.pins',
     )}</legend>${
         long
             ? ''
             : krtHtml`<div class="krt-toggles">${editStops(route).map(
-                  ({ terminalId, pinned }, index) =>
-                      krtHtml`<button type="button" class="krt-toggle" aria-pressed="${pinned}" data-mission-pin="${terminalId}">${
+                  ({ terminalId }, index) =>
+                      krtHtml`<button type="button" class="krt-toggle" aria-pressed="${fixed.includes(terminalId)}" data-mission-pin="${terminalId}">${
                           index + 1
                       } · ${route.stops?.[index]?.terminalName}</button>`,
               )}</div>`
     }<p class="form-hint">${
         long ? routeText('mission.pins.long', searchStops) : routeText('mission.pins.hint')
     }</p></fieldset>`;
-}
-
-/**
- * Fixes a stop or frees it.
- *
- * @param {Element} button its switch
- */
-export function togglePin(button) {
-    button.setAttribute('aria-pressed', String(button.getAttribute('aria-pressed') !== 'true'));
-}
-
-/**
- * Reads the fixed stops.
- *
- * @param {ParentNode} form the form that holds the switches
- * @returns {string[]} their terminals
- */
-export function readPins(form) {
-    return [...form.querySelectorAll('[data-mission-pin]')]
-        .filter((button) => button.getAttribute('aria-pressed') === 'true')
-        .map((button) => /** @type {string} */ (button.getAttribute('data-mission-pin')));
 }
