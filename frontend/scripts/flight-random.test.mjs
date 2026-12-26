@@ -39,7 +39,7 @@ const ACTIONS = 9;
 const PAUSE = 15 * SECOND;
 
 /** How long the page has to find out about everything once the net is good. */
-const REST = 150 * SECOND;
+const REST = 700 * SECOND;
 
 const isTicked = (state, id) => state.loadingJobs.find((one) => one.id === id).actualScu !== null;
 const marksText = ({ route }) => JSON.stringify(route.marks ?? []);
@@ -200,9 +200,13 @@ function open(seed) {
 
 /** Takes a state of the flight and checks what the page says about a write once it knows its end. */
 function hear(page, act) {
-    act.liked ||= act.like(page.store.flight);
-    const { heard, write } = act;
-    if (heard || !['arrived', 'lost', 'missed'].includes(write?.state)) return;
+    const { store, faults } = page;
+    act.liked ||= act.like(store.flight);
+    const { heard, write, name, applied, was, still } = act;
+    if (write?.state === 'missed' && store.awaits(write) && applied && still(store.flight, was)) {
+        faults.push(`${name} is said to be missed on a flight that shows it`);
+    }
+    if (heard || !['arrived', 'lost'].includes(write?.state)) return;
     act.heard = true;
     if (write.state === 'arrived') counts(page, act);
     else deny(page, act);
@@ -224,7 +228,8 @@ function deny({ server, faults }, act) {
 /** Checks that what the page says is about a write to the flight it shows. */
 function checkWord({ store, asked, faults }) {
     const { word, flight } = store;
-    const isMeant = ({ write, on }) => write?.state === word && on === (flight?.id ?? null);
+    const isMeant = ({ name, write, on }) =>
+        write?.state === word && (on === (flight?.id ?? null) || (name === 'start' && !flight));
     if (word !== null && !asked.some(isMeant))
         faults.push(`"${word}" is about no write to this flight`);
 }

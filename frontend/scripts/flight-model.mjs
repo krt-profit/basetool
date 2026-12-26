@@ -28,11 +28,12 @@ import { job } from './route-harness.mjs';
 
 export const SECOND = 1_000;
 
-/** The longest a request of the net is under way, less than the minute a write may stay open. */
-const LATEST = 35 * SECOND;
+/** The longest a request of the net is under way, more than the minute after which the page gives it up. */
+const LATEST = 300 * SECOND;
 
-/** The longest the job of an edit runs. */
+/** The longest the job of an edit runs, and the longest of one that waits for others. */
 const PLANNING = 5 * SECOND;
+const QUEUED = 300 * SECOND;
 
 /** How many timers one sequence may run. */
 const MOST_TIMERS = 3_000;
@@ -124,7 +125,7 @@ export class Server {
     /** Takes a write to the flight. */
     write(url, payload) {
         const [id, what, jobId] = url.split('/flight/')[1]?.split('/') ?? [];
-        if (!id) return this.runs(payload.replacesFlightId) ? this.begin() : STALE;
+        if (!id) return this.canBegin(payload.replacesFlightId) ? this.begin() : STALE;
         if (!this.flight || !this.runs(id)) return GONE;
         if (what === 'position') return this.move(payload);
         if (what === 'loading-jobs') return this.tick(jobId, payload);
@@ -143,6 +144,11 @@ export class Server {
     /** Whether a flight runs, or none for null. */
     runs(id) {
         return (this.flight?.id ?? null) === id;
+    }
+
+    /** Whether a start is taken: no flight runs, or the one it names. */
+    canBegin(replacesFlightId) {
+        return this.flight === null || this.runs(replacesFlightId);
     }
 
     move({ fromStep, toStep }) {
@@ -206,15 +212,18 @@ export function net({ luck, time, server, owner, applied, changed }) {
         const running = { status: 200, body: job([], { id, status: 'RUNNING' }) };
         jobs.set(id, running);
         const end = bad(0.2) ? luck.oneOf(['lost before', 'lost after']) : 'told';
-        time.later(() => {
-            const { status, body } =
-                end === 'lost before' ? GONE : work(mine, () => server.edit(edit));
-            const done =
-                status === 200
-                    ? job([body.route], { id })
-                    : job([], { id, result: { refusal: STALE.body.code } });
-            jobs.set(id, end === 'told' ? { status: 200, body: done } : GONE);
-        }, luck.upTo(PLANNING));
+        time.later(
+            () => {
+                const { status, body } =
+                    end === 'lost before' ? GONE : work(mine, () => server.edit(edit));
+                const done =
+                    status === 200
+                        ? job([body.route], { id })
+                        : job([], { id, result: { refusal: STALE.body.code } });
+                jobs.set(id, end === 'told' ? { status: 200, body: done } : GONE);
+            },
+            luck.upTo(bad(0.2) ? QUEUED : PLANNING),
+        );
         return running;
     };
     /** Sends a request: it reaches the server after a while and is answered, or breaks off. */

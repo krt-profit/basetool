@@ -463,6 +463,22 @@ test('a refusal that comes after the time is up is told', async () => {
     assert.equal(store.word, 'lost');
 });
 
+test('a late confirmation counts although another device changed the flight since', async () => {
+    const before = flight(['a', 'b', 'c']);
+    const { store, backend, heard, giveUp } = await opened(before);
+    const write = store.move(before, 1);
+    await settle();
+    await giveUp();
+    const [hung, read] = [backend.take(), backend.take()];
+    read.resolve({ status: 200, body: before });
+    assert.equal((await write).reason, 'unknown');
+
+    hung.resolve({ status: 200, body: later(before, { step: 1 }) });
+    await settle();
+    await backend.answer(200, later(before, { step: 2 }, 2));
+    assert.deepEqual([heard.at(-1).late, store.word], [true, null]);
+});
+
 test('an open write is given up at the first read a minute after it was sent', async () => {
     const before = flight(['a', 'b', 'c']);
     const { store, timers, clock, backend, show } = await unconfirmed(before, (held) =>
@@ -480,13 +496,79 @@ test('an open write is given up at the first read a minute after it was sent', a
     assert.equal(store.word, 'unknown', 'a read that fails tells nothing');
     assert.equal((await show(before)).missed, true);
     assert.equal(store.word, 'missed');
-    const other = await show(later(before, { step: 1 }, 3));
-    assert.deepEqual([other.foreign, other.late], [true, false]);
 
     const next = store.tick(store.flight, before.loadingJobs[0], TICK);
     await backend.answer(200, ticked(before, {}, 4));
     assert.equal((await next).ok, true);
     assert.equal(store.word, null, 'the next write that counts takes the word away');
+});
+
+/** Opens a store that gave a write up, as nothing told its end for a minute. */
+async function givenUp(before, send) {
+    const page = await unconfirmed(before, send);
+    page.clock.now = OPEN_FOR;
+    assert.equal((await page.show(before)).missed, true);
+    return page;
+}
+
+test('a write that lands after it was given up counts after all, also once its word is away', async () => {
+    const before = flight(['a', 'b', 'c']);
+    const [buy] = before.loadingJobs;
+    for (const putAway of [
+        () => {},
+        ({ store }) => store.note(),
+        async ({ store, backend }) => {
+            const other = store.tick(store.flight, buy, TICK);
+            await backend.answer(200, ticked(before));
+            await other;
+        },
+    ]) {
+        const page = await givenUp(before, (held) => held.move(before, 1));
+        await putAway(page);
+        const landed = await page.show({ ...page.store.flight, step: 1, lastWriteAt: 'landed' });
+        assert.deepEqual([landed.late, landed.foreign], [true, false]);
+        assert.equal(page.store.word, null);
+    }
+});
+
+test('what is said of a write that was given up changes once the flight changed otherwise', async () => {
+    const before = flight(['a', 'b', 'c']);
+    const { store, show } = await givenUp(before, (held) => held.move(before, 1));
+    const other = await show(later(before, { step: 2 }));
+    assert.deepEqual([other.foreign, other.lost], [true, true]);
+    assert.equal(store.word, 'lost');
+});
+
+test('a write whose word the member put away is not brought up again by another change', async () => {
+    const before = flight(['a', 'b', 'c']);
+    const { store, show } = await givenUp(before, (held) => held.move(before, 1));
+    store.note();
+    const other = await show(later(before, { step: 2 }));
+    assert.deepEqual([other.foreign, other.lost], [true, false]);
+    assert.equal(store.word, null);
+});
+
+test('a write that was given up says nothing once its flight is over', async () => {
+    const before = flight(['a', 'b', 'c']);
+    const { store, show } = await givenUp(before, (held) => held.move(before, 1));
+    const over = await show(null);
+    assert.deepEqual([over.gone, over.lost], [false, false]);
+    assert.equal(store.word, null);
+});
+
+test('an edit that counts settles an earlier one that was given up', async () => {
+    const before = flight(['a', 'b', 'c']);
+    const { store, clock, heard } = await opened(before);
+    const wanted = editAim(before, editStops(before.route));
+    store.conclude(store.follow(wanted), before);
+    clock.now = OPEN_FOR;
+    store.take(before, true);
+    assert.equal(store.word, 'missed');
+
+    const again = store.follow(wanted);
+    again.told = true;
+    assert.equal(store.conclude(again, later(before, { routeCounter: 1 })), 'counts');
+    assert.deepEqual([heard.at(-1).late, store.word], [false, null]);
 });
 
 test('what did not count for a flight that is gone says nothing about the next one', async () => {

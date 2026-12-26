@@ -3484,18 +3484,27 @@ label is in both message bundles. Phone means up to 768 px.
   | It is as the write wants it. For an end another flight tells the same, as an ended one never comes back. | "Doch gespeichert", no toast about another device; the end screen for an end |
   | It changed otherwise, or the write was refused late. | The flight has changed, and its current state shows whether the change still counts; another device's change is told as such |
   | Its flight is over, whether another one runs or none. | A toast that this flight is over |
-  | Nothing new at the first successful read a minute after the write was sent; the page asks for that read itself. | The change did not arrive |
+  | Nothing new at the first successful read a minute after the write was sent; the page asks for that read itself. | It has not arrived so far: the current state does not show the change |
 
-  "Nicht gespeichert" is said only of a write the server refused, one that was not sent and one that did
-  not arrive. After a lost answer the page cannot know whether a write counted before the flight changed
+  **A write that has not arrived so far is not over.** Nothing bounds how long a request or the job of an
+  edit takes, so every later state of the flight and a late answer still tell its end by the same rules:
+  it is "Doch gespeichert" when it lands, also after the member put the word away or another write
+  counted. That it can no longer count is told only while the word stands.
+
+  "Nicht gespeichert" is said only of a write the server refused and one that was not sent. After a lost
+  answer the page cannot know whether a write counted before the flight changed
   or ended. Two that did count are told like that: an undo after which a tick emptied the steps, and an
   edit made on a leg the convoy flew back from, as the server fixed the stop ahead itself.
 
   What the page says about such a write stands until the member puts it away, the server confirms the
   next write, an edit of the route included, or the flight is over. Another write that counts does not
-  take away that one is unclear. A flight that is over takes everything the page says about it along: the view and
-  the bar of the next flight say nothing about it. Each start tells its own end above the route, whatever
-  became of other writes, also when the member ends the flight it was to replace.
+  take away that one is unclear. A flight that is over takes everything the page says about it along: the
+  view and the bar of the next flight say nothing about it.
+- **A start tells its own end above the route,** whatever became of other writes. It may still arrive when
+  the flight it was to replace is over, as the server then starts it. Without an answer for a minute the
+  page says that no new flight has started so far, and that the member can start again. Only one flight
+  runs in any case: the server refuses the later of the two (REQ-TRADE-135). When the first start has
+  arrived and the second is refused for it, the page says that the flight of the first one runs.
 - **Why a write does not count, and that nobody knows, stands in the page,** as error toasts stay away while
   the server is out of reach (REQ-FE-040): above the footer of the flight view, also when it opens again, in
   the bar of the running flight (REQ-TRADE-161), in the dialog
@@ -3528,6 +3537,11 @@ label is in both message bundles. Phone means up to 768 px.
 - [x] A write that arrives after its error or its time counts as the member's own, and a late end shows
   the end screen.
   *`flight-store.test.mjs`, `flight-seen.test.mjs`, `flight-outage.test.mjs`.*
+- [x] A write that lands after the page said that it had not arrived counts as the member's own, also when
+  that word was put away; so does a start.
+  *`flight-store.test.mjs`, `flight-outage.test.mjs`, `flight-start.test.mjs`.*
+- [x] A second start that meets the first one says that the flight of the first runs.
+  *`flight-start.test.mjs`.*
 - [x] An open write that another device's change overtook, that is refused late, whose flight is gone or
   that did not arrive within a minute ends with a word, and the view and the bar say the same.
   *`flight-store.test.mjs`, `flight-outage.test.mjs`.*
@@ -3535,10 +3549,10 @@ label is in both message bundles. Phone means up to 768 px.
   *`flight-outage.test.mjs`.*
 - [x] The next flight shows no notice, banner, new plan or chosen ship of the one before.
   *`flight-outage.test.mjs`, `flight-start.test.mjs`, `flight-seen.test.mjs`.*
-- [x] In random sequences of writes over a net that loses and delays them, with and without a second
-  device, the page ends on the flight of the server with nothing left unclear, says of no write that it
-  counts or does not count where the flight can tell otherwise, ends every open write with a word and
-  tells the change of another device as such.
+- [x] In random sequences of writes over a net that loses them and delays them by up to five minutes,
+  with and without a second device, the page ends on the flight of the server with nothing left unclear,
+  says of no write that it counts, does not count or has not arrived where the flight can tell otherwise,
+  ends every open write with a word and tells the change of another device as such.
   *`flight-random.test.mjs`.*
 
 #### REQ-TRADE-157 — On a leg the flight view shows the way and what follows

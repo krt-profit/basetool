@@ -26,6 +26,10 @@ import { FLIGHT, openFlight, stopClock } from './flight-page.mjs';
 import { job, route, stop } from './route-harness.mjs';
 
 const START = `POST ${FLIGHT}`;
+
+/** How long the page waits for an answer, in milliseconds. */
+const ANSWER_WITHIN = 10_000;
+
 const HELD = 'GET /api/proxy/trade-routes/jobs/job';
 const SAVED = {
     kind: 'saved',
@@ -126,6 +130,55 @@ test('a start that never arrived is said to be none', async (context) => {
     assert.match(page.status(), /^flight\.start\.unknown/);
     await timeIsUp(page);
     assert.match(page.status(), /^flight\.start\.missed/);
+
+    page.window.navigator.onLine = false;
+    await page.fly();
+    await page.signal();
+    assert.match(page.status(), /^flight\.start\.offline/, 'the word of the later start stays');
+
+    page.held.state = flight(['a', 'b'], { id: 'new' });
+    await page.signal();
+    assert.doesNotMatch(page.status(), /flight\.start/);
+    assert.match(page.did.successes.at(-1), /^flight\.late/);
+});
+
+test('a start refused late is said to be none, unless a later one has its own word', async (context) => {
+    const timeIsUp = stopClock(context);
+    for (const isLast of [true, false]) {
+        const answer = Promise.withResolvers();
+        const page = await openPlanner(null, {
+            answers: { [START]: () => ({ status: 400, after: answer.promise }) },
+        });
+        await page.fly();
+        await page.elapse(ANSWER_WITHIN);
+        assert.match(page.status(), /^flight\.start\.unknown/);
+        if (!isLast) {
+            await timeIsUp(page);
+            page.window.navigator.onLine = false;
+            await page.fly();
+        }
+        answer.resolve();
+        await page.settle();
+        assert.match(page.status(), isLast ? /^flight\.start\.refused/ : /^flight\.start\.offline/);
+    }
+});
+test('a second start that meets the first says that the first one runs', async (context) => {
+    const timeIsUp = stopClock(context);
+    const answers = [
+        () => ({ status: 504 }),
+        () => {
+            page.held.state = flight(['a', 'b'], { id: 'first' });
+            return { status: 409, body: { code: 'TRADE_ROUTE_FLIGHT_RUNNING' } };
+        },
+    ];
+    const page = await openPlanner(null, { answers: { [START]: () => answers.shift()() } });
+    await page.fly();
+    await timeIsUp(page);
+    await page.fly();
+    assert.equal(page.asked(START).length, 2);
+    assert.match(page.status(), /^flight\.start\.earlier/);
+    assert.equal(page.bar.hidden, false);
+    assert.deepEqual(page.did.errors, []);
 });
 
 test('a start that arrives after a later one failed takes its reason away', async () => {
@@ -291,7 +344,8 @@ const GIVEN_UP = {
 };
 
 for (const [name, answer] of Object.entries(GIVEN_UP)) {
-    test(`a start without an answer ends with a word once its flight is given up here: ${name}`, async () => {
+    test(`a start without an answer may still arrive once its flight is given up here: ${name}`, async (context) => {
+        const timeIsUp = stopClock(context);
         const page = await openPlanner(flight(['a', 'b'], { id: 'old' }), {
             answers: {
                 [START]: () => ({ status: 502 }),
@@ -310,6 +364,12 @@ for (const [name, answer] of Object.entries(GIVEN_UP)) {
         await page.settle();
         await page.press('[data-flight-act="abandon"]');
         await page.settle();
+        assert.match(page.status(), /^flight\.start\.unknown/);
+        await timeIsUp(page);
         assert.match(page.status(), /^flight\.start\.missed/);
+
+        page.held.state = flight(['a', 'b'], { id: 'new' });
+        await page.signal();
+        assert.doesNotMatch(page.status(), /flight\.start/);
     });
 }

@@ -42,22 +42,24 @@ export function startedFrom(source) {
 }
 
 /**
- * Says above the route that nobody knows whether the flight started, until the flight tells. A later start
- * says its own.
+ * Says above the route that nobody knows whether the flight started, and what the flight tells about it
+ * later. Each word is said once, so it does not replace that of a later start.
  *
  * @param {RouteView} view the result
  * @param {OpenWrite} start the start
  */
 function showUnknown(view, start) {
     view.showProblem(routeText('flight.start.unknown'));
+    let told = start.state;
     const stop = memberFlight.listen(() => {
-        if (memberFlight.awaits(start)) return;
-        stop();
+        if (!memberFlight.awaits(start)) stop();
         const { state } = start;
+        if (state === told) return;
         if (state === 'arrived') view.renderStatus();
-        if (state === 'lost' || state === 'missed') {
-            view.showProblem(routeText('flight.start.missed'));
+        else if (told === 'unknown') {
+            view.showProblem(routeText(`flight.start.${state === 'missed' ? state : 'refused'}`));
         }
+        told = state;
     });
 }
 
@@ -106,7 +108,8 @@ export async function fly(view) {
  * @returns {string} the text
  */
 function notStarted(reason, message) {
-    if (reason === 'offline' || reason === 'changed') return routeText(`flight.start.${reason}`);
-    if (reason === 'lost') return routeText('flight.start.missed');
+    if (reason === 'offline' || reason === 'changed' || reason === 'earlier') {
+        return routeText(`flight.start.${reason}`);
+    }
     return message ?? routeText('flight.start.refused');
 }

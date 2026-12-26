@@ -368,6 +368,12 @@ test('a write that did not arrive within a minute is given up, and the page says
     await timeIsUp(page);
     assert.match(page.notice(), /flight\.not\.missed/);
     assert.match(barSays(page), /flight\.not\.missed/);
+
+    const { loadingJobs } = page.held.state;
+    page.held.state = later(page.held.state, { loadingJobs: [TICKED, loadingJobs[1]] }, 3);
+    await page.signal();
+    assert.equal(page.notice(), '');
+    assert.match(page.toasts().at(-1), /^flight\.late/);
 });
 
 const ENTRIES = '/api/proxy/trade-routes/flight-history';

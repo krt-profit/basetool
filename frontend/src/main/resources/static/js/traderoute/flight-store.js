@@ -81,9 +81,10 @@ function isRefused(status, code) {
  *
  * @typedef {object} FlightOutcome
  * @property {boolean} ok whether the flight is as the member wanted it
- * @property {'offline' | 'changed' | 'lost' | 'ended' | 'refused' | 'unknown'} [reason] why it is not:
+ * @property {'offline' | 'changed' | 'lost' | 'ended' | 'refused' | 'earlier' | 'unknown'} [reason] why not:
  *     `changed` where the server refused it on an older state, `lost` where the flight changed and
- *     nobody knows whether it counted before, `unknown` while it may still count
+ *     nobody knows whether it counted before, `earlier` for a start whose place an earlier one took,
+ *     `unknown` while it may still count
  * @property {string | null} [message] the localized reason of the server
  * @property {any} [body] what the server answered
  * @property {OpenWrite} [write] the write whose end is unknown
@@ -151,6 +152,8 @@ export class FlightStore {
         this.open = new OpenWrites();
         /** What the listeners know about them. */
         this.said = /** @type {Word | null} */ (null);
+        /** Writes confirmed after their time was up, which count at the next read that begins then. */
+        this.confirmed = /** @type {Set<OpenWrite>} */ (new Set());
     }
 
     /** @returns {boolean} whether nobody knows yet what became of a write */
@@ -284,7 +287,7 @@ export class FlightStore {
     }
 
     /**
-     * Whether nobody knows yet what became of a write.
+     * Whether a write may still count.
      *
      * @param {OpenWrite} write the write
      * @returns {boolean} false once its end is known or a later write took its place
@@ -339,6 +342,8 @@ export class FlightStore {
         const flight = await this.ask();
         if (this.overtaken) return this.readCurrent();
         if (flight === undefined) return false;
+        for (const write of this.confirmed) write.told = true;
+        this.confirmed.clear();
         this.take(flight, true);
         return true;
     }
@@ -410,7 +415,10 @@ export class FlightStore {
             const none = { ok: false, status: 0, body: null };
             const settled = await this.within(answer, none);
             if (settled === none) {
-                void answer.then(() => this.read());
+                void answer.then(({ ok }) => {
+                    if (ok) this.confirmed.add(sent);
+                    return this.read();
+                });
             }
             const { ok, body } = settled;
             this.overtaken = true;
@@ -437,8 +445,10 @@ export class FlightStore {
         /** @type {FlightOutcome} */
         const refusal = { ok: false, reason: 'refused', message };
         if (refused && flight === undefined) return refusal;
+        const earlier = sent.aim.starts ? this.open.startBefore(sent) : undefined;
         const verdict = this.conclude(sent, flight);
         if (verdict === 'counts') return { ok: true };
+        if (earlier?.state === 'arrived') return { ok: false, reason: 'earlier' };
         if (refused) return refusal;
         if (verdict === 'open') return { ok: false, reason: 'unknown', write: sent };
         if (!sent.aim.starts && !isAbout(sent, this.flight)) {

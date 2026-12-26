@@ -126,13 +126,14 @@ const stopsText = (stops, ahead) =>
  * Describes a start.
  *
  * @param {string | null} replacesFlightId the flight that ends for it, null for none
- * @returns {Aim} another flight runs; a refusal tells of one that somebody else started
+ * @returns {Aim} another flight runs; a refusal tells of one that somebody else started. The server also
+ *     starts it when the flight it replaces is over
  */
 export const startAim = (replacesFlightId) => ({
     flightId: replacesFlightId,
     reached: (flight, status) =>
         isLost(status) && flight !== null && flight.id !== replacesFlightId,
-    arrives: (flight) => (flight?.id ?? null) === replacesFlightId,
+    arrives: (flight) => flight === null || flight.id === replacesFlightId,
     starts: true,
 });
 
