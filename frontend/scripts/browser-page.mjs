@@ -321,6 +321,10 @@ function detach(node) {
     const { active } = page;
     if (active && node.contains(active) && node.isConnected) {
         page.active = null;
+        if (page.composed) {
+            page.composed = null;
+            page.failures.push(new Error(`the composition in ${active.id} broke off`));
+        }
         if (page.reportsRemoval) finish(page.reportLeft(active));
     }
     if (!node.parentNode) return;
@@ -827,6 +831,12 @@ export class BrowserPage {
     failures = [];
     observers = new Set();
     pressed = null;
+    /**
+     * What an input method composes in the focused field: where it starts and what it holds so far.
+     *
+     * @type {{ start: number, text: string } | null}
+     */
+    composed = null;
 
     /**
      * Opens a page.
@@ -1015,6 +1025,7 @@ export class BrowserPage {
         if (element === this.active) return;
         if (element && !this.takesFocus(element)) return;
         const last = this.active;
+        if (this.composed) yield* this.endComposition();
         this.active = null;
         if (last) yield* this.reportLeft(last);
         if (!element?.isConnected || this.active) return;
@@ -1114,19 +1125,49 @@ export class BrowserPage {
         if (this.active) await this.#act(this.clickSteps(this.active));
     }
 
+    /** Ends the composition in the focused field and keeps its text. */
+    *endComposition() {
+        const { text } = this.composed;
+        this.composed = null;
+        yield* this.deliver(this.active, new PageEvent('compositionend', { data: text }));
+    }
+
+    /** Lets an input method show text in the focused field that the member has not confirmed. */
+    async compose(text) {
+        const field = this.active;
+        if (!(field instanceof TextControl) || !this.reaches(field)) return;
+        if (!this.composed) {
+            this.composed = { start: field.selectionStart, text: '' };
+            await this.#act(this.deliver(field, new PageEvent('compositionstart')));
+        }
+        const { start, text: last } = this.composed;
+        field.setSelectionRange(start, start + last.length);
+        this.composed.text = text;
+        await this.#insert(field, text, true);
+    }
+
+    /** Confirms what an input method shows. */
+    async confirm() {
+        if (this.composed) await this.#act(this.endComposition());
+    }
+
     /** Types one character into the focused field. */
     async key(char) {
         const field = this.active;
         if (!(field instanceof TextControl) || !this.reaches(field)) return;
+        await this.#insert(field, char, false);
+    }
+
+    /** Puts text in place of the marked one and reports it. */
+    async #insert(field, text, isComposing) {
         field.before ??= field.value;
         const shown = TEXT.get.call(field);
-
-        const caret = field.selectionStart + char.length;
-        field.shown = shown.slice(0, field.selectionStart) + char + shown.slice(field.selectionEnd);
+        const caret = field.selectionStart + text.length;
+        field.shown = shown.slice(0, field.selectionStart) + text + shown.slice(field.selectionEnd);
         field.setSelectionRange(caret, caret);
-        await this.#act(
-            this.deliver(field, new PageEvent('input', { inputType: 'insertText', data: char })),
-        );
+        const inputType = isComposing ? 'insertCompositionText' : 'insertText';
+        const init = { inputType, data: text, isComposing };
+        await this.#act(this.deliver(field, new PageEvent('input', init)));
     }
 
     /** Chooses an option, as a member does in the list the select opens. */

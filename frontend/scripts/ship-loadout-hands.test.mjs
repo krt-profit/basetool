@@ -73,6 +73,23 @@ test('an answer leaves the caret in the middle of a note', async () => {
     assert.equal(it.note('wing').value, 'axb');
 });
 
+test('an answer waits until the input method has composed the text', async () => {
+    const it = openLoadoutPage({ net: slow('POST', '/draft', 300) });
+    await it.type(it.quality('nose'), '700');
+    await it.page.click(it.note('wing'));
+    await it.page.compose('k');
+    await it.page.clock.pass(1000);
+    await it.page.compose('か');
+    sound(it);
+    assert.equal(it.state().entries[0].quality, null);
+    await it.page.confirm();
+    await it.page.key('!');
+    await it.idle();
+    sound(it);
+    assert.equal(it.note('wing').value, 'か!');
+    assert.equal(it.state().entries[0].quality, 700);
+});
+
 test('leaving asks while a save waits for an edit', async () => {
     const it = openLoadoutPage({ net: slow('POST', '/draft') });
     await it.type(it.quality('nose'), '700');
