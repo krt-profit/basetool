@@ -135058,6 +135058,10 @@
             "type" : "integer",
             "format" : "int64"
           },
+          "bodyId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
           "bodyName" : {
             "type" : "string"
           },

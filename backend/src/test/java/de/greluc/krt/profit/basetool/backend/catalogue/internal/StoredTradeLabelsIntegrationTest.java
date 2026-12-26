@@ -28,9 +28,11 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.Terminal;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeCatalogueLabels;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeMapLabel;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeTerminalLabel;
+import jakarta.persistence.EntityManager;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Consumer;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -50,6 +52,7 @@ class StoredTradeLabelsIntegrationTest {
   @Autowired private MaterialRepository materials;
   @Autowired private StarSystemRepository starSystems;
   @Autowired private StarmapObjectRepository objects;
+  @Autowired private EntityManager entities;
 
   @Test
   @DisplayName("a terminal names its place, its body and its system; an unknown id is left out")
@@ -69,7 +72,54 @@ class StoredTradeLabelsIntegrationTest {
             Map.of(
                 id,
                 new TradeTerminalLabel(
-                    "Label-Test-Terminal", "Label-Test-Outpost", "Label-Test-Moon", SYSTEM)));
+                    "Label-Test-Terminal", "Label-Test-Outpost", "Label-Test-Moon", null, SYSTEM)));
+  }
+
+  @Test
+  @DisplayName("a terminal's body is the moon it names, else its planet, and only a visible one")
+  void aTerminalKnowsTheObjectOfItsBody() {
+    StoredMapRows rows = new StoredMapRows(entities);
+    rows.system();
+    StarmapObject planet = rows.stored(_ -> {});
+    StarmapObject moon = rows.stored(_ -> {});
+    StarmapObject hidden =
+        rows.stored(object -> object.setVisibilityOverride(StarmapVisibilityOverride.HIDDEN));
+    body(rows, new Planet(), "Body Planet", planet);
+    body(rows, new Moon(), "Body Moon", moon);
+    body(rows, new Moon(), "Hidden Moon", hidden);
+    Consumer<Terminal> atPlanet = terminal -> terminal.setPlanetName("Body Planet");
+    Terminal orbiting = rows.terminal(atPlanet, "Orbiting");
+    Terminal landed = rows.terminal(onMoon(atPlanet, "body moon"), "Landed");
+    Terminal unlinked = rows.terminal(onMoon(atPlanet, "Unlinked Moon"), "Unlinked");
+    Terminal unseen = rows.terminal(onMoon(atPlanet, "Hidden Moon"), "Unseen");
+    entities.flush();
+
+    Map<UUID, TradeTerminalLabel> read =
+        labels.terminalLabels(
+            Set.of(orbiting.getId(), landed.getId(), unlinked.getId(), unseen.getId()));
+
+    assertThat(read.get(orbiting.getId()).bodyId()).isEqualTo(planet.getId());
+    assertThat(read.get(landed.getId()).bodyId()).isEqualTo(moon.getId());
+    assertThat(read.get(unlinked.getId()).bodyId()).isNull();
+    assertThat(read.get(unseen.getId()).bodyId()).isNull();
+  }
+
+  private static Consumer<Terminal> onMoon(Consumer<Terminal> placed, String moon) {
+    return placed.andThen(terminal -> terminal.setMoonName(moon));
+  }
+
+  private void body(StoredMapRows rows, Planet planet, String name, StarmapObject object) {
+    planet.setName(name);
+    planet.setStarSystemName(StoredMapRows.SYSTEM);
+    entities.persist(planet);
+    rows.link("planet", planet.getId(), object);
+  }
+
+  private void body(StoredMapRows rows, Moon moon, String name, StarmapObject object) {
+    moon.setName(name);
+    moon.setStarSystemName(StoredMapRows.SYSTEM);
+    entities.persist(moon);
+    rows.link("moon", moon.getId(), object);
   }
 
   @Test

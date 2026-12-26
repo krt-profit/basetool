@@ -156,6 +156,39 @@ class TerminalPlaceObjects {
     return places;
   }
 
+  /**
+   * Finds the starmap object of the moon, else the planet, each of some terminals names. A named
+   * moon without an object of its own does not give way to its planet.
+   *
+   * @param terminalIds the terminals
+   * @return the object's id by terminal; a terminal without a linked body is left out
+   */
+  @NotNull
+  Map<UUID, UUID> bodiesOf(@NotNull Collection<UUID> terminalIds) {
+    return terminalIds.isEmpty()
+        ? Map.of()
+        : byId(bodiesOf(placeRows.rows(StarmapPlaceKind.TERMINAL, terminalIds)));
+  }
+
+  @NotNull
+  private Map<StarmapPlaceRow, UUID> bodiesOf(@NotNull List<StarmapPlaceRow> terminals) {
+    StarmapParentLinks<UUID> links = new StarmapParentLinks<>();
+    for (StarmapPlaceKind kind : List.of(StarmapPlaceKind.MOON, StarmapPlaceKind.PLANET)) {
+      placeRows.linkedRows(kind).forEach(row -> links.put(row, linkOf(row)));
+    }
+    Map<StarmapPlaceRow, UUID> bodies = new LinkedHashMap<>();
+    for (StarmapPlaceRow terminal : terminals) {
+      boolean onMoon = terminal.moon() != null && !terminal.moon().isBlank();
+      StarmapPlaceKind named = onMoon ? StarmapPlaceKind.MOON : StarmapPlaceKind.PLANET;
+      UUID body =
+          terminal.nearestLinkedParent(Map.of(named, links.byKind().getOrDefault(named, Map.of())));
+      if (body != null) {
+        bodies.put(terminal, body);
+      }
+    }
+    return bodies;
+  }
+
   @NotNull
   private static UUID linkOf(@NotNull StarmapPlaceRow row) {
     return Objects.requireNonNull(row.starmapObjectId());

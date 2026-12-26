@@ -27,7 +27,8 @@ import java.util.UUID;
  *
  * @param starmapObjectId the object of the starmap, or {@code null} when none the member may see
  *     stands there (REQ-TRADE-189)
- * @param name the object's English name, or {@code null} without an object
+ * @param name the object's English name; without an object that of the terminal or the gateway
+ *     missing there, or {@code null} for a point nothing names
  * @param nameDe the object's German name, or {@code null} without one
  */
 @DtoMirror

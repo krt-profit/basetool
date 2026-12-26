@@ -94,6 +94,7 @@ public final class RandomRoutes {
         UUID.randomUUID(),
         name(),
         name(),
+        UUID.randomUUID(),
         "Stanton",
         LocationKind.CITY,
         rating(RatingObject.danger(UUID.randomUUID())),

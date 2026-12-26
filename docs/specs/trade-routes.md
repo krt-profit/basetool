@@ -3874,7 +3874,7 @@ backend's registry where the backend publishes, under the section-map parity of 
 - Between two surface places of one body the leg path names both places and marks the leg as an
   **arc** (REQ-TRADE-010), and a map draws it as one.
 - An end or gateway without a linked starmap object stands in the path as a gap that names its
-  terminal or jump connection. The map draws it as REQ-TRADE-190 says.
+  terminal, or the orbit at its end of the jump connection. The map draws it as REQ-TRADE-190 says.
 - **A path never names a hidden object for a terminal or a gateway.** A terminal whose place players
   do not see on the starmap stands in the path as such a gap too. Distance and time keep the position
   of the hidden place, and two terminals at it are still one place.
@@ -3888,7 +3888,8 @@ backend's registry where the backend publishes, under the section-map parity of 
 - [ ] A leg around a planet names its waypoint, a cross-system leg its gateways in order.
 - [ ] Within one system, the distances between the objects of a leg path add up to the distance the
   leg's duration was computed on; for an arc the leg carries the arc's length instead.
-- [ ] A stop without a linked starmap object leaves a gap that names its terminal, not a missing leg.
+- [x] A stop without a linked starmap object leaves a gap that names its terminal, not a missing leg
+  (`RouteDescriberTest`).
 - [x] A leg to a terminal at a hidden place keeps its distance and leaves such a gap
   (`LegWithinSystemTest`, `CrossSystemLegTest`).
 

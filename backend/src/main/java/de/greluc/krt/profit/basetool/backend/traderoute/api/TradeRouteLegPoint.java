@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.traderoute.api;
 
 import java.util.UUID;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -27,12 +28,24 @@ import org.jetbrains.annotations.Nullable;
  *
  * @param starmapObjectId the object of the starmap, or {@code null} when none the member may see
  *     stands there (REQ-TRADE-189)
- * @param name the object's English name, or {@code null} without an object
+ * @param name the object's English name; without an object that of the terminal or the gateway
+ *     missing there, or {@code null} for a point nothing names (REQ-TRADE-187)
  * @param nameDe the object's German name, or {@code null} without one
  */
 public record TradeRouteLegPoint(
     @Nullable UUID starmapObjectId, @Nullable String name, @Nullable String nameDe) {
 
-  /** A point without an object of the starmap. */
+  /** A point without an object of the starmap that nothing names. */
   public static final TradeRouteLegPoint GAP = new TradeRouteLegPoint(null, null, null);
+
+  /**
+   * Names a point without an object of the starmap.
+   *
+   * @param name the terminal or the gateway that belongs there
+   * @return the point
+   */
+  @NotNull
+  public static TradeRouteLegPoint gap(@NotNull String name) {
+    return new TradeRouteLegPoint(null, name, null);
+  }
 }

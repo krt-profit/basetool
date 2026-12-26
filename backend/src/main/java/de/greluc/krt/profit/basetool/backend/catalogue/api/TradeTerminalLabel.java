@@ -19,19 +19,23 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.api;
 
+import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * What a terminal is called and where it lies, as text.
+ * What a terminal is called and where it lies.
  *
  * @param name the terminal's name
  * @param placeName its space station, city or outpost, or {@code null} when none is named
  * @param bodyName its moon, else its planet, or {@code null} when none is named
+ * @param bodyId the starmap object of that moon or planet, or {@code null} when none the member may
+ *     see is linked
  * @param starSystemName its star system, or {@code null} when none is named
  */
 public record TradeTerminalLabel(
     @NotNull String name,
     @Nullable String placeName,
     @Nullable String bodyName,
+    @Nullable UUID bodyId,
     @Nullable String starSystemName) {}

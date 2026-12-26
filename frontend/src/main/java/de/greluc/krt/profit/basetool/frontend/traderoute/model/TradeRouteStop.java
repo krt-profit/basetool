@@ -33,6 +33,7 @@ import java.util.UUID;
  * @param placeId the starmap object of its place, or {@code null} when none is linked
  * @param placeName the name of its place, or {@code null} when nothing states one
  * @param bodyName the planet or moon it belongs to, or {@code null} when nothing states one
+ * @param bodyId the starmap object of that planet or moon, or {@code null} when none is known
  * @param starSystemName its star system, or {@code null} when nothing states one
  * @param locationKind the kind of its place
  * @param danger how the members rate the danger of its place, or {@code null} without a report
@@ -56,6 +57,7 @@ public record TradeRouteStop(
     UUID placeId,
     String placeName,
     String bodyName,
+    UUID bodyId,
     String starSystemName,
     @BackendEnumAsString String locationKind,
     RatingAggregate danger,

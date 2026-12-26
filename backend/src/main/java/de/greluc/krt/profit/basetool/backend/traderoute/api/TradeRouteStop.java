@@ -35,6 +35,8 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param placeId the starmap object of its place, or {@code null} when none is linked
  * @param placeName the name of its place, or {@code null} when nothing states one
  * @param bodyName the planet or moon it belongs to, or {@code null} when nothing states one
+ * @param bodyId the starmap object of that planet or moon, or {@code null} when none the member may
+ *     see is known (REQ-TRADE-190)
  * @param starSystemName its star system, or {@code null} when nothing states one
  * @param locationKind the kind of its place
  * @param danger how the members rate the danger of its place, or {@code null} without a report
@@ -57,6 +59,7 @@ public record TradeRouteStop(
     @Nullable UUID placeId,
     @Nullable String placeName,
     @Nullable String bodyName,
+    @Nullable UUID bodyId,
     @Nullable String starSystemName,
     @NotNull LocationKind locationKind,
     @Nullable RatingAggregate danger,

@@ -147,6 +147,7 @@ public class RouteDescriber {
         terminal.placeId(),
         label.placeName(),
         label.bodyName(),
+        label.bodyId(),
         label.starSystemName(),
         terminal.locationKind(),
         ratings.dangerAt(terminal),

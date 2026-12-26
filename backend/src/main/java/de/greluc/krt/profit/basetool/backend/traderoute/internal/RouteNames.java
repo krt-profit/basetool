@@ -19,6 +19,8 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.JumpConnection;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.JumpGateway;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeMapLabel;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeTerminalLabel;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteLegPoint;
@@ -56,7 +58,7 @@ public record RouteNames(
   @NotNull
   public TradeTerminalLabel terminal(@NotNull UUID id) {
     TradeTerminalLabel label = terminals.get(id);
-    return label == null ? new TradeTerminalLabel(id.toString(), null, null, null) : label;
+    return label == null ? new TradeTerminalLabel(id.toString(), null, null, null, null) : label;
   }
 
   /**
@@ -75,7 +77,8 @@ public record RouteNames(
    * Shows a point of a leg.
    *
    * @param point the point
-   * @return the object, or a gap when none stands there that the member may see
+   * @return the object, or a gap when none stands there that the member may see; the gap of a
+   *     terminal or gateway carries its name
    */
   @NotNull
   TradeRouteLegPoint point(@NotNull PathPoint point) {
@@ -86,7 +89,12 @@ public record RouteNames(
             ? TradeRouteLegPoint.GAP
             : new TradeRouteLegPoint(id, label.name(), label.nameDe());
       }
-      case PathPoint.UnlinkedTerminal _, PathPoint.UnlinkedGateway _ -> TradeRouteLegPoint.GAP;
+      case PathPoint.UnlinkedTerminal(UUID id) -> TradeRouteLegPoint.gap(terminal(id).name());
+      case PathPoint.UnlinkedGateway(JumpConnection connection, UUID orbitId) -> {
+        JumpGateway first = connection.first();
+        JumpGateway end = first.orbitId().equals(orbitId) ? first : connection.second();
+        yield TradeRouteLegPoint.gap(end.orbitName());
+      }
     };
   }
 }
