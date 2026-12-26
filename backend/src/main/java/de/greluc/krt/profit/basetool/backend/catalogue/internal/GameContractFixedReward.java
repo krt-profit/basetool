@@ -38,7 +38,7 @@ import org.jetbrains.annotations.Nullable;
  */
 @Embeddable
 public record GameContractFixedReward(
-    @Column(name = "currency") @Nullable String currency,
+    @Column(name = "currency", length = 16) @Nullable String currency,
     @Column(name = "amount") @Nullable Long amount,
     @Column(name = "max_amount") @Nullable Long maxAmount,
     @Column(name = "plus_bonuses") @Nullable Boolean plusBonuses,

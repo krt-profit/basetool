@@ -42,7 +42,7 @@ import org.jetbrains.annotations.Nullable;
 @Embeddable
 public record GameContractPlace(
     @Column(name = "starmap_object_guid") @Nullable UUID starmapObjectGuid,
-    @Column(name = "object_type") @Nullable String objectType,
-    @Column(name = "name") @Nullable @GameText String name,
+    @Column(name = "object_type", length = 64) @Nullable String objectType,
+    @Column(name = "name", columnDefinition = "TEXT") @Nullable @GameText String name,
     @With @Enumerated(EnumType.STRING) @Column(name = "p4k_value_origin", length = 16) @Nullable
         P4kValueOrigin p4kValueOrigin) {}

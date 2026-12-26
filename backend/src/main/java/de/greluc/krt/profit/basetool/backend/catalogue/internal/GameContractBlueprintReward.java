@@ -40,7 +40,7 @@ import org.jetbrains.annotations.Nullable;
 @Embeddable
 public record GameContractBlueprintReward(
     @Column(name = "pool_guid") @Nullable UUID poolGuid,
-    @Column(name = "source") @Nullable String source,
+    @Column(name = "source", length = 64) @Nullable String source,
     @Column(name = "chance") @Nullable Double chance,
     @With @Enumerated(EnumType.STRING) @Column(name = "p4k_value_origin", length = 16) @Nullable
         P4kValueOrigin p4kValueOrigin) {}

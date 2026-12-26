@@ -85,13 +85,13 @@ public class GameFaction extends AbstractEntity<UUID> implements P4kKeyedRow {
   private String nameDe;
 
   /** The faction type, or {@code null} when the record states none the Basetool knows. */
-  @Column(name = "faction_type")
+  @Column(name = "faction_type", length = 32)
   @Enumerated(EnumType.STRING)
   @Nullable
   private GameFactionType factionType;
 
   /** The reaction to a stranger, or {@code null} when the record states none the Basetool knows. */
-  @Column(name = "default_reaction")
+  @Column(name = "default_reaction", length = 32)
   @Enumerated(EnumType.STRING)
   @Nullable
   private GameFactionReaction defaultReaction;

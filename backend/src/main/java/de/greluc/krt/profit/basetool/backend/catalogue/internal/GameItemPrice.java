@@ -90,7 +90,7 @@ public class GameItemPrice extends AbstractEntity<UUID> {
   @Column(name = "date_modified")
   private Long dateModified;
 
-  @Column(name = "game_version")
+  @Column(name = "game_version", length = 64)
   private String gameVersion;
 
   @Column(name = "uex_synced_at")
