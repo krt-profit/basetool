@@ -889,14 +889,24 @@ async function open({
         drawn: false,
         mark: 'NOT_IN_GAME',
     });
+    const kiosk = object('kiosk', 'OUTPOST', [0, 6_000_000, 0], {
+        terminals: [{ id: 't-kiosk', name: 'Kiosk' }],
+        tradeCount: 1,
+    });
     const page = await open({
-        readSystem: () => Promise.resolve({ ...SYSTEM, objects: [...SYSTEM.objects, lost] }),
+        readSystem: () => Promise.resolve({ ...SYSTEM, objects: [...SYSTEM.objects, lost, kiosk] }),
     });
     await page.click('starmap-list', { mapId: 'twin-a' });
     assert.match(
         page.element('starmap-details-body').markup,
         /unlinked/,
         'UEX has no place for it',
+    );
+    await page.click('starmap-list', { mapId: 'kiosk' });
+    assert.doesNotMatch(
+        page.element('starmap-details-body').markup,
+        /unlinked/,
+        'a terminal is trade data, with or without a place of UEX',
     );
     await page.click('starmap-list', { mapId: 'ruin' });
     assert.equal(page.element('starmap-details-tabs').hidden, true, 'only the head is left');

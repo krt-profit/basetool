@@ -122,6 +122,7 @@ class StarmapE2eTest {
     BackendSeeder seeder = new BackendSeeder();
     seeder.ensureIridiumMembership(USERNAME, PASSWORD);
     seeder.seedSql("/starmap-e2e-seed.sql");
+    seeder.showSeededMapObject(USERNAME, PASSWORD, OUTPOST);
   }
 
   /** Releases the browser and the Playwright driver process. */
