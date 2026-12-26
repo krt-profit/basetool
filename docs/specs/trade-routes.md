@@ -2588,6 +2588,10 @@ in both message bundles. Phone means up to 768 px.
   stays shown as contributor.
 - **Route hinzufügen** (mission): from saved routes, unit routes, a share code or a new search for
   the fleet, with the hint that the mission gets an independent copy with the source's stop times.
+- A route goes to a mission on the order the member was shown. When that changed meanwhile, nothing
+  is stored: the dialog keeps the texts, shows today's "n von 10", names the routes that are new and
+  can be sent again, so a second press after a lost answer never stores a route twice unseen.
+- An answer that comes after its dialog was closed or opened anew changes nothing in the dialog.
 - Deleting, revoking and removing from a mission use the confirm dialog that names the consequence:
   shares stay; code and link stop at once while recipients' copies stay; the route leaves the
   briefing.
@@ -2596,6 +2600,7 @@ in both message bundles. Phone means up to 768 px.
 
 - [x] Each dialog's limit counter matches the stored count.
 - [x] Each confirmation names its consequence.
+- [x] A route sent on an older order of the mission is not stored, and the texts stay.
 
 **Enforced by:** `:frontend:testRoutePlannerJs`, `:frontend:testRouteListPagesJs`,
 `:frontend:testMissionRoutesPageJs`

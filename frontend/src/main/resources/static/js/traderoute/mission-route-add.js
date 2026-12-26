@@ -21,8 +21,8 @@
 
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtHtml } from '/js/kernel/krt-html.js';
-import { krtModal } from '/js/kernel/krt-modal.js';
 import { showFrontendErrorToast } from '/js/kernel/toast.js';
+import { openOwnDialog } from '/js/traderoute/own-dialog.js';
 import { missionRoutesUrl } from '/js/traderoute/route-address.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
@@ -160,10 +160,10 @@ export function openAddDialog(missionId, routes, searched, onDone) {
             errorMessage: routeText('mission.failed'),
             submitter: event.submitter,
             onSuccess: (stored) => {
-                krtModal.close(`${ADD_DIALOG}-modal`);
+                dialog.close();
                 onDone(stored);
             },
         });
     };
-    krtModal.open(`${ADD_DIALOG}-modal`, { focus: name });
+    const dialog = openOwnDialog(`${ADD_DIALOG}-modal`, { focus: name });
 }

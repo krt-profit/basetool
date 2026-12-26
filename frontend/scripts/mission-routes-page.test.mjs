@@ -22,7 +22,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { job, route, stop, trade } from './route-harness.mjs';
-import { openPage, READS, settle } from './route-page.mjs';
+import { later, openPage, READS, settle } from './route-page.mjs';
 
 const ROUTES = '/api/proxy/missions/m/trade-routes';
 const ONE = `${ROUTES}/m1`;
@@ -467,6 +467,19 @@ test('the stored plan shows the ratings of today and lets the member rate its st
     plan = ratedPlan(4);
     await signal({});
     assert.match(shown().textContent, /rating\.bugs[^:]*: 4 /);
+});
+
+test('an added route closes its own dialog only', async () => {
+    const send = later();
+    const { page } = await tab({ answers: { [`POST ${ROUTES}`]: () => send.answer } });
+    await page.press('#mission-routes-add');
+    page.document.getElementById('mission-route-add-form').fire('submit', { submitter: null });
+    await settle();
+    page.dismiss('mission-route-add-modal');
+    await page.press('#mission-routes-add');
+    await send.arrive({ body: { routesVersion: 2, routes: [summary(3)] } });
+
+    assert.deepEqual(page.did.closed, ['mission-route-add-modal']);
 });
 
 test('a plan that could not be read is read again with the next refresh', async () => {

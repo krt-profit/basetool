@@ -22,7 +22,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { job, route, stop, trade } from './route-harness.mjs';
-import { openPage, READS, settle } from './route-page.mjs';
+import { later, openPage, READS, settle } from './route-page.mjs';
 
 const JOBS = '/api/proxy/trade-routes/jobs';
 const SHOWN = route([stop('a', []), stop('b', [])]);
@@ -178,23 +178,142 @@ test('a changed mission route gets a second one beside it, flown by the same uni
     assert.deepEqual([source.kind, source.id, source.missionId], ['mission', 'r2', 'm1']);
 });
 
-test('a second mission route names the order of the moment it is sent', async () => {
+/** A mission whose list checks the version a further route names. */
+const keepingMission = () => {
     const mission = { routes: [MISSION_ROUTE], routesVersion: 4, limit: 10, manageable: true };
-    let lost = false;
+    const add = ({ routesVersion, name }) => {
+        if (routesVersion !== mission.routesVersion)
+            return { status: 409, body: { code: 'OPTIMISTIC_LOCK' } };
+        mission.routes = [...mission.routes, { id: `r-${name}`, name, contentVersion: 0 }];
+        mission.routesVersion += 1;
+        return { body: mission };
+    };
+    return { mission, add };
+};
+
+/** Opens the dialog that adds a second route to a mission. */
+async function addingToMission({ mission, add }) {
     const page = await savedAnewInMission(null, {
-        [`GET ${IN_THE_MISSION}`]: () => (lost ? { status: 503 } : { body: mission }),
-        [`POST ${IN_THE_MISSION}`]: () => ({ body: { routes: [MISSION_ROUTE] } }),
+        [`GET ${IN_THE_MISSION}`]: () => ({ body: mission }),
+        [`POST ${IN_THE_MISSION}`]: add,
     });
-    lost = true;
-    await submit(page, 'route-save-form');
-    assert.equal(page.asked(`POST ${IN_THE_MISSION}`).length, 0);
-    assert.deepEqual(page.did.errors, ['mission.failed<{0}|{1}>']);
+    const part = (name) => page.document.getElementById(`route-save-${name}`);
+    part('name').value = 'For the mission';
+    part('note').value = 'Fly together';
+    return {
+        page,
+        part,
+        sent: () => page.asked(`POST ${IN_THE_MISSION}`).map(({ payload }) => payload),
+        reads: () => page.asked(`GET ${IN_THE_MISSION}`).length,
+    };
+}
+
+test('a mission route is sent as it was shown, and again on the list of today', async () => {
+    const backend = keepingMission();
+    const { page, part, sent, reads } = await addingToMission(backend);
+    backend.add({ routesVersion: 4, name: 'Of a peer' });
+    const before = reads();
+    page.document.getElementById('route-save-form').fire('submit', { submitter: null });
+    assert.deepEqual([sent().length, reads()], [1, before]);
+    await settle();
+
+    assert.deepEqual(page.did.errors, ['mission.changed.added<Of a peer|{1}>']);
+    assert.equal(part('count').textContent, 'mission.places<2|10>');
+    assert.deepEqual([part('name').value, part('note').value], ['For the mission', 'Fly together']);
     assert.ok(!page.did.closed.includes('route-save-modal'));
 
-    lost = false;
-    mission.routesVersion = 5;
     await submit(page, 'route-save-form');
-    assert.equal(page.asked(`POST ${IN_THE_MISSION}`)[0].payload.routesVersion, 5);
+    assert.deepEqual(
+        sent().map(({ routesVersion, name, note }) => [routesVersion, name, note]),
+        [
+            [4, 'For the mission', 'Fly together'],
+            [5, 'For the mission', 'Fly together'],
+        ],
+    );
+    assert.equal(backend.mission.routes.length, 3);
+    assert.ok(page.did.closed.includes('route-save-modal'));
+});
+
+test('a second press after a lost answer names the stored route instead of storing it twice', async () => {
+    const backend = keepingMission();
+    let lost = true;
+    const { page, part } = await addingToMission({
+        mission: backend.mission,
+        add: (payload) => {
+            const answer = backend.add(payload);
+            if (!lost) return answer;
+            lost = false;
+            return { status: 504 };
+        },
+    });
+    await submit(page, 'route-save-form');
+    await submit(page, 'route-save-form');
+
+    assert.equal(backend.mission.routes.length, 2);
+    assert.equal(page.did.errors.at(-1), 'mission.changed.added<For the mission|{1}>');
+    assert.equal(part('count').textContent, 'mission.places<2|10>');
+});
+
+test('a slow second look at the mission leaves the dialog of the own list alone', async () => {
+    const backend = keepingMission();
+    const { page, part, sent } = await addingToMission(backend);
+    backend.add({ routesVersion: 4, name: 'Of a peer' });
+    const read = later();
+    page.answers[`GET ${IN_THE_MISSION}`] = () => read.answer;
+    await submit(page, 'route-save-form');
+    page.dismiss('route-save-modal');
+    await page.press('[data-route-action="save"]');
+    part('name').value = 'My own';
+    await read.arrive({ body: backend.mission });
+
+    assert.equal(part('count').textContent, 'saved.places<2|50>');
+    await submit(page, 'route-save-form');
+    assert.deepEqual(
+        sent().map(({ name }) => name),
+        ['For the mission'],
+    );
+    assert.equal(page.asked('POST /api/proxy/trade-routes/saved')[0].payload.name, 'My own');
+});
+
+test('a dialog closed while its route is sent changes nothing of the next one', async () => {
+    for (const refused of [false, true]) {
+        const backend = keepingMission();
+        const send = later();
+        const { page, part, reads } = await addingToMission({
+            mission: backend.mission,
+            add: () => send.answer,
+        });
+        await submit(page, 'route-save-form');
+        page.dismiss('route-save-modal');
+        await page.press('[data-route-action="save"]');
+        const before = [page.did.closed.length, reads()];
+        await send.arrive(backend.add({ routesVersion: refused ? 3 : 4, name: 'For the mission' }));
+
+        assert.deepEqual([page.did.closed.length, reads()], before);
+        assert.equal(part('count').textContent, 'saved.places<2|50>');
+        assert.deepEqual(page.did.errors, refused ? ['mission.changed<{0}|{1}>'] : []);
+        assert.equal(page.kept().source.id, refused ? 'r1' : 'r-For the mission');
+    }
+});
+
+test('the code of a share never shows in the dialog of another one', async () => {
+    const send = later();
+    const page = await planner({
+        work: kept(),
+        answers: {
+            [`GET ${JOBS}/old`]: () => ({ body: found('old') }),
+            'POST /api/proxy/trade-routes/shared': () => send.answer,
+        },
+    });
+    await page.press('[data-route-action="share"]');
+    await submit(page, 'route-share-form');
+    page.dismiss('route-share-modal');
+    await page.press('[data-route-action="share"]');
+    await send.arrive({ body: { id: 's', code: 'ABC' } });
+
+    assert.equal(page.document.getElementById('route-share-form').hidden, false);
+    assert.equal(page.document.getElementById('route-share-done').hidden, true);
+    assert.deepEqual(page.did.successes, ['share.done<{0}|{1}>']);
 });
 
 test('a mission that takes no further route leaves the own list to save it in', async () => {

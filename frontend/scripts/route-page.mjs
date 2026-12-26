@@ -56,6 +56,19 @@ class InputElement {
     }
 }
 
+/** Makes an answer that arrives when the test says so. */
+export function later() {
+    let arrive;
+    const answer = new Promise((resolve) => (arrive = resolve));
+    return {
+        answer,
+        arrive: async (value) => {
+            arrive(value);
+            await settle();
+        },
+    };
+}
+
 /** Waits until every promise that is due has run. */
 export const settle = async () => {
     for (let round = 0; round < 5; round += 1) {
@@ -80,7 +93,7 @@ function storage() {
  * @param {string[]} page.templates the templates its elements come from
  * @param {string} page.entry the script it loads, below `static/js/traderoute`
  * @param {Record<string, (payload: any) => { status?: number, body?: unknown, headers?: object }>} page.answers
- *     the backend, one answer per `METHOD address`; anything else is a 404
+ *     the backend, one answer per `METHOD address`, or a promise of one; anything else is a 404
  * @param {Record<string, string>} [page.data] the data of the page's root element
  * @param {string} [page.root] the id of that element
  * @param {string} [page.hash] the fragment of its address
@@ -124,16 +137,20 @@ export async function openPage({
         observed: [],
         questions: [],
     };
-    const answer = (method, url, payload) => {
+    const answer = async (method, url, payload) => {
         did.asked.push({ call: `${method} ${url}`, payload: structuredClone(payload) });
         const {
             status = 200,
             body = null,
             headers = {},
-        } = answers[`${method} ${url}`]?.(payload) ?? { status: 404, body: { code: 'NOT_FOUND' } };
+        } = (await answers[`${method} ${url}`]?.(payload)) ?? {
+            status: 404,
+            body: { code: 'NOT_FOUND' },
+        };
         return { status, body: structuredClone(body), headers, ok: status < 400 };
     };
     const tab = storage();
+    const shown = new Set();
     const browser = storage();
     if (work) tab.setItem('trade_route_work', JSON.stringify(work));
     if (form) browser.setItem('trade_route_request', JSON.stringify(form));
@@ -159,9 +176,9 @@ export async function openPage({
         clearTimeout: (handle) => delete did.timers[handle - 1],
         krtFetch: {
             write: async ({ method, url, payload, onSuccess, onError, errorMessage }) => {
-                const { ok, status, body, headers } = answer(method, url, payload);
+                const { ok, status, body, headers } = await answer(method, url, payload);
                 if (ok) onSuccess?.(body);
-                else if (!onError?.(status, body, { headers: new Headers(headers) }))
+                else if (!(await onError?.(status, body, { headers: new Headers(headers) })))
                     did.errors.push(body?.detail ?? errorMessage);
                 return { ok, status, body };
             },
@@ -171,7 +188,7 @@ export async function openPage({
             },
             getJson: async (url) => {
                 if (slow[url]) return slow[url];
-                const { ok, status, body } = answer('GET', url);
+                const { ok, status, body } = await answer('GET', url);
                 if (ok) return body;
                 throw Object.assign(new Error('read'), { status, code: body?.code });
             },
@@ -184,8 +201,15 @@ export async function openPage({
             },
         },
         krtModal: {
-            open: (id) => did.opened.push(id),
-            close: (id) => did.closed.push(id),
+            open: (id) => {
+                did.opened.push(id);
+                shown.add(id);
+            },
+            close: (id) => {
+                did.closed.push(id);
+                shown.delete(id);
+            },
+            isOpen: (id) => shown.has(id),
         },
         toasts: {
             showFrontendErrorToast: (text) => did.errors.push(text),
@@ -215,10 +239,12 @@ export async function openPage({
     return {
         module,
         document,
+        answers,
         did,
         asked: (call) => did.asked.filter((request) => request.call === call),
         kept: () => JSON.parse(tab.getItem('trade_route_work')),
         form: () => JSON.parse(browser.getItem('trade_route_request')),
+        dismiss: (id) => window.krtModal.close(id),
         press: async (selector) => {
             const button = document.querySelector(selector);
             if (!button) throw new Error(`${selector} is not on the page`);

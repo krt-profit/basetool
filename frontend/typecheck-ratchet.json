@@ -488,6 +488,7 @@
       "traderoute/mission-routes.js",
       "traderoute/one-at-a-time.js",
       "traderoute/operation-routes.js",
+      "traderoute/own-dialog.js",
       "traderoute/rating-markup.js",
       "traderoute/rating-objects.js",
       "traderoute/rating-pages.js",

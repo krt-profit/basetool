@@ -29,6 +29,7 @@ import {
     showKrtConfirm,
 } from '/js/kernel/toast.js';
 import { oneAtATime } from '/js/traderoute/one-at-a-time.js';
+import { openOwnDialog } from '/js/traderoute/own-dialog.js';
 import { missionRoutesUrl, storedRouteUrl } from '/js/traderoute/route-address.js';
 import { countSavedRoutes, readUnitTargets } from '/js/traderoute/route-reads.js';
 import { routeText } from '/js/traderoute/route-text.js';
@@ -46,6 +47,9 @@ const ROUTES = '/api/proxy/trade-routes';
 
 /** The most characters of a route's name. */
 const LONGEST_NAME = 80;
+
+/** The codes of a write that came from an older state. */
+const STALE = ['OPTIMISTIC_LOCK', 'PESSIMISTIC_LOCK'];
 
 /** The status of a refused budget. */
 const TOO_MANY_REQUESTS = 429;
@@ -86,18 +90,29 @@ function prefill(field, title) {
 }
 
 /**
+ * What becomes of the texts of the dialog that names a route.
+ *
+ * @template Stored
+ * @typedef {object} LabelTarget
+ * @property {string} url where the request goes
+ * @property {() => Record<string, unknown>} payload what the request says besides the texts
+ * @property {string} done the key of the message after it is stored
+ * @property {string} failed the key of the message after a refusal
+ * @property {(stored: Stored) => void} onStored hears of the answer
+ * @property {(isShown: () => boolean) => Promise<void>} [onStale] hears that the request came from
+ *     an older state; the dialog keeps the texts and can be sent again afterwards
+ */
+
+/**
  * Asks for a name and a note and stores a computed route.
  *
  * @template Stored
  * @param {string} title the suggested name
  * @param {LabelledKind} kind the kind of stored route
- * @param {{ url: string, payload: () => Promise<Record<string, unknown>>, done: string,
- *     failed: string }} target where it goes, what the request says besides the texts at the moment
- *     it is sent, and the keys of its two messages
- * @param {(stored: Stored) => void} onStored hears of the answer
- * @returns {HTMLElement} the line for the taken places, still empty
+ * @param {LabelTarget<Stored>} target what becomes of the texts
+ * @returns {(held: number, limit: number) => void} shows the taken places while the dialog is open
  */
-function askForLabel(title, kind, { url, payload, done, failed }, onStored) {
+function askForLabel(title, kind, { url, payload, done, failed, onStored, onStale }) {
     const name = /** @type {HTMLInputElement} */ (element('route-save-name'));
     const note = /** @type {HTMLTextAreaElement} */ (element('route-save-note'));
     prefill(name, title);
@@ -108,30 +123,33 @@ function askForLabel(title, kind, { url, payload, done, failed }, onStored) {
     count.classList.toggle('text-warning', false);
     const alone = oneAtATime();
     onSubmit('route-save-form', (submitter) =>
-        alone(async () => {
-            let said;
-            try {
-                said = await payload();
-            } catch (_ignored) {
-                showFrontendErrorToast(routeText(failed));
-                return;
-            }
-            await krtFetch.write({
+        alone(() =>
+            krtFetch.write({
                 method: 'POST',
                 url,
-                payload: { ...said, name: name.value.trim(), note: note.value.trim() || null },
+                payload: { ...payload(), name: name.value.trim(), note: note.value.trim() || null },
                 successMessage: routeText(done),
                 errorMessage: routeText(failed),
                 submitter,
                 onSuccess: (stored) => {
-                    krtModal.close('route-save-modal');
+                    dialog.close();
                     onStored(stored);
                 },
-            });
-        }),
+                onError: async (_status, body) => {
+                    const { code = '' } = /** @type {{ code?: string }} */ (body ?? {});
+                    if (!onStale || !STALE.includes(code)) return false;
+                    await onStale(dialog.isShown);
+                    return true;
+                },
+            }),
+        ),
     );
-    krtModal.open('route-save-modal', { focus: name });
-    return count;
+    const dialog = openOwnDialog('route-save-modal', { focus: name });
+    return (held, limit) => {
+        if (!dialog.isShown()) return;
+        count.textContent = routeText(`${kind}.places`, held, limit);
+        count.classList.toggle('text-warning', held >= limit);
+    };
 }
 
 /**
@@ -144,28 +162,24 @@ function askForLabel(title, kind, { url, payload, done, failed }, onStored) {
  * @param {(route: SavedRoute) => void} onSaved hears of the saved route
  */
 export async function openSaveDialog(source, title, limit, onSaved) {
-    const count = askForLabel(
-        title,
-        'saved',
-        {
-            url: `${ROUTES}/saved`,
-            payload: async () => ({ source }),
-            done: 'saved.done',
-            failed: 'saved.failed',
-        },
-        onSaved,
-    );
+    const showPlaces = askForLabel(title, 'saved', {
+        url: `${ROUTES}/saved`,
+        payload: () => ({ source }),
+        done: 'saved.done',
+        failed: 'saved.failed',
+        onStored: onSaved,
+    });
     try {
-        const saved = await countSavedRoutes();
-        count.textContent = routeText('saved.places', saved, limit);
-        count.classList.toggle('text-warning', saved >= limit);
+        showPlaces(await countSavedRoutes(), limit);
     } catch (_ignored) {
         return;
     }
 }
 
 /**
- * Asks for a name and a note and adds a computed route to a mission.
+ * Asks for a name and a note and adds a computed route to a mission. The request names the order of
+ * the routes the member was shown; when that is an older one, the dialog shows the places of today
+ * and says which routes are new.
  *
  * @param {ComputedRoute} source the job result
  * @param {string} title the suggested name
@@ -173,27 +187,35 @@ export async function openSaveDialog(source, title, limit, onSaved) {
  * @param {(route: ApiDto<'MissionRouteSummary'>) => void} onAdded hears of the mission route
  */
 export function openMissionDialog(source, title, { missionId, routes, fleet }, onAdded) {
-    const { routes: held = [], limit } = routes;
     const url = missionRoutesUrl(missionId);
-    const count = askForLabel(
-        title,
-        'mission',
-        {
-            url,
-            payload: async () => {
-                /** @type {ApiDto<'MissionRoutesResponse'>} */
-                const { routesVersion } = await krtFetch.getJson(url);
-                return { routesVersion, source, fleet };
-            },
-            done: 'mission.added',
-            failed: 'mission.failed',
-        },
-        (/** @type {ApiDto<'MissionRoutesResponse'>} */ stored) => {
+    let known = routes;
+    /** Takes over the mission's routes as they are now and names the new ones. */
+    const readAgain = async () => {
+        const held = new Set(known.routes?.map(({ id }) => id));
+        known = await krtFetch.getJson(url);
+        showKnown();
+        return (known.routes ?? []).filter(({ id }) => !held.has(id)).map(({ name }) => name);
+    };
+    const showPlaces = askForLabel(title, 'mission', {
+        url,
+        payload: () => ({ routesVersion: known.routesVersion, source, fleet }),
+        done: 'mission.added',
+        failed: 'mission.failed',
+        onStored: (/** @type {ApiDto<'MissionRoutesResponse'>} */ stored) => {
             const added = stored.routes?.at(-1);
             if (added) onAdded(added);
         },
-    );
-    count.textContent = routeText('mission.places', held.length, limit ?? 0);
+        onStale: async (isShown) => {
+            const added = isShown() ? await readAgain().catch(() => []) : [];
+            showFrontendErrorToast(
+                added.length > 0
+                    ? routeText('mission.changed.added', added.join(', '))
+                    : routeText('mission.changed'),
+            );
+        },
+    });
+    const showKnown = () => showPlaces(known.routes?.length ?? 0, known.limit ?? 0);
+    showKnown();
 }
 
 /**
@@ -248,12 +270,12 @@ export async function openUnitDialog(source, title, unitId, onAdded) {
             errorMessage: routeText('unit.failed'),
             submitter,
             onSuccess: (route) => {
-                krtModal.close('route-unit-modal');
+                dialog.close();
                 onAdded(route);
             },
         });
     });
-    krtModal.open('route-unit-modal', { focus: units });
+    const dialog = openOwnDialog('route-unit-modal', { focus: units });
 }
 
 /**
@@ -283,12 +305,12 @@ export function openRenameDialog(kind, route, onDone) {
             errorMessage: routeText('rename.failed'),
             submitter,
             onSuccess: () => {
-                krtModal.close('route-rename-modal');
+                dialog.close();
                 onDone();
             },
         });
     });
-    krtModal.open('route-rename-modal', { focus: name });
+    const dialog = openOwnDialog('route-rename-modal', { focus: name });
 }
 
 /**
@@ -376,13 +398,17 @@ export function openShareDialog(origin, title) {
             errorMessage: routeText('share.failed'),
             submitter,
             onSuccess: (/** @type {Required<SharedRoute>} */ route) => {
+                if (!dialog.isShown()) {
+                    showFrontendSuccessToast(routeText('share.done'));
+                    return;
+                }
                 form.hidden = true;
                 done.hidden = false;
                 showShare(route);
             },
         });
     });
-    krtModal.open('route-share-modal', { focus: name });
+    const dialog = openOwnDialog('route-share-modal', { focus: name });
 }
 
 /**
