@@ -74,6 +74,7 @@ public final class MarketToday {
             commodityFilters,
             offerFilters,
             data.catalogue().commodities().values(),
+            Set.of(),
             data.ratings());
     runs = plannedRuns;
     terminals = data.catalogue().terminals().keySet();

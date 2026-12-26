@@ -50,7 +50,7 @@ public record RouteShipEntry(
     @Nullable @Min(1) @Max(RouteRequestLimits.MAX_SHIPS) Integer count,
     @Nullable UUID hangarShipId,
     @Nullable UUID quantumDriveId,
-    @Min(0) int reservedScu,
+    @Min(0) @Max(RouteRequestLimits.MAX_HOLD_SCU) int reservedScu,
     @With @Nullable @Min(0) @Max(RouteRequestLimits.MAX_AUEC) Long startingCapital,
     @Nullable @Valid RouteShipLoadout loadout,
     @With @Nullable @Valid RouteShipValues values) {

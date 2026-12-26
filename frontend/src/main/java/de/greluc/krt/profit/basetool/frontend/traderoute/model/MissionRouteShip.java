@@ -31,7 +31,7 @@ import java.util.UUID;
  * @param shipTypeNameDe the German name of the type, or {@code null} without one
  * @param unitId the mission unit, or {@code null} without a fleet
  * @param unitName the unit's name, or {@code null} without a fleet
- * @param aboard whether the member flies along
+ * @param aboard whether the member flies the unit
  * @param startingCapital the aUEC it starts with, or {@code null} for unlimited
  * @param reservedScu the SCU it keeps free
  * @param plannedScu the hold the plan fills

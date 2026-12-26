@@ -241,7 +241,22 @@ class ExchangeRoutesContractTest {
             "/exchange/v1/me/refinery-orders/changes",
             "/exchange/v1/me/ships/changes",
             "/exchange/v1/me/stock/changes",
-            "/exchange/v1/org-stock/changes");
+            "/exchange/v1/org-stock/changes",
+            "/exchange/v1/trade-routes/flight",
+            "/exchange/v1/trade-routes/flight/abandon",
+            "/exchange/v1/trade-routes/flight/finish",
+            "/exchange/v1/trade-routes/flight/history/{id}/delete",
+            "/exchange/v1/trade-routes/flight/loading-jobs/{id}",
+            "/exchange/v1/trade-routes/flight/marks",
+            "/exchange/v1/trade-routes/flight/position",
+            "/exchange/v1/trade-routes/flight/redo",
+            "/exchange/v1/trade-routes/flight/undo",
+            "/exchange/v1/trade-routes/saved-routes",
+            "/exchange/v1/trade-routes/saved-routes/{id}/content",
+            "/exchange/v1/trade-routes/saved-routes/{id}/delete",
+            "/exchange/v1/trade-routes/saved-routes/{id}/label",
+            "/exchange/v1/trade-routes/stop-ratings/reports",
+            "/exchange/v1/trade-routes/stop-ratings/reports/{id}/delete");
     assertThat(
             ExchangeRoutes.find("POST", "/exchange/v1/me/account-check")
                 .orElseThrow()

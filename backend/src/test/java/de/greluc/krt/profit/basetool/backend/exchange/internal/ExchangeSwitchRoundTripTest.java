@@ -54,7 +54,7 @@ class ExchangeSwitchRoundTripTest {
   @ParameterizedTest
   @EnumSource(ExchangeSwitch.class)
   void aSwitchOnInTheSettingsRowIsTheOnlyOneOnInTheSnapshot(@NotNull ExchangeSwitch only) {
-    ExchangeRegistrySnapshot snapshot = ExchangeRegistrySnapshot.of(onlyOn(only), List.of());
+    ExchangeRegistrySnapshot snapshot = ExchangeRegistrySnapshot.of(onlyOn(only), false, List.of());
 
     assertThat(snapshot.switchedOn()).containsExactly(only);
     assertThat(snapshot.isOn(only)).isTrue();
@@ -67,7 +67,7 @@ class ExchangeSwitchRoundTripTest {
     RedisExchangeRegistryMirror mirror =
         new RedisExchangeRegistryMirror(redis(stored), "k", clock());
     ExchangeRegistrySnapshot written =
-        new ExchangeRegistrySnapshot(EnumSet.of(only), new TreeMap<>());
+        new ExchangeRegistrySnapshot(EnumSet.of(only), false, new TreeMap<>());
 
     mirror.write(written, 7L);
 

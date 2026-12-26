@@ -65,9 +65,9 @@ public record TradeRouteStop(
     @With boolean pinned,
     @With boolean inserted,
     @With @NotNull @Unmodifiable List<TradeRouteTrade> trades,
-    double overheadSeconds,
-    double surchargeSeconds,
-    double loadingSeconds,
+    @With double overheadSeconds,
+    @With double surchargeSeconds,
+    @With double loadingSeconds,
     @NotNull @Unmodifiable Set<StopEstimate> estimates,
     @NotNull @Unmodifiable Set<LoadingMode> loadingModes,
     @Nullable Long autoLoadFee) {

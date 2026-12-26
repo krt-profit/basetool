@@ -90,13 +90,16 @@ class LiveSyncSectionMapParityTest {
   /** The one {@code inventory_all} section the Lager pages render; the levels tab adds its own. */
   private static final String LAGER_STOCK_SECTION = "stock";
 
+  /** The section of a mission's flight, which the backend alone publishes (REQ-TRADE-185). */
+  private static final String MISSION_FLIGHT_SECTION = "flight";
+
   @Test
   void missionSeamMap_matchesTheMissionTopicWhitelist() throws IOException {
     Set<String> jsKeys = seamMapKeys("/static/js/mission/mission-detail.js", "sections");
     assertThat(readResource("/static/js/traderoute/mission-routes.js"))
         .as("the tab of the trade routes hears its own section")
         .contains("const SECTIONS = ['routes', 'crew']");
-    jsKeys.add("routes");
+    jsKeys.addAll(List.of("routes", MISSION_FLIGHT_SECTION));
     assertThat(jsKeys)
         .as("sections keys in mission-detail.js vs LiveSyncTopicClass.MISSION whitelist")
         .containsExactlyInAnyOrderElementsOf(LiveSyncTopicClass.MISSION.allowedSections());

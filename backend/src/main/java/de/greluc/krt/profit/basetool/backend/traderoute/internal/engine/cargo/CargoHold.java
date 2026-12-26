@@ -19,16 +19,36 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.cargo;
 
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeSide;
+import java.util.Set;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
 
 /**
  * The hold and the cash one ship trades with.
  *
  * @param scu the SCU it carries at most
  * @param capital the cash it starts with in hundredths of an aUEC, or {@code null} for unlimited
+ * @param closed the trades it must not take
  */
-public record CargoHold(int scu, @Nullable Long capital) {
+public record CargoHold(
+    int scu, @Nullable Long capital, @NotNull @Unmodifiable Set<ClosedTrade> closed) {
+
+  /** Copies the closed trades. */
+  public CargoHold {
+    closed = Set.copyOf(closed);
+  }
+
+  /**
+   * Creates a hold that may take every trade.
+   *
+   * @param scu the SCU it carries at most
+   * @param capital the cash it starts with in hundredths of an aUEC, or {@code null} for unlimited
+   */
+  public CargoHold(int scu, @Nullable Long capital) {
+    this(scu, capital, Set.of());
+  }
 
   /**
    * Whether the ship can pay for a plan.
@@ -39,4 +59,24 @@ public record CargoHold(int scu, @Nullable Long capital) {
   public boolean pays(@NotNull CargoPlan plan) {
     return capital == null || plan.peakOutlay() <= capital;
   }
+
+  /** Returns the most the ship may take of a path, whatever else it carries. */
+  int mostOf(@NotNull TradePath path) {
+    boolean open =
+        closed.isEmpty()
+            || (!closed.contains(
+                    new ClosedTrade(path.commodity(), path.buyStop(), TradeSide.PURCHASE))
+                && !closed.contains(
+                    new ClosedTrade(path.commodity(), path.sellStop(), TradeSide.SALE)));
+    return open ? scu : 0;
+  }
+
+  /**
+   * One side of a commodity at a stop.
+   *
+   * @param commodity the commodity's number
+   * @param stop the stop, counted from zero in flying order
+   * @param side whether it is bought or sold there
+   */
+  public record ClosedTrade(int commodity, int stop, @NotNull TradeSide side) {}
 }

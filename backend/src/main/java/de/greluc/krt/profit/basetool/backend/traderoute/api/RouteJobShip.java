@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.traderoute.api;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.UUID;
+import lombok.With;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -39,7 +40,7 @@ public record RouteJobShip(
     @NotNull UUID shipTypeId,
     @Nullable UUID hangarShipId,
     int plannedScu,
-    @NotNull RouteShipValues values,
+    @With @NotNull RouteShipValues values,
     @Nullable RouteJobLoadout loadout) {
 
   /**
@@ -49,7 +50,7 @@ public record RouteJobShip(
    */
   @NotNull
   public RouteJobShip withoutDrive() {
-    return new RouteJobShip(shipTypeId, hangarShipId, plannedScu, values.withDrive(null), loadout);
+    return withValues(values.withDrive(null));
   }
 
   /**

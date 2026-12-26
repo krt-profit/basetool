@@ -43,6 +43,8 @@ public class TradeRouteLiveSync {
   private static final String SAVED = "saved";
   private static final String SHARES = "shares";
   private static final String REPORTS = "reports";
+  private static final String FLIGHT = "flight";
+  private static final String FLIGHT_HISTORY = "flight-history";
   private static final String LIST = "list";
   private static final String ROUTES = "routes";
   private static final String MISSIONS = "missions";
@@ -110,6 +112,30 @@ public class TradeRouteLiveSync {
   }
 
   /**
+   * Announces that the route a member flies changed or ended, once the transaction is committed.
+   *
+   * @param memberId the member
+   */
+  public void flightChanged(@NotNull UUID memberId) {
+    if (tool.isEnabled()) {
+      publisher.publishAfterCommit(
+          LiveSyncTopic.of(LiveSyncTopicClass.TRADE_ROUTES_OWN, memberId), List.of(FLIGHT));
+    }
+  }
+
+  /**
+   * Announces that a member's flight history changed, once the transaction is committed.
+   *
+   * @param memberId the member
+   */
+  public void flightHistoryChanged(@NotNull UUID memberId) {
+    if (tool.isEnabled()) {
+      publisher.publishAfterCommit(
+          LiveSyncTopic.of(LiveSyncTopicClass.TRADE_ROUTES_OWN, memberId), List.of(FLIGHT_HISTORY));
+    }
+  }
+
+  /**
    * Announces that an org unit's route list changed, to the unit's room and to the readers of every
    * unit, once the transaction is committed.
    *
@@ -140,6 +166,18 @@ public class TradeRouteLiveSync {
     if (operationId != null) {
       publisher.publishAfterCommit(
           LiveSyncTopic.of(LiveSyncTopicClass.OPERATION, operationId), List.of(MISSIONS));
+    }
+  }
+
+  /**
+   * The flight of one of a mission's routes started, changed or ended (REQ-TRADE-144).
+   *
+   * @param missionId the mission
+   */
+  public void missionFlightChanged(@NotNull UUID missionId) {
+    if (tool.isEnabled()) {
+      publisher.publishAfterCommit(
+          LiveSyncTopic.of(LiveSyncTopicClass.MISSION, missionId), List.of(FLIGHT));
     }
   }
 

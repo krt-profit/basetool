@@ -24,6 +24,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRoutePrope
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteSettings;
 import java.time.Clock;
 import java.time.Duration;
+import java.util.Optional;
 import tools.jackson.databind.json.JsonMapper;
 
 /** One backend with its own lanes. Its heart beats only when a test says so. */
@@ -35,11 +36,20 @@ final class JobReplica {
   final RouteJobs jobs;
 
   JobReplica(SharedStore shared, Clock clock, TradeRouteLiveSync liveSync, Duration deadline) {
+    this(shared, clock, liveSync, deadline, (_, found, _) -> Optional.of(found));
+  }
+
+  JobReplica(
+      SharedStore shared,
+      Clock clock,
+      TradeRouteLiveSync liveSync,
+      Duration deadline,
+      ResultWriter writer) {
     properties = TradeRouteSettings.withDeadline(deadline);
     store = new RouteJobStore(shared, JsonMapper.builder().build(), clock);
     JobLanes lanes = new JobLanes(properties);
-    runner = new RouteRunner(store, lanes, liveSync, properties, clock);
-    jobs = new RouteJobs(store, lanes, runner, liveSync, properties, clock);
+    runner = new RouteRunner(store, lanes, writer, liveSync, properties, clock);
+    jobs = new RouteJobs(store, lanes, runner, writer, liveSync, properties, clock);
   }
 
   void beat() {

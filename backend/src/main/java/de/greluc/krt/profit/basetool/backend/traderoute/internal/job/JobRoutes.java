@@ -43,18 +43,22 @@ public class JobRoutes {
    * @param owner who asks
    * @return the route with what it was computed from
    * @throws TradeRouteProblemException with {@code TRADE_ROUTE_JOB_EXPIRED} when the owner has no
-   *     such job, or {@code TRADE_ROUTE_BASE_NOT_USABLE} when it has no such route or goes on
+   *     such job, or {@code TRADE_ROUTE_BASE_NOT_USABLE} when it has no such route, goes on or
+   *     edited a flight, whose route holds what was really bought (REQ-TRADE-148)
    */
   @NotNull
   public JobRoute read(@NotNull RouteBase base, @NotNull JobOwner owner) {
+    if (base.jobId() == null || base.routeIndex() == null) {
+      throw notUsable();
+    }
     RouteJob job = jobs.read(base.jobId(), owner);
     TradeRouteResult result = job.result();
-    if (!job.kind().yieldsRoutes()
+    if (job.ofFlight()
+        || !job.kind().yieldsRoutes()
         || !job.status().isEnded()
         || result == null
         || base.routeIndex() >= result.routes().size()) {
-      throw new TradeRouteProblemException(
-          TradeRouteProblemCode.TRADE_ROUTE_BASE_NOT_USABLE, "error.traderoute.edit.base");
+      throw notUsable();
     }
     return new JobRoute(
         job.kind(),
@@ -62,7 +66,8 @@ public class JobRoutes {
         job.request(),
         job.ships(),
         result.routes().get(base.routeIndex()),
-        result.dataVersion());
+        result.dataVersion(),
+        job.holdings());
   }
 
   /**
@@ -79,5 +84,11 @@ public class JobRoutes {
     JobRoute found = read(base, owner);
     return new RouteContent(
         found.request().withStopTimes(null), found.ships(), found.route(), found.dataVersion());
+  }
+
+  @NotNull
+  private static TradeRouteProblemException notUsable() {
+    return new TradeRouteProblemException(
+        TradeRouteProblemCode.TRADE_ROUTE_BASE_NOT_USABLE, "error.traderoute.edit.base");
   }
 }

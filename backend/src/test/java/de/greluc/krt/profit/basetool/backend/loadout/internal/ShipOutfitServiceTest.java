@@ -157,6 +157,19 @@ class ShipOutfitServiceTest {
   }
 
   @Test
+  void onlyAMembersOwnMarkedShipsFlyWithAStoredLoadout() {
+    activated(loadout(ship, "Marked"));
+    UUID unmarked = hangar.ship(member, parts.type).getId();
+    loadout(unmarked, "Never marked");
+    UUID stranger = hangar.user("stranger").getId();
+
+    assertThat(stored.withActiveLoadout(Set.of(ship, unmarked, UUID.randomUUID()), member.getId()))
+        .containsExactly(ship);
+    assertThat(stored.withActiveLoadout(Set.of(ship), stranger)).isEmpty();
+    assertThat(stored.withActiveLoadout(Set.of(), member.getId())).isEmpty();
+  }
+
+  @Test
   void theShipOfAMembersLoadoutIsTold_andAForeignOneIsAbsentLikeAMissingOne() {
     UUID mine = loadout(ship, "Mine");
     UUID second = hangar.ship(member, parts.type).getId();

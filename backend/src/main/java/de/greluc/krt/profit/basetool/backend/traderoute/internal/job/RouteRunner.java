@@ -63,6 +63,7 @@ class RouteRunner implements SmartLifecycle {
 
   private final RouteJobStore store;
   private final JobLanes lanes;
+  private final ResultWriter writer;
   private final TradeRouteLiveSync liveSync;
   private final TradeRouteProperties properties;
   private final Clock clock;
@@ -206,19 +207,52 @@ class RouteRunner implements SmartLifecycle {
           local
               .getWork()
               .run(local::improve, () -> local.isCancelled() || System.nanoTime() - start >= limit);
+      if (!isCutShort(local, outcome)) {
+        outcome = written(local, outcome);
+      }
     } catch (RuntimeException e) {
       log.error("Route computation {} failed.", local.id(), e);
+      outcome = null;
     } finally {
       finish(local, outcome);
     }
   }
 
+  /** Writes what was found to the target of its job; without a job that waits it ends aborted. */
+  private RouteWork.@Nullable Outcome written(
+      @NotNull LocalRun local, RouteWork.@NotNull Outcome found) {
+    return writer
+        .write(local.getStarter(), found.result(), () -> isAwaited(local))
+        .map(answer -> answer.equals(found.result()) ? found : found.answeredBy(answer))
+        .orElse(null);
+  }
+
+  /**
+   * Asks the store, since another replica may have ended the computation or taken its jobs off.
+   * Every job that still waits is decided for this computation and leaves it no more.
+   */
+  private boolean isAwaited(@NotNull LocalRun local) {
+    if (local.isCancelled() || !store.renewLease(local.id())) {
+      return false;
+    }
+    store.beginWriting(local.id());
+    return store.holders(local.id()).stream()
+        .map(holder -> store.decide(holder.jobId(), local.id()))
+        .toList()
+        .contains(local.id());
+  }
+
+  private static boolean isCutShort(@NotNull LocalRun local, RouteWork.@NotNull Outcome outcome) {
+    return !outcome.complete() && local.isCancelled();
+  }
+
   /** Stores the end; what cut a cancelled computation short takes care of its end itself. */
   private void finish(@NotNull LocalRun local, RouteWork.@Nullable Outcome outcome) {
-    if (outcome != null && !outcome.complete() && local.isCancelled()) {
+    if (outcome != null && isCutShort(local, outcome)) {
       return;
     }
-    UnaryOperator<RouteRun> end = outcome == null ? this::aborted : run -> ended(run, outcome);
+    UnaryOperator<RouteRun> end =
+        outcome == null ? run -> run.aborted(clock.instant()) : run -> ended(run, outcome);
     AtomicBoolean effective = new AtomicBoolean();
     persist(local, () -> effective.set(end(local, end)));
     if (effective.get()) {
@@ -239,11 +273,6 @@ class RouteRunner implements SmartLifecycle {
         clock.instant(),
         outcome.result(),
         outcome.currentUntil());
-  }
-
-  @NotNull
-  private RouteRun aborted(@NotNull RouteRun run) {
-    return run.ended(RouteJobStatus.ABORTED, clock.instant(), null, Instant.MIN);
   }
 
   private void tellEnd(@NotNull LocalRun local) {
@@ -322,7 +351,7 @@ class RouteRunner implements SmartLifecycle {
   private void abortAll() {
     try {
       for (LocalRun local : runs.values()) {
-        if (end(local, this::aborted)) {
+        if (end(local, run -> run.aborted(clock.instant()))) {
           tellEnd(local);
         }
       }

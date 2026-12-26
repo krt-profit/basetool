@@ -69,6 +69,14 @@ class TradeRoutePropertiesTest {
   }
 
   @Test
+  @DisplayName("startup refuses more stops than a request can ask for")
+  void startupRefusesMoreStopsThanARequestCanAskFor() {
+    startup
+        .withPropertyValues("traderoute.limits.route=101")
+        .run(context -> assertThat(context).hasFailed());
+  }
+
+  @Test
   @DisplayName("a search limit up to the route limit starts")
   void aSearchLimitUpToTheRouteLimitStarts() {
     startup

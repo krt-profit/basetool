@@ -26,23 +26,19 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJob;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobKind;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
-import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipDrive;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
-import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipValues;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteStopTimes;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteStop;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteContent;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.TypeDrives;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.RouteEcho;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.RouteEdits;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.RouteReopening;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.StoredRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.RouteSearches;
-import de.greluc.krt.profit.basetool.backend.travel.api.ShipDrive;
-import de.greluc.krt.profit.basetool.backend.travel.api.ShipDriveQuery;
-import de.greluc.krt.profit.basetool.backend.travel.api.ShipDrives;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -51,7 +47,6 @@ import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 import org.springframework.stereotype.Service;
 
 /**
@@ -69,7 +64,7 @@ public class MissionRouteJobs {
   private final RouteReopening reopening;
   private final RouteSearches searches;
   private final RouteEdits edits;
-  private final ShipDrives shipDrives;
+  private final TypeDrives typeDrives;
 
   /**
    * Plans a mission route on today's data with today's fleet and compares it with the stored plan.
@@ -131,7 +126,10 @@ public class MissionRouteJobs {
     RouteMission mission = missions.readable(missionId);
     MissionRoute route = require(missionId, routeId);
     Fleet fleet = fleetToday(route, fleets.read(missionId));
-    List<RouteShipEntry> ships = mission.seesEquipment() ? fleet.entries() : withTypeDrives(fleet);
+    List<RouteShipEntry> ships =
+        mission.seesEquipment()
+            ? fleet.entries()
+            : typeDrives.insteadOf(fleet.entries(), fleet.withLoadout());
     return reopening
         .reopen(
             stored(route, ships, stopTimesOf(route), mission.seesEquipment()),
@@ -158,7 +156,10 @@ public class MissionRouteJobs {
       @NotNull MissionRouteSearchRequest request) {
     RouteMission mission = missions.manageable(missionId);
     Fleet fleet = fleetOf(request.fleet(), fleets.read(missionId));
-    List<RouteShipEntry> ships = mission.seesEquipment() ? fleet.entries() : withTypeDrives(fleet);
+    List<RouteShipEntry> ships =
+        mission.seesEquipment()
+            ? fleet.entries()
+            : typeDrives.insteadOf(fleet.entries(), fleet.withLoadout());
     if (request.routeId() == null) {
       return searches.search(RouteRequest.fresh(ships), manager);
     }
@@ -302,31 +303,6 @@ public class MissionRouteJobs {
         .filter(wanted::get)
         .boxed()
         .collect(Collectors.toUnmodifiableSet());
-  }
-
-  @NotNull
-  private List<RouteShipEntry> withTypeDrives(@NotNull Fleet fleet) {
-    List<RouteShipEntry> entries = fleet.entries();
-    List<ShipDrive> drives =
-        shipDrives.effectiveOf(
-            entries.stream()
-                .map(entry ->
-                    new ShipDriveQuery(Objects.requireNonNull(entry.shipTypeId()), null, null))
-                .toList());
-    return IntStream.range(0, entries.size())
-        .mapToObj(position -> {
-          RouteShipEntry entry = entries.get(position);
-          RouteShipValues values = entry.values();
-          return values == null || !fleet.withLoadout().contains(position)
-              ? entry
-              : entry.withValues(values.withDrive(known(drives.get(position))));
-        })
-        .toList();
-  }
-
-  @Nullable
-  private static RouteShipDrive known(@NotNull ShipDrive drive) {
-    return drive instanceof ShipDrive.Known known ? RouteShipDrive.of(known) : null;
   }
 
   /**

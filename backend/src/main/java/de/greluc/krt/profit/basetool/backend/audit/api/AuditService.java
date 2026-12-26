@@ -76,7 +76,45 @@ public class AuditService implements AuditRecorder {
       @Nullable String subjectLabel,
       @Nullable UUID targetUserId,
       @Nullable CharSequence details) {
-    Optional<UUID> actorId = authHelperService.currentUserId();
+    append(
+        authHelperService.currentUserId(),
+        eventType,
+        subjectId,
+        subjectLabel,
+        targetUserId,
+        details);
+  }
+
+  /**
+   * Appends one audit event for a named member, for work that a member started and that runs
+   * outside their request; otherwise like {@link #record}.
+   *
+   * @param actorUserId the member who acted
+   * @param eventType what happened; its domain pins the row's area
+   * @param subjectId the primary affected aggregate's id, or {@code null} for aggregate-less events
+   * @param subjectLabel the affected aggregate's label snapshot, or {@code null}
+   * @param details compact {@code key=value} payload without user free text, or {@code null}
+   * @throws org.springframework.transaction.IllegalTransactionStateException when no transaction is
+   *     active
+   */
+  @Override
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void recordFor(
+      @NotNull UUID actorUserId,
+      @NotNull AuditEventType eventType,
+      @Nullable UUID subjectId,
+      @Nullable String subjectLabel,
+      @Nullable CharSequence details) {
+    append(Optional.of(actorUserId), eventType, subjectId, subjectLabel, null, details);
+  }
+
+  private void append(
+      @NotNull Optional<UUID> actorId,
+      @NotNull AuditEventType eventType,
+      @Nullable UUID subjectId,
+      @Nullable String subjectLabel,
+      @Nullable UUID targetUserId,
+      @Nullable CharSequence details) {
     String actorHandle = actorId.flatMap(actorHandleResolver::handleOf).orElse("system");
     AuditEvent event =
         AuditEvent.builder()

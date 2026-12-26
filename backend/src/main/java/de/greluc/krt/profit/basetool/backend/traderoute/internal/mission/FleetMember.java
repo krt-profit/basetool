@@ -19,6 +19,8 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.mission;
 
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.flight.FlownUnit;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -49,5 +51,33 @@ public record FleetMember(
    */
   boolean fliesLoadoutDrive() {
     return hangarShipId != null && quantumDriveId == null;
+  }
+
+  /**
+   * Takes over what a flight of the unit counts with.
+   *
+   * @param unit the unit as the flight keeps it
+   * @param entry its ship in the flight's request
+   * @return the member
+   */
+  @NotNull
+  FleetMember flying(@NotNull FlownUnit unit, @NotNull RouteShipEntry entry) {
+    return new FleetMember(
+        unitId,
+        unitName,
+        unit.hangarShipId(),
+        entry.startingCapital(),
+        entry.reservedScu(),
+        entry.quantumDriveId());
+  }
+
+  /**
+   * Freezes the unit for a flight.
+   *
+   * @return the unit as the flight keeps it
+   */
+  @NotNull
+  FlownUnit flown() {
+    return new FlownUnit(unitId, hangarShipId, fliesLoadoutDrive());
   }
 }

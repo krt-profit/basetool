@@ -20,10 +20,10 @@
 package de.greluc.krt.profit.basetool.ingest.handoff;
 
 import de.greluc.krt.profit.basetool.ingest.config.IngestProperties;
+import de.greluc.krt.profit.basetool.ingest.contract.Sha256;
 import de.greluc.krt.profit.basetool.ingest.problem.BadRequestException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.util.Base64;
 import java.util.HexFormat;
@@ -144,12 +144,7 @@ public class HandoffStagingService {
    */
   public @NotNull String massChangeDigest(
       @NotNull String installationKey, @NotNull String resource, @NotNull JsonNode changeSet) {
-    MessageDigest sha256;
-    try {
-      sha256 = MessageDigest.getInstance("SHA-256");
-    } catch (NoSuchAlgorithmException e) {
-      throw new IllegalStateException("SHA-256 is unavailable", e);
-    }
+    MessageDigest sha256 = Sha256.digest();
     sha256.update(installationKey.getBytes(StandardCharsets.UTF_8));
     sha256.update((byte) '\n');
     sha256.update(resource.getBytes(StandardCharsets.UTF_8));

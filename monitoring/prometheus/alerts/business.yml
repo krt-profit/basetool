@@ -375,7 +375,7 @@ groups:
           description: "More than 30 change sets of over 100 ops were refused 503 RELAY_BUSY in 15 minutes, for 15 minutes: the four slots of the exchangeLargeChangeSets bulkhead stay taken (REQ-XCH-023). Typical after a client release or on a launch day, when many members send their first sync at once; the clients retry after 10 s and nothing is lost. Check the backend's CPU and the p99 of POST /exchange/v1/me/stock/changes; only with headroom there raise resilience4j.bulkhead.instances.exchangeLargeChangeSets.max-concurrent-calls in the gateway."
 
       - alert: ExchangeClientRefusalsSpike
-        expr: sum by (client_id) (increase(basetool_ingest_exchange_refused_total{client_id!~"none|unknown|unregistered", reason!~"rate_limited|quota_exceeded|idempotency_in_progress|relay_busy"}[15m])) > 30
+        expr: sum by (client_id) (increase(basetool_ingest_exchange_refused_total{client_id!~"none|unknown|unregistered", reason!~"rate_limited|quota_exceeded|idempotency_in_progress|relay_busy|daily_cap|exchange_slot_busy"}[15m])) > 30
         for: 10m
         labels:
           severity: warning
@@ -1333,7 +1333,7 @@ groups:
 
       - alert: ExchangeGateRefusing
         expr: >-
-          sum by (reason) (rate(basetool_exchange_gate_refused_total[10m])) > 0
+          sum by (reason) (rate(basetool_exchange_gate_refused_total{reason!~"further_scope_missing|trade_route_not_permitted"}[10m])) > 0
         for: 15m
         labels:
           severity: warning

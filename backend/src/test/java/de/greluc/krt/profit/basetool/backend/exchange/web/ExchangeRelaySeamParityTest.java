@@ -29,6 +29,7 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeCapabilit
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeGate;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeScopeTransitionProperties;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.JobOrderExchangeRoutes;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.TradeRouteExchangeRoutes;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogKind;
 import de.greluc.krt.profit.basetool.backend.identity.api.PendingApprovalAccessFilter;
 import de.greluc.krt.profit.basetool.backend.kernel.CoreProblemCode;
@@ -36,6 +37,7 @@ import de.greluc.krt.profit.basetool.backend.platform.api.ActingMemberHeader;
 import de.greluc.krt.profit.basetool.backend.platform.api.GlobalExceptionHandler;
 import de.greluc.krt.profit.basetool.testsupport.exchange.ExchangeSeam;
 import de.greluc.krt.profit.basetool.testsupport.exchange.PublicCatalogSeam;
+import de.greluc.krt.profit.basetool.testsupport.exchange.RelayOperation;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.Arrays;
@@ -109,7 +111,7 @@ class ExchangeRelaySeamParityTest {
   void exactlyTheSeamsTransitionOperationsAdmitTheCatalogueScopeTransition() {
     Set<String> expected = new TreeSet<>();
     ExchangeSeam.OPERATIONS.stream()
-        .filter(ExchangeSeam.RelayOperation::scopeTransition)
+        .filter(RelayOperation::scopeTransition)
         .forEach(operation -> expected.add(operation.relayed()));
     assertThat(transitionOperations()).hasSize(2).isEqualTo(expected);
   }
@@ -225,6 +227,12 @@ class ExchangeRelaySeamParityTest {
   }
 
   @Test
+  void theRouteToolsSwitchGatesTheSeamsTradeRouteFamily() {
+    assertThat(TradeRouteExchangeRoutes.PATH)
+        .isEqualTo(ExchangeSeam.RELAY_PREFIX + ExchangeSeam.TRADE_ROUTES_PATH);
+  }
+
+  @Test
   void everyCodeTheBackendRelaysIsOneTheGatewayPassesOrTranslates() throws Exception {
     assertRelayedCodes(ExchangeSeam.PASSED_THROUGH_CODES, ExchangeSeam.TRANSLATED_CODES.keySet());
     Set<String> withoutTerms = new HashSet<>(ExchangeSeam.PASSED_THROUGH_CODES);
@@ -243,7 +251,7 @@ class ExchangeRelaySeamParityTest {
     Map<String, String> expected = new TreeMap<>();
     ExchangeSeam.OPERATIONS.forEach(
         operation -> expected.put(operation.relayed(), operation.capability()));
-    assertThat(expected).as("the seam lists 66 relay operations").hasSize(66);
+    assertThat(expected).as("the seam lists 98 relay operations").hasSize(98);
     return expected;
   }
 
@@ -293,7 +301,7 @@ class ExchangeRelaySeamParityTest {
         }
       }
     }
-    assertThat(owners).as("the exchange controllers").hasSize(21);
+    assertThat(owners).as("the exchange controllers").hasSize(28);
     assertThat(served).isEqualTo(expected);
   }
 
@@ -389,7 +397,7 @@ class ExchangeRelaySeamParityTest {
   private static void assertActingMemberPaths(@NotNull Set<String> expected) {
     List<?> patterns = (List<?>) staticField(ActingMemberFilter.class, "EXCHANGE_PATHS");
     List<String> listed = patterns.stream().map(p -> ((PathPattern) p).getPatternString()).toList();
-    assertThat(listed).as("63 paths").hasSize(63).doesNotHaveDuplicates();
+    assertThat(listed).as("93 paths").hasSize(93).doesNotHaveDuplicates();
     assertThat(listed)
         .allSatisfy(path ->
             assertThat(path.replaceAll("/\\{[a-z]+}(?=/|$)", "/")).doesNotContain("*", "{"));
@@ -437,6 +445,7 @@ class ExchangeRelaySeamParityTest {
             ExchangeProblemException::bankExchangeDisabled,
             ExchangeProblemException::jobOrderExchangeDisabled,
             ExchangeProblemException::jobOrderWritesDisabled,
+            ExchangeProblemException::tradeRoutesDisabled,
             ExchangeProblemException::clientNotAllowed,
             ExchangeProblemException::clientSuspended,
             ExchangeProblemException::installationRevoked,
@@ -448,7 +457,7 @@ class ExchangeRelaySeamParityTest {
       ExchangeProblemException problem = refusal.get();
       answered.put(problem.code(), problem.status().value());
     }
-    assertThat(answered).hasSize(10).isEqualTo(new TreeMap<>(expected));
+    assertThat(answered).hasSize(11).isEqualTo(new TreeMap<>(expected));
   }
 
   /**
@@ -480,7 +489,8 @@ class ExchangeRelaySeamParityTest {
                 GlobalExceptionHandler.CODE_VALIDATION_FAILED,
                 GlobalExceptionHandler.CODE_BAD_REQUEST,
                 GlobalExceptionHandler.CODE_CONSTRAINT_VIOLATION,
-                GlobalExceptionHandler.CODE_OPTIMISTIC_LOCK))
+                GlobalExceptionHandler.CODE_OPTIMISTIC_LOCK,
+                CoreProblemCode.RATE_LIMIT_EXCEEDED.code()))
         .isEqualTo(translated);
   }
 

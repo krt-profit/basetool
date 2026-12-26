@@ -27,6 +27,7 @@ import de.greluc.krt.profit.basetool.ingest.idempotency.ExchangeIdempotencyFilte
 import de.greluc.krt.profit.basetool.ingest.observability.ExchangeRefusals;
 import de.greluc.krt.profit.basetool.ingest.problem.Problems;
 import de.greluc.krt.profit.basetool.ingest.relay.ExchangeRelay;
+import de.greluc.krt.profit.basetool.ingest.relay.RefusalHints;
 import de.greluc.krt.profit.basetool.ingest.store.ExchangeQuotas;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
@@ -456,13 +457,41 @@ class ExchangeRelayResponses {
       @NotNull ExchangeRequestContext context,
       @NotNull HttpServletRequest request) {
     if (!result.isOk()) {
-      return problem(result.status(), result.code(), result.detail());
+      return refusal(result);
     }
     JsonNode body = result.body();
     answers.addUnknownFieldWarnings(body, responseSchema, unknown);
     return answers.passesRelayed(body, responseSchema, request, context)
         ? ResponseEntity.status(success).contentType(MediaType.APPLICATION_JSON).body(body)
         : failed();
+  }
+
+  /**
+   * Relays a {@code POST} without a body.
+   *
+   * @param path the backend path below the exchange prefix
+   * @param responseSchema the answer's schema
+   * @param request the admitted request
+   * @param acceptLanguage the caller's language
+   * @return the answer or a problem
+   */
+  @NotNull
+  ResponseEntity<?> command(
+      @NotNull String path,
+      @NotNull String responseSchema,
+      @NotNull HttpServletRequest request,
+      @Nullable String acceptLanguage) {
+    ExchangeRequestContext context = ExchangeRequestContext.of(request);
+    if (context == null) {
+      return failed();
+    }
+    return relayed(
+        relay.forward(
+            HttpMethod.POST, ExchangeController.BACKEND + path, null, context, acceptLanguage),
+        responseSchema,
+        List.of(),
+        context,
+        request);
   }
 
   /**
@@ -524,6 +553,12 @@ class ExchangeRelayResponses {
    */
   @NotNull
   ResponseEntity<?> problem(int status, @Nullable String code, @Nullable String detail) {
+    return problem(status, code, detail, RefusalHints.NONE);
+  }
+
+  @NotNull
+  private ResponseEntity<?> problem(
+      int status, @Nullable String code, @Nullable String detail, @NotNull RefusalHints hints) {
     HttpStatus httpStatus = HttpStatus.valueOf(status);
     ProblemDetail problem =
         Problems.of(
@@ -535,10 +570,31 @@ class ExchangeRelayResponses {
     ResponseEntity.BodyBuilder answer =
         ResponseEntity.status(httpStatus).contentType(MediaType.APPLICATION_PROBLEM_JSON);
     String retryAfter = ExchangeRelay.retryAfterSeconds(code, quotas::secondsUntilTomorrow);
+    if (retryAfter == null) {
+      retryAfter = hints.retryAfter();
+    }
     if (retryAfter != null) {
       answer.header(HttpHeaders.RETRY_AFTER, retryAfter);
     }
+    if (hints.pointer() != null) {
+      problem.setProperty(
+          "errors", List.of(new Problems.FieldError(hints.pointer(), "names no known row")));
+    }
+    if (!hints.starSystems().isEmpty()) {
+      problem.setProperty("starSystems", hints.starSystems());
+    }
     return answer.body(problem);
+  }
+
+  /**
+   * Answers a relayed refusal with its hints.
+   *
+   * @param result the refusal
+   * @return the problem
+   */
+  @NotNull
+  private ResponseEntity<?> refusal(@NotNull ExchangeRelay.Result result) {
+    return problem(result.status(), result.code(), result.detail(), result.hints());
   }
 
   /**

@@ -57,6 +57,19 @@ public interface ActiveLoadoutRepository extends JpaRepository<ActiveLoadout, UU
   List<ActiveLoadout> lockMarkedOf(@Param("shipIds") Collection<UUID> shipIds);
 
   /**
+   * Finds the ships of a member that have an active loadout.
+   *
+   * @param shipIds the ships to look at
+   * @param ownerId the member
+   * @return the marked ones the member owns
+   */
+  @Query(
+      "SELECT a.id FROM ActiveLoadout a JOIN Ship o ON o.id = a.id WHERE a.id IN :shipIds"
+          + " AND o.owner.id = :ownerId AND a.loadoutId IS NOT NULL")
+  List<UUID> findMarkedOfOwner(
+      @Param("shipIds") Collection<UUID> shipIds, @Param("ownerId") UUID ownerId);
+
+  /**
    * Lists the ships whose mark was set before a patch's live time.
    *
    * @param cutoff the patch's live time

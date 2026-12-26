@@ -33,6 +33,8 @@ import java.nio.file.Path;
 import java.util.List;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Checks a backend answer against the published v1 schemas of the ingest gateway as the gateway
@@ -67,6 +69,16 @@ public final class ExchangePublishedSchemas {
     List<Error> errors =
         REGISTRY.getSchema(SchemaLocation.of(BASE + schema)).validate(json, InputFormat.JSON);
     assertThat(errors).as("%s against %s: %s", what, schema, json).isEmpty();
+  }
+
+  /**
+   * Reads a published schema.
+   *
+   * @param schema the schema's file name
+   * @return its document
+   */
+  public static @NotNull JsonNode document(@NotNull String schema) {
+    return JsonMapper.builder().build().readTree(publishedSchema(BASE + schema));
   }
 
   /**

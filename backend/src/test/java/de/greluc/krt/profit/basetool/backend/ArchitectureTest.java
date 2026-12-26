@@ -260,6 +260,7 @@ import de.greluc.krt.profit.basetool.backend.scope.api.AccessGateService;
 import de.greluc.krt.profit.basetool.backend.scope.api.OrgUnitStampingService;
 import de.greluc.krt.profit.basetool.backend.scope.api.OwnerScopeService;
 import de.greluc.krt.profit.basetool.backend.scope.api.RequestScopeResolver;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteLegPoint;
 import jakarta.persistence.Embeddable;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -1421,6 +1422,27 @@ class ArchitectureTest {
     assertClassFloor(
         "theDisplayNameReaderReadsOnlyEnglishDisplayNames", CATALOGUE_DISPLAY_NAME_READER, 1);
     onlyEnglishDisplayNamesRule(CATALOGUE_DISPLAY_NAME_READER).check(CLASSES);
+  }
+
+  /** The exchange classes that serve trade routes. */
+  static final DescribedPredicate<JavaClass> TRADE_ROUTE_EXCHANGE =
+      DescribedPredicate.describe(
+          "exchange classes that serve trade routes",
+          javaClass ->
+              isInPackageTree(javaClass.getPackageName(), ROOT_PACKAGE + ".exchange")
+                  && (javaClass.getName().contains("TradeRoute")
+                      || javaClass.getName().contains("TradePlace")));
+
+  @Test
+  void tradeRouteExchangeReadsNoGameTextOfARoute() {
+    assertClassFloor("tradeRouteExchangeReadsNoGameTextOfARoute", TRADE_ROUTE_EXCHANGE, 6);
+    assertThat(
+            CLASSES.get(TradeRouteLegPoint.class).getFields().stream()
+                .filter(field -> field.isAnnotatedWith(GameText.class))
+                .map(JavaField::getName))
+        .as("the names of a place on the way are game texts (REQ-TXCH-006)")
+        .containsExactlyInAnyOrder("name", "nameDe");
+    outboundIntegrationsNeverReadAGameTextOrGameMediaRule(TRADE_ROUTE_EXCHANGE).check(CLASSES);
   }
 
   static ArchRule outboundIntegrationsNeverReadAGameTextOrGameMediaRule(

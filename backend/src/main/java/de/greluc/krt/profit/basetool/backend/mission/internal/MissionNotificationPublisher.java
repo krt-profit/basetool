@@ -26,6 +26,7 @@ import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserService;
 import de.greluc.krt.profit.basetool.backend.mission.api.Mission;
+import de.greluc.krt.profit.basetool.backend.mission.api.MissionEndObserver;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionParticipant;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionUnit;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionWithdrawalObserver;
@@ -65,6 +66,7 @@ public class MissionNotificationPublisher {
   private final MissionRecipientDirectoryImpl missionRecipients;
   private final ShipRepository shipRepository;
   private final MissionWithdrawalObserver missionWithdrawalObserver;
+  private final MissionEndObserver missionEndObserver;
 
   private void publish(@NotNull Mission mission, @NotNull NoticeEvent notice) {
     eventPublisher.publishEvent(notice.inOrgUnit(subjectUnit(mission)));
@@ -125,6 +127,7 @@ public class MissionNotificationPublisher {
               MissionNotices.started(
                   mission.getId(), mission.getName(), mission.getActualStartTime(), actor));
       case "COMPLETED" -> {
+        missionEndObserver.missionEnded(mission.getId());
         if (mission.getActualEndTime() == null) {
           markNeverEnded(mission);
         }
@@ -158,12 +161,13 @@ public class MissionNotificationPublisher {
   }
 
   /**
-   * Lets the modules with notices of their own about parts of the mission take them back. Called
-   * while the mission's rows are still there.
+   * Lets the modules that keep parts of the mission end what still runs and take their notices
+   * back. Called while the mission's rows are still there.
    *
    * @param mission the managed mission that is cancelled or about to be deleted
    */
   public void withdrawing(@NotNull Mission mission) {
+    missionEndObserver.missionEnded(mission.getId());
     missionWithdrawalObserver.missionWithdrawn(mission.getId());
   }
 

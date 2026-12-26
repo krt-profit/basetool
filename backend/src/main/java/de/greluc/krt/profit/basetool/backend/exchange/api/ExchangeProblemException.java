@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.exchange.api;
 
 import de.greluc.krt.profit.basetool.backend.kernel.DomainProblem;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCode;
 import java.util.Map;
 import java.util.Set;
 import org.jetbrains.annotations.NotNull;
@@ -99,6 +100,15 @@ public final class ExchangeProblemException extends DomainProblem {
    */
   public static final String JOB_ORDER_TARGET_TOO_LOW = "JOB_ORDER_TARGET_TOO_LOW";
 
+  /** A share code opens no trade route. */
+  public static final String TRADE_ROUTE_SHARE_NOT_FOUND = "TRADE_ROUTE_SHARE_NOT_FOUND";
+
+  /** The member has no saved trade route with the id. */
+  public static final String TRADE_ROUTE_NOT_FOUND = "TRADE_ROUTE_NOT_FOUND";
+
+  /** The problem member that points at the refused reference. */
+  public static final String POINTER = "pointer";
+
   /** The relayed client is not in the registry. */
   public static final String CLIENT_NOT_ALLOWED = "CLIENT_NOT_ALLOWED";
 
@@ -135,6 +145,7 @@ public final class ExchangeProblemException extends DomainProblem {
   private final HttpStatus status;
   private final String code;
   private final Map<String, String> headers;
+  private final Map<String, Object> properties;
 
   /**
    * Creates the refusal.
@@ -145,7 +156,7 @@ public final class ExchangeProblemException extends DomainProblem {
    */
   public ExchangeProblemException(
       @NotNull HttpStatus status, @NotNull String code, @NotNull String message) {
-    this(status, code, message, Map.of());
+    this(status, code, message, Map.of(), Map.of());
   }
 
   /**
@@ -160,11 +171,13 @@ public final class ExchangeProblemException extends DomainProblem {
       @NotNull HttpStatus status,
       @NotNull String code,
       @NotNull String message,
-      @NotNull Map<String, String> headers) {
+      @NotNull Map<String, String> headers,
+      @NotNull Map<String, Object> properties) {
     super(message);
     this.status = status;
     this.code = code;
     this.headers = Map.copyOf(headers);
+    this.properties = Map.copyOf(properties);
   }
 
   /**
@@ -184,6 +197,7 @@ public final class ExchangeProblemException extends DomainProblem {
     this.status = status;
     this.code = code;
     this.headers = Map.of();
+    this.properties = Map.of();
   }
 
   /**
@@ -230,6 +244,18 @@ public final class ExchangeProblemException extends DomainProblem {
         HttpStatus.SERVICE_UNAVAILABLE,
         JOB_ORDER_WRITES_DISABLED,
         "Job-order writes are switched off on the exchange.");
+  }
+
+  /**
+   * The refusal of a trade-route request while the route tool is switched off.
+   *
+   * @return the {@code 404 TRADE_ROUTES_DISABLED} refusal
+   */
+  public static @NotNull ExchangeProblemException tradeRoutesDisabled() {
+    return new ExchangeProblemException(
+        HttpStatus.NOT_FOUND,
+        TradeRouteProblemCode.TRADE_ROUTES_DISABLED.code(),
+        "The route tool is switched off.");
   }
 
   /**
@@ -452,7 +478,45 @@ public final class ExchangeProblemException extends DomainProblem {
         HttpStatus.SERVICE_UNAVAILABLE,
         CATALOG_NOT_READY,
         "The catalogue domain has no snapshot yet.",
-        Map.of(HttpHeaders.RETRY_AFTER, Long.toString(CATALOG_RETRY_AFTER_SECONDS)));
+        Map.of(HttpHeaders.RETRY_AFTER, Long.toString(CATALOG_RETRY_AFTER_SECONDS)),
+        Map.of());
+  }
+
+  /**
+   * Builds the refusal of a saved trade route the member does not have (REQ-TXCH-021).
+   *
+   * @return the refusal
+   */
+  public static @NotNull ExchangeProblemException tradeRouteNotFound() {
+    return new ExchangeProblemException(
+        HttpStatus.NOT_FOUND, TRADE_ROUTE_NOT_FOUND, "No such saved trade route.");
+  }
+
+  /**
+   * Builds the refusal of a share code that opens no trade route (REQ-TXCH-021).
+   *
+   * @return the refusal, the same for an unknown and a revoked code
+   */
+  public static @NotNull ExchangeProblemException tradeRouteShareNotFound() {
+    return new ExchangeProblemException(
+        HttpStatus.NOT_FOUND, TRADE_ROUTE_SHARE_NOT_FOUND, "The share code opens no trade route.");
+  }
+
+  /**
+   * Builds the refusal of a trade-route request that names a row that does not exist
+   * (REQ-TXCH-004).
+   *
+   * @param pointer the JSON pointer of the reference in the client's request
+   * @return the refusal
+   */
+  public static @NotNull ExchangeProblemException tradeRouteUnknownReference(
+      @NotNull String pointer) {
+    return new ExchangeProblemException(
+        HttpStatus.BAD_REQUEST,
+        TradeRouteProblemCode.TRADE_ROUTE_UNKNOWN_REFERENCE.code(),
+        "A reference of the request names no known row.",
+        Map.of(),
+        Map.of(POINTER, pointer));
   }
 
   @Override
@@ -481,6 +545,13 @@ public final class ExchangeProblemException extends DomainProblem {
   @Override
   public boolean routineAnswer() {
     return ROUTINE_CODES.contains(code);
+  }
+
+  @NotNull
+  @Unmodifiable
+  @Override
+  public Map<String, Object> extraProperties() {
+    return properties;
   }
 
   @NotNull

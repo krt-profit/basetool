@@ -25,8 +25,10 @@ import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
 import de.greluc.krt.profit.basetool.backend.audit.api.TradeRouteAuditEventType;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteSwitchChanged;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -41,6 +43,7 @@ public class TradeRouteSettingsService {
 
   private final SystemSettings settings;
   private final AuditRecorder auditRecorder;
+  private final ApplicationEventPublisher events;
 
   /**
    * Reads the switch.
@@ -53,7 +56,8 @@ public class TradeRouteSettingsService {
   }
 
   /**
-   * Sets the switch and audits a flip; a value it already has changes and records nothing.
+   * Sets the switch, audits a flip and announces it; a value it already has changes, records and
+   * announces nothing.
    *
    * @param request the switch and the version the caller last saw
    * @return the switch and its new version
@@ -77,6 +81,7 @@ public class TradeRouteSettingsService {
           AUDIT_SUBJECT,
           null,
           AuditDetails.of("enabled", after.enabled()).with("wasEnabled", before));
+      events.publishEvent(new TradeRouteSwitchChanged(after.enabled()));
     }
     return after;
   }
