@@ -933,7 +933,8 @@ products, not every column and no query. `P4kRandomParityImportTest` guards what
 with the APPLY over small random stores and catalogues, three catalogues in a row per seed.
 
 The name of a manufacturer, a ship type and a material is unique. A row takes a name another row
-gives up in the same run, and an APPLY writes the giving row first (`P4kReleasedNames`).
+gives up earlier in the same run, and an APPLY writes the giving row first (`P4kReleasedNames`). A
+name, class name or GUID another row gives up later in the run is free for the next run only.
 
 A row that two P4K GUIDs would claim, or a P4K GUID that
 two rows would claim (also two catalogue records sharing a name), is not resolved by the import:
