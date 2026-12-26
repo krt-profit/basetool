@@ -3910,8 +3910,11 @@ locking it.
 
 A write to a mission holds the mission's row and ends or changes its routes and flights afterwards.
 So the merge (`MissionUserReassignment`) and the account deletion lock the missions the member owns
-or leads before the routes, and the deletion of a mission locks it with its sub-missions first
-(`MissionEndLocksTest`). A transaction that writes several missions locks all of them at once before
+or leads before the routes, and the deletion of a mission locks it with its sub-missions and its
+units first. After the missions the merge and the account deletion lock the units that name the member
+as responsible or carry a ship of theirs (`MissionUnitRepository#lockAllOfMembers`): the merge because
+an edit of a unit holds the unit while it refers to its responsible member, the deletion because it
+releases the ships after it locked the flights (`MissionEndLocksTest`). A transaction that writes several missions locks all of them at once before
 the first write, whatever order it found them in: the deletion of an operation, the reminders before
 a mission and the notice of a missing end (`MissionRepository#lockToWrite`, `MissionLockOrderTest`).
 

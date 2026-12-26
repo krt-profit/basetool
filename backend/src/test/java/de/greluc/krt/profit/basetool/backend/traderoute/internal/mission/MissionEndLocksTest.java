@@ -176,9 +176,7 @@ class MissionEndLocksTest {
   void aShipIsAssignedBesideTheMergeOfItsOwner() {
     UUID ship = shipOfThePilot();
 
-    assertThat(
-            new HeldRows(context).holding(List.of(assigning(ship), merging()), UNIT, world.unitId))
-        .containsExactly(DONE, DONE);
+    assertThat(besideTheUnit(assigning(ship), merging())).containsExactly(DONE, DONE);
     assertThat(jdbc.queryForObject("SELECT owner_id FROM ship WHERE id = ?", UUID.class, ship))
         .isEqualTo(surviving);
     assertThat(
@@ -188,6 +186,52 @@ class MissionEndLocksTest {
                 world.unitId,
                 ship))
         .isEqualTo(surviving);
+  }
+
+  @Test
+  void aUnitChangesItsResponsibleMemberBesideTheirMerge() {
+    unit(null, world.pilot.memberId());
+
+    assertThat(besideTheUnit(naming(surviving), merging())).containsExactly(DONE, DONE);
+    assertThat(responsible()).isEqualTo(surviving);
+  }
+
+  @Test
+  void aUnitSwapsTheShipOfALeavingMemberForTheMemberBesideTheirDeletion() {
+    unit(shipOfThePilot(), null);
+    jdbc.update("UPDATE app_user SET in_keycloak = false WHERE id = ?", world.pilot.memberId());
+
+    assertThat(besideTheUnit(naming(world.pilot.memberId()), deletingTheAccount()))
+        .containsExactly(DONE, DONE);
+    assertThat(responsible()).isNull();
+  }
+
+  @Test
+  void aMemberIsDeletedBesideTheMergeOfWhoeverIsResponsibleForTheirShip() {
+    MemberFlight flight = started(world.routeId);
+    tick(flight);
+    UUID responsible = world.reader.memberId();
+    jdbc.update(
+        "UPDATE trade_route_flight_loading SET ticked_by = ?"
+            + " WHERE flight_id = ? AND ticked_by IS NULL",
+        responsible,
+        flight.id());
+    unit(shipOfThePilot(), responsible);
+    jdbc.update("UPDATE app_user SET in_keycloak = false WHERE id = ?", world.pilot.memberId());
+
+    assertThat(together(flight.id(), deletingTheAccount(), merging(responsible)))
+        .containsExactly(DONE, DONE);
+    assertThat(responsible()).isEqualTo(surviving);
+  }
+
+  @Test
+  void aMissionIsDeletedBesideTheMergeOfAUnitsResponsibleMember() {
+    unit(null, world.pilot.memberId());
+    MemberFlight flight = started(world.routeId);
+    tick(flight);
+
+    assertThat(together(flight.id(), deletingTheMission(), merging())).containsExactly(DONE, DONE);
+    assertThat(running()).isZero();
   }
 
   @Test
@@ -221,6 +265,13 @@ class MissionEndLocksTest {
         .containsExactly(DONE, ObjectOptimisticLockingFailureException.class.getSimpleName());
   }
 
+  /** Lets the first call wait for the mission unit before the second one starts. */
+  @NotNull
+  private List<String> besideTheUnit(
+      @NotNull Callable<String> first, @NotNull Callable<String> second) {
+    return new HeldRows(context).holding(List.of(first, second), UNIT, world.unitId);
+  }
+
   /** Lets the first call wait for the flight before the second one starts. */
   @NotNull
   private List<String> together(
@@ -230,9 +281,14 @@ class MissionEndLocksTest {
 
   @NotNull
   private Callable<String> merging() {
+    return merging(world.pilot.memberId());
+  }
+
+  @NotNull
+  private Callable<String> merging(@NotNull UUID member) {
     return () -> {
       try {
-        merges.merge(world.pilot.memberId(), surviving, admin);
+        merges.merge(member, surviving, admin);
         return DONE;
       } catch (NotFoundException refusal) {
         return refusal.getClass().getSimpleName();
@@ -243,6 +299,17 @@ class MissionEndLocksTest {
   /** Puts a ship on the unit and makes its owner responsible for it. */
   @NotNull
   private Callable<String> assigning(@NotNull UUID ship) {
+    return editing(ship, world.pilot.memberId());
+  }
+
+  /** Makes a member responsible for the unit and leaves it without a ship. */
+  @NotNull
+  private Callable<String> naming(@NotNull UUID member) {
+    return editing(null, member);
+  }
+
+  @NotNull
+  private Callable<String> editing(@Nullable UUID ship, @NotNull UUID member) {
     return () ->
         as(
             world.manager,
@@ -256,10 +323,25 @@ class MissionEndLocksTest {
                   ship,
                   false,
                   null,
-                  world.pilot.memberId(),
+                  member,
                   null);
               return DONE;
             });
+  }
+
+  /** Writes the unit's ship and responsible member as another edit has left them. */
+  private void unit(@Nullable UUID ship, @Nullable UUID member) {
+    jdbc.update(
+        "UPDATE mission_unit SET ship_id = ?, responsible_user_id = ? WHERE id = ?",
+        ship,
+        member,
+        world.unitId);
+  }
+
+  @Nullable
+  private UUID responsible() {
+    return jdbc.queryForObject(
+        "SELECT responsible_user_id FROM mission_unit WHERE id = ?", UUID.class, world.unitId);
   }
 
   @NotNull

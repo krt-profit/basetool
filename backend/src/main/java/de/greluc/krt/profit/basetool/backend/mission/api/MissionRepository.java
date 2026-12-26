@@ -260,6 +260,16 @@ public interface MissionRepository
   List<UUID> lockWithSubMissions(@Param("id") UUID id);
 
   /**
+   * Locks the units of a mission that is about to be deleted, by their ids, until the transaction
+   * ends.
+   *
+   * @param id the mission
+   * @return the locked units' ids
+   */
+  @NativeQuery("SELECT id FROM mission_unit WHERE mission_id = :id ORDER BY id FOR UPDATE")
+  List<UUID> lockUnits(@Param("id") UUID id);
+
+  /**
    * Removes the given user from every mission's manager set via direct delete on the join table.
    * Native query because Hibernate cannot bulk-delete a {@code @ManyToMany} association directly -
    * JPQL would require loading every mission first.

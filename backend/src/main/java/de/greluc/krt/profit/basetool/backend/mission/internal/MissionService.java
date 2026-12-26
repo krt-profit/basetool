@@ -630,8 +630,8 @@ public class MissionService implements MissionCommands {
 
   /**
    * Deletes a mission with its participants, finance entries, units, crews and frequencies; linked
-   * inventory items and refinery orders are unlinked, not deleted. Locks the mission and its
-   * sub-missions before the routes and their flights (REQ-SEC-046).
+   * inventory items and refinery orders are unlinked, not deleted. Locks the mission, its
+   * sub-missions and its units before the routes and their flights (REQ-SEC-046).
    *
    * @throws de.greluc.krt.profit.basetool.backend.kernel.NotFoundException when the mission is
    *     unknown
@@ -639,6 +639,7 @@ public class MissionService implements MissionCommands {
   @Transactional
   public void deleteMission(@NotNull UUID missionId) {
     missionRepository.lockWithSubMissions(missionId);
+    missionRepository.lockUnits(missionId);
     Mission mission = Entities.require(missionRepository.findById(missionId), "Mission not found");
 
     final UUID deletedMissionId = mission.getId();

@@ -20,7 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.mission.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionRepository;
@@ -29,6 +29,7 @@ import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -38,6 +39,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 class MissionUserErasureLockTest {
 
   @Mock private MissionRepository missions;
+  @Mock private MissionUnitRepository units;
 
   @InjectMocks private MissionUserErasureLock participant;
 
@@ -48,13 +50,15 @@ class MissionUserErasureLockTest {
   }
 
   @Test
-  void locksTheMissionsAndErasesNothing() {
+  void locksTheMissionsThenTheirUnitsAndErasesNothing() {
     UUID member = UUID.randomUUID();
 
     participant.prepareErasure(member);
 
     assertThat(participant.erase(member, UUID.randomUUID())).isEmpty();
-    verify(missions).lockAllLedBy(List.of(member));
-    verifyNoMoreInteractions(missions);
+    InOrder order = inOrder(missions, units);
+    order.verify(missions).lockAllLedBy(List.of(member));
+    order.verify(units).lockAllOfMembers(List.of(member));
+    verifyNoMoreInteractions(missions, units);
   }
 }
