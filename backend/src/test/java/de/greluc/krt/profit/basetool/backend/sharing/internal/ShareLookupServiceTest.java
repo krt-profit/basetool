@@ -77,7 +77,8 @@ class ShareLookupServiceTest {
     OpenedShare expected = new OpenedShare(code, route);
 
     assertThat(lookup.open(code.value(), reader)).isEqualTo(expected);
-    assertThat(lookup.open(code.grouped().toLowerCase(Locale.ROOT), reader)).isEqualTo(expected);
+    String inGroups = code.value().replaceAll("(.{4})(?=.)", "$1-");
+    assertThat(lookup.open(inGroups.toLowerCase(Locale.ROOT), reader)).isEqualTo(expected);
     assertThat(lookup.open(code.value().replace('1', 'l').replace('0', 'o'), reader))
         .isEqualTo(expected);
   }
