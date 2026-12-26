@@ -2610,8 +2610,8 @@ tombstones and journal reports task metrics.
   tag goes missing; the „Exchange" dashboard shows the events per client. A device flow that is only
   started or polled emits no Keycloak event (verified against 26.8: `DeviceEndpoint` raises
   `OAUTH2_DEVICE_AUTH` for errors only), so the signal is the confirmed code, not the start
-  (ADR-0303). *`exchange_signin_surge_*_test.yml`, one file per case so the week-long series
-  evaluate in parallel.*
+  (ADR-0303). *`exchange_signin_surge_*_test.yml`; the cases of a surge alert share one week-long
+  timeline, one client per case.*
 - [x] Catalogue reads are counted per client, domain and outcome, with their charged transfers and
   body bytes (`basetool_ingest_exchange_catalog_requests_total`, `…_transfers_total`,
   `…_bytes_total`), and logged in one `catalog read` line under a member pseudonym, never the `sub`;

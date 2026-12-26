@@ -121,7 +121,7 @@ final class P4kItemValueReconciler<R extends GameItemValueRow<V>, V>
   @NotNull
   P4kItemReading<P4kSourced<V>> read(@NotNull P4kItemDto item) {
     P4kComponentValue<V> read = values.apply(item.loadoutValues());
-    if (read != null && !read.unreadable().isEmpty()) {
+    if (read != null && read.keepsStored()) {
       return new P4kItemReading.Unknown<>(
           read.unreadable().stream()
               .map(path -> getDataset() + '.' + path)

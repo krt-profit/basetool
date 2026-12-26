@@ -100,14 +100,15 @@ public class P4kItemStatReconciler {
   public void reconcile(@NotNull P4kCatalogue catalogue, @NotNull P4kImportContext context) {
     catalogue.items().forEach(item -> reportUnreadable(item, context));
     List<P4kItemStatChange> changes = changes(catalogue, context);
-    P4kTableSweep sweep = new P4kTableSweep(catalogue.head(), context);
+    P4kTableSweep sweep = new P4kTableSweep(P4kKind.ITEM, catalogue.head(), context);
     boolean removesStats =
         sweep.removes(
             STATS,
             P4kKind.ITEM.getCatalogueField(),
             rows(
-                Math.toIntExact(statRepository.countBySource(GameItemStatSource.P4K)),
+                Math.toIntExact(statRepository.countLiveBySource(GameItemStatSource.P4K)),
                 changes,
+                P4kItemStatChange::p4kStats,
                 change -> change.vanishedStats().size(),
                 P4kItemStatChange::judgedStats));
     Set<GameItemFactGroup> removedFacts = removedFactGroups(changes, catalogue.head(), sweep);
@@ -130,7 +131,7 @@ public class P4kItemStatReconciler {
     Set<UUID> listed =
         changes.stream().map(change -> change.row().getId()).collect(Collectors.toSet());
     Stream.of(GameItemStat.class, GameItemFactValue.class)
-        .map(entity -> new P4kItemAttestations(entityManager, entity, "gameItem.id"))
+        .map(entity -> new P4kRowAttestations(entityManager, entity, "gameItem.id"))
         .forEach(attestations -> attestations.withdrawUnlisted(listed));
   }
 
@@ -225,28 +226,38 @@ public class P4kItemStatReconciler {
     Set<GameItemFact> facts =
         groups.stream().flatMap(group -> group.facts().stream()).collect(Collectors.toSet());
     return rows(
-        Math.toIntExact(factRepository.countByFactIn(facts)),
+        Math.toIntExact(factRepository.countLiveByFactIn(facts)),
         changes,
+        change -> change.factsOf(groups),
         change -> change.vanishedFacts(groups),
         change -> change.judgedFacts(groups));
   }
 
   /**
    * Adds up what the run found out about the rows of a table; a row of no item of the run is not
-   * judged.
+   * judged, and one of a stamped item counts only while the run lists the item. A preview leaves
+   * the stamp of a listed item, so its rows are added here.
    *
-   * @param known the table's rows
+   * @param live the table's rows of items without a stamp
    * @param changes the run's items
+   * @param stored counts an item's rows
    * @param vanished counts an item's rows the catalogue no longer carries
    * @param judged counts an item's rows the catalogue tells about
    * @return the rows
    */
   @NotNull
   private static P4kTableSweep.Rows rows(
-      int known,
+      int live,
       @NotNull List<P4kItemStatChange> changes,
+      @NotNull ToIntFunction<P4kItemStatChange> stored,
       @NotNull ToIntFunction<P4kItemStatChange> vanished,
       @NotNull ToIntFunction<P4kItemStatChange> judged) {
+    int known =
+        live
+            + changes.stream()
+                .filter(change -> change.row().getP4kDeletedAt() != null)
+                .mapToInt(stored)
+                .sum();
     return new P4kTableSweep.Rows(
         known,
         changes.stream().mapToInt(vanished).sum(),

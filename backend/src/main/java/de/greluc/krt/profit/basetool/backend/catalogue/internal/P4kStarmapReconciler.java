@@ -20,7 +20,6 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalisedText;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
@@ -101,11 +100,11 @@ public class P4kStarmapReconciler {
       if (guid == null || run.containsKey(guid)) {
         continue;
       }
-      run.put(guid, write(record, guid, byGuid, storageStated, context));
-      if (record.isNameUnread()) {
-        context.getReport().unreadable(KIND, record, NAME);
+      Pending pending = write(record, guid, byGuid, storageStated, context);
+      if (pending != null) {
+        run.put(guid, pending);
+        reportUnknownShipSize(record, context);
       }
-      reportUnknownShipSize(record, context);
     }
     Map<UUID, StarmapMatchFacts> facts = new HashMap<>();
     run.forEach((guid, pending) -> {
@@ -139,9 +138,10 @@ public class P4kStarmapReconciler {
    * @param byGuid every object by GUID, extended by an added one
    * @param storageStated whether the catalogue states the storage registrations completely
    * @param context the run
-   * @return the object and, for a matched one, the writer that logged its changes
+   * @return the object and, for a matched one, the writer that logged its changes; {@code null} for
+   *     a new object the table does not hold, which is reported unmatched
    */
-  @NotNull
+  @Nullable
   private Pending write(
       @NotNull P4kStarmapObjectDto record,
       @NotNull UUID guid,
@@ -156,14 +156,19 @@ public class P4kStarmapReconciler {
       if (storageStated) {
         writeStorage(row, record.storage().value());
       }
+      if (!P4kNewRows.admit(KIND, record, row, context)) {
+        context.getReport().unmatched(KIND, record);
+        return null;
+      }
       byGuid.put(guid, row);
       context.getReport().added(KIND, record);
       P4kStarmapFacts.FACTS
-          .unreadable(record)
+          .unreadable(record, row)
           .forEach(column -> context.getReport().unreadable(KIND, record, column));
-      if (storageStated && record.storage().gap() == P4kGap.UNREADABLE) {
-        context.getReport().unreadable(KIND, record, STORAGE);
+      if (storageStated) {
+        context.getReport().ifUnreadable(KIND, record, STORAGE, record.storage());
       }
+      reportTexts(record, context);
       if (context.isApply()) {
         repository.save(row);
       }
@@ -203,7 +208,14 @@ public class P4kStarmapReconciler {
           storage -> writeStorage(target, storage),
           P4kStorageRegistration::label);
     }
+    reportTexts(record, context);
     return new Pending(record, target, writer);
+  }
+
+  private static void reportTexts(
+      @NotNull P4kStarmapObjectDto record, @NotNull P4kImportContext context) {
+    context.getReport().ifUnreadable(KIND, record, NAME, record.name());
+    context.getReport().ifUnreadable(KIND, record, DESCRIPTION, record.profile().description());
   }
 
   /**
@@ -274,9 +286,7 @@ public class P4kStarmapReconciler {
       @NotNull P4kSourced<String> stated,
       @NotNull String column,
       @NotNull P4kImportContext context) {
-    if (stated.gap() == P4kGap.UNREADABLE) {
-      context.getReport().unreadable(KIND, pending.record(), column);
-    }
+    context.getReport().ifUnreadable(KIND, pending.record(), column, stated);
     return stated.keepsStored();
   }
 

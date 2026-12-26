@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kBlueprintDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCommodityDto;
@@ -32,7 +33,11 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
+import lombok.AccessLevel;
+import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
@@ -44,8 +49,11 @@ import org.jetbrains.annotations.Unmodifiable;
  * (REQ-P4K-071): the record whose class name is the type's, ignoring case, else the lowest class
  * name, leads it, and the join yields only the leading record. A blueprint ingredient's {@code
  * resourceGuid} and a commodity's {@code refinedSubtypeGuid} reference a {@code ResourceType}; the
- * join yields zero, one or several commodities, and only exactly one resolves.
+ * join yields zero, one or several commodities, and only exactly one resolves. Where the catalogue
+ * does not tell the {@code subtypeGuid}, the name or the {@code typeGuid} of a record, the stored
+ * one of its material counts (REQ-P4K-003).
  */
+@RequiredArgsConstructor(access = AccessLevel.PRIVATE)
 final class P4kCommodityJoin {
 
   /** Orders the packagings of one commodity: the lowest class name, ignoring case, first. */
@@ -53,6 +61,9 @@ final class P4kCommodityJoin {
       Comparator.comparing(
           (P4kCommodityDto commodity) -> Objects.requireNonNullElse(commodity.className(), ""),
           String.CASE_INSENSITIVE_ORDER.thenComparing(Comparator.naturalOrder()));
+
+  /** What the records are known by. */
+  @NotNull private final Map<P4kCommodityDto, P4kCommodityIdentity> identities;
 
   /** The leading records per {@code subtypeGuid}. */
   @NotNull private final Map<UUID, List<P4kCommodityDto>> bySubtype;
@@ -66,24 +77,8 @@ final class P4kCommodityJoin {
   /** The first record that references each {@code ResourceType}, in catalogue order. */
   @NotNull private final Map<UUID, P4kRecord> referencedBy;
 
-  /**
-   * Creates the join.
-   *
-   * @param bySubtype the leading records per {@code subtypeGuid}
-   * @param leaders the leading record of every record
-   * @param commodities the leading records in catalogue order
-   * @param referencedBy the first referencing record per {@code ResourceType}
-   */
-  private P4kCommodityJoin(
-      @NotNull Map<UUID, List<P4kCommodityDto>> bySubtype,
-      @NotNull Map<P4kCommodityDto, P4kCommodityDto> leaders,
-      @NotNull List<P4kCommodityDto> commodities,
-      @NotNull Map<UUID, P4kRecord> referencedBy) {
-    this.bySubtype = bySubtype;
-    this.leaders = leaders;
-    this.commodities = commodities;
-    this.referencedBy = referencedBy;
-  }
+  /** Whether the run knows every reference and the {@code ResourceType} of every commodity. */
+  private final boolean whole;
 
   /**
    * Builds the join of a catalogue: every commodity's packagings, every leading record by its
@@ -93,11 +88,20 @@ final class P4kCommodityJoin {
    * @param catalogue the catalogue
    * @param types the catalogue's resource types, whose class names pick a commodity's leading
    *     record
+   * @param stored finds the stored material of a commodity's GUID
    * @return the join
    */
   @NotNull
-  static P4kCommodityJoin of(@NotNull P4kCatalogue catalogue, @NotNull P4kResourceTypes types) {
-    Map<P4kCommodityDto, P4kCommodityDto> leaders = leaders(catalogue.commodities(), types);
+  static P4kCommodityJoin of(
+      @NotNull P4kCatalogue catalogue,
+      @NotNull P4kResourceTypes types,
+      @NotNull Function<UUID, @Nullable Material> stored) {
+    Map<P4kCommodityDto, P4kCommodityIdentity> identities = new HashMap<>();
+    catalogue
+        .commodities()
+        .forEach(record -> identities.put(record, P4kCommodityIdentity.of(record, stored)));
+    Map<P4kCommodityDto, P4kCommodityDto> leaders =
+        leaders(catalogue.commodities(), identities, types, stored);
     Map<UUID, List<P4kCommodityDto>> bySubtype = new HashMap<>();
     List<P4kCommodityDto> commodities = new ArrayList<>();
     for (P4kCommodityDto commodity : catalogue.commodities()) {
@@ -105,15 +109,16 @@ final class P4kCommodityJoin {
         continue;
       }
       commodities.add(commodity);
-      UUID subtype = P4kGuids.parse(commodity.subtypeGuid().value());
+      UUID subtype = Objects.requireNonNull(identities.get(commodity)).subtype();
       if (subtype != null) {
         bySubtype.computeIfAbsent(subtype, _ -> new ArrayList<>()).add(commodity);
       }
     }
     Map<UUID, P4kRecord> referencedBy = new LinkedHashMap<>();
     for (P4kBlueprintDto blueprint : catalogue.blueprints()) {
-      if (blueprint.ingredients() != null) {
-        for (P4kBlueprintDto.Ingredient ingredient : blueprint.ingredients()) {
+      List<P4kBlueprintDto.Ingredient> ingredients = blueprint.ingredients().readable();
+      if (ingredients != null) {
+        for (P4kBlueprintDto.Ingredient ingredient : ingredients) {
           reference(referencedBy, ingredient == null ? null : ingredient.resourceGuid(), blueprint);
         }
       }
@@ -121,42 +126,100 @@ final class P4kCommodityJoin {
     for (P4kCommodityDto commodity : catalogue.commodities()) {
       reference(referencedBy, commodity.refinedSubtypeGuid().value(), commodity);
     }
-    return new P4kCommodityJoin(bySubtype, leaders, List.copyOf(commodities), referencedBy);
+    return new P4kCommodityJoin(
+        identities,
+        bySubtype,
+        leaders,
+        List.copyOf(commodities),
+        referencedBy,
+        isEveryReferenceTold(catalogue, identities));
+  }
+
+  /**
+   * Whether the run knows what every blueprint and every commodity references and which {@code
+   * ResourceType} every commodity is of.
+   *
+   * @param catalogue the catalogue
+   * @param identities what the commodities are known by
+   * @return {@code false} when one of them is left out or nobody can read it
+   */
+  private static boolean isEveryReferenceTold(
+      @NotNull P4kCatalogue catalogue,
+      @NotNull Map<P4kCommodityDto, P4kCommodityIdentity> identities) {
+    return catalogue.head().isComplete(P4kKind.BLUEPRINT)
+        && catalogue.head().isComplete(P4kKind.COMMODITY)
+        && catalogue.blueprints().stream()
+            .noneMatch(blueprint -> blueprint.ingredients().keepsStored())
+        && catalogue.commodities().stream()
+            .noneMatch(commodity -> commodity.refinedSubtypeGuid().keepsStored())
+        && identities.values().stream().allMatch(P4kCommodityIdentity::isSubtypeKnown);
   }
 
   /**
    * Finds the leading record of every commodity record: the records of one {@code subtypeGuid},
    * folded English name and {@code typeGuid} are one commodity, led by the record whose class name
-   * is the type's, else by the lowest class name; any other record leads itself.
+   * is the type's, else by the one a stored material holds the GUID of, else by the lowest class
+   * name; any other record leads itself. A record nobody can tell the name or the {@code typeGuid}
+   * of belongs to the only commodity it may be a packaging of.
    *
    * @param records the commodity records
+   * @param identities what the records are known by
    * @param types the resource types
+   * @param stored finds the stored material of a commodity's GUID
    * @return the leading record per record
    */
   @NotNull
   private static Map<P4kCommodityDto, P4kCommodityDto> leaders(
-      @NotNull List<P4kCommodityDto> records, @NotNull P4kResourceTypes types) {
-    Map<PackagingKey, List<P4kCommodityDto>> packagings = new LinkedHashMap<>();
-    Map<P4kCommodityDto, P4kCommodityDto> leaders = new HashMap<>();
+      @NotNull List<P4kCommodityDto> records,
+      @NotNull Map<P4kCommodityDto, P4kCommodityIdentity> identities,
+      @NotNull P4kResourceTypes types,
+      @NotNull Function<UUID, @Nullable Material> stored) {
+    Map<P4kCommodityIdentity.Packaging, List<P4kCommodityDto>> packagings = new LinkedHashMap<>();
     for (P4kCommodityDto record : records) {
-      PackagingKey key = PackagingKey.of(record);
-      if (key == null) {
-        leaders.put(record, record);
-      } else {
+      P4kCommodityIdentity.Packaging key =
+          Objects.requireNonNull(identities.get(record)).packaging();
+      if (key != null) {
         packagings.computeIfAbsent(key, _ -> new ArrayList<>()).add(record);
       }
     }
+    Set<P4kCommodityIdentity.Packaging> told = Set.copyOf(packagings.keySet());
+    Map<P4kCommodityDto, P4kCommodityDto> leaders = new HashMap<>();
+    for (P4kCommodityDto record : records) {
+      P4kCommodityIdentity identity = Objects.requireNonNull(identities.get(record));
+      if (identity.packaging() != null) {
+        continue;
+      }
+      P4kCommodityIdentity.Packaging key = identity.onlyOneOf(told);
+      if (key == null) {
+        leaders.put(record, record);
+      } else {
+        Objects.requireNonNull(packagings.get(key)).add(record);
+      }
+    }
     packagings.forEach((key, members) -> {
-      P4kResourceTypes.Type type = types.type(key.subtype());
-      String typeClass = type == null ? null : type.className();
-      P4kCommodityDto leader =
-          members.stream()
-              .filter(member -> typeClass != null && typeClass.equalsIgnoreCase(member.className()))
-              .findFirst()
-              .orElseGet(() -> members.stream().min(BY_CLASS_NAME).orElseThrow());
+      P4kCommodityDto leader = leading(members, types.type(key.subtype()), stored);
       members.forEach(member -> leaders.put(member, leader));
     });
     return leaders;
+  }
+
+  @NotNull
+  private static P4kCommodityDto leading(
+      @NotNull List<P4kCommodityDto> packagings,
+      @Nullable P4kResourceTypes.Type type,
+      @NotNull Function<UUID, @Nullable Material> stored) {
+    String typeClass = type == null ? null : type.className();
+    if (typeClass == null) {
+      return packagings.stream()
+          .filter(
+              record -> record.parsedGuid() != null && stored.apply(record.parsedGuid()) != null)
+          .min(BY_CLASS_NAME)
+          .orElseGet(() -> packagings.stream().min(BY_CLASS_NAME).orElseThrow());
+    }
+    return packagings.stream()
+        .filter(record -> typeClass.equalsIgnoreCase(record.className()))
+        .findFirst()
+        .orElseGet(() -> packagings.stream().min(BY_CLASS_NAME).orElseThrow());
   }
 
   /**
@@ -210,6 +273,29 @@ final class P4kCommodityJoin {
   }
 
   /**
+   * Returns the {@code ResourceType} a commodity is of.
+   *
+   * @param commodity a record of the catalogue
+   * @return its {@code subtypeGuid}, the stored one where the catalogue does not tell it, or {@code
+   *     null} when there is none
+   */
+  @Nullable
+  UUID subtype(@NotNull P4kCommodityDto commodity) {
+    P4kCommodityIdentity identity = identities.get(commodity);
+    return identity == null ? null : identity.subtype();
+  }
+
+  /**
+   * Whether the run knows every reference and the {@code ResourceType} of every commodity, so a
+   * commodity without a reference is one nothing references (REQ-P4K-003).
+   *
+   * @return {@code false} when the catalogue leaves one open
+   */
+  boolean isWhole() {
+    return whole;
+  }
+
+  /**
    * Returns the one commodity a {@code ResourceType} joins.
    *
    * @param resourceGuid the {@code ResourceType} GUID text, or {@code null}
@@ -217,7 +303,17 @@ final class P4kCommodityJoin {
    */
   @Nullable
   P4kCommodityDto single(@Nullable String resourceGuid) {
-    UUID guid = P4kGuids.parse(resourceGuid);
+    return single(P4kGuids.parse(resourceGuid));
+  }
+
+  /**
+   * Returns the one commodity a {@code ResourceType} joins.
+   *
+   * @param guid the {@code ResourceType} GUID, or {@code null}
+   * @return its leading record, or {@code null} when the join yields none or several commodities
+   */
+  @Nullable
+  P4kCommodityDto single(@Nullable UUID guid) {
     List<P4kCommodityDto> joined = guid == null ? null : bySubtype.get(guid);
     return joined != null && joined.size() == 1 ? joined.getFirst() : null;
   }
@@ -230,10 +326,21 @@ final class P4kCommodityJoin {
    * @return {@code true} when an unmatched record is created
    */
   boolean isCreatable(@NotNull P4kCommodityDto commodity) {
-    UUID subtype = P4kGuids.parse(commodity.subtypeGuid().value());
+    UUID subtype = subtype(commodity);
     return subtype != null
         && referencedBy.containsKey(subtype)
-        && commodity.equals(single(commodity.subtypeGuid().value()));
+        && commodity.equals(single(subtype));
+  }
+
+  /**
+   * Whether the seeding rule may create a commodity: it does, or a value nobody knows may be what
+   * keeps it from doing so (REQ-P4K-003).
+   *
+   * @param commodity the commodity record
+   * @return {@code false} when the catalogue tells that the rule creates no such commodity
+   */
+  boolean mayBeCreatable(@NotNull P4kCommodityDto commodity) {
+    return !whole || isCreatable(commodity);
   }
 
   /**
@@ -253,32 +360,5 @@ final class P4kCommodityJoin {
         context.getReport().review(P4kKind.COMMODITY, record, guid, reason, null);
       }
     });
-  }
-
-  /**
-   * What makes records packagings of one commodity.
-   *
-   * @param subtype the shared {@code subtypeGuid}
-   * @param name the shared English name, folded
-   * @param group the shared {@code typeGuid}, or {@code null}
-   */
-  private record PackagingKey(@NotNull UUID subtype, @NotNull String name, @Nullable UUID group) {
-
-    /**
-     * Returns the packaging key of a record.
-     *
-     * @param record the record
-     * @return the key, or {@code null} when the record has no {@code subtypeGuid} or no English
-     *     name
-     */
-    @Nullable
-    static PackagingKey of(@NotNull P4kCommodityDto record) {
-      UUID subtype = P4kGuids.parse(record.subtypeGuid().value());
-      String name = P4kMatchKeys.fold(record.nameEn());
-      if (subtype == null || name == null || name.isEmpty()) {
-        return null;
-      }
-      return new PackagingKey(subtype, name, P4kGuids.parse(record.typeGuid().value()));
-    }
   }
 }

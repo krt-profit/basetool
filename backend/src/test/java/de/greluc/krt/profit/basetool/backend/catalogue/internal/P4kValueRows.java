@@ -215,6 +215,12 @@ final class P4kValueRows {
                 "\"cargoGrid\"",
                 "capacity",
                 P4kCells.object("scu", capacity, "status", "\"available\""),
+                "minPermittedItemSize",
+                "null",
+                "maxPermittedItemSize",
+                "null",
+                "interiorDimensions",
+                "null",
                 "miningOnly",
                 miningOnly));
   }

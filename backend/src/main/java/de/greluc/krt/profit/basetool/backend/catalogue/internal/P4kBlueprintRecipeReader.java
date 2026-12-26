@@ -26,24 +26,28 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintRecipePositi
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintStatProperty;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kBlueprintDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kBlueprintDto.CostLine;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kBlueprintDto.Range;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCraftingReferences;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kDismantleProcessDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGameplayPropertyDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGuids;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalisedText;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kQuantities;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import de.greluc.krt.profit.basetool.backend.kernel.Quality;
-import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -57,15 +61,6 @@ import org.jetbrains.annotations.Nullable;
  * minimum qualities are clamped (REQ-DATA-023).
  */
 final class P4kBlueprintRecipeReader {
-
-  /** The {@code kind} of a selection. */
-  static final String SELECT = "select";
-
-  /** The {@code kind} of a resource line. */
-  static final String RESOURCE = "resource";
-
-  /** The {@code kind} of an item line. */
-  static final String ITEM = "item";
 
   /** The {@code field_name} of an unknown cost-line kind in the change report. */
   static final String COST_KIND_FIELD = "costLine.kind";
@@ -113,19 +108,26 @@ final class P4kBlueprintRecipeReader {
   /**
    * Reads the recipe of the first tier.
    *
-   * @return the recipe, or {@code null} when the blueprint has no tier with a mandatory cost
+   * @return the recipe with the strictest origin of the tier's cells (REQ-P4K-085); {@link
+   *     P4kGap#UNREADABLE} when the catalogue does not give every cost of the tier or a stat one of
+   *     them changes (REQ-P4K-003), {@link P4kGap#UNKNOWN} without a tier with a mandatory cost
    */
-  @Nullable
-  P4kBlueprintRecipe recipe() {
+  @NotNull
+  P4kSourced<P4kBlueprintRecipe> recipe() {
     P4kBlueprintDto.Tier tier = tier(0);
-    if (tier == null || tier.mandatory() == null) {
-      return null;
+    reportUnknown(tier);
+    if (tier == null || !tier.givesRecipe()) {
+      return P4kSourced.missing(gap(tier));
     }
-    CostLine root = tier.mandatory();
+    if (!givesEveryStat(tier.mandatory())
+        || (tier.optional() != null && !tier.optional().stream().allMatch(this::givesEveryStat))) {
+      return P4kSourced.missing(P4kGap.UNREADABLE);
+    }
+    CostLine root = Objects.requireNonNull(tier.mandatory());
     List<P4kBlueprintRecipe.Group> groups = new ArrayList<>();
     List<P4kBlueprintRecipe.Modifier> recipeModifiers = List.of();
     Integer requiredGroupCount = null;
-    if (SELECT.equals(root.kind())) {
+    if (CostLine.SELECT.equals(root.kind())) {
       List<CostLine> options = options(root);
       if (root.count() != null && root.count() < options.size()) {
         requiredGroupCount = root.count();
@@ -142,7 +144,8 @@ final class P4kBlueprintRecipeReader {
           .filter(Objects::nonNull)
           .forEach(line -> addGroup(groups, line, true));
     }
-    return new P4kBlueprintRecipe(requiredGroupCount, recipeModifiers, groups);
+    return new P4kSourced<>(
+        new P4kBlueprintRecipe(requiredGroupCount, recipeModifiers, groups), tier.origin());
   }
 
   /**
@@ -150,30 +153,47 @@ final class P4kBlueprintRecipeReader {
    * process's {@code efficiency} share of its stored quantity, without the excluded resources; a
    * selection is not resolved and the multiplier not applied (contract "Dismantle returns").
    *
-   * @return the returns, or {@code null} when the blueprint has no dismantle or its process is
-   *     unknown
+   * @return the returns with the strictest origin of the dismantle link, the process's efficiency,
+   *     the cells of the named tier and the excluded resources (REQ-P4K-085); {@link
+   *     P4kGap#UNREADABLE} when one of them cannot be read or a return is beyond the range of its
+   *     column (REQ-P4K-003), the gap of the efficiency without one and {@link P4kGap#UNKNOWN}
+   *     without the named tier or its mandatory cost
    */
-  @Nullable
-  List<P4kBlueprintRecipe.Return> returns() {
-    P4kDismantleProcessDto process = process();
-    Double efficiency = process == null ? null : process.efficiency().value();
-    Integer tierIndex = blueprint.dismantle() == null ? null : blueprint.dismantle().tierIndex();
+  @NotNull
+  P4kSourced<List<P4kBlueprintRecipe.Return>> returns() {
+    P4kSourced<Double> share = dismantleValue(P4kDismantleProcessDto::efficiency);
+    Double efficiency = share.value();
+    if (efficiency == null) {
+      return P4kSourced.missing(Objects.requireNonNullElse(share.gap(), P4kGap.UNKNOWN));
+    }
+    P4kBlueprintDto.Dismantle link = blueprint.dismantle().value();
+    Integer tierIndex = link == null ? null : link.tierIndex();
     P4kBlueprintDto.Tier tier = tierIndex == null ? null : tier(tierIndex);
-    if (efficiency == null || tier == null) {
-      return null;
+    if (tierIndex != null && tierIndex > 0) {
+      reportUnknown(tier);
     }
+    if (tier == null || !tier.givesRecipe()) {
+      return P4kSourced.missing(gap(tier));
+    }
+    P4kSourced<Set<UUID>> exclusion = crafting.dismantleExcludedResources();
+    if (exclusion.keepsStored()) {
+      return P4kSourced.missing(Objects.requireNonNull(exclusion.gap()));
+    }
+    Set<UUID> excluded = Objects.requireNonNullElse(exclusion.value(), Set.of());
     List<CostLine> leaves = new ArrayList<>();
-    if (tier.mandatory() != null) {
-      collectLeaves(tier.mandatory(), leaves);
-    }
+    collectLeaves(Objects.requireNonNull(tier.mandatory()), leaves);
     List<P4kBlueprintRecipe.Return> returns = new ArrayList<>();
     for (CostLine leaf : leaves) {
       UUID resource = P4kGuids.parse(leaf.resourceGuid());
-      if (!RESOURCE.equals(leaf.kind())
+      if (!CostLine.RESOURCE.equals(leaf.kind())
           || resource == null
           || leaf.quantityScu() == null
-          || crafting.dismantleExcludedResources().contains(resource)) {
+          || excluded.contains(resource)) {
         continue;
+      }
+      Double quantity = P4kQuantities.product(leaf.quantityScu(), efficiency);
+      if (quantity == null) {
+        return P4kSourced.missing(P4kGap.UNREADABLE);
       }
       Material material = links.material(resource);
       returns.add(
@@ -181,45 +201,31 @@ final class P4kBlueprintRecipeReader {
               resource,
               material,
               material != null ? material.getName() : links.resourceName(resource),
-              product(leaf.quantityScu(), efficiency)));
+              quantity));
     }
-    return returns;
+    return new P4kSourced<>(returns, share.origin().and(tier.origin()).and(exclusion.origin()));
   }
 
   /**
-   * Returns the origin of {@link #recipe()} (REQ-P4K-085).
+   * Reads a value of the dismantle process the blueprint names.
    *
-   * @return the strictest origin of the first tier's cells, {@link P4kValueOrigin#ENCRYPTED}
-   *     without a tier
+   * @param value reads the process's value
+   * @param <T> the value type
+   * @return the value with the stricter origin of the link and of the value; a link the catalogue
+   *     does not give yields its gap, one naming no process {@link P4kGap#UNKNOWN} and one naming a
+   *     process the catalogue does not list {@link P4kGap#UNREADABLE}
    */
   @NotNull
-  P4kValueOrigin recipeOrigin() {
-    P4kBlueprintDto.Tier tier = tier(0);
-    return tier == null ? P4kValueOrigin.ENCRYPTED : tier.origin();
-  }
-
-  /**
-   * Returns the origin of {@link #returns()} (REQ-P4K-085): the strictest of the dismantle link,
-   * the process's efficiency, the cells of the tier the dismantle names and the excluded resources.
-   *
-   * @return the origin, {@link P4kValueOrigin#ENCRYPTED} without a dismantle, a known process or
-   *     the named tier
-   */
-  @NotNull
-  P4kValueOrigin returnsOrigin() {
-    P4kBlueprintDto.Dismantle link = blueprint.dismantle();
+  <T> P4kSourced<T> dismantleValue(@NotNull Function<P4kDismantleProcessDto, P4kSourced<T>> value) {
+    P4kSourced<P4kBlueprintDto.Dismantle> link = blueprint.dismantle();
     P4kDismantleProcessDto process = process();
-    if (link == null || link.tierIndex() == null || process == null) {
-      return P4kValueOrigin.ENCRYPTED;
+    if (process != null) {
+      return value.apply(process).and(link.origin());
     }
-    P4kBlueprintDto.Tier tier = tier(link.tierIndex());
-    if (tier == null) {
-      return P4kValueOrigin.ENCRYPTED;
+    if (link.value() != null && link.value().processGuid() != null) {
+      return P4kSourced.missing(P4kGap.UNREADABLE);
     }
-    return link.origin()
-        .and(process.efficiency().origin())
-        .and(tier.origin())
-        .and(crafting.dismantleExclusionOrigin());
+    return P4kSourced.missing(Objects.requireNonNullElse(link.gap(), P4kGap.UNKNOWN));
   }
 
   /**
@@ -228,10 +234,22 @@ final class P4kBlueprintRecipeReader {
    * @return the process, or {@code null}
    */
   @Nullable
-  P4kDismantleProcessDto process() {
-    UUID guid =
-        blueprint.dismantle() == null ? null : P4kGuids.parse(blueprint.dismantle().processGuid());
+  private P4kDismantleProcessDto process() {
+    P4kBlueprintDto.Dismantle link = blueprint.dismantle().value();
+    UUID guid = link == null ? null : P4kGuids.parse(link.processGuid());
     return guid == null ? null : crafting.dismantleProcesses().get(guid);
+  }
+
+  /**
+   * Tells why a tier gives no recipe.
+   *
+   * @param tier the tier, or {@code null}
+   * @return {@link P4kGap#UNREADABLE} when the catalogue names a cost it does not give or one the
+   *     Basetool does not know, {@link P4kGap#UNKNOWN} without the tier or its mandatory cost
+   */
+  @NotNull
+  private static P4kGap gap(P4kBlueprintDto.@Nullable Tier tier) {
+    return tier == null || tier.whole() ? P4kGap.UNKNOWN : P4kGap.UNREADABLE;
   }
 
   /**
@@ -247,6 +265,32 @@ final class P4kBlueprintRecipeReader {
   }
 
   /**
+   * Whether the catalogue names every stat the modifiers of a cost line and of its options change.
+   *
+   * @param line the cost line, or {@code null}
+   * @return {@code false} for a stat that is not listed and one without a readable name
+   */
+  private boolean givesEveryStat(@Nullable CostLine line) {
+    if (line == null) {
+      return true;
+    }
+    return modifiers(line)
+            .map(modifier -> P4kGuids.parse(modifier.propertyGuid()))
+            .filter(Objects::nonNull)
+            .map(crafting.gameplayProperties()::get)
+            .allMatch(stat ->
+                stat != null
+                    && stat.className() != null
+                    && !P4kLocalisedText.isUnreadable(stat.name()))
+        && options(line).stream().allMatch(this::givesEveryStat);
+  }
+
+  @NotNull
+  private static Stream<P4kBlueprintDto.Modifier> modifiers(@NotNull CostLine line) {
+    return Stream.ofNullable(line.modifiers()).flatMap(List::stream).filter(Objects::nonNull);
+  }
+
+  /**
    * Adds the group of one option of the root selection, or of one optional cost.
    *
    * @param groups the groups so far
@@ -255,13 +299,10 @@ final class P4kBlueprintRecipeReader {
    */
   private void addGroup(
       @NotNull List<P4kBlueprintRecipe.Group> groups, @NotNull CostLine line, boolean optional) {
-    if (!known(line)) {
-      return;
-    }
     List<CostLine> modifierHolders = new ArrayList<>();
     List<CostLine> leaves = new ArrayList<>();
     collect(line, modifierHolders, leaves);
-    boolean select = SELECT.equals(line.kind());
+    boolean select = CostLine.SELECT.equals(line.kind());
     groups.add(
         new P4kBlueprintRecipe.Group(
             select ? line.slot() : null,
@@ -287,12 +328,8 @@ final class P4kBlueprintRecipeReader {
     if (line.modifiers() != null && !line.modifiers().isEmpty()) {
       modifierHolders.add(line);
     }
-    if (SELECT.equals(line.kind())) {
-      for (CostLine option : options(line)) {
-        if (known(option)) {
-          collect(option, modifierHolders, leaves);
-        }
-      }
+    if (CostLine.SELECT.equals(line.kind())) {
+      options(line).forEach(option -> collect(option, modifierHolders, leaves));
     } else {
       leaves.add(line);
     }
@@ -305,7 +342,7 @@ final class P4kBlueprintRecipeReader {
    * @param leaves receives every resource and item line
    */
   private static void collectLeaves(@NotNull CostLine line, @NotNull List<CostLine> leaves) {
-    if (SELECT.equals(line.kind())) {
+    if (CostLine.SELECT.equals(line.kind())) {
       options(line).forEach(option -> collectLeaves(option, leaves));
     } else {
       leaves.add(line);
@@ -313,22 +350,52 @@ final class P4kBlueprintRecipeReader {
   }
 
   /**
-   * Whether a cost line has a kind the Basetool knows; an unknown one is reported and maps to
-   * nothing.
+   * Reports what the Basetool does not know about the costs of a tier, which therefore gives no
+   * recipe (REQ-P4K-003).
    *
-   * @param line the cost line
-   * @return {@code true} for a selection, a resource line or an item line
+   * @param tier the tier, or {@code null}
    */
-  private boolean known(@NotNull CostLine line) {
-    String kind = line.kind();
-    if (SELECT.equals(kind) || RESOURCE.equals(kind) || ITEM.equals(kind)) {
-      return true;
+  private void reportUnknown(P4kBlueprintDto.@Nullable Tier tier) {
+    if (tier == null) {
+      return;
     }
-    context
-        .getReport()
-        .unknownValue(P4kKind.BLUEPRINT, blueprint, COST_KIND_FIELD, String.valueOf(kind));
-    return false;
+    Set<UnknownWord> words = new LinkedHashSet<>();
+    collectUnknown(tier.mandatory(), words);
+    if (tier.optional() != null) {
+      tier.optional().forEach(line -> collectUnknown(line, words));
+    }
+    words.forEach(word ->
+        context.getReport().unknownValue(P4kKind.BLUEPRINT, blueprint, word.field(), word.value()));
   }
+
+  private static void collectUnknown(@Nullable CostLine line, @NotNull Set<UnknownWord> words) {
+    if (line == null) {
+      return;
+    }
+    if (line.kind() != null && !line.isKindKnown()) {
+      words.add(new UnknownWord(COST_KIND_FIELD, line.kind()));
+    }
+    P4kBlueprintDto.Position position = line.position();
+    if (position != null && position.root() != null && !position.isRootKnown()) {
+      words.add(new UnknownWord(POSITION_ROOT_FIELD, position.root()));
+    }
+    modifiers(line)
+        .map(P4kBlueprintDto.Modifier::ranges)
+        .filter(Objects::nonNull)
+        .flatMap(List::stream)
+        .filter(range -> range != null && !range.isKindKnown())
+        .forEach(
+            range -> words.add(new UnknownWord(RANGE_KIND_FIELD, String.valueOf(range.kind()))));
+    options(line).forEach(option -> collectUnknown(option, words));
+  }
+
+  /**
+   * A word of a closed set the Basetool does not know.
+   *
+   * @param field the {@code field_name} in the change report
+   * @param value the word
+   */
+  private record UnknownWord(@NotNull String field, @NotNull String value) {}
 
   /**
    * Returns the options of a selection.
@@ -352,7 +419,7 @@ final class P4kBlueprintRecipeReader {
   @Nullable
   private P4kBlueprintRecipe.Line line(@NotNull CostLine leaf) {
     Integer minQuality = Quality.clampImported(leaf.minQuality(), "blueprint cost minQuality");
-    if (RESOURCE.equals(leaf.kind())) {
+    if (CostLine.RESOURCE.equals(leaf.kind())) {
       UUID resource = P4kGuids.parse(leaf.resourceGuid());
       if (resource == null) {
         return null;
@@ -365,7 +432,7 @@ final class P4kBlueprintRecipeReader {
           material,
           null,
           material != null ? material.getName() : links.resourceName(resource),
-          leaf.quantityScu() == null ? null : product(leaf.quantityScu(), multiplier(leaf)),
+          leaf.craftScu(),
           null,
           minQuality);
     }
@@ -382,7 +449,7 @@ final class P4kBlueprintRecipeReader {
         item,
         item == null ? null : item.getName(),
         null,
-        leaf.quantityUnits() == null ? null : units(leaf.quantityUnits(), multiplier(leaf)),
+        leaf.craftUnits(),
         minQuality);
   }
 
@@ -405,8 +472,7 @@ final class P4kBlueprintRecipeReader {
   }
 
   /**
-   * Reads the position of a cost line; an unknown root is reported, and a position the catalogue
-   * states incompletely reads as none.
+   * Reads the position of a cost line; one the catalogue states incompletely reads as none.
    *
    * @param line the cost line
    * @return the position, or {@code null}
@@ -422,17 +488,10 @@ final class P4kBlueprintRecipeReader {
       return null;
     }
     BlueprintCostRoot root =
-        switch (position.root()) {
-          case "mandatory" -> BlueprintCostRoot.MANDATORY;
-          case "optional" -> BlueprintCostRoot.OPTIONAL;
-          default -> {
-            context
-                .getReport()
-                .unknownValue(P4kKind.BLUEPRINT, blueprint, POSITION_ROOT_FIELD, position.root());
-            yield null;
-          }
-        };
-    if (root == null || (root == BlueprintCostRoot.OPTIONAL) != (position.rootIndex() != null)) {
+        P4kBlueprintDto.Position.OPTIONAL.equals(position.root())
+            ? BlueprintCostRoot.OPTIONAL
+            : BlueprintCostRoot.MANDATORY;
+    if ((root == BlueprintCostRoot.OPTIONAL) != (position.rootIndex() != null)) {
       return null;
     }
     return new BlueprintRecipePosition(
@@ -473,7 +532,7 @@ final class P4kBlueprintRecipeReader {
         propertyGuid,
         property == null ? null : propertyKey(property.className()),
         property == null ? null : P4kLocalisedText.enOf(property.name()),
-        first == null ? null : valueKind(first.kind()),
+        first == null || first.kind() == null ? null : valueKind(first.kind()),
         first == null ? null : quality(first.startQuality()),
         last == null ? null : quality(last.endQuality()),
         first == null ? null : first.atStart(),
@@ -482,25 +541,11 @@ final class P4kBlueprintRecipeReader {
         position);
   }
 
-  /**
-   * Maps a range kind; an unknown one is reported and reads as {@code null}.
-   *
-   * @param raw the catalogue's kind
-   * @return the value kind, or {@code null}
-   */
-  @Nullable
-  private BlueprintModifierValueKind valueKind(@Nullable String raw) {
-    if (raw == null) {
-      return null;
-    }
-    return switch (raw) {
-      case "multiplier" -> BlueprintModifierValueKind.MULTIPLIER;
-      case "additive" -> BlueprintModifierValueKind.ADDITIVE;
-      default -> {
-        context.getReport().unknownValue(P4kKind.BLUEPRINT, blueprint, RANGE_KIND_FIELD, raw);
-        yield null;
-      }
-    };
+  @NotNull
+  private static BlueprintModifierValueKind valueKind(@NotNull String known) {
+    return Range.ADDITIVE.equals(known)
+        ? BlueprintModifierValueKind.ADDITIVE
+        : BlueprintModifierValueKind.MULTIPLIER;
   }
 
   /**
@@ -535,40 +580,5 @@ final class P4kBlueprintRecipeReader {
   @Nullable
   private static Double quality(@Nullable Double quality) {
     return Quality.clampImported(quality, "blueprint modifier quality");
-  }
-
-  /**
-   * Returns a line's quantity multiplier.
-   *
-   * @param line the cost line
-   * @return the factor, {@code 1} without one
-   */
-  private static double multiplier(@NotNull CostLine line) {
-    return line.quantityMultiplier() == null ? 1.0d : line.quantityMultiplier();
-  }
-
-  /**
-   * Multiplies two decimal values exactly, so {@code 2 x 1.15} is {@code 2.3}.
-   *
-   * @param value the value
-   * @param factor the factor
-   * @return the product
-   */
-  static double product(double value, double factor) {
-    return BigDecimal.valueOf(value).multiply(BigDecimal.valueOf(factor)).doubleValue();
-  }
-
-  /**
-   * Multiplies a number of units, rounding half up to whole units.
-   *
-   * @param units the stored units
-   * @param factor the factor
-   * @return the whole units
-   */
-  private static int units(int units, double factor) {
-    return BigDecimal.valueOf(units)
-        .multiply(BigDecimal.valueOf(factor))
-        .setScale(0, RoundingMode.HALF_UP)
-        .intValueExact();
   }
 }

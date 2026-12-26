@@ -28,30 +28,18 @@ import org.jetbrains.annotations.Unmodifiable;
  *
  * @param outcome whether it marks the kind, or why it skips it
  * @param base the rows the mass guard measures the removal against
- * @param vanished the P4K-known rows no sweep marked yet that a complete catalogue does not list;
- *     empty when the catalogue allows no comparison
+ * @param unlisted the P4K-known rows no sweep marked yet that the catalogue does not list, whether
+ *     or not it allows the conclusion that they are gone
  * @param overridden whether it marks the kind only because of the admin's override
  */
 record P4kSweepPlan(
     @NotNull P4kSweepOutcome outcome,
     @NotNull P4kMassGuard.Base base,
-    @NotNull @Unmodifiable List<P4kKnownRow> vanished,
+    @NotNull @Unmodifiable List<P4kKnownRow> unlisted,
     boolean overridden) {
 
   /**
-   * Returns the plan for a kind the catalogue allows no comparison of.
-   *
-   * @param outcome why the sweep skips it
-   * @param live the kind's live rows
-   * @return a plan that marks nothing
-   */
-  @NotNull
-  static P4kSweepPlan skipped(@NotNull P4kSweepOutcome outcome, @NotNull P4kMassGuard.Base live) {
-    return new P4kSweepPlan(outcome, live, List.of(), false);
-  }
-
-  /**
-   * Whether the sweep marks the vanished rows.
+   * Whether the sweep marks the unlisted rows.
    *
    * @return {@code true} for a swept kind
    */

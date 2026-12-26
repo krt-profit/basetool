@@ -26,6 +26,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemFactGroup;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStatSource;
 import java.io.IOException;
 import java.io.InputStream;
@@ -294,8 +295,8 @@ class P4kReducedItemFactsTest {
   }
 
   @Test
-  void anUnlimitedJumpRange_andAMissingBoost_storeNoValue() {
-    quantumDrive(UNLIMITED_RANGE, "");
+  void anUnlimitedJumpRange_andNoBoost_storeNoValue() {
+    quantumDrive(UNLIMITED_RANGE, ",'boost':null");
 
     P4kItemFacts facts = facts();
 
@@ -352,7 +353,7 @@ class P4kReducedItemFactsTest {
   void theFacts_addNoStatBlock() {
     shield("", ranges(0, 6));
 
-    P4kItemStats built = stats.build(OWNER, "Shield");
+    P4kItemStats built = stats.build(OWNER, P4kSourced.of("Shield", P4kValueOrigin.UNENCRYPTED));
 
     assertThat(built).isNotNull();
     assertThat(built.shield().maxHealth()).isEqualTo(1000.0);
@@ -455,7 +456,7 @@ class P4kReducedItemFactsTest {
     shield(
         "'spare':{'state':'unreadable','value':null,'containsEncryptedSource':false},",
         ranges(0, 6));
-    quantumDrive("100000", "");
+    quantumDrive("100000", ",'boost':null");
 
     P4kItemFacts facts = facts();
 
@@ -463,8 +464,23 @@ class P4kReducedItemFactsTest {
     assertThat(facts.values().keySet())
         .doesNotContainAnyElementsOf(GameItemFactGroup.SHIELD.facts())
         .contains(GameItemFact.QUANTUM_JUMP_RANGE);
-    assertThat(Objects.requireNonNull(stats.build(OWNER, "Shield")).unreadable())
+    assertThat(
+            Objects.requireNonNull(
+                    stats.build(OWNER, P4kSourced.of("Shield", P4kValueOrigin.UNENCRYPTED)))
+                .unreadable())
         .containsExactly(Map.entry(P4kStatSource.SHIELD, Set.of("shieldGenerators.spare")));
+  }
+
+  @Test
+  void aRowThatLacksAField_leavesItsGroupUnstated_andNamesNoCell() {
+    quantumDrive("100000", "");
+
+    assertThat(facts().unstated()).containsAll(GameItemFactGroup.QUANTUM_DRIVE.facts());
+    assertThat(
+            Objects.requireNonNull(
+                    stats.build(OWNER, P4kSourced.of("QuantumDrive", P4kValueOrigin.UNENCRYPTED)))
+                .unreadable())
+        .containsExactly(Map.entry(P4kStatSource.QUANTUM_DRIVE, Set.of()));
   }
 
   @Test
@@ -478,7 +494,11 @@ class P4kReducedItemFactsTest {
                 + "'value':{'guid':'HeavyArmor','status':'present'}}}"));
 
     assertThat(facts().unstated()).containsAll(GameItemFactGroup.SUIT_ARMOR.facts());
-    assertThat(Objects.requireNonNull(stats.build(OWNER, "Char_Armor_Torso")).unreadable())
+    assertThat(
+            Objects.requireNonNull(
+                    stats.build(
+                        OWNER, P4kSourced.of("Char_Armor_Torso", P4kValueOrigin.UNENCRYPTED)))
+                .unreadable())
         .containsExactly(
             Map.entry(P4kStatSource.SUIT_ARMOR, Set.of("suitArmor.damageResistance.guid")));
   }
@@ -571,7 +591,8 @@ class P4kReducedItemFactsTest {
             + segments(29)
             + "}}]}");
 
-    P4kItemStats built = stats.build(OWNER, "PowerPlant");
+    P4kItemStats built =
+        stats.build(OWNER, P4kSourced.of("PowerPlant", P4kValueOrigin.UNENCRYPTED));
 
     assertThat(built).isNotNull();
     assertThat(built.powerPlant().powerOutput()).isEqualTo(29.0);
@@ -633,7 +654,9 @@ class P4kReducedItemFactsTest {
                 + "','damageMultiplier':{'kind':'parameters','damageMacro':{'type':"
                 + "'recordReference','value':{'guid':'"
                 + MACRO
-                + "','status':'present'}},'damageTotal':8}}"));
+                + "','status':'present'}},'damageTotal':8},'signalInfrared':null,"
+                + "'signalElectromagnetic':null,'signalCrossSection':null,"
+                + "'armorPenetrationResistance':null,'armorDeflection':null}"));
 
     P4kItemFacts facts = facts();
 
@@ -648,7 +671,7 @@ class P4kReducedItemFactsTest {
         P4kReducedItemStats.Paths.DURABILITY, json("{'ownerGuid':'" + OWNER + "','health':40}"));
     stats.accept(P4kReducedItemStats.Paths.VEHICLE_ARMOR, vehicleArmorRow());
 
-    assertThat(stats.build(OWNER, "Armor")).isNull();
+    assertThat(stats.build(OWNER, P4kSourced.of("Armor", P4kValueOrigin.UNENCRYPTED))).isNull();
     assertThat(stats.facts(OWNER)).isNotNull();
   }
 

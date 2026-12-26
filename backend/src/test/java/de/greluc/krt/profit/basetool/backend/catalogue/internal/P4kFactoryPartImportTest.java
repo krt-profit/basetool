@@ -38,9 +38,13 @@ import jakarta.persistence.EntityManager;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Consumer;
+import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
@@ -209,9 +213,10 @@ class P4kFactoryPartImportTest {
     item(BRACER);
     entityManager.flush();
 
-    runs.apply(P4kTestCatalogues.fixtureBytes(), false, true);
+    P4kImportResultDto result = runs.apply(P4kTestCatalogues.fixtureBytes(), false);
     entityManager.clear();
 
+    assertThat(skipped(result)).isEmpty();
     assertThat(parts.findAll())
         .extracting(LoadoutFactoryPartRow::getItemGuid)
         .containsExactlyInAnyOrder(GIMBAL, GATLING);
@@ -275,6 +280,58 @@ class P4kFactoryPartImportTest {
 
     assertThat(skipped(result)).containsExactly(P4kSweepOutcome.SKIPPED_PARTIAL.name());
     assertThat(parts.count()).isEqualTo(3);
+  }
+
+  @ParameterizedTest
+  @MethodSource("catalogueThatDoesNotTellEveryPart")
+  void aCatalogueThatDoesNotTellEveryPart_keepsTheRows_andTheReportSaysSo(
+      @NotNull Consumer<ObjectNode> change) {
+    apply(P4kTestCatalogues.tree());
+    ObjectNode untold = P4kTestCatalogues.tree();
+    change.accept(untold);
+
+    P4kImportResultDto result = runs.apply(P4kTestCatalogues.bytes(untold), false, true);
+
+    assertThat(skipped(result)).containsExactly(P4kSweepOutcome.SKIPPED_PARTIAL.name());
+    assertThat(parts.count()).isEqualTo(3);
+  }
+
+  private static @NotNull Stream<Consumer<ObjectNode>> catalogueThatDoesNotTellEveryPart() {
+    return Stream.of(
+        root -> weaponSlot(root).put("itemGuid", "no guid"),
+        root -> weaponSlot(root).put("types", 5),
+        root ->
+            P4kReducedRecords.ship(root, P4kTestCatalogues.PLAYER_SHIP)
+                .put("playability", "somewhere"));
+  }
+
+  private static @NotNull ObjectNode weaponSlot(@NotNull ObjectNode root) {
+    return P4kReducedRecords.port(
+        P4kReducedRecords.loadout(root, P4kTestCatalogues.PLAYER_SHIP),
+        "hardpoint_weapon_class2_nose");
+  }
+
+  @Test
+  void unreadableValuesOfAPart_keepTheStoredOnes_unattested() {
+    apply(P4kTestCatalogues.tree());
+    LoadoutFactoryPartRow before = row(BRACER);
+    entityManager.clear();
+    ObjectNode unreadable = P4kTestCatalogues.tree();
+    P4kReducedRecords.attachment(unreadable, BRACER).put("size", "wide").put("itemType", 5);
+    P4kReducedRecords.row(unreadable, RESOURCES, "ownerGuid", BRACER.toString()).put("states", 5);
+
+    apply(unreadable);
+
+    LoadoutFactoryPartRow kept = row(BRACER);
+    assertThat(kept.getType()).isEqualTo("Cooler").isEqualTo(before.getType());
+    assertThat(kept.getSize()).isEqualTo(1);
+    assertThat(kept.getPartValues()).isEqualTo(before.getPartValues());
+    assertThat(kept.getPartValues().output()).isNotNull();
+    assertThat(kept.getP4kValueOrigin()).isNull();
+
+    apply(P4kTestCatalogues.tree());
+
+    assertThat(row(BRACER).getP4kValueOrigin()).isEqualTo(P4kValueOrigin.UNENCRYPTED);
   }
 
   @Test

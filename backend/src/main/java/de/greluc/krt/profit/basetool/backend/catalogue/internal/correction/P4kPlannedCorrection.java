@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.correction;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kPartlyRead;
 import java.util.Objects;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -62,6 +63,17 @@ record P4kPlannedCorrection(
    */
   boolean removal() {
     return target != null && index != null && value == null;
+  }
+
+  /**
+   * Tells whether the correction removes a list entry the catalogue names but does not give.
+   *
+   * @return {@code true} for the removal of a missing entry of a {@link P4kPartlyRead} part
+   */
+  boolean removesUnread() {
+    return removal()
+        && raw == null
+        && P4kPartlyRead.class.isAssignableFrom(Objects.requireNonNull(target).holder());
   }
 
   /**

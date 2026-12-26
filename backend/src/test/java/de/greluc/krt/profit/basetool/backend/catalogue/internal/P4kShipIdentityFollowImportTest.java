@@ -108,6 +108,19 @@ class P4kShipIdentityFollowImportTest {
   }
 
   @Test
+  void anEditionWaitsWhileAPaintWithoutAnItemMayFitItsBase() {
+    ShipType ship = ships.saveAndFlush(ship(NAME, EDITION, "TEST_Follow_Edition"));
+    P4kImportRuns runs = new P4kImportRuns(imports, jobs);
+    ObjectNode root = withItemlessPaintOfBase();
+    P4kReducedRecords.row(root, P4kReducedRecords.PAINTS, "itemGuid", ITEMLESS_PAINT.toString())
+        .put("shipGuids", "no list");
+
+    runs.apply(P4kTestCatalogues.bytes(root), false);
+
+    assertThat(ship.getP4kUuid()).isEqualTo(EDITION);
+  }
+
+  @Test
   void aShipTypeWhoseGuidLeftKeepsItsOwnDescriptionsWhenItFollowsItsSuccessor() {
     ShipType departed = ship(NAME, DEPARTED, "TEST_Follow_Old");
     departed.setDescriptionEn(WIKI_TEXT_EN);

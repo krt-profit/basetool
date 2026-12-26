@@ -25,17 +25,23 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.events.TravelDataChan
 import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelGeometrySource;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /** A committed change of the catalogue reaches the travel geometry at once (REQ-TRADE-043). */
 @SpringBootTest
 class TravelGeometryRefreshIntegrationTest {
+
+  private static final long LIMIT_SECONDS = 30;
 
   @RegisterExtension final CommittedRows committed = new CommittedRows();
 
@@ -58,6 +64,32 @@ class TravelGeometryRefreshIntegrationTest {
     });
 
     assertThat(geometry.current().version()).as("after the commit").isNotEqualTo(before);
+  }
+
+  @Test
+  @DisplayName("whoever measures because the change was announced gets the new geometry")
+  void anAnnouncedChangeFindsTheNewGeometry() {
+    StarmapObject object = placedObject();
+    final String before = geometry.current().version();
+    CompletableFuture<String> measured = new CompletableFuture<>();
+
+    transactions.executeWithoutResult(_ -> {
+      TransactionSynchronizationManager.registerSynchronization(
+          new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+              measured.complete(
+                  CompletableFuture.supplyAsync(() -> geometry.current().version())
+                      .orTimeout(LIMIT_SECONDS, TimeUnit.SECONDS)
+                      .join());
+            }
+          });
+      admin.overrideVisibility(
+          object.getId(), StarmapVisibilityOverride.HIDDEN, object.getVersion());
+    });
+
+    assertThat(measured).isCompleted();
+    assertThat(measured.join()).as("at the announcement").isNotEqualTo(before);
   }
 
   /** Stores a visible object that the kept geometry already holds. */

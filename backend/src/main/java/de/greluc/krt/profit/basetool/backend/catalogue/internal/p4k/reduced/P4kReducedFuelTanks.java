@@ -20,11 +20,10 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.Map;
-import java.util.Set;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import tools.jackson.databind.JsonNode;
@@ -48,8 +47,8 @@ final class P4kReducedFuelTanks {
   /** The strictest origin of each owner's readable containers, by owner GUID. */
   private final Map<String, P4kValueOrigin> origins = new HashMap<>();
 
-  /** The owners with a container whose capacity is unreadable. */
-  private final Set<String> unreadable = new HashSet<>();
+  /** Why the capacity of a container is missing, by owner GUID. */
+  private final Map<String, P4kGap> gaps = new HashMap<>();
 
   /**
    * Takes one container row.
@@ -64,7 +63,7 @@ final class P4kReducedFuelTanks {
     JsonNode capacity = row.get("capacity");
     Double scu = P4kReducedCargoUnits.scu(capacity);
     if (scu == null || scu <= 0) {
-      unreadable.add(owner);
+      gaps.merge(owner, P4kReducedCargoUnits.gap(capacity), P4kReducedCells::joined);
       return;
     }
     capacities.merge(owner, scu, Double::sum);
@@ -75,13 +74,14 @@ final class P4kReducedFuelTanks {
    * Returns the capacity of a fuel tank.
    *
    * @param guid the item GUID
-   * @return the capacity in SCU with its origin; the absent value for an item with a container
-   *     whose capacity is unreadable, {@code null} for one without containers
+   * @return the capacity in SCU with its origin; the gap of a container whose capacity is no
+   *     positive amount, {@code null} for an item without containers
    */
   @Nullable
   P4kSourced<Double> capacity(@NotNull String guid) {
-    if (unreadable.contains(guid)) {
-      return P4kSourced.absent();
+    P4kGap gap = gaps.get(guid);
+    if (gap != null) {
+      return P4kSourced.missing(gap);
     }
     Double scu = capacities.get(guid);
     return scu == null

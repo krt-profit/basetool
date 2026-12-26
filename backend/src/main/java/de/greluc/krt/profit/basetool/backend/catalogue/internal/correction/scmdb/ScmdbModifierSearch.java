@@ -88,9 +88,9 @@ final class ScmdbModifierSearch {
   }
 
   /**
-   * Walks each line of a list.
+   * Walks each line of a list the export gives.
    *
-   * @param lines the lines, or {@code null}
+   * @param lines the lines, a line the export does not give {@code null}, or {@code null}
    * @param path the list's path
    * @param inSlot whether the list lies in the slot
    */
@@ -100,7 +100,10 @@ final class ScmdbModifierSearch {
       return;
     }
     for (int i = 0; i < lines.size(); i++) {
-      walk(lines.get(i), path + "[" + selector(lines, i) + "]", inSlot);
+      P4kBlueprintDto.CostLine line = lines.get(i);
+      if (line != null) {
+        walk(line, path + "[" + selector(lines, line, i) + "]", inSlot);
+      }
     }
   }
 
@@ -117,7 +120,7 @@ final class ScmdbModifierSearch {
     List<P4kBlueprintDto.Modifier> modifiers = line.modifiers();
     if (slotted && modifiers != null) {
       for (P4kBlueprintDto.Modifier modifier : modifiers) {
-        String property = modifier.propertyGuid();
+        String property = modifier == null ? null : modifier.propertyGuid();
         if (property != null && properties.contains(property)) {
           List<P4kBlueprintDto.Range> ranges = modifier.ranges();
           found.add(path + ".modifiers[propertyGuid=" + property + "]");
@@ -133,17 +136,22 @@ final class ScmdbModifierSearch {
    * selector, else by its position.
    *
    * @param lines the list
+   * @param line the line
    * @param index the line's position
    * @return the selector text
    */
   @NotNull
-  private static String selector(@NotNull List<P4kBlueprintDto.CostLine> lines, int index) {
-    String own = lines.get(index).slot();
+  private static String selector(
+      @NotNull List<P4kBlueprintDto.CostLine> lines,
+      @NotNull P4kBlueprintDto.CostLine line,
+      int index) {
+    String own = line.slot();
     if (own == null || own.isEmpty() || own.indexOf('[') >= 0 || own.indexOf(']') >= 0) {
       return Integer.toString(index);
     }
     for (int i = 0; i < lines.size(); i++) {
-      if (i != index && own.equals(lines.get(i).slot())) {
+      P4kBlueprintDto.CostLine sibling = lines.get(i);
+      if (i != index && sibling != null && own.equals(sibling.slot())) {
         return Integer.toString(index);
       }
     }

@@ -1,6 +1,7 @@
 # ADR-0434 — The alert rule unit tests are held to a counted cost budget
 
-- **Status:** Accepted — amended 2026-12-02 (the seventeen one-hour files, see below)
+- **Status:** Accepted — amended 2026-12-02 (the seventeen one-hour files) and 2026-12-26 (shorter
+  timelines), see below
 - **Date:** 2026-12-02
 - **Deciders:** Repository owner (@greluc)
 - **Related:** spec REQ-OPS-069 ([`deployment-delivery.md`](../specs/deployment-delivery.md)) · REQ-OPS-044 (required checks on the merge group) · [ADR-0425](0425-the-e2e-suite-runs-in-two-shards-per-matrix-cell.md) (the same problem for the E2E suite)
@@ -110,3 +111,28 @@ loaner-matrix and sentinel tests at 10 minutes.
   ages within two hours instead of ten days.
 
 The total moves from 8.0 to 8.6 million rule evaluations.
+
+## Amendment — 2026-12-26: shorter timelines
+
+By 2026-12-26 the tests of `main` cost 11.0 million rule evaluations again. Every new rule also raises
+the cost of every test that loads its file: `business.yml` grew from 133 to 153 rules. The budget
+stays at 12 million; the tests evaluate less:
+
+- **A group that only waits for an age starts late.** promtool's `start_timestamp` moves the group's
+  clock, so a check of a gauge that is 8 days old runs for two hours instead of 218. Every `eval_time`
+  then counts from that start, and so does the cost. This holds only where the alert reads no range
+  longer than the group: an `increase` over a week still needs the week.
+- **Cases of one alert over the same timeline share a group.** The thirteen week-long surge files are
+  three, one client per case, and assert the exact set of firing alerts, as the audit-domain files do.
+- **A long group leaves a file of short ones.** `evaluation_interval` holds for the whole file, so one
+  50-hour group beside a 14-minute one pays the fine grid throughout.
+- **A recorded series may stay on a coarse grid** when its recording rule stands before the alert in
+  the same rule group: Prometheus evaluates a group in order, so the alert reads the value of the same
+  evaluation. `ClientErrorSpike` is tested at 30 minutes on that ground.
+- **The backend-down case of `AuditDomainSilenceAnomaly` runs four hours.** The increase of a counter
+  that never moved is zero over any window, so the case needs a quiet domain, not a quiet month. A
+  second group shows that the same series fires while the backend is up.
+- Ten files that still evaluated at one minute take their coarsest exact interval.
+
+The total moves from 11.0 to 4.4 million rule evaluations. Each touched test was run against broken
+variants of its rules, before and after: every variant that failed the old tests fails the new ones.

@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDomain;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventDto;
@@ -60,6 +61,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.domain.PageRequest;
@@ -292,6 +295,24 @@ class P4kLoadoutValueImportTest {
   }
 
   @Test
+  void aFacilityWithAnUnreadableKind_isReported_andKeepsTheStoredGrid() {
+    ObjectNode first = P4kTestCatalogues.reducedTree();
+    P4kValueRows.grid(first, CANNON, P4kCells.number(46), P4kCells.cell("false"));
+    apply(first);
+    ObjectNode second = P4kTestCatalogues.reducedTree();
+    P4kValueRows.grid(second, CANNON, P4kCells.number(46), P4kCells.cell("false"));
+    gridRow(second).put("kind", 5);
+
+    UUID runId = runs.apply(P4kTestCatalogues.bytes(second), true).runId();
+
+    assertThat(P4kImportRuns.report(changeRepository, runId))
+        .filteredOn(change -> CANNON.equals(change.getGuid()))
+        .extracting(P4kImportChange::getFieldName, P4kImportChange::getNewValue)
+        .contains(tuple("cargoGrids.kind", "unreadable"));
+    assertThat(cargoGrid(CANNON).getValues().capacityScu()).isEqualTo(46.0);
+  }
+
+  @Test
   void anUnreadableMiningMark_isReported_andKeepsTheStoredGrid() {
     ObjectNode first = P4kTestCatalogues.reducedTree();
     P4kValueRows.grid(first, CANNON, P4kCells.number(46), P4kCells.cell("true"));
@@ -307,6 +328,50 @@ class P4kLoadoutValueImportTest {
         .satisfies(change -> assertThat(change.getGuid()).isEqualTo(CANNON));
     assertThat(cargoGrid(CANNON).getValues().miningOnly()).isTrue();
     assertThat(cargoGrid(CANNON).getValues().capacityScu()).isEqualTo(46.0);
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "minPermittedItemSize",
+        "maxPermittedItemSize",
+        "interiorDimensions",
+        "miningOnly"
+      })
+  void aValueOfAGridInAnotherForm_isReported_andKeepsTheStoredGrid(@NotNull String field) {
+    ObjectNode first = P4kTestCatalogues.reducedTree();
+    P4kValueRows.grid(first, CANNON, P4kCells.number(46), P4kCells.cell("true"));
+    apply(first);
+    ObjectNode second = P4kTestCatalogues.reducedTree();
+    P4kValueRows.grid(second, CANNON, P4kCells.number(50), P4kCells.cell("true"));
+    gridRow(second).put(field, "wide");
+
+    UUID runId = runs.apply(P4kTestCatalogues.bytes(second), true).runId();
+
+    assertThat(P4kImportRuns.report(changeRepository, runId))
+        .filteredOn(change -> CANNON.equals(change.getGuid()))
+        .extracting(P4kImportChange::getFieldName, P4kImportChange::getNewValue)
+        .contains(tuple("cargoGrids." + field, "unreadable"));
+    assertThat(cargoGrid(CANNON).getValues()).isEqualTo(new CargoGridValues(46.0, true, null));
+    assertThat(cargoGrid(CANNON).getP4kValueOrigin()).isNull();
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"interiorDimensions", "miningOnly", "capacity"})
+  void aFieldAGridsRowLacks_keepsTheStoredGrid_unreported(@NotNull String field) {
+    ObjectNode first = P4kTestCatalogues.reducedTree();
+    P4kValueRows.grid(first, CANNON, P4kCells.number(46), P4kCells.cell("true"));
+    apply(first);
+    ObjectNode second = P4kTestCatalogues.reducedTree();
+    P4kValueRows.grid(second, CANNON, P4kCells.number(50), P4kCells.cell("true"));
+    gridRow(second).remove(field);
+
+    UUID runId = runs.apply(P4kTestCatalogues.bytes(second), true).runId();
+
+    assertThat(P4kImportRuns.report(changeRepository, runId))
+        .extracting(P4kImportChange::getFieldName)
+        .noneMatch(name -> name != null && name.startsWith("cargoGrids."));
+    assertThat(cargoGrid(CANNON).getValues()).isEqualTo(new CargoGridValues(46.0, true, null));
   }
 
   @Test
@@ -545,6 +610,12 @@ class P4kLoadoutValueImportTest {
     runs.apply(P4kTestCatalogues.bytes(root), true, true);
     entityManager.flush();
     entityManager.clear();
+  }
+
+  @NotNull
+  private static ObjectNode gridRow(@NotNull ObjectNode root) {
+    return P4kReducedRecords.row(
+        root, P4kReducedRecords.FACILITIES, "ownerGuid", CANNON.toString());
   }
 
   @Nullable

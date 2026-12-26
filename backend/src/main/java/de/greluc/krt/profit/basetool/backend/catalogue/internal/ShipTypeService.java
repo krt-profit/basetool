@@ -31,7 +31,6 @@ import de.greluc.krt.profit.basetool.backend.platform.api.CacheConfig;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
-import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -51,7 +50,7 @@ public class ShipTypeService {
   private final ShipTypeRepository shipTypeRepository;
   private final ShipTypeMapper shipTypeMapper;
   private final AuditRecorder auditRecorder;
-  private final CatalogueLiveSync catalogueLiveSync;
+  private final CatalogueChange catalogueChange;
 
   /**
    * Pages the ship types of a listing (REQ-P4K-080); cached.
@@ -125,7 +124,6 @@ public class ShipTypeService {
    * @return the persisted ship type
    */
   @Transactional
-  @CacheEvict(cacheNames = CacheConfig.SHIP_TYPES_CACHE, allEntries = true)
   public ShipType updateShipTypeVisibility(@NotNull UUID id, boolean hidden) {
     ShipType shipType = requireShipType(id);
     shipType.setHidden(hidden);
@@ -136,7 +134,7 @@ public class ShipTypeService {
         null,
         AuditDetails.of("hidden", hidden));
     ShipType saved = shipTypeRepository.save(shipType);
-    catalogueLiveSync.announceAfterCommit();
+    catalogueChange.evictAndAnnounce(CacheConfig.SHIP_TYPES_CACHE);
     return saved;
   }
 }

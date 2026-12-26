@@ -159,17 +159,22 @@ final class P4kReducedLoadoutValues {
   }
 
   /**
-   * Reads the explosion of a missile or bomb; an explosive of another kind states none.
+   * Reads the explosion of a missile or bomb; an explosive of another known kind states none.
    *
    * @param row the row of {@link #EXPLOSIVES} or {@link #BOMBS}
    * @param kind the configuration type the dataset is read for
-   * @return the damage and radii; a damage payload that states no amount per type is unreadable
+   * @return the damage and radii; a damage payload that states no amount per type and an unknown
+   *     kind of explosive are unreadable
    */
   @NotNull
   private static P4kComponentValue<MissileValues> explosion(
       @NotNull JsonNode row, @NotNull String kind) {
     P4kReducedFields fields = new P4kReducedFields(row);
-    if (!kind.equals(fields.text(CONFIGURATION, TYPE))) {
+    String stated = fields.text(CONFIGURATION, TYPE);
+    if (!kind.equals(stated)) {
+      if (stated != null && !P4kReducedWords.EXPLOSIVES.contains(stated)) {
+        fields.refuse(CONFIGURATION, TYPE);
+      }
       return fields.reading(null);
     }
     String payload = fields.text(CONFIGURATION, VALUE, EXPLOSION, DAMAGE, TYPE);

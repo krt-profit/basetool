@@ -134,6 +134,13 @@ expect_status "a coarser evaluation_interval divides the steps" 0 "1 files cost 
 rm -rf "$FIXTURE"
 
 FIXTURE="$(new_fixture)"
+rewrite_or_die "${FIXTURE}/tests/cost_test.yml" 's|^  - interval: 1m$|&\n    start_timestamp: 777600|' \
+  "a late start"
+run_checker --tests-dir "${FIXTURE}/tests"
+expect_status "a start_timestamp adds no steps" 0 "1 files cost 216 rule evaluations"
+rm -rf "$FIXTURE"
+
+FIXTURE="$(new_fixture)"
 rewrite_or_die "${FIXTURE}/tests/cost_test.yml" 's|eval_time: 1h$|eval_time: 1h30m|' \
   "a compound duration"
 run_checker --tests-dir "${FIXTURE}/tests"

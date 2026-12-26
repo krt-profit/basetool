@@ -25,6 +25,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kContractCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipStorePledges;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -203,11 +204,12 @@ final class P4kReducedParts {
   P4kCatalogue build(@NotNull P4kCatalogueHead stated) {
     P4kCatalogueHead head = rowKeys.narrow(stated);
     P4kShipStorePledges shipStorePledges = pledges.build();
-    Map<P4kCargoShape, P4kValueOrigin> containerShapes = items.containerShapes();
+    P4kSourced<Map<P4kCargoShape, P4kValueOrigin>> containerShapes = items.containerShapes();
     boolean cargoComplete = head.isComplete(P4kCatalogue.CARGO_CONTAINERS);
     return new P4kCatalogue(
         head.withCompleteness(
-            P4kKind.SHIP_PLEDGE, shipStorePledges.isComplete(head.exportComplete())),
+            P4kKind.SHIP_PLEDGE,
+            shipStorePledges.isComplete(head.exportComplete()) && isPledgeReadable(head)),
         listings.manufacturers(texts),
         items.build(
             texts,
@@ -222,7 +224,7 @@ final class P4kReducedParts {
             guid -> cargoGrids.containerSizes(guid, containerShapes, cargoComplete),
             powerPools),
         resources.commodities(texts),
-        blueprints.blueprints(texts),
+        blueprints.blueprints(texts, head.isComplete(P4kKind.BLUEPRINT)),
         starmap.build(
             texts,
             storage,
@@ -238,11 +240,16 @@ final class P4kReducedParts {
         resources.types(texts),
         cargoLoading.build(),
         blueprints.categories(texts),
-        blueprintPools.build(texts),
+        blueprintPools.build(texts, head.isComplete(P4kKind.BLUEPRINT_POOL)),
         blueprints.references(texts),
         reputation.build(texts, perkLists.build(texts), gameFactions.build(texts)),
         new P4kContractCatalogue(contracts.build(texts), scenarios.build()),
         texts.byKey());
+  }
+
+  private static boolean isPledgeReadable(@NotNull P4kCatalogueHead head) {
+    return head.unreadKeys().stream()
+        .noneMatch(key -> P4kReducedPledges.PATHS.contains(key.dataset()));
   }
 
   /**

@@ -118,6 +118,23 @@ final class P4kReducedRecords {
   /** The default loadouts of ships and vehicles. */
   static final String LOADOUTS = "loadouts";
 
+  /** The fields every port states besides its name. */
+  private static final List<String> PORT_FIELDS =
+      List.of(
+          "source",
+          "minSize",
+          "maxSize",
+          "types",
+          "flags",
+          "mountFlags",
+          "visibility",
+          "portTags",
+          "requiredTags",
+          "displayNameKey",
+          "itemGuid",
+          "unresolved",
+          "ports");
+
   /** The facility configurations, among them the cargo grids. */
   static final String FACILITIES = "configurations.facilities";
 
@@ -855,6 +872,20 @@ final class P4kReducedRecords {
       }
     }
     throw new IllegalArgumentException("No port " + name);
+  }
+
+  /**
+   * Adds a port with nothing but its name.
+   *
+   * @param holder a {@code loadouts} row or a port
+   * @param name the port's name
+   * @return the port
+   */
+  @NotNull
+  static ObjectNode addPort(@NotNull ObjectNode holder, @NotNull String name) {
+    ObjectNode port = ports(holder).addObject();
+    PORT_FIELDS.forEach(port::putNull);
+    return port.put("name", name);
   }
 
   /**

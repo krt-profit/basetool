@@ -187,6 +187,23 @@ class ScWikiItemSyncServiceClosureTest {
   }
 
   @Test
+  void fillClosureItem_namesANewRowByItsGuid_whenTheWikiNameIsAGameMarker() {
+    UUID guid = UUID.randomUUID();
+    ScWikiItemDto dto =
+        JsonMapper.builder()
+            .build()
+            .readValue("{\"uuid\":\"" + guid + "\",\"name\":\"PLACEHOLDER\"}", ScWikiItemDto.class);
+
+    ScWikiItemSyncService.ClosureOutcome outcome =
+        service.fillClosureItemWithinTransaction(UUID.randomUUID(), guid, dto, Instant.now());
+
+    assertEquals(ScWikiItemSyncService.ClosureOutcome.CREATED, outcome);
+    ArgumentCaptor<GameItem> created = ArgumentCaptor.forClass(GameItem.class);
+    verify(gameItemRepository).save(created.capture());
+    assertEquals(guid.toString(), created.getValue().getName());
+  }
+
+  @Test
   void fillClosureItem_rejectsAnotherAssetsPayloadBeforeAnyReadOrWrite() {
     UUID requested = UUID.randomUUID();
     UUID served = UUID.randomUUID();

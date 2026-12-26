@@ -1018,7 +1018,7 @@ A long test gets cheaper with a coarser `evaluation_interval`, and its result st
 - the interval divides every `eval_time` in the file and the `for:` and `keep_firing_for:` of each
   alert the file tests;
 - the tested alert reads no recorded series (`basetool:*`), which the coarser grid would record
-  more sparsely;
+  more sparsely, unless the recording rule stands before the alert in the same rule group;
 - every test group sets its own input `interval:`, which otherwise follows `evaluation_interval` and
   would thin out the input series.
 
@@ -1030,3 +1030,12 @@ minutes apart, Prometheus' lookback, and the alert drops out of that evaluation.
 inputs at most `5m` apart. The audit-domain silence, loaner-matrix and never-succeeded-sentinel
 tests evaluate at `15m` or `10m`, and their groups whose alert reads an instant selector take inputs
 every `5m`.
+
+Three more ways to keep a test short without losing a case:
+
+- a group that only waits for an age (`time() - <gauge> > 8d`) starts shortly before the check:
+  `start_timestamp` sets the group's clock in seconds, and every `eval_time` counts from there. An
+  alert with a range such as `increase(...[7d])` still needs the whole range as input;
+- cases of one alert over the same long timeline share a group, one `client_id` or `domain` per
+  case; `exp_alerts` is the exact set that fires, so a silent case fails by its label;
+- a long group moves out of a file whose other groups need a fine grid.

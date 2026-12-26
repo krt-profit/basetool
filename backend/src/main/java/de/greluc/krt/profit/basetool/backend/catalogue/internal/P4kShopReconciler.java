@@ -20,13 +20,17 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigins;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kMirroredFacts.Fact;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueHead;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kClosedSet;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGuids;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShopDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShopKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import jakarta.persistence.EntityManager;
-import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -34,6 +38,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -43,10 +48,13 @@ import org.springframework.stereotype.Component;
 /**
  * Imports the catalogue's {@code shops} into {@code shop} (REQ-P4K-042, REQ-P4K-044): every record
  * with a key is matched by that key or added, the P4K's columns are mirrored onto it, its starmap
- * object is resolved by GUID, and the items of a known item list replace the shop's item rows. A
- * {@code null} list is unknown, so the shop keeps no item rows. An APPLY attests the origin of each
- * value it stores in {@code shop}, and each item row keeps the origin of its GUID (REQ-P4K-085); a
- * preview reports the same and writes nothing. The terminal link is {@link P4kShopLinker}'s.
+ * object is resolved by GUID, and the items of a stated item list replace the shop's item rows; a
+ * shop whose source leaves the list out has no item rows. What the catalogue cannot read or does
+ * not tell about keeps the stored value and the item rows without an attestation (REQ-P4K-003). An
+ * APPLY attests the origin of each value it stores in {@code shop}, and each item row keeps the
+ * origin of its GUID (REQ-P4K-085); a preview reports the same and writes nothing. Removing more
+ * item rows than the mass guard allows needs the admin's override (REQ-P4K-012); the rows of a shop
+ * the sweep stamped do not count. The terminal link is {@link P4kShopLinker}'s.
  */
 @Component
 @RequiredArgsConstructor
@@ -85,6 +93,56 @@ public class P4kShopReconciler {
   /** The column of the starmap object link. */
   private static final String STARMAP_OBJECT_ID = "starmap_object_id";
 
+  /** The name of the item rows in the report. */
+  private static final String SHOP_ITEMS = "shopItems";
+
+  /** The report field of the item list. */
+  private static final String ITEM_GUIDS = "itemGuids";
+
+  /** The mirrored columns that name no other row. */
+  private static final P4kMirroredFacts<P4kShopDto, Shop> FACTS =
+      new P4kMirroredFacts<>(
+          List.of(
+              new Fact<>(
+                  ENTITY_GUID,
+                  Shop::getEntityGuid,
+                  Shop::setEntityGuid,
+                  record -> record.entityGuid().map(P4kGuids::parse)),
+              new Fact<>(
+                  ENTITY_NAME, Shop::getEntityName, Shop::setEntityName, P4kShopDto::entityName),
+              new Fact<>(
+                  REGISTRY_NAME,
+                  Shop::getRegistryName,
+                  Shop::setRegistryName,
+                  P4kShopDto::registryName),
+              new Fact<>(STAR_SYSTEM, Shop::getStarSystem, Shop::setStarSystem, P4kShopDto::system),
+              new Fact<>(
+                  LOCATION_NAME,
+                  Shop::getLocationName,
+                  Shop::setLocationName,
+                  P4kShopDto::location),
+              new Fact<>(
+                  KIND_FIELD,
+                  Shop::getKind,
+                  Shop::setKind,
+                  record ->
+                      record.kind().resolve(raw -> P4kClosedSet.parse(P4kShopKind.class, raw))),
+              new Fact<>(BRAND, Shop::getBrand, Shop::setBrand, P4kShopDto::brand),
+              new Fact<>(
+                  COMMODITY_EXCHANGE,
+                  Shop::isCommodityExchange,
+                  Shop::setCommodityExchange,
+                  P4kShopReconciler::commodityExchange,
+                  String::valueOf,
+                  (origins, record, row) ->
+                      origins.confirm(
+                          COMMODITY_EXCHANGE,
+                          row.isCommodityExchange(),
+                          record.commodityExchange().value(),
+                          record.commodityExchange().origin())),
+              new Fact<>(
+                  INVENTORY, Shop::getInventory, Shop::setInventory, P4kShopDto::inventory)));
+
   private final ShopRepository shopRepository;
   private final ShopItemRepository itemRepository;
   private final EntityManager entityManager;
@@ -94,20 +152,32 @@ public class P4kShopReconciler {
    * objects must be reconciled first.
    *
    * @param records the catalogue's shops
+   * @param head the catalogue's head
    * @param context the run
    * @return the shops of the run with their records, in catalogue order
    */
   @NotNull
   @Unmodifiable
   public List<Reconciled> reconcile(
-      @NotNull List<P4kShopDto> records, @NotNull P4kImportContext context) {
+      @NotNull List<P4kShopDto> records,
+      @NotNull P4kCatalogueHead head,
+      @NotNull P4kImportContext context) {
     Map<UUID, Shop> byGuid = new HashMap<>();
     shopRepository.findAll().forEach(s -> byGuid.put(s.getP4kUuid(), s));
     P4kRowIds items = P4kRowIds.load(entityManager, P4kKind.ITEM, context);
     P4kRowIds objects = P4kRowIds.load(entityManager, P4kKind.STARMAP_OBJECT, context);
-    Map<UUID, Map<UUID, P4kValueOrigin>> storedItems = context.isApply() ? storedItems() : Map.of();
+    Map<UUID, Map<UUID, P4kValueOrigin>> storedItems = storedItems();
     Map<UUID, Set<UUID>> gone = new LinkedHashMap<>();
-    Map<UUID, Map<P4kValueOrigin, Set<UUID>>> reorigined = new LinkedHashMap<>();
+    Map<UUID, Set<UUID>> takenOff = new LinkedHashMap<>();
+    Map<UUID, Map<@Nullable P4kValueOrigin, Set<UUID>>> reorigined = new LinkedHashMap<>();
+    P4kMirroredFacts<P4kShopDto, Shop> place =
+        new P4kMirroredFacts<>(
+            List.of(
+                new Fact<>(
+                    STARMAP_OBJECT_ID,
+                    Shop::getStarmapObjectId,
+                    Shop::setStarmapObjectId,
+                    record -> record.starmapObjectGuid().resolve(objects::id))));
     Map<UUID, Reconciled> run = new LinkedHashMap<>();
     for (P4kShopDto record : records) {
       String key = record.key();
@@ -119,34 +189,75 @@ public class P4kShopReconciler {
       if (rawKind != null && P4kClosedSet.isUnknown(P4kShopKind.class, rawKind)) {
         context.getReport().unknownValue(KIND, record, KIND_FIELD, rawKind);
       }
-      UUID objectId = objects.id(record.starmapObjectGuid().value());
-      Shop row = write(record, key, guid, objectId, byGuid, context);
+      if (record.itemList().gap() == P4kGap.UNREADABLE) {
+        context.getReport().unreadable(KIND, record, ITEM_GUIDS);
+      }
+      Shop row = write(record, key, guid, place, byGuid, context);
       context.stamp(KIND, record, row, guid);
       run.put(guid, new Reconciled(record, row));
+      Map<UUID, @Nullable P4kValueOrigin> current = storedItems.getOrDefault(row.getId(), Map.of());
+      Map<UUID, @Nullable P4kValueOrigin> wanted =
+          record.itemList().keepsStored()
+              ? unattested(current.keySet())
+              : itemOrigins(record, items);
+      P4kLinkDiff<UUID> diff = P4kLinkDiff.of(wanted.keySet(), current.keySet());
+      Set<UUID> corrected = takenOff(record, wanted.keySet(), items, context);
+      Map<Boolean, Set<UUID>> removed =
+          diff.removed().stream()
+              .collect(Collectors.partitioningBy(corrected::contains, Collectors.toSet()));
+      gone.put(row.getId(), removed.get(false));
+      takenOff.put(row.getId(), removed.get(true));
       if (context.isApply()) {
-        attest(record, row, objectId);
-        Map<UUID, P4kValueOrigin> wanted = itemOrigins(record, items);
-        Map<UUID, P4kValueOrigin> current = storedItems.getOrDefault(row.getId(), Map.of());
-        P4kLinkDiff<UUID> diff = P4kLinkDiff.of(wanted.keySet(), current.keySet());
-        if (!diff.removed().isEmpty()) {
-          gone.put(row.getId(), diff.removed());
-        }
+        attest(record, row, place);
         diff.added()
             .forEach(itemId ->
                 entityManager.persist(new ShopItem(row.getId(), itemId, wanted.get(itemId))));
-        Map<P4kValueOrigin, Set<UUID>> changed = changedOrigins(wanted, current);
+        Map<@Nullable P4kValueOrigin, Set<UUID>> changed = changedOrigins(wanted, current);
         if (!changed.isEmpty()) {
           reorigined.put(row.getId(), changed);
         }
       }
     }
-    gone.forEach((shopId, itemIds) ->
-        P4kLinkDiff.inChunks(
-            List.copyOf(itemIds), chunk -> itemRepository.deleteLinks(shopId, chunk)));
-    reorigined.forEach((shopId, byOrigin) ->
-        byOrigin.forEach((origin, itemIds) ->
-            P4kLinkDiff.inChunks(
-                List.copyOf(itemIds), chunk -> itemRepository.setOrigin(shopId, origin, chunk))));
+    byGuid.values().stream()
+        .filter(shop -> shop.getP4kDeletedAt() != null && !run.containsKey(shop.getP4kUuid()))
+        .forEach(shop -> storedItems.remove(shop.getId()));
+    int known = storedItems.values().stream().mapToInt(Map::size).sum();
+    int judged =
+        run.values().stream()
+            .filter(shop -> !shop.record().itemList().keepsStored())
+            .mapToInt(shop -> storedItems.getOrDefault(shop.row().getId(), Map.of()).size())
+            .sum();
+    P4kTableSweep sweep = new P4kTableSweep(KIND, head, context);
+    boolean removes =
+        sweep.removesListed(
+            SHOP_ITEMS,
+            sweep.keepsUnlisted(KIND.getCatalogueField(), !records.isEmpty()),
+            new P4kTableSweep.Rows(
+                known, gone.values().stream().mapToInt(Set::size).sum(), known - judged));
+    if (context.isApply()) {
+      takenOff.forEach((shopId, itemIds) ->
+          P4kLinkDiff.inChunks(
+              List.copyOf(itemIds), chunk -> itemRepository.deleteLinks(shopId, chunk)));
+      gone.forEach((shopId, itemIds) ->
+          P4kLinkDiff.inChunks(
+              List.copyOf(itemIds),
+              chunk -> {
+                if (removes) {
+                  itemRepository.deleteLinks(shopId, chunk);
+                } else {
+                  itemRepository.setOrigin(shopId, null, chunk);
+                }
+              }));
+      reorigined.forEach((shopId, byOrigin) ->
+          byOrigin.forEach((origin, itemIds) ->
+              P4kLinkDiff.inChunks(
+                  List.copyOf(itemIds), chunk -> itemRepository.setOrigin(shopId, origin, chunk))));
+      new P4kRowAttestations(entityManager, ShopItem.class, "shopId")
+          .withdrawUnlisted(
+              run.values().stream()
+                  .map(shop -> shop.row().getId())
+                  .collect(Collectors.toUnmodifiableSet()));
+    }
     return List.copyOf(run.values());
   }
 
@@ -164,7 +275,7 @@ public class P4kShopReconciler {
    * @param record the record
    * @param key its key
    * @param guid its GUID, derived from the key
-   * @param objectId the starmap object the record names, or {@code null}
+   * @param place the column of the starmap object the shop sits at
    * @param byGuid every stored shop by GUID
    * @param context the run
    * @return the stored or added shop
@@ -174,7 +285,7 @@ public class P4kShopReconciler {
       @NotNull P4kShopDto record,
       @NotNull String key,
       @NotNull UUID guid,
-      @Nullable UUID objectId,
+      @NotNull P4kMirroredFacts<P4kShopDto, Shop> place,
       @NotNull Map<UUID, Shop> byGuid,
       @NotNull P4kImportContext context) {
     Shop row = byGuid.get(guid);
@@ -182,7 +293,9 @@ public class P4kShopReconciler {
       Shop added = new Shop();
       added.setP4kUuid(guid);
       added.setShopKey(key);
-      copy(record, objectId, added);
+      P4kRowWriter writer = P4kRowWriter.forNewRow(context, KIND, record);
+      FACTS.mirror(record, added, writer);
+      place.mirror(record, added, writer);
       context.getReport().added(KIND, record);
       if (context.isApply()) {
         shopRepository.save(added);
@@ -190,45 +303,10 @@ public class P4kShopReconciler {
       return added;
     }
     P4kRowWriter writer = new P4kRowWriter(context, KIND, record);
-    writer.mirror(ENTITY_GUID, row.getEntityGuid(), record.parsedEntityGuid(), row::setEntityGuid);
-    writer.mirror(
-        ENTITY_NAME, row.getEntityName(), record.entityName().value(), row::setEntityName);
-    writer.mirror(
-        REGISTRY_NAME, row.getRegistryName(), record.registryName().value(), row::setRegistryName);
-    writer.mirror(STAR_SYSTEM, row.getStarSystem(), record.system().value(), row::setStarSystem);
-    writer.mirror(
-        LOCATION_NAME, row.getLocationName(), record.location().value(), row::setLocationName);
-    writer.mirror(KIND_FIELD, row.getKind(), kindOf(record), row::setKind);
-    writer.mirror(BRAND, row.getBrand(), record.brand().value(), row::setBrand);
-    writer.mirror(
-        COMMODITY_EXCHANGE,
-        row.isCommodityExchange(),
-        Boolean.TRUE.equals(record.commodityExchange().value()),
-        row::setCommodityExchange);
-    writer.mirror(INVENTORY, row.getInventory(), record.inventory().value(), row::setInventory);
-    writer.mirror(STARMAP_OBJECT_ID, row.getStarmapObjectId(), objectId, row::setStarmapObjectId);
+    FACTS.mirror(record, row, writer);
+    place.mirror(record, row, writer);
     context.getReport().matched(KIND, writer.isChanged());
     return row;
-  }
-
-  /**
-   * Copies a record's values onto an added shop.
-   *
-   * @param record the record
-   * @param objectId the starmap object the record names, or {@code null}
-   * @param row the added shop
-   */
-  private static void copy(@NotNull P4kShopDto record, @Nullable UUID objectId, @NotNull Shop row) {
-    row.setEntityGuid(record.parsedEntityGuid());
-    row.setEntityName(record.entityName().value());
-    row.setRegistryName(record.registryName().value());
-    row.setStarSystem(record.system().value());
-    row.setLocationName(record.location().value());
-    row.setKind(kindOf(record));
-    row.setBrand(record.brand().value());
-    row.setCommodityExchange(Boolean.TRUE.equals(record.commodityExchange().value()));
-    row.setInventory(record.inventory().value());
-    row.setStarmapObjectId(objectId);
   }
 
   /**
@@ -238,63 +316,16 @@ public class P4kShopReconciler {
    *
    * @param record the record
    * @param row the shop after the run's writes
-   * @param objectId the starmap object the record names, or {@code null}
+   * @param place the column of the starmap object the shop sits at
    */
   private static void attest(
-      @NotNull P4kShopDto record, @NotNull Shop row, @Nullable UUID objectId) {
-    row.setP4kValueOrigins(
+      @NotNull P4kShopDto record,
+      @NotNull Shop row,
+      @NotNull P4kMirroredFacts<P4kShopDto, Shop> place) {
+    P4kValueOrigins origins =
         row.getP4kValueOrigins()
-            .confirm("shop_key", row.getShopKey(), record.key(), record.keyOrigin())
-            .confirm(
-                ENTITY_GUID,
-                row.getEntityGuid(),
-                record.parsedEntityGuid(),
-                record.entityGuid().origin())
-            .confirm(
-                ENTITY_NAME,
-                row.getEntityName(),
-                record.entityName().value(),
-                record.entityName().origin())
-            .confirm(
-                REGISTRY_NAME,
-                row.getRegistryName(),
-                record.registryName().value(),
-                record.registryName().origin())
-            .confirm(
-                STAR_SYSTEM, row.getStarSystem(), record.system().value(), record.system().origin())
-            .confirm(
-                LOCATION_NAME,
-                row.getLocationName(),
-                record.location().value(),
-                record.location().origin())
-            .confirm(KIND_FIELD, row.getKind(), kindOf(record), record.kind().origin())
-            .confirm(BRAND, row.getBrand(), record.brand().value(), record.brand().origin())
-            .confirm(
-                COMMODITY_EXCHANGE,
-                row.isCommodityExchange(),
-                record.commodityExchange().value(),
-                record.commodityExchange().origin())
-            .confirm(
-                INVENTORY,
-                row.getInventory(),
-                record.inventory().value(),
-                record.inventory().origin())
-            .confirm(
-                STARMAP_OBJECT_ID,
-                row.getStarmapObjectId(),
-                objectId,
-                record.starmapObjectGuid().origin()));
-  }
-
-  /**
-   * Reads a record's kind.
-   *
-   * @param record the record
-   * @return the kind, or {@code null} when absent or unknown (REQ-P4K-003)
-   */
-  @Nullable
-  private static P4kShopKind kindOf(@NotNull P4kShopDto record) {
-    return P4kClosedSet.parse(P4kShopKind.class, record.kind().value());
+            .confirm("shop_key", row.getShopKey(), record.key(), record.keyOrigin());
+    row.setP4kValueOrigins(place.attest(FACTS.attest(origins, record, row), record, row));
   }
 
   /**
@@ -303,14 +334,15 @@ public class P4kShopReconciler {
    *
    * @param record the record
    * @param items the items by GUID
-   * @return the origin per item id, empty for an unknown or empty list
+   * @return the origin per item id, empty for an empty list and one the source leaves out
    */
   @NotNull
   private static Map<UUID, P4kValueOrigin> itemOrigins(
       @NotNull P4kShopDto record, @NotNull P4kRowIds items) {
     Map<UUID, P4kValueOrigin> origins = new HashMap<>();
-    if (record.itemGuids() != null) {
-      for (P4kSourced<String> guid : record.itemGuids()) {
+    List<P4kSourced<String>> guids = record.itemGuids().value();
+    if (guids != null) {
+      for (P4kSourced<String> guid : guids) {
         UUID id = items.id(guid.value());
         if (id != null) {
           origins.merge(id, guid.origin(), P4kValueOrigin::and);
@@ -321,16 +353,68 @@ public class P4kShopReconciler {
   }
 
   /**
+   * Lists the items a correction takes off a shop's list, which neither count for the mass guard
+   * nor stay behind it (REQ-P4K-092).
+   *
+   * @param record the corrected record
+   * @param wanted the item ids of its list
+   * @param items the items by GUID
+   * @param context the run
+   * @return the ids of the items only the uncorrected list names
+   */
+  @NotNull
+  private static Set<UUID> takenOff(
+      @NotNull P4kShopDto record,
+      @NotNull Set<UUID> wanted,
+      @NotNull P4kRowIds items,
+      @NotNull P4kImportContext context) {
+    if (!(context.corrections(KIND, record.guid()).raw() instanceof P4kShopDto raw)) {
+      return Set.of();
+    }
+    return itemOrigins(raw, items).keySet().stream()
+        .filter(id -> !wanted.contains(id))
+        .collect(Collectors.toUnmodifiableSet());
+  }
+
+  /**
+   * Keeps links without an attestation.
+   *
+   * @param itemIds the linked item ids
+   * @return {@code null} as the origin of each
+   */
+  @NotNull
+  private static Map<UUID, @Nullable P4kValueOrigin> unattested(@NotNull Set<UUID> itemIds) {
+    Map<UUID, @Nullable P4kValueOrigin> origins = new HashMap<>();
+    itemIds.forEach(id -> origins.put(id, null));
+    return origins;
+  }
+
+  /**
+   * Reads whether a shop is a commodity exchange.
+   *
+   * @param record the record
+   * @return the flag, {@code false} for one the source leaves out
+   */
+  @NotNull
+  private static P4kSourced<Boolean> commodityExchange(@NotNull P4kShopDto record) {
+    P4kSourced<Boolean> stated = record.commodityExchange();
+    return stated.gap() == P4kGap.UNSTATED
+        ? new P4kSourced<>(false, P4kValueOrigin.ENCRYPTED)
+        : stated;
+  }
+
+  /**
    * Groups the kept links whose stored origin differs from the wanted one by the wanted origin.
    *
-   * @param wanted the origin per item the list names
+   * @param wanted the origin per item the shop is to have, {@code null} for an unattested link
    * @param current the stored origin per linked item, {@code null} for an unattested link
    * @return the items to update per origin, empty when every kept link holds its origin
    */
   @NotNull
-  private static Map<P4kValueOrigin, Set<UUID>> changedOrigins(
-      @NotNull Map<UUID, P4kValueOrigin> wanted, @NotNull Map<UUID, P4kValueOrigin> current) {
-    Map<P4kValueOrigin, Set<UUID>> changed = new EnumMap<>(P4kValueOrigin.class);
+  private static Map<@Nullable P4kValueOrigin, Set<UUID>> changedOrigins(
+      @NotNull Map<UUID, @Nullable P4kValueOrigin> wanted,
+      @NotNull Map<UUID, @Nullable P4kValueOrigin> current) {
+    Map<@Nullable P4kValueOrigin, Set<UUID>> changed = new HashMap<>();
     wanted.forEach((itemId, origin) -> {
       if (current.containsKey(itemId) && current.get(itemId) != origin) {
         changed.computeIfAbsent(origin, _ -> new HashSet<>()).add(itemId);

@@ -24,6 +24,7 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Embeddable;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
+import lombok.With;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -37,9 +38,9 @@ import org.jetbrains.annotations.Nullable;
  */
 @Embeddable
 public record GameContractFixedReward(
-    @Column(name = "currency") @Nullable String currency,
+    @Column(name = "currency", length = 16) @Nullable String currency,
     @Column(name = "amount") @Nullable Long amount,
     @Column(name = "max_amount") @Nullable Long maxAmount,
     @Column(name = "plus_bonuses") @Nullable Boolean plusBonuses,
-    @Enumerated(EnumType.STRING) @Column(name = "p4k_value_origin", length = 16) @Nullable
+    @With @Enumerated(EnumType.STRING) @Column(name = "p4k_value_origin", length = 16) @Nullable
         P4kValueOrigin p4kValueOrigin) {}

@@ -168,7 +168,8 @@ public class P4kShipReconciler {
         context.getReport().covered(P4kKind.SHIP, ship);
         continue;
       }
-      String rawPlayability = ship.playability();
+      context.getReport().ifUnreadable(P4kKind.SHIP, ship, PLAYABILITY, ship.playability());
+      String rawPlayability = ship.playability().value();
       P4kShipPlayability playability = P4kClosedSet.parse(P4kShipPlayability.class, rawPlayability);
       if (rawPlayability != null && playability == null) {
         context.getReport().unknownValue(P4kKind.SHIP, ship, PLAYABILITY, rawPlayability);
@@ -184,7 +185,8 @@ public class P4kShipReconciler {
           ship,
           ship.className(),
           ship.nameEn(),
-          seeding == P4kSeeding.CREATE,
+          seeding == P4kSeeding.CREATE
+              || !P4kSeeding.isTold(P4kShipPlayability.class, ship.playability()),
           context,
           rows,
           (row, _) -> enrich(row, ship, context),
@@ -193,7 +195,7 @@ public class P4kShipReconciler {
     if (context.isApply()) {
       repairs.forEach(repair -> rows.add(repair.row()));
     }
-    variants.write(catalogue.ships(), catalogue.head().isComplete(P4kKind.SHIP), context);
+    variants.write(catalogue.ships(), catalogue.head(), context);
     storeSlugCheck.check(catalogue.shipStoreSlugs(), context);
     if (context.isApply()) {
       settleCases(catalogue, context);
@@ -380,7 +382,7 @@ public class P4kShipReconciler {
 
   /**
    * Creates an unmatched ship when the run's checkbox and the seeding rule allow it and its name is
-   * free, else reports it unmatched.
+   * free, else reports it unmatched, with a name the catalogue cannot give.
    *
    * @param ship the record
    * @param guid the record's GUID, or {@code null}
@@ -392,34 +394,54 @@ public class P4kShipReconciler {
       @Nullable UUID guid,
       @NotNull P4kSeeding seeding,
       @NotNull P4kImportContext context) {
+    if (guid == null || !context.isCreateItemsAndShips() || seeding != P4kSeeding.CREATE) {
+      seeding.notCreated(P4kKind.SHIP, ship, guid, context);
+      return;
+    }
     String name = StringNormalization.blankToNull(ship.nameEn());
-    if (guid == null
-        || !context.isCreateItemsAndShips()
-        || seeding != P4kSeeding.CREATE
-        || name == null
+    if (name == null
         || context.isRepeatedName(P4kKind.SHIP, name)
         || !context.shipRows().byName(name.strip()).isEmpty()) {
-      seeding.notCreated(P4kKind.SHIP, ship, guid, context);
+      context.getReport().ifUnreadable(P4kKind.SHIP, ship, P4kReportColumns.NAME, ship.name());
+      context.getReport().unmatched(P4kKind.SHIP, ship);
+      return;
+    }
+    ShipType row = newRow(ship, name.strip());
+    if (!P4kNewRows.admit(P4kKind.SHIP, ship, row, context)) {
+      context.getReport().unmatched(P4kKind.SHIP, ship);
       return;
     }
     manufacturerReconciler.seed(ship.manufacturerGuid().value(), context);
     if (context.isApply()) {
-      ShipType row = new ShipType();
-      row.setName(name.strip());
-      row.setNameDe(P4kFields.germanName(ship.name()));
-      row.setClassName(StringNormalization.blankToNull(ship.className()));
       row.setManufacturer(context.shipManufacturer(ship).value());
-      row.setDescriptionEn(
-          StringNormalization.blankToNull(P4kLocalisedText.enOf(ship.description())));
-      row.setDescriptionDe(
-          StringNormalization.blankToNull(P4kLocalisedText.deOf(ship.description())));
-      baseData.seed(row, ship);
-      row.setSourceSystems(GameItemSourceSystem.P4K);
-      row.setNameKey(P4kFields.storedNameKey(P4kLocalisedText.keyOf(ship.name())));
       attest(row, ship, context);
       context.stamp(P4kKind.SHIP, ship, row, guid);
       context.shipRows().add(shipTypeRepository.save(row));
     }
     context.getReport().added(P4kKind.SHIP, ship);
+    baseData.reportUnreadable(ship, context);
+  }
+
+  /**
+   * Builds the row of a ship the run creates.
+   *
+   * @param ship the record
+   * @param name the ship's name
+   * @return the unsaved row without its manufacturer
+   */
+  @NotNull
+  private ShipType newRow(@NotNull P4kShipDto ship, @NotNull String name) {
+    ShipType row = new ShipType();
+    row.setName(name);
+    row.setNameDe(P4kFields.germanName(ship.name()));
+    row.setClassName(StringNormalization.blankToNull(ship.className()));
+    row.setDescriptionEn(
+        StringNormalization.blankToNull(P4kLocalisedText.enOf(ship.description())));
+    row.setDescriptionDe(
+        StringNormalization.blankToNull(P4kLocalisedText.deOf(ship.description())));
+    baseData.seed(row, ship);
+    row.setSourceSystems(GameItemSourceSystem.P4K);
+    row.setNameKey(P4kFields.storedNameKey(P4kLocalisedText.keyOf(ship.name())));
+    return row;
   }
 }

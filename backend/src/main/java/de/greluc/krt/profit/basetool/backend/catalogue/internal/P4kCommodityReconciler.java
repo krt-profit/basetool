@@ -34,6 +34,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import de.greluc.krt.profit.basetool.backend.kernel.StringNormalization;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
@@ -84,8 +85,11 @@ public class P4kCommodityReconciler {
 
   /** The reasons of the commodity cases a run settles itself (REQ-P4K-016). */
   private static final List<P4kReviewReason> SETTLED_REASONS =
+      List.of(P4kReviewReason.GUID_CONFLICT);
+
+  /** The reasons a run settles as well when it knows what references each commodity. */
+  private static final List<P4kReviewReason> REFERENCE_REASONS =
       List.of(
-          P4kReviewReason.GUID_CONFLICT,
           P4kReviewReason.SEEDED_NOT_CREATABLE,
           P4kReviewReason.RESOURCE_JOIN_NONE,
           P4kReviewReason.RESOURCE_JOIN_SEVERAL);
@@ -112,10 +116,11 @@ public class P4kCommodityReconciler {
       @NotNull P4kCatalogue catalogue,
       @NotNull P4kResourceTypes types,
       @NotNull P4kImportContext context) {
-    P4kCommodityJoin join = P4kCommodityJoin.of(catalogue, types);
+    List<Material> loaded = materialRepository.findAll();
+    P4kCommodityJoin join = P4kCommodityJoin.of(catalogue, types, byP4kUuid(loaded)::get);
     join.reviewUnresolved(context);
     context.indexRepeated(P4kKind.COMMODITY, join.commodities());
-    List<Material> stored = retireLeftovers(materialRepository.findAll(), catalogue, join, context);
+    List<Material> stored = retireLeftovers(loaded, catalogue, join, context);
     Function<Material, UUID> p4kUuid = context.p4kUuids(P4kKind.COMMODITY);
     P4kRowIndex<Material> materials =
         new P4kRowIndex<>(
@@ -141,14 +146,35 @@ public class P4kCommodityReconciler {
         .forEach(writer -> context.getReport().matched(P4kKind.COMMODITY, writer.isChanged()));
     Outcome outcome = outcome(catalogue, types, stored, rows, context);
     if (context.isApply()) {
-      resolvedCases.settleRun(
-          P4kKind.COMMODITY,
-          SETTLED_REASONS,
-          catalogue.commodities(),
-          catalogue.head().isComplete(P4kKind.COMMODITY),
-          context);
+      settle(SETTLED_REASONS, catalogue, context);
+      if (join.isWhole()) {
+        settle(REFERENCE_REASONS, catalogue, context);
+      }
     }
     return outcome;
+  }
+
+  @NotNull
+  private static Map<UUID, Material> byP4kUuid(@NotNull List<Material> materials) {
+    Map<UUID, Material> byGuid = new HashMap<>();
+    for (Material material : materials) {
+      if (material.getP4kUuid() != null) {
+        byGuid.put(material.getP4kUuid(), material);
+      }
+    }
+    return byGuid;
+  }
+
+  private void settle(
+      @NotNull List<P4kReviewReason> reasons,
+      @NotNull P4kCatalogue catalogue,
+      @NotNull P4kImportContext context) {
+    resolvedCases.settleRun(
+        P4kKind.COMMODITY,
+        reasons,
+        catalogue.commodities(),
+        catalogue.head().isComplete(P4kKind.COMMODITY),
+        context);
   }
 
   /**
@@ -192,7 +218,8 @@ public class P4kCommodityReconciler {
 
   /**
    * Matches every leading commodity record, enriches and stamps its row and creates a referenced
-   * one; a packaging another record leads is covered (REQ-P4K-071).
+   * one; a packaging another record leads is covered (REQ-P4K-071). What cannot be read of a record
+   * without a row is reported too, since others are joined by it.
    *
    * @param catalogue the catalogue
    * @param join the run's join
@@ -222,11 +249,13 @@ public class P4kCommodityReconciler {
     for (P4kCommodityDto commodity : catalogue.commodities()) {
       if (!join.leads(commodity)) {
         context.getReport().covered(P4kKind.COMMODITY, commodity);
+        reportUnreadable(commodity, context);
         continue;
       }
       boolean creatable = join.isCreatable(commodity);
       P4kRowMatcher.Match<Material> match =
-          matcher.match(commodity, null, commodity.nameEn(), creatable, context);
+          matcher.match(
+              commodity, null, commodity.nameEn(), join.mayBeCreatable(commodity), context);
       if (match instanceof P4kRowMatcher.Matched<Material>(Material row, UUID guid)) {
         P4kRowWriter writer = new P4kRowWriter(context, P4kKind.COMMODITY, commodity);
         enrich(writer, row, commodity, guid, context);
@@ -245,6 +274,7 @@ public class P4kCommodityReconciler {
         Material created = creatable ? create(commodity, guid, context) : null;
         if (created == null) {
           context.getReport().unmatched(P4kKind.COMMODITY, commodity);
+          reportUnreadable(commodity, context);
         } else {
           rows.put(commodity, new Reconciled(created, null));
         }
@@ -423,7 +453,8 @@ public class P4kCommodityReconciler {
     others.stream()
         .filter(row -> row.getId() != null && P4kMaterialTypeGroups.isKnown(row, listed, types))
         .forEach(row -> known.add(row.getId()));
-    return new Outcome(Set.copyOf(grouped), Set.copyOf(known), List.copyOf(createdWithoutGroup));
+    return new Outcome(
+        Set.copyOf(grouped), Set.copyOf(known), types.isWhole(), List.copyOf(createdWithoutGroup));
   }
 
   /**
@@ -435,12 +466,14 @@ public class P4kCommodityReconciler {
    *     group decides
    * @param known the saved materials the game files know: those a record of the run reconciled,
    *     those holding a listed commodity's GUID and those standing for a {@code ResourceType}
+   * @param whole whether the catalogue tells every name the game files know a material by
    * @param createdWithoutGroup the materials the run creates whose record names no group, unsaved
    *     in a preview
    */
   public record Outcome(
       @NotNull @Unmodifiable Set<UUID> grouped,
       @NotNull @Unmodifiable Set<UUID> known,
+      boolean whole,
       @NotNull @Unmodifiable List<Material> createdWithoutGroup) {}
 
   /**
@@ -458,7 +491,7 @@ public class P4kCommodityReconciler {
       @NotNull P4kCommodityDto commodity,
       @NotNull UUID guid,
       @NotNull P4kImportContext context) {
-    String name = commodity.displayName();
+    String name = P4kLocalisedText.isUnreadable(commodity.name()) ? null : commodity.displayName();
     if (name != null
         && !name.equals(context.key(P4kKind.COMMODITY, row, P4kRowKey.NAME, Material::getName))) {
       if (nameHeldElsewhere(name, row, context)) {
@@ -497,6 +530,24 @@ public class P4kCommodityReconciler {
         P4kLocalisedText.enOf(commodity.description()),
         row::setDescription);
     writer.nameKey(row.getNameKey(), P4kLocalisedText.keyOf(commodity.name()), row::setNameKey);
+    reportUnreadable(commodity, context);
+  }
+
+  private static void reportUnreadable(
+      @NotNull P4kCommodityDto commodity, @NotNull P4kImportContext context) {
+    P4kImportReport report = context.getReport();
+    report.ifUnreadable(P4kKind.COMMODITY, commodity, P4kReportColumns.NAME, commodity.name());
+    report.ifUnreadable(P4kKind.COMMODITY, commodity, DESCRIPTION, commodity.description());
+    report.ifUnreadable(
+        P4kKind.COMMODITY, commodity, P4kReportColumns.RESOURCE_GROUP, commodity.typeGuid());
+    report.ifUnreadable(
+        P4kKind.COMMODITY, commodity, DENSITY, commodity.densityGramsPerCubicCentimetre());
+    report.ifUnreadable(P4kKind.COMMODITY, commodity, SUBTYPE, commodity.subtypeGuid());
+    report.ifUnreadable(
+        P4kKind.COMMODITY,
+        commodity,
+        P4kReportColumns.REFINED_MATERIAL,
+        commodity.refinedSubtypeGuid());
   }
 
   /**
@@ -520,7 +571,7 @@ public class P4kCommodityReconciler {
    * @param guid the record's GUID, {@code null} when it has none
    * @param context the run
    * @return the created material (unsaved in a preview), or {@code null} when it has no GUID or
-   *     name, or its name is taken
+   *     name, or its name is taken or does not fit its column
    */
   @Nullable
   private Material create(
@@ -544,11 +595,15 @@ public class P4kCommodityReconciler {
     row.setP4kSubtypeUuid(P4kGuids.parse(commodity.subtypeGuid().value()));
     row.setDescription(P4kLocalisedText.enOf(commodity.description()));
     row.setNameKey(P4kFields.storedNameKey(P4kLocalisedText.keyOf(commodity.name())));
+    if (!P4kNewRows.admit(P4kKind.COMMODITY, commodity, row, context)) {
+      return null;
+    }
     if (context.isApply()) {
       context.stamp(P4kKind.COMMODITY, commodity, row, guid);
       context.commodityRows().add(materialRepository.save(row));
     }
     context.getReport().added(P4kKind.COMMODITY, commodity);
+    reportUnreadable(commodity, context);
     return row;
   }
 

@@ -76,7 +76,7 @@ abstract class P4kItemRowReconciler<R, V> {
    */
   final void reconcile(@NotNull P4kCatalogue catalogue, @NotNull P4kImportContext context) {
     List<P4kItemReading<V>> readings = readings(catalogue, context);
-    P4kTableSweep sweep = new P4kTableSweep(catalogue.head(), context);
+    P4kTableSweep sweep = new P4kTableSweep(P4kKind.ITEM, catalogue.head(), context);
     P4kSweepOutcome unlistedKept =
         sweep.keepsUnlisted(P4kKind.ITEM.getCatalogueField(), !catalogue.items().isEmpty());
     Plan<R> plan = plan(catalogue, readings, unlistedKept == null, context);
@@ -101,7 +101,7 @@ abstract class P4kItemRowReconciler<R, V> {
     if (!removes) {
       kept.addAll(plan.removed());
     }
-    new P4kItemAttestations(entityManager, entity, "gameItemId").withdraw(kept);
+    new P4kRowAttestations(entityManager, entity, "gameItemId").withdraw(kept);
   }
 
   /**
@@ -178,10 +178,16 @@ abstract class P4kItemRowReconciler<R, V> {
       switch (readings.get(index)) {
         case P4kItemReading.Stated<V>(V value) -> {
           if (current == null || !holds(current, value)) {
-            plan.written().add(create(itemId, value));
-          }
-          if (current != null && !holds(current, value)) {
-            plan.replaced().add(itemId);
+            R row = create(itemId, value);
+            boolean storable = P4kColumnLimits.isStorable(row);
+            if (storable) {
+              plan.written().add(row);
+            } else {
+              context.getReport().unreadable(P4kKind.ITEM, catalogue.items().get(index), dataset);
+            }
+            if (current != null) {
+              (storable ? plan.replaced() : plan.unconfirmed()).add(itemId);
+            }
           }
         }
         case P4kItemReading.None<V> _ -> {
