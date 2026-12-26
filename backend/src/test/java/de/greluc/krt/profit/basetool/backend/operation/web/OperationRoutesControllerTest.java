@@ -27,7 +27,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import de.greluc.krt.profit.basetool.backend.kernel.Roles;
 import de.greluc.krt.profit.basetool.backend.operation.internal.OperationAccessPolicy;
-import de.greluc.krt.profit.basetool.backend.operation.internal.OperationRoutesService;
+import de.greluc.krt.profit.basetool.backend.operation.internal.OperationPayoutService;
 import java.util.Arrays;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -41,15 +41,18 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
-/** Who may read the trade routes of an operation they can see (REQ-TRADE-104, REQ-TRADE-165). */
+/**
+ * Who may read the trade routes of an operation they can see (REQ-TRADE-104, REQ-TRADE-165). It mocks
+ * the beans of {@link OperationPayoutPaidOutSecurityTest} to run in the same context.
+ */
 @SpringBootTest
 class OperationRoutesControllerTest {
 
   private static final UUID OPERATION = UUID.randomUUID();
 
   @Autowired private WebApplicationContext context;
+  @MockitoBean private OperationPayoutService operationPayoutService;
   @MockitoBean private OperationAccessPolicy operationAccessPolicy;
-  @MockitoBean private OperationRoutesService service;
 
   private MockMvc mockMvc;
 
@@ -58,12 +61,13 @@ class OperationRoutesControllerTest {
     mockMvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
   }
 
+  /** The operation does not exist, which only a caller past the gate learns. */
   @Test
   void bankRolesAloneAreRefusedAnOperationTheyCanSee() throws Exception {
     when(operationAccessPolicy.canSeeOperation(OPERATION)).thenReturn(true);
 
     routesFor(Roles.BANK_EMPLOYEE, Roles.BANK_MANAGEMENT).andExpect(status().isForbidden());
-    routesFor(Roles.KRT_MEMBER).andExpect(status().isOk());
+    routesFor(Roles.KRT_MEMBER).andExpect(status().isNotFound());
   }
 
   private ResultActions routesFor(String... roles) throws Exception {
