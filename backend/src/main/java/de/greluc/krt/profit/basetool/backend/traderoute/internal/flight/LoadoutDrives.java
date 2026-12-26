@@ -24,6 +24,8 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipValues;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import lombok.experimental.UtilityClass;
 import org.jetbrains.annotations.NotNull;
@@ -73,6 +75,21 @@ class LoadoutDrives {
                   : entry.withValues(values.withDrive(null));
             })
             .toList());
+  }
+
+  /**
+   * Finds the ships that fly a drive of their loadout.
+   *
+   * @param fleet the units that fly them
+   * @return their positions
+   */
+  @NotNull
+  @Unmodifiable
+  static Set<Integer> positionsIn(@NotNull List<FlownUnit> fleet) {
+    return IntStream.range(0, fleet.size())
+        .filter(position -> fleet.get(position).loadoutDrive())
+        .boxed()
+        .collect(Collectors.toUnmodifiableSet());
   }
 
   private static boolean isOfLoadout(int position, @NotNull List<FlownUnit> fleet) {

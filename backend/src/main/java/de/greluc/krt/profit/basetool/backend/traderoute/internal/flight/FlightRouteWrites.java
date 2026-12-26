@@ -35,6 +35,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
 import java.util.function.Function;
@@ -62,7 +63,20 @@ class FlightRouteWrites implements FlightRoutes {
   public @NotNull FlightBase read(@NotNull RouteBase base, @NotNull JobOwner owner) {
     LoadedFlight loaded = flights.lock(Objects.requireNonNull(base.flightId()), owner);
     flights.requireCurrent(loaded.flight(), Objects.requireNonNull(base.routeCounter()));
-    return loaded.base().withByRole(!isStillFlown(loaded.flight(), owner));
+    return loaded
+        .base()
+        .withByRole(!isStillFlown(loaded.flight(), owner))
+        .withConcealed(concealedIn(loaded.flight()));
+  }
+
+  /** A member may fly for a mission without belonging to the circle that sees its loadouts. */
+  @NotNull
+  private Set<Integer> concealedIn(@NotNull Flight flight) {
+    Set<Integer> drives = LoadoutDrives.positionsIn(flight.getFleet());
+    return drives.isEmpty()
+            || missions.seatOf(flight.flownRouteId(), flight.getFleet()).seesEquipment()
+        ? Set.of()
+        : drives;
   }
 
   @Override
@@ -95,7 +109,12 @@ class FlightRouteWrites implements FlightRoutes {
               TradeRouteProblemCode.TRADE_ROUTE_FLIGHT_CHANGED));
     }
     steps.keep(now.flight());
-    FlightPlan plan = new FlightPlan(request, route, result.dataVersion(), edited.openStop());
+    FlightPlan plan =
+        new FlightPlan(
+            request.withShips(now.flight().getPlan().getRequest().ships()),
+            route,
+            result.dataVersion(),
+            edited.openStop());
     flights.write(
         flights.replacePlan(now, plan),
         new FlightWriter(owner, edited.device()),

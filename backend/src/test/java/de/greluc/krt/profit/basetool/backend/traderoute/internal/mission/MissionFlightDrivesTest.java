@@ -1,0 +1,149 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.traderoute.internal.mission;
+
+import static de.greluc.krt.profit.basetool.backend.traderoute.internal.mission.MissionFlightWorld.as;
+import static org.assertj.core.api.Assertions.assertThat;
+
+import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.MemberFlight;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteBase;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteEdit;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJob;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.saved.SavedRouteCreateRequest;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.saved.SavedRouteService;
+import java.util.UUID;
+import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.ApplicationContext;
+import org.springframework.jdbc.core.JdbcTemplate;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * What a member who flies for a mission without belonging to its circle learns about the loadouts
+ * of its ships (REQ-TRADE-104, REQ-TRADE-105): nothing.
+ */
+@SpringBootTest
+class MissionFlightDrivesTest {
+
+  private static final UUID LOADOUT_DRIVE = UUID.randomUUID();
+
+  @Autowired private ApplicationContext context;
+  @Autowired private MissionFlights flights;
+  @Autowired private SavedRouteService saved;
+  @Autowired private JdbcTemplate jdbc;
+  @Autowired private JsonMapper json;
+  @RegisterExtension private final CommittedRows committed = new CommittedRows();
+
+  private MissionFlightWorld world;
+  private MemberFlight flight;
+
+  /** Makes the reader responsible for the unit, whose ship flies the drive of its loadout. */
+  @BeforeEach
+  void setUp() {
+    world = new MissionFlightWorld(context, committed);
+    jdbc.update(
+        "UPDATE mission_unit SET responsible_user_id = ? WHERE id = ?",
+        world.reader.memberId(),
+        world.unitId);
+    flight = as(world.pilot, () -> flights.start(world.pilot, world.missionId, world.routeId));
+    jdbc.update(
+        "UPDATE trade_route_flight SET fleet = jsonb_set(fleet, '{0,loadoutDrive}', 'true'),"
+            + " ships = jsonb_set(ships, '{0,values,drive,itemId}', to_jsonb(?::text))"
+            + " WHERE id = ?",
+        LOADOUT_DRIVE.toString(),
+        flight.id());
+    jdbc.update(
+        "UPDATE trade_route_flight"
+            + " SET request = jsonb_set(request, '{ships,0,values}', ships #> '{0,values}')"
+            + " WHERE id = ?",
+        flight.id());
+  }
+
+  @AfterEach
+  void forgetTheAudit() {
+    world.close();
+  }
+
+  @Test
+  void theAnswerOfAnEditNamesTheDriveOnlyWithinTheCircle() {
+    RouteJob outside = edited(world.reader);
+
+    assertThat(json.writeValueAsString(outside)).doesNotContain(LOADOUT_DRIVE.toString());
+    assertThat(outside.ships()).singleElement().returns(null, ship -> ship.values().drive());
+    assertThat(stored("request::text || ships::text", "trade_route_flight", flight.id()))
+        .contains("\"itemId\": \"" + LOADOUT_DRIVE + "\"");
+    assertThat(
+            stored(
+                "request #>> '{ships,0,values,drive,itemId}'", "trade_route_flight", flight.id()))
+        .isEqualTo(LOADOUT_DRIVE.toString());
+
+    assertThat(json.writeValueAsString(edited(world.pilot))).contains(LOADOUT_DRIVE.toString());
+  }
+
+  @Test
+  void aCopyOutsideTheCircleFliesTheDriveOfTheType() {
+    UUID outside = save(world.reader);
+    UUID within = save(world.pilot);
+
+    assertThat(stored("request::text || ships::text", "trade_route_saved", outside))
+        .doesNotContain(LOADOUT_DRIVE.toString());
+    assertThat(stored("ships #>> '{0,values,drive,itemId}'", "trade_route_saved", outside))
+        .isNotNull();
+    assertThat(stored("ships #>> '{0,values,drive,itemId}'", "trade_route_saved", within))
+        .isEqualTo(LOADOUT_DRIVE.toString());
+  }
+
+  private RouteJob edited(@NotNull JobOwner member) {
+    return as(
+        member,
+        () ->
+            world.ended(
+                member,
+                new RouteEdit(
+                    current(),
+                    null,
+                    MissionFlightWorld.stops(world.market.a, world.market.b, world.market.c),
+                    null,
+                    null)));
+  }
+
+  private UUID save(@NotNull JobOwner member) {
+    return as(
+        member,
+        () -> saved.save(member, new SavedRouteCreateRequest(current(), "Copy", null, null)).id());
+  }
+
+  private RouteBase current() {
+    MemberFlight now = flights.show(world.missionId, world.routeId);
+    return new RouteBase(null, null, now.id(), now.routeCounter());
+  }
+
+  private String stored(@NotNull String column, @NotNull String table, @NotNull UUID id) {
+    return jdbc.queryForObject(
+        "SELECT " + column + " FROM " + table + " WHERE id = ?", String.class, id);
+  }
+}

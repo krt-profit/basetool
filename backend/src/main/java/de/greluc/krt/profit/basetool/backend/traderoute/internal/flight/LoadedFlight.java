@@ -25,6 +25,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.FlightBas
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.FlightState;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
@@ -68,7 +69,8 @@ record LoadedFlight(@NotNull Flight flight, @NotNull @Unmodifiable List<FlightLo
         flight.getPlan().getDataVersion(),
         state(),
         false,
-        null);
+        null,
+        Set.of());
   }
 
   @NotNull

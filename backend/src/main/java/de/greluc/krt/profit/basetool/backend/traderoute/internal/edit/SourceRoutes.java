@@ -20,13 +20,20 @@
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.edit;
 
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteBase;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteContent;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.TypeDrives;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.FlightBase;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.FlightRoutes;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.FlightState;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobRoutes;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
 import java.util.function.UnaryOperator;
+import java.util.stream.IntStream;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.stereotype.Component;
@@ -45,6 +52,7 @@ public class SourceRoutes {
   private final JobRoutes computed;
   private final FlightRoutes flights;
   private final RouteWriteBack writeBack;
+  private final TypeDrives typeDrives;
 
   /**
    * Reads a route as a member's or a unit's stored route keeps it, which is without the stop times
@@ -99,7 +107,10 @@ public class SourceRoutes {
     }
   }
 
-  /** Takes the route as it stands before anything is done, and a new plan of its stops after. */
+  /**
+   * Takes the route as it stands before anything is done, and a new plan of its stops after.
+   * Whoever may not see a ship's loadout gets a plan with the drive of its type.
+   */
   @NotNull
   private RouteContent planOf(
       @NotNull RouteBase source,
@@ -110,6 +121,26 @@ public class SourceRoutes {
     RouteContent flown =
         kept.apply(
             new RouteContent(state.request(), state.ships(), state.route(), flight.dataVersion()));
+    if (!flight.concealed().isEmpty()) {
+      return writeBack.planOf(withTypeDrives(flown, flight.concealed()), owner);
+    }
     return state.isUnderway() ? writeBack.planOf(flown, owner) : writeBack.withCargo(flown);
+  }
+
+  @NotNull
+  private RouteContent withTypeDrives(
+      @NotNull RouteContent flown, @NotNull Set<Integer> concealed) {
+    List<RouteShipEntry> entries = typeDrives.insteadOf(flown.frozenRequest().ships(), concealed);
+    List<RouteJobShip> ships = flown.getShips();
+    return new RouteContent(
+        flown.getRequest().withShips(entries),
+        IntStream.range(0, ships.size())
+            .mapToObj(position ->
+                ships
+                    .get(position)
+                    .withValues(Objects.requireNonNull(entries.get(position).values())))
+            .toList(),
+        flown.getRoute(),
+        flown.getDataVersion());
   }
 }

@@ -3147,7 +3147,9 @@ and channel shows the same state. The decision is recorded in
 - **What the others see.** Every change is announced to the mission's room (REQ-TRADE-144), and each
   page reads the flight again with its own rights: a flier can write, only a manager can abandon and
   write back, a reader watches. A drive that comes from a loadout shows only to whoever may see the
-  mission's equipment (REQ-TRADE-104).
+  mission's equipment (REQ-TRADE-104). A flier outside that circle gets it neither in the answer of
+  an edit job, a candidate list or an alternative, nor in a copy: a saved or unit route from the flight
+  then plans with the drive of the type (REQ-TRADE-105).
 - The exchange shows and changes no mission flight.
 
 **Acceptance**
@@ -3158,6 +3160,8 @@ and channel shows the same state. The decision is recorded in
 - [x] A fleet crew's abandon is refused; a mission manager's succeeds.
 - [x] A crew member who left the fleet's units is refused the next write.
 - [x] An exchange client gets a mission flight neither to read nor to write.
+- [ ] A flier who may not see the loadouts gets no drive of one, neither from an edit job nor in a
+  copy. *`MissionFlightDrivesTest`.*
 - [x] A start beside the end of its mission leaves no running flight, whichever comes first.
 - [x] A first tick beside a merge of its member's account names the surviving account or is refused;
   beside a deletion it is refused.

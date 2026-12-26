@@ -46,6 +46,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemExc
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RandomRoutes;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteContent;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteWorld;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.TypeDrives;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.ReopenedRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.RouteEcho;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.RouteEdits;
@@ -88,7 +89,8 @@ class MissionRouteJobsTest {
   private final RouteEdits edits = mock(RouteEdits.class);
   private final ShipDrives drives = mock(ShipDrives.class);
   private final MissionRouteJobs jobs =
-      new MissionRouteJobs(routes, missions, fleets, reopening, searches, edits, drives);
+      new MissionRouteJobs(
+          routes, missions, fleets, reopening, searches, edits, new TypeDrives(drives));
 
   private final FleetShip alpha = ship("Alpha", HANGAR_SHIP, CRAFTED, null);
   private final FleetShip bravo = ship("Bravo", null, null, null);
