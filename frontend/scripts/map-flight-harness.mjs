@@ -19,7 +19,8 @@
 
 /** Opens the starmap on a running flight for the node tests. */
 
-import { bundleModule, UI_STUBS } from './flatten-module.mjs';
+import { readFileSync } from 'node:fs';
+import { bundleModule } from './flatten-module.mjs';
 import { flight, later } from './flight-harness.mjs';
 import { stop } from './route-harness.mjs';
 import { open } from './starmap-page-harness.mjs';
@@ -51,6 +52,12 @@ export const ticked = (state) => ({
     loadingJobs: state.loadingJobs.map((each) => ({ ...each, actualScu: 10, actualPrice: 5 })),
 });
 
+/** The real layer of the flight view, whose opening only tells the test what it works with. */
+const LAYER = readFileSync(
+    new URL('../src/main/resources/static/js/traderoute/flight-layer.js', import.meta.url),
+    'utf8',
+).replace('export function openFlight(', 'function openInLayer(');
+
 /** The script the route tool adds to the page, on stand-ins for the browser and the other pages. */
 const VIEW = bundleModule('traderoute/starmap-route.js', {
     '/js/kernel/krt-fetch.js': 'export const krtFetch = window.krtFetch;',
@@ -58,15 +65,11 @@ const VIEW = bundleModule('traderoute/starmap-route.js', {
     '/js/kernel/toast.js':
         'export const showFrontendErrorToast = (text) => window.toasts.push(text);\nexport const showFrontendSuccessToast = showFrontendErrorToast;',
     '/js/traderoute/rating-report.js': 'export const openReportDialog = () => {};',
-    '/js/kernel/krt-modal.js': UI_STUBS['/js/kernel/krt-modal.js'].replace('const', 'export const'),
+    '/js/kernel/krt-modal.js':
+        'export const krtModal = { open() {}, close: () => window.closeView?.() };',
     '/js/kernel/krt-searchable-select.js': 'export const krtSearchableSelect = () => {};',
-    '/js/traderoute/flight-layer.js': `
-import { dropWish } from '/js/traderoute/last-wish.js';
+    '/js/traderoute/flight-layer.js': `${LAYER}
 export const openFlight = (ports) => window.views.push(ports);
-export const closeFlight = () => {
-    dropWish();
-    window.closeView?.();
-};
 window.cancelOpening = () => dropWish();
 `,
     '/js/traderoute/route-reads.js':
