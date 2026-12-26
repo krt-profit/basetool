@@ -32,6 +32,7 @@ import de.greluc.krt.profit.basetool.backend.privacy.api.UserDeletionService;
 import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
 import de.greluc.krt.profit.basetool.backend.support.HeldRows;
+import de.greluc.krt.profit.basetool.backend.support.MissionCopies;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightLoadingJob;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightTickRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.MemberFlight;
@@ -40,6 +41,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.flight.FlightEn
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flight.FlightProgress;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flight.FlightWriter;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.Callable;
@@ -166,6 +168,21 @@ class MissionEndLocksTest {
   }
 
   @Test
+  void aMissionIsDeletedBesideTheMergeOfItsSubMissionsOwner() {
+    MemberFlight flight = started(world.routeId);
+    tick(flight);
+    UUID part =
+        new MissionCopies(context, committed)
+            .copy(
+                world.missionId,
+                UUID.randomUUID(),
+                Map.of("parent_mission_id", world.missionId, "owner_id", world.pilot.memberId()));
+
+    assertThat(together(flight.id(), deletingTheMission(), merging())).containsExactly(DONE, DONE);
+    assertThat(owner(part)).isEqualTo(surviving);
+  }
+
+  @Test
   void aMissionIsDeletedBesideTheMergeOfItsOwner() {
     MemberFlight flight = tickedByTheOwner();
 
@@ -256,11 +273,16 @@ class MissionEndLocksTest {
     return flight;
   }
 
-  /** Reads the mission's owner; {@code null} without one or without the mission. */
   @Nullable
   private UUID owner() {
+    return owner(world.missionId);
+  }
+
+  /** Reads a mission's owner; {@code null} without one or without the mission. */
+  @Nullable
+  private UUID owner(@NotNull UUID mission) {
     return jdbc
-        .queryForList("SELECT owner_id FROM mission WHERE id = ?", UUID.class, world.missionId)
+        .queryForList("SELECT owner_id FROM mission WHERE id = ?", UUID.class, mission)
         .stream()
         .filter(Objects::nonNull)
         .findFirst()
