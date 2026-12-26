@@ -59,10 +59,7 @@ class P4kReportedCellImportTest {
     Function<ObjectNode, ObjectNode> ship = root -> P4kReducedRecords.ship(root, TITAN);
     Function<ObjectNode, ObjectNode> blueprint =
         root -> P4kReducedRecords.blueprintPresentation(root, BLUEPRINT);
-    Function<ObjectNode, ObjectNode> resource =
-        root ->
-            P4kReducedRecords.row(
-                root, P4kReducedRecords.RESOURCE_TYPES, "guid", TUNGSTEN.toString());
+    Function<ObjectNode, ObjectNode> resource = P4kReportedCellImportTest::resource;
     return Stream.of(
         arguments(TITAN, ship, "vehicleManufacturer", "manufacturer_id"),
         arguments(TITAN, ship, "variantOf", "variantOf"),
@@ -70,6 +67,12 @@ class P4kReportedCellImportTest {
         arguments(BLUEPRINT, blueprint, "ingredients", "ingredients"),
         arguments(TUNGSTEN, resource, "name", "name"),
         arguments(TUNGSTEN, resource, "groupGuids", "group_guids"));
+  }
+
+  @NotNull
+  private static ObjectNode resource(@NotNull ObjectNode root) {
+    return P4kReducedRecords.row(
+        root, P4kReducedRecords.RESOURCE_TYPES, "guid", TUNGSTEN.toString());
   }
 
   @ParameterizedTest
@@ -81,12 +84,14 @@ class P4kReportedCellImportTest {
       @NotNull String field) {
     P4kImportRuns runs = new P4kImportRuns(service, jobRepository);
     ObjectNode root = P4kTestCatalogues.tree();
-    runs.apply(P4kTestCatalogues.bytes(root), false);
+    P4kReducedRecords.name(root, resource(root), "name", "Tungsten", null);
+    UUID whole = runs.apply(P4kTestCatalogues.bytes(root), true).runId();
+    assertThat(unread(P4kImportRuns.report(changeRepository, whole), guid)).doesNotContain(field);
     row.apply(root).set(cell, P4kCells.withState(UNREADABLE));
     byte[] catalogue = P4kTestCatalogues.bytes(root);
 
     assertThat(unread(runs.previewWithReport(catalogue).changes(), guid)).contains(field);
-    UUID runId = runs.apply(catalogue, false, true).runId();
+    UUID runId = runs.apply(catalogue, true, true).runId();
     assertThat(unread(P4kImportRuns.report(changeRepository, runId), guid)).contains(field);
   }
 

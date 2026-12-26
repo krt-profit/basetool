@@ -161,19 +161,24 @@ class P4kSeededItemRetirementImportTest {
       P4kReducedRecords.blueprintPresentation(root, HEAVY_BLUEPRINT)
           .put("producedItem", SEAT.toString());
     }
-    runs.apply(P4kTestCatalogues.bytes(root), true);
+    long before = unreadable(runs.apply(P4kTestCatalogues.bytes(root), true).runId(), untold);
     assertThat(seeded.getP4kHiddenAt()).isNull();
     untold.change.accept(root);
 
     UUID runId = runs.apply(P4kTestCatalogues.bytes(root), true).runId();
 
     assertThat(seeded.getP4kHiddenAt()).isNull();
-    assertThat(P4kImportRuns.report(changes, runId))
-        .filteredOn(change ->
+    assertThat(unreadable(runId, untold) - before).isEqualTo(untold.isReported ? 1 : 0);
+  }
+
+  /** Counts the unreadable values a run reports of the shops or blueprints. */
+  private long unreadable(@NotNull UUID runId, @NotNull Untold untold) {
+    return P4kImportRuns.report(changes, runId).stream()
+        .filter(change ->
             change.getChangeType() == P4kChangeType.UNKNOWN_VALUE
                 && change.getKind() == (untold.isOfShop() ? P4kKind.SHOP : P4kKind.BLUEPRINT)
                 && "unreadable".equals(change.getNewValue()))
-        .hasSize(untold.isReported ? 1 : 0);
+        .count();
   }
 
   @Test

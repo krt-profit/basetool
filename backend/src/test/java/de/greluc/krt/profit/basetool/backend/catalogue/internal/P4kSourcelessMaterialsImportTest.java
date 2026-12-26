@@ -59,6 +59,15 @@ class P4kSourcelessMaterialsImportTest {
     runs = new P4kImportRuns(service, jobRepository);
   }
 
+  /** The fixture with the name of its resource type, whose text it leaves out. */
+  private static ObjectNode namedTypes() {
+    ObjectNode root = P4kTestCatalogues.tree();
+    ObjectNode type =
+        (ObjectNode) P4kReducedRecords.rows(root, P4kReducedRecords.RESOURCE_TYPES).get(0);
+    P4kReducedRecords.name(root, type, "name", "Tungsten", null);
+    return root;
+  }
+
   private Material uexCommodity(String name, int uexId) {
     Material material = new Material();
     material.setName(name);
@@ -79,7 +88,7 @@ class P4kSourcelessMaterialsImportTest {
     Material boron = uexCommodity("Boron", 90147);
     Instant before = Instant.now().minusSeconds(1);
 
-    runs.apply(P4kTestCatalogues.fixtureBytes(), false);
+    runs.apply(P4kTestCatalogues.bytes(namedTypes()), false);
 
     assertThat(boron.getSourcelessHiddenAt()).isNotNull();
     assertThat(boron.isSourcelessHidden()).isTrue();
@@ -95,7 +104,7 @@ class P4kSourcelessMaterialsImportTest {
   @Test
   void aUexCommodity_isNotHidden_whileNobodyCanReadTheNameOfAResourceType() {
     Material boron = uexCommodity("Boron", 90147);
-    ObjectNode root = P4kTestCatalogues.tree();
+    ObjectNode root = namedTypes();
     ((ObjectNode) P4kReducedRecords.rows(root, P4kReducedRecords.RESOURCE_TYPES).get(0))
         .put("name", 5);
 
@@ -107,13 +116,13 @@ class P4kSourcelessMaterialsImportTest {
   @Test
   void aHiddenMaterialShowsAgainWhenItGetsAPrice_andTheNextApplyLiftsTheMark() {
     Material boron = uexCommodity("Boron", 90147);
-    runs.apply(P4kTestCatalogues.fixtureBytes(), false);
+    runs.apply(P4kTestCatalogues.bytes(namedTypes()), false);
 
     boron.setPriceSell(12.5);
 
     assertThat(offered(boron)).isTrue();
     assertThat(boron.isSourcelessHidden()).isFalse();
-    runs.apply(P4kTestCatalogues.fixtureBytes(), false);
+    runs.apply(P4kTestCatalogues.bytes(namedTypes()), false);
     assertThat(boron.getSourcelessHiddenAt()).isNull();
   }
 
@@ -123,7 +132,7 @@ class P4kSourcelessMaterialsImportTest {
     Material ore = uexCommodity("Boron Ore", 90148);
     ore.setRefinedMaterial(boron);
 
-    runs.apply(P4kTestCatalogues.fixtureBytes(), false);
+    runs.apply(P4kTestCatalogues.bytes(namedTypes()), false);
 
     assertThat(boron.getSourcelessHiddenAt()).isNull();
     assertThat(offered(boron)).isTrue();
@@ -135,7 +144,7 @@ class P4kSourcelessMaterialsImportTest {
     ammo.setPriceBuy(6868.0);
     Material aslarite = uexCommodity("Aslarite", 90160);
 
-    runs.apply(P4kTestCatalogues.fixtureBytes(), false);
+    runs.apply(P4kTestCatalogues.bytes(namedTypes()), false);
 
     assertThat(ammo.getSourcelessHiddenAt()).isNull();
     assertThat(aslarite.getSourcelessHiddenAt()).isNull();
@@ -146,7 +155,7 @@ class P4kSourcelessMaterialsImportTest {
     Material boron = uexCommodity("Boron", 90147);
 
     List<P4kImportChange> changes =
-        runs.previewWithReport(P4kTestCatalogues.fixtureBytes()).changes();
+        runs.previewWithReport(P4kTestCatalogues.bytes(namedTypes())).changes();
 
     assertThat(boron.getSourcelessHiddenAt()).isNull();
     assertThat(changes)
@@ -160,7 +169,7 @@ class P4kSourcelessMaterialsImportTest {
   @Test
   void aMaterialAnotherSourceListsAgain_isOfferedAgain() {
     Material boron = uexCommodity("Boron", 90147);
-    runs.apply(P4kTestCatalogues.fixtureBytes(), false);
+    runs.apply(P4kTestCatalogues.bytes(namedTypes()), false);
 
     boron.setScwikiUuid(UUID.fromString("0f000000-0000-4000-8000-0000000c1001"));
 
