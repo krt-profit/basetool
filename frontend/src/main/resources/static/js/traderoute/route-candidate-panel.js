@@ -30,7 +30,7 @@ import {
     SECONDS_PER_MINUTE,
 } from '/js/traderoute/route-format.js';
 import { isEnded, JOB_EXPIRED, RouteJobs } from '/js/traderoute/route-job.js';
-import { refusalStatus, workingStatus } from '/js/traderoute/route-status.js';
+import { refusalStatus, switchedOffStatus, workingStatus } from '/js/traderoute/route-status.js';
 import { countText, routeText } from '/js/traderoute/route-text.js';
 
 /** @import { RankKey } from '/js/traderoute/route-candidates.js' */
@@ -102,6 +102,10 @@ export class CandidatePanel {
                 this.showStatus(refusalStatus(refusal, choices.limits.shortSearchStops));
             },
             onLost: () => this.showStatus(krtHtml`${routeText('status.ABORTED')}`),
+            onSwitched: (isOff) =>
+                this.showStatus(
+                    (isOff ? switchedOffStatus() : workingStatus('candidate.running')).markup,
+                ),
         });
         /** Draws the panel, after a press on it ended. */
         this.render = heldDraw(root, () => this.draw());

@@ -40,6 +40,9 @@ export const jobsUrl = (kind) => `${JOBS}/${kind}`;
 /** After how many milliseconds without a signal the page asks by itself. */
 export const ASK_AFTER = 2_000;
 
+/** The longest pause between two questions while the route tool is switched off, in milliseconds. */
+export const LONGEST_PAUSE = 30_000;
+
 /** How many reads in a row may fail before the job counts as lost. */
 const PATIENCE = 5;
 
@@ -69,6 +72,8 @@ const OPEN = ['QUEUED', 'RUNNING'];
  * @property {(job: RouteJob) => void} onJob hears of every state of the job
  * @property {(refusal: JobRefusal) => void} onRefused hears why a job did not start
  * @property {(jobId: string) => void} onLost hears that the job cannot be read any more
+ * @property {(isOff: boolean) => void} onSwitched hears that the route tool was switched off while the
+ *     job is followed, and that it answers again
  */
 
 /**
@@ -115,6 +120,13 @@ export class RouteJobs {
         /** The planned question. */
         this.planned = /** @type {number | null} */ (null);
         this.failures = 0;
+        /** How many reads in a row found the route tool switched off. */
+        this.offReads = 0;
+    }
+
+    /** @returns {boolean} whether the route tool was switched off when the followed job was last read */
+    get isOff() {
+        return this.offReads > 0;
     }
 
     /**
@@ -188,6 +200,7 @@ export class RouteJobs {
         this.turn += 1;
         this.followed = null;
         this.failures = 0;
+        this.offReads = 0;
         this.unplan();
     }
 
@@ -237,30 +250,52 @@ export class RouteJobs {
      */
     take(job) {
         this.failures = 0;
+        this.endOff();
         this.followed = isEnded(job) ? null : /** @type {string} */ (job.id);
         this.plan();
         this.ports.onJob(job);
     }
 
     /**
-     * Takes a read that failed: the job is gone, or the page asks again.
+     * Takes a read that failed: the job is gone, or the page asks again. A switched-off route tool says
+     * nothing about the job, so the page asks until the tool answers.
      *
      * @param {string} jobId the job
      * @param {unknown} error the failure
      */
     failed(jobId, error) {
+        const loss = lossOf(error);
+        if (loss === 'off') {
+            this.failures = 0;
+            this.offReads += 1;
+            this.plan();
+            if (this.offReads === 1) this.ports.onSwitched(true);
+            return;
+        }
         this.failures += 1;
-        if (lossOf(error) === 'gone' || this.failures > PATIENCE) {
+        if (loss === 'gone' || this.failures > PATIENCE) {
+            this.endOff();
             this.leave();
             this.ports.onLost(jobId);
         } else this.plan();
     }
 
-    /** Plans the next question of the page itself, in case no signal comes. */
+    /** Says that the route tool answers again, if it was switched off. */
+    endOff() {
+        if (!this.isOff) return;
+        this.offReads = 0;
+        this.ports.onSwitched(false);
+    }
+
+    /**
+     * Plans the next question of the page itself, in case no signal comes. The pauses grow while the
+     * route tool is switched off.
+     */
     plan() {
         this.unplan();
         if (this.followed !== null) {
-            this.planned = this.ports.later(() => this.ask(), ASK_AFTER);
+            const pause = Math.min(ASK_AFTER * 2 ** this.offReads, LONGEST_PAUSE);
+            this.planned = this.ports.later(() => this.ask(), pause);
         }
     }
 

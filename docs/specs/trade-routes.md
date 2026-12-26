@@ -1774,6 +1774,8 @@ label is in both message bundles. Phone means up to 768 px.
 **Acceptance**
 
 - [x] A `503` for the long slot shows the wait from `Retry-After`; a waiting long job shows its
+- While the route tool is switched off, a warning line instead of the phase says so and that the page
+  keeps asking (REQ-TRADE-111).
   queue position.
 
 A refused search leaves the one that runs on the page. The counted seconds are not announced, and a
@@ -2645,7 +2647,10 @@ in both message bundles. Phone means up to 768 px.
   the same change got no answer, and only for a stale version or a missing object, because then the
   earlier request may have done the work.
 - A 404 TRADE_ROUTES_DISABLED tells nothing about a route or a computation: the page does not call
-  either gone. It goes on asking for a running computation as after an answer that never came.
+  either gone. It goes on asking for a running computation however long the tool is off, with pauses
+  that grow from 2 to 30 seconds, and says that the tool is switched off: in the status line, in the
+  dialog that waits, or in the line of the page while a fleet is applied. Once the tool answers, the
+  computation shows as it is then.
 - A dialog that adds a route to a mission, a unit or the saved routes, or shares one, reads that list
   after a lost answer, also when it is closed by then. A new route is the member's when its name, its
   note and its content are the sent ones. The content is the stop sequence and the figures a list

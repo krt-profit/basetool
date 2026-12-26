@@ -379,6 +379,60 @@ test('the late answer of a report leaves the buttons of a later opening', async 
     assert.equal(page.document.getElementById('route-other-way-report').hidden, false);
 });
 
+const SWITCHED_OFF = { status: 404, body: { code: 'TRADE_ROUTES_DISABLED', detail: 'off' } };
+
+/** The shortest pause after which the page asks for a job by itself, in milliseconds. */
+const ASKS_AFTER = 2_000;
+
+/** Lets the page ask by itself for the job it follows. */
+async function askAgain(page) {
+    page.did.timers.findLast((timer) => timer?.delay >= ASKS_AFTER).run();
+    await settle();
+}
+
+/** Each job the planner follows: how it starts, its kind, its line and its end. */
+const FOLLOWED = {
+    'a search': ['#route-search', 'search', '#route-status', '.route-tabs, #route-result'],
+    'an edit': [edit('down', onStop(0)), 'replan', '#route-status', '#route-result'],
+    'the look for other ways': [
+        edit('alternatives', onStop(1)),
+        'alternatives',
+        '#route-other-way-list',
+        '#route-other-way-list input',
+    ],
+    'the look for stops': [
+        edit('insert', onStop(1)),
+        'candidates',
+        `#${STOP}`,
+        `[data-route-take="${NEW_STOP}"]`,
+    ],
+};
+
+for (const [name, [opening, kind, line, result]] of Object.entries(FOLLOWED)) {
+    test(`${name} goes on after the route tool was switched off for long`, async () => {
+        const { page, backend, arrive } = await planner();
+        const text = () => page.document.querySelector(line).textContent;
+        await page.press(opening);
+        const ended = backend.open.at(-1).find();
+        const id = (ended.body.id = 'slow');
+        await arrive(`/${kind}`, {
+            status: 202,
+            body: { ...ended.body, status: 'RUNNING', result: null },
+        });
+        for (let read = 0; read < 8; read += 1) {
+            await askAgain(page);
+            await arrive(`/${id}`, SWITCHED_OFF);
+            assert.match(text(), /status\.off/);
+        }
+        await askAgain(page);
+        await arrive(`/${id}`, { body: ended.body });
+
+        assert.doesNotMatch(text(), /status\.(off|ABORTED)/);
+        assert.ok(page.document.querySelector(result));
+        assert.deepEqual(page.did.errors, []);
+    });
+}
+
 /** Whether each button that edits the route is disabled, with the reason it gives. */
 const editButtons = (page) =>
     page.document

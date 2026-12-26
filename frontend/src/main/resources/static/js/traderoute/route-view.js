@@ -39,6 +39,7 @@ import {
     openedStatus,
     refusalStatus,
     refusalText,
+    switchedOffStatus,
     workingStatus,
 } from '/js/traderoute/route-status.js';
 import { stopIndex } from '/js/traderoute/route-stop-index.js';
@@ -155,6 +156,7 @@ export class RouteView {
             onJob: (job) => this.takeJob(job),
             onRefused: (refusal) => this.showRefusal(refusal, this.latest),
             onLost: () => this.showLost(),
+            onSwitched: () => this.renderStatus(),
         });
         this.bind();
         this.render();
@@ -524,6 +526,11 @@ export class RouteView {
         }
         if (!job) {
             this.parts.status.hidden = true;
+            return;
+        }
+        if (this.jobs.isOff) {
+            const { tint, markup } = switchedOffStatus();
+            this.showStatus(tint, markup);
             return;
         }
         const { tint, markup } =

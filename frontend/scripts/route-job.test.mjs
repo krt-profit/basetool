@@ -23,9 +23,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { job, load } from './route-harness.mjs';
 
-const { ASK_AFTER, RouteJobs, jobStatus, openedStatus, refusalStatus } = load(
+const { ASK_AFTER, LONGEST_PAUSE, RouteJobs, jobStatus, openedStatus, refusalStatus } = load(
     ['route-job', 'route-status'],
-    ['ASK_AFTER', 'RouteJobs', 'jobStatus', 'openedStatus', 'refusalStatus'],
+    ['ASK_AFTER', 'LONGEST_PAUSE', 'RouteJobs', 'jobStatus', 'openedStatus', 'refusalStatus'],
 );
 
 /** Waits until every promise that is due has run. */
@@ -35,7 +35,7 @@ const running = (extra = {}) => job([], { status: 'RUNNING', result: null, ...ex
 
 /** A follower with its answers and what it said. */
 function follower({ write, reads = [] }) {
-    const did = { jobs: [], refused: [], lost: [], timers: [], asked: [] };
+    const did = { jobs: [], refused: [], lost: [], timers: [], asked: [], switched: [] };
     const jobs = new RouteJobs({
         fetch: {
             write: async (request) => {
@@ -54,6 +54,7 @@ function follower({ write, reads = [] }) {
         onJob: (state) => did.jobs.push(state.status),
         onRefused: (refusal) => did.refused.push(refusal),
         onLost: (id) => did.lost.push(id),
+        onSwitched: (isOff) => did.switched.push(isOff),
     });
     return { jobs, did };
 }
@@ -133,18 +134,59 @@ test('a job that is gone is lost at once, a failed read is asked again', async (
     assert.deepEqual(did.lost, ['job']);
 });
 
-test('a job is not lost while the route tool is switched off', async () => {
-    const { jobs, did } = follower({
-        write: accepted,
-        reads: [failure(404, 'TRADE_ROUTES_DISABLED'), job([])],
-    });
-    await jobs.start('search', {});
-    for (let round = 0; round < 2; round += 1) {
-        did.timers.filter(Boolean).at(-1).run();
+/** Lets the page ask by itself some times and names the pauses before it did. */
+async function askTimes({ timers }, rounds) {
+    const pauses = [];
+    for (let round = 0; round < rounds; round += 1) {
+        const { run, delay } = timers.filter(Boolean).at(-1);
+        pauses.push(delay);
+        run();
         await settle();
     }
+    return pauses;
+}
 
-    assert.deepEqual([did.jobs, did.lost], [['RUNNING', 'COMPLETED'], []]);
+const switchedOff = (count) =>
+    Array.from({ length: count }, () => failure(404, 'TRADE_ROUTES_DISABLED'));
+
+test('a job is not lost however long the route tool is switched off', async () => {
+    const { jobs, did } = follower({
+        write: accepted,
+        reads: [...switchedOff(20), running(), job([])],
+    });
+    await jobs.start('search', {});
+    const pauses = await askTimes(did, 22);
+
+    assert.deepEqual([did.jobs, did.lost], [['RUNNING', 'RUNNING', 'COMPLETED'], []]);
+    assert.deepEqual(did.switched, [true, false]);
+    assert.deepEqual(pauses.slice(0, 3), [ASK_AFTER, 2 * ASK_AFTER, 4 * ASK_AFTER]);
+    assert.equal(Math.max(...pauses), LONGEST_PAUSE);
+    assert.equal(pauses.at(-1), ASK_AFTER);
+});
+
+test('a job that expired while the route tool was switched off is lost', async () => {
+    const { jobs, did } = follower({
+        write: accepted,
+        reads: [...switchedOff(6), failure(404, 'TRADE_ROUTE_JOB_EXPIRED')],
+    });
+    await jobs.start('search', {});
+    await askTimes(did, 7);
+
+    assert.deepEqual([did.lost, did.switched], [['job'], [true, false]]);
+});
+
+test('a server that fails after the route tool was switched off loses the job after five more reads', async () => {
+    const failures = (count) => Array.from({ length: count }, () => failure(502));
+    const { jobs, did } = follower({
+        write: accepted,
+        reads: [...failures(4), ...switchedOff(1), ...failures(6)],
+    });
+    await jobs.start('search', {});
+    await askTimes(did, 10);
+    assert.deepEqual(did.lost, []);
+    await askTimes(did, 1);
+
+    assert.deepEqual(did.lost, ['job']);
 });
 
 test('the answer of a job the page left is dropped', async () => {

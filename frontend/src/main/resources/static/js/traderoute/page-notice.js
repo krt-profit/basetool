@@ -42,3 +42,13 @@ export function sayOnPage(message) {
     const line = /** @type {HTMLElement} */ (document.querySelector('[data-page-notice]'));
     fillNotice(line, message, 'center');
 }
+
+/**
+ * Hides the line of the page while it still says a message.
+ *
+ * @param {string} message the message that holds no more
+ */
+export function takeBackOnPage(message) {
+    const line = /** @type {HTMLElement} */ (document.querySelector('[data-page-notice]'));
+    if (line.textContent === message) fillNotice(line, '');
+}

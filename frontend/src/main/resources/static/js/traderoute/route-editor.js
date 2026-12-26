@@ -23,7 +23,7 @@ import { showFrontendErrorToast } from '/js/kernel/toast.js';
 import { editedStatus, editMarkup } from '/js/traderoute/route-edit-controls.js';
 import { RouteHistory } from '/js/traderoute/route-history.js';
 import { isEnded, JOB_EXPIRED, RouteJobs } from '/js/traderoute/route-job.js';
-import { jobStatus, workingStatus } from '/js/traderoute/route-status.js';
+import { jobStatus, switchedOffStatus, workingStatus } from '/js/traderoute/route-status.js';
 import { sameDraft } from '/js/traderoute/route-request.js';
 import { dropWish, ReadFailure } from '/js/traderoute/last-wish.js';
 import { withMark, withoutMark } from '/js/traderoute/route-marks.js';
@@ -140,6 +140,7 @@ export class RouteEditor {
             onJob: (job) => this.take(job),
             onRefused: (refusal) => this.refuse(refusal),
             onLost: () => this.fail(routeText('status.ABORTED')),
+            onSwitched: () => ports.onWaiting(),
         });
     }
 
@@ -214,6 +215,7 @@ export class RouteEditor {
     status() {
         const { pending } = this;
         if (pending) {
+            if (this.jobs.isOff) return { ...switchedOffStatus(), running: true };
             const line =
                 pending.kind === 'optimise' && pending.job
                     ? jobStatus(pending.job, this.choices.limits.shortSearchStops, Date.now())

@@ -104,6 +104,19 @@ test('the dialog of a unit says how many routes each unit keeps and closes a ful
     assert.equal(page.document.getElementById('route-unit-unit').value, 'beta');
 });
 
+test('a search ends the building stop by stop', async () => {
+    const built = { ...REQUEST, startTerminalId: 'a' };
+    const page = await planner({
+        work: { draft: built, built },
+        answers: { [`POST ${JOBS}/search`]: () => ({ status: 202, body: found('new') }) },
+    });
+    await page.press('#route-search');
+
+    assert.equal(page.kept().built, null);
+    assert.equal(page.document.getElementById('route-begin').hidden, true);
+    assert.doesNotMatch(page.document.getElementById('route-result').textContent, /tab\.built/);
+});
+
 test('a route with its start alone can be neither saved nor shared', async () => {
     const built = { ...REQUEST, startTerminalId: 'a' };
     const page = await planner({ work: { draft: built, built } });

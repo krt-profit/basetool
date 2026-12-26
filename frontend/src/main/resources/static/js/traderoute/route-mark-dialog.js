@@ -28,7 +28,7 @@ import { sendReports } from '/js/traderoute/rating-report.js';
 import { decimal, money } from '/js/traderoute/route-format.js';
 import { isEnded, JOB_EXPIRED, RouteJobs } from '/js/traderoute/route-job.js';
 import { boughtAt, crowdedOut } from '/js/traderoute/route-marks.js';
-import { refusalStatus, workingStatus } from '/js/traderoute/route-status.js';
+import { refusalStatus, switchedOffStatus, workingStatus } from '/js/traderoute/route-status.js';
 import { canInsert, editStops } from '/js/traderoute/route-stops.js';
 import { countText, routeText } from '/js/traderoute/route-text.js';
 import { aboard } from '/js/traderoute/route-timeline.js';
@@ -93,6 +93,10 @@ export class MarkDialog {
                 this.showStatus(refusalStatus(refusal, editor.choices.limits.shortSearchStops));
             },
             onLost: () => this.showStatus(krtHtml`${routeText('status.ABORTED')}`),
+            onSwitched: (isOff) =>
+                this.showStatus(
+                    (isOff ? switchedOffStatus() : workingStatus('way.running')).markup,
+                ),
         });
         const list = markPart('route-other-way-list');
         list.addEventListener('change', (event) => {

@@ -20,6 +20,7 @@
 /** Runs a route job to its end for an action that needs its result (REQ-TRADE-105). */
 
 import { ReadFailure } from '/js/traderoute/last-wish.js';
+import { sayOnPage, takeBackOnPage } from '/js/traderoute/page-notice.js';
 import { isEnded, RouteJobs } from '/js/traderoute/route-job.js';
 import { routeText } from '/js/traderoute/route-text.js';
 import { routeFetch } from '/js/traderoute/route-write.js';
@@ -66,6 +67,11 @@ export function computeRoute(url, payload) {
             },
             onRefused: ({ message }) => fail(message),
             onLost: () => fail(null),
+            onSwitched: (isOff) => {
+                const text = routeText('status.off');
+                if (isOff) sayOnPage(text);
+                else takeBackOnPage(text);
+            },
         });
         void jobs.startAt(url, payload, (body) => body);
     });

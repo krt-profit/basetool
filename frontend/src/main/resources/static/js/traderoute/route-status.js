@@ -127,6 +127,15 @@ export function workingStatus(key) {
 }
 
 /**
+ * Renders that the route tool is switched off while a job is followed.
+ *
+ * @returns {{ tint: 'warning', markup: KrtHtml }} the line
+ */
+export function switchedOffStatus() {
+    return { tint: 'warning', markup: krtHtml`<span>${routeText('status.off')}</span>` };
+}
+
+/**
  * Renders the state of a job.
  *
  * @param {RouteJob} job the job
