@@ -21,6 +21,7 @@
 
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtHtml } from '/js/kernel/krt-html.js';
+import { patchHtml } from '/js/kernel/krt-patch.js';
 import { showFrontendErrorToast, showKrtConfirm } from '/js/kernel/toast.js';
 import { mapUrl } from '/js/traderoute/map-route-address.js';
 import {
@@ -42,6 +43,7 @@ import {
     openUnitDialog,
 } from '/js/traderoute/route-dialogs.js';
 import { RouteMaps } from '/js/traderoute/route-maps.js';
+import { showPlaceSymbols } from '/js/traderoute/route-place-symbols.js';
 import { readDrives } from '/js/traderoute/route-reads.js';
 import { draftOf } from '/js/traderoute/route-request.js';
 import { routeCard } from '/js/traderoute/route-result.js';
@@ -316,7 +318,7 @@ export class MissionRoutePanel {
         const route = this.detail?.plan;
         if (!route) return;
         const { ships = [] } = this.route();
-        krtHtml.set(
+        patchHtml(
             this.plan,
             krtHtml`${stopIndex(route)}${routeCard(
                 {
@@ -331,6 +333,7 @@ export class MissionRoutePanel {
             )}`,
         );
         this.maps.show(route);
+        showPlaceSymbols(this.plan);
     }
 
     /**

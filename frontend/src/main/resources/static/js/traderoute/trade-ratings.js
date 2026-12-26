@@ -26,7 +26,7 @@ import { krtTableSort } from '/js/kernel/krt-table-sort.js';
 import { showKrtConfirm } from '/js/kernel/toast.js';
 import { heldDraw } from '/js/traderoute/held-draw.js';
 import { placesOf, shownPlaces, sortValue } from '/js/traderoute/rating-objects.js';
-import { placeRows, reportRows } from '/js/traderoute/rating-pages.js';
+import { placeCells, reportRows } from '/js/traderoute/rating-pages.js';
 import { decimal, HOURS_PER_DAY } from '/js/traderoute/route-format.js';
 import { hearRoutes } from '/js/traderoute/route-live.js';
 import { showPlaceSymbols } from '/js/traderoute/route-place-symbols.js';
@@ -38,7 +38,7 @@ import {
 } from '/js/traderoute/route-reads.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
-/** @import { RatedPlace } from '/js/traderoute/rating-objects.js' */
+/** @import { RatedPlace, StopRatings } from '/js/traderoute/rating-objects.js' */
 
 /**
  * Finds a part of the page.
@@ -92,20 +92,40 @@ function renderSystems() {
     );
 }
 
-/** Draws the places the toggles leave. */
+/**
+ * The row of each place, which every drawing keeps with its map symbol.
+ *
+ * @type {Map<string, HTMLTableRowElement>}
+ */
+const placeRows = new Map();
+
+/**
+ * Draws the row of a place.
+ *
+ * @param {RatedPlace} place the place
+ * @param {StopRatings} ratings the aggregates
+ * @returns {HTMLTableRowElement} its row
+ */
+function placeRow(place, ratings) {
+    const { key } = place;
+    const row = placeRows.get(key) ?? document.createElement('tr');
+    placeRows.set(key, row);
+    Object.assign(row.dataset, { place: key, testid: 'rated-place' });
+    patchHtml(row, placeCells(place, ratings));
+    return row;
+}
+
+/** Draws the places the toggles leave. Moving a row takes the focus away from it, so it gets it back. */
 function renderPlaces() {
     if (!data || !table) return;
+    const { ratings } = data;
     const places = shownPlaces(data.places, wanted);
     const [rows] = table.tBodies;
-    const held = document.activeElement?.closest('[data-place]');
-    const focused = held && rows.contains(held) ? held.getAttribute('data-place') : null;
-    krtHtml.set(rows, placeRows(/** @type {RatedPlace[]} */ (places), data.ratings));
+    const held = /** @type {HTMLElement | null} */ (document.activeElement);
+    rows.replaceChildren(...places.map((place) => placeRow(place, ratings)));
     sorter?.apply();
     showPlaceSymbols(rows);
-    if (focused !== null) {
-        const row = [...rows.rows].find(({ dataset }) => dataset.place === focused);
-        row?.querySelector('a')?.focus();
-    }
+    if (rows.contains(held)) held?.focus();
     ratingPart('rating-empty').hidden = places.length > 0;
 }
 
@@ -114,6 +134,7 @@ function renderReports() {
     const list = document.getElementById('rating-reports');
     if (!data || !list) return;
     patchHtml(/** @type {HTMLElement} */ (list.querySelector('tbody')), reportRows(data.reports));
+    showPlaceSymbols(list);
     list.hidden = data.reports.length === 0;
     ratingPart('rating-none').hidden = data.reports.length > 0;
 }

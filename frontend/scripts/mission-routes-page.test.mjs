@@ -237,3 +237,29 @@ test('the add dialog names a route by its whole name and offers no list of anoth
     await settle();
     assert.equal(list.querySelectorAll('option').length, 0);
 });
+
+test('the stored plan and the route of today carry the map symbols, and a redraw keeps them', async () => {
+    const mapped = route([
+        stop('a', [trade('PURCHASE')], { placeId: 'here' }),
+        stop('b', [trade('SALE')], { placeId: 'hidden' }),
+    ]);
+    const { page, signal } = await tab({
+        answers: {
+            [`GET ${ONE}`]: () => ({ body: { summary: summary(3), plan: mapped } }),
+            [`POST ${ONE}/open`]: () => ({ body: job([mapped]) }),
+            [`GET ${JOB}`]: () => ({ body: job([mapped]) }),
+            'GET /starmap/shown?id=here&id=hidden': () => ({ body: ['here'] }),
+        },
+    });
+    const symbols = () => page.document.querySelectorAll('[data-testid="place-map"]');
+    await page.press('[data-mission-open]');
+    const [symbol, ...others] = symbols();
+    assert.equal(symbol.getAttribute('href'), '/starmap?object=here&tab=trade');
+    assert.equal(others.length, 0, 'the map does not show the other one');
+
+    await signal({ routes: [summary(4)] });
+    assert.ok(symbols()[0] === symbol);
+
+    await page.press('[data-mission-tab="today"]');
+    assert.equal(symbols().length, 1);
+});

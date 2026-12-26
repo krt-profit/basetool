@@ -68,6 +68,87 @@ test('a place lists every commodity side a terminal trades, each with its report
     assert.match(second.textContent, /rating\.noGoods/);
 });
 
+/** The answers of the map, which shows one of the places. */
+const SHOWN = {
+    'GET /starmap/shown?id=lorville': () => ({ body: ['lorville'] }),
+    'GET /starmap/shown?id=everus&id=lorville': () => ({ body: ['lorville'] }),
+};
+
+test('the name of a place has its map symbol, which a redraw keeps', async () => {
+    const page = await place(SHOWN);
+    const symbol = page.document.querySelector('.page-title [data-testid="place-map"]');
+    assert.equal(symbol.getAttribute('href'), '/starmap?object=lorville&tab=trade');
+    symbol.focus();
+    page.did.topics['traderoutes-data'].onChanged();
+    await settle();
+
+    assert.ok(page.document.activeElement === symbol);
+    assert.equal(page.document.querySelectorAll('[data-testid="place-map"]').length, 1);
+});
+
+/** Opens the page with the list of places and the member's own reports. */
+function ratings(answers = {}) {
+    const [a, b, c] = TERMINALS;
+    const everus = { placeId: 'everus', placeName: 'Everus Harbor' };
+    const reports = [
+        { id: 'r1', object: { scale: 'DANGER', placeId: 'lorville' }, objectName: 'Lorville' },
+        { id: 'r2', object: { scale: 'BUGS', terminalId: 'a' }, objectName: 'Terminal a' },
+    ];
+    return openPage({
+        templates: ['ratings'],
+        entry: 'trade-ratings',
+        root: 'rating-page',
+        data: { liveSyncTopic: 'own' },
+        answers: {
+            'GET /api/proxy/trade-routes/choices': () => ({
+                body: {
+                    ...CHOICES,
+                    terminals: [
+                        { ...a, locationKind: 'CITY' },
+                        { ...b, ...everus, locationKind: 'SPACE_STATION' },
+                        { ...c, placeId: null, placeName: null, locationKind: 'OUTPOST' },
+                    ],
+                },
+            }),
+            [`GET ${RATINGS}`]: () => ({ body: {} }),
+            [`GET ${RATINGS}/mine`]: () => ({ body: reports }),
+            ...SHOWN,
+            ...answers,
+        },
+    });
+}
+
+/** Lists where the symbols of a table lead. */
+const symbolsOf = ({ document }, table) =>
+    document.querySelectorAll(`#${table} [data-testid="place-map"]`);
+
+test('the list of places has the symbols behind the names, and a redraw keeps them', async () => {
+    const page = await ratings();
+    const [symbol, ...others] = symbolsOf(page, 'rating-places');
+    assert.equal(symbol.getAttribute('href'), '/starmap?object=lorville&tab=trade');
+    assert.equal(others.length, 0, 'neither a hidden place nor one without an object has one');
+    assert.equal(symbol.closest('.place-name').textContent, 'Lorville');
+
+    symbol.focus();
+    page.did.topics['traderoutes-data'].onChanged();
+    await settle();
+    assert.ok(page.document.activeElement === symbol);
+
+    await page.press('[data-rating-kind="CITY"]');
+    assert.equal(page.document.querySelectorAll('[data-testid="rated-place"]').length, 1);
+    assert.ok(symbolsOf(page, 'rating-places')[0] === symbol);
+    await page.press('[data-rating-kind="CITY"]');
+    assert.equal(page.document.querySelectorAll('[data-testid="rated-place"]').length, 3);
+    assert.ok(symbolsOf(page, 'rating-places')[0] === symbol);
+});
+
+test("a report on a place has its symbol among the member's own", async () => {
+    const page = await ratings();
+    const [symbol, ...others] = symbolsOf(page, 'rating-reports');
+    assert.equal(symbol.getAttribute('href'), '/starmap?object=lorville&tab=trade');
+    assert.equal(others.length, 0, 'a report on a terminal names no place');
+});
+
 test('a drawn place keeps the button in use', async () => {
     const page = await place();
     page.document.querySelector('[data-testid="rating-fold"]').setAttribute('open', '');

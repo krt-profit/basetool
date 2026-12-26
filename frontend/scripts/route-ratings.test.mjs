@@ -34,7 +34,7 @@ const {
     compareSortValues,
     ownReport,
     placeCards,
-    placeRows,
+    placeCells,
     placesOf,
     rated,
     reportRows,
@@ -55,7 +55,7 @@ const {
         'compareSortValues',
         'ownReport',
         'placeCards',
-        'placeRows',
+        'placeCells',
         'placesOf',
         'rated',
         'reportRows',
@@ -117,10 +117,8 @@ test('two terminals of one place are one row, an unlinked terminal is a place of
             ['c', 'Terminal c', 1],
         ],
     );
-    const text = String(
-        placeRows(places, new StopRatings({ ratings: [aggregate(DANGER_A, 3.5)] })),
-    );
-    assert.equal(text.match(/data-testid="rated-place"/g).length, 2);
+    const ratings = new StopRatings({ ratings: [aggregate(DANGER_A, 3.5)] });
+    const text = places.map((place) => String(placeCells(place, ratings))).join('');
     assert.match(text, /3,5/);
     assert.match(text, /rating\.unplaced/);
     assert.ok(addresses(text).includes('/trade-routes/ratings/places/c'));

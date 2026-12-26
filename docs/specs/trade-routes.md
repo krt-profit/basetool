@@ -3914,6 +3914,9 @@ backend's registry where the backend publishes, under the section-map parity of 
 - [ ] Each source opens on the map with the stops and state of its page, and leads back to it.
 - [x] A member who may not read a unit route does not see it on the map either
   (`UnitRoutesControllerTest`, `route-on-map.test.mjs`).
+- [x] The stops of a result and of a mission's stored plan, the list and the page of the rated places and
+  the member's report on a place carry the symbol behind the name, and a redraw keeps it
+  (`route-planner.test.mjs`, `mission-routes-page.test.mjs`, `route-lists-page.test.mjs`).
 
 #### REQ-TRADE-189 — The route view shows numbered stops, the flown path, warnings and a short list
 

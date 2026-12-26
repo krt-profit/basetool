@@ -118,6 +118,14 @@ class MiniElement {
         return this.children.length;
     }
 
+    get tBodies() {
+        return this.children.filter(({ nodeName }) => nodeName === 'TBODY');
+    }
+
+    get rows() {
+        return this.querySelectorAll('tr');
+    }
+
     get parentElement() {
         return this.parentNode;
     }
@@ -210,7 +218,15 @@ class MiniElement {
     }
 
     append(...nodes) {
-        for (const node of nodes) this.childNodes.push(this.adopt(node));
+        for (const node of nodes) {
+            this.adopt(node);
+            this.childNodes.push(node);
+        }
+    }
+
+    appendChild(node) {
+        this.append(node);
+        return node;
     }
 
     replaceChildren(...nodes) {
