@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.travel.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TravelCatalogueReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.events.TravelDataChangedEvent;
+import de.greluc.krt.profit.basetool.backend.kernel.FirstAtCommit;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelGeometry;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelGeometrySource;
 import de.greluc.krt.profit.basetool.backend.travel.internal.geometry.StarmapGeometry;
@@ -37,6 +38,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
@@ -105,13 +108,22 @@ class TravelGeometryKeeper implements TravelGeometrySource {
     return latest != null && isCurrent(latest) ? latest.geometry() : rebuild();
   }
 
-  /** Replaces the geometry after a committed change to its data. */
+  /**
+   * Makes the geometry stale at the commit of a change to its data, ahead of whatever else acts on
+   * the commit: no caller gets it any more once the change is announced (REQ-DATA-011).
+   */
+  @EventListener(TravelDataChangedEvent.class)
+  @Order(Ordered.HIGHEST_PRECEDENCE)
+  void onDataChanging() {
+    FirstAtCommit.run(changes::incrementAndGet);
+  }
+
+  /** Builds the next geometry after a committed change, so the next caller need not wait for it. */
   @TransactionalEventListener(
       classes = TravelDataChangedEvent.class,
       phase = TransactionPhase.AFTER_COMMIT,
       fallbackExecution = true)
   void onDataChanged() {
-    changes.incrementAndGet();
     prepare();
   }
 

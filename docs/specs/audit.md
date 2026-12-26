@@ -1296,7 +1296,8 @@ records**: an audit-insert failure must roll the mutation back. Three rules keep
 "event" from breaking that ([plan §5.3](../archive/DOMAIN_MODULARISATION_PLAN.md)):
 
 1. **No after-commit or asynchronous method records an audit row.** A method annotated
-   `@TransactionalEventListener` or `@Async` (or on an `@Async` class) never calls
+   `@TransactionalEventListener` or `@Async` (or on an `@Async` class), or one that hands a step to
+   `FirstAtCommit`, never calls
    `AuditService.record` or `BankAuditService.record`, directly or through any method of its own
    class it reaches, lambdas and method references included. Audit stays a direct, synchronous,
    `MANDATORY` call from the business transaction.

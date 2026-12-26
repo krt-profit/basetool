@@ -39,7 +39,6 @@ import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
-import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -61,7 +60,7 @@ public class ShipTypeConceptOverrideService {
   private final ShipTypeMapper shipTypeMapper;
   private final AuditRecorder auditRecorder;
   private final CatalogueTriggerEffects triggerEffects;
-  private final CatalogueLiveSync catalogueLiveSync;
+  private final CatalogueChange catalogueChange;
 
   /**
    * Sets a ship type's concept-ship override. The request names the override it wants, so a request
@@ -76,7 +75,6 @@ public class ShipTypeConceptOverrideService {
    * @throws ObjectOptimisticLockingFailureException when the counter is stale
    */
   @Transactional
-  @CacheEvict(cacheNames = CacheConfig.SHIP_TYPES_CACHE, allEntries = true)
   @NotNull
   public ShipTypeDto change(
       @NotNull UUID id, @NotNull ConceptOverride state, long expectedVersion) {
@@ -105,7 +103,7 @@ public class ShipTypeConceptOverrideService {
         after.getName(),
         null,
         loaners.addTo(AuditDetails.of("from", from.name()).with("to", state.name())));
-    catalogueLiveSync.announceAfterCommit();
+    catalogueChange.evictAndAnnounce(CacheConfig.SHIP_TYPES_CACHE);
     return shipTypeMapper.toDto(after);
   }
 

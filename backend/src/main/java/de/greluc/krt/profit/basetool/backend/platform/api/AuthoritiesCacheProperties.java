@@ -33,8 +33,8 @@ import org.springframework.validation.annotation.Validated;
  *
  * <p>A cache miss runs a {@code syncUser} transaction plus several permission and scoping queries.
  *
- * @param ttl how long an assembled authority collection is reused per {@code (sub, token issuedAt,
- *     azp)} key; default five minutes, and a new token always misses
+ * @param ttl how long an assembled authority collection is reused within one Keycloak session;
+ *     default five minutes
  */
 @Validated
 @ConfigurationProperties(prefix = "app.security.authorities-cache")
@@ -42,7 +42,8 @@ public record AuthoritiesCacheProperties(@DefaultValue("5m") @NotNull Duration t
 
   /**
    * Hard ceiling on {@code ttl}, enforced at startup by {@link #isTtlWithinBounds()}; it bounds how
-   * long a revoked role, permission or membership stays effective for an issued token.
+   * long a removed membership, a changed seat or a role's changed permission set stays without
+   * effect. A role change, a deletion and a departure do not wait for it (REQ-SEC-088).
    */
   public static final Duration MAX_TTL = Duration.ofMinutes(15);
 

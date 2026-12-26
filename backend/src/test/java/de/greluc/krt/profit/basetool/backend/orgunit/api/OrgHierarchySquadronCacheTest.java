@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.orgunit.api;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import de.greluc.krt.profit.basetool.backend.platform.api.CacheConfig;
+import de.greluc.krt.profit.basetool.backend.support.CachesEmptiedAroundTransaction;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.UUID;
@@ -39,10 +40,11 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @SpringBootTest
 @Transactional
-class OrgHierarchySquadronCacheTest {
+class OrgHierarchySquadronCacheTest implements CachesEmptiedAroundTransaction {
 
   @Autowired private OrgHierarchyService orgHierarchyService;
   @Autowired private SquadronService squadronService;
+  @Autowired private SquadronRepository squadronRepository;
   @Autowired private CacheManager cacheManager;
 
   @Test
@@ -52,7 +54,7 @@ class OrgHierarchySquadronCacheTest {
     Squadron staffel = new Squadron();
     staffel.setName("Cache-Staffel " + tag);
     staffel.setShorthand("S" + tag.substring(0, 4));
-    Squadron saved = squadronService.createSquadron(staffel);
+    Squadron saved = squadronRepository.saveAndFlush(staffel);
     Bereich bereich =
         orgHierarchyService.createBereich(
             "Cache-Bereich " + tag, "B" + tag.substring(0, 4), null, null, null);
