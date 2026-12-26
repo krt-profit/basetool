@@ -38,6 +38,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationNotOfferedException;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.PlaceFixtures;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.QualityTier;
 import de.greluc.krt.profit.basetool.backend.inventory.api.StockBookingReason;
 import de.greluc.krt.profit.basetool.backend.inventory.api.StockCommands;
@@ -68,8 +69,6 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -292,9 +291,9 @@ class PurchasingDeliveryServiceTest {
     verify(deliveryRepository, never()).saveAndFlush(any());
   }
 
-  @ParameterizedTest
-  @MethodSource("de.greluc.krt.profit.basetool.backend.catalogue.api.NotOfferedPlaces#places")
-  void recordRefusesAPlaceNoPickerOffers(Location place) {
+  @Test
+  void recordRefusesAPlaceNoPickerOffers() {
+    Location place = PlaceFixtures.hiddenPlace();
     when(dealService.lock(DEAL)).thenReturn(deal);
     when(deliveryRepository.findByDealIdOrderByCreatedAtAsc(DEAL)).thenReturn(List.of());
     when(locationRepository.findById(place.getId())).thenReturn(Optional.of(place));
@@ -305,9 +304,9 @@ class PurchasingDeliveryServiceTest {
     verify(deliveryRepository, never()).saveAndFlush(any());
   }
 
-  @ParameterizedTest
-  @MethodSource("de.greluc.krt.profit.basetool.backend.catalogue.api.NotOfferedPlaces#places")
-  void acceptingOntoAPlaceNoPickerOffersIsRefused(Location place) {
+  @Test
+  void acceptingOntoAPlaceNoPickerOffersIsRefused() {
+    Location place = PlaceFixtures.hiddenPlace();
     PurchasingDealDelivery recorded = delivery(10.0, DeliveryStatus.RECORDED);
     recorded.setVersion(1L);
     allowAcceptance(recorded);

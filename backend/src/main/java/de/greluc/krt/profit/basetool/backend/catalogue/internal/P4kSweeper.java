@@ -74,8 +74,62 @@ public class P4kSweeper {
   }
 
   /**
-   * Sweeps one kind and records the outcome in the report. An APPLY that keeps rows the catalogue
-   * does not list withdraws their origins (REQ-P4K-085).
+   * Decides what the sweep does with one kind, once per run. It leaves out the rows the run itself
+   * adds (REQ-P4K-012), so it holds before the sweep as well.
+   *
+   * @param catalogue the catalogue
+   * @param kind a kind the sweep covers
+   * @param context the run, whose reconciler of the kind is done
+   * @return the plan
+   */
+  @NotNull
+  P4kSweepPlan plan(
+      @NotNull P4kCatalogue catalogue, @NotNull P4kKind kind, @NotNull P4kImportContext context) {
+    return context.sweepPlan(kind, _ -> decide(catalogue, kind, context));
+  }
+
+  /**
+   * Compares the live rows of one kind with the catalogue.
+   *
+   * @param catalogue the catalogue
+   * @param kind the kind
+   * @param context the run, whose mass guard learns that the run judged every row of the kind
+   * @return the plan
+   */
+  @NotNull
+  private P4kSweepPlan decide(
+      @NotNull P4kCatalogue catalogue, @NotNull P4kKind kind, @NotNull P4kImportContext context) {
+    List<? extends P4kRecord> records = catalogue.records(kind);
+    Set<UUID> listed =
+        records.stream()
+            .map(P4kRecord::parsedGuid)
+            .filter(Objects::nonNull)
+            .collect(Collectors.toSet());
+    List<P4kKnownRow> unlisted =
+        P4kKnownRows.read(entityManager, P4kSweepTarget.of(kind).liveRowsQuery(), kind, context)
+            .stream()
+            .filter(row -> !listed.contains(row.guid()))
+            .toList();
+    P4kMassGuard guard = context.getMassGuard();
+    P4kSweepVerdict verdict = P4kSweepVerdict.of(kind, catalogue, unlisted.size(), guard);
+    if (verdict.isJudged()) {
+      guard.settle(kind, null);
+    } else if (catalogue.head().isComplete(kind) && !records.isEmpty()) {
+      log.warn(
+          "P4K sweep of {} skipped, a GUID is unreadable or repeated: {}.",
+          kind,
+          verdict.outcome());
+    }
+    if (verdict.guarded() && !verdict.sweeps()) {
+      guard.hold(kind, null);
+    }
+    return new P4kSweepPlan(verdict, unlisted);
+  }
+
+  /**
+   * Sweeps one kind and records the outcome in the report. A row that took another record over in
+   * this run (REQ-P4K-116) has not vanished. An APPLY that keeps rows the catalogue does not list
+   * withdraws their origins (REQ-P4K-085).
    *
    * @param catalogue the catalogue
    * @param kind the kind
@@ -85,32 +139,13 @@ public class P4kSweeper {
   private boolean sweepKind(
       @NotNull P4kCatalogue catalogue, @NotNull P4kKind kind, @NotNull P4kImportContext context) {
     P4kSweepTarget target = P4kSweepTarget.of(kind);
-    List<? extends P4kRecord> records = catalogue.records(kind);
-    Set<UUID> listed =
-        records.stream()
-            .map(P4kRecord::parsedGuid)
-            .filter(Objects::nonNull)
-            .collect(Collectors.toSet());
+    P4kSweepPlan plan = plan(catalogue, kind, context);
     List<P4kKnownRow> unlisted =
-        P4kKnownRows.read(entityManager, target.liveRowsQuery(), kind, context).stream()
-            .filter(row -> !listed.contains(row.guid()))
-            .toList();
-    P4kMassGuard guard = context.getMassGuard();
-    P4kSweepVerdict verdict = P4kSweepVerdict.of(kind, catalogue, unlisted.size(), guard);
+        plan.unlisted().stream().filter(row -> !context.hasMoved(kind, row.id())).toList();
+    P4kSweepVerdict verdict = plan.verdict();
     P4kImportReport report = context.getReport();
     report.sweep(kind, verdict.outcome(), verdict.base(), verdict.isJudged() ? unlisted.size() : 0);
-    if (verdict.isJudged()) {
-      guard.settle(kind, null);
-    } else if (catalogue.head().isComplete(kind) && !records.isEmpty()) {
-      log.warn(
-          "P4K sweep of {} skipped, a GUID is unreadable or repeated: {}.",
-          kind,
-          verdict.outcome());
-    }
     if (!verdict.sweeps()) {
-      if (verdict.guarded()) {
-        guard.hold(kind, null);
-      }
       keep(target, unlisted, context);
       return false;
     }

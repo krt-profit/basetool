@@ -47,6 +47,7 @@ import de.greluc.krt.profit.basetool.backend.notification.api.NotificationEventT
 import de.greluc.krt.profit.basetool.backend.notification.api.events.NoticeEvent;
 import de.greluc.krt.profit.basetool.backend.platform.api.PersonalDataExportSection;
 import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
+import de.greluc.krt.profit.basetool.backend.support.TestPlaces;
 import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.persistence.EntityManager;
 import java.sql.Timestamp;
@@ -638,7 +639,7 @@ class LoanerReconcileIntegrationTest {
   private Location location() {
     City city = new City();
     city.setName(TAG + " City");
-    Location location = new Location();
+    Location location = TestPlaces.onOwnObject(new Location(), jdbc);
     location.setName(TAG + " Home");
     location.setCity(cityRepository.saveAndFlush(city));
     return locationRepository.saveAndFlush(location);

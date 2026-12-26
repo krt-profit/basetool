@@ -82,7 +82,7 @@ public record P4kValueOrigins(@JsonValue @NotNull @Unmodifiable Map<String, Atte
     Object canonical = canonical(stored);
     return attestation == null
             || canonical == null
-            || !attestation.digest().equals(digest(canonical))
+            || !attestation.digest().equals(digestOf(canonical))
         ? null
         : attestation.origin();
   }
@@ -108,7 +108,7 @@ public record P4kValueOrigins(@JsonValue @NotNull @Unmodifiable Map<String, Atte
     if (canonical == null || !canonical.equals(canonical(stated))) {
       return withdraw(column);
     }
-    Attestation attestation = new Attestation(origin, digest(canonical));
+    Attestation attestation = new Attestation(origin, digestOf(canonical));
     if (attestation.equals(columns.get(column))) {
       return this;
     }
@@ -145,14 +145,14 @@ public record P4kValueOrigins(@JsonValue @NotNull @Unmodifiable Map<String, Atte
   }
 
   /**
-   * Computes the digest of a value.
+   * Computes the digest an attestation keeps of a value.
    *
-   * @param canonical the value, reduced by {@link #canonical}
+   * @param canonical the value; an entity is given by its id
    * @return the leading {@value #DIGEST_BYTES} bytes of the SHA-256 of its canonical encoding
    *     (ADR-0447), URL-safe Base64 without padding
    */
   @NotNull
-  private static String digest(@NotNull Object canonical) {
+  public static String digestOf(@NotNull Object canonical) {
     byte[] sha256 = CanonicalDigest.of(canonical);
     return Base64.getUrlEncoder()
         .withoutPadding()

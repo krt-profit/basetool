@@ -32,7 +32,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import de.greluc.krt.profit.basetool.backend.bank.internal.BankAccount;
 import de.greluc.krt.profit.basetool.backend.bank.internal.BankAccountRepository;
 import de.greluc.krt.profit.basetool.backend.bank.internal.BankAccountType;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.CityRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
@@ -67,6 +66,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -93,7 +93,7 @@ class JobOrderLinkedStockMissionAllocationIntegrationTest {
 
   @Autowired private WebApplicationContext context;
 
-  @Autowired private CityRepository cityRepository;
+  @Autowired private JdbcTemplate jdbc;
 
   @Autowired private JobOrderRepository jobOrderRepository;
   @Autowired private SquadronRepository squadronRepository;
@@ -172,8 +172,8 @@ class JobOrderLinkedStockMissionAllocationIntegrationTest {
       row.setUser(unitAMember);
       Location location = new Location();
       location.setName("Alloc Depot " + tag);
-      row.setLocation(locationRepository.save(TestPlaces.onOwnCity(location, cityRepository)));
-      committed.city(location.getCity().getId());
+      row.setLocation(locationRepository.save(TestPlaces.onOwnObject(location, jdbc)));
+      committed.place(location.getId());
       row.setMaterial(material);
       row.setQuality(500);
       row.setAmount(10.0);

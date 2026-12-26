@@ -79,6 +79,23 @@ class P4kSeededItemRetirementImportTest {
   }
 
   @Test
+  void aSeededItemWhosePlayabilityNobodyCanReadStaysVisible() {
+    GameItem seeded = items.saveAndFlush(seededSeat());
+    ObjectNode root = P4kTestCatalogues.tree();
+    P4kReducedRecords.item(root, SEAT).put("playability", 5);
+
+    UUID runId = runs.apply(P4kTestCatalogues.bytes(root), false).runId();
+
+    assertThat(seeded.getP4kHiddenAt()).isNull();
+    assertThat(P4kImportRuns.report(changes, runId))
+        .anyMatch(change ->
+            change.getChangeType() == P4kChangeType.UNKNOWN_VALUE
+                && SEAT.equals(change.getGuid())
+                && "playability".equals(change.getFieldName())
+                && "unreadable".equals(change.getNewValue()));
+  }
+
+  @Test
   void aSeededItemADefaultBlueprintProducesStaysACase() {
     GameItem seeded = items.saveAndFlush(seededSeat());
     entityManager

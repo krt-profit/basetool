@@ -655,7 +655,9 @@ The coverage list holds the **Katalog** area
     failed settlement, then naming the newest run it settles), `marks` (the concept marks it moved)
     and the loaner totals `members`, `loanersAdded` and `loanersRemoved`;
   - `CATALOGUE_P4K_MASS_GUARD_OVERRIDDEN`, one event per kind whose sweep ran on the admin's "apply
-    marking anyway" override, with the kind, the rows to stamp and their share in percent (for the
+    marking anyway" override, with the kind, the rows the admin confirmed and their share in percent
+    and, when some of them took a new object over instead of being stamped (REQ-P4K-116), their number
+    as `moved` (for the
     pledge dataset `SHIP_PLEDGE`, the marks it removes and their share of the marks in force,
     REQ-P4K-087), and one per earlier hold the applied preview named and that override ended
     although the run did not judge every row, with the kind, the `dataset` of a table and
@@ -669,7 +671,7 @@ The coverage list holds the **Katalog** area
     `CATALOGUE_P4K_REVIEW_MATERIAL_ASSIGNED` (REQ-P4K-024), or, for a correction's case, the
     keep above or `CATALOGUE_P4K_REVIEW_LIFTED` (with `correctionId`, REQ-P4K-095); the hide of a
     storage case
-    `STORAGE_REGISTRATION_GONE` carries `placesHidden`, and each place it hides records its own
+    (`STORAGE_REGISTRATION_GONE` or `STORAGE_PLACE_OBJECT_GONE`) carries `placesHidden`, and each place it hides records its own
     `CATALOGUE_LOCATION_UPDATED` naming `hidden` (REQ-P4K-088), and
     `CATALOGUE_P4K_REVIEW_APPLIED` and
     `CATALOGUE_P4K_REVIEW_REPAIR_QUEUED` and `CATALOGUE_P4K_REVIEW_REPAIR_CANCELLED` (REQ-P4K-049), one event per decision; the APPLY event carries `adminCategoriesRetired`. The types exist; the sweep and review flows of REQ-P4K-012 and REQ-P4K-016
@@ -693,7 +695,11 @@ The coverage list holds the **Katalog** area
     REQ-P4K-035…038): `CATALOGUE_STARMAP_LINK_SET`, `CATALOGUE_STARMAP_LINK_CLEARED` and
     `CATALOGUE_STARMAP_LINK_RELEASED` when an admin links, unlinks or hands back to the import the
     starmap link of a UEX location (subject the UEX row, label its UEX name, details `kind`,
-    `starmapObjectId` and `previousStarmapObjectId`); `CATALOGUE_STARMAP_VISIBILITY_OVERRIDDEN`
+    `starmapObjectId` and `previousStarmapObjectId`, and for a set link the storage place left behind
+    as `leftStoragePlaceId` and the row's own as `storagePlaceId`, the ids of the other rows these
+    places took as `leftStoragePlaceTakenBy` and `storagePlaceTakenBy`, and the rows a place gave up
+    for a live one as `replacedRowIds`, each when there is one);
+    `CATALOGUE_STARMAP_VISIBILITY_OVERRIDDEN`
     (subject the starmap object, label its class name, `visibility=VISIBLE|HIDDEN|RULE`); and
     `CATALOGUE_STORAGE_PLACE_CREATED` when an admin creates a storage place on a starmap object
     (subject the location, details `starmapObjectId` and `hidden`), and
@@ -704,7 +710,7 @@ The coverage list holds the **Katalog** area
     to another object by relinking its station (REQ-P4K-117), both with the location as subject and
     `guid` and `previousGuid` as details; and `CATALOGUE_STARMAP_SURFACE_TYPE_CHANGED` when an admin
     sets how a planet or moon is drawn (REQ-P4K-118, subject the starmap object, label its class
-    name, details `surfaceType` and `previousSurfaceType`); these three are specified, not
+    name, details `surfaceType` and `previousSurfaceType`); the last is specified, not
     implemented;
   - the shops ([ADR-0347](../adr/0347-p4k-shops-join-uex-terminals-by-place.md), REQ-P4K-043):
     `CATALOGUE_SHOP_LINK_SET`, `CATALOGUE_SHOP_LINK_CLEARED` and `CATALOGUE_SHOP_LINK_RELEASED` when

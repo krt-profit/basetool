@@ -34,10 +34,12 @@ import org.jetbrains.annotations.Nullable;
  * @param hidden whether normal dropdowns skip the location
  * @param homeLocation whether the hangar's home-location picker offers it
  * @param version the optimistic-lock version
- * @param starmapObjectId the starmap object the place was created on (REQ-P4K-036), or {@code
- *     null}; required on create, ignored on update
+ * @param starmapObjectId the starmap object the place stands for, whose id it shares (REQ-P4K-115);
+ *     read-only
  * @param p4kName the English P4K name of the linked starmap object, or {@code null}; read-only
  * @param p4kNameDe the German P4K name of the linked starmap object, or {@code null}; read-only
+ * @param uexName the UEX name of the place's city, else its space station, or {@code null};
+ *     read-only
  */
 @DtoMirror
 public record LocationDto(
@@ -49,10 +51,11 @@ public record LocationDto(
     Long version,
     @Nullable UUID starmapObjectId,
     @Nullable String p4kName,
-    @Nullable String p4kNameDe) {
+    @Nullable String p4kNameDe,
+    @Nullable String uexName) {
 
   /**
-   * Builds a location without a starmap object and without P4K names, the shape of an update.
+   * Builds a location without a starmap object and without source names, the shape of an update.
    *
    * @param id the location
    * @param name the curated name
@@ -68,7 +71,7 @@ public record LocationDto(
       boolean hidden,
       boolean homeLocation,
       Long version) {
-    this(id, name, description, hidden, homeLocation, version, null, null, null);
+    this(id, name, description, hidden, homeLocation, version, null, null, null, null);
   }
 
   /**
@@ -76,10 +79,21 @@ public record LocationDto(
    *
    * @param locale the page locale
    * @return the German P4K name on a German page when there is one, else the English one, or {@code
-   *     null} when the location is linked to no starmap object
+   *     null} when its starmap object has no name
    */
   @Nullable
   public String p4kDisplayName(@Nullable Locale locale) {
     return LocalisedNames.display(p4kName, p4kNameDe, locale);
+  }
+
+  /**
+   * Returns the UEX name the admin page shows beside the curated name (REQ-P4K-037).
+   *
+   * @return the UEX name of the place's city or space station, or {@code null} when there is none
+   *     or it equals the curated name
+   */
+  @Nullable
+  public String differingUexName() {
+    return uexName == null || uexName.equals(name) ? null : uexName;
   }
 }

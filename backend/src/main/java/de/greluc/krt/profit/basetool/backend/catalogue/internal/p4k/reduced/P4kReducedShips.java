@@ -109,9 +109,9 @@ final class P4kReducedShips {
     P4kSourced<String> roleId = P4kReducedCells.sourcedText(row.get("role"));
     P4kSourced<String> careerId = P4kReducedCells.sourcedText(row.get("career"));
     P4kSourced<String> manufacturerGuid =
-        P4kReducedCells.sourcedLink(
-            P4kReducedCells.child(row.get("vehicleManufacturer"), "manufacturer"));
-    String playability = P4kReducedCells.text(row.get("playability"));
+        P4kReducedCells.sourcedIn(
+            row.get("vehicleManufacturer"), "manufacturer", P4kReducedCells::sourcedLink);
+    P4kSourced<String> playability = P4kReducedCells.sourcedText(row.get("playability"));
     P4kSourced<String> variantOf = P4kReducedCells.sourcedLink(row.get("variantOf"));
     P4kSourced<Integer> crewSize = P4kReducedCells.sourcedInteger(row.get("crewSize"));
     P4kSourced<Double> mass = P4kReducedCells.sourcedNumber(row.get("mass"));

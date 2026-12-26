@@ -28,18 +28,20 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepositor
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kCellSpecimen.Cell;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kCellSpecimen.Fault;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.P4kCorrectionRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import jakarta.persistence.EntityManager;
+import java.io.ByteArrayInputStream;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
-import java.util.TreeMap;
 import java.util.UUID;
 import java.util.function.Function;
-import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
@@ -52,12 +54,12 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * Whatever cell of an item's rows the export cannot read, an APPLY loses and moves nothing
- * (REQ-P4K-003, REQ-P4K-092): each stored value stays, or is the one a correction gives it, and a
- * correction whose value is not stored has opened its case. One export holds a copy of {@link
- * P4kCellSpecimen} per cell of a dataset a correction reaches, once without and once with
- * corrections; of the other datasets, whose rows feed values of their own, a copy has one
- * unreadable cell each.
+ * Whatever cell of a corrected item's rows the export cannot read, an APPLY loses and moves nothing
+ * (REQ-P4K-092): each stored value stays, or is the one a correction gives it, and a correction
+ * whose value is not stored has opened its case. One export holds a corrected copy of {@link
+ * P4kCellSpecimen} per cell of the datasets a correction reaches; of the cells the reader makes the
+ * same item of, one. Items without a correction are the matter of {@link
+ * P4kGeneratedFaultImportTest}.
  */
 @SpringBootTest
 @Transactional
@@ -130,7 +132,7 @@ class P4kUnreadableCellImportTest {
    *
    * @param guid the copy's GUID
    * @param recordIndex the copy's record index
-   * @param unread the cells its export cannot read, at most one per dataset
+   * @param unread the cell its export cannot read, or none
    * @param corrections the corrections of the copy
    */
   private record Copy(
@@ -148,26 +150,14 @@ class P4kUnreadableCellImportTest {
    */
   private record Place(@NotNull String table, int row, @NotNull String column) {}
 
-  @Test
-  void anUnreadableCellOfAnItem_losesAndMovesNoStoredValue() {
-    assertNothingLostOrMoved(cell -> !cell.joinsRows());
-  }
-
-  @Test
-  void anUnreadableKeyThatJoinsTheRowsOfAnItem_losesAndMovesNoStoredValue() {
-    assertNothingLostOrMoved(Cell::joinsRows);
-  }
-
   /**
    * Applies the readable export, the one with a cell broken in each copy twice, and the readable
    * one with the corrections again; the last tells what each correction may change.
-   *
-   * @param chosen the cells to break
    */
-  private void assertNothingLostOrMoved(@NotNull Predicate<Cell> chosen) {
+  @Test
+  void anUnreadableCellOfACorrectedItem_losesAndMovesNoStoredValue() {
     P4kCellSpecimen specimen = new P4kCellSpecimen();
-    final List<Copy> copies =
-        copies(specimen.cells(Fault.UNREADABLE).stream().filter(chosen).toList());
+    final List<Copy> copies = copies(readDifferently(specimen));
     final byte[] readable = export(specimen, copies, false);
     final byte[] broken = export(specimen, copies, true);
     P4kImportRuns runs = new P4kImportRuns(service, jobRepository);
@@ -210,8 +200,7 @@ class P4kUnreadableCellImportTest {
                       .filter(entry -> reach.get(entry.getKey()).contains(place))
                       .map(Map.Entry::getValue)
                       .collect(Collectors.toSet()))
-          .map(
-              difference -> copy.unread() + (stored.isEmpty() ? ": " : " corrected: ") + difference)
+          .map(difference -> copy.unread() + ": " + difference)
           .forEach(differences::add);
     }
     assertThat(differences.stream().limit(SHOWN))
@@ -324,10 +313,35 @@ class P4kUnreadableCellImportTest {
                 + corrected.get(place));
   }
 
+  /** The cells near the corrections, one for each item the reader makes of them. */
+  @NotNull
+  private static List<Cell> readDifferently(@NotNull P4kCellSpecimen specimen) {
+    UUID guid = UUID.randomUUID();
+    Map<Optional<P4kItemDto>, Cell> cells = new LinkedHashMap<>();
+    specimen.cells(Fault.UNREADABLE).stream()
+        .filter(Cell::isNearCorrections)
+        .forEach(cell -> cells.putIfAbsent(read(specimen, guid, List.of(cell)), cell));
+    cells.remove(read(specimen, guid, List.of()));
+    return List.copyOf(cells.values());
+  }
+
+  /** What the reader makes of a copy with some unreadable cells, empty when it does not know it. */
+  @NotNull
+  private static Optional<P4kItemDto> read(
+      @NotNull P4kCellSpecimen specimen, @NotNull UUID guid, @NotNull List<Cell> unread) {
+    ObjectNode root = P4kTestCatalogues.tree();
+    specimen.addTo(root, guid, P4kCellSpecimen.FIRST_RECORD, unread);
+    return P4kTestCatalogues.reader()
+        .read(new ByteArrayInputStream(P4kTestCatalogues.bytes(root)), Long.MAX_VALUE)
+        .items()
+        .stream()
+        .filter(item -> guid.toString().equals(item.guid()))
+        .findFirst();
+  }
+
   /**
-   * Makes the copies and saves their items: two per cell near the corrections, one of them with
-   * every correction, then one per place with the cells the other datasets have there, and a
-   * readable one per correction.
+   * Makes the copies and saves their items: one per cell with every correction, and a readable one
+   * per correction.
    *
    * @param cells the cells
    * @return the copies
@@ -335,19 +349,9 @@ class P4kUnreadableCellImportTest {
   @NotNull
   private List<Copy> copies(@NotNull List<Cell> cells) {
     List<Copy> copies = new ArrayList<>();
-    Map<Integer, List<Cell>> others = new TreeMap<>();
-    Map<String, Integer> places = new HashMap<>();
     for (Cell cell : cells) {
-      if (cell.isNearCorrections()) {
-        copies.add(copy(copies.size(), List.of(cell), List.of()));
-        copies.add(copy(copies.size(), List.of(cell), CORRECTIONS));
-      } else {
-        others
-            .computeIfAbsent(places.merge(cell.dataset(), 1, Integer::sum), _ -> new ArrayList<>())
-            .add(cell);
-      }
+      copies.add(copy(copies.size(), List.of(cell), CORRECTIONS));
     }
-    others.values().forEach(unread -> copies.add(copy(copies.size(), unread, List.of())));
     for (Correction correction : CORRECTIONS) {
       copies.add(copy(copies.size(), List.of(), List.of(correction)));
     }

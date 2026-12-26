@@ -24,7 +24,6 @@ import static de.greluc.krt.profit.basetool.backend.orgunit.api.ProfitHierarchyF
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import de.greluc.krt.profit.basetool.backend.catalogue.api.CityRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Manufacturer;
@@ -82,7 +81,6 @@ class UserAccountMergeEndStateTest {
 
   @Autowired private UserAccountMergeService mergeService;
 
-  @Autowired private CityRepository cityRepository;
   @Autowired private UserRepository userRepository;
   @Autowired private LocationRepository locationRepository;
   @Autowired private MaterialRepository materialRepository;
@@ -358,7 +356,7 @@ class UserAccountMergeEndStateTest {
   private void fixtures() {
     Location place = new Location();
     place.setName("Merge Hub " + tag);
-    location = locationRepository.save(TestPlaces.onOwnCity(place, cityRepository)).getId();
+    location = locationRepository.save(TestPlaces.onOwnObject(place, jdbc)).getId();
     Material ore = new Material();
     ore.setName("Merge Ore " + tag);
     ore.setType(MaterialType.RAW);

@@ -320,7 +320,7 @@ class P4kPledgeReconciler {
     UUID guid = ships.guid(row);
     P4kShipDto record = guid == null ? null : records.get(guid);
     if (record != null
-        && P4kClosedSet.parse(P4kShipPlayability.class, record.playability())
+        && P4kClosedSet.parse(P4kShipPlayability.class, record.playability().value())
             == P4kShipPlayability.PLAYER) {
       return P4kReviewReason.PLEDGE_PLAYABLE_SHIP;
     }

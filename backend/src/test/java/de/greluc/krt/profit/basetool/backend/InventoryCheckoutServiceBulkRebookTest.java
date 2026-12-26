@@ -39,6 +39,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationNotOfferedException;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.PlaceFixtures;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.QuantityType;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
@@ -70,8 +71,6 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -199,9 +198,9 @@ class InventoryCheckoutServiceBulkRebookTest {
     verify(inventoryItemRepository, never()).delete(already);
   }
 
-  @ParameterizedTest
-  @MethodSource("de.greluc.krt.profit.basetool.backend.catalogue.api.NotOfferedPlaces#places")
-  void bulkRebook_location_ontoAPlaceNoPickerOffers_isRefusedBeforeAnyWrite(Location there) {
+  @Test
+  void bulkRebook_location_ontoAPlaceNoPickerOffers_isRefusedBeforeAnyWrite() {
+    Location there = PlaceFixtures.hiddenPlace();
     InventoryItem moving = row(UUID.randomUUID(), location(UUID.randomUUID(), "Area18"), 12.0);
     lenient()
         .when(inventoryItemRepository.lockById(moving.getId()))

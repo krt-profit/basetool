@@ -26,5 +26,10 @@
   Bisher blieb der gespeicherte Text ohne Hinweis stehen.
 - **P4K-Import.** Ist der Name eines neuen Datensatzes länger als erlaubt oder der eines neuen
   Schiffs, Items oder Herstellers unlesbar, legt der Import ihn nicht an und meldet ihn. Ein anderer zu langer Text fehlt dann nur in der neuen Zeile.
+- **P4K-Import.** Hat ein Frachtgitter, seine Halterung am Schiff oder die Größe eines Containers
+  einen unbrauchbaren Wert, bleiben die gespeicherten Frachtgitter und Containergrößen stehen, und der
+  Bericht nennt das Feld. Bisher gingen Werte des Gitters ohne Hinweis verloren.
+- **P4K-Import.** Ein Item, dessen Angabe zur Spielbarkeit der Import nicht lesen kann, wird nicht mehr
+  ausgeblendet, sondern gemeldet.
 - **P4K-Import.** Eine Korrektur mit einer unbekannten Zutaten-Art öffnet einen Prüffall, statt die
   Zutat stillschweigend wegzulassen.

@@ -1465,6 +1465,18 @@ val testP4kJobPollJs =
     )
   }
 
+val testP4kLostAnswerJs =
+  registerNodeScriptTest(
+    "testP4kLostAnswerJs",
+    "Tests of what the P4K import page shows after an upload or an APPLY without an answer, with the real transport, maintenance mode and toasts.",
+    "scripts/p4k-lost-answer.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/catalogue"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+  }
+
 val testShipTypePickerJs =
   registerNodeScriptTest(
     "testShipTypePickerJs",
@@ -1742,6 +1754,11 @@ val exchangeDocsChecks =
       listOf(".github/scripts/prepare_exchange_reference.py", "--selftest"),
     ),
     exchangeDocsPython(
+      "selftestExchangeReferenceRender",
+      "Self-tests the browser check of the exchange OpenAPI reference page.",
+      listOf(".github/scripts/check_exchange_reference_render.py", "--selftest"),
+    ),
+    exchangeDocsPython(
       "prepareExchangeReference",
       "Prepares the exchange OpenAPI reference page into the build directory.",
       listOf(
@@ -1797,6 +1814,7 @@ tasks.named("check").configure {
     testBlueprintQualityRequestJs,
     testCatalogueAdminJs,
     testP4kJobPollJs,
+    testP4kLostAnswerJs,
     testShipTypePickerJs,
     testListFilterJs,
     testReputationUnitJs,

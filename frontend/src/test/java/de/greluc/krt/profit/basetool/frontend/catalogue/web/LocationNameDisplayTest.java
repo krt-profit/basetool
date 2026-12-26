@@ -79,9 +79,20 @@ class LocationNameDisplayTest {
             2L,
             UUID.randomUUID(),
             "New Babbage",
-            "Neu-Babbage");
+            "Neu-Babbage",
+            "New Babbage City");
     LocationDto curatedOnly =
-        new LocationDto(UUID.randomUUID(), "Freies Lager", null, false, false, 1L);
+        new LocationDto(
+            UUID.randomUUID(),
+            "Freies Lager",
+            null,
+            false,
+            false,
+            1L,
+            null,
+            null,
+            null,
+            "Freies Lager");
     PageResponse<LocationDto> rows =
         new PageResponse<>(List.of(hub, curatedOnly), 0, 25, 2, 1, List.of());
     when(backendApiClient.get(eq(CATALOGUE_WALK), anyTypeRef(), eq(0))).thenReturn(rows);
@@ -115,6 +126,16 @@ class LocationNameDisplayTest {
         .doesNotContain(">Neu-Babbage<")
         .containsPattern("class=\"cell-title\">Freies Lager<");
     assertThat(html.split("data-testid=\"location-p4k-name\"", -1)).hasSize(2);
+  }
+
+  @Test
+  @WithMockUser(roles = "ADMIN")
+  void theUexName_isShownOnlyWhereItDiffersFromTheCuratedName() throws Exception {
+    String html = render(Locale.GERMAN);
+
+    assertThat(html)
+        .containsPattern("data-testid=\"location-uex-name\"[^>]*>[^<]*New Babbage City<");
+    assertThat(html.split("data-testid=\"location-uex-name\"", -1)).hasSize(2);
   }
 
   @Test

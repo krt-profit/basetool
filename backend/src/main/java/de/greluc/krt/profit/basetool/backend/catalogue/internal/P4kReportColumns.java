@@ -40,6 +40,12 @@ final class P4kReportColumns {
   /** The P4K GUID a row holds (REQ-P4K-007). */
   static final String P4K_UUID = "p4k_uuid";
 
+  /** The city a storage place references (REQ-P4K-036). */
+  static final String PLACE_CITY = "location.city_id";
+
+  /** The space station a storage place references (REQ-P4K-036). */
+  static final String PLACE_SPACE_STATION = "location.space_station_id";
+
   /** The game UUID the SC Wiki and UEX join a row on (REQ-DATA-041). */
   static final String EXTERNAL_UUID = "external_uuid";
 

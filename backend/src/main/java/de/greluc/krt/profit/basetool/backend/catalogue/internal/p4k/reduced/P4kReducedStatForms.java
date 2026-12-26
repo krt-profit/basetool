@@ -226,7 +226,8 @@ final class P4kReducedStatForms {
 
   /**
    * Lists the values of a row the import cannot use: the cells the catalogue cannot read, the
-   * values of another form and the entries of a list that hold nothing.
+   * values of another form, the entries of a list that hold nothing and the links to an action node
+   * the row does not have.
    *
    * @param dataset the row's dataset path
    * @param row the row
@@ -239,6 +240,9 @@ final class P4kReducedStatForms {
     Shape shape = DATASETS.get(dataset);
     if (shape != null) {
       shape.collect(row, name, found);
+    }
+    if (Paths.WEAPON_ACTIONS.equals(dataset)) {
+      found.addAll(P4kReducedWeaponActions.linksToNoNode(row));
     }
     return found;
   }

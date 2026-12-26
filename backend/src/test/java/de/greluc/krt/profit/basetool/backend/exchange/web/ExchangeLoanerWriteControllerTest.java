@@ -608,7 +608,7 @@ class ExchangeLoanerWriteControllerTest {
 
   private @NotNull UUID location(@NotNull String name) {
     UUID id = UUID.randomUUID();
-    committed.city(TestPlaces.insertLocation(jdbc, id, name + " " + id));
+    committed.place(TestPlaces.insertLocation(jdbc, id, name + " " + id));
     return id;
   }
 

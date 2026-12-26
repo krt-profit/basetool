@@ -39,20 +39,43 @@ import org.jetbrains.annotations.Unmodifiable;
  *
  * @param objects every object by its GUID
  * @param parents each object's parent GUID, absent for a root
+ * @param facts what each object is matched by after the run
  */
 record P4kStarmapTree(
     @NotNull @Unmodifiable Map<UUID, StarmapObject> objects,
-    @NotNull @Unmodifiable Map<UUID, UUID> parents) {
+    @NotNull @Unmodifiable Map<UUID, UUID> parents,
+    @NotNull @Unmodifiable Map<UUID, StarmapMatchFacts> facts) {
 
   /**
-   * Copies both maps.
+   * Copies the maps.
    *
    * @param objects every object by its GUID
    * @param parents each object's parent GUID
+   * @param facts what each object is matched by after the run
    */
   P4kStarmapTree {
     objects = Map.copyOf(objects);
     parents = Map.copyOf(parents);
+    facts = Map.copyOf(facts);
+  }
+
+  /**
+   * Builds the tree after a run.
+   *
+   * @param objects every object by its GUID
+   * @param parents each object's parent GUID
+   * @param listed what the objects the run lists are matched by
+   * @return the tree, whose other objects are matched by what they store
+   */
+  @NotNull
+  static P4kStarmapTree of(
+      @NotNull Map<UUID, StarmapObject> objects,
+      @NotNull Map<UUID, UUID> parents,
+      @NotNull Map<UUID, StarmapMatchFacts> listed) {
+    Map<UUID, StarmapMatchFacts> facts = new HashMap<>(listed);
+    objects.forEach(
+        (guid, object) -> facts.computeIfAbsent(guid, _ -> StarmapMatchFacts.stored(object)));
+    return new P4kStarmapTree(objects, parents, facts);
   }
 
   /**
@@ -75,7 +98,7 @@ record P4kStarmapTree(
         parentGuids.put(object.getP4kUuid(), parentGuid);
       }
     }
-    return new P4kStarmapTree(byGuid, parentGuids);
+    return of(byGuid, parentGuids, Map.of());
   }
 
   /**
@@ -128,6 +151,20 @@ record P4kStarmapTree(
   }
 
   /**
+   * Lists the objects a UEX location row may link to.
+   *
+   * @param gone the GUIDs of the objects the run marks as gone
+   * @return the facts of the other objects that neither left the game nor are hidden
+   */
+  @NotNull
+  @Unmodifiable
+  List<StarmapMatchFacts> linkable(@NotNull Set<UUID> gone) {
+    return facts.values().stream()
+        .filter(object -> !object.retired() && !gone.contains(object.guid()))
+        .toList();
+  }
+
+  /**
    * Returns an object.
    *
    * @param guid the GUID, or {@code null}
@@ -136,6 +173,17 @@ record P4kStarmapTree(
   @Nullable
   StarmapObject object(@Nullable UUID guid) {
     return guid == null ? null : objects.get(guid);
+  }
+
+  /**
+   * Whether the run adds an object, which had no row before it.
+   *
+   * @param guid the object
+   * @return {@code false} also for an object the tree does not hold
+   */
+  boolean isAdded(@NotNull UUID guid) {
+    StarmapMatchFacts object = facts.get(guid);
+    return object != null && object.added();
   }
 
   /**
@@ -155,5 +203,71 @@ record P4kStarmapTree(
       current = parents.get(current);
     }
     return false;
+  }
+
+  /**
+   * Tells whether an object lies below another one, as far as the run confirms the parents between
+   * them.
+   *
+   * @param guid the object
+   * @param ancestor the presumed ancestor
+   * @return the object's place; {@link Reach#OPEN} when the parent chain passes an object whose
+   *     parent the run does not confirm, or runs in a circle
+   */
+  @NotNull
+  Reach reach(@NotNull UUID guid, @NotNull UUID ancestor) {
+    Set<UUID> visited = new HashSet<>();
+    UUID current = guid;
+    while (!current.equals(ancestor)) {
+      StarmapMatchFacts object = facts.get(current);
+      if (!visited.add(current) || object == null || object.lacks(StarmapMatchFacts.Fact.PARENT)) {
+        return Reach.OPEN;
+      }
+      UUID parent = parents.get(current);
+      if (parent == null) {
+        return Reach.ELSEWHERE;
+      }
+      current = parent;
+    }
+    return Reach.BELOW;
+  }
+
+  /**
+   * Whether an object that left the game may have been in a star system by its stored parents. A
+   * star system of the same name counts as the same one, as it may have got a new GUID since.
+   *
+   * @param guid the object
+   * @param system the star system
+   * @return {@code false} only when its parents lead to star systems of other names alone
+   */
+  boolean mayHaveBeenIn(@NotNull UUID guid, @NotNull UUID system) {
+    StarmapMatchFacts wanted = facts.get(system);
+    String name = wanted == null ? null : StarmapNames.compact(wanted.name());
+    Set<UUID> visited = new HashSet<>();
+    boolean elsewhere = false;
+    for (UUID at = guid; at != null && visited.add(at); at = parents.get(at)) {
+      if (at.equals(system)) {
+        return true;
+      }
+      StarmapMatchFacts object = facts.get(at);
+      if (object != null && StarmapPlaceKind.STAR_SYSTEM.accepts(object.type())) {
+        String other = StarmapNames.compact(object.name());
+        if (other == null || other.equals(name)) {
+          return true;
+        }
+        elsewhere = true;
+      }
+    }
+    return !elsewhere;
+  }
+
+  /** Where an object lies relative to a presumed ancestor. */
+  enum Reach {
+    /** Below the ancestor, or the ancestor itself. */
+    BELOW,
+    /** Below another root. */
+    ELSEWHERE,
+    /** Below the ancestor or elsewhere; the run does not confirm which. */
+    OPEN
   }
 }

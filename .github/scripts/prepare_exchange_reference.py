@@ -4,7 +4,7 @@ The committed document refers to its schemas by their published URLs. This write
 references point at local copies of the schemas, each without its absolute $id, so the page
 resolves every reference from the site instead of fetching it. Beside them it writes the page
 itself: a Jekyll page whose layout, `docs/exchange/_layouts/reference.html`, renders the copy with
-the Redoc bundle placed next to it, themed from the site's design tokens.
+the Redoc bundle placed next to it, themed by `reference.css` from the site's design tokens.
 
 With --schema-index it instead writes the index page of the site's schema directory, a table of
 every schema with its title and description.
@@ -33,7 +33,7 @@ generated: true
 spec: {spec}
 bundle: {bundle}
 ---
-<div id="redoc" class="reference" data-spec="{spec}"></div>
+<div id="redoc" class="reference" data-spec="{spec}" data-bundle="{bundle}"></div>
 """
 
 
@@ -133,10 +133,10 @@ def front_matter(page: str) -> tuple[dict[str, str], str]:
 
 
 def check_site(docs: pathlib.Path) -> list[str]:
-    """Checks that the site renders the page: its layout exists and loads the bundle and the theme.
+    """Checks the sources of the page: its layout, its script and its theme fit together.
 
-    Every design token the theme script reads must be defined by the site's stylesheet, or the
-    reference would silently fall back to Redoc's default colours.
+    Every variable the theme reads must be defined by the site's stylesheets, or the reference
+    would silently fall back to Redoc's default colours.
 
     Args:
         docs: the docs/exchange directory.
@@ -148,24 +148,34 @@ def check_site(docs: pathlib.Path) -> list[str]:
     layout = docs / "_layouts" / f"{LAYOUT}.html"
     script = docs / "assets" / "js" / "reference.js"
     stylesheet = docs / "assets" / "css" / "krt-docs.css"
-    for path in (layout, script, stylesheet):
+    theme = docs / "assets" / "css" / "reference.css"
+    for path in (layout, script, stylesheet, theme):
         if not path.is_file():
             problems.append(f"{path.relative_to(docs).as_posix()} is missing")
     if problems:
         return problems
     text = layout.read_text(encoding="utf-8")
-    for needle in ("page.bundle", "page.spec", "/assets/js/reference.js"):
+    for needle in (
+        "page.bundle",
+        "page.spec",
+        "Content-Security-Policy",
+        "/assets/css/reference.css",
+        '<script type="module" src="{{ \'/assets/js/reference.js\'',
+    ):
         if needle not in text:
             problems.append(f"_layouts/{LAYOUT}.html does not use {needle}")
     code = script.read_text(encoding="utf-8")
-    for needle in ("Redoc.init", "dataset.spec", "theme:"):
+    for needle in ("dataset.bundle", "dataset.spec", "disableTelemetry: true"):
         if needle not in code:
             problems.append(f"assets/js/reference.js does not contain {needle}")
+    rules = theme.read_text(encoding="utf-8")
     defined = set(
-        re.findall(r"^\s*(--[a-z0-9-]+):", stylesheet.read_text(encoding="utf-8"), re.MULTILINE)
+        re.findall(
+            r"^\s*(--[a-z0-9-]+):", stylesheet.read_text(encoding="utf-8") + rules, re.MULTILINE
+        )
     )
-    for name in sorted(set(re.findall(r"token\(\"(--[a-z0-9-]+)\"\)", code)) - defined):
-        problems.append(f"assets/js/reference.js reads {name}, which krt-docs.css does not define")
+    for name in sorted(set(re.findall(r"var\((--[a-z0-9-]+)", rules)) - defined):
+        problems.append(f"assets/css/reference.css reads {name}, which no stylesheet defines")
     return problems
 
 
@@ -263,30 +273,35 @@ def selftest() -> None:
             "spec": SPEC,
             "bundle": BUNDLE,
         }, meta
-        assert f'data-spec="{SPEC}"' in body and "<script" not in body, body
+        assert f'data-spec="{SPEC}" data-bundle="{BUNDLE}"' in body, body
+        assert "<script" not in body, body
         docs = root / "docs"
         (docs / "_layouts").mkdir(parents=True)
         (docs / "assets" / "js").mkdir(parents=True)
         (docs / "assets" / "css").mkdir(parents=True)
         (docs / "_layouts" / f"{LAYOUT}.html").write_text(
-            '<script src="{{ page.bundle }}"></script>{{ page.spec }}'
-            "<script src=\"{{ '/assets/js/reference.js' | relative_url }}\"></script>",
+            '<meta http-equiv="Content-Security-Policy">{{ page.bundle }}{{ page.spec }}'
+            "{{ '/assets/css/reference.css' | relative_url }}"
+            '<script type="module" src="{{ \'/assets/js/reference.js\' | relative_url }}"></script>',
             encoding="utf-8",
         )
         (docs / "assets" / "js" / "reference.js").write_text(
-            'Redoc.init(c.dataset.spec, { theme: { a: token("--color-primary"), '
-            'b: token("--color-gone") } });',
+            "await import(c.dataset.bundle); init(c.dataset.spec, { disableTelemetry: true });",
             encoding="utf-8",
         )
         (docs / "assets" / "css" / "krt-docs.css").write_text(
             ":root {\n  --color-primary: #E77E23;\n}\n", encoding="utf-8"
         )
+        (docs / "assets" / "css" / "reference.css").write_text(
+            ":root {\n  --a: var(--color-primary);\n  --b: var(--color-gone);\n  --c: var(--a);\n}\n",
+            encoding="utf-8",
+        )
         problems = check_site(docs)
         assert problems == [
-            "assets/js/reference.js reads --color-gone, which krt-docs.css does not define",
+            "assets/css/reference.css reads --color-gone, which no stylesheet defines",
         ], problems
         (docs / "_layouts" / f"{LAYOUT}.html").write_text("<main></main>", encoding="utf-8")
-        assert len(check_site(docs)) == 4, check_site(docs)
+        assert len(check_site(docs)) == 6, check_site(docs)
         repo = pathlib.Path(__file__).resolve().parents[2]
         problems = check_site(repo / "docs" / "exchange")
         assert problems == [], problems

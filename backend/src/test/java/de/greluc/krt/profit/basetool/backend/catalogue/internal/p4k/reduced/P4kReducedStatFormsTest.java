@@ -66,6 +66,8 @@ class P4kReducedStatFormsTest {
         Paths.COMBAT_BASES
             + "|{`ammunitionRecordIndex`:9223372036854775808}"
             + "|weaponCombatBases.ammunitionRecordIndex",
+        Paths.WEAPON_ACTIONS + "|{`fireActions`:[0]}|weaponActions.fireActions",
+        Paths.WEAPON_ACTIONS + "|{`actionNodes`:[{}],`aimAction`:-1}|weaponActions.aimAction",
         Paths.SUIT_ARMOR + "|{`damageResistance`:5}|suitArmor.damageResistance",
         Paths.SHIELDS
             + "|{`shieldResistance`:[{`min`:`none`}]}|shieldGenerators.shieldResistance.min",
@@ -90,7 +92,8 @@ class P4kReducedStatFormsTest {
         Paths.DURABILITY + "|{`health`:{`type`:`f32`,`finite`:null}}",
         Paths.DURABILITY + "|{`health`:{`type`:`f32`,`nonFinite`:`nan`}}",
         Paths.WEAPON_ACTIONS
-            + "|{`fireActions`:[0,{`state`:`null`,`value`:null,`containsEncryptedSource`:false}]}",
+            + "|{`actionNodes`:[{}],"
+            + "`fireActions`:[0,{`state`:`null`,`value`:null,`containsEncryptedSource`:false}]}",
         Paths.DURABILITY + "|{`health`:{`type`:`f32`,`finite`:12.5},`unread`:[null]}",
         Paths.SUIT_ARMOR + "|{`damageResistance`:{`guid`:null,`status`:`missing`}}",
         Paths.WEAPON_ACTIONS

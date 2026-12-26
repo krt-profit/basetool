@@ -34,6 +34,7 @@ import org.jetbrains.annotations.Nullable;
  * @param recordPath the record path without {@code .xml}
  * @param identityOrigin the strictest origin of the GUID, the record name and the record path
  * @param name the localised name, a game text
+ * @param nameGap why the record has no English name, {@code null} with one
  * @param type the name of the object's {@code StarMapObjectType}, with the stricter origin of the
  *     link and the type's name
  * @param parentGuid the GUID of the parent object
@@ -57,6 +58,7 @@ public record P4kStarmapObjectDto(
     @Nullable String recordPath,
     @NotNull P4kValueOrigin identityOrigin,
     @Nullable P4kLocalisedText name,
+    @Nullable P4kGap nameGap,
     @NotNull P4kSourced<String> type,
     @NotNull P4kSourced<String> parentGuid,
     @NotNull P4kSourced<Boolean> hideInStarmap,
@@ -71,7 +73,7 @@ public record P4kStarmapObjectDto(
     implements P4kRecord {
 
   /** The number of coordinates of a position. */
-  private static final int AXES = 3;
+  public static final int AXES = 3;
 
   /**
    * Returns no name: the starmap name is a game text and stays out of every report row.
@@ -82,6 +84,15 @@ public record P4kStarmapObjectDto(
   @Nullable
   public String reportName() {
     return null;
+  }
+
+  /**
+   * Whether the object may have an English name the catalogue does not give.
+   *
+   * @return {@code true} for a name it states and cannot read or whose text it lacks
+   */
+  public boolean isNameUnread() {
+    return nameGap != null && nameGap.keepsStored() && P4kLocalisedText.enOf(name) == null;
   }
 
   /**

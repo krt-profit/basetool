@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -34,4 +35,23 @@ public record StarmapStorageDto(
     int slots,
     @Nullable Boolean visibleToPlayer,
     @Nullable Boolean lawful,
-    @Nullable Boolean impoundLocation) {}
+    @Nullable Boolean impoundLocation) {
+
+  /**
+   * Reads an object's own registration.
+   *
+   * @param object the object
+   * @return its registration, or {@code null} when the game registers none
+   */
+  @Nullable
+  static StarmapStorageDto of(@NotNull StarmapObject object) {
+    Integer slots = object.getStorageSlots();
+    return slots == null
+        ? null
+        : new StarmapStorageDto(
+            slots,
+            object.getStorageVisibleToPlayer(),
+            object.getStorageLawful(),
+            object.getStorageImpoundLocation());
+  }
+}

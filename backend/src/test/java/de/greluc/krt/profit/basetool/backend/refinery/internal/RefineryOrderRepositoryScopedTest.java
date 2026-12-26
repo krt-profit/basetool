@@ -21,7 +21,6 @@ package de.greluc.krt.profit.basetool.backend.refinery.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import de.greluc.krt.profit.basetool.backend.catalogue.api.CityRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
@@ -40,6 +39,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -55,7 +55,7 @@ class RefineryOrderRepositoryScopedTest {
 
   @Autowired private RefineryOrderRepository refineryOrderRepository;
 
-  @Autowired private CityRepository cityRepository;
+  @Autowired private JdbcTemplate jdbc;
   @Autowired private UserRepository userRepository;
   @Autowired private LocationRepository locationRepository;
   @Autowired private SquadronRepository squadronRepository;
@@ -169,7 +169,7 @@ class RefineryOrderRepositoryScopedTest {
   private Location createLocation() {
     Location location = new Location();
     location.setName("RefScope-Hub-" + UUID.randomUUID());
-    return locationRepository.save(TestPlaces.onOwnCity(location, cityRepository));
+    return locationRepository.save(TestPlaces.onOwnObject(location, jdbc));
   }
 
   /**

@@ -870,6 +870,7 @@ class Seeder:
             if kind == "RAW":
                 body["isManualRawMaterial"] = True
             pool.append(self.api.post(admin, "/materials", body))
+        self.confirm_uex_places()
         locations = content(self.api.get(admin, "/locations/lookup")) or [self.storage_place()]
         refineries = content(self.api.get(admin, "/locations/refineries"))
         methods = content(self.api.get(admin, "/refining-methods"))
@@ -911,6 +912,30 @@ class Seeder:
             f"{len(ship_types)} ship types"
         )
 
+    def confirm_uex_places(self) -> None:
+        """Confirm the open proposal of every live UEX city and space station under its UEX name.
+
+        Neither the UEX sync nor the P4K import creates a storage place (REQ-P4K-036), and only a
+        place on a city or space station with a refinery takes a refinery order.
+        """
+        taken = {row["name"] for row in content(self.api.get(self.admin, "/locations/lookup"))}
+        proposals = self.all_pages(self.admin, "/catalog/admin/starmap/storage-proposals")
+        for proposal in proposals:
+            name = next((u["name"] for u in proposal["uexPlaces"] if u.get("name")), None)
+            if name is None or name in taken:
+                continue
+            taken.add(name)
+            self.api.post(
+                self.admin,
+                "/locations",
+                {
+                    "name": name,
+                    "hidden": False,
+                    "starmapObjectId": proposal["id"],
+                    "starmapObjectGuid": proposal["guid"],
+                },
+            )
+
     def storage_place(self) -> dict:
         """Create the test storage place on the first visible starmap object that carries none.
 
@@ -938,6 +963,7 @@ class Seeder:
                         "name": "Test-Station Port Olisar",
                         "hidden": False,
                         "starmapObjectId": target["id"],
+                        "starmapObjectGuid": target["guid"],
                     },
                 )
             page += 1
@@ -1363,7 +1389,9 @@ class Seeder:
         method = self.catalog["methods"][0]
         raw = self.catalog["raw"]
         if not self.catalog["refineries"]:
-            raise SeedError("the catalogue has no refinery location; run the UEX sync first")
+            raise SeedError(
+                "the catalogue has no refinery location; run the UEX sync and the P4K import first"
+            )
         location = self.catalog["refineries"][0]
         alpha = self.staffeln[STAFFELN[0][1]]
         specs = [("running", 0, 600), ("ready", -240, 60), ("stored", -480, 60)]

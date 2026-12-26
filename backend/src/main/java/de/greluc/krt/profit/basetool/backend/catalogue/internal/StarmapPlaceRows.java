@@ -22,10 +22,12 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 import de.greluc.krt.profit.basetool.backend.kernel.UuidArrayLiteral;
 import jakarta.persistence.EntityManager;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -69,24 +71,6 @@ public class StarmapPlaceRows {
             .setParameter("id", id)
             .getResultList();
     return tuples.stream().map(t -> StarmapPlaceRow.of(kind, (Object[]) t)).findFirst();
-  }
-
-  /**
-   * Whether a city or a space station links to a starmap object, so its storage place comes from
-   * the UEX sync (REQ-P4K-036).
-   *
-   * @param objectId the starmap object
-   * @return {@code true} when one of them links to it
-   */
-  public boolean isLinkedByCityOrSpaceStation(@NotNull UUID objectId) {
-    Object hit =
-        entityManager
-            .createNativeQuery(
-                "SELECT EXISTS (SELECT 1 FROM city WHERE starmap_object_id = :id)"
-                    + " OR EXISTS (SELECT 1 FROM space_station WHERE starmap_object_id = :id)")
-            .setParameter("id", objectId)
-            .getSingleResult();
-    return Boolean.TRUE.equals(hit);
   }
 
   /**
@@ -134,5 +118,20 @@ public class StarmapPlaceRows {
                 "expectedObjectId", expectedObjectId == null ? null : expectedObjectId.toString())
             .executeUpdate()
         == 1;
+  }
+
+  /**
+   * Notes which rows of a table a complete UEX feed contained.
+   *
+   * @param kind the table, one whose rows a storage place references
+   * @param uexIds the UEX ids of the feed
+   */
+  public void noteReported(@NotNull StarmapPlaceKind kind, @NotNull Collection<Integer> uexIds) {
+    entityManager
+        .createNativeQuery(kind.reportedStatement())
+        .setParameter(
+            "uexIds",
+            uexIds.stream().map(String::valueOf).collect(Collectors.joining(",", "{", "}")))
+        .executeUpdate();
   }
 }

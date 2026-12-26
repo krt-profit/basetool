@@ -281,8 +281,7 @@ public class P4kReviewWorkspaceService {
 
   private void exclusively(Runnable work) {
     if (!syncCoordinator.tryRunExclusively(P4kReviewService.RESOLVE_LOCK_LABEL, work)) {
-      throw new BusinessConflictException(
-          "A P4K import or a Wiki or UEX sync is running; review after it finishes.");
+      throw new BusinessConflictException(P4kReviewService.BUSY);
     }
   }
 

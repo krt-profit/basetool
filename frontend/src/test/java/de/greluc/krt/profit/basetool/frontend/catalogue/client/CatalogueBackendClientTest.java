@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.frontend.catalogue.client;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import de.greluc.krt.profit.basetool.frontend.catalogue.client.CatalogueBackendClient.MatrixFilter;
 import de.greluc.krt.profit.basetool.frontend.catalogue.client.CatalogueBackendClient.UexEntity;
@@ -30,11 +31,14 @@ import de.greluc.krt.profit.basetool.frontend.catalogue.model.MaterialCreateAjax
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.MaterialDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.MaterialExternalAliasWriteRequest;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.P4kApplyChoices;
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.P4kImportJobDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.QualityTierWriteDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.TerminalDto;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendClientHarness;
+import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendServiceException;
 import de.greluc.krt.profit.basetool.frontend.orgunit.model.SquadronDto;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -42,6 +46,8 @@ import okhttp3.mockwebserver.RecordedRequest;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.core.io.ByteArrayResource;
+import org.springframework.core.io.Resource;
 
 /**
  * Pins the requests {@link CatalogueBackendClient} sends (plan F3), each the exact URI and body the
@@ -53,6 +59,15 @@ class CatalogueBackendClientTest {
   private static final UUID OTHER = UUID.fromString("ca7a1090-0000-4000-8000-000000000002");
   private static final String EMPTY_PAGE =
       "{\"content\":[],\"page\":0,\"size\":50,\"totalElements\":0,\"totalPages\":0}";
+
+  /** An ordinary call budget far below what the check of a large catalogue takes. */
+  private static final Duration SHORT_CALL_BUDGET = Duration.ofMillis(200);
+
+  /** How long the stub backend takes for an answer: past the ordinary budget. */
+  private static final Duration SLOW_ANSWER = Duration.ofMillis(800);
+
+  private static final Resource CATALOGUE =
+      new ByteArrayResource("{\"items\":[]}".getBytes(StandardCharsets.UTF_8));
 
   private BackendClientHarness backend;
   private CatalogueBackendClient client;
@@ -223,7 +238,7 @@ class CatalogueBackendClientTest {
             + ID
             + "\",\"name\":\"Area18\",\"description\":\"ArcCorp city\",\"hidden\":true,"
             + "\"homeLocation\":false,\"version\":3,\"starmapObjectId\":null,\"p4kName\":null,"
-            + "\"p4kNameDe\":null}");
+            + "\"p4kNameDe\":null,\"uexName\":null}");
   }
 
   @Test
@@ -289,10 +304,7 @@ class CatalogueBackendClientTest {
     backend.answerJson("{}");
     backend.answerJson("{}");
 
-    client.enqueueP4kImport(
-        new org.springframework.core.io.ByteArrayResource(
-            "{\"items\":[]}".getBytes(StandardCharsets.UTF_8)),
-        "catalog.json");
+    client.enqueueP4kImport(CATALOGUE, "catalog.json");
     assertThat(client.p4kImportJobs()).isEmpty();
     client.p4kImportJob(ID);
     client.applyP4kImportJob(ID, new P4kApplyChoices(true, false, true));
@@ -308,6 +320,35 @@ class CatalogueBackendClientTest {
         "/api/v1/catalog/admin/import/p4k/jobs/"
             + ID
             + "/apply?createItemsAndShips=true&overrideMassGuard=false&overrideAppliedBuild=true");
+  }
+
+  @Test
+  void anUploadTheBackendAnswersAfterTheOrdinaryCallBudgetStillSucceeds() {
+    try (BackendClientHarness slowBackend = BackendClientHarness.start(SHORT_CALL_BUDGET)) {
+      slowBackend.answerJsonAfter(
+          SLOW_ANSWER, "{\"id\":\"" + ID + "\",\"kind\":\"PREVIEW\",\"status\":\"PENDING\"}");
+
+      P4kImportJobDto job =
+          new CatalogueBackendClient(slowBackend.backendApiClient())
+              .enqueueP4kImport(CATALOGUE, "catalog.json");
+
+      assertThat(job).isNotNull();
+      assertThat(job.id()).isEqualTo(ID.toString());
+    }
+  }
+
+  @Test
+  void aJobListTheBackendAnswersAfterTheOrdinaryCallBudgetTimesOut() {
+    try (BackendClientHarness slowBackend = BackendClientHarness.start(SHORT_CALL_BUDGET)) {
+      slowBackend.answerJsonAfter(SLOW_ANSWER, "[]");
+      CatalogueBackendClient slowClient =
+          new CatalogueBackendClient(slowBackend.backendApiClient());
+
+      assertThatThrownBy(slowClient::p4kImportJobs)
+          .isInstanceOfSatisfying(
+              BackendServiceException.class,
+              failure -> assertThat(failure.getStatusCode()).isEqualTo(504));
+    }
   }
 
   @Test

@@ -22,14 +22,16 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
 import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationReferenceDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
-import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository.StationStoragePlaceRow;
+import de.greluc.krt.profit.basetool.backend.kernel.BusinessConflictException;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.kernel.LikePatterns;
 import de.greluc.krt.profit.basetool.backend.kernel.ListPages;
 import de.greluc.krt.profit.basetool.backend.kernel.OptimisticLock;
 import de.greluc.krt.profit.basetool.backend.platform.api.CacheConfig;
+import java.time.Duration;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
@@ -37,8 +39,11 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -47,6 +52,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -61,10 +67,26 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class StarmapAdminService {
 
+  /**
+   * How long a link write waits for the lock: at most half the frontend's shortest limit, so the
+   * write or its refusal answers before the frontend gives up on the request.
+   */
+  static final Duration LOCK_WAIT = Duration.ofMillis(1500);
+
+  /** The label the shared sync lock logs while a link changes. */
+  private static final String LINK_LOCK_LABEL = "starmap link change";
+
+  /** The label the shared sync lock logs while a storage place moves. */
+  private static final String RELINK_LOCK_LABEL = "storage place relink";
+
   private final StarmapObjectRepository objectRepository;
   private final StarmapPlaceRows placeRows;
   private final StarmapVisibility visibility;
   private final LocationRepository locationRepository;
+  private final UexStoragePlaceRows uexStoragePlaceRows;
+  private final StarmapLinkChanger linkChanger;
+  private final StoragePlaceRelinker storagePlaceRelinker;
+  private final SyncCoordinator syncCoordinator;
   private final AuditRecorder auditRecorder;
   private final CatalogueAdminLiveSync adminLiveSync;
 
@@ -73,7 +95,8 @@ public class StarmapAdminService {
    *
    * @param starSystem the star system folder to show, or {@code null} for all
    * @param type the type to show, or {@code null} for all
-   * @param query a fragment of the class name or either name, or {@code null}
+   * @param query a fragment of the class name or either name, compared without blanks, or {@code
+   *     null}
    * @param pageable the page and its sort
    * @return the page of objects
    */
@@ -87,12 +110,12 @@ public class StarmapAdminService {
         objectRepository.search(
             lower(starSystem),
             lower(type),
-            query == null ? null : LikePatterns.contains(query.toLowerCase(Locale.ROOT)),
+            query == null ? null : LikePatterns.contains(nameKey(query)),
             pageable);
     Set<String> liveSystems = visibility.liveSystems();
-    Map<UUID, UUID> places = storagePlaces(page.getContent());
+    Map<UUID, String> places = storagePlaces(page.getContent());
     Map<UUID, StarmapObject> inventories = storageInventories(page.getContent());
-    return page.map(o -> toDto(o, liveSystems, places.get(o.getId()), inventoryOf(o, inventories)));
+    return page.map(o -> toDto(o, liveSystems, places, inventoryOf(o, inventories)));
   }
 
   /**
@@ -129,7 +152,7 @@ public class StarmapAdminService {
     return toDto(
         object,
         visibility.liveSystems(),
-        storagePlaces(one).get(object.getId()),
+        storagePlaces(one),
         inventoryOf(object, storageInventories(one)));
   }
 
@@ -137,7 +160,7 @@ public class StarmapAdminService {
    * Pages the rows of one UEX location table with their links, ordered by name.
    *
    * @param kind the table
-   * @param query a fragment of the row's name, or {@code null}
+   * @param query a fragment of the row's name, compared without blanks, or {@code null}
    * @param unlinkedOnly whether only unlinked rows are listed
    * @param pageable the page
    * @return the page of rows
@@ -148,89 +171,71 @@ public class StarmapAdminService {
       @Nullable String query,
       boolean unlinkedOnly,
       @NotNull Pageable pageable) {
-    String fragment = lower(query);
+    String fragment = query == null ? "" : nameKey(query);
     List<StarmapPlaceRow> rows =
         placeRows.rows(kind).stream()
             .filter(r -> !unlinkedOnly || r.starmapObjectId() == null)
             .filter(r ->
-                fragment == null
-                    || (r.name() != null && r.name().toLowerCase(Locale.ROOT).contains(fragment)))
+                fragment.isEmpty() || (r.name() != null && nameKey(r.name()).contains(fragment)))
             .sorted(
                 Comparator.comparing(
                     StarmapPlaceRow::name, Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER)))
             .toList();
     Page<StarmapPlaceRow> page = ListPages.page(rows, pageable);
-    Map<UUID, StarmapObject> objects = linkedObjects(page.getContent());
-    return page.map(
-        r -> toDto(r, r.starmapObjectId() == null ? null : objects.get(r.starmapObjectId())));
+    Map<UUID, StationStoragePlaceRow> storagePlaces = uexStoragePlaceRows.storagePlacesByStation();
+    Map<UUID, StarmapObject> objects = shownObjects(page.getContent(), storagePlaces);
+    return page.map(r -> toDto(r, objects, storagePlaces.get(r.id())));
   }
 
   /**
-   * Sets, clears or releases a UEX location row's starmap link by hand (REQ-P4K-035), when the row
-   * still holds the link the admin saw.
+   * Sets, clears or releases a UEX location row's starmap link by hand (REQ-P4K-035), unless a
+   * catalogue import or sync is running.
    *
-   * @param kind the table
-   * @param id the row
-   * @param action what the admin does
-   * @param starmapObjectId the object for {@link StarmapLinkAction#SET}, else ignored
-   * @param expectedStarmapObjectId the link the admin saw
-   * @param expectedManual the manual flag the admin saw
+   * @param change the change with the state the admin saw
    * @return the row after the change
-   * @throws de.greluc.krt.profit.basetool.backend.kernel.NotFoundException when the row or the
-   *     object does not exist
-   * @throws BadRequestException when {@code SET} names no object
-   * @throws ObjectOptimisticLockingFailureException when the row's link changed meanwhile
+   * @throws BusinessConflictException when an import or sync is running, or the change is refused
    */
-  @Transactional
-  @CacheEvict(cacheNames = CacheConfig.LOCATIONS_CACHE, allEntries = true)
+  @Transactional(propagation = Propagation.SUPPORTS)
   @NotNull
-  public StarmapPlaceLinkDto changeLink(
-      @NotNull StarmapPlaceKind kind,
-      @NotNull UUID id,
-      @NotNull StarmapLinkAction action,
-      @Nullable UUID starmapObjectId,
-      @Nullable UUID expectedStarmapObjectId,
-      boolean expectedManual) {
-    StarmapPlaceRow row = requireRow(kind, id);
-    StarmapObject target =
-        switch (action) {
-          case SET -> {
-            if (starmapObjectId == null) {
-              throw new BadRequestException("A link names the starmap object.");
-            }
-            yield requireObject(starmapObjectId);
-          }
-          case CLEAR -> null;
-          case RELEASE ->
-              row.starmapObjectId() == null ? null : requireObject(row.starmapObjectId());
-        };
-    UUID targetId = target == null ? null : target.getId();
-    boolean written =
-        placeRows.manualLink(
-            kind,
-            id,
-            targetId,
-            action != StarmapLinkAction.RELEASE,
-            expectedStarmapObjectId,
-            expectedManual);
-    if (!written) {
-      throw new ObjectOptimisticLockingFailureException(kind.getTable(), id);
+  public StarmapPlaceLinkDto changeLink(@NotNull StarmapLinkChange change) {
+    return whileNoSyncRuns(LINK_LOCK_LABEL, () -> linkChanger.change(change));
+  }
+
+  /**
+   * Moves the storage place of a city or space station to another object by relinking the station
+   * (REQ-P4K-117), unless a catalogue import or sync is running.
+   *
+   * @param move the move the admin confirmed
+   * @return the station's row after the move
+   * @throws BusinessConflictException when an import or sync is running, or the move is refused
+   */
+  @Transactional(propagation = Propagation.SUPPORTS)
+  @NotNull
+  public StarmapPlaceLinkDto relinkStoragePlace(StoragePlaceRelinker.@NotNull Relink move) {
+    return whileNoSyncRuns(RELINK_LOCK_LABEL, () -> storagePlaceRelinker.relink(move));
+  }
+
+  /**
+   * Runs a link write, its transaction included, under the lock the imports and syncs share, so it
+   * never waits for a starmap object an import holds while the import waits for one of its own. It
+   * waits {@link #LOCK_WAIT} for the lock.
+   *
+   * @param label the name the lock logs
+   * @param write the write
+   * @return the row after the write
+   * @throws BusinessConflictException when the lock stays held, by an import, a sync or another
+   *     admin's change
+   */
+  @NotNull
+  private StarmapPlaceLinkDto whileNoSyncRuns(
+      @NotNull String label, @NotNull Supplier<StarmapPlaceLinkDto> write) {
+    AtomicReference<StarmapPlaceLinkDto> written = new AtomicReference<>();
+    if (!syncCoordinator.tryRunExclusively(label, LOCK_WAIT, () -> written.set(write.get()))) {
+      throw new BusinessConflictException(
+          "A P4K import, a Wiki or UEX sync or another admin's change is running; change the link"
+              + " once it has finished.");
     }
-    auditRecorder.record(
-        switch (action) {
-          case SET -> CatalogueAuditEventType.CATALOGUE_STARMAP_LINK_SET;
-          case CLEAR -> CatalogueAuditEventType.CATALOGUE_STARMAP_LINK_CLEARED;
-          case RELEASE -> CatalogueAuditEventType.CATALOGUE_STARMAP_LINK_RELEASED;
-        },
-        id,
-        row.name(),
-        null,
-        AuditDetails.of("kind", kind.name())
-            .with("starmapObjectId", targetId)
-            .with("previousStarmapObjectId", row.starmapObjectId()));
-    adminLiveSync.starmapLinksChanged();
-    StarmapPlaceRow after = requireRow(kind, id);
-    return toDto(after, target);
+    return Objects.requireNonNull(written.get());
   }
 
   /**
@@ -245,32 +250,19 @@ public class StarmapAdminService {
   }
 
   /**
-   * Loads a UEX location row.
-   *
-   * @param kind the table
-   * @param id the row
-   * @return the row
-   */
-  @NotNull
-  private StarmapPlaceRow requireRow(@NotNull StarmapPlaceKind kind, @NotNull UUID id) {
-    return Entities.require(placeRows.row(kind, id), "UEX location not found");
-  }
-
-  /**
    * Reads the storage places on a set of objects.
    *
    * @param objects the objects
-   * @return the storage place id by object id
+   * @return the places' curated names by their id, which is the object's (REQ-P4K-115)
    */
   @NotNull
-  private Map<UUID, UUID> storagePlaces(@NotNull List<StarmapObject> objects) {
-    if (objects.isEmpty()) {
-      return Map.of();
-    }
-    return locationRepository
-        .findByStarmapObjectIdIn(objects.stream().map(StarmapObject::getId).toList())
-        .stream()
-        .collect(Collectors.toMap(Location::getStarmapObjectId, Location::getId));
+  private Map<UUID, String> storagePlaces(@NotNull List<StarmapObject> objects) {
+    return objects.isEmpty()
+        ? Map.of()
+        : locationRepository
+            .findReferencesIn(objects.stream().map(StarmapObject::getId).toList())
+            .stream()
+            .collect(Collectors.toMap(LocationReferenceDto::id, LocationReferenceDto::name));
   }
 
   /**
@@ -304,15 +296,27 @@ public class StarmapAdminService {
   }
 
   /**
-   * Reads the objects a page of rows links to.
+   * Reads the objects some rows link to and the objects their storage places stand for.
    *
    * @param rows the rows
+   * @param storagePlaces the storage places by row
    * @return the objects by id
    */
   @NotNull
-  private Map<UUID, StarmapObject> linkedObjects(@NotNull List<StarmapPlaceRow> rows) {
+  private Map<UUID, StarmapObject> shownObjects(
+      @NotNull List<StarmapPlaceRow> rows,
+      @NotNull Map<UUID, StationStoragePlaceRow> storagePlaces) {
+    Stream<UUID> placed =
+        rows.stream()
+            .map(row -> storagePlaces.get(row.id()))
+            .filter(Objects::nonNull)
+            .map(StationStoragePlaceRow::getLocationId);
     return objectsById(
-        rows.stream().map(StarmapPlaceRow::starmapObjectId).filter(Objects::nonNull).toList());
+        Stream.concat(
+                rows.stream().map(StarmapPlaceRow::starmapObjectId).filter(Objects::nonNull),
+                placed)
+            .distinct()
+            .toList());
   }
 
   /**
@@ -334,7 +338,7 @@ public class StarmapAdminService {
    *
    * @param o the object
    * @param liveSystems the live star systems
-   * @param storagePlaceId the storage place on it, or {@code null}
+   * @param storagePlaces the storage places' names by object
    * @param inventory the object whose storage it uses, or {@code null}
    * @return its DTO
    */
@@ -342,9 +346,8 @@ public class StarmapAdminService {
   private static StarmapObjectAdminDto toDto(
       @NotNull StarmapObject o,
       @NotNull Set<String> liveSystems,
-      @Nullable UUID storagePlaceId,
+      @NotNull Map<UUID, String> storagePlaces,
       @Nullable StarmapObject inventory) {
-    Integer slots = o.getStorageSlots();
     return new StarmapObjectAdminDto(
         o.getId(),
         Objects.requireNonNullElse(o.getVersion(), 0L),
@@ -360,42 +363,41 @@ public class StarmapAdminService {
         o.getVisibilityOverride(),
         StarmapVisibility.isVisible(o, liveSystems),
         o.isP4kRetired(),
-        storagePlaceId,
-        slots == null
-            ? null
-            : new StarmapStorageDto(
-                slots,
-                o.getStorageVisibleToPlayer(),
-                o.getStorageLawful(),
-                o.getStorageImpoundLocation()),
-        inventory == null
-            ? null
-            : new StarmapObjectRefDto(
-                inventory.getId(),
-                inventory.getClassName(),
-                inventory.getName(),
-                inventory.getNameDe()));
+        storagePlaces.containsKey(o.getId()) ? o.getId() : null,
+        storagePlaces.get(o.getId()),
+        StarmapStorageDto.of(o),
+        inventory == null ? null : StarmapObjectRefDto.of(inventory));
   }
 
   /**
    * Maps a UEX location row.
    *
    * @param row the row
-   * @param object its linked object, or {@code null}
+   * @param objects the objects by id, as {@link #shownObjects} reads them
+   * @param storagePlace its storage place, or {@code null}
    * @return its DTO
    */
   @NotNull
   private static StarmapPlaceLinkDto toDto(
-      @NotNull StarmapPlaceRow row, @Nullable StarmapObject object) {
-    return new StarmapPlaceLinkDto(
-        row.kind(),
-        row.id(),
-        row.name(),
-        row.starSystem(),
-        row.starmapObjectId(),
-        object == null ? null : object.getP4kUuid(),
-        object == null ? null : object.getClassName(),
-        row.manual());
+      @NotNull StarmapPlaceRow row,
+      @NotNull Map<UUID, StarmapObject> objects,
+      @Nullable StationStoragePlaceRow storagePlace) {
+    return StarmapPlaceLinkDto.of(
+        row,
+        row.starmapObjectId() == null ? null : objects.get(row.starmapObjectId()),
+        storagePlace,
+        storagePlace == null ? null : objects.get(storagePlace.getLocationId()));
+  }
+
+  /**
+   * Folds a name or a search text to what the searches compare.
+   *
+   * @param text the name or the search text
+   * @return the text in lower case and without blanks
+   */
+  @NotNull
+  private static String nameKey(@NotNull String text) {
+    return text.toLowerCase(Locale.ROOT).replace(" ", "");
   }
 
   /**

@@ -22,7 +22,6 @@ package de.greluc.krt.profit.basetool.backend.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import de.greluc.krt.profit.basetool.backend.catalogue.api.CityRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
@@ -68,7 +67,6 @@ class MaterialExchangeStockLinksDataTest {
 
   @Autowired private InventoryStolenMarkService stolenMarkService;
 
-  @Autowired private CityRepository cityRepository;
   @Autowired private InventoryCheckoutService checkoutService;
   @Autowired private InventoryItemRepository inventoryItemRepository;
   @Autowired private UserRepository userRepository;
@@ -156,7 +154,7 @@ class MaterialExchangeStockLinksDataTest {
   private Location location() {
     Location location = new Location();
     location.setName("Hub-" + UUID.randomUUID());
-    return locationRepository.save(TestPlaces.onOwnCity(location, cityRepository));
+    return locationRepository.save(TestPlaces.onOwnObject(location, jdbc));
   }
 
   private InventoryItem row(User user, Material material, Location location, double amount) {

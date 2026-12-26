@@ -45,10 +45,9 @@ public class InventoryForm {
   public static final int MAX_ENTRIES = 50;
 
   /** The entries of the booking in the order the member entered them; one at least. */
-  @Valid
   @NotNull
   @Size(min = 1, max = MAX_ENTRIES)
-  private List<Entry> entries = new ArrayList<>(List.of(new Entry()));
+  private List<@Valid Entry> entries = new ArrayList<>(List.of(new Entry()));
 
   private UUID jobOrderId;
 

@@ -54,6 +54,7 @@ public class UexScheduler {
   private final UexManufacturerService uexManufacturerService;
   private final UexVehicleService uexVehicleService;
   private final UexUniverseSyncService uexUniverseSyncService;
+  private final UexStoragePlaceRows uexStoragePlaceRows;
   private final UexRefinerySyncService uexRefinerySyncService;
   private final UexItemSyncService uexItemSyncService;
   private final UexItemPriceSyncService uexItemPriceSyncService;
@@ -93,8 +94,9 @@ public class UexScheduler {
    * they have run.
    *
    * <p>A {@code finally} block evicts the master-data caches via {@link
-   * MasterDataCacheEvictionService#evictUexSyncedMasterData()} and reconciles the refinery terminal
-   * flags, even after an abort.
+   * MasterDataCacheEvictionService#evictUexSyncedMasterData()}, reconciles the refinery terminal
+   * flags and completes the storage places' cities and space stations (REQ-P4K-036), even after an
+   * abort.
    *
    * @return the number of {@code game_item} rows the item sync upserted this run ({@code 0} if the
    *     sweep aborted before the item step ran)
@@ -130,15 +132,25 @@ public class UexScheduler {
       runStep(SyncAggregate.REFINERY_YIELD, uexRefinerySyncService::syncRefineryYields);
       requireComplete(SyncAggregate.SHIP_TYPE, shipTypes);
     } finally {
-      try {
-        uexUniverseSyncService.reconcileRefineryTerminalFlags();
-      } catch (RuntimeException e) {
-        log.error(
-            "Refinery-terminal flag reconciliation failed; flags keep their previous values", e);
-      }
+      reconcile("Refinery-terminal flag", uexUniverseSyncService::reconcileRefineryTerminalFlags);
+      reconcile("Storage-place reference", uexStoragePlaceRows::completeReferences);
       masterDataCacheEvictionService.evictUexSyncedMasterData();
     }
     return itemsProcessed;
+  }
+
+  /**
+   * Runs a reconciliation after the sweep; a failure is logged and stops nothing.
+   *
+   * @param subject what it reconciles, for the log
+   * @param task the reconciliation
+   */
+  private static void reconcile(String subject, Runnable task) {
+    try {
+      task.run();
+    } catch (RuntimeException e) {
+      log.error("{} reconciliation failed; the rows keep their previous values", subject, e);
+    }
   }
 
   private void runStep(SyncAggregate aggregate, Runnable task) {

@@ -208,13 +208,7 @@ class P4kStorageRegistrationImportTest {
     assertThat(restStopRow.storage()).isEqualTo(new StarmapStorageDto(2, true, true, false));
     assertThat(restStopRow.storageInventory()).isNull();
     assertThat(starRow.storage()).isNull();
-    assertThat(starRow.storageInventory())
-        .isEqualTo(
-            new StarmapObjectRefDto(
-                restStop.getId(),
-                restStop.getClassName(),
-                restStop.getName(),
-                restStop.getNameDe()));
+    assertThat(starRow.storageInventory()).isEqualTo(StarmapObjectRefDto.of(restStop));
   }
 
   /**

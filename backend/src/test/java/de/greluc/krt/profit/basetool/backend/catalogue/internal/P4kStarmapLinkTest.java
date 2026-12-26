@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDomain;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditService;
@@ -31,6 +32,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.SpaceStation;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.SpaceStationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Terminal;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
+import de.greluc.krt.profit.basetool.backend.kernel.BusinessConflictException;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -72,6 +74,7 @@ class P4kStarmapLinkTest {
   @Autowired private StarmapAdminService adminService;
   @Autowired private P4kReviewCaseRepository caseRepository;
   @Autowired private AuditService auditService;
+  @Autowired private LocationService locationService;
 
   private P4kImportRuns runs;
   private P4kStarmapFixtures fixtures;
@@ -97,6 +100,10 @@ class P4kStarmapLinkTest {
 
   private UUID linkOf(StarmapPlaceKind kind, UUID rowId) {
     return placeRows.row(kind, rowId).orElseThrow().starmapObjectId();
+  }
+
+  private SeenStarmapObject seenOf(UUID guid) {
+    return P4kStarmapFixtures.seen(objectRepository.findByP4kUuid(guid).orElseThrow());
   }
 
   private UUID idOf(UUID guid) {
@@ -195,12 +202,15 @@ class P4kStarmapLinkTest {
     City city = fixtures.city("Krt Lorville", P4kStarmapFixtures.SYSTEM, "Krt Hurston");
     runs.apply(tree(), false);
     adminService.changeLink(
-        StarmapPlaceKind.CITY,
-        city.getId(),
-        StarmapLinkAction.SET,
-        idOf(OTHER_LORVILLE),
-        idOf(LORVILLE),
-        false);
+        new StarmapLinkChange(
+            StarmapPlaceKind.CITY,
+            city.getId(),
+            StarmapLinkAction.SET,
+            seenOf(OTHER_LORVILLE),
+            null,
+            false,
+            idOf(LORVILLE),
+            false));
 
     runs.apply(tree(), false);
 
@@ -243,7 +253,15 @@ class P4kStarmapLinkTest {
     runs.apply(tree(), false);
 
     adminService.changeLink(
-        StarmapPlaceKind.CITY, city.getId(), StarmapLinkAction.SET, idOf(LORVILLE), null, false);
+        new StarmapLinkChange(
+            StarmapPlaceKind.CITY,
+            city.getId(),
+            StarmapLinkAction.SET,
+            seenOf(LORVILLE),
+            null,
+            false,
+            null,
+            false));
     runs.apply(tree(), false);
 
     assertThat(
@@ -278,12 +296,15 @@ class P4kStarmapLinkTest {
     Terminal manual = terminal("Krt Admin - Krt Lorville");
     runs.apply(tree(), false);
     adminService.changeLink(
-        StarmapPlaceKind.TERMINAL,
-        manual.getId(),
-        StarmapLinkAction.SET,
-        idOf(LORVILLE),
-        null,
-        false);
+        new StarmapLinkChange(
+            StarmapPlaceKind.TERMINAL,
+            manual.getId(),
+            StarmapLinkAction.SET,
+            seenOf(LORVILLE),
+            null,
+            false,
+            null,
+            false));
 
     runs.apply(tree(), false);
 
@@ -334,5 +355,96 @@ class P4kStarmapLinkTest {
                 P4kReviewReason.STARMAP_LINK_NOT_FOUND))
         .hasValueSatisfying(
             c -> assertThat(c.getResolution()).isEqualTo(P4kReviewResolution.RESOLVED));
+  }
+
+  /**
+   * Creates the storage place of the linked test city.
+   *
+   * @return the place's name
+   */
+  private String placeOnLorville() {
+    return locationService
+        .createLocation(
+            P4kStarmapFixtures.placeOn(
+                objectRepository.findByP4kUuid(LORVILLE).orElseThrow(), "Krt Lorville Depot"))
+        .getName();
+  }
+
+  @Test
+  void aCityWithAStoragePlace_keepsItsLink_whenARunWouldUnlinkIt_andOpensOneCase() {
+    City city = fixtures.city("Krt Lorville", P4kStarmapFixtures.SYSTEM, "Krt Hurston");
+    runs.apply(tree(), false);
+    placeOnLorville();
+
+    city.setPlanetName("Krt Unknown Planet");
+    cityRepository.saveAndFlush(city);
+    runs.apply(tree(), false);
+    runs.apply(tree(), false);
+
+    assertThat(linkOf(StarmapPlaceKind.CITY, city.getId())).isEqualTo(idOf(LORVILLE));
+    assertThat(
+            linkCase(StarmapPlaceKind.CITY, city.getId(), P4kReviewReason.STARMAP_LINK_PROTECTED))
+        .hasValueSatisfying(c -> assertThat(c.getStatus()).isEqualTo(P4kReviewStatus.OPEN));
+    assertThat(
+            linkCase(StarmapPlaceKind.CITY, city.getId(), P4kReviewReason.STARMAP_LINK_AMBIGUOUS))
+        .isEmpty();
+  }
+
+  @Test
+  void aCityWithAStoragePlace_keepsItsLink_whenARunWouldRelinkIt_untilTheMatchReturns() {
+    fixtures.planet("Krt ArcCorp", P4kStarmapFixtures.SYSTEM);
+    City city = fixtures.city("Krt Lorville", P4kStarmapFixtures.SYSTEM, "Krt Hurston");
+    runs.apply(tree(), false);
+    placeOnLorville();
+
+    city.setPlanetName("Krt ArcCorp");
+    cityRepository.saveAndFlush(city);
+    runs.apply(tree(), false);
+
+    assertThat(linkOf(StarmapPlaceKind.CITY, city.getId())).isEqualTo(idOf(LORVILLE));
+    assertThat(
+            linkCase(StarmapPlaceKind.CITY, city.getId(), P4kReviewReason.STARMAP_LINK_PROTECTED))
+        .hasValueSatisfying(c -> assertThat(c.getStatus()).isEqualTo(P4kReviewStatus.OPEN));
+
+    city.setPlanetName("Krt Hurston");
+    cityRepository.saveAndFlush(city);
+    runs.apply(tree(), false);
+
+    assertThat(
+            linkCase(StarmapPlaceKind.CITY, city.getId(), P4kReviewReason.STARMAP_LINK_PROTECTED))
+        .hasValueSatisfying(
+            c -> assertThat(c.getResolution()).isEqualTo(P4kReviewResolution.RESOLVED));
+  }
+
+  @Test
+  void theLinkOfACityWithAStoragePlace_isNotClearedByHand_andTheListNamesThePlace() {
+    City city = fixtures.city("Krt Lorville", P4kStarmapFixtures.SYSTEM, "Krt Hurston");
+    runs.apply(tree(), false);
+    final String placeName = placeOnLorville();
+    UUID lorville = idOf(LORVILLE);
+
+    assertThatThrownBy(() ->
+            adminService.changeLink(
+                new StarmapLinkChange(
+                    StarmapPlaceKind.CITY,
+                    city.getId(),
+                    StarmapLinkAction.CLEAR,
+                    null,
+                    null,
+                    false,
+                    lorville,
+                    false)))
+        .isInstanceOf(BusinessConflictException.class);
+
+    assertThat(linkOf(StarmapPlaceKind.CITY, city.getId())).isEqualTo(lorville);
+    assertThat(
+            adminService
+                .places(StarmapPlaceKind.CITY, "krt lorville", false, PageRequest.of(0, 20))
+                .getContent())
+        .singleElement()
+        .satisfies(row -> {
+          assertThat(row.storagePlaceId()).isNotNull();
+          assertThat(row.storagePlaceName()).isEqualTo(placeName);
+        });
   }
 }

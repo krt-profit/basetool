@@ -67,8 +67,7 @@ public class ExchangeLocationResolver {
     }
     if (ref.name() != null) {
       Optional<Location> exact =
-          locationRepository.findFirstByNameAndHiddenFalseAndReferenceOnlyFalseOrderByIdAsc(
-              ref.name());
+          locationRepository.findFirstByNameAndHiddenFalseOrderByIdAsc(ref.name());
       return exact.isPresent() ? exact : byCutName(ref.name());
     }
     return Optional.empty();
@@ -83,9 +82,7 @@ public class ExchangeLocationResolver {
   private @NotNull Optional<Location> byCutName(@NotNull String name) {
     List<Location> cut =
         ExchangeNames.cutTo(
-            name,
-            locationRepository::findAllByNameStartingWithAndHiddenFalseAndReferenceOnlyFalse,
-            Location::getName);
+            name, locationRepository::findAllByNameStartingWithAndHiddenFalse, Location::getName);
     return cut.size() == 1 ? Optional.of(cut.getFirst()) : Optional.empty();
   }
 }

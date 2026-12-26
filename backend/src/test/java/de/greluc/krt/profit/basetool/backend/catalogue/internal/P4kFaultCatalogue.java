@@ -20,8 +20,10 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import tools.jackson.databind.JsonNode;
@@ -35,7 +37,7 @@ import tools.jackson.databind.node.ObjectNode;
 final class P4kFaultCatalogue {
 
   /** How many copies there are of what holds many values, so that an import tries many faults. */
-  private static final int SPECIMENS = 12;
+  private static final int SPECIMENS = 3;
 
   /** The record index of the first copied resistance record, which no other record has. */
   private static final long FIRST_RESISTANCE = 20_000_000;
@@ -59,27 +61,31 @@ final class P4kFaultCatalogue {
   private static final List<String> LOADING_RULES =
       List.of("configurations.cargoLoadingGlobals", "configurations.shopCommodityGlobals");
 
-  /** An RSI id no pledge of the fixture has. */
-  private static final int STORE_ID = 999_999;
+  /** The datasets with a row of an item the fixture does not list, which nobody reads. */
+  private static final List<String> WITH_UNLISTED =
+      List.of(
+          "configurations.facilities",
+          "configurations.miningLasers",
+          "configurations.turretHealth");
+
+  /** The first RSI id no pledge of the fixture has. */
+  private static final int FIRST_STORE_ID = 999_000;
 
   private final ObjectNode root = P4kTestCatalogues.tree();
 
   /** Completes the fixture. */
   P4kFaultCatalogue() {
-    addSpecimens();
+    P4kFaultValues values = new P4kFaultValues(root);
+    values.complete();
+    values.mount(addSpecimens());
     completeDamage();
     addLists();
     addPools();
     completeStarmap();
-    P4kReducedRecords.rows(root, P4kReducedRecords.STORE_SLUGS)
-        .addObject()
-        .put("rsiId", STORE_ID)
-        .put("slug", "krt-slug")
-        .put("storeName", "Krt Store Name")
-        .put("className", "KRT_Class")
-        .put("shipGuid", P4kTestCatalogues.PLAYER_SHIP.toString())
-        .put("retired", false);
+    addStoreSlugs();
+    removeUnlisted();
     P4kPowerPoolFixtures.addNetwork(root, P4kTestCatalogues.PLAYER_SHIP, "FixedPowerPool");
+    values.limitPowerPool();
   }
 
   /**
@@ -93,7 +99,9 @@ final class P4kFaultCatalogue {
   }
 
   /** Adds the copies of the specimen, each with a loadout of its own. */
-  private void addSpecimens() {
+  @NotNull
+  private List<UUID> addSpecimens() {
+    List<UUID> items = new ArrayList<>();
     P4kCellSpecimen specimen = new P4kCellSpecimen();
     ArrayNode loadouts = P4kReducedRecords.rows(root, P4kCatalogue.LOADOUTS);
     ObjectNode loadout =
@@ -104,6 +112,7 @@ final class P4kFaultCatalogue {
                 .orElseThrow();
     for (int copy = 0; copy < SPECIMENS; copy++) {
       UUID item = UUID.randomUUID();
+      items.add(item);
       specimen.addTo(
           root,
           item,
@@ -114,6 +123,7 @@ final class P4kFaultCatalogue {
       addBlueprint(item, FIRST_BLUEPRINT + copy);
       loadouts.add(loadout.deepCopy().put("entityKind", "item").put("entityGuid", item.toString()));
     }
+    return items;
   }
 
   /** Gives every bullet of the specimens the damage of the fixture's, which states each channel. */
@@ -230,16 +240,47 @@ final class P4kFaultCatalogue {
     rows.add(row);
   }
 
-  /** Gives the first starmap object an amenity and a jump gate. */
+  /** Gives the first starmap objects an amenity and a jump gate each. */
   private void completeStarmap() {
-    String amenity = UUID.randomUUID().toString();
-    P4kReducedRecords.rows(root, "definitions.starmapAmenities")
-        .addObject()
-        .put("guid", amenity)
-        .put("name", "Krt Clinic");
-    ObjectNode object =
-        (ObjectNode) P4kReducedRecords.rows(root, P4kReducedRecords.STARMAP_OBJECTS).get(0);
-    object.putArray("amenities").addObject().put("guid", amenity).put("recordPath", "records/krt");
-    P4kStarmapFixtures.addGate(root, P4kReducedRecords.text(object, "guid"), "M");
+    ArrayNode objects = P4kReducedRecords.rows(root, P4kReducedRecords.STARMAP_OBJECTS);
+    for (int copy = 0; copy < SPECIMENS; copy++) {
+      String amenity = UUID.randomUUID().toString();
+      P4kReducedRecords.rows(root, "definitions.starmapAmenities")
+          .addObject()
+          .put("guid", amenity)
+          .put("name", "Krt Clinic " + copy);
+      ObjectNode object = (ObjectNode) objects.get(copy);
+      object
+          .putArray("amenities")
+          .addObject()
+          .put("guid", amenity)
+          .put("recordPath", "records/krt");
+      P4kStarmapFixtures.addGate(root, P4kReducedRecords.text(object, "guid"), "M");
+    }
+  }
+
+  /** Names the first ships in the store. */
+  private void addStoreSlugs() {
+    ArrayNode ships = P4kReducedRecords.rows(root, P4kReducedRecords.SHIPS);
+    for (int copy = 0; copy < SPECIMENS; copy++) {
+      P4kReducedRecords.rows(root, P4kReducedRecords.STORE_SLUGS)
+          .addObject()
+          .put("rsiId", FIRST_STORE_ID + copy)
+          .put("slug", "krt-slug-" + copy)
+          .put("storeName", "Krt Store Name " + copy)
+          .put("className", "KRT_Class_" + copy)
+          .put("shipGuid", P4kReducedRecords.text(ships.get(copy), "guid"))
+          .put("retired", false);
+    }
+  }
+
+  /** Takes the rows of unlisted items away, so that every fault meets a row somebody reads. */
+  private void removeUnlisted() {
+    Set<UUID> listed = Set.copyOf(P4kReducedRecords.keys(root, P4kReducedRecords.ITEMS, "guid"));
+    for (String path : WITH_UNLISTED) {
+      P4kReducedRecords.rows(root, path)
+          .removeIf(
+              row -> !listed.contains(UUID.fromString(P4kReducedRecords.text(row, "ownerGuid"))));
+    }
   }
 }

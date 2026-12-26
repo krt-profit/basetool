@@ -41,6 +41,7 @@ class CatalogueRedirectServiceTest {
   @Mock private ManufacturerRedirectRepository manufacturers;
   @Mock private ShipTypeRedirectRepository shipTypes;
   @Mock private MaterialRedirectRepository materials;
+  @Mock private StarmapObjectRedirectRepository starmapObjects;
   @InjectMocks private CatalogueRedirectService service;
 
   private static final CatalogueRedirectPair PAIR =
@@ -52,7 +53,7 @@ class CatalogueRedirectServiceTest {
     when(manufacturers.findPairs()).thenReturn(List.of(PAIR));
 
     assertThat(service.redirects(CatalogueRedirectKind.MANUFACTURER)).containsExactly(PAIR);
-    verifyNoInteractions(items, shipTypes, materials);
+    verifyNoInteractions(items, shipTypes, materials, starmapObjects);
   }
 
   /** The item kind reads the game item aliases the item merge already keeps. */
@@ -61,7 +62,7 @@ class CatalogueRedirectServiceTest {
     when(items.findPairs()).thenReturn(List.of(PAIR));
 
     assertThat(service.redirects(CatalogueRedirectKind.ITEM)).containsExactly(PAIR);
-    verifyNoInteractions(manufacturers, shipTypes, materials);
+    verifyNoInteractions(manufacturers, shipTypes, materials, starmapObjects);
   }
 
   /** The ship type kind reads the ship type aliases. */
@@ -70,7 +71,7 @@ class CatalogueRedirectServiceTest {
     when(shipTypes.findPairs()).thenReturn(List.of(PAIR));
 
     assertThat(service.redirects(CatalogueRedirectKind.SHIP_TYPE)).containsExactly(PAIR);
-    verifyNoInteractions(items, manufacturers, materials);
+    verifyNoInteractions(items, manufacturers, materials, starmapObjects);
   }
 
   /** The material kind reads the material aliases. */
@@ -79,6 +80,15 @@ class CatalogueRedirectServiceTest {
     when(materials.findPairs()).thenReturn(List.of(PAIR));
 
     assertThat(service.redirects(CatalogueRedirectKind.MATERIAL)).containsExactly(PAIR);
-    verifyNoInteractions(items, manufacturers, shipTypes);
+    verifyNoInteractions(items, manufacturers, shipTypes, starmapObjects);
+  }
+
+  /** The starmap kind reads the former ids of the objects that carry a storage place. */
+  @Test
+  void starmapRedirectsComeFromTheStarmapObjectAliases() {
+    when(starmapObjects.findPairs()).thenReturn(List.of(PAIR));
+
+    assertThat(service.redirects(CatalogueRedirectKind.STARMAP_OBJECT)).containsExactly(PAIR);
+    verifyNoInteractions(items, manufacturers, shipTypes, materials);
   }
 }

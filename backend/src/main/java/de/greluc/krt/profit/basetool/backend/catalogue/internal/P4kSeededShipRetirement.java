@@ -75,7 +75,8 @@ class P4kSeededShipRetirement {
       if (record != null
           && row.isP4kSeeded()
           && !row.isP4kRetired()
-          && P4kSeeding.forShip(P4kClosedSet.parse(P4kShipPlayability.class, record.playability()))
+          && P4kSeeding.forShip(
+                  P4kClosedSet.parse(P4kShipPlayability.class, record.playability().value()))
               == P4kSeeding.COUNT_ONLY) {
         candidates.put(Objects.requireNonNull(row.getId()), new Candidate(row, record));
       }

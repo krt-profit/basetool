@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import java.util.Objects;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -28,9 +29,31 @@ import org.jetbrains.annotations.Nullable;
  * game texts and reach admins only.
  *
  * @param id the object
+ * @param guid the object's P4K GUID
  * @param className the Record name, or {@code null}
  * @param name the English P4K name, or {@code null}
  * @param nameDe the German P4K name, or {@code null}
  */
 public record StarmapObjectRefDto(
-    @NotNull UUID id, @Nullable String className, @Nullable String name, @Nullable String nameDe) {}
+    @NotNull UUID id,
+    @NotNull UUID guid,
+    @Nullable String className,
+    @Nullable String name,
+    @Nullable String nameDe) {
+
+  /**
+   * Names an object.
+   *
+   * @param object the stored object
+   * @return the reference
+   */
+  @NotNull
+  static StarmapObjectRefDto of(@NotNull StarmapObject object) {
+    return new StarmapObjectRefDto(
+        Objects.requireNonNull(object.getId()),
+        object.getP4kUuid(),
+        object.getClassName(),
+        object.getName(),
+        object.getNameDe());
+  }
+}

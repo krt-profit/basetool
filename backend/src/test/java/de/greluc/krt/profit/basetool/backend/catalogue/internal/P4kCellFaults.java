@@ -94,11 +94,15 @@ final class P4kCellFaults {
   /** The numbers the import only calculates with. */
   private static final Pattern FACTOR =
       Pattern.compile(
-          ".*\\.(launcherDamageMultiplier=|perProjectile\\.\\w+=|damageResistance=\\.\\w+=\\.multiplier=)"
-              + "\\.finite");
+          ".*\\.(launcherDamageMultiplier=|(full|zero)DamageRange=|perProjectile\\.\\w+="
+              + "|damageResistance=\\.\\w+=\\.multiplier="
+              + "|(m(in|ax)PermittedItemSize|interiorDimensions)=\\.\\w=)\\.finite");
 
   /** The key of a port's name, which is not stored when it is encrypted. */
   private static final Pattern PORT_NAME = Pattern.compile("loadouts\\[].*\\.displayNameKey");
+
+  /** The states of a cell that tells what the source states. */
+  private static final Set<String> READ = Set.of("present", "null", "absent");
 
   /** The parts of the catalogue that hold no value of a record. */
   private static final Set<String> HEAD = Set.of("source", "exportHealth", "completeness");
@@ -254,7 +258,8 @@ final class P4kCellFaults {
 
   /**
    * Lists what can be wrong with a value. A field an object lacks counts for the fields of a row
-   * only: the shape of a nested value is not checked.
+   * only: the shape of a nested value is not checked. A cell the catalogue cannot read anyway can
+   * only be read as one without a value.
    *
    * @param path the place of the value
    * @param node the value as stored, a sourced cell or a plain node
@@ -290,7 +295,9 @@ final class P4kCellFaults {
   @NotNull
   private static List<Fault> ofNode(@NotNull JsonNode node) {
     List<Fault> faults = new ArrayList<>();
-    if (isCell(node)) {
+    if (isCell(node) && !READ.contains(node.get("state").asString())) {
+      faults.add(state("absent", Effect.MAY_REPLACE));
+    } else if (isCell(node)) {
       faults.add(state("unreadable", Effect.KEEPS));
       faults.add(state("absent", Effect.MAY_REPLACE));
       faults.add(
@@ -305,7 +312,7 @@ final class P4kCellFaults {
                 fault.effect(),
                 cell -> {
                   JsonNode changed = fault.change().apply(cell.get("value").deepCopy());
-                  return ((ObjectNode) cell).set("value", changed);
+                  return ((ObjectNode) cell).put("state", "present").set("value", changed);
                 },
                 fault.states()));
       }
@@ -325,7 +332,7 @@ final class P4kCellFaults {
   private static List<Fault> ofValue(@NotNull JsonNode value) {
     List<Fault> faults = new ArrayList<>();
     if (value.isNull()) {
-      faults.add(json("wrong type", Effect.KEEPS, "{\"unexpected\":true}"));
+      faults.add(json("wrong type", Effect.KEEPS, "[true]"));
       return faults;
     }
     faults.add(json("JSON null", Effect.MAY_REPLACE, "null"));
@@ -350,7 +357,7 @@ final class P4kCellFaults {
       faults.add(
           value.path(0).isNumber()
               ? entry("bad entry: word", '"' + UNKNOWN_WORD + '"')
-              : entry("bad entry: number", "5"));
+              : entry("bad entry: number", NUMBER));
       faults.add(entry(EMPTY_ENTRY, "null"));
       faults.add(
           entry(

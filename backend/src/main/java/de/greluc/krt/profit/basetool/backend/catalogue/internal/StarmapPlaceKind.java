@@ -173,9 +173,19 @@ public enum StarmapPlaceKind {
   }
 
   /**
+   * Whether a storage place references rows of this table (REQ-P4K-036).
+   *
+   * @return {@code true} for the cities and the space stations
+   */
+  public boolean isOnStoragePlaces() {
+    return this == CITY || this == SPACE_STATION;
+  }
+
+  /**
    * The native query that reads every row of the table as a {@link StarmapPlaceRow}: id, UEX id,
    * name, nickname, the star system, planet, orbit, moon, city, space station and outpost names,
-   * the live flag, the terminal type, the link and its manual flag.
+   * the live flag, the terminal type, the link, its manual flag and whether the last complete UEX
+   * feed contained the row.
    *
    * @return the query text
    */
@@ -202,8 +212,26 @@ public enum StarmapPlaceKind {
         + column(Parent.OUTPOST)
         + ", is_available_live, "
         + (this == TERMINAL ? "type" : NO_TEXT)
-        + ", starmap_object_id, starmap_link_manual FROM "
+        + ", starmap_object_id, starmap_link_manual, "
+        + (isOnStoragePlaces() ? "uex_reported" : "TRUE")
+        + " FROM "
         + table;
+  }
+
+  /**
+   * The native statement that notes which rows of a table a complete UEX feed contained; it writes
+   * only the rows whose note changes. Only the tables {@link #isOnStoragePlaces} names keep it.
+   *
+   * @return the statement with the parameter {@code uexIds}, an {@code int[]} literal of the feed's
+   *     ids
+   */
+  @NotNull
+  String reportedStatement() {
+    return "UPDATE "
+        + table
+        + " SET uex_reported = NOT uex_reported WHERE uex_reported <> COALESCE("
+        + uexIdColumn
+        + " = ANY(CAST(:uexIds AS INT[])), FALSE)";
   }
 
   /**

@@ -41,6 +41,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.QuantityType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.RefiningMethod;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.StoragePlaceCreateRequest;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Terminal;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.CityService;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.FrequencyTypeService;
@@ -531,19 +532,19 @@ class CachedCatalogueEntityInvariantTest {
                           locationService.getLocation(id).version(),
                           null,
                           null,
+                          null,
                           null)));
         });
     cases.put(
-        "LocationService#hidePlacesOnStarmapObject",
+        "LocationService#hideStoragePlace",
         () -> {
           Location place = trackLocation(locationService.createLocation(newLocation()));
           UUID id = place.getId();
-          UUID node = place.getStarmapObjectId();
           return new Case(
               () -> locationService.getLocation(id),
               () ->
                   transactionTemplate.executeWithoutResult(
-                      _ -> locationService.hidePlacesOnStarmapObject(node)));
+                      _ -> locationService.hideStoragePlace(id)));
         });
     cases.put(
         "LocationService#deleteLocation",
@@ -983,13 +984,17 @@ class CachedCatalogueEntityInvariantTest {
     return jobType;
   }
 
-  private Location newLocation() {
-    UUID node = TestPlaces.visibleNode(new JdbcTemplate(dataSource));
+  private StoragePlaceCreateRequest newLocation() {
+    JdbcTemplate jdbc = new JdbcTemplate(dataSource);
+    UUID node = TestPlaces.visibleNode(jdbc);
     cleanup.push(() -> deleteRow(SeededTable.STARMAP_OBJECT, node));
-    Location location = new Location();
-    location.setName("G19 location " + UUID.randomUUID());
-    location.setStarmapObjectId(node);
-    return location;
+    return new StoragePlaceCreateRequest(
+        "G19 location " + UUID.randomUUID(),
+        null,
+        false,
+        false,
+        node,
+        TestPlaces.guidOf(jdbc, node));
   }
 
   private UUID location() {

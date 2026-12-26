@@ -75,6 +75,7 @@ class CatalogueCuratorAccessTest {
         "/api/v1/catalog/admin/factions",
         "/api/v1/catalog/admin/starmap/objects",
         "/api/v1/catalog/admin/starmap/storage-proposals",
+        "/api/v1/catalog/admin/starmap/waiting-places",
         "/api/v1/catalog/admin/game-items");
   }
 

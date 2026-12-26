@@ -24,7 +24,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import de.greluc.krt.profit.basetool.backend.catalogue.api.CityRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
@@ -63,6 +62,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -81,7 +81,7 @@ class JobOrderHandoverCompletionIntegrationTest {
 
   @Autowired private JobOrderHandoverService jobOrderHandoverService;
 
-  @Autowired private CityRepository cityRepository;
+  @Autowired private JdbcTemplate jdbc;
 
   @Autowired private JobOrderRepository jobOrderRepository;
   @Autowired private InventoryItemRepository inventoryItemRepository;
@@ -134,8 +134,8 @@ class JobOrderHandoverCompletionIntegrationTest {
 
       Location location = new Location();
       location.setName("Hub-" + UUID.randomUUID());
-      location = locationRepository.save(TestPlaces.onOwnCity(location, cityRepository));
-      committed.city(location.getCity().getId());
+      location = locationRepository.save(TestPlaces.onOwnObject(location, jdbc));
+      committed.place(location.getId());
 
       Material aslarite = new Material();
       aslarite.setName("Aslarite-" + UUID.randomUUID());

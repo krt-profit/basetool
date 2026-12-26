@@ -28,10 +28,12 @@ import java.util.UUID;
  * reference on the admin starmap page.
  *
  * @param id the object
+ * @param guid the object's P4K GUID
  * @param className the P4K class name, or {@code null}
  * @param name the English P4K name, or {@code null}; a game text
  * @param nameDe the German P4K name, or {@code null}; a game text
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 @DtoMirror
-public record StarmapObjectRefDto(UUID id, String className, String name, String nameDe) {}
+public record StarmapObjectRefDto(
+    UUID id, UUID guid, String className, String name, String nameDe) {}

@@ -30,7 +30,6 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
@@ -47,9 +46,9 @@ import tools.jackson.databind.node.ObjectNode;
  * from, for exports that cannot read one of its cells.
  *
  * <p>Its weapon has five fire modes: a rapid one, a charged one, a conditional one with two rows of
- * the primary ammunition and one of the secondary, one without a combat base, and a beam. So its
- * list holds a repeated key at its entries 2 and 3. Besides, it owns a copy of the fixture's row in
- * each of {@link #OWNED}, which no real item does all at once.
+ * the primary ammunition and one of the secondary, one without a combat base, a beam and three
+ * tools. So its list holds a repeated key at its entries 2 and 3. Besides, it owns a copy of the
+ * fixture's row in each of {@link #OWNED}, which no real item does all at once.
  */
 final class P4kCellSpecimen {
 
@@ -58,6 +57,9 @@ final class P4kCellSpecimen {
 
   /** The record indexes a copy takes: the item's and those of its two ammunitions. */
   static final int RECORDS = 3;
+
+  /** The ordinal of each of the item's components on the item. */
+  static final int COMPONENT = 16;
 
   /** What the class name of every copy starts with. */
   static final String CLASS_NAME = "krt_specimen_";
@@ -98,6 +100,17 @@ final class P4kCellSpecimen {
   /** The fields of the {@code items} row that state the item's tags. */
   private static final List<String> TAGS = List.of("/tags", "/requiredTags");
 
+  /** The modifiers of a mining laser besides that of its filter. */
+  private static final List<String> LASER_MODIFIERS =
+      List.of(
+          "laserInstability",
+          "optimalChargeWindowSizeModifier",
+          "optimalChargeWindowRateModifier",
+          "resistanceModifier",
+          "shatterdamageModifier",
+          "clusterFactorModifier",
+          "catastrophicChargeWindowRateModifier");
+
   /** The field naming the action a row belongs to. */
   private static final String ACTION = "actionSourceValueOrdinal";
 
@@ -122,10 +135,6 @@ final class P4kCellSpecimen {
   /** The six damage channels of a beam. */
   private static final List<String> CHANNELS =
       List.of("physical", "energy", "distortion", "thermal", "biochemical", "stun");
-
-  /** The keys that join a row to its record; without one the dataset is not complete. */
-  private static final Set<String> JOINS =
-      Set.of("/" + OWNER, "/" + OWNER_RECORD, "/" + RECORD, "/" + GUID);
 
   private static final JsonMapper MAPPER = JsonMapper.builder().build();
 
@@ -167,15 +176,6 @@ final class P4kCellSpecimen {
    * @param fault why the export does not give it
    */
   record Cell(@NotNull String dataset, int row, @NotNull String pointer, @NotNull Fault fault) {
-
-    /**
-     * Whether the cell is a key that joins its row to a record.
-     *
-     * @return {@code true} for one of {@link #JOINS}
-     */
-    boolean joinsRows() {
-      return JOINS.contains(pointer);
-    }
 
     /**
      * Whether a correction of an item's weapon, ports, health or mounts reaches the dataset.
@@ -222,6 +222,9 @@ final class P4kCellSpecimen {
     add(BASES, base(2, "a6", 2, "nominalBullet", object(bullet(100, 1, 80))));
     add(BASES, base(2, "a7", 1, "nominalBullet", object(bullet(450, 4, 5))));
     add(BASES, base(4, "a9", null, "beam", null));
+    add(BASES, base(5, "a11", null, "beam", null));
+    add(BASES, base(6, "a12", null, "beam", null));
+    add(BASES, base(7, "a13", null, "beam", null));
     for (String action : List.of("a0", "a3", "a5", "a7")) {
       add(SELECTIONS, selection(action, "primary", 1));
     }
@@ -232,6 +235,49 @@ final class P4kCellSpecimen {
     add(P4kReducedRecords.FACILITIES, cargoGrid(fixture));
     OWNED.forEach(
         dataset -> add(dataset, (ObjectNode) P4kReducedRecords.rows(fixture, dataset).get(0)));
+    completeModifiers();
+  }
+
+  /** States each modifier of the item's mining laser and of what it does to a weapon it is on. */
+  private void completeModifiers() {
+    ObjectNode laser = rows.get("configurations.miningLasers").getFirst();
+    laser.set(
+        "miningLaserModifiers",
+        json(
+            cell(
+                LASER_MODIFIERS.stream()
+                    .map(modifier ->
+                        quoted(modifier) + ":" + percent(LASER_MODIFIERS.indexOf(modifier)))
+                    .collect(Collectors.joining(",", "{", "}")))));
+    laser.set("filterParams", json(cell(object("filterModifier", percent(40)))));
+    rows.get("configurations.attachableModifiers")
+        .getFirst()
+        .set("modifiers", json(cell(array(cell(weaponModifier())))));
+  }
+
+  @NotNull
+  private static String percent(int change) {
+    return cell(
+        object("sourceType", text("FloatModifierMultiplicative"), "value", number(change + 5)));
+  }
+
+  @NotNull
+  private static String weaponModifier() {
+    String salvage =
+        object(
+            "radiusMultiplier",
+            number(1.5),
+            "salvageSpeedMultiplier",
+            number(0.6),
+            "extractionEfficiency",
+            number(0.9));
+    return object(
+        "type",
+        quoted("weapon"),
+        "value",
+        object(
+            "weaponModifier",
+            cell(object("weaponStats", cell(object("salvageModifier", cell(salvage)))))));
   }
 
   private void add(@NotNull String dataset, @NotNull ObjectNode row) {
@@ -335,6 +381,7 @@ final class P4kCellSpecimen {
   @NotNull
   private static ObjectNode itemRow(@NotNull ObjectNode fixture) {
     ObjectNode row = P4kReducedRecords.item(fixture, SMG);
+    P4kReducedRecords.attachment(fixture, SMG).set("requiredTags", json(text("krt_required")));
     row.set(
         P4kDefaultMounts.FIELD,
         json(
@@ -421,7 +468,8 @@ final class P4kCellSpecimen {
   private static ObjectNode cargoGrid(@NotNull ObjectNode fixture) {
     double[] smallest = {1.25, 1.25, 1.25};
     double[] largest = {2.5, 2.5, 2.5};
-    ObjectNode row = P4kReducedRecords.cargoGrid(fixture, SMG, 16, smallest, largest, largest);
+    ObjectNode row =
+        P4kReducedRecords.cargoGrid(fixture, SMG, COMPONENT, smallest, largest, largest);
     row.set("capacity", json(object("scu", number(8))));
     return row;
   }
@@ -431,12 +479,15 @@ final class P4kCellSpecimen {
     String rate = "fireRate";
     return component(
         "fireActions",
-        cell(array(cell("0"), cell("1"), cell("4"), cell("8"), cell("9"))),
+        cell(
+            Stream.of(0, 1, 4, 8, 9, 11, 12, 13, 10)
+                .map(index -> cell(index.toString()))
+                .collect(Collectors.joining(",", "[", "]"))),
         "aimAction",
         cell("2"),
         "actionNodes",
         array(
-            node("a0", "rapid", object(rate, cell("800"), "heatPerShot", number(12))),
+            node("a0", "rapid", spinning()),
             node("a1", "charged", object("weaponAction", cell("3"))),
             node("a2", "aim", object()),
             node("a3", "burst", object(rate, cell("900"))),
@@ -452,7 +503,48 @@ final class P4kCellSpecimen {
             node("a6", "rapid", object(rate, cell("100"))),
             node("a7", "rapid", object(rate, cell("450"))),
             node("a8", "rapid", object(rate, cell("60"))),
-            node("a9", "beam", beam())));
+            node("a9", "beam", beam()),
+            node("a10", "tractorBeam", tractorBeam()),
+            node(
+                "a11",
+                "salvageRepair",
+                object(
+                    "maxHealthRepairRate",
+                    number(20),
+                    "maxDamageMapRepairRate",
+                    number(0.4),
+                    "materialEfficiency",
+                    number(0.7))),
+            node("a12", "healingBeam", object("mSCUPerSec", number(3))),
+            node("a13", "gatheringBeam", object("collectionRate", number(1.1)))));
+  }
+
+  @NotNull
+  private static String spinning() {
+    return object(
+        "fireRate",
+        cell("800"),
+        "heatPerShot",
+        number(12),
+        "spinUpTime",
+        number(0.5),
+        "spinDownTime",
+        number(1.5),
+        "fireDuringSpinUp",
+        cell("true"));
+  }
+
+  @NotNull
+  private static String tractorBeam() {
+    return object(
+        "maxForce",
+        number(900),
+        "maxDistance",
+        number(140),
+        "fullStrengthDistance",
+        number(110),
+        "maxVolume",
+        number(8));
   }
 
   @NotNull
@@ -575,7 +667,29 @@ final class P4kCellSpecimen {
                             "damage",
                             cell(object("type", quoted("info"), "value", projectile(damage))),
                             "penetrationParams",
-                            cell(object("basePenetrationDistance", number(index)))))))));
+                            cell(
+                                object(
+                                    "basePenetrationDistance",
+                                    number(index),
+                                    "nearRadius",
+                                    number(0.5),
+                                    "farRadius",
+                                    number(5))),
+                            "pierceabilityParams",
+                            cell(object("maxPenetrationThickness", number(0.25))),
+                            "damageDropParams",
+                            cell(damageDrop())))))));
+  }
+
+  @NotNull
+  private static String damageDrop() {
+    return object(
+        "damageDropMinDistance",
+        cell(object("type", quoted("info"), "value", channels(100))),
+        "damageDropPerMeter",
+        cell(object("type", quoted("info"), "value", channels(2))),
+        "damageDropMinDamage",
+        cell(object("type", quoted("info"), "value", channels(10))));
   }
 
   @NotNull
@@ -592,7 +706,7 @@ final class P4kCellSpecimen {
 
   @NotNull
   private static ObjectNode component(@NotNull String... fields) {
-    return P4kCells.component(SMG.toString(), 16, fields);
+    return P4kCells.component(SMG.toString(), COMPONENT, fields);
   }
 
   @NotNull

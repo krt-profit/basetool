@@ -67,6 +67,7 @@ import de.greluc.krt.profit.basetool.backend.refinery.internal.RefineryOrderStor
 import de.greluc.krt.profit.basetool.backend.refinery.internal.RefineryOrderStoreItemDto;
 import de.greluc.krt.profit.basetool.backend.repository.*;
 import de.greluc.krt.profit.basetool.backend.support.OrgUnitFixtures;
+import de.greluc.krt.profit.basetool.backend.support.TestPlaces;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -75,6 +76,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -87,6 +89,7 @@ import tools.jackson.databind.node.ObjectNode;
 @Transactional
 class RefineryOrderTest {
 
+  @Autowired private JdbcTemplate jdbc;
   @Autowired private OrgUnitRepository orgUnitRepository;
 
   @Autowired private SquadronRepository squadronRepository;
@@ -160,7 +163,7 @@ class RefineryOrderTest {
     spaceStation.setHasRefineryTerminal(true);
     spaceStationRepository.save(spaceStation);
 
-    station = new Location();
+    station = TestPlaces.onOwnObject(new Location(), jdbc);
     station.setName("ARC-L1");
     station.setSpaceStation(spaceStation);
     locationRepository.save(station);

@@ -22,7 +22,9 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import java.time.Instant;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -147,6 +149,24 @@ public interface P4kReviewCaseRepository extends JpaRepository<P4kReviewCase, UU
       UUID other = retiredId.equals(review.getOtherRowId()) ? survivorId : review.getOtherRowId();
       review.setRowId(row);
       review.setOtherRowId(Objects.equals(row, other) ? null : other);
+    }
+  }
+
+  /**
+   * Points the open cases of a kind at the new ids of some rows, all at once, so two rows can trade
+   * their cases.
+   *
+   * @param kind the review kind that owns the references
+   * @param targets the new id of each row's id
+   */
+  default void repointOpenReferences(P4kKind kind, Map<UUID, UUID> targets) {
+    Set<P4kReviewCase> cases = new HashSet<>();
+    targets.keySet().forEach(id -> cases.addAll(findOpenReferences(kind, id)));
+    for (P4kReviewCase review : cases) {
+      UUID row = review.getRowId();
+      UUID other = review.getOtherRowId();
+      review.setRowId(row == null ? null : targets.getOrDefault(row, row));
+      review.setOtherRowId(other == null ? null : targets.getOrDefault(other, other));
     }
   }
 

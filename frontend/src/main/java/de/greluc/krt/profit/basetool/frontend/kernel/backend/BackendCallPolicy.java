@@ -43,10 +43,6 @@ import reactor.core.publisher.Mono;
 @Component
 public class BackendCallPolicy {
 
-  /** Explicit end-to-end budget for a request with a longer export response timeout. */
-  public static final String RESPONSE_BUDGET =
-      BackendCallPolicy.class.getName() + ".responseBudget";
-
   private final CircuitBreaker circuitBreaker;
   private final Retry retry;
   private final TimeLimiter timeLimiter;

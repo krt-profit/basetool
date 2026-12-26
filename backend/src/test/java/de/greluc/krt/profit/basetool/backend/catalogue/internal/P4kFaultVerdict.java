@@ -19,8 +19,12 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kCellFaults.Effect;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kFaultPlan.Case;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kModelDiff.Change;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kStoredRows.Difference;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kPledgeSnapshot;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
@@ -45,8 +49,8 @@ final class P4kFaultVerdict {
   /** What a name ends with besides what it names. */
   private static final Pattern SUFFIX = Pattern.compile("(?<=.)(id|guid)?s?$");
 
-  /** What the place of a row ends with. */
-  private static final String ROW = "[]";
+  /** The place of a row, as opposed to what is in it. */
+  private static final Pattern ROW = Pattern.compile("[^\\[]+\\[]");
 
   /** How many names of a path one report field may join. */
   private static final int JOINED = 4;
@@ -81,6 +85,7 @@ final class P4kFaultVerdict {
       Set.of(
           "blueprint_dismantle_return.quantity_scu",
           "blueprint_ingredient.min_quality",
+          "game_item_cargo_grid.container_scu",
           "game_item_default_mount.fixed_mounts",
           "game_item_fact.fact",
           "game_item_fact.fact_value",
@@ -90,6 +95,7 @@ final class P4kFaultVerdict {
           "game_item_stat.base_value",
           "game_item_weapon_mode.damage_per_pellet",
           "game_item_weapon_mode.damage_per_second",
+          "ship_type.cargo_container_scu",
           "ship_type_loadout_port.types");
 
   /**
@@ -106,15 +112,100 @@ final class P4kFaultVerdict {
           "definitions.factionReputations.rows[].perkReputationRewardList",
           "definitions.factions.rows[].alliedFactions",
           "definitions.factions.rows[].enemyFactions",
-          "definitions.reputationScopes.rows[].standingMap=.standings",
+          "definitions.reputationScopes.rows[].standingMap.standings",
           "definitions.resourceTypes.rows[].groupGuids",
-          "definitions.starmapObjects.rows[].amenities=");
+          "definitions.starmapObjects.rows[].amenities",
+          "configurations.craftingGlobal.rows[].dismantleBlacklistResources");
+
+  /** The faults every cell of a stat source can have, whether or not a stat is read from it. */
+  private static final Set<String> OF_ANY_CELL =
+      Set.of("missing", "unreadable", "absent", "encrypted");
+
+  /**
+   * The places the reader reads but passes over what is wrong with: whether a link has a target,
+   * which its GUID tells; the GUID of an ammunition, which is linked by its index; the volume of a
+   * freight that is not known in full; and a further entry beside the costs or the components,
+   * which are told apart by what they hold.
+   */
+  private static final Pattern PASSED_OVER =
+      Pattern.compile(
+          ".*=\\.status|definitions\\.ammoDefinitions\\.rows\\[]\\.guid"
+              + "|.*\\.manufacturer(\\.value|=\\.value=?)\\.status"
+              + "|configurations\\.blueprintTiers\\.rows\\[]\\.costs"
+              + "|projections\\.shipBaseFacts\\.rows\\[]\\.cargo\\.freight\\.scu"
+              + "|definitions\\.items\\.rows\\[]\\.components=?");
+
+  /** The dataset of the loadouts, of which the first unusable field is told. */
+  private static final String LOADOUTS = "loadouts";
+
+  /** The code of a loadout one of whose issues nobody can read. */
+  private static final String UNREADABLE_ISSUE = "unreadable";
+
+  /** What a loadout itself says could not be read in full. */
+  private static final Pattern LOADOUT_ISSUES = Pattern.compile("loadouts\\[]\\.issues.*");
+
+  /** What names the owner of a loadout, which is told of with the loadout. */
+  private static final Pattern LOADOUT_OWNER = Pattern.compile("\\.entity(Guid|Kind)$");
 
   /** What the datasets of the texts begin with; the records that name a text tell of it. */
   private static final String TEXTS = "texts.";
 
   /** Non-instantiable holder of static helpers. */
   private P4kFaultVerdict() {}
+
+  /**
+   * Lists the values the model must name as unreadable and does not, so that no import can report
+   * them. The stamp of the pledges is no part of it: the import tells of each value it lacks.
+   *
+   * @param cases the bad values
+   * @return the values no changed part of the model tells of
+   */
+  @NotNull
+  static List<Case> untold(@NotNull List<Case> cases) {
+    return cases.stream()
+        .filter(one -> one.effect() == Effect.KEEPS && !isUntold(one))
+        .filter(one -> !P4kPledgeSnapshot.DATASET.equals(one.place()))
+        .filter(one -> one.changes().stream().noneMatch(change -> tells(change, one)))
+        .toList();
+  }
+
+  /**
+   * Lists the values of a wrong form the reader takes for the value it had, although it reads
+   * others at the same place.
+   *
+   * @param readings what the reader makes of the faults
+   * @return the faults no requirement lets it pass over
+   */
+  @NotNull
+  static List<Case> overlooked(@NotNull P4kFaultReader.Readings readings) {
+    Set<String> read =
+        readings.cases().stream()
+            .filter(one -> !OF_ANY_CELL.contains(one.fault().name()))
+            .map(Case::place)
+            .collect(Collectors.toSet());
+    return readings.ignored().stream()
+        .filter(one -> one.effect() == Effect.KEEPS && one.fault().states().isEmpty())
+        .filter(one -> read.contains(one.place()) && !isLinkListEntry(one))
+        .filter(one -> !PASSED_OVER.matcher(one.place()).matches())
+        .toList();
+  }
+
+  /** Whether a changed part of the model is itself unreadable or names the bad value as such. */
+  private static boolean tells(@NotNull Change change, @NotNull Case one) {
+    return change.gap() == P4kGap.UNREADABLE
+        || LOADOUTS.equals(one.dataset()) && tellsOfLoadout(change)
+        || change.told().stream()
+            .anyMatch(told ->
+                told.equals(change.path())
+                    || told.startsWith(one.dataset() + ".")
+                    || isField(told, one));
+  }
+
+  private static boolean tellsOfLoadout(@NotNull Change change) {
+    return !change.told().isEmpty()
+        || change.value() == null && LOADOUT_OWNER.matcher(change.path()).find()
+        || change.value() instanceof Collection<?> issues && issues.contains(UNREADABLE_ISSUE);
+  }
 
   /**
    * Lists the values the report must name and does not.
@@ -140,7 +231,11 @@ final class P4kFaultVerdict {
   private static boolean isUntold(@NotNull Case one) {
     return one.touched().stream().allMatch(part -> NOWHERE.matcher(part).find())
         || one.owners().isEmpty() && one.dataset().startsWith(TEXTS)
-        || one.fault().isEmptyEntry() && LINK_LISTS.contains(one.place());
+        || isLinkListEntry(one);
+  }
+
+  private static boolean isLinkListEntry(@NotNull Case one) {
+    return one.fault().isEmptyEntry() && LINK_LISTS.contains(one.place().replace("=", ""));
   }
 
   /**
@@ -192,17 +287,19 @@ final class P4kFaultVerdict {
    * its dataset and the key it is.
    */
   private static boolean names(@NotNull P4kImportChange row, @NotNull Case one) {
-    boolean isLoadout = row.getChangeType() == P4kChangeType.LOADOUT_ISSUES;
+    boolean isLoadout =
+        row.getChangeType() == P4kChangeType.LOADOUT_ISSUES
+            && LOADOUT_ISSUES.matcher(one.place()).matches();
     if (!isLoadout && row.getChangeType() != P4kChangeType.UNKNOWN_VALUE) {
       return false;
     }
     if (row.getGuid() == null) {
       return one.dataset().equals(row.getClassName())
-          && (one.place().endsWith(ROW)
+          && (ROW.matcher(one.place()).matches()
               || one.dataset().equals(one.place())
               || isField(String.valueOf(row.getFieldName()), one));
     }
-    return (one.owners().isEmpty() || one.owners().contains(row.getGuid()))
+    return one.owners().contains(row.getGuid())
         && (isLoadout || isField(String.valueOf(row.getFieldName()), one));
   }
 

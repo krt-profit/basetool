@@ -22,7 +22,6 @@ package de.greluc.krt.profit.basetool.backend.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import de.greluc.krt.profit.basetool.backend.catalogue.api.CityRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Manufacturer;
@@ -63,7 +62,6 @@ class LocationDeleteInUseIntegrationTest {
 
   @Autowired private LocationService locationService;
 
-  @Autowired private CityRepository cityRepository;
   @Autowired private LocationRepository locationRepository;
   @Autowired private ShipRepository shipRepository;
   @Autowired private ShipTypeRepository shipTypeRepository;
@@ -96,7 +94,7 @@ class LocationDeleteInUseIntegrationTest {
   private Location location() {
     Location location = new Location();
     location.setName("Loc Hub " + UUID.randomUUID());
-    return locationRepository.saveAndFlush(TestPlaces.onOwnCity(location, cityRepository));
+    return locationRepository.saveAndFlush(TestPlaces.onOwnObject(location, jdbc));
   }
 
   private void ship(Location location) {

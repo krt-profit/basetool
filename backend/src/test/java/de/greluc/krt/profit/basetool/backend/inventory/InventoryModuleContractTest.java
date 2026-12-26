@@ -28,7 +28,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import de.greluc.krt.profit.basetool.backend.catalogue.api.CityRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
@@ -85,7 +84,6 @@ class InventoryModuleContractTest {
 
   @Autowired private WebApplicationContext context;
 
-  @Autowired private CityRepository cityRepository;
   @Autowired private UserRepository userRepository;
   @Autowired private SquadronRepository squadronRepository;
   @Autowired private OrgUnitMembershipRepository orgUnitMembershipRepository;
@@ -127,7 +125,7 @@ class InventoryModuleContractTest {
     ore = materialRepository.save(ore);
     hangar = new Location();
     hangar.setName("Inv Hangar " + tag);
-    hangar = locationRepository.save(TestPlaces.onOwnCity(hangar, cityRepository));
+    hangar = locationRepository.save(TestPlaces.onOwnObject(hangar, jdbc));
   }
 
   @Test

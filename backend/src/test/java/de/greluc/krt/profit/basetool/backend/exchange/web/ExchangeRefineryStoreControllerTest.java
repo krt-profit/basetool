@@ -159,9 +159,8 @@ class ExchangeRefineryStoreControllerTest {
     refinery = UUID.randomUUID();
     TestPlaces.insertLocation(jdbc, refinery, "ARC-L1 Refinery " + refinery);
     jdbc.update(
-        "UPDATE city SET has_refinery_terminal = TRUE WHERE id = (SELECT city_id FROM location"
-            + " WHERE id = ?)",
-        refinery);
+        "UPDATE city SET has_refinery_terminal = TRUE WHERE id = ?",
+        TestPlaces.linkOwnCity(jdbc, refinery));
     unit = orgUnit();
     otherUnit = orgUnit();
     foreignUnit = orgUnit();
@@ -195,10 +194,7 @@ class ExchangeRefineryStoreControllerTest {
     jobOrders.forEach(id -> jdbc.update("DELETE FROM job_order WHERE id = ?", id));
     users.forEach(id -> jdbc.update("DELETE FROM app_user WHERE id = ?", id));
     jdbc.update("DELETE FROM exchange_client WHERE client_id = ?", client);
-    UUID city =
-        jdbc.queryForObject("SELECT city_id FROM location WHERE id = ?", UUID.class, refinery);
-    jdbc.update("DELETE FROM location WHERE id = ?", refinery);
-    jdbc.update("DELETE FROM city WHERE id = ?", city);
+    TestPlaces.deleteLocation(jdbc, refinery);
     materials.reversed().forEach(id -> jdbc.update("DELETE FROM material WHERE id = ?", id));
     for (UUID id : List.of(unit, otherUnit, foreignUnit)) {
       jdbc.update("DELETE FROM org_unit WHERE id = ?", id);
