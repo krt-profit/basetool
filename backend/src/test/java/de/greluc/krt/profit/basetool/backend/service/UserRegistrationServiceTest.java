@@ -218,9 +218,11 @@ class UserRegistrationServiceTest {
     active.setApprovalStatus(ApprovalStatus.ACTIVE);
     when(userRepository.findById(USER_ID)).thenReturn(Optional.of(active));
 
-    assertThrows(
-        BusinessConflictException.class,
-        () -> userRegistrationService.rejectUser(USER_ID, "oops", 2L, ADMIN_ID));
+    BusinessConflictException refusal =
+        assertThrows(
+            BusinessConflictException.class,
+            () -> userRegistrationService.rejectUser(USER_ID, "oops", 2L, ADMIN_ID));
+    assertEquals("error.registration.already_decided", refusal.getMessage());
 
     verify(userApprovalEventRepository, never()).save(any());
     verify(eventPublisher, never()).publishEvent(any());
@@ -500,9 +502,11 @@ class UserRegistrationServiceTest {
       User pending = pendingUser(1L);
       when(userRepository.findById(USER_ID)).thenReturn(Optional.of(pending));
 
-      assertThrows(
-          BusinessConflictException.class,
-          () -> userRegistrationService.reopenRegistration(USER_ID, null, 1L, ADMIN_ID));
+      BusinessConflictException refusal =
+          assertThrows(
+              BusinessConflictException.class,
+              () -> userRegistrationService.reopenRegistration(USER_ID, null, 1L, ADMIN_ID));
+      assertEquals("error.registration.not_rejected", refusal.getMessage());
 
       verify(userApprovalEventRepository, never()).save(any());
       verify(userRepository, never()).saveAndFlush(any());
@@ -515,9 +519,11 @@ class UserRegistrationServiceTest {
       active.setApprovalStatus(ApprovalStatus.ACTIVE);
       when(userRepository.findById(USER_ID)).thenReturn(Optional.of(active));
 
-      assertThrows(
-          BusinessConflictException.class,
-          () -> userRegistrationService.reopenRegistration(USER_ID, null, 2L, ADMIN_ID));
+      BusinessConflictException refusal =
+          assertThrows(
+              BusinessConflictException.class,
+              () -> userRegistrationService.reopenRegistration(USER_ID, null, 2L, ADMIN_ID));
+      assertEquals("error.registration.not_rejected", refusal.getMessage());
 
       verify(userApprovalEventRepository, never()).save(any());
       verify(userRepository, never()).saveAndFlush(any());

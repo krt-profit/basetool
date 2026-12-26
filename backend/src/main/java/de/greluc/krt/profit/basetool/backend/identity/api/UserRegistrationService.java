@@ -177,9 +177,7 @@ public class UserRegistrationService {
     User user = Entities.require(userRepository.findById(userId), "User not found");
     OptimisticLock.checkOptionalClient(user.getVersion(), version, User.class, userId);
     if (user.getApprovalStatus() != ApprovalStatus.REJECTED) {
-      throw new BusinessConflictException(
-          "Only a rejected registration can be reopened; current status is "
-              + user.getApprovalStatus());
+      throw new BusinessConflictException("error.registration.not_rejected");
     }
     user.setApprovalStatus(ApprovalStatus.PENDING);
     user.setApprovedAt(null);
@@ -262,9 +260,7 @@ public class UserRegistrationService {
     User user = Entities.require(userRepository.findById(userId), "User not found");
     OptimisticLock.checkOptionalClient(user.getVersion(), version, User.class, userId);
     if (user.getApprovalStatus() != ApprovalStatus.PENDING) {
-      throw new BusinessConflictException(
-          "Only a pending registration can be decided; current status is "
-              + user.getApprovalStatus());
+      throw new BusinessConflictException("error.registration.already_decided");
     }
     user.setApprovalStatus(newStatus);
     user.setApprovedAt(Instant.now());
