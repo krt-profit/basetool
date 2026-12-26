@@ -1,0 +1,22 @@
+rule_files:
+  - ../alerts/business.yml
+
+evaluation_interval: 1h
+
+tests:
+  - name: other refusal reasons and an old Channel refusal stay silent
+    interval: 1h
+    input_series:
+      - series: 'basetool_p4k_import_rejected_total{job="basetool-backend",reason="channel"}'
+        values: "0 1x30"
+      - series: 'basetool_p4k_import_rejected_total{job="basetool-backend",reason="older_build"}'
+        values: "0 5x30"
+      - series: 'basetool_p4k_import_rejected_total{job="basetool-backend",reason="incomplete_export"}'
+        values: "0 1x30"
+    alert_rule_test:
+      - eval_time: 28h
+        alertname: P4kImportChannelRejected
+        exp_alerts: []
+      - eval_time: 28h
+        alertname: P4kImportIncompleteExportRejected
+        exp_alerts: []

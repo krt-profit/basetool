@@ -1,7 +1,7 @@
 rule_files:
   - ../alerts/business.yml
 
-evaluation_interval: 1m
+evaluation_interval: 10m
 
 tests:
   - name: first observed partial attempt alerts without a counter baseline

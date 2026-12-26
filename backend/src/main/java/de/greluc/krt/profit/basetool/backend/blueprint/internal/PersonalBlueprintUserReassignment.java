@@ -62,7 +62,10 @@ public class PersonalBlueprintUserReassignment extends OwnedRowsReassignment {
         mover,
         POSITION,
         List.of(BLUEPRINTS),
-        List.of("member_blueprint_sharing.user_id", "blueprint_external_alias.submitted_by"));
+        List.of(
+            "member_blueprint_sharing.user_id",
+            "blueprint_external_alias.submitted_by",
+            "default_blueprint.created_by"));
     this.aliases = aliases;
     this.reviews = reviews;
   }
