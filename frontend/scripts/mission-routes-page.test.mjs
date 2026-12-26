@@ -107,6 +107,49 @@ test('a route computed on an older plan is computed anew instead of stored', asy
     assert.equal(page.asked(`PUT ${ONE}/content`)[0].payload.contentVersion, 4);
 });
 
+test('another order shows at once and leaves an opened plan open', async () => {
+    const routes = [summary(3), summary(1, 'm2')];
+    const { page, signal } = await tab({ state: { routes } });
+    const order = () =>
+        page.document
+            .querySelectorAll('[data-mission-route]')
+            .map((tile) => tile.getAttribute('data-mission-route'));
+    assert.deepEqual(order(), ['m1', 'm2']);
+    assert.equal(
+        page.document.getElementById('mission-routes-places').textContent,
+        'mission.places<2|10>',
+    );
+    await page.press('[data-mission-open]');
+    await signal({ routes: routes.toReversed(), routesVersion: 2 });
+
+    assert.deepEqual(order(), ['m2', 'm1']);
+    const opened = page.document.querySelector('[data-mission-route="m1"] [data-mission-open]');
+    assert.equal(opened.getAttribute('aria-expanded'), 'true');
+});
+
+test('a route leaves the mission only after the member heard what stays', async () => {
+    const removed = `DELETE ${ONE}?routesVersion=1`;
+    const { page } = await tab({ answers: { [removed]: () => ({ status: 204 }) } });
+    await page.press('[data-mission-open]');
+    await page.press('[data-mission-action="remove"]');
+
+    assert.deepEqual(page.did.questions, ['mission.remove.text<Gold run|{1}>']);
+    assert.equal(page.asked(removed).length, 1);
+});
+
+test('a crew copies a route of its mission and writes nothing back', async () => {
+    const actionsOf = async (manageable) => {
+        const { page } = await tab({ state: { manageable } });
+        await page.press('[data-mission-open]');
+        return page.document
+            .querySelectorAll('[data-mission-action]')
+            .map((button) => button.dataset.missionAction);
+    };
+
+    assert.deepEqual(await actionsOf(false), ['save', 'unit', 'share']);
+    assert.ok((await actionsOf(true)).includes('edit'));
+});
+
 test('storing names the version the job started on, whatever is read meanwhile', async () => {
     let signalled;
     const opened = await tab({

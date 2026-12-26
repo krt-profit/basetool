@@ -1773,6 +1773,10 @@ val testRouteRatingsJs =
     "scripts/route-ratings.test.mjs",
     "npmSetup",
   ) {
+    inputs.files(
+      layout.projectDirectory.file("src/main/resources/messages_de.properties"),
+      layout.projectDirectory.file("src/main/resources/messages_en.properties"),
+    )
     inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
     inputs.file(layout.projectDirectory.file("scripts/route-harness.mjs"))
     inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/traderoute"))

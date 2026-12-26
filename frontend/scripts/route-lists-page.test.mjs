@@ -170,14 +170,39 @@ test('a refresh that fails says so and leaves what was read', async () => {
     assert.equal(page.document.querySelectorAll('.rating-goods li').length, 1);
 });
 
-test('the lists tell when they do not follow every unit and show how old a route is', async () => {
-    const page = await openPage({
+/** Opens the page with the stored routes of a member of two units. */
+const lists = () =>
+    openPage({
         templates: ['routes', 'fragments/route-dialogs'],
         entry: 'trade-routes-list',
         root: 'route-lists',
         data: { liveSyncTopic: 'own', unitTopics: 'traderoutes-unit:u traderoutes-unit:v' },
         answers: {},
     });
+
+test('a route stored in another tab or by another member draws the open list anew', async () => {
+    const { did } = await lists();
+    did.receivers.own.refresh(['saved']);
+    assert.deepEqual(did.swapped, ['#route-lists']);
+
+    did.topics['traderoutes-unit:u'].onChanged();
+    assert.deepEqual(did.swapped, ['#route-lists', '#route-lists']);
+});
+
+test('a deletion and a revoked share name what stays before they are sent', async () => {
+    const page = await lists();
+    for (const action of ['delete', 'revoke']) {
+        await page.press(`[data-route-row="${action}"]`);
+    }
+
+    const [deletion, revoking] = page.did.questions;
+    assert.match(deletion, /^delete\.text\.saved</);
+    assert.match(revoking, /^revoke\.text</);
+    assert.equal(page.did.asked.filter(({ call }) => call.startsWith('DELETE ')).length, 2);
+});
+
+test('the lists tell when they do not follow every unit and show how old a route is', async () => {
+    const page = await lists();
     const hint = page.document.getElementById('route-lists-not-live');
     assert.equal(hint.hidden, true);
     page.did.topics['traderoutes-unit:v'].onDenied();

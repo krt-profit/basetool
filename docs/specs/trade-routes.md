@@ -188,9 +188,9 @@ arrival and departure together.
 
 **Acceptance**
 
-- [ ] The duration equals the sum of its shown parts on a route with a crossing and a convoy.
+- [x] The duration equals the sum of its shown parts on a route with a crossing and a convoy.
 
-**Enforced by (the sum):** `RoutePlanTest`
+**Enforced by:** `RoutePlanTest`, `RouteDescriberTest`
 
 #### REQ-TRADE-010 — Distances come from starmap positions, then from UEX orbit distances
 
@@ -330,10 +330,10 @@ a row cost their loading only, no second overhead.
 **Acceptance**
 
 - [x] An auto-load job's time matches the record for a mixed box set.
-- [ ] The fee is shown and the route's profit does not change by it.
+- [x] The fee is shown and the route's profit does not change by it.
 
 **Enforced by:** `LoadingTimesTest`, `BoxSizesTest`, `BoxRateTest`, `CatalogueLoadingRulesTest`,
-`StoredTradeCatalogueIntegrationTest`
+`StoredTradeCatalogueIntegrationTest`, `RoutePlanTest`, `:frontend:testRouteResultJs`
 
 #### REQ-TRADE-016 — A gap is estimated and marked; a missing distance stays unknown
 
@@ -989,12 +989,12 @@ Recorded in [ADR-0474](../adr/0474-convoy-routes-share-one-stop-sequence-with-ca
 
 **Acceptance**
 
-- [ ] A search cut by the deadline returns its best route with the hint.
+- [x] A search cut by the deadline returns its best route with the hint.
 - [x] A stopped search keeps the best route found so far.
 - [x] A computation given up for its lease is signalled to the members who wait for it.
 - [x] The page finds out by itself, after the deadline, that a job's backend died.
 
-**Enforced by:** `RouteJobsTest`, `RouteJobsOutageTest`, `LocalRunTest`
+**Enforced by:** `RouteJobsTest`, `RouteJobsOutageTest`, `LocalRunTest`, `:frontend:testRouteJobJs`
 
 #### REQ-TRADE-042 — Jobs run in a search lane and a fast lane, with one search per member and channel
 
@@ -1210,7 +1210,7 @@ of a saved, unit or mission route is in the sections of those routes.
 
 - [x] A reload restores the working state with its history; another browser tab starts without it.
 - [x] A new search with an edited tab asks first and then discards all edits.
-- [ ] No request reaches the server for a working state before save, share or flight start.
+- [x] No request reaches the server for a working state before save, share or flight start.
 
 **Enforced by:** `:frontend:testRouteRequestJs`, `:frontend:testRoutePlannerJs`
 
@@ -1602,10 +1602,10 @@ Every edit of a convoy route re-plans the per-ship cargo plan with its fairness 
 
 **Acceptance**
 
-- [ ] Each source shows exactly the save actions its member's right allows.
+- [x] Each source shows exactly the save actions its member's right allows.
 - [x] A conflicting update keeps the working state and offers both ways out.
 
-**Enforced by:** `:frontend:testRouteSourceJs`
+**Enforced by:** `:frontend:testRouteSourceJs`, `:frontend:testMissionRoutesPageJs`
 
 ### Building a route stop by stop
 
@@ -1643,11 +1643,11 @@ route is a working state like any other.
 
 **Acceptance**
 
-- [ ] The start screen's candidates come from a job without a base; nothing can be saved or flown
+- [x] The start screen's candidates come from a job without a base; nothing can be saved or flown
   from it.
 - [x] With an end terminal the first route has start and end.
 
-**Enforced by:** `:frontend:testRouteBuildJs`
+**Enforced by:** `:frontend:testRouteBuildJs`, `:frontend:testRoutePlannerJs`
 
 #### REQ-TRADE-070 — A built route keeps its history back to the start screen
 
@@ -1727,9 +1727,11 @@ label is in both message bundles. Phone means up to 768 px.
 
 **Acceptance**
 
-- [ ] Every request parameter of REQ-TRADE-017…027 has its control, and each group's summary
+- [x] Every request parameter of REQ-TRADE-017…027 has its control, and each group's summary
   matches its values.
-- [ ] The stop-count segments end at the configured search limit.
+- [x] The stop-count segments end at the configured search limit.
+
+**Enforced by:** `:frontend:testRouteFormJs`, `:frontend:testRouteRequestJs`
 
 #### REQ-TRADE-074 — The status line reports the route job
 
@@ -1807,12 +1809,14 @@ new state changes only what differs, so the focus and opened parts stay (REQ-FE-
 Markers are labels with a tinted frame: "≈ geschätzt" and "Nachfrage unbekannt" in the info tint;
 "veraltet", "⚠ <reason>" for a warning commodity and "verletzt Filter" in the warning tint;
 "erzwungen" in the light accent; "wenige Meldungen" muted; "ausverkauft (nur deine Route)" and an
-illegal commodity in the danger tint; "neu", "geändert", "gekürzt", "eingefügt", "angehängt",
-"Start" and "Ziel" as edit markers.
+illegal commodity and an expired price in the danger tint; "neu", "geändert", "gekürzt",
+"eingefügt", "angehängt", "Start" and "Ziel" as edit markers.
 
 **Acceptance**
 
-- [ ] Every marker of this file uses the shared label shape and its stated tint.
+- [x] Every marker of this file uses the shared label shape and its stated tint.
+
+**Enforced by:** `:frontend:testRouteResultJs`
 
 #### REQ-TRADE-078 — A stop index on phones jumps to any stop of a long route
 
@@ -2582,8 +2586,11 @@ in both message bundles. Phone means up to 768 px.
 
 **Acceptance**
 
-- [ ] Each dialog's limit counter matches the stored count.
-- [ ] Each confirmation names its consequence.
+- [x] Each dialog's limit counter matches the stored count.
+- [x] Each confirmation names its consequence.
+
+**Enforced by:** `:frontend:testRoutePlannerJs`, `:frontend:testRouteListPagesJs`,
+`:frontend:testMissionRoutesPageJs`
 
 #### REQ-TRADE-112 — A mission tab "Routen" holds the mission's routes in order
 
@@ -2660,9 +2667,9 @@ spec).
 
 - [x] A report outside its scale's values, or availability on an untraded side, is refused with
   `400`.
-- [ ] The `is_buggy` reason and the bug scale carry different labels in both bundles.
+- [x] The `is_buggy` reason and the bug scale carry different labels in both bundles.
 
-**Enforced by:** `StopRatingsControllerTest`, `StopRatingServiceTest`
+**Enforced by:** `StopRatingsControllerTest`, `StopRatingServiceTest`, `:frontend:testRouteRatingsJs`
 
 #### REQ-TRADE-116 — A place is the starmap object of a terminal's station, city, outpost or POI
 
@@ -2678,11 +2685,11 @@ spec).
 **Acceptance**
 
 - [x] Two terminals of one station show one danger aggregate.
-- [ ] A terminal whose station is unlinked shows "Ort nicht verknüpft" and stays in a route with a
+- [x] A terminal whose station is unlinked shows "Ort nicht verknüpft" and stays in a route with a
   danger threshold.
 
-**Enforced by:** `StoredTradeCatalogueIntegrationTest`, `TerminalRulesTest` · **Code:**
-`TerminalPlaceObjects.placeByTerminal`
+**Enforced by:** `StoredTradeCatalogueIntegrationTest`, `TerminalRulesTest`,
+`:frontend:testRouteRatingsJs` · **Code:** `TerminalPlaceObjects.placeByTerminal`
 
 #### REQ-TRADE-117 — A rating report is one member's observation on one visit
 
@@ -2721,7 +2728,7 @@ spec).
 
 - [x] No response of the rating reads, the stop ratings page or the route result holds a member id
   or a single foreign report.
-- [ ] Two members of different org units see the same aggregate.
+- [x] Two members of different org units see the same aggregate.
 
 **Enforced by:** `StopRatingsControllerTest`, `StopRatingServiceTest`
 
@@ -3445,7 +3452,9 @@ golden `authorization-matrix.txt` (REQ-SEC-074).
 **Acceptance**
 
 - [ ] An account with bank roles only is refused every route-tool endpoint, web and exchange.
-- [ ] The authorization golden lists every route-tool endpoint with this gate or a narrower one.
+- [x] The authorization golden lists every route-tool endpoint with this gate or a narrower one.
+
+**Enforced by (the golden):** `AuthorizationMatrixTest`
 
 #### REQ-TRADE-166 — Unit routes, mission routes, flights and the rating reset narrow the member gate
 
@@ -3515,13 +3524,14 @@ jobs themselves
 
 **Acceptance**
 
-- [ ] With the switch off a saved-route list answers `404 TRADE_ROUTES_DISABLED`, the state read
+- [x] With the switch off a saved-route list answers `404 TRADE_ROUTES_DISABLED`, the state read
   answers, and the navigation shows no route-tool entry.
 - [ ] Switching off and on again keeps every stored route, report and flight.
 - [ ] With the switch off a starmap link with a route opens the map and its note, and measuring works.
 
-**Enforced by (the backend):** `TradeRouteGateTest`, which calls every endpoint of the module ·
-**Code:** `TradeRouteGate`, `AnswersWhileSwitchedOff`
+**Enforced by (the backend):** `TradeRouteGateTest`, which calls every endpoint of the module;
+**(the navigation):** `TradeRouteNavigationAdviceTest`, `NavigationRegistryTest` · **Code:**
+`TradeRouteGate`, `AnswersWhileSwitchedOff`
 
 #### REQ-TRADE-169 — The data jobs run whatever the switch; the snapshot is built only while it is on
 
@@ -3566,7 +3576,9 @@ A new `AuditDomain` `TRADE_ROUTE` ("Handelsrouten"), `ADMIN` only like every are
   and is written in the erasure's transaction.
 - An account's deletion and a merge lock the saved, shared and unit routes of their members, each kind
   ordered by id, before the account rows (REQ-SEC-046), and the flights after the routes. An edit
-  locks its route before it references the account, so neither waits for the other in a circle.
+  locks its route before it references the account, so neither waits for the other in a circle. Only
+  a route added after these locks and before those of the flights stays unlocked: a write of the same
+  member to it in that moment can end one of the two transactions, which stores nothing by halves.
 - A client's write carries the client id (REQ-AUDIT-005, REQ-TXCH-017).
 - The viewer offers every type in the area's event-type filter with DE/EN labels
   (`admin.audit.domain.TRADE_ROUTE`, `admin.audit.event.*`, `pdf.audit.title.TRADE_ROUTE`); both
@@ -3575,7 +3587,7 @@ A new `AuditDomain` `TRADE_ROUTE` ("Handelsrouten"), `ADMIN` only like every are
 
 **Acceptance**
 
-- [ ] Each write of the table records exactly one event of its type, in the transaction of the write.
+- [x] Each write of the table records exactly one event of its type, in the transaction of the write.
 - [ ] A saved-route write from a client records its event with the client id.
 - [x] A cleanup run that deleted nothing records no event.
 - [x] Deleting an account with saved routes and shares records one purge summary with both counts.
@@ -3583,7 +3595,9 @@ A new `AuditDomain` `TRADE_ROUTE` ("Handelsrouten"), `ADMIN` only like every are
 - [x] An edit of a saved, shared or unit route and the merge or deletion of its member's account both
   complete.
 
-**Enforced by:** `RouteLockOrderIntegrationTest`, `AuditEventTypeTest`, `AuditReportServiceTest`, `AdminAuditLogPageControllerTest`,
+**Enforced by:** `SavedRouteServiceTest`, `SharedRouteServiceTest`, `UnitRoutesControllerTest`,
+`TradeRouteSettingsServiceTest`, `StopRatingServiceTest`, `RouteLockOrderIntegrationTest`,
+`AuditEventTypeTest`, `AuditReportServiceTest`, `AdminAuditLogPageControllerTest`,
 `audit_domain_silence_alerts_quiet_month_test.yml` (the vocabulary, the tab and the alert exclusion)
 
 #### REQ-TRADE-171 — A route's subject label is its stop sequence; no member free text enters a row
@@ -3842,11 +3856,11 @@ backend's registry where the backend publishes, under the section-map parity of 
 
 **Acceptance**
 
-- [ ] Saving a route in one tab adds it to the open list of another tab of the member in place.
+- [x] Saving a route in one tab adds it to the open list of another tab of the member in place.
 - [x] Another member's subscribe to the room is refused.
 
 **Enforced by (the room):** `LiveSyncSubscriptionAuthorizerTest`, `LiveSyncTopicTest`,
-`LiveSyncTopicRegistryParityTest`, `TradeRouteLiveSyncTest`
+`LiveSyncTopicRegistryParityTest`, `TradeRouteLiveSyncTest`; **(the list):** `:frontend:testRouteListPagesJs`
 
 #### REQ-TRADE-184 — `traderoutes-unit:{orgUnitId}` and `traderoutes-units` carry the unit route lists
 
@@ -3864,7 +3878,10 @@ backend's registry where the backend publishes, under the section-map parity of 
 
 - [x] A member who reads only some units is denied the room of all units.
 - [x] A denied room shows its hint.
-- [ ] A unit route saved by one member appears in place in another member's open unit list.
+- [x] A unit route saved by one member appears in place in another member's open unit list.
+
+**Enforced by:** `LiveSyncSubscriptionAuthorizerTest`, `TradeRouteLiveSyncTest`,
+`:frontend:testRouteListPagesJs`
 
 #### REQ-TRADE-185 — `mission:{id}` gains the sections `routes` and `flight`
 
@@ -3875,7 +3892,9 @@ backend's registry where the backend publishes, under the section-map parity of 
 
 **Acceptance**
 
-- [ ] A reorder by one manager reorders the open "Routen" tab of every viewer in place.
+- [x] A reorder by one manager reorders the open "Routen" tab of every viewer in place.
+
+**Enforced by:** `TradeRouteLiveSyncTest`, `:frontend:testMissionRoutesPageJs`
 
 #### REQ-TRADE-186 — `traderoutes-data` announces a new data version
 
@@ -3889,8 +3908,11 @@ backend's registry where the backend publishes, under the section-map parity of 
 
 **Acceptance**
 
-- [ ] A price sync shows the hint on an open route page and swaps the aggregates on an open stop
+- [x] A price sync shows the hint on an open route page and swaps the aggregates on an open stop
   ratings page.
+
+**Enforced by:** `TradeRouteLiveSyncTest`, `:frontend:testRoutePlannerJs`,
+`:frontend:testRouteListPagesJs`
 
 ### Route on the starmap
 

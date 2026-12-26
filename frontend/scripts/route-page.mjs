@@ -49,6 +49,13 @@ const template = (name) =>
         '<th:block id="$1" ',
     );
 
+/** Tells an input from another field, as the scripts ask a browser. */
+class InputElement {
+    static [Symbol.hasInstance](element) {
+        return element?.tagName === 'INPUT';
+    }
+}
+
 /** Waits until every promise that is due has run. */
 export const settle = async () => {
     for (let round = 0; round < 5; round += 1) {
@@ -112,6 +119,8 @@ export async function openPage({
         addresses: [],
         timers: [],
         topics: {},
+        receivers: {},
+        swapped: [],
         observed: [],
         questions: [],
     };
@@ -139,6 +148,7 @@ export async function openPage({
             hash,
             origin: 'https://basetool.test',
             pathname: '/trade-routes',
+            search: '',
             assign: (address) => did.addresses.push(address),
         },
         history: {
@@ -155,6 +165,10 @@ export async function openPage({
                     did.errors.push(body?.detail ?? errorMessage);
                 return { ok, status, body };
             },
+            swap: async ({ container }) => {
+                did.swapped.push(container);
+                return true;
+            },
             getJson: async (url) => {
                 if (slow[url]) return slow[url];
                 const { ok, status, body } = answer('GET', url);
@@ -164,7 +178,10 @@ export async function openPage({
         },
         krtLiveSync: {
             subscribe: (topic, hear) => (did.topics[topic] = hear),
-            createReceiver: () => ({ apply() {}, retarget() {} }),
+            createReceiver: (receiver) => {
+                did.receivers[receiver.topic] = receiver;
+                return { apply() {}, retarget() {} };
+            },
         },
         krtModal: {
             open: (id) => did.opened.push(id),
@@ -179,7 +196,13 @@ export async function openPage({
             },
         },
     };
-    Object.assign(globalThis, { document, window, Node: { ELEMENT_NODE: 1 } });
+    Object.assign(globalThis, {
+        document,
+        window,
+        location: window.location,
+        Node: { ELEMENT_NODE: 1 },
+        HTMLInputElement: InputElement,
+    });
     globalThis.MutationObserver = class {
         constructor(changed) {
             did.observed.push(changed);
