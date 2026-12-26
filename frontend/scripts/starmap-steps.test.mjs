@@ -1431,7 +1431,7 @@ const loadGlobe = () =>
     const page = await open({
         readMatches: (what) => {
             reads.push(what);
-            return answer(what);
+            return answer();
         },
         goodSources: {
             'remote-materials': async (query) => [{ value: 'g1', label: `Gold ${query}` }],
