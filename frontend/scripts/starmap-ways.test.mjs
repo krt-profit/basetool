@@ -119,7 +119,12 @@ function twoSystems() {
 const way = (points, extra = {}) => ({ points, state: 'planned', look: 'route', ...extra });
 
 /** Draws a level with the given data of one layer. */
-function draw(model, focus, data, { view = new TopView(), size = SIZE, names } = {}) {
+function draw(
+    model,
+    focus,
+    data,
+    { view = new TopView(), size = SIZE, names, chosen = { selected: null, cursor: null } } = {},
+) {
     const layers = new LayerRegistry();
     layers.register({ id: 'test', name: 'Test', order: 1, on: true, supply: () => data });
     const over = layers.collect(model);
@@ -127,7 +132,7 @@ function draw(model, focus, data, { view = new TopView(), size = SIZE, names } =
     const scene = composeScene(
         view.frame(model, focus, size),
         size,
-        { selected: null, cursor: null },
+        chosen,
         { layers: over, model },
         names,
     );
@@ -590,6 +595,33 @@ function badgesAreFree({ scene, markup }, holders, about) {
             assert.ok(!covers(badge, box), `${about}: badge ${index} lies on ${what}`);
         }
     });
+}
+
+for (const [name, View] of Object.entries(VIEWS)) {
+    for (const [focus, from, to] of [
+        ['stanton', 'west', 'to-pyro'],
+        ['stanton', 'west', 'sun'],
+        ['hurston', 'lorville', 'everus'],
+        ['hurston', 'edmond', 'lorville'],
+    ]) {
+        for (const id of [from, to]) {
+            const data = { paths: [way([from, to], { label: '21,8 Gm · 2:22 min' })] };
+            const { scene, overlay, markup } = draw(twoSystems(), focus, data, {
+                view: new View(),
+                size: PHONE,
+                chosen: { selected: id, cursor: id },
+            });
+            const [, radius] = /is-cursor".*?map-marker__cursor"[^>]* r="([\d.]+)"/s.exec(markup);
+            const reach = Number(radius) + 1;
+            const [x, y] = spotOf(scene, id);
+            const ring = [x - reach, y - reach, x + reach, y + reach];
+            const { label } = overlay.paths[0];
+            assert.ok(
+                !label || !covers(label.box, ring),
+                `${name}: the text from ${from} to ${to} keeps clear of the cursor at ${id}`,
+            );
+        }
+    }
 }
 
 const badge = (on, text, look = 'measure') => ({ on, text, state: 'planned', look });

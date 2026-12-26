@@ -25,6 +25,7 @@
 import { joinBadges, placeBadges } from '/js/starmap/starmap-badges.js';
 import { liesOnScreen } from '/js/starmap/starmap-frame.js';
 import { lineUp, placeNodeSigns } from '/js/starmap/starmap-node-signs.js';
+import { markerBoxes } from '/js/starmap/starmap-rings.js';
 import { leadWays, placeWays } from '/js/starmap/starmap-ways.js';
 
 /** @import { MarkBox } from '/js/starmap/starmap-beside.js' */
@@ -189,17 +190,16 @@ export function leadOverlay(layers, level) {
  * @param {ComposedLevel} level the level
  * @param {{ led: LedWays, labels: MapLabel[], marks: PlacedMarks, boxes: MarkBox[] }} placed the
  *     ways, the names, the marks and the room they take
+ * @param {Pick<SceneState, 'selected' | 'cursor'>} state the chosen object and the keyboard's node
  * @returns {MapOverlay} the placed data of the layers
  */
-export function placeOverlay(layers, level, { led, labels, marks, boxes }) {
+export function placeOverlay(layers, level, { led, labels, marks, boxes }, state) {
     const { frame, nodes, model, size } = level;
     /** @type {ScreenBox[]} */
     const taken = [
         ...labels.map(({ box }) => box),
         ...boxes.map(({ box }) => box),
-        ...nodes
-            .filter(({ own }) => !own)
-            .map(({ x, y, r }) => /** @type {ScreenBox} */ ([x - r, y - r, x + r, y + r])),
+        ...markerBoxes(nodes, state).map(({ box }) => box),
     ];
     const leaders = labels.flatMap(({ leader }) => (leader ? [leader] : []));
     const ways = placeWays(led, { frame, model, size, signs: layers.signs, taken, leaders });

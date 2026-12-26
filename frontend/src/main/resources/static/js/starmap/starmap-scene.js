@@ -112,7 +112,7 @@ export function composeScene(
         equator: frame.equator,
         behind: frame.behind ?? new Set(),
         globe: frame.globe,
-        overlay: placeOverlay(layers, level, { led, labels, marks, boxes }),
+        overlay: placeOverlay(layers, level, { led, labels, marks, boxes }, state),
         state,
     };
 }
