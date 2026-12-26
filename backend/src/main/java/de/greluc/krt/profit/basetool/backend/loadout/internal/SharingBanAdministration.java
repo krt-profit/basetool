@@ -55,6 +55,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 public class SharingBanAdministration {
 
+  static final String MEMBER_NOT_FOUND = "Member not found";
+
   private final SharingBans bans;
   private final UserRepository users;
   private final AuditRecorder auditRecorder;
@@ -123,7 +125,7 @@ public class SharingBanAdministration {
   private void lockMember(@NotNull UUID memberId) {
     bans.lock(memberId);
     if (!users.existsById(memberId)) {
-      throw new NotFoundException("Member not found");
+      throw new NotFoundException(MEMBER_NOT_FOUND);
     }
   }
 

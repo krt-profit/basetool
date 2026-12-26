@@ -58,8 +58,9 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Reports on a shared loadout, their closing and a sharing ban at the same time as each other or as
- * a merge or a deletion of the owner's account: nothing deadlocks, a report names the account that
- * stays, and no open report is left that nobody was told of (REQ-LOADOUT-041, REQ-LOADOUT-050).
+ * a merge or a deletion of the owner's or the reporter's account: nothing deadlocks, a report names
+ * the account that stays, a deleted reporter leaves no text behind, and no open report is left that
+ * nobody was told of (REQ-LOADOUT-041, REQ-LOADOUT-050).
  */
 @SpringBootTest
 @RecordApplicationEvents
@@ -99,14 +100,14 @@ class LoadoutReportAccountRaceTest {
             .execute(_ -> LoadoutFixtures.of(context).withPorts(members.shipType("Gladius", true)));
     owner = members.user("owner", user -> user.setInKeycloak(false));
     survivor = members.user("survivor");
-    reporter = members.user("reporter");
+    reporter = members.user("reporter", user -> user.setInKeycloak(false));
     admin =
         members.user("admin", user -> user.addRole(roles.findByCode(Roles.ADMIN).orElseThrow()));
   }
 
   @AfterEach
-  void forgetTheDeletion() {
-    jdbc.update("DELETE FROM erased_account WHERE id = ?", owner.getId());
+  void forgetTheDeletions() {
+    jdbc.update("DELETE FROM erased_account WHERE id IN (?, ?)", owner.getId(), reporter.getId());
   }
 
   @Test
@@ -190,7 +191,7 @@ class LoadoutReportAccountRaceTest {
     List<Throwable> failures =
         crossed(
             () -> jdbc.queryForList("SELECT id FROM ship WHERE id = ? FOR UPDATE", ship),
-            this::delete,
+            () -> delete(owner),
             () -> close(shared, 1));
 
     assertThat(failures.getFirst()).isNull();
@@ -198,8 +199,30 @@ class LoadoutReportAccountRaceTest {
   }
 
   @Test
+  void aReportDuringTheDeletionOfItsReporter_leavesNoText() throws Exception {
+    Shared shared = shared(members.ship(owner, type).getId());
+
+    List<Throwable> failures =
+        crossed(
+            () -> holdAccount(reporter),
+            () -> delete(reporter),
+            () ->
+                reporting.report(
+                    reporter.getId(), new LoadoutShareReportRequest(shared.code(), "Spam")));
+
+    assertThat(failures.getFirst()).isNull();
+    assertThat(
+            jdbc.queryForList(
+                "SELECT report_text FROM loadout_share_report WHERE loadout_id = ?",
+                String.class,
+                shared.loadout()))
+        .isEmpty();
+    assertThat(failures.getLast()).isInstanceOf(NotFoundException.class);
+  }
+
+  @Test
   void aBanThatWaitsForTheDeletionOfTheMember_findsNoMember() throws Exception {
-    Throwable failure = whileUncommitted(this::delete, () -> banning.set(owner.getId()));
+    Throwable failure = whileUncommitted(() -> delete(owner), () -> banning.set(owner.getId()));
 
     assertThat(failure).isInstanceOf(NotFoundException.class);
   }
@@ -240,10 +263,15 @@ class LoadoutReportAccountRaceTest {
     accountMerge.merge(owner.getId(), survivor.getId(), admin.getId());
   }
 
-  private void delete() {
+  private void delete(User leaving) {
     accountDeletion.deleteUser(
-        owner.getId(),
+        leaving.getId(),
         UserDeletionService.KeycloakPresenceCheck.WAIVED_CALLER_REMOVES_THE_KEYCLOAK_USER);
+  }
+
+  /** Locks the account row as a foreign key does, for which only its removal waits. */
+  private void holdAccount(User account) {
+    jdbc.queryForList("SELECT id FROM app_user WHERE id = ? FOR KEY SHARE", account.getId());
   }
 
   /**

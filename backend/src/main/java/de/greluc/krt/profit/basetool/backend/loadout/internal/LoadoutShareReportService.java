@@ -66,7 +66,7 @@ public class LoadoutShareReportService {
       throw alreadyReported();
     }
     budget.spend(reporterId);
-    UUID ownerId = locks.lockForReport(loadoutId);
+    UUID ownerId = locks.lockForReport(loadoutId, reporterId);
     boolean first = reports.countByLoadoutIdAndClosedAtIsNull(loadoutId) == 0;
     ShipType type = shared.ship().getShipType();
     int stored =
