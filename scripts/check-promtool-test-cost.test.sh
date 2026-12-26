@@ -208,6 +208,17 @@ expect_status "the for: of an alert the file does not test is left alone" 0 "(in
 rm -rf "$FIXTURE"
 
 FIXTURE="$(new_fixture)"
+rewrite_or_die "${FIXTURE}/tests/cost_test.yml" '1i\
+evaluation_interval: 5m' "a five-minute grid"
+rewrite_or_die "${FIXTURE}/alerts/three.yml" 's|- alert: First$|&\n        for: 10m|' "a hold that fits"
+rewrite_or_die "${FIXTURE}/alerts/three.yml" 's|- alert: Third$|- alert: First\n        for: 12m|' \
+  "a second rule of the same name with a hold that does not"
+run_checker --tests-dir "${FIXTURE}/tests"
+expect_status "every rule of a tested name is checked, not only the first" 1 \
+  "evaluation_interval 5m does not divide for: 12m of First"
+rm -rf "$FIXTURE"
+
+FIXTURE="$(new_fixture)"
 rewrite_or_die "${FIXTURE}/alerts/three.yml" 's|- alert: First$|- alert: Renamed|' "a renamed alert"
 run_checker --tests-dir "${FIXTURE}/tests"
 expect_status "a tested alert no rule file defines fails instead of being skipped" 2 \

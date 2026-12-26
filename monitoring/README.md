@@ -1011,7 +1011,8 @@ default `1m` evaluates `business.yml` 10,201 times. `scripts/check-promtool-test
 rule evaluations over all files and fails `Container checks` above its budget, listing the costliest
 files (REQ-OPS-069, ADR-0434).
 
-A long test gets cheaper with a coarser `evaluation_interval`, and its result stays exact when:
+A long test gets cheaper with a coarser `evaluation_interval`, and its result stays exact, within the
+limits below, when:
 
 - the interval divides every `eval_time` in the file and the `for:` and `keep_firing_for:` of each
   alert the file tests, which the cost check verifies;
@@ -1022,11 +1023,12 @@ A long test gets cheaper with a coarser `evaluation_interval`, and its result st
 
 The surge tests, for example, evaluate at `5m` or `15m`, the length of their alerts' `for:`.
 
-Exact holds in one direction: what is silent on the coarse grid is silent on the fine one. An alert
-that fires on the coarse grid need not fire on the fine one, because a gap between two grid points
-that resets `for:` is not seen. A silent check pins `for:` only to within one grid step, so a check
-that is there to hold `for:` in place needs a step well below it. A file that moves to a coarser
-grid also has to pass at `30s`, production's interval; run it once with that value.
+Exact holds in one direction, and only for an alert without `keep_firing_for:`: what is silent on
+the coarse grid is silent on the fine one. An alert that fires on the coarse grid need not fire on
+the fine one, because a gap between two grid points that resets `for:` is not seen. A silent check
+pins `for:` only to within one grid step, so a check that is there to hold `for:` in place needs a
+step well below it. A file on a coarser grid than one minute, above all one whose alert has a
+`keep_firing_for:`, also has to pass at `30s`, production's interval; run it once with that value.
 
 A grid finer than a group's input `interval:` also evaluates between two input samples. There an
 instant selector (a gauge, `up`, a timestamp) finds no sample once the samples lie more than 5

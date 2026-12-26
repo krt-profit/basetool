@@ -17,6 +17,9 @@ tests:
       - eval_time: 90m
         alertname: ExchangeCatalogLimitSustained
         exp_alerts: []
+      - eval_time: 2h
+        alertname: ExchangeCatalogLimitSustained
+        exp_alerts: []
       - eval_time: 3h
         alertname: ExchangeCatalogLimitSustained
         exp_alerts:

@@ -54,6 +54,14 @@ tests:
       - series: 'basetool_scheduled_job_executions_total{job="basetool-backend",task="scmdb_sync",outcome="failure"}'
         values: "0x6 1x12"
     alert_rule_test:
+      - eval_time: 35m
+        alertname: P4kScmdbReadFailed
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: "scmdb read could not store its result"
+              description: "A read of scmdb's correction list, before an APPLY or on a curator's trigger, broke off before it stored its outcome, so the scmdb panel and basetool_p4k_scmdb_mismatch_since_timestamp_seconds show the read before it. The APPLY ran on the list in force. Check the backend log for the scmdb_sync failure, fix the cause, then read the list again on the P4K import page (REQ-OBS-022, REQ-P4K-097)."
       - eval_time: 1h
         alertname: P4kScmdbReadFailed
         exp_alerts:

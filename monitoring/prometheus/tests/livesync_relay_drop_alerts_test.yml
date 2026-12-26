@@ -69,6 +69,9 @@ tests:
       - series: 'basetool_presence_relay_dropped_total{job="basetool-frontend", topic_class="mission", reason="section_filtered"}'
         values: "0+1x60"
     alert_rule_test:
+      - eval_time: 2h
+        alertname: LiveSyncSectionKeySkew
+        exp_alerts: []
       - eval_time: 130m
         alertname: LiveSyncSectionKeySkew
         exp_alerts:

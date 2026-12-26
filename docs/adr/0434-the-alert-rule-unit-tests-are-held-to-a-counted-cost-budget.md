@@ -48,10 +48,10 @@ no finer than its rule needs.**
 - **A test file may raise `evaluation_interval`** when the interval divides every `eval_time` in the
   file and the `for:` and `keep_firing_for:` of each alert it tests, and the tested alert reads no
   recorded series. The coarse grid then evaluates the alert at a subset of the one-minute grid's
-  timestamps: a result that is silent on the coarse grid is silent on the fine one, and an alert
-  that fires on the fine grid fires on the coarse one. The coarse grid misses only an expression
-  that drops out for less than one interval inside the `for:` window, the blind spot the one-minute
-  grid already has against production's 30 seconds.
+  timestamps: for an alert without `keep_firing_for:`, a result that is silent on the coarse grid is
+  silent on the fine one, and an alert that fires on the fine grid fires on the coarse one. The
+  coarse grid misses only an expression that drops out for less than one interval inside the `for:`
+  window, the blind spot the one-minute grid already has against production's 30 seconds.
 - **Every test group sets its own input `interval:`**, because it otherwise follows
   `evaluation_interval` and a coarser grid would thin out the input series. All 142 files already
   do.
@@ -134,13 +134,17 @@ stays at 12 million; the tests evaluate less:
   second group shows that the same series fires while the backend is up.
 - **Ten files that still evaluated at one minute take a coarser exact interval**, nine of them the
   coarsest. `exchange_catalog_alerts_test.yml` evaluates at 10 minutes, not 30: its silent check at
-  90 minutes holds the two hours of `ExchangeCatalogLimitSustained` in place, and at 30 minutes it
-  no longer notices a `for:` of 61 to 80 minutes.
+  2 hours notices when the `for:` of `ExchangeCatalogLimitSustained` is cut from 2 hours to 110
+  minutes. At 30 minutes it notices 90 minutes, but not 100.
 
-Two limits of a coarser grid belong to the decision above. An alert that fires on the coarse grid
+Three limits of a coarser grid belong to the decision above. An alert that fires on the coarse grid
 need not fire on the fine one, because a gap between two grid points that resets `for:` is not seen.
-A silent check pins `for:` only to within one grid step. A file that moves to a coarser grid
-therefore also passes at 30 seconds, production's interval.
+A silent check pins `for:` only to within one grid step. An alert with `keep_firing_for:` can be
+silent on the coarse grid and fire on the fine one: where the coarse grid sees too little of the
+`for:` time, the alert never fires and there is nothing to keep. A file on a coarser grid than one
+minute therefore also passes at 30 seconds, production's interval.
+`p4k_import_due_alerts_test.yml` and `purchasing_settlement_overdue_test.yml` did not, because their
+inputs lay an hour apart; they take them every 5 minutes now.
 
 **The cost check verifies the grid as well.** It reads the same files, so it also fails when an
 `evaluation_interval` does not divide an `eval_time` or the `for:` or `keep_firing_for:` of a tested
@@ -148,7 +152,7 @@ alert. The tests of `P4kScmdbSetMismatch` and `StoragePlaceUnconfirmed` evaluate
 a `for:` of 10 minutes. They evaluate every 5 minutes around the threshold of 7 days, where a `for:`
 of 5 or 15 minutes fails them.
 
-The total moves from 11.0 to 4.4 million rule evaluations. The old and the new tests were compared on
+The total moves from 11.0 to 4.3 million rule evaluations. The old and the new tests were compared on
 1,065 generated broken variants of the touched rules, one spot broken in each; all 516 that failed
 the old tests fail the new ones. That holds for the variants that were run, not for every possible
 one. A review found others that only the old tests noticed, among them `ScWikiOrphanSweepStandingDown`

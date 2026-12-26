@@ -4585,12 +4585,13 @@ limit (ADR-0434).
   the default `1m` when the interval divides every `eval_time` in it and the `for:` and
   `keep_firing_for:` of each alert it tests, and the tested alert reads no recorded series, unless
   the recording rule stands before the alert in the same rule group. The check that counts the cost
-  fails on an interval that does not divide them. A silent result on that grid is
-  silent on the one-minute grid, and an alert that fires on the one-minute grid fires on it. An
-  alert that fires on the coarse grid need not fire on the fine one, because a gap between two grid
-  points that resets `for:` is not seen. A silent check also pins `for:` only to within one grid
-  step. A file that moves to a coarser grid therefore also passes at 30 seconds, production's
-  interval.
+  fails on an interval that does not divide them. For an alert without `keep_firing_for:`, a silent
+  result on that grid is silent on the one-minute grid, and an alert that fires on the one-minute
+  grid fires on it. An alert that fires on the coarse grid need not fire on the fine one, because a
+  gap between two grid points that resets `for:` is not seen. A silent check also pins `for:` only
+  to within one grid step.
+- **A file on a coarser grid than one minute also passes at 30 seconds**, production's interval,
+  above all one whose alert has a `keep_firing_for:`.
 - **Every test group sets its own input `interval:`**, which otherwise follows
   `evaluation_interval`. On a grid finer than that interval, a group whose alert reads an instant
   selector takes inputs at most 5 minutes apart, Prometheus' lookback, so that the selector finds a
@@ -4618,9 +4619,9 @@ limit (ADR-0434).
   one-domain audit files share one timeline in two files. Every silent case fails once its input
   is changed so that the alert should fire, every changed file also passes at 30 seconds, and the
   total is 8.6 million.
-- [x] The rule tests of `main` cost 4.4 instead of 11.0 million rule evaluations with every case
-  kept, and every file that moved to a coarser grid also passes at 30 seconds. ADR-0434 names the
-  broken rule variants the old and the new tests were compared on.
+- [x] The rule tests of `main` cost 4.3 instead of 11.0 million rule evaluations with every case
+  kept, and every file on a coarser grid than one minute also passes at 30 seconds. ADR-0434 names
+  the broken rule variants the old and the new tests were compared on.
 - [x] The unit-test step of `Container checks` takes at most a third of the 10.3 to 17.6 minutes it
   took on 2026-12-02: one run, 183 s.
 
