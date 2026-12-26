@@ -874,6 +874,8 @@ interface DocumentEventMap {
      * back, so a page that renders its controls anew can choose another one.
      */
     'krt:focus-lost': CustomEvent<{ control: HTMLElement }>;
+    /** Fired when the tool answers again, so error messages show from now on. */
+    'krt:reachable': CustomEvent<null>;
     /** Fired when a mission section changed locally and peers must re-render it. */
     'krt:mission-changed': CustomEvent<{ section?: string }>;
     /** Fired when the mission page must drop its local state and re-fetch. */
