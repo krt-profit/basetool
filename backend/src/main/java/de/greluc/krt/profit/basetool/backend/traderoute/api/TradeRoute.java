@@ -65,7 +65,7 @@ public record TradeRoute(
     @NotNull BigDecimal revenue,
     @Nullable Integer runsCovered,
     @Nullable Instant oldestPriceAt,
-    boolean estimated,
+    @With boolean estimated,
     boolean roundTrip,
     @With @NotNull @Unmodifiable List<TradeRouteStop> stops,
     @NotNull @Unmodifiable List<TradeRouteLeg> legs,
@@ -97,5 +97,24 @@ public record TradeRoute(
   @Unmodifiable
   public List<TradeRouteStop> ownStops() {
     return roundTrip ? stops.subList(0, stops.size() - 1) : stops;
+  }
+
+  /**
+   * Keeps the mark of an estimate only as far as the reader sees a reason for it, so that it gives
+   * nothing away about a concealed drive (REQ-TRADE-104).
+   *
+   * @param told the ships as the reader sees them
+   * @return the route, no estimate when a ship tells no drive and nothing told is estimated
+   */
+  @NotNull
+  public TradeRoute toldWith(@NotNull List<RouteJobShip> told) {
+    boolean lacksDrive = told.stream().anyMatch(ship -> ship.values().drive() == null);
+    return lacksDrive && !tellsEstimate(told) ? withEstimated(false) : this;
+  }
+
+  private boolean tellsEstimate(@NotNull List<RouteJobShip> told) {
+    return told.stream().anyMatch(ship -> ship.values().restOnEstimate())
+        || stops.stream().anyMatch(stop -> !stop.estimates().isEmpty())
+        || legs.stream().anyMatch(leg -> !leg.estimates().isEmpty());
   }
 }

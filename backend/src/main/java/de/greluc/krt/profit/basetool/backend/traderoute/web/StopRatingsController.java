@@ -77,7 +77,7 @@ public class StopRatingsController {
    */
   @GetMapping
   @Operation(
-      summary = "Show the danger of all rated places and the bugs of all rated terminals.",
+      summary = "Show the danger of the places and the bugs of the terminals enough members rated.",
       description =
           "With terminalId also the availability of those terminals' commodities. The aggregates"
               + " belong to the data version and follow a report after up to about 1 h 16 min.")
@@ -169,7 +169,7 @@ public class StopRatingsController {
   @PreAuthorize(Roles.HAS_ROLE_ADMIN)
   @Operation(
       summary = "Remove every report about one object.",
-      description = "Admins only. The aggregate follows with the next data version.")
+      description = "Admins only. The aggregate is gone with the next read.")
   @ApiResponses({
     @ApiResponse(responseCode = "200", description = "How many reports were removed."),
     @ApiResponse(responseCode = "400", description = "Validation failed."),

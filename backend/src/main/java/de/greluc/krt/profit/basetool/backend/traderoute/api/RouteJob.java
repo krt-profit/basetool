@@ -67,8 +67,9 @@ public record RouteJob(
     @JsonIgnore @Schema(hidden = true) @NotNull MemberHoldings holdings,
     @JsonIgnore @Schema(hidden = true) boolean ofFlight) {
 
-  /** Copies the ships. */
+  /** Copies the ships; the result tells no more about them than they do. */
   public RouteJob {
     ships = List.copyOf(ships);
+    result = result == null ? null : result.toldWith(ships);
   }
 }

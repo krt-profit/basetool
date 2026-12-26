@@ -2489,6 +2489,13 @@ Recorded in
   A route made from a saved, unit or shared route has no fleet. The drive of a loadout in it is for
   admins, managers and registered participants alone, who see the equipment of every planned ship;
   everybody else gets the route as with a concealed drive.
+- **The mark of an estimate gives no concealed drive away.** For a reader who does not get the
+  drive, the route is marked estimated (REQ-TRADE-016) only for another reason: a hold, a stop, a
+  leg or the drive of another ship. The answer tells that reason, except that the stored mission
+  route does not say when a hold is an estimate.
+- **Accepted limit: the times are for every reader.** The participants need them. From the time and
+  the length of a few legs a reader outside the circle can work out how fast the slowest ship flies
+  and, compared with the catalogue, probably which drive it has and whether that is a crafted one.
 - A crew member of a fleet unit sees their part highlighted (REQ-TRADE-113).
 - An operation shows the routes of its linked missions read only, under the operation's visibility
   (REQ-ORG-027); it has no routes of its own. A mission the reader may not see is left out, name
@@ -2501,11 +2508,14 @@ Recorded in
 - [x] A reader outside the circle gets no field for the loadout's drive or its marks, with a fleet
   and without one, in the list, the opened route, the flight and its history.
   *`MissionRouteViewsTest`, `MissionFlightDrivesTest`, `MissionRouteWithoutFleetTest`.*
+- [x] Where the concealed drive is the only estimate, the route, a job and the flight are marked
+  estimated within the circle alone, and the history, which conceals it from everybody, not at all.
+  *`TradeRouteTest`, `MissionRouteWithoutFleetTest`, `MissionFlightDrivesTest`.*
 - [x] An operation lists its missions' routes and offers no write.
 
 **Enforced by:** `MissionRouteViewsTest`, `MissionRouteJobsTest`, `MissionRoutesControllerTest`,
-`MissionRouteWithoutFleetTest`, `ConcealedDrivesTest`, `OperationRoutesServiceTest` · **Code:**
-`ConcealedDrives`
+`MissionRouteWithoutFleetTest`, `MissionFlightDrivesTest`, `ConcealedDrivesTest`, `TradeRouteTest`,
+`OperationRoutesServiceTest` · **Code:** `ConcealedDrives`, `TradeRoute.toldWith`
 
 #### REQ-TRADE-105 — A route copied out of a mission turns hangar ships into types
 
@@ -3026,8 +3036,14 @@ spec).
   therefore takes it out of every answer, stored copies included, with the next read. The violation
   of a danger or bugs threshold (REQ-TRADE-128) goes with the aggregate that caused it.
 - **The planner knows no value below the minimum.** The data version holds no such aggregate, so
-  nothing is excluded, weighed or marked by it. It follows a lost member with the next hourly build
-  (REQ-TRADE-127).
+  nothing is excluded, weighed or marked by it. It follows a lost member with the next build, which
+  is due after a quarter of an hour at the latest (REQ-TRADE-127).
+- **Two traces last a little longer than the value.** What a threshold decided with it stays until
+  the next build, and in a computed job as long as that can be read: the exclusion, the order of
+  the candidates and the mark `FILTERED_OUT`. It tells at most that the value was beyond the
+  reader's own threshold, never the value. And a repeated Exchange write under the same
+  `Idempotency-Key` gets its first answer again for up to an hour (REQ-XCH-020), with the aggregate
+  it held; only the client and member who already had it get it.
 - A member always sees their own reports.
 
 **Acceptance**

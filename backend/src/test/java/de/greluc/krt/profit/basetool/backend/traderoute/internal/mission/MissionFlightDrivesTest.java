@@ -28,6 +28,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteBase;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteEdit;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJob;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipDrive;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.flight.FlightEnding;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.saved.SavedRouteCreateRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.saved.SavedRouteService;
@@ -59,6 +60,7 @@ class MissionFlightDrivesTest {
 
   @Autowired private ApplicationContext context;
   @Autowired private MissionFlights flights;
+  @Autowired private FlightEnding ending;
   @Autowired private SavedRouteService saved;
   @Autowired private JdbcTemplate jdbc;
   @Autowired private JsonMapper json;
@@ -131,8 +133,29 @@ class MissionFlightDrivesTest {
     assertThat(shownTo(world.pilot)).contains(LOADOUT_DRIVE.toString(), REASON);
   }
 
+  @Test
+  void theDriveAloneMakesTheFlightAnEstimateOnlyWithinTheCircle() {
+    jdbc.update(EstimatedByDrive.ALONE_IN.formatted("trade_route_flight"), flight.id());
+
+    assertThat(running(world.reader).route().estimated()).isFalse();
+    MemberFlight seen = running(world.pilot);
+    assertThat(seen.route().estimated()).isTrue();
+
+    UUID entry =
+        as(world.manager, () -> ending.abandon(world.manager, seen.id(), seen.routeCounter()));
+    assertThat(
+            as(world.pilot, () -> flights.ended(world.missionId, world.routeId, entry))
+                .route()
+                .estimated())
+        .isFalse();
+  }
+
+  private MemberFlight running(@NotNull JobOwner member) {
+    return as(member, () -> flights.show(world.missionId, world.routeId));
+  }
+
   private String shownTo(@NotNull JobOwner member) {
-    return as(member, () -> json.writeValueAsString(flights.show(world.missionId, world.routeId)));
+    return json.writeValueAsString(running(member));
   }
 
   @Test
