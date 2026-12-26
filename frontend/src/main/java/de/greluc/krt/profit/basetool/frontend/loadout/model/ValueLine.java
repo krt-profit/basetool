@@ -19,7 +19,9 @@
 
 package de.greluc.krt.profit.basetool.frontend.loadout.model;
 
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
@@ -45,6 +47,12 @@ public record ValueLine(
     @Nullable ValueDifference difference,
     @Nullable LoadoutValueKind kind,
     boolean disputed) {
+
+  private static final Set<LoadoutValueKind> BRIEF =
+      EnumSet.of(
+          LoadoutValueKind.NOMINAL_DPS,
+          LoadoutValueKind.BEAM_DPS,
+          LoadoutValueKind.SHIELD_CAPACITY);
 
   /**
    * Copies the lists.
@@ -80,5 +88,14 @@ public record ValueLine(
    */
   public boolean reportable() {
     return kind != null && text != null;
+  }
+
+  /**
+   * Tells whether the value is one of the few a narrow place names, damage and shield.
+   *
+   * @return {@code true} for those
+   */
+  public boolean brief() {
+    return kind != null && BRIEF.contains(kind);
   }
 }

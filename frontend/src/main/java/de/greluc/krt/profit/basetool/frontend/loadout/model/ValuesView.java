@@ -48,10 +48,6 @@ public record ValuesView(
     @Nullable String buildVersion,
     int formulaVersion) {
 
-  /** The values the closed bar of a narrow window shows. */
-  private static final List<LoadoutValueKind> IN_BRIEF =
-      List.of(LoadoutValueKind.NOMINAL_DPS, LoadoutValueKind.SHIELD_CAPACITY);
-
   /**
    * Copies the lists.
    *
@@ -79,7 +75,7 @@ public record ValuesView(
    * @return those of the two the ship has
    */
   public @NotNull @Unmodifiable List<ValueLine> inBrief() {
-    return lines().filter(line -> line.kind() != null && IN_BRIEF.contains(line.kind())).toList();
+    return lines().filter(ValueLine::brief).toList();
   }
 
   /**
