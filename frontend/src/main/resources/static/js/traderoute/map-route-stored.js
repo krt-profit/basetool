@@ -172,7 +172,7 @@ export class StoredOnMap {
     }
 
     /**
-     * Makes the reading of a route. An answer nobody waits for any more is dropped.
+     * Makes the reading of a route. The answer of one that rests is dropped.
      *
      * @param {MapRouteAddress} place the route
      * @returns {MapRead<RouteAnswer>} its reading
@@ -243,6 +243,21 @@ export class StoredOnMap {
         }
     }
 
+    /**
+     * Follows the reading of the open route and that of the chosen one. A reading that is neither rests,
+     * so no answer of it is taken for one about another route.
+     *
+     * @param {MapRead<RouteAnswer>} open the open one
+     * @param {MapRead<RouteAnswer> | null} chosen the chosen one, or null for none
+     */
+    follow(open, chosen) {
+        for (const reading of [this.reading, this.wanted]) {
+            if (reading !== open && reading !== chosen) reading?.rest();
+        }
+        this.reading = open;
+        this.wanted = chosen;
+    }
+
     /** Reads everything again because it may have changed. */
     refresh() {
         this.reading.again();
@@ -259,8 +274,8 @@ export class StoredOnMap {
     choose(index) {
         const id = this.routes[index]?.id;
         if (!id) return;
-        this.wanted?.rest();
-        this.wanted = id === this.place.id ? null : this.readingOf({ ...this.place, id });
+        const isOpen = id === this.place.id;
+        this.follow(this.reading, isOpen ? null : this.readingOf({ ...this.place, id }));
         if (this.wanted) this.load();
         else if (this.lost) this.events.onLost(routeText(this.lost));
         this.events.onState();
@@ -274,8 +289,8 @@ export class StoredOnMap {
      * @param {RouteAnswer} answer the answer
      */
     replace(place, reading, answer) {
-        this.wanted = null;
         if ('lost' in answer) {
+            this.follow(this.reading, null);
             if (this.lost) {
                 this.events.onLost(routeText(this.lost));
                 return;
@@ -284,8 +299,7 @@ export class StoredOnMap {
             this.siblings?.again();
             return;
         }
-        this.reading.rest();
-        this.reading = reading;
+        this.follow(reading, null);
         this.place = place;
         this.stored = answer.stored;
     }

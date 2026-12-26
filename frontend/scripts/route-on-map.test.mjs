@@ -839,11 +839,47 @@ test('a change while another route is chosen reaches that route too', async () =
     assert.match(listOf(page), /Terminal Second/);
 });
 
-/** Opens the first mission route, chooses the second and loses the first meanwhile. */
-const loseFirst = async (second) => {
-    let first = () => stored();
-    const page = await openMission({ list: runs, second, first: () => first() });
+/** A route somebody deleted. */
+const gone = () => Object.assign(new Error('gone'), { status: 404 });
+
+test('the open route stays when the chosen one is deleted while it is read', async () => {
+    const { waiting, read } = answering();
+    const page = await openMission({ list: runs, second: read });
     await page.click(BODY, { mapRouteChoice: '1' });
+    await page.changed(`mission:${TWO}`, ['routes']);
+    waiting[0].reject(gone());
+    await page.rest();
+    for (const { reject } of waiting.slice(1)) reject(gone());
+    await page.rest();
+    assert.equal(page.element(ROUTE).hidden, false);
+    showsFirst(page);
+    assert.match(page.element('starmap-message').markup, /map\.notFound/);
+    assert.equal(waiting.length, 1, 'nobody asks for the deleted route again');
+});
+
+test('a later answer about a chosen route that was gone does not reach the open one', async () => {
+    const { waiting, read } = answering();
+    const page = await openMission({ list: runs, second: read });
+    await page.click(BODY, { mapRouteChoice: '1' });
+    await page.changed(`mission:${TWO}`, ['routes']);
+    waiting[0].reject(gone());
+    await page.rest();
+    const answer = await stored(SECOND);
+    for (const { resolve } of waiting.slice(1)) resolve(answer);
+    await page.rest();
+    showsFirst(page);
+});
+
+/**
+ * Opens the first mission route, chooses the second and loses the first meanwhile. The list of the
+ * mission leaves it out, once it is there.
+ */
+const loseFirst = async (second, list = () => runs(RUNS.slice(1))) => {
+    let first = () => stored();
+    let routes = runs;
+    const page = await openMission({ list: () => routes(), second, first: () => first() });
+    await page.click(BODY, { mapRouteChoice: '1' });
+    routes = list;
     first = () => refused(404, 'NOT_FOUND');
     await page.changed(`mission:${TWO}`, ['routes']);
     assert.equal(page.element(ROUTE).hidden, false);
@@ -861,8 +897,8 @@ test('the chosen route takes the place of an open one that is gone', async () =>
     assert.equal(page.element(ROUTE).hidden, false);
 });
 
-test('the open route is reported gone once the chosen one is given up', async () => {
-    const page = await loseFirst(() => refused(500));
+test('the open route is reported gone when it is chosen before the new list is there', async () => {
+    const page = await loseFirst(() => refused(500), answering().read);
     assert.match(page.element(ALERTS).markup, /data-map-retry="route"/);
     await page.click(BODY, { mapRouteChoice: '0' });
     assert.match(page.element('starmap-message').markup, /map\.notFound/);
@@ -872,7 +908,7 @@ test('the open route is reported gone once the chosen one is given up', async ()
 test('the open route is reported gone once the chosen one is gone too', async () => {
     const { waiting, read } = answering();
     const page = await loseFirst(read);
-    for (const { reject } of waiting) reject(Object.assign(new Error('gone'), { status: 404 }));
+    for (const { reject } of waiting) reject(gone());
     await page.rest();
     assert.match(page.element('starmap-message').markup, /map\.notFound/);
     assert.equal(page.element(ROUTE).hidden, true);
@@ -883,7 +919,7 @@ test('a route closed during a choice stays closed without a word', async () => {
     const page = await openMission({ list: runs, second: read });
     await page.click(BODY, { mapRouteChoice: '1' });
     await page.click(BODY, { mapRouteClose: '' });
-    waiting[0].reject(Object.assign(new Error('gone'), { status: 404 }));
+    waiting[0].reject(gone());
     await page.rest();
     assert.equal(page.element(ROUTE).hidden, true);
     assert.equal(page.element('starmap-message').markup, '');
