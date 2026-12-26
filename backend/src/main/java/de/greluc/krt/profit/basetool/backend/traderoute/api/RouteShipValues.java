@@ -51,4 +51,13 @@ public record RouteShipValues(
   public RouteShipValues {
     containerSizes = containerSizes == null ? List.of() : List.copyOf(containerSizes);
   }
+
+  /**
+   * Tells whether a duration computed with them is an estimate (REQ-TRADE-016).
+   *
+   * @return {@code true} when something stands in for the hold or for the drive
+   */
+  public boolean restOnEstimate() {
+    return scuEstimated || (drive != null && !drive.estimates().isEmpty());
+  }
 }

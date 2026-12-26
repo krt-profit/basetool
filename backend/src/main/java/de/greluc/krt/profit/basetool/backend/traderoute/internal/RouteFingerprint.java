@@ -43,6 +43,7 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param alternatives how many routes a search shows beside the best one
  * @param query the engine's query
  * @param drives the different drives that fly
+ * @param estimatedShip whether a ship makes the result an estimate, which its routes tell
  * @param avoided what the ships must not fly through
  * @param largestShip the size of the largest ship, or {@code null} when unknown
  * @param edit what an edit step changes, or {@code null} for a search
@@ -54,6 +55,7 @@ public record RouteFingerprint(
     int alternatives,
     @NotNull RouteQuery query,
     @NotNull @Unmodifiable Set<QuantumDrive> drives,
+    boolean estimatedShip,
     @NotNull Avoidances avoided,
     @Nullable LandingPadSize largestShip,
     @Nullable Record edit) {
@@ -86,6 +88,7 @@ public record RouteFingerprint(
         alternatives,
         request.query(),
         Set.copyOf(travel.drives()),
+        request.hasEstimatedShip(),
         travel.avoided(),
         travel.largestShip(),
         edit);

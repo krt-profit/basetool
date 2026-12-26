@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.mission;
 
+import de.greluc.krt.profit.basetool.backend.travel.api.DriveEstimate;
 import static de.greluc.krt.profit.basetool.backend.traderoute.internal.mission.MissionFlightWorld.as;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -50,6 +51,7 @@ import tools.jackson.databind.json.JsonMapper;
 class MissionFlightDrivesTest {
 
   private static final UUID LOADOUT_DRIVE = UUID.randomUUID();
+  private static final String REASON = DriveEstimate.STALE_LOADOUT_ENTRY.name();
 
   @Autowired private ApplicationContext context;
   @Autowired private MissionFlights flights;
@@ -72,9 +74,11 @@ class MissionFlightDrivesTest {
     flight = as(world.pilot, () -> flights.start(world.pilot, world.missionId, world.routeId));
     jdbc.update(
         "UPDATE trade_route_flight SET fleet = jsonb_set(fleet, '{0,loadoutDrive}', 'true'),"
-            + " ships = jsonb_set(ships, '{0,values,drive,itemId}', to_jsonb(?::text))"
+            + " ships = jsonb_set(jsonb_set(ships, '{0,values,drive,itemId}', to_jsonb(?::text)),"
+            + " '{0,values,drive,estimates}', to_jsonb(ARRAY[?::text]))"
             + " WHERE id = ?",
         LOADOUT_DRIVE.toString(),
+        REASON,
         flight.id());
     jdbc.update(
         "UPDATE trade_route_flight"
@@ -92,7 +96,8 @@ class MissionFlightDrivesTest {
   void theAnswerOfAnEditNamesTheDriveOnlyWithinTheCircle() {
     RouteJob outside = edited(world.reader);
 
-    assertThat(json.writeValueAsString(outside)).doesNotContain(LOADOUT_DRIVE.toString());
+    assertThat(json.writeValueAsString(outside)).doesNotContain(LOADOUT_DRIVE.toString(), REASON);
+    assertThat(outside.result().routes().getFirst().estimated()).isTrue();
     assertThat(outside.ships()).singleElement().returns(null, ship -> ship.values().drive());
     assertThat(stored("request::text || ships::text", "trade_route_flight", flight.id()))
         .contains("\"itemId\": \"" + LOADOUT_DRIVE + "\"");
@@ -105,12 +110,24 @@ class MissionFlightDrivesTest {
   }
 
   @Test
+  void theFlightTellsWhyItIsAnEstimateOnlyWithinTheCircle() {
+    assertThat(shownTo(world.reader)).doesNotContain(LOADOUT_DRIVE.toString(), REASON);
+    assertThat(shownTo(world.pilot)).contains(LOADOUT_DRIVE.toString(), REASON);
+  }
+
+  private String shownTo(@NotNull JobOwner member) {
+    return as(
+        member,
+        () -> json.writeValueAsString(flights.show(world.missionId, world.routeId)));
+  }
+
+  @Test
   void aCopyOutsideTheCircleFliesTheDriveOfTheType() {
     UUID outside = save(world.reader);
     UUID within = save(world.pilot);
 
     assertThat(stored("request::text || ships::text", "trade_route_saved", outside))
-        .doesNotContain(LOADOUT_DRIVE.toString());
+        .doesNotContain(LOADOUT_DRIVE.toString(), REASON);
     assertThat(stored("ships #>> '{0,values,drive,itemId}'", "trade_route_saved", outside))
         .isNotNull();
     assertThat(stored("ships #>> '{0,values,drive,itemId}'", "trade_route_saved", within))

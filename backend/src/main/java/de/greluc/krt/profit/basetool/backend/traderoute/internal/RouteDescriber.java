@@ -157,7 +157,7 @@ public class RouteDescriber {
         money(plan.ships().stream().mapToLong(ShipResult::revenue).sum()),
         plan.runsCovered().isPresent() ? plan.runsCovered().getAsInt() : null,
         plan.oldestPrice(),
-        route.isEstimated(),
+        route.isEstimated() || request.hasEstimatedShip(),
         roundTrip,
         stops,
         route.legs().stream().map(leg -> describe(leg, names)).toList(),

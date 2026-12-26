@@ -341,7 +341,7 @@ a row cost their loading only, no second overhead.
   orbit distance, the position of the body around a place, the arc over a surface (REQ-TRADE-010),
   substitute drive, default loading values, missing box-size list, a factory part
   standing in for a stale loadout entry (names the slot), no drive in the loadout, a cargo grid
-  without a readable capacity.
+  without a readable capacity. A ship's reason marks the whole route and stands with the ship.
 - A drive missing one of the model fields, or failing the plausibility check (`engageSpeed ≥
   driveSpeed`, an acceleration of 0), is replaced by the **median of the complete drives of the same
   size**, each value by its own median. Only a drive a new reference may take counts for it.
@@ -359,6 +359,8 @@ a row cost their loading only, no second overhead.
 **Acceptance**
 
 - [ ] Each gap reason sets the marker; an implausible drive is replaced by the size median.
+- [ ] A stand-in for the drive or the hold of one ship marks the route. *`RouteDescriberTest`,
+  `RouteFingerprintTest`.*
 - [x] A route names the game version of its drive data, and a new version with the same values
   changes no fleet.
 
@@ -962,7 +964,8 @@ Recorded in [ADR-0474](../adr/0474-convoy-routes-share-one-stop-sequence-with-ca
   since: the next request judges it anew (REQ-TRADE-043). A stopped, discarded or aborted job answers
   nobody else, one cut by the deadline does.
 - The fingerprint covers every effective input: the ship list with types, effective drive values,
-  capacities minus reserves, container sizes and starting capitals; filters and lists; avoided
+  whether a stand-in makes them an estimate, capacities minus reserves, container sizes and
+  starting capitals; filters and lists; avoided
   connections and systems; objective; stop overheads and convoy surcharges; planned runs; rating thresholds; the
   edit step's base and changes. An absent danger or bug limit is a value of its own, for no limit of
   the allowed range lets every rating pass. A route holds no member data, so the cache is shared.
@@ -3149,7 +3152,8 @@ and channel shows the same state. The decision is recorded in
   write back, a reader watches. A drive that comes from a loadout shows only to whoever may see the
   mission's equipment (REQ-TRADE-104). A flier outside that circle gets it neither in the answer of
   an edit job, a candidate list or an alternative, nor in a copy: a saved or unit route from the flight
-  then plans with the drive of the type (REQ-TRADE-105).
+  then plans with the drive of the type (REQ-TRADE-105). They may learn that a duration is an
+  estimate, never a reason that speaks of somebody's loadout.
 - The exchange shows and changes no mission flight.
 
 **Acceptance**
@@ -3160,8 +3164,8 @@ and channel shows the same state. The decision is recorded in
 - [x] A fleet crew's abandon is refused; a mission manager's succeeds.
 - [x] A crew member who left the fleet's units is refused the next write.
 - [x] An exchange client gets a mission flight neither to read nor to write.
-- [ ] A flier who may not see the loadouts gets no drive of one, neither from an edit job nor in a
-  copy. *`MissionFlightDrivesTest`.*
+- [ ] A flier who may not see the loadouts gets no drive of one and no reason out of it, neither from
+  the flight and an edit job nor in a copy. *`MissionFlightDrivesTest`.*
 - [x] A start beside the end of its mission leaves no running flight, whichever comes first.
 - [x] A first tick beside a merge of its member's account names the surviving account or is refused;
   beside a deletion it is refused.

@@ -59,4 +59,13 @@ public record ResolvedRequest(
     forced = Set.copyOf(forced);
     ships = List.copyOf(ships);
   }
+
+  /**
+   * Tells whether the ships alone make every duration an estimate (REQ-TRADE-016).
+   *
+   * @return {@code true} when something stands in for the hold or the drive of one of them
+   */
+  boolean hasEstimatedShip() {
+    return ships.stream().anyMatch(ship -> ship.values().restOnEstimate());
+  }
 }

@@ -36,6 +36,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteObjective;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteOfferFilters;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RoutePlaceFilters;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipDrive;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipValues;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeSide;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteQueries;
@@ -45,6 +46,8 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteSna
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.StopOverheads;
 import de.greluc.krt.profit.basetool.backend.travel.TestDrives;
 import de.greluc.krt.profit.basetool.backend.travel.api.Avoidances;
+import de.greluc.krt.profit.basetool.backend.travel.api.DriveEstimate;
+import de.greluc.krt.profit.basetool.backend.travel.api.DriveSource;
 import de.greluc.krt.profit.basetool.backend.travel.api.QuantumDrive;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelConditions;
 import java.math.BigDecimal;
@@ -160,6 +163,36 @@ class RouteFingerprintTest {
                     .digest()))
         .doesNotContain(search)
         .doesNotHaveDuplicates();
+  }
+
+  @Test
+  @DisplayName("a stand-in for the drive or the hold counts, because the route tells the estimate")
+  void aShipThatMakesTheRouteAnEstimateCounts() {
+    String known = digest(QUERY, TRAVEL, "v1", MINE);
+
+    assertThat(digest(QUERY, TRAVEL, "v1", ship(new RouteShipValues(96, List.of(), true, null))))
+        .isNotEqualTo(known)
+        .isEqualTo(
+            digest(
+                QUERY,
+                TRAVEL,
+                "v1",
+                ship(
+                    new RouteShipValues(
+                        96,
+                        List.of(),
+                        false,
+                        new RouteShipDrive(
+                            TERMINAL,
+                            DriveSource.LOADOUT,
+                            false,
+                            Set.of(DriveEstimate.STALE_LOADOUT_ENTRY),
+                            TestDrives.TS_2,
+                            null)))));
+  }
+
+  private static RouteJobShip ship(RouteShipValues values) {
+    return new RouteJobShip(TERMINAL, null, 96, values, null);
   }
 
   @Test
