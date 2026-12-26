@@ -30,6 +30,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.backend.support.BoundProperties;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingAggregate;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJob;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobKind;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
@@ -63,6 +64,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.RouteWork;
 import de.greluc.krt.profit.basetool.backend.travel.TestDrives;
 import de.greluc.krt.profit.basetool.backend.travel.api.AvoidedConnection;
 import de.greluc.krt.profit.basetool.backend.travel.api.RouteAvoidances;
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
@@ -182,6 +184,18 @@ class RouteReopeningTest {
         .returns(1, TradeRouteStopDeviation::stop)
         .returns(TradeRouteStopDeviation.Obstacle.TERMINAL_GONE, TradeRouteStopDeviation::obstacle);
     assertThat(refreshed).isEmpty();
+  }
+
+  @Test
+  void aRouteThatCannotBeComputedShowsTodaysRatings() {
+    RouteWorld today = world("A", "C").bugs(RouteWorld.id("A"), 4);
+
+    TradeRoute shown = EditDesk.routeOf(open(today, true).job());
+
+    assertThat(shown.stops().getFirst().bugs())
+        .isNotNull()
+        .returns(BigDecimal.valueOf(4), RatingAggregate::value);
+    assertThat(shown).isNotEqualTo(stored.content().getRoute());
   }
 
   @Test

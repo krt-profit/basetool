@@ -33,6 +33,8 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeTerminalLabel;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.KindMinutes;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.LoadingMode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.LocationKind;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingAggregate;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingObject;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteCommodityFilters;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteObjective;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteOfferFilters;
@@ -86,6 +88,7 @@ public final class RouteWorld implements TradeCatalogueLabels {
   private final Map<UUID, RouteCommodity> commodities = new HashMap<>();
   private final List<TradeOfferFacts> prices = new ArrayList<>();
   private final List<FlyingShip> ships = new ArrayList<>();
+  private final Map<RatingObject, RatingAggregate> ratings = new HashMap<>();
 
   /**
    * Returns the id behind a name.
@@ -121,6 +124,20 @@ public final class RouteWorld implements TradeCatalogueLabels {
               true,
               true));
     }
+    return this;
+  }
+
+  /**
+   * Lets members report bugs of a terminal.
+   *
+   * @param terminal the terminal
+   * @param mean what they report on average
+   * @return this world
+   */
+  public RouteWorld bugs(UUID terminal, int mean) {
+    RatingObject object = RatingObject.bugs(terminal);
+    ratings.put(
+        object, new RatingAggregate(object, BigDecimal.valueOf(mean), 3, true, 0, List.of()));
     return this;
   }
 
@@ -267,7 +284,7 @@ public final class RouteWorld implements TradeCatalogueLabels {
             Set.of(), terminals, Set.of(), commodities, RouteQueries.LOADING, prices),
         StarmapGeometry.of(places.build(), new TravelTimes(10, 300)),
         PRICE_RULES,
-        RouteRatings.NONE,
+        new RouteRatings(ratings),
         "v" + prices.size(),
         Instant.EPOCH);
   }

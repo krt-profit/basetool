@@ -437,6 +437,38 @@ test('typed stop times say that a search leaves them out, and outlive its route'
     assert.equal(hinted(), false);
 });
 
+/** Builds the plan with how the members rate the bugs of its first stop. */
+const ratedPlan = (value) =>
+    route([
+        stop('a', [trade('PURCHASE')], {
+            bugs: { value, members: 3, ageDays: 0, conclusive: true, shares: [] },
+        }),
+        stop('b', [trade('SALE')]),
+    ]);
+
+test('the stored plan shows the ratings of today and lets the member rate its stops', async () => {
+    let plan = ratedPlan(2);
+    const { page, signal } = await tab({
+        answers: { [`GET ${ONE}`]: () => ({ body: { summary: summary(3), plan } }) },
+    });
+    const shown = () => page.document.querySelector('[data-route-stop-tile="0"] .route-ratings');
+    await page.press('[data-mission-open]');
+
+    assert.match(shown().textContent, /rating\.danger/);
+    assert.match(shown().textContent, /rating\.bugs[^:]*: 2 /);
+    assert.ok(page.document.querySelector('[data-route-rate="0"]') !== null);
+    assert.deepEqual(
+        page.document
+            .querySelectorAll('[data-panel-shown] a')
+            .map((link) => link.getAttribute('href'))
+            .filter((address) => address.includes('/ratings/')),
+        [],
+    );
+    plan = ratedPlan(4);
+    await signal({});
+    assert.match(shown().textContent, /rating\.bugs[^:]*: 4 /);
+});
+
 test('a plan that could not be read is read again with the next refresh', async () => {
     const { page, answers, signal } = await tab();
     await page.press('[data-mission-open]');

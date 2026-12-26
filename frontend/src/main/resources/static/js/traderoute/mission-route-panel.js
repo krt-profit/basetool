@@ -29,6 +29,7 @@ import { computeRoute } from '/js/traderoute/mission-route-jobs.js';
 import { plannedShips } from '/js/traderoute/mission-route-tile.js';
 import { missionView, showComputed } from '/js/traderoute/mission-route-view.js';
 import { oneAtATime } from '/js/traderoute/one-at-a-time.js';
+import { openReportDialog } from '/js/traderoute/rating-report.js';
 import { missionRoutesUrl, storedRouteUrl } from '/js/traderoute/route-address.js';
 import {
     openRenameDialog,
@@ -36,7 +37,8 @@ import {
     openShareDialog,
     openUnitDialog,
 } from '/js/traderoute/route-dialogs.js';
-import { readDrives } from '/js/traderoute/route-reads.js';
+import { RouteRatings } from '/js/traderoute/route-ratings.js';
+import { readDrives, readRatings } from '/js/traderoute/route-reads.js';
 import { draftOf } from '/js/traderoute/route-request.js';
 import { routeCard } from '/js/traderoute/route-result.js';
 import { missionSource } from '/js/traderoute/route-source.js';
@@ -133,6 +135,13 @@ export class MissionRoutePanel {
         this.draw = heldDraw(this.box, () => this.render());
         this.plan = document.createElement('div');
         this.plan.className = 'route-result';
+        /** The ratings at the stops of the stored plan (REQ-TRADE-131). */
+        this.ratings = new RouteRatings(
+            this.plan,
+            ports.choices,
+            { read: readRatings, report: openReportDialog, placePages: false },
+            () => this.draw(),
+        );
         this.today = document.createElement('div');
         this.today.className = 'route-result';
         this.follow = bindStopIndex(this.plan);
@@ -311,12 +320,13 @@ export class MissionRoutePanel {
                     route,
                     job: { ships },
                     choices: this.ports.choices,
-                    ratings: { at: () => krtHtml`` },
+                    ratings: this.ratings,
                     fleet: this.ships(),
                 },
                 [],
             )}`,
         );
+        this.ratings.follow(route.stops ?? []);
     }
 
     /**
@@ -347,11 +357,12 @@ export class MissionRoutePanel {
         if (shown === 'plan') this.follow();
     }
 
-    /** Takes another state of the mission's routes and reads the plan anew unless it is the read one. */
+    /** Takes another state of the mission's routes and reads the plan anew with today's ratings. */
     async refresh() {
-        if (this.route().contentVersion === this.readVersion) this.draw();
-        else await this.read();
+        this.draw();
+        await this.read();
     }
+
     /**
      * Names the mission route as the source of a computed one.
      *

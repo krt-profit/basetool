@@ -24,6 +24,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import lombok.With;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
@@ -55,7 +56,7 @@ public record TradeRouteTrade(
     @NotNull TradePriceAge age,
     @NotNull Instant reportedAt,
     boolean likely,
-    @Nullable RatingAggregate availability) {
+    @With @Nullable RatingAggregate availability) {
 
   /** Copies the list. */
   public TradeRouteTrade {

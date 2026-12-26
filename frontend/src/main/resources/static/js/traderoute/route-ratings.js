@@ -38,6 +38,8 @@ import { routeText } from '/js/traderoute/route-text.js';
  * @property {(terminalIds: string[]) => Promise<StopRatings>} read reads the member's own reports
  * @property {(title: string, asks: RatingAsk[], onSent: () => void) => void} report asks what the
  *     member observed
+ * @property {boolean} [placePages] whether a stop leads to all ratings of its place, which it does
+ *     when left out
  */
 
 /** Shows the ratings of the drawn route and lets the member rate its stops. */
@@ -108,11 +110,13 @@ export class RouteRatings {
      *
      * @param {Stop} stop the stop
      * @param {number} index its position
-     * @returns {KrtHtml} danger and bugs, the member's own reports and the ways to all ratings
+     * @returns {KrtHtml} danger and bugs, the member's own reports, the button that rates the stop and
+     *     the way to all ratings
      */
     at({ terminalId = '', terminalName = '', danger, bugs, trades = [] }, index) {
         const terminal = this.choices.terminal(terminalId);
         const place = terminal?.placeId;
+        const { placePages = true } = this.ports;
         const own = [
             { name: routeText('rating.danger'), object: place ? dangerOf(place) : null },
             { name: routeText('rating.bugs'), object: bugsOf(terminalId) },
@@ -128,7 +132,7 @@ export class RouteRatings {
         }${rated('bugs', bugs)}</p>${own}<div class="route-actions"><button type="button" class="btn btn-ghost btn-xs" data-route-rate="${index}" aria-label="${routeText('rate')}: ${terminalName}">${routeText(
             'rate',
         )}</button>${
-            terminal
+            terminal && placePages
                 ? krtHtml`<a class="btn btn-ghost btn-xs" href="${placeAddress(terminal)}" aria-label="${routeText('rate.all')}: ${terminalName}">${routeText('rate.all')}</a>`
                 : ''
         }</div>`;

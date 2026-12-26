@@ -185,6 +185,30 @@ class RouteDescriberTest {
     assertThat(last.trades().getFirst().availability()).isEqualTo(demand);
   }
 
+  @Test
+  void aStoredRouteTakesTheRatingsOfTodayAsAComputedOneDoes() {
+    RouteRatings ratings =
+        new RouteRatings(
+            Map.of(
+                RatingObject.danger(PLACE),
+                rated(RatingObject.danger(PLACE)),
+                RatingObject.bugs(MINE),
+                rated(RatingObject.bugs(MINE)),
+                RatingObject.availability(CITY, ORE, TradeSide.SALE),
+                rated(RatingObject.availability(CITY, ORE, TradeSide.SALE))));
+    Map<UUID, RouteTerminal> terminals = Map.of(MINE, terminal(MINE), CITY, terminal(CITY));
+    TradeRoute unrated = describe(1.0);
+    TradeRoute rated =
+        describer.describe(List.of(route(1.0)), request(Set.of(), ratings)).getFirst();
+
+    TradeRoute shown = RatedRoutes.of(unrated, terminals, ratings);
+
+    assertThat(rated.stops()).isNotEqualTo(unrated.stops());
+    assertThat(shown.stops()).isEqualTo(rated.stops());
+    assertThat(shown.withStops(unrated.stops())).isEqualTo(unrated);
+    assertThat(RatedRoutes.of(shown, terminals, RouteRatings.NONE)).isEqualTo(unrated);
+  }
+
   private static RatingAggregate rated(RatingObject object) {
     return new RatingAggregate(object, BigDecimal.TWO, 3, true, 0, List.of());
   }

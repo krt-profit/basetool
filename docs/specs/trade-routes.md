@@ -2964,15 +2964,21 @@ spec).
 
 - Every route stop in every route view (planner, saved, unit, shared and mission route) shows the
   place's danger, the terminal's bugs and the availability of each planned commodity on its side,
-  with "Bewerten" and "Alle Bewertungen" (to the place page); a mission's plan carries "Bewerten"
-  only (REQ-TRADE-112).
+  with "Bewerten" and "Alle Bewertungen" (to the place page); a mission's stored plan shows the
+  same ratings and carries "Bewerten" only (REQ-TRADE-112).
+- A stored route that is shown without being computed anew, a mission's stored plan or one that is
+  "nicht berechenbar", carries **today's** ratings, not those it was stored with.
 - The terminal picker of the request (forced and excluded terminals, REQ-TRADE-073) shows danger and
   bugs per option and links to the place page.
 - The price pages under `/materials/…` stay as they are.
 
 **Acceptance**
 
-- [ ] Each route view shows the same aggregates for one stop on one data version.
+- [x] Each route view shows the same aggregates for one stop on one data version.
+- [x] A stored plan and a route that cannot be computed show today's ratings.
+
+**Enforced by:** `RouteDescriberTest`, `RouteReopeningTest`, `MissionRouteViewsTest`,
+`:frontend:testRouteRatingsJs`, `:frontend:testMissionRoutesPageJs`
 
 #### REQ-TRADE-132 — The rating pages fit a phone
 

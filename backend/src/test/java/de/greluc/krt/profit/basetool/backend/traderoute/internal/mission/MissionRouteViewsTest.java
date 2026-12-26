@@ -29,22 +29,28 @@ import de.greluc.krt.profit.basetool.backend.mission.api.RouteMission;
 import de.greluc.krt.profit.basetool.backend.mission.api.RouteUnit;
 import de.greluc.krt.profit.basetool.backend.support.BoundProperties;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.KindMinutes;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingAggregate;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipDrive;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipValues;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteStopTimes;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRoute;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteStop;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RandomRoutes;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteContent;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteData;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteDataSource;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteWorld;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteProperties;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.deviation.RouteDeviations;
 import de.greluc.krt.profit.basetool.backend.travel.TestDrives;
 import de.greluc.krt.profit.basetool.backend.travel.api.QuantumDrive;
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -119,6 +125,27 @@ class MissionRouteViewsTest {
 
     today(stored);
     assertThat(shipFor(false).changes()).isEmpty();
+  }
+
+  @Test
+  void theStoredPlanShowsTodaysRatingsAndStaysAsItIsStored() {
+    today(stored);
+    when(missions.readable(MISSION))
+        .thenReturn(new RouteMission(MISSION, "Haul", null, 0, false, false));
+    MissionRoute route = routes.findByMissionIdOrderByOrderIndexAscIdAsc(MISSION).getFirst();
+    when(routes.findByIdAndMissionId(route.getId(), MISSION)).thenReturn(Optional.of(route));
+    TradeRoute before = route.getContent().getRoute();
+    RouteData data = new RouteWorld().bugs(before.stops().getFirst().terminalId(), 4).data();
+    when(source.current()).thenReturn(data);
+
+    TradeRoute plan = views.read(MISSION, route.getId()).plan();
+
+    assertThat(plan.stops().getFirst().bugs())
+        .isNotNull()
+        .returns(BigDecimal.valueOf(4), RatingAggregate::value);
+    assertThat(plan.stops()).extracting(TradeRouteStop::danger).containsOnlyNulls();
+    assertThat(plan.title()).isEqualTo(before.title());
+    assertThat(route.getContent().getRoute()).isEqualTo(before);
   }
 
   private void today(FleetShip ship) {
