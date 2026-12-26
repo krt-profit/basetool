@@ -40,24 +40,31 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteTakenTrade;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteResult;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteComputation;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteDescriber;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteWorld;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteProperties;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.FlightRoutes;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobBudget;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobRoutes;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobTicket;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.RouteJobs;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.RouteTask;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.RouteWork;
+import java.time.Clock;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.jetbrains.annotations.Nullable;
+import tools.jackson.databind.json.JsonMapper;
 
 /** Runs the edits of one member in a hand-made world at once, each job readable by the next. */
 final class EditDesk {
@@ -66,28 +73,41 @@ final class EditDesk {
 
   private final Map<UUID, RouteJob> readable = new HashMap<>();
   private final List<RouteTask> tasks = new ArrayList<>();
+  private final FlightResultWriter writer;
   private final RouteEdits edits;
   private boolean stopping;
 
   EditDesk(RouteWorld world) {
-    this(world, BoundProperties.defaults(TradeRouteProperties.class));
+    this(world, new FlightOnDesk());
+  }
+
+  EditDesk(RouteWorld world, FlightRoutes flights) {
+    this(world, flights, BoundProperties.defaults(TradeRouteProperties.class));
   }
 
   EditDesk(RouteWorld world, TradeRouteProperties properties) {
+    this(world, new FlightOnDesk(), properties);
+  }
+
+  private EditDesk(RouteWorld world, FlightRoutes flights, TradeRouteProperties properties) {
     RouteJobs jobs = mock(RouteJobs.class);
     when(jobs.read(any(), any())).thenAnswer(call -> read(call.getArgument(0)));
     when(jobs.start(any(), any())).thenAnswer(call -> run(call.getArgument(0)));
     RouteDescriber describer = new RouteDescriber(world);
     RouteDiffer differ = new RouteDiffer(world);
+    writer = new FlightResultWriter(flights, JsonMapper.builder().build());
     edits =
         new RouteEdits(
             mock(JobBudget.class),
-            new EditPreparation(new JobRoutes(jobs), world.resolver(properties), properties),
+            new EditPreparation(
+                new JobRoutes(jobs), flights, world.resolver(properties), properties),
             new RouteEditComputation(
                 new RouteComputation(properties),
                 describer,
                 differ,
-                new StopChoices(describer, differ, world)),
+                new StopChoices(
+                    describer, differ, world, Clock.fixed(RouteWorld.NOW, ZoneOffset.UTC))),
+            writer,
             jobs);
   }
 
@@ -101,10 +121,26 @@ final class EditDesk {
 
   private RouteJob run(RouteTask task) {
     tasks.add(task);
+    UUID id = UUID.randomUUID();
     RouteWork.Outcome outcome = task.work().run(_ -> {}, () -> stopping);
+    JobTicket ticket =
+        new JobTicket(
+            id,
+            OWNER,
+            task.kind(),
+            task.stops(),
+            RouteWorld.NOW,
+            UUID.randomUUID(),
+            task.fingerprint(),
+            task.request(),
+            task.ships(),
+            task.vanished(),
+            task.target(),
+            task.basedOn());
+    TradeRouteResult answered = writer.write(ticket, outcome.result(), () -> true).orElseThrow();
     RouteJob job =
         new RouteJob(
-            UUID.randomUUID(),
+            id,
             task.kind(),
             outcome.complete() ? RouteJobStatus.COMPLETED : RouteJobStatus.DEADLINE,
             RouteWorld.NOW,
@@ -116,9 +152,16 @@ final class EditDesk {
             task.vanished(),
             0,
             0,
-            outcome.result());
+            answered,
+            task.holdings());
     readable.put(job.id(), job);
     return job;
+  }
+
+  /** Searches around some stops of a stored route with another request. */
+  RouteJob optimise(RouteRequest request, TradeRoute stored, String... pinned) {
+    return edits.optimise(
+        request, stored, Stream.of(pinned).map(RouteWorld::id).collect(Collectors.toSet()), OWNER);
   }
 
   /** Lets every later job find itself stopped. */
@@ -162,8 +205,12 @@ final class EditDesk {
 
   /** Adds alternatives to the cargo. */
   RouteJob take(RouteJob base, RouteTakenTrade... taken) {
-    return edits.replan(
-        new RouteReplanRequest(onto(base), RouteCargoMode.ADD, List.of(taken)), OWNER);
+    return take(onto(base), taken);
+  }
+
+  /** Adds alternatives to the cargo of an edit's route. */
+  RouteJob take(RouteEdit edit, RouteTakenTrade... taken) {
+    return edits.replan(new RouteReplanRequest(edit, RouteCargoMode.ADD, List.of(taken)), OWNER);
   }
 
   /** Searches better stops around the pinned ones. */

@@ -21,7 +21,7 @@
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { SHIPS } from './route-harness.mjs';
+import { CHOICES, LIMITS, load, SHIPS } from './route-harness.mjs';
 import { openPage, READS, settle } from './route-page.mjs';
 
 const DRIVES = 'GET /api/proxy/trade-routes/choices/ship-types/cutlass/drives';
@@ -50,6 +50,101 @@ const valuesOf = (page, id) =>
         .getElementById(id)
         .querySelectorAll('option')
         .map((option) => option.getAttribute('value'));
+
+/** Every value of a request by its path, a list as a whole. */
+const leaves = (value, path = []) =>
+    value === null || typeof value !== 'object' || Array.isArray(value)
+        ? [[path.join('.'), JSON.stringify(value)]]
+        : Object.entries(value).flatMap(([key, inner]) => leaves(inner, [...path, key]));
+
+test('every value of a request has its control in the form', async () => {
+    const { freshDraft } = load(['route-request'], ['freshDraft']);
+    const page = await formWith(null, {
+        'GET /api/proxy/trade-routes/choices': () => ({
+            body: {
+                ...CHOICES,
+                categories: [{ id: 'metal', name: 'Metal' }],
+                connections: [
+                    {
+                        gatewayOrbitId: 'near',
+                        otherGatewayOrbitId: 'far',
+                        starSystemName: 'Stanton',
+                        otherStarSystemName: 'Pyro',
+                    },
+                ],
+            },
+        }),
+    });
+    const fresh = new Map(leaves(freshDraft()));
+    const changed = new Set();
+    const note = () => {
+        for (const [path, value] of leaves(page.kept().draft)) {
+            if (value !== fresh.get(path)) changed.add(path);
+        }
+    };
+    const set = (path, value) => page.press(`[data-route-set="${path}"][data-value="${value}"]`);
+    const toggle = (path, value) =>
+        page.press(`[data-route-toggle="${path}"][data-value="${value}"]`);
+    const flag = async (path) => {
+        const box = page.document.querySelector(`[data-route-flag="${path}"]`);
+        box.checked = true;
+        box.fire('change');
+        await settle();
+    };
+
+    await choose(page, '#route-add-type', 'cutlass');
+    await set('maxStops', 4);
+    await choose(page, '#route-start', 'a');
+    await choose(page, '#route-end', 'b');
+    await set('objective', 'MAX_PROFIT');
+    await choose(page, '#route-time-limit', '90');
+    await toggle('places.starSystemIds', 'pyro');
+    await toggle('places.locationKinds', 'CITY');
+    await toggle('places.loadingModes', 'AUTO_LOAD');
+    await flag('places.refuellingOnly');
+    await flag('places.armisticeOnly');
+    await set('places.monitoring', 'MONITORED');
+    await choose(page, '#route-pick-forced', 'c');
+    await choose(page, '#route-pick-included', 'gold');
+    await choose(page, '#route-pick-banned', 'spice');
+    await page.press('[data-route-connection="0"]');
+    await toggle('avoided.starSystemIds', 'stanton');
+    await toggle('commodities.categoryIds', 'metal');
+    await flag('commodities.illegalAllowed');
+    await flag('commodities.warningAllowed');
+    await flag('offers.probablyAvailableOnly');
+    await choose(page, '#route-max-danger', '2.5');
+    await choose(page, '#route-max-bugs', '3');
+    await choose(page, '#route-min-availability', '50');
+    await choose(page, '#route-planned-runs', '3');
+    note();
+    await set('objective', 'FASTEST');
+    await choose(page, '#route-minimum-profit', '5000');
+    await flag('roundTrip');
+    await choose(page, '#route-pick-excluded', 'b');
+    note();
+
+    assert.deepEqual(
+        [...fresh.keys()].filter((path) => !changed.has(path)),
+        [],
+    );
+});
+
+test('the stop counts end at the limit of a search', async () => {
+    const offered = async (searchStops) => {
+        const page = await formWith(null, {
+            'GET /api/proxy/trade-routes/choices': () => ({
+                body: { ...CHOICES, limits: { ...LIMITS, searchStops } },
+            }),
+        });
+        return page.document
+            .querySelectorAll('[data-route-set="maxStops"]')
+            .map((button) => button.textContent);
+    };
+
+    assert.deepEqual(await offered(6), ['2', '3', '4', '5', '6']);
+    assert.deepEqual(await offered(3), ['2', '3']);
+});
 
 test('the limits on ratings are those a request may name', async () => {
     const page = await formWith({ ships: [TYPE] });

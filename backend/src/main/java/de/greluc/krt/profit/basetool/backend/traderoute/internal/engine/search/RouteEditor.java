@@ -23,6 +23,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteTakenTrade;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteQuery;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteSnapshot;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.cargo.CargoLot;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.cargo.CargoPlan;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.cargo.CargoPlanner;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.cargo.HeldCargo;
 import java.util.ArrayList;
@@ -110,7 +111,8 @@ public final class RouteEditor {
   public boolean isOffered(@NotNull WantedLot lot) {
     return ground.market().commodityNumber(lot.commodityId()).stream()
         .anyMatch(commodity ->
-            stopAt(lot.buyStop()).purchases().containsKey(commodity)
+            (ground.clock().isAboard(order, lot.buyStop())
+                    || stopAt(lot.buyStop()).purchases().containsKey(commodity))
                 && stopAt(lot.sellStop()).sales().containsKey(commodity));
   }
 
@@ -124,11 +126,12 @@ public final class RouteEditor {
   @NotNull
   @Unmodifiable
   public List<ExtraTrade> alternatives(@NotNull List<WantedLot> lots, int stop) {
+    List<CargoPlan> kept = kept(lots).plans();
     return planner
         .alternatives(
             ground.evaluator().offersAlong(order),
-            ground.evaluator().holds(),
-            kept(lots).plans(),
+            ground.evaluator().holdsFor(kept),
+            kept,
             stop,
             stopped)
         .stream()
@@ -167,12 +170,9 @@ public final class RouteEditor {
       added.add(
           new CargoLot(commodity.getAsInt(), trade.buyStop(), trade.sellStop(), trade.scu(), 0, 0));
     }
+    List<CargoPlan> kept = kept(lots).plans();
     return planner
-        .add(
-            ground.evaluator().offersAlong(order),
-            ground.evaluator().holds(),
-            kept(lots).plans(),
-            added)
+        .add(ground.evaluator().offersAlong(order), ground.evaluator().holdsFor(kept), kept, added)
         .map(plans -> describe(orders.route(order, plans)));
   }
 

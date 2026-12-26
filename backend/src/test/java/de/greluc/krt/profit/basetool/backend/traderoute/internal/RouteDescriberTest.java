@@ -35,6 +35,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.LocationKind;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingAggregate;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingObject;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteObjective;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.StopEstimate;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.StopViolation;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteDetour;
@@ -53,9 +54,12 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteQue
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteRatings;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteSnapshot;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteTerminal;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.loading.BoxMix;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.loading.LoadingJob;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search.PlannedStop;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search.RouteLot;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search.RoutePlan;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search.ShipHandling;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search.ShipResult;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search.TradeLine;
 import de.greluc.krt.profit.basetool.backend.travel.api.ClosedTunnel;
@@ -64,6 +68,7 @@ import de.greluc.krt.profit.basetool.backend.travel.api.Detour;
 import de.greluc.krt.profit.basetool.backend.travel.api.PathPoint;
 import de.greluc.krt.profit.basetool.backend.travel.api.PathSection;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelConditions;
+import de.greluc.krt.profit.basetool.backend.travel.api.TravelEstimate;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelGap;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelGeometry;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelLeg;
@@ -76,6 +81,8 @@ import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import tools.jackson.databind.json.JsonMapper;
 
 /** What the channels show of a route the engine found. */
@@ -88,6 +95,7 @@ class RouteDescriberTest {
   private static final UUID MOON = new UUID(1, 1);
   private static final UUID GATEWAY = new UUID(1, 2);
   private static final UUID HIDDEN = new UUID(1, 3);
+  private static final int SURCHARGE = 30;
   private static final Instant REPORTED = Instant.parse("2954-06-01T10:00:00Z");
 
   private final TradeCatalogueLabels labels = mock(TradeCatalogueLabels.class);
@@ -112,8 +120,8 @@ class RouteDescriberTest {
 
     assertThat(route.title()).isEqualTo("Mine → City desk");
     assertThat(route.profit()).isEqualTo("9990.00");
-    assertThat(route.seconds()).isEqualTo(3_600.0 + 60);
-    assertThat(route.profitPerHour()).isEqualTo("9826.23");
+    assertThat(route.seconds()).isEqualTo(3_600.0 + 60 + SURCHARGE);
+    assertThat(route.profitPerHour()).isEqualTo("9746.34");
     assertThat(route.capital()).isEqualTo("10.00");
     assertThat(route.revenue()).isEqualTo("10000.00");
     assertThat(route.runsCovered()).isEqualTo(5);
@@ -210,6 +218,77 @@ class RouteDescriberTest {
                 5));
   }
 
+  @ParameterizedTest
+  @EnumSource(TravelEstimate.class)
+  void eachReasonOfALegMarksTheRouteAndTheLeg(TravelEstimate reason) {
+    TravelLeg leg =
+        new TravelLeg.Known(
+            List.of(new PathPoint.UnlinkedTerminal(MINE), new PathPoint.UnlinkedTerminal(CITY)),
+            List.of(new PathSection.Jump(500)),
+            500.0,
+            60.0,
+            Set.of(reason),
+            null);
+
+    TradeRoute shown =
+        describer
+            .describe(List.of(new ComputedRoute(plan(60.0), List.of(leg))), request())
+            .getFirst();
+
+    assertThat(shown.estimated()).isTrue();
+    assertThat(shown.legs().getFirst().estimates()).containsExactly(reason);
+  }
+
+  @ParameterizedTest
+  @EnumSource(StopEstimate.class)
+  void eachReasonOfAStopMarksTheRouteAndTheStop(StopEstimate reason) {
+    ShipHandling loading =
+        new ShipHandling(
+            null,
+            new LoadingJob(LoadingMode.AUTO_LOAD, new BoxMix(Map.of()), 60, null, Set.of(reason)));
+
+    TradeRoute shown =
+        describer
+            .describe(
+                List.of(new ComputedRoute(plan(60.0, List.of(loading)), route(60.0).legs())),
+                request())
+            .getFirst();
+
+    assertThat(shown.estimated()).isTrue();
+    assertThat(shown.stops().getFirst().estimates()).containsExactly(reason);
+  }
+
+  @Test
+  void theDurationIsTheSumOfTheShownPartsWithACrossingAndAConvoy() {
+    ShipHandling loading =
+        new ShipHandling(
+            null, new LoadingJob(LoadingMode.AUTO_LOAD, new BoxMix(Map.of()), 45, null, Set.of()));
+    TradeRoute shown =
+        describer
+            .describe(
+                List.of(
+                    new ComputedRoute(plan(600.0, List.of(loading, loading)), route(600.0).legs())),
+                request())
+            .getFirst();
+
+    double stops =
+        shown.stops().stream()
+            .mapToDouble(
+                stop -> stop.overheadSeconds() + stop.surchargeSeconds() + stop.loadingSeconds())
+            .sum();
+    double legs = shown.legs().stream().mapToDouble(TradeRouteLeg::seconds).sum();
+    assertThat(shown.legs().getFirst().sections())
+        .extracting(TradeRouteLegSection::kind)
+        .contains(TradeRouteLegSection.Kind.CROSSING);
+    assertThat(stops).isEqualTo(60 + SURCHARGE + 45);
+    assertThat(shown.seconds()).isEqualTo(stops + legs);
+  }
+
+  @Test
+  void aRouteOfKnownValuesIsNoEstimate() {
+    assertThat(describe(60.0).estimated()).isFalse();
+  }
+
   @Test
   void aGatewayWithoutAnObjectIsNamedByItsEndOfTheConnection() {
     JumpGateway stanton = gate(1, "Stanton");
@@ -289,14 +368,18 @@ class RouteDescriberTest {
   }
 
   private static RoutePlan plan(double legSeconds) {
+    return plan(legSeconds, List.of());
+  }
+
+  private static RoutePlan plan(double legSeconds, List<ShipHandling> atTheMine) {
     return new RoutePlan(
         List.of(
             new PlannedStop(
                 MINE,
                 List.of(new TradeLine(offer(MINE, TradeSide.PURCHASE, 10), 100, List.of(100))),
-                List.of(),
+                atTheMine,
                 60,
-                0),
+                SURCHARGE),
             new PlannedStop(
                 CITY,
                 List.of(new TradeLine(offer(CITY, TradeSide.SALE, 10_000), 100, List.of(100))),

@@ -1,0 +1,77 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+/** Builds running flights for the node tests of the flight surfaces. */
+
+import { leg, route, stop, trade } from './route-harness.mjs';
+
+/** Builds a loading job. */
+export const load = (id, at, side, extra = {}) => ({
+    id,
+    stop: at,
+    ship: 0,
+    commodityId: 'gold',
+    commodityName: 'Gold',
+    side,
+    plannedScu: 10,
+    plannedPrice: 5,
+    actualScu: null,
+    actualPrice: null,
+    version: 0,
+    ...extra,
+});
+
+/** Builds a flight that buys at the first of its stops and sells at the last. */
+export function flight(ids, extra = {}) {
+    const last = ids.length - 1;
+    const stops = ids.map((id, index) =>
+        stop(id, index === 0 ? [trade('PURCHASE')] : index === last ? [trade('SALE')] : []),
+    );
+    return {
+        id: 'flight-1',
+        sourceKind: 'COMPUTED',
+        savedRouteId: null,
+        startedAt: '2026-01-01T10:00:00Z',
+        lastWriteAt: '2026-01-01T10:00:00Z',
+        lastClient: null,
+        step: 0,
+        routeCounter: 0,
+        request: { objective: 'PROFIT_PER_HOUR', maxStops: ids.length },
+        ships: [{ shipTypeId: 'cutlass', plannedScu: 46 }],
+        route: route(stops, { legs: stops.slice(1).map(() => leg()) }),
+        dataVersion: 'v1',
+        pricesChanged: false,
+        loadingJobs: [load('buy', 0, 'PURCHASE'), load('sell', last, 'SALE')],
+        shipStates: [{ cash: null, aboard: [], gone: false, valuesChanged: false }],
+        earned: 0,
+        planned: 1000,
+        aboardValue: 0,
+        undoSteps: 0,
+        redoSteps: 0,
+        change: null,
+        ...extra,
+    };
+}
+
+/** Builds the state after another write. */
+export const later = (before, extra, minute = 1) => ({
+    ...before,
+    lastWriteAt: `2026-01-01T11:${String(minute).padStart(2, '0')}:00Z`,
+    ...extra,
+});

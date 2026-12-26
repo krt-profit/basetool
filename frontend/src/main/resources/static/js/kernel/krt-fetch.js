@@ -263,11 +263,13 @@ export const krtSessionGate = { check: maybeSessionGate, redirect: sessionGateRe
  *
  * @param {boolean} json whether the body is JSON (adds Content-Type) rather than FormData
  * @param {string} [accept] the Accept header value; defaults to application/json
+ * @param {Record<string, string>} [extra] further headers, which replace none of the shared ones
  * @returns {Record<string, string>} a plain headers object for `fetch`
  */
-function writeHeaders(json, accept) {
+function writeHeaders(json, accept, extra) {
     /** @type {Record<string, string>} */
     const headers = {
+        ...extra,
         Accept: accept || 'application/json',
         'X-Requested-With': 'XMLHttpRequest',
     };
@@ -943,6 +945,7 @@ function reportCallbackFailure(error) {
  *  - url                  target URL, OR a `() => url` thunk resolved at send time
  *  - payload              JSON payload (omitted for GET/DELETE), OR a `() => payload` thunk
  *  - bodyOnDelete         true also sends the payload with a DELETE (default false)
+ *  - headers              further request headers; none replaces a header the transport sets
  *  - serialize            optional lock-scope key; writes sharing it run one at a time in order.
  *                         Pair it with thunk url/payload so a queued write reads its version
  *                         after the preceding write has settled.
@@ -961,7 +964,7 @@ async function write(opts) {
         const url = typeof opts.url === 'function' ? opts.url() : opts.url;
         const payload = typeof opts.payload === 'function' ? opts.payload() : opts.payload;
         function buildInit() {
-            const headers = writeHeaders(true, opts.accept);
+            const headers = writeHeaders(true, opts.accept, opts.headers);
             /** @type {RequestInit} */
             const init = { method, headers };
             const sendsBody =

@@ -22,15 +22,20 @@
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { readRouteAvoidances, storeRouteAvoidances } from '/js/kernel/krt-route-avoidances.js';
 import { showKrtConfirm } from '/js/kernel/toast.js';
+import { continueFlight } from '/js/traderoute/flight-opening.js';
+import { fly } from '/js/traderoute/flight-start.js';
+import { FLIGHT_SECTION, memberFlight } from '/js/traderoute/member-flight.js';
+import { FLIGHT_HASH } from '/js/traderoute/route-address.js';
 import { askAboutConflict } from '/js/traderoute/route-conflict-dialog.js';
+import { editDialogs } from '/js/traderoute/route-edit-dialogs.js';
 import {
     openCodeDialog,
+    openMissionDialog,
     openSaveDialog,
     openShareDialog,
     openUnitDialog,
 } from '/js/traderoute/route-dialogs.js';
 import { hearRoutes } from '/js/traderoute/route-live.js';
-import { MarkDialog } from '/js/traderoute/route-mark-dialog.js';
 import { RoutePlanner } from '/js/traderoute/route-planner.js';
 import { openReportDialog } from '/js/traderoute/rating-report.js';
 import {
@@ -39,13 +44,13 @@ import {
     readRatings,
     readRouteChoices,
 } from '/js/traderoute/route-reads.js';
-import { StopDialog } from '/js/traderoute/route-stop-dialog.js';
 import { bindStopIndex } from '/js/traderoute/route-stop-index.js';
 import { openStopTimes } from '/js/traderoute/route-stop-times.js';
 import { readForm, readWork, storeForm, storeWork, workOf } from '/js/traderoute/route-work.js';
 
 /** @import { RouteEditor } from '/js/traderoute/route-editor.js' */
-/** @import { AddedToUnit, SavedAs } from '/js/traderoute/route-planner.js' */
+/** @import { Beside } from '/js/traderoute/route-beside.js' */
+/** @import { AddedToMission, AddedToUnit, SavedAs } from '/js/traderoute/route-planner.js' */
 /** @import { RouteView } from '/js/traderoute/route-view.js' */
 /** @import { RouteWork } from '/js/traderoute/route-work.js' */
 
@@ -169,33 +174,23 @@ async function toUnit(view, onAdded) {
     );
 }
 
-/** The dialogs of the editor, once one was asked for. */
-let dialogs = /** @type {{ stop: StopDialog, mark: MarkDialog } | null} */ (null);
-
 /**
- * Finds the dialogs that edit a route.
+ * Opens the dialog that adds the shown route to the mission it came from.
  *
- * @param {RouteEditor} editor edits the shown route
- * @returns {{ stop: StopDialog, mark: MarkDialog }} the dialogs
+ * @param {RouteView} view the result
+ * @param {Extract<Beside, { kind: 'mission' }>} beside the mission's list
+ * @param {AddedToMission} onAdded hears of the mission route
  */
-function dialogsOf(editor) {
-    if (dialogs) return dialogs;
-    const ports = {
-        fetch: krtFetch,
-        later: (/** @type {() => void} */ run, /** @type {number} */ delay) =>
-            window.setTimeout(run, delay),
-        cancel: (/** @type {number} */ handle) => window.clearTimeout(handle),
-    };
-    const stop = new StopDialog(editor, { ...ports, storage: tabStorage });
-    const mark = new MarkDialog(editor, ports, (position, commodityId) =>
-        stop.open(position, commodityId),
+async function toMission(view, beside, onAdded) {
+    const { route } = (await view.storable()) ?? {};
+    if (!route) return;
+    openMissionDialog(route, view.work.source?.name ?? view.title(), beside, (added) =>
+        onAdded(added, route),
     );
-    dialogs = { stop, mark };
-    return dialogs;
 }
 
 /** Takes the opened route out of the address, so a reload shows the working state of the tab. */
-function forgetSavedRoute() {
+function forgetOpened() {
     const { pathname, hash } = window.location;
     window.history.replaceState(window.history.state, '', pathname + hash);
 }
@@ -218,10 +213,10 @@ async function start() {
     }
     loading.hidden = true;
     const result = part('route-result');
-    const { savedRoute, liveSyncTopic } = page.dataset;
+    const { savedRoute, flownFlight, liveSyncTopic } = page.dataset;
     const work = startingWork(choices.limits.historySteps);
     const requestBox = bindRequestBox(
-        window.location.hash !== SHIPS && (Boolean(savedRoute) || work.job !== null),
+        window.location.hash !== SHIPS && (Boolean(savedRoute || flownFlight) || work.job !== null),
     );
     const planner = new RoutePlanner(
         {
@@ -246,17 +241,25 @@ async function start() {
             keepWork: (kept) => storeWork(tabStorage, kept),
             storage: tabStorage,
             confirm: showKrtConfirm,
-            insertStop: (editor, position) => dialogsOf(editor).stop.open(position),
-            markTrade: (editor, trade) => dialogsOf(editor).mark.open(trade),
-            otherWay: (editor, trade) => dialogsOf(editor).mark.offer(trade),
+            ...editDialogs,
             save,
             conflicted: askAboutConflict,
             share,
             toUnit,
+            fly: async (view) => {
+                if (await fly(view)) await openFlight();
+            },
+            toMission,
             follow: bindStopIndex(result),
             ratings: { read: readRatings, report: openReportDialog },
         },
     );
+    const openFlight = () =>
+        continueFlight(choices, async (request, terminalId) => {
+            const built = await planner.buildOn(request, terminalId);
+            if (built) requestBox.close();
+            return built;
+        });
     part('route-content').hidden = false;
     part('route-search').addEventListener('click', async () => {
         if (await planner.search()) requestBox.close();
@@ -271,6 +274,7 @@ async function start() {
             if (sections.includes('jobs')) planner.signalled();
             if (sections.includes('reports')) planner.view.ratings.refresh();
             if (sections.includes('saved')) showSavedCount();
+            if (sections.includes(FLIGHT_SECTION)) void memberFlight.read();
         },
         onResync: () => {
             planner.signalled();
@@ -279,7 +283,13 @@ async function start() {
         onData: () => planner.view.showNews(),
     });
     if (window.location.hash === SHIPS) planner.form.openGroup('ships');
-    if (savedRoute) planner.openStored('saved', savedRoute, forgetSavedRoute);
+    const openAsked = () => {
+        if (window.location.hash === FLIGHT_HASH) void openFlight();
+    };
+    window.addEventListener('hashchange', openAsked);
+    openAsked();
+    if (savedRoute) planner.openStored('saved', savedRoute, forgetOpened);
+    else if (flownFlight) planner.openFlown(flownFlight, forgetOpened);
 }
 
 part('route-code').addEventListener('click', openCodeDialog);

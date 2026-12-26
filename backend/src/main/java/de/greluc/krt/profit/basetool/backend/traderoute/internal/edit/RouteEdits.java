@@ -25,6 +25,8 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJob;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobKind;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteOptimiseRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteReplanRequest;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.ResolvedRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteFingerprint;
@@ -33,6 +35,8 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.RouteJobs;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.RouteTask;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.RouteWork;
+import java.util.Set;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.stereotype.Service;
@@ -48,6 +52,7 @@ public class RouteEdits {
   private final JobBudget budget;
   private final EditPreparation preparation;
   private final RouteEditComputation computation;
+  private final FlightResultWriter writer;
   private final RouteJobs jobs;
 
   /**
@@ -63,7 +68,7 @@ public class RouteEdits {
   public RouteJob replan(@NotNull RouteReplanRequest request, @NotNull JobOwner owner) {
     budget.spend(owner.memberId());
     PreparedEdit edit = preparation.replan(request, owner);
-    return start(
+    return startFlown(
         RouteJobKind.REPLAN, edit, owner, (_, stopped) -> computation.replan(edit, stopped));
   }
 
@@ -80,8 +85,35 @@ public class RouteEdits {
   @NotNull
   public RouteJob optimise(@NotNull RouteOptimiseRequest request, @NotNull JobOwner owner) {
     budget.spend(owner.memberId());
-    PreparedEdit edit = preparation.optimise(request, owner);
-    return start(
+    return search(preparation.optimise(request, owner), owner);
+  }
+
+  /**
+   * Searches better stops around some of a stored route's. It replaces the member's older search on
+   * the same channel.
+   *
+   * @param request the request to search with
+   * @param stored the stored route
+   * @param pinned the terminals of the route that keep their position
+   * @param owner who asks
+   * @return the job
+   * @throws TradeRouteProblemException when the member's budget is used up, the request does not
+   *     fit the current data, the route has more stops than a search plans or the search lane has
+   *     no room
+   */
+  @NotNull
+  public RouteJob optimise(
+      @NotNull RouteRequest request,
+      @NotNull TradeRoute stored,
+      @NotNull Set<UUID> pinned,
+      @NotNull JobOwner owner) {
+    budget.spend(owner.memberId());
+    return search(preparation.optimise(request, stored, pinned, owner), owner);
+  }
+
+  @NotNull
+  private RouteJob search(@NotNull PreparedEdit edit, @NotNull JobOwner owner) {
+    return startFlown(
         RouteJobKind.OPTIMISE,
         edit,
         owner,
@@ -126,13 +158,25 @@ public class RouteEdits {
         (_, stopped) -> computation.alternatives(edit, stopped));
   }
 
+  /** Starts an edit whose result becomes the route of its flight, if it has one. */
+  @NotNull
+  private RouteJob startFlown(
+      @NotNull RouteJobKind kind,
+      @NotNull PreparedEdit edit,
+      @NotNull JobOwner owner,
+      @NotNull RouteWork work) {
+    FlightEdit flight = edit.flight();
+    String target = flight == null ? null : writer.targetOf(flight.base());
+    return jobs.start(taskOf(kind, edit, edit.fingerprint(), work).withTarget(target), owner);
+  }
+
   @NotNull
   private RouteJob start(
       @NotNull RouteJobKind kind,
       @NotNull PreparedEdit edit,
       @NotNull JobOwner owner,
       @NotNull RouteWork work) {
-    return jobs.start(taskOf(kind, edit, edit.inputs(), work), owner);
+    return jobs.start(taskOf(kind, edit, edit.fingerprint(), work), owner);
   }
 
   /**
@@ -152,13 +196,14 @@ public class RouteEdits {
       @NotNull RouteWork work) {
     ResolvedRequest request = edit.request();
     return new RouteTask(
-        kind,
-        request.query().maxStops(),
-        RouteFingerprint.of(kind, request, 0, inputs).digest(),
-        request.data().currentUntil(request.snapshot().offers().stream()),
-        request.request(),
-        request.ships(),
-        request.vanished(),
-        work);
+            kind,
+            request.query().maxStops(),
+            RouteFingerprint.of(kind, request, 0, inputs).digest(),
+            request.data().currentUntil(request.snapshot().offers().stream()),
+            edit.shownRequest(),
+            edit.shownShips(),
+            request.vanished(),
+            work)
+        .withBasedOn(edit.basedOn());
   }
 }

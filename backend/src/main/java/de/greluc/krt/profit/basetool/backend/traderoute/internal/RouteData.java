@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TradePriceAge;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteMark;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteOffer;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteRatings;
@@ -27,6 +28,9 @@ import de.greluc.krt.profit.basetool.backend.travel.api.TravelGeometry;
 import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import lombok.With;
 import org.jetbrains.annotations.NotNull;
@@ -84,6 +88,27 @@ public record RouteData(
         catalogue.loading(),
         new RouteOffers(priceRules, now).of(catalogue.prices()),
         ratings);
+  }
+
+  /**
+   * Lists the terminals whose every price is too old for a route (REQ-TRADE-004).
+   *
+   * @param now the time to judge the prices by
+   * @return their ids, without a terminal that offers nothing at all
+   */
+  @NotNull
+  @Unmodifiable
+  public Set<UUID> expiredTerminalsAt(@NotNull Instant now) {
+    List<RouteOffer> offers = everyOfferAt(now, List.of());
+    Set<UUID> current =
+        offers.stream()
+            .filter(offer -> offer.age() != TradePriceAge.EXPIRED)
+            .map(RouteOffer::terminalId)
+            .collect(Collectors.toSet());
+    return offers.stream()
+        .map(RouteOffer::terminalId)
+        .filter(terminal -> !current.contains(terminal))
+        .collect(Collectors.toUnmodifiableSet());
   }
 
   /**

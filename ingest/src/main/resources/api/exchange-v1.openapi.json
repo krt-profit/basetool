@@ -5796,6 +5796,1921 @@
         }
       }
     },
+    "/exchange/v1/trade-routes/catalog": {
+      "get": {
+        "operationId": "trade_route_catalog_read",
+        "summary": "What a trade-route request can name: terminals, star systems, jump connections, commodities, ship types and quantum drives.",
+        "description": "The same for every member; it holds no price, stock or rating. Its strong ETag covers the whole document: ask again with If-None-Match, which answers 304 without a body while the document is unchanged. While the route tool is off every trade-route path answers 404 TRADE_ROUTES_DISABLED.",
+        "tags": [
+          "trade-routes"
+        ],
+        "security": [
+          {
+            "memberToken": [
+              "exchange.traderoutes.plan"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DPoP"
+          },
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "required": false,
+            "description": "The entity tags the client holds.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "description": "A strong entity tag of the whole document.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "`private, max-age=300`.",
+                "schema": {
+                  "type": "string",
+                  "const": "private, max-age=300"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/trade-route-catalog.schema.json"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "The client holds the current document; no body.",
+            "headers": {
+              "ETag": {
+                "description": "A strong entity tag of the whole document.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "`private, max-age=300`.",
+                "schema": {
+                  "type": "string",
+                  "const": "private, max-age=300"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An RFC 9457 problem with a `code` from the error registry.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/exchange/v1/trade-routes/settings": {
+      "get": {
+        "operationId": "trade_route_settings_read",
+        "summary": "The member's stop overheads and convoy surcharges, the defaults where they set none.",
+        "description": "No route writes them. Every computation of the member uses them.",
+        "tags": [
+          "trade-routes"
+        ],
+        "security": [
+          {
+            "memberToken": [
+              "exchange.traderoutes.plan"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DPoP"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/trade-route-settings.schema.json"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An RFC 9457 problem with a `code` from the error registry.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/exchange/v1/trade-routes/jobs/search": {
+      "post": {
+        "operationId": "trade_route_job_search",
+        "summary": "Search the best trade routes.",
+        "description": "Starts a job; poll it at its Location. No Idempotency-Key and no write quota: a retry joins the identical running job. Every start counts against 300 a UTC day per client and member (429 TRADE_ROUTE_DAILY_CAP). A client keeps one search per member: a new one discards its older one. A hangar ship also needs exchange.hangar.read, a loadout other than DEFAULT is 403 SCOPE_MISSING.",
+        "tags": [
+          "trade-routes"
+        ],
+        "security": [
+          {
+            "memberToken": [
+              "exchange.traderoutes.plan"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DPoP"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/trade-route-request.schema.json"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "headers": {
+              "Location": {
+                "description": "The job's path.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/trade-route-job.schema.json"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An RFC 9457 problem with a `code` from the error registry.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/exchange/v1/trade-routes/jobs/{id}": {
+      "get": {
+        "operationId": "trade_route_job_read",
+        "summary": "Read a trade-route job.",
+        "description": "The best route found so far while a search runs. Readable for 30 minutes after the job ended; an unknown, expired or foreign job is 404 TRADE_ROUTE_JOB_EXPIRED.",
+        "tags": [
+          "trade-routes"
+        ],
+        "security": [
+          {
+            "memberToken": [
+              "exchange.traderoutes.plan"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DPoP"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The id a job start answered.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "Retry-After": {
+                "description": "The seconds until the next poll, while the job waits or runs.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/trade-route-job.schema.json"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An RFC 9457 problem with a `code` from the error registry.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/exchange/v1/trade-routes/jobs/{id}/stop": {
+      "post": {
+        "operationId": "trade_route_job_stop",
+        "summary": "Stop a trade-route job and keep the best route it found.",
+        "description": "Takes no body. An ended job answers as it stands.",
+        "tags": [
+          "trade-routes"
+        ],
+        "security": [
+          {
+            "memberToken": [
+              "exchange.traderoutes.plan"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DPoP"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The id a job start answered.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "Retry-After": {
+                "description": "The seconds until the next poll, while the job waits or runs.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/trade-route-job.schema.json"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An RFC 9457 problem with a `code` from the error registry.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/exchange/v1/trade-routes/saved-routes": {
+      "get": {
+        "operationId": "saved_trade_route_list",
+        "summary": "List the member's saved trade routes.",
+        "description": "All of them, last opened first. A route in which a stored loadout counts that the client may not read comes with figuresWithheld and no figures.",
+        "tags": [
+          "trade-routes"
+        ],
+        "security": [
+          {
+            "memberToken": [
+              "exchange.traderoutes.read"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DPoP"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/saved-trade-route-list.schema.json"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An RFC 9457 problem with a `code` from the error registry.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "saved_trade_route_save",
+        "summary": "Save a route a job of the client found.",
+        "description": "The server takes request, stops and snapshot from the job. The 51st route is 409 TRADE_ROUTE_SAVED_LIMIT_REACHED.",
+        "tags": [
+          "trade-routes"
+        ],
+        "security": [
+          {
+            "memberToken": [
+              "exchange.traderoutes.write"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DPoP"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/saved-trade-route-write.schema.json#/$defs/create"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/saved-trade-route-write.schema.json#/$defs/written"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An RFC 9457 problem with a `code` from the error registry.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/exchange/v1/trade-routes/saved-routes/{id}": {
+      "get": {
+        "operationId": "saved_trade_route_read",
+        "summary": "Read one saved trade route.",
+        "description": "The request it was computed for and its last snapshot; nothing is computed and lastOpenedAt does not move. Unknown or foreign is 404 TRADE_ROUTE_NOT_FOUND; a route in which a loadout counts that the client may not read is 403 SCOPE_MISSING.",
+        "tags": [
+          "trade-routes"
+        ],
+        "security": [
+          {
+            "memberToken": [
+              "exchange.traderoutes.read"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DPoP"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The saved route's id.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/saved-trade-route.schema.json"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An RFC 9457 problem with a `code` from the error registry.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/exchange/v1/trade-routes/saved-routes/{id}/label": {
+      "post": {
+        "operationId": "saved_trade_route_label",
+        "summary": "Rename a saved trade route.",
+        "description": "Replaces name and note together. A stale labelVersion is 409 VERSION_CONFLICT.",
+        "tags": [
+          "trade-routes"
+        ],
+        "security": [
+          {
+            "memberToken": [
+              "exchange.traderoutes.write"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DPoP"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The saved route's id.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/saved-trade-route-write.schema.json#/$defs/label"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/saved-trade-route-write.schema.json#/$defs/written"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An RFC 9457 problem with a `code` from the error registry.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/exchange/v1/trade-routes/saved-routes/{id}/content": {
+      "post": {
+        "operationId": "saved_trade_route_content",
+        "summary": "Replace the content of a saved trade route.",
+        "description": "The server takes request, stops and snapshot from the job. A stale contentVersion is 409 VERSION_CONFLICT.",
+        "tags": [
+          "trade-routes"
+        ],
+        "security": [
+          {
+            "memberToken": [
+              "exchange.traderoutes.write"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DPoP"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The saved route's id.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/saved-trade-route-write.schema.json#/$defs/content"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/saved-trade-route-write.schema.json#/$defs/written"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An RFC 9457 problem with a `code` from the error registry.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/exchange/v1/trade-routes/saved-routes/{id}/delete": {
+      "post": {
+        "operationId": "saved_trade_route_delete",
+        "summary": "Delete a saved trade route.",
+        "description": "There is no undo. A stale contentVersion is 409 VERSION_CONFLICT.",
+        "tags": [
+          "trade-routes"
+        ],
+        "security": [
+          {
+            "memberToken": [
+              "exchange.traderoutes.write"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DPoP"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The saved route's id.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/saved-trade-route-write.schema.json#/$defs/delete"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/saved-trade-route-write.schema.json#/$defs/deleted"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An RFC 9457 problem with a `code` from the error registry.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/exchange/v1/trade-routes/flight": {
+      "get": {
+        "operationId": "trade_flight_read",
+        "summary": "Read the trade route the member flies.",
+        "description": "At most one flight runs across the website and every client; it goes on when the member changes the client. The ETag covers the whole answer: poll with If-None-Match, which answers 304 without a body while nothing changed. Without a flight 404 TRADE_ROUTE_NO_FLIGHT; with a stored loadout in it that the client may not read 403 SCOPE_MISSING, which holds for every write as well.",
+        "tags": [
+          "trade-routes"
+        ],
+        "security": [
+          {
+            "memberToken": [
+              "exchange.traderoutes.fly"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DPoP"
+          },
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "required": false,
+            "description": "The entity tags the client holds.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "description": "A digest of the whole answer as a strong entity tag.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "`private, no-cache`.",
+                "schema": {
+                  "type": "string",
+                  "const": "private, no-cache"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/trade-route-flight.schema.json"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "The client holds the current answer; no body.",
+            "headers": {
+              "ETag": {
+                "description": "A digest of the whole answer as a strong entity tag.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "`private, no-cache`.",
+                "schema": {
+                  "type": "string",
+                  "const": "private, no-cache"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An RFC 9457 problem with a `code` from the error registry.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "trade_flight_start",
+        "summary": "Start flying a computed trade route.",
+        "description": "The server takes the route from the job and freezes the ship values. A flight that runs, on whatever channel, is 409 TRADE_ROUTE_FLIGHT_RUNNING; it is never replaced.",
+        "tags": [
+          "trade-routes"
+        ],
+        "security": [
+          {
+            "memberToken": [
+              "exchange.traderoutes.fly"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DPoP"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/trade-route-flight-write.schema.json#/$defs/start"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/trade-route-flight.schema.json"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An RFC 9457 problem with a `code` from the error registry.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/exchange/v1/trade-routes/flight/history": {
+      "get": {
+        "operationId": "trade_flight_history_read",
+        "summary": "List the member's ended flights.",
+        "description": "Finished, abandoned and expired flights with what they earned, never with a time of a stop, leg or route.",
+        "tags": [
+          "trade-routes"
+        ],
+        "security": [
+          {
+            "memberToken": [
+              "exchange.traderoutes.fly"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DPoP"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/trade-route-flight-history.schema.json"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An RFC 9457 problem with a `code` from the error registry.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/exchange/v1/trade-routes/flight/position": {
+      "post": {
+        "operationId": "trade_flight_position_move",
+        "summary": "Move the convoy one step.",
+        "description": "One step forward or back between the current stop and the leg after it. A step already taken answers the flight unchanged; any other is 409 VERSION_CONFLICT.",
+        "tags": [
+          "trade-routes"
+        ],
+        "security": [
+          {
+            "memberToken": [
+              "exchange.traderoutes.fly"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DPoP"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/trade-route-flight-write.schema.json#/$defs/position"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/trade-route-flight.schema.json"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An RFC 9457 problem with a `code` from the error registry.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/exchange/v1/trade-routes/flight/loading-jobs/{id}": {
+      "post": {
+        "operationId": "trade_flight_loading_job_tick",
+        "summary": "Tick or untick a loading job.",
+        "description": "Without actual values the plan counts. A difference plans the rest anew, and change names what it altered. A quantity or price the ship cannot trade is 400 TRADE_ROUTE_TICK_OUT_OF_BOUNDS; a stale version is 409 VERSION_CONFLICT.",
+        "tags": [
+          "trade-routes"
+        ],
+        "security": [
+          {
+            "memberToken": [
+              "exchange.traderoutes.fly"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DPoP"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The loading job's id.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/trade-route-flight-write.schema.json#/$defs/tick"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/trade-route-flight.schema.json"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An RFC 9457 problem with a `code` from the error registry.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/exchange/v1/trade-routes/flight/marks": {
+      "post": {
+        "operationId": "trade_flight_marks_replace",
+        "summary": "Replace the marks of the flown trade route.",
+        "description": "A mark says a terminal has less than reported. The new marks take effect with the next re-plan.",
+        "tags": [
+          "trade-routes"
+        ],
+        "security": [
+          {
+            "memberToken": [
+              "exchange.traderoutes.fly"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DPoP"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/trade-route-flight-write.schema.json#/$defs/marks"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/trade-route-flight.schema.json"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An RFC 9457 problem with a `code` from the error registry.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/exchange/v1/trade-routes/flight/undo": {
+      "post": {
+        "operationId": "trade_flight_undo",
+        "summary": "Undo the last edit of the flown trade route.",
+        "description": "Reaches back to the last tick; without an edit it answers the flight unchanged. A stale routeCounter is 409 VERSION_CONFLICT.",
+        "tags": [
+          "trade-routes"
+        ],
+        "security": [
+          {
+            "memberToken": [
+              "exchange.traderoutes.fly"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DPoP"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/trade-route-flight-write.schema.json#/$defs/counter"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/trade-route-flight.schema.json"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An RFC 9457 problem with a `code` from the error registry.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/exchange/v1/trade-routes/flight/redo": {
+      "post": {
+        "operationId": "trade_flight_redo",
+        "summary": "Repeat an undone edit of the flown trade route.",
+        "description": "Without an undone edit it answers the flight unchanged. A stale routeCounter is 409 VERSION_CONFLICT.",
+        "tags": [
+          "trade-routes"
+        ],
+        "security": [
+          {
+            "memberToken": [
+              "exchange.traderoutes.fly"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DPoP"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/trade-route-flight-write.schema.json#/$defs/counter"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/trade-route-flight.schema.json"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An RFC 9457 problem with a `code` from the error registry.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/exchange/v1/trade-routes/flight/finish": {
+      "post": {
+        "operationId": "trade_flight_finish",
+        "summary": "Finish the flown trade route.",
+        "description": "Only at the last stop. The flight moves to the history.",
+        "tags": [
+          "trade-routes"
+        ],
+        "security": [
+          {
+            "memberToken": [
+              "exchange.traderoutes.fly"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DPoP"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/trade-route-flight-write.schema.json#/$defs/counter"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/trade-route-flight-write.schema.json#/$defs/entry"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An RFC 9457 problem with a `code` from the error registry.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/exchange/v1/trade-routes/flight/abandon": {
+      "post": {
+        "operationId": "trade_flight_abandon",
+        "summary": "Abandon the flown trade route.",
+        "description": "Possible at any step. The flight moves to the history with what it earned so far.",
+        "tags": [
+          "trade-routes"
+        ],
+        "security": [
+          {
+            "memberToken": [
+              "exchange.traderoutes.fly"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DPoP"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/trade-route-flight-write.schema.json#/$defs/counter"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/trade-route-flight-write.schema.json#/$defs/entry"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An RFC 9457 problem with a `code` from the error registry.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/exchange/v1/trade-routes/flight/history/{id}/delete": {
+      "post": {
+        "operationId": "trade_flight_history_delete",
+        "summary": "Delete an ended flight.",
+        "description": "There is no undo.",
+        "tags": [
+          "trade-routes"
+        ],
+        "security": [
+          {
+            "memberToken": [
+              "exchange.traderoutes.fly"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DPoP"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The ended flight's id.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/trade-route-flight-write.schema.json#/$defs/delete"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/trade-route-flight-write.schema.json#/$defs/entry"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An RFC 9457 problem with a `code` from the error registry.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/exchange/v1/trade-routes/jobs/open-saved": {
+      "post": {
+        "operationId": "trade_route_job_open_saved",
+        "summary": "Open one of the member's saved trade routes.",
+        "description": "Starts a job that plans the cargo of the stored stops anew and names the deviations from the snapshot. Also needs exchange.traderoutes.read (403 SCOPE_MISSING). Without other ships the snapshot is refreshed once the job completes. Counts against the daily job cap.",
+        "tags": [
+          "trade-routes"
+        ],
+        "security": [
+          {
+            "memberToken": [
+              "exchange.traderoutes.plan"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DPoP"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/trade-route-open.schema.json#/$defs/saved"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "headers": {
+              "Location": {
+                "description": "The job's path.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/trade-route-job.schema.json"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An RFC 9457 problem with a `code` from the error registry.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/exchange/v1/trade-routes/jobs/open-shared": {
+      "post": {
+        "operationId": "trade_route_job_open_shared",
+        "summary": "Open a shared trade route by its code.",
+        "description": "Starts a job as open-saved does and stores nothing. A code that opens no route is 404 TRADE_ROUTE_SHARE_NOT_FOUND. Every call costs one of the member's code lookups, shared with the web; 429 RATE_LIMITED with Retry-After once they are used up. Counts against the daily job cap.",
+        "tags": [
+          "trade-routes"
+        ],
+        "security": [
+          {
+            "memberToken": [
+              "exchange.traderoutes.plan"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DPoP"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/trade-route-open.schema.json#/$defs/shared"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "headers": {
+              "Location": {
+                "description": "The job's path.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/trade-route-job.schema.json"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An RFC 9457 problem with a `code` from the error registry.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/exchange/v1/trade-routes/jobs/replan": {
+      "post": {
+        "operationId": "trade_route_job_replan",
+        "summary": "Plan the cargo of given stops.",
+        "description": "The result is one route with index 0 and what the step changed; it can be a base in turn. An expired base is 404 TRADE_ROUTE_JOB_EXPIRED, a result that is no route 409 TRADE_ROUTE_BASE_NOT_USABLE. Counts against the daily job cap.",
+        "tags": [
+          "trade-routes"
+        ],
+        "security": [
+          {
+            "memberToken": [
+              "exchange.traderoutes.plan"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DPoP"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/trade-route-step.schema.json#/$defs/replan"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "headers": {
+              "Location": {
+                "description": "The job's path.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/trade-route-job.schema.json"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An RFC 9457 problem with a `code` from the error registry.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/exchange/v1/trade-routes/jobs/optimise": {
+      "post": {
+        "operationId": "trade_route_job_optimise",
+        "summary": "Search better stops around the pinned ones.",
+        "description": "A search: the client keeps one per member, and it takes the search slot of the connected applications. Counts against the daily job cap.",
+        "tags": [
+          "trade-routes"
+        ],
+        "security": [
+          {
+            "memberToken": [
+              "exchange.traderoutes.plan"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DPoP"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/trade-route-step.schema.json#/$defs/optimise"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "headers": {
+              "Location": {
+                "description": "The job's path.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/trade-route-job.schema.json"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An RFC 9457 problem with a `code` from the error registry.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/exchange/v1/trade-routes/jobs/candidates": {
+      "post": {
+        "operationId": "trade_route_job_candidates",
+        "summary": "Rank the terminals for one more stop.",
+        "description": "The result is a list, neither a base nor saveable. Without a base it starts a route built by hand. Counts against the daily job cap.",
+        "tags": [
+          "trade-routes"
+        ],
+        "security": [
+          {
+            "memberToken": [
+              "exchange.traderoutes.plan"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DPoP"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/trade-route-step.schema.json#/$defs/candidates"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "headers": {
+              "Location": {
+                "description": "The job's path.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/trade-route-job.schema.json"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An RFC 9457 problem with a `code` from the error registry.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/exchange/v1/trade-routes/jobs/alternatives": {
+      "post": {
+        "operationId": "trade_route_job_alternatives",
+        "summary": "List what else a stop can load.",
+        "description": "The result is a list, neither a base nor saveable. Take one with replan and taken. Counts against the daily job cap.",
+        "tags": [
+          "trade-routes"
+        ],
+        "security": [
+          {
+            "memberToken": [
+              "exchange.traderoutes.plan"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DPoP"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/trade-route-step.schema.json#/$defs/alternatives"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "headers": {
+              "Location": {
+                "description": "The job's path.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/trade-route-job.schema.json"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An RFC 9457 problem with a `code` from the error registry.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/exchange/v1/trade-routes/stop-ratings": {
+      "get": {
+        "operationId": "stop_rating_list",
+        "summary": "Read the stop ratings.",
+        "description": "The aggregates per place and terminal, the same the web shows. None names who reported.",
+        "tags": [
+          "trade-routes"
+        ],
+        "security": [
+          {
+            "memberToken": [
+              "exchange.stopratings.read"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DPoP"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/stop-ratings.schema.json"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An RFC 9457 problem with a `code` from the error registry.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/exchange/v1/trade-routes/stop-ratings/mine": {
+      "get": {
+        "operationId": "stop_rating_own",
+        "summary": "List the member's own stop reports.",
+        "description": "The reports that still count, the newest first.",
+        "tags": [
+          "trade-routes"
+        ],
+        "security": [
+          {
+            "memberToken": [
+              "exchange.stopratings.read"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DPoP"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/stop-rating-reports.schema.json"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An RFC 9457 problem with a `code` from the error registry.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/exchange/v1/trade-routes/stop-ratings/reports": {
+      "post": {
+        "operationId": "stop_rating_report",
+        "summary": "Report a stop.",
+        "description": "One observation of the member. A second report on the same object on the same UTC day replaces the first. Beyond the member's hourly budget, which the web shares, 429 RATE_LIMITED.",
+        "tags": [
+          "trade-routes"
+        ],
+        "security": [
+          {
+            "memberToken": [
+              "exchange.stopratings.write"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DPoP"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/stop-rating-write.schema.json#/$defs/report"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/stop-rating-write.schema.json#/$defs/reported"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An RFC 9457 problem with a `code` from the error registry.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/exchange/v1/trade-routes/stop-ratings/reports/{id}/delete": {
+      "post": {
+        "operationId": "stop_rating_delete",
+        "summary": "Delete one of the member's stop reports.",
+        "description": "Unknown or foreign is 404 NOT_FOUND.",
+        "tags": [
+          "trade-routes"
+        ],
+        "security": [
+          {
+            "memberToken": [
+              "exchange.stopratings.write"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DPoP"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The report's id.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/stop-rating-write.schema.json#/$defs/delete"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/stop-rating-write.schema.json#/$defs/deleted"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An RFC 9457 problem with a `code` from the error registry.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/catalog/v1/public/manufacturers": {
       "get": {
         "operationId": "public_catalog_manufacturers_entry",

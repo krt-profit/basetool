@@ -127,7 +127,7 @@ class MissionRoutesTabRenderTest {
   private void switched(boolean on) {
     featureState.evict();
     when(backendApiClient.get(eq("/api/v1/trade-routes/state"), anyClass()))
-        .thenReturn(new TradeRouteStateResponse(on, 1));
+        .thenReturn(new TradeRouteStateResponse(on, 1, 1));
   }
 
   private String page(String role, Locale locale) throws Exception {

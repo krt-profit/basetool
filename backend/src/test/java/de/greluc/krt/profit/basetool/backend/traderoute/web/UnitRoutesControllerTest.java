@@ -86,6 +86,7 @@ import org.springframework.web.context.WebApplicationContext;
 class UnitRoutesControllerTest {
 
   private static final String PATH = "/api/v1/trade-routes/unit";
+  private static final String FLIGHT = "/api/v1/trade-routes/flight";
   private static final String PIN = "X-Active-Org-Unit-Id";
   private static final UUID HANGAR_SHIP = UUID.randomUUID();
   private static final UUID SHIP_TYPE = UUID.randomUUID();
@@ -339,6 +340,58 @@ class UnitRoutesControllerTest {
   }
 
   @Test
+  void aFlightKeepsTheUnitRouteItCameFromAndTheNameOfThatDay() throws Exception {
+    String id = id(add(contributor, unit).andExpect(status().isCreated()));
+    User mate = memberOf("mate", unit);
+    fly(memberOf("stranger", sibling), id).andExpect(status().isNotFound());
+    perform(as(mate), post(FLIGHT), started(computed(mate), "")).andExpect(status().isBadRequest());
+
+    fly(mate, id)
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.sourceKind").value("UNIT"))
+        .andExpect(jsonPath("$.unitRouteId").value(id))
+        .andExpect(jsonPath("$.savedRouteId").value(nullValue()))
+        .andExpect(jsonPath("$.sourceName").value("Handle"));
+    perform(as(contributor), put(PATH + "/" + id + "/label"), label(0)).andExpect(status().isOk());
+    perform(as(mate), get(FLIGHT), "").andExpect(jsonPath("$.sourceName").value("Handle"));
+    perform(as(contributor), delete(PATH + "/" + id + "?contentVersion=0"), "")
+        .andExpect(status().isNoContent());
+    perform(as(mate), get(FLIGHT), "")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.sourceName").value("Handle"));
+  }
+
+  @Test
+  void aFlownRouteReplacesTheUnitRouteUnderItsRights() throws Exception {
+    String id = id(add(contributor, unit).andExpect(status().isCreated()));
+    User mate = memberOf("mate", unit);
+    String content = PATH + "/" + id + "/content";
+    String theirs = flown(fly(mate, id), 0);
+    String mine = flown(fly(contributor, id), 0);
+    String before = row(id);
+
+    perform(as(mate), put(content), theirs).andExpect(status().isForbidden());
+    perform(as(contributor), put(content), theirs).andExpect(status().isNotFound());
+    perform(as(contributor), put(content), mine.replace("\"routeCounter\":0", "\"routeCounter\":9"))
+        .andExpect(status().isConflict());
+    entityManager.flush();
+    assertThat(row(id)).isEqualTo(before);
+
+    perform(as(contributor), put(content), mine)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.contentVersion").value(1));
+    perform(as(contributor), get(FLIGHT), "").andExpect(status().isOk());
+    perform(
+            as(mate),
+            post(PATH),
+            theirs.replace(
+                "\"contentVersion\":0",
+                "\"name\":\"Flown\",\"owningOrgUnitId\":\"" + unit.getId() + "\""))
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.name").value("Flown"));
+  }
+
+  @Test
   void openingAUnitRouteChangesNeitherItsContentNorItsCounters() throws Exception {
     String id = id(add(contributor, unit).andExpect(status().isCreated()));
     entityManager.flush();
@@ -420,6 +473,23 @@ class UnitRoutesControllerTest {
 
   private String content(User member, long version) {
     return "{\"source\":%s,\"contentVersion\":%d}".formatted(json(computed(member)), version);
+  }
+
+  private ResultActions fly(User member, String routeId) throws Exception {
+    return perform(
+        as(member),
+        post(FLIGHT),
+        started(computed(member), ",\"unitRouteId\":\"" + routeId + "\""));
+  }
+
+  private static String started(RouteBase source, String more) {
+    return "{\"jobId\":\"%s\",\"routeIndex\":%d,\"sourceKind\":\"UNIT\"%s}"
+        .formatted(source.jobId(), source.routeIndex(), more);
+  }
+
+  private static String flown(ResultActions started, long version) throws Exception {
+    return "{\"source\":{\"flightId\":\"%s\",\"routeCounter\":0},\"contentVersion\":%d}"
+        .formatted(id(started.andExpect(status().isCreated())), version);
   }
 
   private static String label(long version) {

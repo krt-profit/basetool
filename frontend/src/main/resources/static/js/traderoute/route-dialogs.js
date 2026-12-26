@@ -28,11 +28,14 @@ import {
     showFrontendSuccessToast,
     showKrtConfirm,
 } from '/js/kernel/toast.js';
-import { storedRouteUrl } from '/js/traderoute/route-address.js';
-import { countSavedRoutes } from '/js/traderoute/route-reads.js';
+import { missionRoutesUrl, storedRouteUrl } from '/js/traderoute/route-address.js';
+import { countSavedRoutes, readUnitTargets } from '/js/traderoute/route-reads.js';
+import { clearState, liveOf, sourceOf, storeRoute } from '/js/traderoute/route-storing.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
 /** @import { LabelledKind } from '/js/traderoute/route-address.js' */
+/** @import { Beside } from '/js/traderoute/route-beside.js' */
+/** @import { StorableRoute, Storing } from '/js/traderoute/route-storing.js' */
 /** @import { ComputedRoute } from '/js/traderoute/route-work.js' */
 
 /** @typedef {ApiDto<'SavedRouteSummary'>} SavedRoute */
@@ -84,36 +87,62 @@ function prefill(field, title) {
 }
 
 /**
- * Asks for a name and a note and saves a computed route. The number of kept routes is a hint, which
- * is left out when it cannot be read.
+ * Asks for a name and a note and stores a route.
  *
- * @param {ComputedRoute} source the job result
- * @param {string} title the stop sequence, the suggested name
- * @param {number} limit how many routes the member may have
- * @param {(route: SavedRoute) => void} onSaved hears of the saved route
+ * @param {string} title the suggested name
+ * @param {LabelledKind} kind the kind of stored route
+ * @param {Pick<Storing, 'url' | 'texts' | 'live'> & { payload: () => object }} target where it goes, and
+ *     what the request says besides the texts once the member sends it
+ * @param {Storing['onStored']} onStored hears of the answer
+ * @returns {HTMLElement} the line for the taken places, still empty
  */
-export async function openSaveDialog(source, title, limit, onSaved) {
+function askForLabel(title, kind, { payload, ...target }, onStored) {
     const name = /** @type {HTMLInputElement} */ (element('route-save-name'));
     const note = /** @type {HTMLTextAreaElement} */ (element('route-save-note'));
     prefill(name, title);
     note.value = '';
+    element('route-save-note-hint').textContent = routeText(`note.${kind}`);
     const count = element('route-save-count');
     count.textContent = '';
-    onSubmit('route-save-form', async (submitter) => {
-        await krtFetch.write({
-            method: 'POST',
-            url: `${ROUTES}/saved`,
-            payload: { source, name: name.value.trim(), note: note.value.trim() || null },
-            successMessage: routeText('saved.done'),
-            errorMessage: routeText('saved.failed'),
+    count.classList.toggle('text-warning', false);
+    clearState('route-save');
+    onSubmit('route-save-form', (submitter) =>
+        storeRoute('route-save', {
+            ...target,
+            payload: { ...payload(), name: name.value.trim(), note: note.value.trim() || null },
             submitter,
-            onSuccess: (route) => {
+            onStored: (stored) => {
                 krtModal.close('route-save-modal');
-                onSaved(route);
+                onStored(stored);
             },
-        });
-    });
+        }),
+    );
     krtModal.open('route-save-modal', { focus: name });
+    return count;
+}
+
+/**
+ * Asks for a name and a note and saves a computed route or the one of a flight. The number of kept
+ * routes is a hint, which is left out when it cannot be read.
+ *
+ * @param {StorableRoute | { entryId: string }} route the job result, the running flight or the entry of
+ *     an ended one
+ * @param {string} title the stop sequence, the suggested name
+ * @param {number} limit how many routes the member may have
+ * @param {(route: SavedRoute) => void} onSaved hears of the saved route
+ */
+export async function openSaveDialog(route, title, limit, onSaved) {
+    const { url, payload } =
+        'entryId' in route
+            ? { url: `${ROUTES}/flight-history/${route.entryId}/save`, payload: () => ({}) }
+            : { url: `${ROUTES}/saved`, payload: () => ({ source: sourceOf(route) }) };
+    const texts = { done: 'saved.done', failed: 'saved.failed' };
+    const count = askForLabel(
+        title,
+        'saved',
+        { url, payload, texts, live: liveOf(route) },
+        onSaved,
+    );
     try {
         const saved = await countSavedRoutes();
         count.textContent = routeText('saved.places', saved, limit);
@@ -124,22 +153,47 @@ export async function openSaveDialog(source, title, limit, onSaved) {
 }
 
 /**
- * Asks for a unit, a name and a note and adds a copy of a computed route to the unit's list
- * (REQ-TRADE-093).
+ * Asks for a name and a note and adds a computed route to a mission.
  *
  * @param {ComputedRoute} source the job result
+ * @param {string} title the suggested name
+ * @param {Extract<Beside, { kind: 'mission' }>} beside the mission's list
+ * @param {(route: ApiDto<'MissionRouteSummary'>) => void} onAdded hears of the mission route
+ */
+export function openMissionDialog(source, title, { missionId, routes, fleet }, onAdded) {
+    const { routesVersion, routes: held = [], limit } = routes;
+    const count = askForLabel(
+        title,
+        'mission',
+        {
+            url: missionRoutesUrl(missionId),
+            payload: () => ({ routesVersion, source, fleet }),
+            texts: { done: 'mission.added', failed: 'mission.failed' },
+            live: null,
+        },
+        (/** @type {ApiDto<'MissionRoutesResponse'>} */ stored) => {
+            const added = stored.routes?.at(-1);
+            if (added) onAdded(added);
+        },
+    );
+    count.textContent = routeText('mission.places', held.length, limit ?? 0);
+}
+
+/**
+ * Asks for a unit, a name and a note and adds a copy of a route to the unit's list (REQ-TRADE-093).
+ *
+ * @param {StorableRoute} route the job result or the running flight
  * @param {string} title the suggested name
  * @param {string | null} unitId the unit to start with, null for the first one with a free place
  * @param {(route: UnitRoute) => void} onAdded hears of the unit route
  */
-export async function openUnitDialog(source, title, unitId, onAdded) {
+export async function openUnitDialog(route, title, unitId, onAdded) {
     const units = /** @type {HTMLSelectElement} */ (element('route-unit-unit'));
     const name = /** @type {HTMLInputElement} */ (element('route-unit-name'));
     const note = /** @type {HTMLTextAreaElement} */ (element('route-unit-note'));
-    /** @type {Required<ApiDto<'UnitRouteTarget'>>[]} */
     let targets;
     try {
-        targets = await krtFetch.getJson(`${ROUTES}/unit/targets`);
+        targets = await readUnitTargets(krtFetch);
     } catch (_ignored) {
         showFrontendErrorToast(routeText('unit.failed'));
         return;
@@ -162,22 +216,22 @@ export async function openUnitDialog(source, title, unitId, onAdded) {
     /** @type {HTMLButtonElement} */ (element('route-unit-submit')).disabled = !chosen;
     prefill(name, title);
     note.value = '';
+    clearState('route-unit');
     onSubmit('route-unit-form', async (submitter) => {
-        await krtFetch.write({
-            method: 'POST',
+        await storeRoute('route-unit', {
             url: `${ROUTES}/unit`,
             payload: {
                 owningOrgUnitId: units.value,
-                source,
+                source: sourceOf(route),
                 name: name.value.trim(),
                 note: note.value.trim() || null,
             },
-            successMessage: routeText('unit.done'),
-            errorMessage: routeText('unit.failed'),
+            texts: { done: 'unit.done', failed: 'unit.failed' },
+            live: liveOf(route),
             submitter,
-            onSuccess: (route) => {
+            onStored: (added) => {
                 krtModal.close('route-unit-modal');
-                onAdded(route);
+                onAdded(added);
             },
         });
     });

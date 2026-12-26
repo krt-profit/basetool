@@ -28,8 +28,10 @@ import {
     openUnitDialog,
 } from '/js/traderoute/route-dialogs.js';
 import { NOT_FOUND } from '/js/kernel/krt-share-code.js';
+import { fly } from '/js/traderoute/flight-start.js';
+import { FLIGHT_SECTION, memberFlight } from '/js/traderoute/member-flight.js';
 import { factList, sharedFacts, unitFacts } from '/js/traderoute/route-facts.js';
-import { PLANNER_PAGE } from '/js/traderoute/route-address.js';
+import { FLIGHT_PAGE, PLANNER_PAGE } from '/js/traderoute/route-address.js';
 import { isEnded } from '/js/traderoute/route-job.js';
 import { hearRoutes } from '/js/traderoute/route-live.js';
 import { openReportDialog } from '/js/traderoute/rating-report.js';
@@ -155,6 +157,9 @@ async function start() {
                     view.markSaved(route),
                 ),
             ),
+        fly: async () => {
+            if (await fly(view)) window.location.assign(FLIGHT_PAGE);
+        },
         edit: () => toPlanner(PLANNER_PAGE),
         ship: () => toPlanner(`${PLANNER_PAGE}#ships`),
         share: () => withRoute((source) => openShareDialog({ source }, name())),
@@ -193,6 +198,7 @@ async function start() {
         onOwn: (sections) => {
             if (sections.includes('jobs')) view.jobs.signalled();
             if (sections.includes('reports')) view.ratings.refresh();
+            if (sections.includes(FLIGHT_SECTION)) void memberFlight.read();
         },
         onResync: () => view.jobs.signalled(),
         onData: () => view.showNews(),

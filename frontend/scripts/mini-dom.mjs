@@ -23,13 +23,13 @@
  * tags, ids, classes, attributes, `:has()`, `:not()`, `:disabled`, `:checked` and descendants.
  */
 
-const VOID_TAGS = new Set(['input', 'br', 'use', 'path', 'hr', 'img']);
+const VOID_TAGS = new Set(['input', 'br', 'use', 'path', 'hr', 'img', 'link']);
 const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'", '#x2F': '/' };
 const TOKEN =
     /<!--[\s\S]*?-->|<\/([\w:-]+)\s*>|<([\w:-]+)((?:\s+[^\s=>/]+(?:="[^"]*")?)*)\s*(\/?)>/g;
 const ATTRIBUTE = /([^\s=]+)(?:="([^"]*)")?/g;
 const SIMPLE =
-    /:(has|not)\(((?:[^()]|\([^()]*\))*)\)|:(disabled|checked)|\[([\w-]+)(?:="([^"]*)")?\]|\.([\w-]+)|#([\w-]+)|([\w-]+|\*)/gy;
+    /:(has|not)\(((?:[^()]|\([^()]*\))*)\)|:(disabled|checked|focus)|\[([\w-]+)(?:="([^"]*)")?\]|\.([\w-]+)|#([\w-]+)|([\w-]+|\*)/gy;
 
 const decode = (text) => text.replace(/&(\w+|#\w+);/g, (whole, name) => ENTITIES[name] ?? whole);
 const attributeOf = (name) =>
@@ -48,13 +48,26 @@ function split(selector, separator) {
     return parts.map((part) => part.trim()).filter(Boolean);
 }
 
+/** Numbers the elements, so that no two are the same to a comparison. */
+let serial = 0;
+
+/**
+ * Gives a node properties a failed assertion does not print. It prints and compares every enumerable one
+ * to any depth, so it would print the whole page for each node inside an element.
+ */
+function hide(node, properties) {
+    for (const [name, value] of Object.entries(properties)) {
+        Object.defineProperty(node, name, { value, writable: true });
+    }
+}
+
 /** A text of the document. */
 class MiniText {
     constructor(data) {
         this.data = data;
         this.nodeType = 3;
         this.nodeName = '#text';
-        this.parentNode = null;
+        hide(this, { parentNode: null });
     }
 
     get textContent() {
@@ -69,28 +82,21 @@ class MiniText {
         return other.nodeType === 3 && other.data === this.data;
     }
 
-    remove() {
-        this.parentNode?.drop(this);
-    }
-
-    replaceWith(node) {
-        this.parentNode.put(node, this);
+    contains(node) {
+        return node === this;
     }
 }
 
 /** An element of the document. */
 class MiniElement {
     constructor(tag, page) {
-        this.page = page;
+        serial += 1;
+        this.serial = serial;
         this.nodeType = 1;
         this.nodeName = tag.toUpperCase();
         this.tagName = this.nodeName;
-        this.parentNode = null;
-        this.childNodes = [];
         this.attributes = new Map();
-        this.listeners = {};
-        this.style = {};
-        this.dataset = new Proxy(
+        const dataset = new Proxy(
             {},
             {
                 get: (_target, name) => this.getAttribute(attributeOf(String(name))) ?? undefined,
@@ -100,7 +106,9 @@ class MiniElement {
                 },
             },
         );
-        this.classList = {
+        const classList = {
+            add: (name) => classList.toggle(name, true),
+            remove: (name) => classList.toggle(name, false),
             toggle: (name, on) => {
                 const names = new Set(this.className.split(/\s+/).filter(Boolean));
                 if (on ?? !names.has(name)) names.add(name);
@@ -108,6 +116,15 @@ class MiniElement {
                 this.className = [...names].join(' ');
             },
         };
+        hide(this, {
+            page,
+            parentNode: null,
+            childNodes: [],
+            listeners: {},
+            style: {},
+            dataset,
+            classList,
+        });
     }
 
     get children() {
@@ -211,6 +228,15 @@ class MiniElement {
         this.replaceChildren(...this.page.parse(String(value)));
     }
 
+    get firstChild() {
+        return this.childNodes[0] ?? null;
+    }
+
+    prepend(node) {
+        this.adopt(node);
+        this.childNodes.unshift(node);
+    }
+
     adopt(node) {
         node.remove?.();
         node.parentNode = this;
@@ -246,14 +272,6 @@ class MiniElement {
         node.parentNode = null;
         const { page } = this;
         if (page.active && !page.document.body.contains(page.active)) page.active = null;
-    }
-
-    remove() {
-        this.parentNode?.drop(this);
-    }
-
-    replaceWith(node) {
-        this.parentNode.put(node, this);
     }
 
     cloneNode(deep = false) {
@@ -305,7 +323,9 @@ class MiniElement {
                     : test === 'not'
                       ? !this.matches(inner)
                       : state
-                        ? this.hasAttribute(state)
+                        ? state === 'focus'
+                            ? this.page.active === this
+                            : this[state]
                         : attribute
                           ? value === undefined
                               ? this.hasAttribute(attribute)
@@ -350,6 +370,11 @@ class MiniElement {
         }
     }
 
+    /** Nothing is laid out. */
+    get offsetParent() {
+        return null;
+    }
+
     /** Presses the element unless it is disabled. */
     click() {
         if (!this.disabled) this.fire('click');
@@ -361,13 +386,63 @@ class MiniElement {
 
     scrollIntoView() {}
 
-    /** Takes back what was typed into the fields of a form. */
+    /** Whether a box is ticked: as its attribute says until a script or a member ticks it. */
+    get checked() {
+        return this.ticked ?? this.hasAttribute('checked');
+    }
+
+    set checked(value) {
+        this.ticked = Boolean(value);
+    }
+
+    /** Takes back what was entered into the fields of a form. */
     reset() {
-        for (const field of this.querySelectorAll('input, textarea')) field.typed = undefined;
+        for (const field of this.querySelectorAll('input, textarea')) {
+            field.typed = undefined;
+            field.ticked = undefined;
+        }
+        for (const option of this.querySelectorAll('option')) option.chosen = undefined;
     }
 }
 
-for (const name of ['hidden', 'disabled', 'open', 'checked']) {
+/** What a text and an element do among their siblings. */
+const AMONG_SIBLINGS = {
+    nextSibling: {
+        get() {
+            const { childNodes = [] } = this.parentNode ?? {};
+            return childNodes[childNodes.indexOf(this) + 1] ?? null;
+        },
+    },
+    remove: {
+        value() {
+            this.parentNode?.drop(this);
+        },
+    },
+    before: {
+        value(node) {
+            const { parentNode } = this;
+            parentNode.adopt(node);
+            parentNode.childNodes.splice(parentNode.childNodes.indexOf(this), 0, node);
+        },
+    },
+    after: {
+        value(node) {
+            const { parentNode } = this;
+            parentNode.adopt(node);
+            parentNode.childNodes.splice(parentNode.childNodes.indexOf(this) + 1, 0, node);
+        },
+    },
+    replaceWith: {
+        value(node) {
+            this.parentNode.put(node, this);
+        },
+    },
+};
+for (const { prototype } of [MiniText, MiniElement]) {
+    Object.defineProperties(prototype, AMONG_SIBLINGS);
+}
+
+for (const name of ['hidden', 'disabled', 'open']) {
     Object.defineProperty(MiniElement.prototype, name, {
         get() {
             return this.hasAttribute(name);

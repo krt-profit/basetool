@@ -26,6 +26,12 @@ import { openPage, READS, settle } from './route-page.mjs';
 
 const JOBS = '/api/proxy/trade-routes/jobs';
 const SHOWN = route([stop('a', []), stop('b', [])]);
+/** A route that visits two terminals with a purchase each. */
+const TWO_BUYS = route([
+    stop('a', [trade('PURCHASE')]),
+    stop('b', [trade('PURCHASE')]),
+    stop('c', [trade('SALE')]),
+]);
 const REQUEST = { ships: [{ shipTypeId: 'cutlass', count: 1, reservedScu: 0 }], maxStops: 3 };
 const SAVED = { id: 'r1', name: 'Saved gold', note: null, contentVersion: 1 };
 const EXPIRED = { status: 404, body: { code: 'TRADE_ROUTE_JOB_EXPIRED', detail: 'expired' } };
@@ -56,6 +62,199 @@ test('a found route is shown again after a reload and can be saved', async () =>
     await page.press('[data-route-action="save"]');
     assert.deepEqual(page.did.opened, ['route-save-modal']);
     assert.equal(page.asked(`POST ${JOBS}/replan`).length, 0);
+});
+
+test('the save dialog says how many routes the member keeps', async () => {
+    const page = await planner({
+        work: kept(),
+        answers: { [`GET ${JOBS}/old`]: () => ({ body: found('old') }) },
+    });
+    await page.press('[data-route-action="save"]');
+
+    assert.equal(
+        page.document.getElementById('route-save-count').textContent,
+        'saved.places<2|50>',
+    );
+});
+
+test('the dialog of a unit says how many routes each unit keeps and closes a full one', async () => {
+    const target = (id, routes) => ({ unit: { id, name: id }, routes, limit: 100 });
+    const page = await planner({
+        work: kept(),
+        answers: {
+            [`GET ${JOBS}/old`]: () => ({ body: found('old') }),
+            'GET /api/proxy/trade-routes/unit/targets': () => ({
+                body: [target('alpha', 100), target('beta', 7)],
+            }),
+        },
+    });
+    await page.press('[data-route-action="unit"]');
+
+    const options = page.document.querySelectorAll('#route-unit-unit option');
+    assert.deepEqual(
+        options.map((option) => [option.textContent, option.hasAttribute('disabled')]),
+        [
+            ['unit.option<alpha|100>', true],
+            ['unit.option<beta|7>', false],
+        ],
+    );
+    assert.equal(page.document.getElementById('route-unit-unit').value, 'beta');
+});
+
+test('a route with its start alone can be neither saved nor shared', async () => {
+    const built = { ...REQUEST, startTerminalId: 'a' };
+    const page = await planner({ work: { draft: built, built } });
+    const begun = page.document.getElementById('route-begin');
+
+    assert.equal(begun.hidden, false);
+    assert.ok(begun.querySelector('[aria-describedby="route-begin-hint"]').disabled);
+    assert.ok(page.document.querySelector('[data-route-action]') === null);
+});
+
+const IN_THE_MISSION = '/api/proxy/missions/m1/trade-routes';
+const MISSION_ROUTE = { id: 'r1', name: 'Convoy', contentVersion: 1 };
+
+/** Meets a changed route while updating it and asks for a new one beside it. */
+async function savedAnew(source, answers) {
+    const page = await planner({
+        around: '<h2 id="route-conflict-modal-title"></h2>',
+        work: kept({ source: { note: null, code: null, stored: 'before', ...source } }),
+        answers: { [`GET ${JOBS}/old`]: () => ({ body: found('old') }), ...answers },
+    });
+    await page.press('[data-route-action="update"]');
+    await page.press('#route-conflict-modal-save');
+    return page;
+}
+
+/** Updates the route of a mission that answers with these routes. */
+const savedAnewInMission = (mission, answers = {}) =>
+    savedAnew(
+        { ...MISSION_ROUTE, kind: 'mission', missionId: 'm1' },
+        {
+            [`PUT ${IN_THE_MISSION}/r1/content`]: () => ({ status: 409, body: {} }),
+            [`GET ${IN_THE_MISSION}`]: () => mission,
+            ...answers,
+        },
+    );
+
+/** Sends the form of an open dialog. */
+async function submit(page, id) {
+    page.document.getElementById(id).fire('submit', { submitter: null });
+    await settle();
+}
+
+test('a changed mission route gets a second one beside it, flown by the same units', async () => {
+    const routes = [
+        { ...MISSION_ROUTE, fleetSelected: true, ships: [{ unitId: 'u1' }, { unitId: 'u2' }] },
+    ];
+    const page = await savedAnewInMission(
+        { body: { routes, routesVersion: 4, limit: 10, manageable: true } },
+        {
+            [`POST ${IN_THE_MISSION}`]: ({ name }) => ({
+                body: { routes: [...routes, { id: 'r2', name, contentVersion: 0 }] },
+            }),
+        },
+    );
+
+    assert.equal(page.document.getElementById('route-save-name').value, 'Convoy');
+    assert.equal(
+        page.document.getElementById('route-save-count').textContent,
+        'mission.places<1|10>',
+    );
+    assert.equal(
+        page.document.getElementById('route-save-note-hint').textContent,
+        'note.mission<{0}|{1}>',
+    );
+    await submit(page, 'route-save-form');
+
+    assert.deepEqual(page.asked(`POST ${IN_THE_MISSION}`)[0].payload, {
+        routesVersion: 4,
+        source: { jobId: 'old', routeIndex: 0 },
+        fleet: ['u1', 'u2'],
+        name: 'Convoy',
+        note: null,
+    });
+    const { source } = page.kept();
+    assert.deepEqual([source.kind, source.id, source.missionId], ['mission', 'r2', 'm1']);
+});
+
+test('a refused mission route keeps the dialog open with the reason', async () => {
+    const page = await savedAnewInMission(
+        { body: { routes: [MISSION_ROUTE], routesVersion: 4, limit: 10, manageable: true } },
+        {
+            [`POST ${IN_THE_MISSION}`]: () => ({
+                status: 409,
+                body: { code: 'OPTIMISTIC_LOCK', detail: 'somebody was faster' },
+            }),
+        },
+    );
+    await submit(page, 'route-save-form');
+
+    const state = page.document.getElementById('route-save-state');
+    assert.equal(state.hidden, false);
+    assert.match(state.textContent, /somebody was faster/);
+    assert.ok(!page.did.closed.includes('route-save-modal'));
+});
+
+test('a mission that takes no further route leaves the own list to save it in', async () => {
+    const refusing = [
+        { body: { routes: [MISSION_ROUTE], limit: 1, manageable: true } },
+        { body: { routes: [MISSION_ROUTE], limit: 10, manageable: false } },
+        { status: 403, body: { code: 'FORBIDDEN' } },
+    ];
+    for (const mission of refusing) {
+        const page = await savedAnewInMission(mission);
+        await submit(page, 'route-save-form');
+
+        assert.equal(page.asked(`POST ${IN_THE_MISSION}`).length, 0);
+        assert.equal(page.asked('POST /api/proxy/trade-routes/saved').length, 1);
+    }
+});
+
+test('a changed unit route goes beside it while its unit has a place, else to the own ones', async () => {
+    const anew = (targets) =>
+        savedAnew(
+            {
+                kind: 'unit',
+                id: 'r1',
+                name: 'Ore',
+                contentVersion: 1,
+                unitId: 'alpha',
+                manageable: true,
+            },
+            {
+                'PUT /api/proxy/trade-routes/unit/r1/content': () => ({ status: 409, body: {} }),
+                'GET /api/proxy/trade-routes/unit/targets': () => ({ body: targets }),
+            },
+        );
+    const target = (id, routes) => ({ unit: { id, name: id }, routes, limit: 100 });
+
+    const beside = await anew([target('beta', 1), target('alpha', 7)]);
+    assert.equal(beside.did.opened.at(-1), 'route-unit-modal');
+    assert.equal(beside.document.getElementById('route-unit-unit').value, 'alpha');
+
+    const full = await anew([target('beta', 1), target('alpha', 100)]);
+    assert.equal(full.did.opened.at(-1), 'route-save-modal');
+});
+
+test('editing a route asks for computations only', async () => {
+    const page = await planner({
+        work: kept(),
+        answers: {
+            [`GET ${JOBS}/old`]: () => ({ body: found('old') }),
+            [`POST ${JOBS}/replan`]: () => ({
+                status: 202,
+                body: found('new', { kind: 'REPLAN' }),
+            }),
+        },
+    });
+    await page.press('[data-route-edit="pin"]');
+    await page.press('[data-route-edit="down"]');
+    await page.press('[data-route-edit="undo"]');
+
+    const written = page.did.asked.filter(({ call }) => !call.startsWith('GET '));
+    assert.equal(written.length, 1);
+    assert.ok(written.every(({ call }) => call.startsWith(`POST ${JOBS}/`)));
 });
 
 for (const [action, modal] of [
@@ -167,6 +366,31 @@ test('a new search takes the name of an opened route away, and the route opens a
     assert.equal(again.asked('POST /api/proxy/trade-routes/saved/r1/open').length, 1);
 });
 
+test('an opened saved route is searched around its fixed stops', async () => {
+    const stored = route([{ ...stop('a', []), pinned: true }, stop('b', [])]);
+    const page = await planner({
+        data: { savedRoute: 'r1' },
+        answers: {
+            'POST /api/proxy/trade-routes/saved/r1/open': () => ({
+                status: 202,
+                body: { job: found('open', { result: { routes: [stored] } }), route: SAVED },
+            }),
+            [`POST ${JOBS}/optimise`]: () => ({ status: 202, body: found('better') }),
+        },
+    });
+    await page.press('[data-route-action="optimise"]');
+
+    const { edit } = page.asked(`POST ${JOBS}/optimise`)[0].payload;
+    assert.deepEqual(edit.base, { jobId: 'open', routeIndex: 0 });
+    assert.deepEqual(
+        edit.stops.map(({ terminalId, pinned }) => [terminalId, pinned]),
+        [
+            ['a', true],
+            ['b', false],
+        ],
+    );
+});
+
 test('after a reload the member can start an aborted search again', async () => {
     const page = await planner({
         work: kept({ job: found('old', { status: 'ABORTED', result: null }) }),
@@ -249,6 +473,63 @@ test('a route of an older data version says so after a reload', async () => {
     assert.equal(same.document.getElementById('route-news').hidden, true);
 });
 
+test('new prices show the hint on an open route and leave the route alone', async () => {
+    const page = await planner({ work: kept() });
+    const shown = page.document.getElementById('route-result').textContent;
+    const asked = page.did.asked.length;
+    assert.equal(page.document.getElementById('route-news').hidden, true);
+
+    page.did.topics['traderoutes-data'].onChanged();
+    await settle();
+
+    assert.equal(page.document.getElementById('route-news').hidden, false);
+    assert.equal(page.document.getElementById('route-result').textContent, shown);
+    assert.equal(page.did.asked.length, asked);
+});
+
+for (const agrees of [false, true]) {
+    test(`a new search discards edits and a longer route only when the member agrees: ${agrees}`, async () => {
+        const body = found('old', { result: { routes: [TWO_BUYS] } });
+        const page = await planner({
+            agrees,
+            work: kept({ draft: { ...REQUEST, maxStops: 2 }, job: body }),
+            answers: {
+                [`GET ${JOBS}/old`]: () => ({ body }),
+                [`POST ${JOBS}/search`]: () => ({ status: 202, body: found('new') }),
+            },
+        });
+        await page.press('[data-route-edit="pin"][data-stop="1"]');
+        await page.press('#route-search');
+
+        assert.equal(page.did.questions.length, 1);
+        assert.match(page.did.questions[0], /discard\.edits.*discard\.stops<3\|2>/);
+        assert.equal(page.asked(`POST ${JOBS}/search`).length, agrees ? 1 : 0);
+        assert.equal(page.kept().job.id, agrees ? 'new' : 'old');
+        assert.equal(Object.keys(page.kept().edits).length, agrees ? 0 : 1);
+    });
+}
+
+test('a mark reports nothing until the member reports it', async () => {
+    const body = found('old', { result: { routes: [TWO_BUYS] } });
+    const report = 'POST /api/proxy/trade-routes/ratings';
+    const page = await planner({
+        work: kept({ job: body }),
+        answers: {
+            [`GET ${JOBS}/old`]: () => ({ body }),
+            [`POST ${JOBS}/replan`]: () => ({ status: 202, body: { ...body, id: 'marked' } }),
+            [report]: () => ({ status: 201 }),
+        },
+    });
+    await page.press('[data-route-edit="mark"][data-stop="0"]');
+    page.document.getElementById('route-mark-form').fire('submit', { submitter: null });
+    await settle();
+    assert.equal(page.did.opened.at(-1), 'route-other-way-modal');
+    assert.equal(page.asked(report).length, 0);
+
+    await page.press('#route-other-way-report [data-rating-value="0"]');
+    assert.equal(page.asked(report).length, 1);
+});
+
 test('a result whose prices nobody dates says so instead of a time', async () => {
     const undated = found('old', { result: { routes: [SHOWN], dataVersion: 'v0' } });
     const page = await planner({ work: kept({ job: undated }) });
@@ -293,13 +574,6 @@ test('the counted seconds are not read out', async () => {
     assert.equal(counter.getAttribute('aria-hidden'), 'true');
 });
 
-/** A route that visits two terminals with a purchase each. */
-const TWO_BUYS = route([
-    stop('a', [trade('PURCHASE')]),
-    stop('b', [trade('PURCHASE')]),
-    stop('c', [trade('SALE')]),
-]);
-
 test('a drawn route leaves the focus on the button of the same stop', async () => {
     const body = found('old', { result: { routes: [TWO_BUYS] } });
     const page = await planner({
@@ -334,6 +608,16 @@ test('the request stays open on a phone when nothing was searched, and closes wi
     await full.press('#route-search');
     assert.equal(
         full.document.getElementById('route-request').hasAttribute('data-collapsed'),
+        true,
+    );
+});
+
+test('a route that starts to be built closes the request on a phone', async () => {
+    const page = await planner({ narrow: true, form: { ...REQUEST, startTerminalId: 'a' } });
+    await page.press('#route-build');
+    assert.equal(page.document.getElementById('route-begin').hidden, false);
+    assert.equal(
+        page.document.getElementById('route-request').hasAttribute('data-collapsed'),
         true,
     );
 });

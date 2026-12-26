@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.job;
 
+import de.greluc.krt.profit.basetool.backend.traderoute.api.MemberHoldings;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJob;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobKind;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
@@ -27,8 +28,8 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
-import lombok.With;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
 /**
@@ -40,12 +41,15 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param kind what it computes
  * @param stops the most stops it plans, so that every replica tells a short job from a long one
  * @param createdAt when it was asked for
- * @param runId the computation
+ * @param runId the computation it was started with
  * @param fingerprint the effective input it was asked with
  * @param request the working request
  * @param ships what the route counts with for each of the member's ships
  * @param vanished how many avoided connections and systems there are no more; the request leaves
  *     them out
+ * @param target what its result is written to, in the words of the {@link ResultWriter}, or {@code
+ *     null} when it is only shown
+ * @param basedOn what counts in the route its result is compared with
  */
 public record JobTicket(
     @NotNull UUID id,
@@ -53,11 +57,13 @@ public record JobTicket(
     @NotNull RouteJobKind kind,
     int stops,
     @NotNull Instant createdAt,
-    @With @NotNull UUID runId,
+    @NotNull UUID runId,
     @NotNull String fingerprint,
     @NotNull RouteRequest request,
     @NotNull @Unmodifiable List<RouteJobShip> ships,
-    int vanished) {
+    int vanished,
+    @Nullable String target,
+    @NotNull MemberHoldings basedOn) {
 
   /** Copies the ships. */
   public JobTicket {
@@ -86,6 +92,7 @@ public record JobTicket(
         vanished,
         run.ahead(),
         run.improvements(),
-        run.result());
+        run.result(),
+        MemberHoldings.of(request, ships).and(basedOn));
   }
 }

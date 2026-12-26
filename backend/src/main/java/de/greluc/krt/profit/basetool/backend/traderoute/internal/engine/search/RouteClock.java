@@ -54,6 +54,7 @@ final class RouteClock {
 
   private static final int[] NOTHING = {};
 
+  private final RouteMarket market;
   private final List<StopCandidate> stops;
   private final List<RouteShip> ships;
   private final StopOverheads overheads;
@@ -79,6 +80,7 @@ final class RouteClock {
       @NotNull RouteMarket market,
       @NotNull LoadingTimes loading,
       @NotNull LegTimes legTimes) {
+    this.market = market;
     this.stops = market.stops();
     this.ships = query.ships();
     this.overheads = query.overheads();
@@ -134,7 +136,9 @@ final class RouteClock {
 
   /** Returns the overhead of a landing, which a return and a stop at the place before have not. */
   double overheadSeconds(@NotNull StopOrder order, int landing) {
-    return landing == order.size() || isAtPlaceOfPrevious(order, landing)
+    return landing == order.size()
+            || isAtPlaceOfPrevious(order, landing)
+            || isAboard(order, landing)
         ? 0
         : overheads.overheadSeconds(terminalAt(order, landing).locationKind());
   }
@@ -144,11 +148,18 @@ final class RouteClock {
     return leg(stopAt(order, landing - 1), stopAt(order, landing));
   }
 
+  /** Whether a landing stands for the cargo aboard and takes no time. */
+  boolean isAboard(@NotNull StopOrder order, int landing) {
+    return market.isAboard(stopAt(order, landing));
+  }
+
   private double leg(int from, int to) {
     int index = from * stops.size() + to;
     if (legs[index] == UNASKED) {
       legs[index] =
-          legTimes.seconds(stops.get(from).terminal().id(), stops.get(to).terminal().id());
+          market.isAboard(from)
+              ? 0
+              : legTimes.seconds(stops.get(from).terminal().id(), stops.get(to).terminal().id());
     }
     return legs[index];
   }
@@ -169,6 +180,9 @@ final class RouteClock {
       int ship,
       int @Nullable [] unloaded,
       int @Nullable [] loaded) {
+    if (isAboard(order, landing)) {
+      return 0;
+    }
     ShipLoading desk = desk(stopAt(order, landing), ship);
     return (unloaded == null ? 0 : desk.unloadSeconds(unloaded))
         + (loaded == null ? 0 : desk.loadSeconds(loaded));
@@ -226,7 +240,9 @@ final class RouteClock {
 
   /** Returns what a ship beyond the first that loads or unloads at a landing adds. */
   double surchargePerShip(@NotNull StopOrder order, int landing) {
-    return overheads.convoySurchargeSeconds(terminalAt(order, landing).locationKind());
+    return isAboard(order, landing)
+        ? 0
+        : overheads.convoySurchargeSeconds(terminalAt(order, landing).locationKind());
   }
 
   /** Returns the SCU of the largest hold. */
@@ -247,6 +263,7 @@ final class RouteClock {
         .boxed()
         .flatMap(ship ->
             Stream.of(landing, other)
+                .filter(at -> !isAboard(order, at))
                 .flatMap(at -> desk(stopAt(order, at), ship).boxSizes().stream()))
         .distinct()
         .sorted(Comparator.reverseOrder())
@@ -303,7 +320,7 @@ final class RouteClock {
         .mapToObj(ship -> {
           int[] unloaded = amounts(plans.get(ship), landing, CargoLot::sellStop);
           int[] loaded = amounts(plans.get(ship), landing, CargoLot::buyStop);
-          if (unloaded.length + loaded.length == 0) {
+          if (unloaded.length + loaded.length == 0 || isAboard(order, landing)) {
             return new ShipHandling(null, null);
           }
           ShipLoading desk = desk(stopAt(order, landing), ship);

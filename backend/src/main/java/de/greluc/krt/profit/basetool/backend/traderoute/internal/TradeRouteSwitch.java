@@ -23,6 +23,7 @@ import de.greluc.krt.profit.basetool.backend.admin.api.ModuleOwnedSettings;
 import de.greluc.krt.profit.basetool.backend.admin.api.SystemSettings;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteTool;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
@@ -32,7 +33,7 @@ import org.springframework.stereotype.Component;
 /** Reads the switch of the route tool (REQ-TRADE-167). */
 @Component
 @RequiredArgsConstructor
-public class TradeRouteSwitch implements ModuleOwnedSettings {
+public class TradeRouteSwitch implements ModuleOwnedSettings, TradeRouteTool {
 
   /** System-setting key of the switch; an absent row means off. */
   static final String ENABLED_KEY = "traderoutes.enabled";
@@ -44,6 +45,7 @@ public class TradeRouteSwitch implements ModuleOwnedSettings {
    *
    * @return {@code true} only when the setting holds {@code true}
    */
+  @Override
   public boolean isEnabled() {
     return settings.getSettingValue(ENABLED_KEY).filter(TradeRouteSwitch::isOn).isPresent();
   }

@@ -10512,7 +10512,7 @@
     },
     "/api/v1/blueprints/admin/defaults" : {
       "get" : {
-        "operationId" : "list_7",
+        "operationId" : "list_8",
         "responses" : {
           "200" : {
             "content" : {
@@ -11077,7 +11077,7 @@
     "/api/v1/blueprints/products/search" : {
       "get" : {
         "description" : "Returns de-duplicated SC Wiki blueprint products matching the name filter, each marked with whether the calling user already owns it. Capped at a small result count for type-ahead use.",
-        "operationId" : "search_1",
+        "operationId" : "search_2",
         "parameters" : [ {
           "in" : "query",
           "name" : "q",
@@ -15275,7 +15275,7 @@
     },
     "/api/v1/catalog/admin/import/p4k/scmdb/read" : {
       "post" : {
-        "operationId" : "read_1",
+        "operationId" : "read_2",
         "responses" : {
           "200" : {
             "content" : {
@@ -15722,7 +15722,7 @@
     "/api/v1/catalog/admin/loaner-matrix/read" : {
       "post" : {
         "description" : "Admin-only. Reads the article conditionally with the stored ETag and records the attempt; the outcome is NEW_REVISION, UNCHANGED, RESHAPED or FAILED. Refused while a catalogue sync or import runs.",
-        "operationId" : "read",
+        "operationId" : "read_1",
         "responses" : {
           "200" : {
             "content" : {
@@ -19995,7 +19995,7 @@
     },
     "/api/v1/connected-apps" : {
       "get" : {
-        "operationId" : "list_10",
+        "operationId" : "list_11",
         "responses" : {
           "200" : {
             "content" : {
@@ -20965,7 +20965,7 @@
     "/api/v1/connected-apps/admin/clients/{id}/undo" : {
       "post" : {
         "description" : "Suspends the client through the registry unless it already is, then undoes its writes member by member in the background with the member's own undo semantics.",
-        "operationId" : "start",
+        "operationId" : "start_1",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -23312,7 +23312,7 @@
     "/api/v1/connected-apps/{clientId}/undo" : {
       "post" : {
         "description" : "Sets every entry the client changed since the point in time back to its earlier state, unless it was changed afterwards; Materialbörse offers are not restored.",
-        "operationId" : "undo",
+        "operationId" : "undo_1",
         "parameters" : [ {
           "in" : "path",
           "name" : "clientId",
@@ -54289,7 +54289,7 @@
     },
     "/api/v1/navigation/preferences" : {
       "get" : {
-        "operationId" : "read_2",
+        "operationId" : "read_3",
         "responses" : {
           "200" : {
             "content" : {
@@ -55603,7 +55603,7 @@
     },
     "/api/v1/notifications" : {
       "get" : {
-        "operationId" : "list_9",
+        "operationId" : "list_10",
         "parameters" : [ {
           "in" : "query",
           "name" : "page",
@@ -57154,7 +57154,7 @@
     },
     "/api/v1/notifications/{id}" : {
       "delete" : {
-        "operationId" : "delete_4",
+        "operationId" : "delete_6",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -82517,7 +82517,7 @@
     },
     "/api/v1/purchasing/report" : {
       "get" : {
-        "operationId" : "report",
+        "operationId" : "report_1",
         "parameters" : [ {
           "in" : "query",
           "name" : "from",
@@ -99474,6 +99474,1869 @@
         "x-domain" : "traderoute"
       }
     },
+    "/api/v1/trade-routes/flight" : {
+      "get" : {
+        "operationId" : "showFlight",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MemberFlight"
+                }
+              }
+            },
+            "description" : "The flight.",
+            "headers" : {
+              "Cache-Control" : {
+                "description" : "Caching policy: private, no-store",
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            }
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Too Many Requests: a rate limit was exceeded (RATE_LIMIT_EXCEEDED); Retry-After says how many seconds to wait",
+            "headers" : {
+              "Retry-After" : {
+                "$ref" : "#/components/headers/Retry-After"
+              },
+              "X-Rate-Limit-Limit" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Limit"
+              },
+              "X-Rate-Limit-Remaining" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Remaining"
+              },
+              "X-Rate-Limit-Retry-After-Seconds" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Retry-After-Seconds"
+              }
+            }
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "security" : [ {
+          "bearer-jwt" : [ ]
+        } ],
+        "summary" : "Show the route the caller flies.",
+        "tags" : [ "traderoute" ],
+        "x-domain" : "traderoute"
+      },
+      "post" : {
+        "description" : "The server takes the route from the job; a body with more is a 400.",
+        "operationId" : "startFlight",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/FlightStartRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MemberFlight"
+                }
+              }
+            },
+            "description" : "The flight."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Too Many Requests: a rate limit was exceeded (RATE_LIMIT_EXCEEDED); Retry-After says how many seconds to wait",
+            "headers" : {
+              "Retry-After" : {
+                "$ref" : "#/components/headers/Retry-After"
+              },
+              "X-Rate-Limit-Limit" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Limit"
+              },
+              "X-Rate-Limit-Remaining" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Remaining"
+              },
+              "X-Rate-Limit-Retry-After-Seconds" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Retry-After-Seconds"
+              }
+            }
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          },
+          "503" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MemberFlight"
+                }
+              }
+            },
+            "description" : "The jobs cannot be read right now."
+          }
+        },
+        "security" : [ {
+          "bearer-jwt" : [ ]
+        } ],
+        "summary" : "Fly a computed route.",
+        "tags" : [ "traderoute" ],
+        "x-domain" : "traderoute"
+      }
+    },
+    "/api/v1/trade-routes/flight-history" : {
+      "get" : {
+        "operationId" : "listEndedFlights",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/FlightHistoryLine"
+                  }
+                }
+              }
+            },
+            "description" : "The entries, at most 100.",
+            "headers" : {
+              "Cache-Control" : {
+                "description" : "Caching policy: private, no-store",
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            }
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Too Many Requests: a rate limit was exceeded (RATE_LIMIT_EXCEEDED); Retry-After says how many seconds to wait",
+            "headers" : {
+              "Retry-After" : {
+                "$ref" : "#/components/headers/Retry-After"
+              },
+              "X-Rate-Limit-Limit" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Limit"
+              },
+              "X-Rate-Limit-Remaining" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Remaining"
+              },
+              "X-Rate-Limit-Retry-After-Seconds" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Retry-After-Seconds"
+              }
+            }
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "security" : [ {
+          "bearer-jwt" : [ ]
+        } ],
+        "summary" : "List the caller's ended flights, the last ended first.",
+        "tags" : [ "traderoute" ],
+        "x-domain" : "traderoute"
+      }
+    },
+    "/api/v1/trade-routes/flight-history/{entryId}" : {
+      "delete" : {
+        "operationId" : "deleteEndedFlight",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "entryId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "The entry is gone."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Too Many Requests: a rate limit was exceeded (RATE_LIMIT_EXCEEDED); Retry-After says how many seconds to wait",
+            "headers" : {
+              "Retry-After" : {
+                "$ref" : "#/components/headers/Retry-After"
+              },
+              "X-Rate-Limit-Limit" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Limit"
+              },
+              "X-Rate-Limit-Remaining" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Remaining"
+              },
+              "X-Rate-Limit-Retry-After-Seconds" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Retry-After-Seconds"
+              }
+            }
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "security" : [ {
+          "bearer-jwt" : [ ]
+        } ],
+        "summary" : "Delete an ended flight for good.",
+        "tags" : [ "traderoute" ],
+        "x-domain" : "traderoute"
+      },
+      "get" : {
+        "operationId" : "showEndedFlight",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "entryId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FlightHistoryDetail"
+                }
+              }
+            },
+            "description" : "The ended flight.",
+            "headers" : {
+              "Cache-Control" : {
+                "description" : "Caching policy: private, no-store",
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            }
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Too Many Requests: a rate limit was exceeded (RATE_LIMIT_EXCEEDED); Retry-After says how many seconds to wait",
+            "headers" : {
+              "Retry-After" : {
+                "$ref" : "#/components/headers/Retry-After"
+              },
+              "X-Rate-Limit-Limit" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Limit"
+              },
+              "X-Rate-Limit-Remaining" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Remaining"
+              },
+              "X-Rate-Limit-Retry-After-Seconds" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Retry-After-Seconds"
+              }
+            }
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "security" : [ {
+          "bearer-jwt" : [ ]
+        } ],
+        "summary" : "Show an ended flight with what was traded.",
+        "tags" : [ "traderoute" ],
+        "x-domain" : "traderoute"
+      }
+    },
+    "/api/v1/trade-routes/flight-history/{entryId}/replan" : {
+      "post" : {
+        "description" : "No flight starts by itself.",
+        "operationId" : "replanEndedFlight",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "entryId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "202" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RouteJob"
+                }
+              }
+            },
+            "description" : "The job."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Too Many Requests: a rate limit was exceeded (RATE_LIMIT_EXCEEDED); Retry-After says how many seconds to wait",
+            "headers" : {
+              "Retry-After" : {
+                "$ref" : "#/components/headers/Retry-After"
+              },
+              "X-Rate-Limit-Limit" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Limit"
+              },
+              "X-Rate-Limit-Remaining" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Remaining"
+              },
+              "X-Rate-Limit-Retry-After-Seconds" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Retry-After-Seconds"
+              }
+            }
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          },
+          "503" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RouteJob"
+                }
+              }
+            },
+            "description" : "TRADE_ROUTE_FAST_LANE_BUSY, or the jobs cannot be stored right now."
+          }
+        },
+        "security" : [ {
+          "bearer-jwt" : [ ]
+        } ],
+        "summary" : "Plan the cargo of an ended flight's stops on today's data.",
+        "tags" : [ "traderoute" ],
+        "x-domain" : "traderoute"
+      }
+    },
+    "/api/v1/trade-routes/flight-history/{entryId}/save" : {
+      "post" : {
+        "description" : "It has no times until it is opened.",
+        "operationId" : "saveEndedFlight",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "entryId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SavedRouteLabel"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SavedRouteSummary"
+                }
+              }
+            },
+            "description" : "The saved route."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Too Many Requests: a rate limit was exceeded (RATE_LIMIT_EXCEEDED); Retry-After says how many seconds to wait",
+            "headers" : {
+              "Retry-After" : {
+                "$ref" : "#/components/headers/Retry-After"
+              },
+              "X-Rate-Limit-Limit" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Limit"
+              },
+              "X-Rate-Limit-Remaining" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Remaining"
+              },
+              "X-Rate-Limit-Retry-After-Seconds" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Retry-After-Seconds"
+              }
+            }
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "security" : [ {
+          "bearer-jwt" : [ ]
+        } ],
+        "summary" : "Save the final route of an ended flight.",
+        "tags" : [ "traderoute" ],
+        "x-domain" : "traderoute"
+      }
+    },
+    "/api/v1/trade-routes/flight/{flightId}/abandon" : {
+      "post" : {
+        "operationId" : "abandonFlight",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "flightId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/FlightWriteRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FlightEnded"
+                }
+              }
+            },
+            "description" : "The flight's entry in the history."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Too Many Requests: a rate limit was exceeded (RATE_LIMIT_EXCEEDED); Retry-After says how many seconds to wait",
+            "headers" : {
+              "Retry-After" : {
+                "$ref" : "#/components/headers/Retry-After"
+              },
+              "X-Rate-Limit-Limit" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Limit"
+              },
+              "X-Rate-Limit-Remaining" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Remaining"
+              },
+              "X-Rate-Limit-Retry-After-Seconds" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Retry-After-Seconds"
+              }
+            }
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "security" : [ {
+          "bearer-jwt" : [ ]
+        } ],
+        "summary" : "Give the flight up.",
+        "tags" : [ "traderoute" ],
+        "x-domain" : "traderoute"
+      }
+    },
+    "/api/v1/trade-routes/flight/{flightId}/finish" : {
+      "post" : {
+        "operationId" : "finishFlight",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "flightId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/FlightWriteRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FlightEnded"
+                }
+              }
+            },
+            "description" : "The flight's entry in the history."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Too Many Requests: a rate limit was exceeded (RATE_LIMIT_EXCEEDED); Retry-After says how many seconds to wait",
+            "headers" : {
+              "Retry-After" : {
+                "$ref" : "#/components/headers/Retry-After"
+              },
+              "X-Rate-Limit-Limit" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Limit"
+              },
+              "X-Rate-Limit-Remaining" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Remaining"
+              },
+              "X-Rate-Limit-Retry-After-Seconds" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Retry-After-Seconds"
+              }
+            }
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "security" : [ {
+          "bearer-jwt" : [ ]
+        } ],
+        "summary" : "Complete the flight at its last stop.",
+        "tags" : [ "traderoute" ],
+        "x-domain" : "traderoute"
+      }
+    },
+    "/api/v1/trade-routes/flight/{flightId}/loading-jobs/{loadingId}" : {
+      "put" : {
+        "description" : "A quantity or price other than planned plans the rest anew in the same step.",
+        "operationId" : "tickLoadingJob",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "flightId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "path",
+          "name" : "loadingId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/FlightTickRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MemberFlight"
+                }
+              }
+            },
+            "description" : "The flight."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Too Many Requests: a rate limit was exceeded (RATE_LIMIT_EXCEEDED); Retry-After says how many seconds to wait",
+            "headers" : {
+              "Retry-After" : {
+                "$ref" : "#/components/headers/Retry-After"
+              },
+              "X-Rate-Limit-Limit" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Limit"
+              },
+              "X-Rate-Limit-Remaining" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Remaining"
+              },
+              "X-Rate-Limit-Retry-After-Seconds" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Retry-After-Seconds"
+              }
+            }
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "security" : [ {
+          "bearer-jwt" : [ ]
+        } ],
+        "summary" : "Tick or untick a loading job.",
+        "tags" : [ "traderoute" ],
+        "x-domain" : "traderoute"
+      }
+    },
+    "/api/v1/trade-routes/flight/{flightId}/marks" : {
+      "put" : {
+        "description" : "The plan stays until an edit job computes another one.",
+        "operationId" : "markFlight",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "flightId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/FlightMarksRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MemberFlight"
+                }
+              }
+            },
+            "description" : "The flight."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Too Many Requests: a rate limit was exceeded (RATE_LIMIT_EXCEEDED); Retry-After says how many seconds to wait",
+            "headers" : {
+              "Retry-After" : {
+                "$ref" : "#/components/headers/Retry-After"
+              },
+              "X-Rate-Limit-Limit" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Limit"
+              },
+              "X-Rate-Limit-Remaining" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Remaining"
+              },
+              "X-Rate-Limit-Retry-After-Seconds" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Retry-After-Seconds"
+              }
+            }
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "security" : [ {
+          "bearer-jwt" : [ ]
+        } ],
+        "summary" : "Replace the marks of the flight.",
+        "tags" : [ "traderoute" ],
+        "x-domain" : "traderoute"
+      }
+    },
+    "/api/v1/trade-routes/flight/{flightId}/position" : {
+      "post" : {
+        "description" : "A step that is taken already answers 200 and changes nothing.",
+        "operationId" : "moveFlight",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "flightId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/FlightStepRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MemberFlight"
+                }
+              }
+            },
+            "description" : "The flight."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Too Many Requests: a rate limit was exceeded (RATE_LIMIT_EXCEEDED); Retry-After says how many seconds to wait",
+            "headers" : {
+              "Retry-After" : {
+                "$ref" : "#/components/headers/Retry-After"
+              },
+              "X-Rate-Limit-Limit" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Limit"
+              },
+              "X-Rate-Limit-Remaining" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Remaining"
+              },
+              "X-Rate-Limit-Retry-After-Seconds" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Retry-After-Seconds"
+              }
+            }
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "security" : [ {
+          "bearer-jwt" : [ ]
+        } ],
+        "summary" : "Move the convoy one step.",
+        "tags" : [ "traderoute" ],
+        "x-domain" : "traderoute"
+      }
+    },
+    "/api/v1/trade-routes/flight/{flightId}/redo" : {
+      "post" : {
+        "operationId" : "redoFlightEdit",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "flightId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/FlightWriteRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MemberFlight"
+                }
+              }
+            },
+            "description" : "The flight."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Too Many Requests: a rate limit was exceeded (RATE_LIMIT_EXCEEDED); Retry-After says how many seconds to wait",
+            "headers" : {
+              "Retry-After" : {
+                "$ref" : "#/components/headers/Retry-After"
+              },
+              "X-Rate-Limit-Limit" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Limit"
+              },
+              "X-Rate-Limit-Remaining" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Remaining"
+              },
+              "X-Rate-Limit-Retry-After-Seconds" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Retry-After-Seconds"
+              }
+            }
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "security" : [ {
+          "bearer-jwt" : [ ]
+        } ],
+        "summary" : "Repeat the last undone edit.",
+        "tags" : [ "traderoute" ],
+        "x-domain" : "traderoute"
+      }
+    },
+    "/api/v1/trade-routes/flight/{flightId}/ships" : {
+      "post" : {
+        "operationId" : "takeFlightShips",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "flightId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/FlightWriteRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MemberFlight"
+                }
+              }
+            },
+            "description" : "The flight."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Too Many Requests: a rate limit was exceeded (RATE_LIMIT_EXCEEDED); Retry-After says how many seconds to wait",
+            "headers" : {
+              "Retry-After" : {
+                "$ref" : "#/components/headers/Retry-After"
+              },
+              "X-Rate-Limit-Limit" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Limit"
+              },
+              "X-Rate-Limit-Remaining" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Remaining"
+              },
+              "X-Rate-Limit-Retry-After-Seconds" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Retry-After-Seconds"
+              }
+            }
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "security" : [ {
+          "bearer-jwt" : [ ]
+        } ],
+        "summary" : "Take over the present values of the ships and plan the rest anew.",
+        "tags" : [ "traderoute" ],
+        "x-domain" : "traderoute"
+      }
+    },
+    "/api/v1/trade-routes/flight/{flightId}/undo" : {
+      "post" : {
+        "operationId" : "undoFlightEdit",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "flightId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/FlightWriteRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MemberFlight"
+                }
+              }
+            },
+            "description" : "The flight."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Too Many Requests: a rate limit was exceeded (RATE_LIMIT_EXCEEDED); Retry-After says how many seconds to wait",
+            "headers" : {
+              "Retry-After" : {
+                "$ref" : "#/components/headers/Retry-After"
+              },
+              "X-Rate-Limit-Limit" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Limit"
+              },
+              "X-Rate-Limit-Remaining" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Remaining"
+              },
+              "X-Rate-Limit-Retry-After-Seconds" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Retry-After-Seconds"
+              }
+            }
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "security" : [ {
+          "bearer-jwt" : [ ]
+        } ],
+        "summary" : "Take the last edit since the last tick back.",
+        "tags" : [ "traderoute" ],
+        "x-domain" : "traderoute"
+      }
+    },
     "/api/v1/trade-routes/jobs/alternatives" : {
       "post" : {
         "operationId" : "startRouteAlternatives",
@@ -104249,7 +106112,7 @@
     "/api/v1/users/admin/person-search" : {
       "get" : {
         "description" : "Case-insensitive substring search over every registered free-text column - external mission participants, party leads, handover recipients, notes, booking reasons and the audit trails. Bounded: 25 hits per column, 300 in total, and the response says when it was capped. Run it for EVERY Art. 16 or Art. 17 request: a rectification that fixes one of four occurrences is not one.",
-        "operationId" : "search",
+        "operationId" : "search_1",
         "parameters" : [ {
           "in" : "query",
           "name" : "q",
@@ -104369,7 +106232,7 @@
     },
     "/api/v1/users/admin/registrations" : {
       "get" : {
-        "operationId" : "list_8",
+        "operationId" : "list_9",
         "parameters" : [ {
           "in" : "query",
           "name" : "status",
@@ -113803,6 +115666,272 @@
           }
         }
       },
+      "FlightCargo" : {
+        "type" : "object",
+        "properties" : {
+          "commodityId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "commodityName" : {
+            "type" : "string"
+          },
+          "scu" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "value" : {
+            "type" : "number"
+          }
+        }
+      },
+      "FlightEnded" : {
+        "type" : "object",
+        "properties" : {
+          "historyEntryId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }
+      },
+      "FlightHistoryDetail" : {
+        "type" : "object",
+        "properties" : {
+          "dataVersion" : {
+            "type" : "string"
+          },
+          "line" : {
+            "$ref" : "#/components/schemas/FlightHistoryLine"
+          },
+          "request" : {
+            "$ref" : "#/components/schemas/RouteRequest"
+          },
+          "route" : {
+            "$ref" : "#/components/schemas/TradeRoute"
+          },
+          "ships" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RouteJobShip"
+            }
+          },
+          "trades" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Trade"
+            }
+          }
+        }
+      },
+      "FlightHistoryLine" : {
+        "type" : "object",
+        "properties" : {
+          "earned" : {
+            "type" : "number"
+          },
+          "endedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "outcome" : {
+            "type" : "string",
+            "enum" : [ "FINISHED", "ABANDONED", "EXPIRED" ]
+          },
+          "planned" : {
+            "type" : "number"
+          },
+          "ships" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "sourceKind" : {
+            "type" : "string",
+            "enum" : [ "COMPUTED", "SAVED", "UNIT", "SHARED" ]
+          },
+          "stopReached" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "stops" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "title" : {
+            "type" : "string"
+          }
+        }
+      },
+      "FlightLoadingJob" : {
+        "type" : "object",
+        "properties" : {
+          "actualPrice" : {
+            "type" : "number"
+          },
+          "actualScu" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "commodityId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "commodityName" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "plannedPrice" : {
+            "type" : "number"
+          },
+          "plannedScu" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "ship" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "side" : {
+            "type" : "string",
+            "enum" : [ "PURCHASE", "SALE" ]
+          },
+          "stop" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "FlightMarksRequest" : {
+        "type" : "object",
+        "properties" : {
+          "marks" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RouteMark"
+            },
+            "maxItems" : 500,
+            "minItems" : 0
+          },
+          "routeCounter" : {
+            "type" : "integer",
+            "format" : "int64",
+            "minimum" : 0
+          }
+        },
+        "required" : [ "marks", "routeCounter" ]
+      },
+      "FlightShip" : {
+        "type" : "object",
+        "properties" : {
+          "aboard" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/FlightCargo"
+            }
+          },
+          "cash" : {
+            "type" : "number"
+          },
+          "gone" : {
+            "type" : "boolean"
+          },
+          "valuesChanged" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "FlightStartRequest" : {
+        "type" : "object",
+        "properties" : {
+          "jobId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "replacesFlightId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "routeIndex" : {
+            "type" : "integer",
+            "format" : "int32",
+            "minimum" : 0
+          },
+          "savedRouteId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "sourceKind" : {
+            "type" : "string",
+            "enum" : [ "COMPUTED", "SAVED", "UNIT", "SHARED" ]
+          },
+          "unitRouteId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "jobId", "routeIndex" ]
+      },
+      "FlightStepRequest" : {
+        "type" : "object",
+        "properties" : {
+          "fromStep" : {
+            "type" : "integer",
+            "format" : "int32",
+            "minimum" : 0
+          },
+          "toStep" : {
+            "type" : "integer",
+            "format" : "int32",
+            "minimum" : 0
+          }
+        },
+        "required" : [ "fromStep", "toStep" ]
+      },
+      "FlightTickRequest" : {
+        "type" : "object",
+        "properties" : {
+          "price" : {
+            "type" : "number",
+            "minimum" : 0.01
+          },
+          "scu" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 200000,
+            "minimum" : 0
+          },
+          "ticked" : {
+            "type" : "boolean"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64",
+            "minimum" : 0
+          }
+        },
+        "required" : [ "ticked", "version" ]
+      },
+      "FlightWriteRequest" : {
+        "type" : "object",
+        "properties" : {
+          "routeCounter" : {
+            "type" : "integer",
+            "format" : "int64",
+            "minimum" : 0
+          }
+        },
+        "required" : [ "routeCounter" ]
+      },
       "FrequencyTypeDto" : {
         "type" : "object",
         "properties" : {
@@ -120988,6 +123117,99 @@
           }
         }
       },
+      "MemberFlight" : {
+        "type" : "object",
+        "properties" : {
+          "aboardValue" : {
+            "type" : "number"
+          },
+          "change" : {
+            "$ref" : "#/components/schemas/TradeRouteChange"
+          },
+          "dataVersion" : {
+            "type" : "string"
+          },
+          "earned" : {
+            "type" : "number"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "lastClient" : {
+            "type" : "string"
+          },
+          "lastWriteAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "loadingJobs" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/FlightLoadingJob"
+            }
+          },
+          "planned" : {
+            "type" : "number"
+          },
+          "pricesChanged" : {
+            "type" : "boolean"
+          },
+          "redoSteps" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "request" : {
+            "$ref" : "#/components/schemas/RouteRequest"
+          },
+          "route" : {
+            "$ref" : "#/components/schemas/TradeRoute"
+          },
+          "routeCounter" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "savedRouteId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "shipStates" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/FlightShip"
+            }
+          },
+          "ships" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RouteJobShip"
+            }
+          },
+          "sourceKind" : {
+            "type" : "string",
+            "enum" : [ "COMPUTED", "SAVED", "UNIT", "SHARED" ]
+          },
+          "sourceName" : {
+            "type" : "string"
+          },
+          "startedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "step" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "undoSteps" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "unitRouteId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }
+      },
       "MemberReputationEntryDto" : {
         "type" : "object",
         "properties" : {
@@ -121959,6 +124181,16 @@
             },
             "maxItems" : 10,
             "minItems" : 1
+          },
+          "pinnedTerminalIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            },
+            "maxItems" : 500,
+            "minItems" : 0,
+            "uniqueItems" : true
           },
           "routeId" : {
             "type" : "string",
@@ -128215,7 +130447,7 @@
           "code" : {
             "type" : "string",
             "description" : "The stable reason, one of the values in x-problem-codes (the ProblemCode registry, REQ-API-019). The exchange operations under /api/v1/exchange answer the codes of the frozen exchange contract instead (ExchangeProblemException). The list grows; a client treats an unknown code by its status.",
-            "x-problem-codes" : [ "ACCESS_DENIED", "ACTING_MEMBER_REFUSED", "BAD_REQUEST", "BANK_ACCOUNT_CLOSED", "BANK_ACCOUNT_HAS_PENDING_REQUESTS", "BANK_ACCOUNT_NOT_EMPTY", "BANK_ALREADY_REVERSED", "BANK_APPROVER_NOTE_REQUIRED", "BANK_CARTEL_APPROVAL_REQUIRED", "BANK_FEE_EXCEEDS_AMOUNT", "BANK_FOUR_EYES_REQUIRED", "BANK_GRANTEE_MISSING_ROLE", "BANK_HOLDER_INACTIVE", "BANK_HOLDER_OVERDRAFT", "BANK_JUSTIFICATION_REQUIRED", "BANK_NOT_REVERSIBLE", "BANK_OPEN_REQUEST_CAP", "BANK_OVERDRAFT", "BANK_OWNER_APPROVAL_REQUIRED", "BANK_REQUEST_ALREADY_APPROVED", "BANK_REQUEST_NOT_PENDING", "BANK_SELF_TRANSFER", "BANK_SPLIT_NO_TARGETS", "BANK_SPLIT_TOO_SMALL", "BUSINESS_CONFLICT", "CATALOGUE_BLUEPRINT_RETIRED", "CATALOGUE_ITEM_RETIRED", "CATALOGUE_LOANER_PAIR_OVERRIDE_REFUSED", "CATALOGUE_LOANER_TEXT_MAPPING_REFUSED", "CATALOGUE_MATERIAL_RETIRED", "CATALOGUE_SHIP_TYPE_NOT_OFFERED", "CONSTRAINT_VIOLATION", "DATA_INTEGRITY_VIOLATION", "DUPLICATE_ENTITY", "ENTITY_IN_USE", "EXTERNAL_SERVICE_ERROR", "HANGAR_LOANERS_BUSY", "HANGAR_LOANER_WRITE_REFUSED", "HOME_LOCATION_ALREADY_CHOSEN", "HOME_LOCATION_NOT_ASKED", "HOME_LOCATION_NOT_OFFERED", "HOME_LOCATION_PHASE_CHANGED", "HOME_LOCATION_REQUIRED", "ILLEGAL_ARGUMENT", "INTERNAL_ERROR", "LAST_ADMIN", "LEADERSHIP_SEAT_REQUIRES_KRT_MEMBER", "LOADOUT_ACQUISITION_NOT_ALLOWED", "LOADOUT_BLUEPRINT_NOT_NAMED", "LOADOUT_BLUEPRINT_NOT_OF_PART", "LOADOUT_ITEM_RETIRED", "LOADOUT_ITEM_UNKNOWN", "LOADOUT_LIMIT_REACHED", "LOADOUT_LINK_NOT_ALLOWED", "LOADOUT_NAME_NOT_ALLOWED", "LOADOUT_NAME_TAKEN", "LOADOUT_NOTE_HAS_SLOT", "LOADOUT_NOTE_NOT_ALLOWED", "LOADOUT_PAINT_NOT_OF_SHIP_TYPE", "LOADOUT_PART_DOES_NOT_FIT", "LOADOUT_QUALITY_NOT_ALLOWED", "LOADOUT_SHIP_TYPE_CARRIES_NONE", "LOADOUT_SLOT_NAMED_TWICE", "LOADOUT_SLOT_NOT_ASSIGNABLE", "LOADOUT_SLOT_NOT_SETTABLE", "LOADOUT_TARGET_OCCUPIED", "LOADOUT_TOO_MANY_SLOTS", "LOADOUT_VERSION_MISSING", "LOCATION_NOT_OFFERED", "METHOD_NOT_ALLOWED", "MISSION_PARTICIPANT_REQUIRED", "MISSION_TEMPLATE_STALE", "MONEY_PROVISION_REFUSED", "NOT_ACCEPTABLE", "NOT_FOUND", "NO_ROLE", "OPTIMISTIC_LOCK", "OVER_ALLOCATION", "OWNER_ORG_UNIT_REQUIRED", "P4K_UPLOAD_REJECTED", "PENDING_APPROVAL", "PESSIMISTIC_LOCK", "PRODUCTION_ALLOCATION", "PURCHASING_ADVANCE_ABOVE_CLASS_SHARE", "PURCHASING_AMOUNT_EXCEEDS_NEED", "PURCHASING_BUDGET_EXCEEDED", "PURCHASING_COUNTERPARTY_IS_MEMBER", "PURCHASING_DEAL_STATE", "PURCHASING_DELEGATE_ACTIVE", "PURCHASING_DELIVERY_EXCEEDS_UNDELIVERED", "PURCHASING_DISABLED", "PURCHASING_FUNDING_ACCOUNT_MISSING", "PURCHASING_LIMIT_EXCEEDED", "PURCHASING_NEED_NOT_OPEN", "PURCHASING_NEED_NOT_PURCHASABLE", "PURCHASING_PARTNER_BLOCKED", "PURCHASING_PARTNER_NOT_KNOWN", "PURCHASING_PAUSED", "PURCHASING_PRICE_ABOVE_MAXIMUM", "PURCHASING_QUALITY_BELOW_TIER", "PURCHASING_SELF_ACCEPTANCE", "PURCHASING_SETTLEMENT_INVALID", "PURCHASING_TIER_NOT_ALLOWED", "PURCHASING_TOTAL_ABOVE_CLASS_MAXIMUM", "PURCHASING_TRANCHE_EXCEEDS_TOTAL", "RATE_LIMIT_EXCEEDED", "RELOCATION_PENDING", "REPORT_GENERATION_FAILED", "REQUEST_BODY_TOO_LARGE", "SERVICE_UNAVAILABLE", "SUPPLY_DISABLED", "SUPPLY_DONATION_DOES_NOT_FIT_NEED", "SUPPLY_DONATION_NOT_PLEDGED", "SUPPLY_NEED_NOT_OPEN", "SUPPLY_NEED_UNIT_MISMATCH", "SUPPLY_ROW_NOT_OWNED", "SUPPLY_UNIT_CANNOT_RAISE", "SUPPLY_UNIT_CANNOT_RECEIVE", "TERMS_NOT_ACCEPTED", "TRADE_ROUTES_DISABLED", "TRADE_ROUTE_BASE_NOT_USABLE", "TRADE_ROUTE_BUDGET_EXCEEDED", "TRADE_ROUTE_BUILD_START_INVALID", "TRADE_ROUTE_DRIVE_UNKNOWN", "TRADE_ROUTE_EDIT_LIMIT_REACHED", "TRADE_ROUTE_END_EXCLUDED", "TRADE_ROUTE_FAST_LANE_BUSY", "TRADE_ROUTE_FLEET_CHANGED", "TRADE_ROUTE_FLEET_UNIT_WITHOUT_SHIP", "TRADE_ROUTE_HOLD_NOT_ALLOWED", "TRADE_ROUTE_JOB_EXPIRED", "TRADE_ROUTE_LONG_SLOT_FULL", "TRADE_ROUTE_MARK_INVALID", "TRADE_ROUTE_MISSION_LIMIT_REACHED", "TRADE_ROUTE_N_ABOVE_SEARCH_LIMIT", "TRADE_ROUTE_PATH_NOT_FITTING", "TRADE_ROUTE_POSITION_INVALID", "TRADE_ROUTE_SAVED_LIMIT_REACHED", "TRADE_ROUTE_SEARCH_BUSY", "TRADE_ROUTE_SHIP_CARGO_UNKNOWN", "TRADE_ROUTE_SHIP_DRIVE_NOT_FITTING", "TRADE_ROUTE_SHIP_DRIVE_NOT_OFFERED", "TRADE_ROUTE_SHIP_NOT_OFFERED", "TRADE_ROUTE_SHIP_NO_CARGO", "TRADE_ROUTE_SHIP_NO_QUANTUM_DRIVE", "TRADE_ROUTE_SHIP_NO_SPACESHIP", "TRADE_ROUTE_SHIP_RESERVE_ABOVE_CAPACITY", "TRADE_ROUTE_STOPS_INVALID", "TRADE_ROUTE_SYSTEM_UNREACHABLE", "TRADE_ROUTE_TOO_MANY_TERMINALS", "TRADE_ROUTE_UNIT_LIMIT_REACHED", "TRADE_ROUTE_UNKNOWN_REFERENCE", "TYPE_MISMATCH", "UNAUTHENTICATED", "UNKNOWN_ROLE_PERMISSION", "UNSUPPORTED_MEDIA_TYPE", "VALIDATION_FAILED" ]
+            "x-problem-codes" : [ "ACCESS_DENIED", "ACTING_MEMBER_REFUSED", "BAD_REQUEST", "BANK_ACCOUNT_CLOSED", "BANK_ACCOUNT_HAS_PENDING_REQUESTS", "BANK_ACCOUNT_NOT_EMPTY", "BANK_ALREADY_REVERSED", "BANK_APPROVER_NOTE_REQUIRED", "BANK_CARTEL_APPROVAL_REQUIRED", "BANK_FEE_EXCEEDS_AMOUNT", "BANK_FOUR_EYES_REQUIRED", "BANK_GRANTEE_MISSING_ROLE", "BANK_HOLDER_INACTIVE", "BANK_HOLDER_OVERDRAFT", "BANK_JUSTIFICATION_REQUIRED", "BANK_NOT_REVERSIBLE", "BANK_OPEN_REQUEST_CAP", "BANK_OVERDRAFT", "BANK_OWNER_APPROVAL_REQUIRED", "BANK_REQUEST_ALREADY_APPROVED", "BANK_REQUEST_NOT_PENDING", "BANK_SELF_TRANSFER", "BANK_SPLIT_NO_TARGETS", "BANK_SPLIT_TOO_SMALL", "BUSINESS_CONFLICT", "CATALOGUE_BLUEPRINT_RETIRED", "CATALOGUE_ITEM_RETIRED", "CATALOGUE_LOANER_PAIR_OVERRIDE_REFUSED", "CATALOGUE_LOANER_TEXT_MAPPING_REFUSED", "CATALOGUE_MATERIAL_RETIRED", "CATALOGUE_SHIP_TYPE_NOT_OFFERED", "CONSTRAINT_VIOLATION", "DATA_INTEGRITY_VIOLATION", "DUPLICATE_ENTITY", "ENTITY_IN_USE", "EXTERNAL_SERVICE_ERROR", "HANGAR_LOANERS_BUSY", "HANGAR_LOANER_WRITE_REFUSED", "HOME_LOCATION_ALREADY_CHOSEN", "HOME_LOCATION_NOT_ASKED", "HOME_LOCATION_NOT_OFFERED", "HOME_LOCATION_PHASE_CHANGED", "HOME_LOCATION_REQUIRED", "ILLEGAL_ARGUMENT", "INTERNAL_ERROR", "LAST_ADMIN", "LEADERSHIP_SEAT_REQUIRES_KRT_MEMBER", "LOADOUT_ACQUISITION_NOT_ALLOWED", "LOADOUT_BLUEPRINT_NOT_NAMED", "LOADOUT_BLUEPRINT_NOT_OF_PART", "LOADOUT_ITEM_RETIRED", "LOADOUT_ITEM_UNKNOWN", "LOADOUT_LIMIT_REACHED", "LOADOUT_LINK_NOT_ALLOWED", "LOADOUT_NAME_NOT_ALLOWED", "LOADOUT_NAME_TAKEN", "LOADOUT_NOTE_HAS_SLOT", "LOADOUT_NOTE_NOT_ALLOWED", "LOADOUT_PAINT_NOT_OF_SHIP_TYPE", "LOADOUT_PART_DOES_NOT_FIT", "LOADOUT_QUALITY_NOT_ALLOWED", "LOADOUT_SHIP_TYPE_CARRIES_NONE", "LOADOUT_SLOT_NAMED_TWICE", "LOADOUT_SLOT_NOT_ASSIGNABLE", "LOADOUT_SLOT_NOT_SETTABLE", "LOADOUT_TARGET_OCCUPIED", "LOADOUT_TOO_MANY_SLOTS", "LOADOUT_VERSION_MISSING", "LOCATION_NOT_OFFERED", "METHOD_NOT_ALLOWED", "MISSION_PARTICIPANT_REQUIRED", "MISSION_TEMPLATE_STALE", "MONEY_PROVISION_REFUSED", "NOT_ACCEPTABLE", "NOT_FOUND", "NO_ROLE", "OPTIMISTIC_LOCK", "OVER_ALLOCATION", "OWNER_ORG_UNIT_REQUIRED", "P4K_UPLOAD_REJECTED", "PENDING_APPROVAL", "PESSIMISTIC_LOCK", "PRODUCTION_ALLOCATION", "PURCHASING_ADVANCE_ABOVE_CLASS_SHARE", "PURCHASING_AMOUNT_EXCEEDS_NEED", "PURCHASING_BUDGET_EXCEEDED", "PURCHASING_COUNTERPARTY_IS_MEMBER", "PURCHASING_DEAL_STATE", "PURCHASING_DELEGATE_ACTIVE", "PURCHASING_DELIVERY_EXCEEDS_UNDELIVERED", "PURCHASING_DISABLED", "PURCHASING_FUNDING_ACCOUNT_MISSING", "PURCHASING_LIMIT_EXCEEDED", "PURCHASING_NEED_NOT_OPEN", "PURCHASING_NEED_NOT_PURCHASABLE", "PURCHASING_PARTNER_BLOCKED", "PURCHASING_PARTNER_NOT_KNOWN", "PURCHASING_PAUSED", "PURCHASING_PRICE_ABOVE_MAXIMUM", "PURCHASING_QUALITY_BELOW_TIER", "PURCHASING_SELF_ACCEPTANCE", "PURCHASING_SETTLEMENT_INVALID", "PURCHASING_TIER_NOT_ALLOWED", "PURCHASING_TOTAL_ABOVE_CLASS_MAXIMUM", "PURCHASING_TRANCHE_EXCEEDS_TOTAL", "RATE_LIMIT_EXCEEDED", "RELOCATION_PENDING", "REPORT_GENERATION_FAILED", "REQUEST_BODY_TOO_LARGE", "SERVICE_UNAVAILABLE", "SUPPLY_DISABLED", "SUPPLY_DONATION_DOES_NOT_FIT_NEED", "SUPPLY_DONATION_NOT_PLEDGED", "SUPPLY_NEED_NOT_OPEN", "SUPPLY_NEED_UNIT_MISMATCH", "SUPPLY_ROW_NOT_OWNED", "SUPPLY_UNIT_CANNOT_RAISE", "SUPPLY_UNIT_CANNOT_RECEIVE", "TERMS_NOT_ACCEPTED", "TRADE_ROUTES_DISABLED", "TRADE_ROUTE_BASE_NOT_USABLE", "TRADE_ROUTE_BUDGET_EXCEEDED", "TRADE_ROUTE_BUILD_START_INVALID", "TRADE_ROUTE_DRIVE_UNKNOWN", "TRADE_ROUTE_EDIT_LIMIT_REACHED", "TRADE_ROUTE_END_EXCLUDED", "TRADE_ROUTE_FAST_LANE_BUSY", "TRADE_ROUTE_FLEET_CHANGED", "TRADE_ROUTE_FLEET_UNIT_WITHOUT_SHIP", "TRADE_ROUTE_FLIGHT_CARGO_ABOARD", "TRADE_ROUTE_FLIGHT_CHANGED", "TRADE_ROUTE_FLIGHT_RUNNING", "TRADE_ROUTE_HOLD_NOT_ALLOWED", "TRADE_ROUTE_JOB_EXPIRED", "TRADE_ROUTE_LONG_SLOT_FULL", "TRADE_ROUTE_MARK_INVALID", "TRADE_ROUTE_MISSION_LIMIT_REACHED", "TRADE_ROUTE_NO_FLIGHT", "TRADE_ROUTE_N_ABOVE_SEARCH_LIMIT", "TRADE_ROUTE_PATH_NOT_FITTING", "TRADE_ROUTE_POSITION_INVALID", "TRADE_ROUTE_SAVED_LIMIT_REACHED", "TRADE_ROUTE_SEARCH_BUSY", "TRADE_ROUTE_SHIP_CARGO_UNKNOWN", "TRADE_ROUTE_SHIP_DRIVE_NOT_FITTING", "TRADE_ROUTE_SHIP_DRIVE_NOT_OFFERED", "TRADE_ROUTE_SHIP_NOT_OFFERED", "TRADE_ROUTE_SHIP_NO_CARGO", "TRADE_ROUTE_SHIP_NO_QUANTUM_DRIVE", "TRADE_ROUTE_SHIP_NO_SPACESHIP", "TRADE_ROUTE_SHIP_RESERVE_ABOVE_CAPACITY", "TRADE_ROUTE_STOPS_INVALID", "TRADE_ROUTE_SYSTEM_UNREACHABLE", "TRADE_ROUTE_TICK_OUT_OF_BOUNDS", "TRADE_ROUTE_TOO_MANY_TERMINALS", "TRADE_ROUTE_UNIT_LIMIT_REACHED", "TRADE_ROUTE_UNKNOWN_REFERENCE", "TYPE_MISMATCH", "UNAUTHENTICATED", "UNKNOWN_ROLE_PERMISSION", "UNSUPPORTED_MEDIA_TYPE", "VALIDATION_FAILED" ]
           },
           "correlationId" : {
             "type" : "string",
@@ -130436,17 +132668,25 @@
       "RouteBase" : {
         "type" : "object",
         "properties" : {
+          "flightId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
           "jobId" : {
             "type" : "string",
             "format" : "uuid"
+          },
+          "routeCounter" : {
+            "type" : "integer",
+            "format" : "int64",
+            "minimum" : 0
           },
           "routeIndex" : {
             "type" : "integer",
             "format" : "int32",
             "minimum" : 0
           }
-        },
-        "required" : [ "jobId" ]
+        }
       },
       "RouteCandidatesRequest" : {
         "type" : "object",
@@ -130881,6 +133121,7 @@
           "maxStops" : {
             "type" : "integer",
             "format" : "int32",
+            "maximum" : 100,
             "minimum" : 2
           },
           "minimumProfit" : {
@@ -130926,6 +133167,7 @@
           "timeLimitMinutes" : {
             "type" : "integer",
             "format" : "int32",
+            "maximum" : 100000,
             "minimum" : 1
           }
         },
@@ -130944,6 +133186,11 @@
               "enum" : [ "SUBSTITUTE_VALUES", "STALE_LOADOUT_ENTRY", "EMPTY_LOADOUT_SLOT" ]
             },
             "uniqueItems" : true
+          },
+          "gameVersion" : {
+            "type" : "string",
+            "maxLength" : 32,
+            "minLength" : 0
           },
           "itemId" : {
             "type" : "string",
@@ -130982,6 +133229,7 @@
           "reservedScu" : {
             "type" : "integer",
             "format" : "int32",
+            "maximum" : 200000,
             "minimum" : 0
           },
           "shipTypeId" : {
@@ -131121,6 +133369,22 @@
             "$ref" : "#/components/schemas/SavedRouteSummary"
           }
         }
+      },
+      "SavedRouteLabel" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string",
+            "maxLength" : 80,
+            "minLength" : 0
+          },
+          "note" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "name" ]
       },
       "SavedRouteLabelRequest" : {
         "type" : "object",
@@ -134430,6 +136694,44 @@
         },
         "required" : [ "done", "stepsVersion" ]
       },
+      "Trade" : {
+        "type" : "object",
+        "properties" : {
+          "actualPrice" : {
+            "type" : "number"
+          },
+          "actualScu" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "commodityId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "commodityName" : {
+            "type" : "string"
+          },
+          "plannedPrice" : {
+            "type" : "number"
+          },
+          "plannedScu" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "ship" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "side" : {
+            "type" : "string",
+            "enum" : [ "PURCHASE", "SALE" ]
+          },
+          "stop" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
       "TradeDataJob" : {
         "type" : "object",
         "properties" : {
@@ -134613,6 +136915,9 @@
             "$ref" : "#/components/schemas/TradeRouteOnwardHop"
           },
           "overTimeLimit" : {
+            "type" : "boolean"
+          },
+          "pricesExpired" : {
             "type" : "boolean"
           },
           "rank" : {
@@ -134968,7 +137273,7 @@
           },
           "refusal" : {
             "type" : "string",
-            "enum" : [ "TRADE_ROUTES_DISABLED", "TRADE_ROUTE_UNKNOWN_REFERENCE", "TRADE_ROUTE_SHIP_NOT_OFFERED", "TRADE_ROUTE_SHIP_NO_SPACESHIP", "TRADE_ROUTE_SHIP_NO_QUANTUM_DRIVE", "TRADE_ROUTE_SHIP_DRIVE_NOT_OFFERED", "TRADE_ROUTE_SHIP_DRIVE_NOT_FITTING", "TRADE_ROUTE_SHIP_CARGO_UNKNOWN", "TRADE_ROUTE_SHIP_NO_CARGO", "TRADE_ROUTE_SHIP_RESERVE_ABOVE_CAPACITY", "TRADE_ROUTE_DRIVE_UNKNOWN", "TRADE_ROUTE_END_EXCLUDED", "TRADE_ROUTE_TOO_MANY_TERMINALS", "TRADE_ROUTE_N_ABOVE_SEARCH_LIMIT", "TRADE_ROUTE_SYSTEM_UNREACHABLE", "TRADE_ROUTE_JOB_EXPIRED", "TRADE_ROUTE_BUDGET_EXCEEDED", "TRADE_ROUTE_SEARCH_BUSY", "TRADE_ROUTE_LONG_SLOT_FULL", "TRADE_ROUTE_FAST_LANE_BUSY", "TRADE_ROUTE_EDIT_LIMIT_REACHED", "TRADE_ROUTE_BASE_NOT_USABLE", "TRADE_ROUTE_STOPS_INVALID", "TRADE_ROUTE_POSITION_INVALID", "TRADE_ROUTE_MARK_INVALID", "TRADE_ROUTE_PATH_NOT_FITTING", "TRADE_ROUTE_BUILD_START_INVALID", "TRADE_ROUTE_HOLD_NOT_ALLOWED", "TRADE_ROUTE_SAVED_LIMIT_REACHED", "TRADE_ROUTE_UNIT_LIMIT_REACHED", "TRADE_ROUTE_MISSION_LIMIT_REACHED", "TRADE_ROUTE_FLEET_UNIT_WITHOUT_SHIP", "TRADE_ROUTE_FLEET_CHANGED" ]
+            "enum" : [ "TRADE_ROUTES_DISABLED", "TRADE_ROUTE_UNKNOWN_REFERENCE", "TRADE_ROUTE_SHIP_NOT_OFFERED", "TRADE_ROUTE_SHIP_NO_SPACESHIP", "TRADE_ROUTE_SHIP_NO_QUANTUM_DRIVE", "TRADE_ROUTE_SHIP_DRIVE_NOT_OFFERED", "TRADE_ROUTE_SHIP_DRIVE_NOT_FITTING", "TRADE_ROUTE_SHIP_CARGO_UNKNOWN", "TRADE_ROUTE_SHIP_NO_CARGO", "TRADE_ROUTE_SHIP_RESERVE_ABOVE_CAPACITY", "TRADE_ROUTE_DRIVE_UNKNOWN", "TRADE_ROUTE_END_EXCLUDED", "TRADE_ROUTE_TOO_MANY_TERMINALS", "TRADE_ROUTE_N_ABOVE_SEARCH_LIMIT", "TRADE_ROUTE_SYSTEM_UNREACHABLE", "TRADE_ROUTE_JOB_EXPIRED", "TRADE_ROUTE_BUDGET_EXCEEDED", "TRADE_ROUTE_SEARCH_BUSY", "TRADE_ROUTE_LONG_SLOT_FULL", "TRADE_ROUTE_FAST_LANE_BUSY", "TRADE_ROUTE_EDIT_LIMIT_REACHED", "TRADE_ROUTE_BASE_NOT_USABLE", "TRADE_ROUTE_STOPS_INVALID", "TRADE_ROUTE_POSITION_INVALID", "TRADE_ROUTE_MARK_INVALID", "TRADE_ROUTE_PATH_NOT_FITTING", "TRADE_ROUTE_BUILD_START_INVALID", "TRADE_ROUTE_HOLD_NOT_ALLOWED", "TRADE_ROUTE_SAVED_LIMIT_REACHED", "TRADE_ROUTE_NO_FLIGHT", "TRADE_ROUTE_FLIGHT_RUNNING", "TRADE_ROUTE_FLIGHT_CHANGED", "TRADE_ROUTE_TICK_OUT_OF_BOUNDS", "TRADE_ROUTE_FLIGHT_CARGO_ABOARD", "TRADE_ROUTE_UNIT_LIMIT_REACHED", "TRADE_ROUTE_MISSION_LIMIT_REACHED", "TRADE_ROUTE_FLEET_UNIT_WITHOUT_SHIP", "TRADE_ROUTE_FLEET_CHANGED" ]
           },
           "routes" : {
             "type" : "array",
@@ -135065,6 +137370,10 @@
         "properties" : {
           "enabled" : {
             "type" : "boolean"
+          },
+          "flightHistoryLimit" : {
+            "type" : "integer",
+            "format" : "int32"
           },
           "savedRouteLimit" : {
             "type" : "integer",

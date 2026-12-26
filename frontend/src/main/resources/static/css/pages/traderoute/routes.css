@@ -259,7 +259,7 @@
 
     .route-fields :is(input, select),
     .route-times input,
-    .mission-routes .data-table :is(input:not([type='checkbox']), select) {
+    .mission-routes .data-table :where(input:not([type='checkbox']), select) {
         width: 100%;
         min-width: 0;
     }
@@ -719,6 +719,25 @@
 
         .route-request[data-collapsed] :is(.route-request__open, .route-request__body) {
             display: none;
+        }
+    }
+
+    @media (768px < width <= 1024px) {
+        .mission-route__fleet :is(th, td) {
+            padding-inline: var(--space-2);
+            white-space: normal;
+        }
+
+        .mission-route__fleet [data-fleet-field='startingCapital'] {
+            width: 7rem;
+        }
+
+        .mission-route__fleet [data-fleet-field='reservedScu'] {
+            width: 4.5rem;
+        }
+
+        .mission-route__fleet select[data-fleet-drive] {
+            min-width: 9.5rem;
         }
     }
 

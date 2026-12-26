@@ -41,6 +41,7 @@ import de.greluc.krt.profit.basetool.ingest.registry.ExchangeUnavailableExceptio
 import de.greluc.krt.profit.basetool.ingest.web.ExchangeController;
 import de.greluc.krt.profit.basetool.testsupport.exchange.ExchangeSeam;
 import de.greluc.krt.profit.basetool.testsupport.exchange.PublicCatalogSeam;
+import de.greluc.krt.profit.basetool.testsupport.exchange.RelayOperation;
 import java.lang.reflect.Field;
 import java.lang.reflect.RecordComponent;
 import java.time.Duration;
@@ -121,6 +122,13 @@ class ExchangeRelaySeamParityTest {
   }
 
   @Test
+  void theRouteToolsSwitchGatesTheSeamsTradeRouteFamilyWithoutAWait() {
+    assertThat(ExchangeRoutes.TRADE_ROUTES_PATH)
+        .isEqualTo(ExchangeSeam.GATEWAY_PREFIX + ExchangeSeam.TRADE_ROUTES_PATH);
+    assertThat(ExchangeRelay.retryAfterSeconds("TRADE_ROUTES_DISABLED")).isNull();
+  }
+
+  @Test
   void theRelayPassesAndTranslatesTheSeamsCodes() {
     assertRelayedCodes(ExchangeSeam.PASSED_THROUGH_CODES, ExchangeSeam.TRANSLATED_CODES);
     Map<String, String> otherTranslation = new HashMap<>(ExchangeSeam.TRANSLATED_CODES);
@@ -150,7 +158,7 @@ class ExchangeRelaySeamParityTest {
     }
     Set<String> expected = new TreeSet<>();
     ExchangeSeam.OPERATIONS.stream()
-        .filter(ExchangeSeam.RelayOperation::scopeTransition)
+        .filter(RelayOperation::scopeTransition)
         .forEach(operation -> expected.add(operation.gateway()));
     assertThat(transition).hasSize(2).isEqualTo(expected);
     ConfigurationProperties prefix =
@@ -208,7 +216,7 @@ class ExchangeRelaySeamParityTest {
       assertReadDiffers(renamed, "clients.versekit." + field);
       read.add(field);
     }
-    assertThat(read).hasSize(16);
+    assertThat(read).hasSize(17);
     assertThat(UNREAD_REGISTRY_FIELDS.keySet()).isSubsetOf(ExchangeSeam.REGISTRY_DOCUMENT_FIELDS);
   }
 
@@ -272,7 +280,7 @@ class ExchangeRelaySeamParityTest {
    */
   private static void assertGateStatuses(@NotNull Map<String, Integer> expected) {
     assertThat(new TreeMap<>(ExchangeRelay.GATE_STATUSES))
-        .hasSize(10)
+        .hasSize(11)
         .isEqualTo(new TreeMap<>(expected));
     Set<String> gateConstants =
         Set.of(
@@ -280,6 +288,7 @@ class ExchangeRelaySeamParityTest {
             AreaSwitch.BANK.getCode(),
             AreaSwitch.JOB_ORDERS.getCode(),
             AreaSwitch.JOB_ORDER_WRITES.getCode(),
+            AreaSwitch.TRADE_ROUTES.getCode(),
             ExchangeRefusals.REGISTRY_UNAVAILABLE,
             ExchangeRefusals.CLIENT_NOT_ALLOWED,
             ExchangeRefusals.CLIENT_SUSPENDED,
@@ -312,13 +321,13 @@ class ExchangeRelaySeamParityTest {
     Map<String, String> routes = new TreeMap<>();
     ExchangeSeam.OPERATIONS.forEach(
         operation -> routes.put(operation.gateway(), operation.capability()));
-    assertThat(routes).as("one gateway route per relay operation").hasSize(66);
+    assertThat(routes).as("one gateway route per relay operation").hasSize(98);
     return routes;
   }
 
   /**
    * Asserts that the gateway's route table holds exactly the given routes with their capabilities
-   * and that every capability scope but the additive and the unrouted ones gates a route.
+   * and that every capability scope but the additive ones gates a route.
    *
    * @param expected {@code METHOD path} to capability, {@link ExchangeSeam#PER_KIND_CAPABILITY} for
    *     the route whose request's kind names it
@@ -334,11 +343,9 @@ class ExchangeRelaySeamParityTest {
         scopes.add(route.capability());
       }
     }
-    assertThat(routes).hasSize(66).isEqualTo(new TreeMap<>(expected));
+    assertThat(routes).hasSize(98).isEqualTo(new TreeMap<>(expected));
     assertThat(scopes).doesNotContainAnyElementsOf(ExchangeSeam.ADDITIVE_SCOPES);
-    assertThat(scopes).doesNotContainAnyElementsOf(ExchangeSeam.UNROUTED_SCOPES);
     scopes.addAll(ExchangeSeam.ADDITIVE_SCOPES);
-    scopes.addAll(ExchangeSeam.UNROUTED_SCOPES);
     assertThat(scopes).isEqualTo(new TreeSet<>(ExchangeSeam.CAPABILITY_SCOPES));
   }
 

@@ -386,6 +386,35 @@ class DataExportEndStateTest {
           UUID.randomUUID(),
           keeper,
           ratedTerminal);
+      UUID flight = UUID.randomUUID();
+      jdbc.update(
+          "INSERT INTO trade_route_flight (id, user_id, source_kind, source_id, source_name,"
+              + " started_at, last_write_at, position_step, request, ships, route, data_version,"
+              + " planned_profit) VALUES (?, ?, 'UNIT', ?, 'Unit run', now(), now(), 1, '{}', '[]',"
+              + " '{}', 'v1', 1500)",
+          flight,
+          keeper,
+          UUID.randomUUID());
+      jdbc.update(
+          "INSERT INTO trade_route_flight_loading (id, flight_id, stop_index, ship_index,"
+              + " commodity_id, side, planned_scu, planned_price, actual_scu, actual_price)"
+              + " VALUES (?, ?, 0, 0, ?, 'PURCHASE', 10, 5000, 8, 5100)",
+          UUID.randomUUID(),
+          flight,
+          UUID.randomUUID());
+      jdbc.update(
+          "INSERT INTO trade_route_flight_plan (id, flight_id, edit_step, route_counter, request,"
+              + " route, data_version) VALUES (?, ?, 0, 1, '{}', '{}', 'v1')",
+          UUID.randomUUID(),
+          flight);
+      jdbc.update(
+          "INSERT INTO trade_route_flight_history (id, user_id, source_kind, outcome,"
+              + " stop_reached, stop_count, ship_count, title, earned_profit, planned_profit,"
+              + " ended_at, request, ships, route, loading_jobs, data_version) VALUES (?, ?,"
+              + " 'COMPUTED', 'FINISHED', 2, 2, 1, 'A → B', 1400, 1500, now(), '{}', '[]', '{}',"
+              + " '[]', 'v1')",
+          UUID.randomUUID(),
+          keeper);
     }
 
     Role role = new Role();

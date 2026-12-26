@@ -192,7 +192,7 @@ public class MissionRouteService {
     final List<FleetMember> before = route.getFleet();
     List<UUID> units = request.fleet() == null ? flyingUnits(before, board) : request.fleet();
     final RouteContent planBefore = route.getContent();
-    store(route, planOf(found), membersOf(units, found, board), owner.memberId());
+    store(route, planOf(found, units), membersOf(units, found, board), owner.memberId());
     route.setContentVersion(route.getContentVersion() + 1);
     routes.saveAndFlush(route);
     if (isSameFleet(before, route.getFleet())) {
@@ -317,13 +317,13 @@ public class MissionRouteService {
       List<UUID> units = request.fleet() == null ? List.of() : request.fleet();
       return new Source(
           SourceKind.COMPUTED,
-          planOf(found),
+          planOf(found, units),
           units.isEmpty() ? List.of() : membersOf(units, found, fleets.read(missionId)));
     }
     if (request.savedRouteId() != null) {
       return new Source(
           SourceKind.SAVED,
-          saved.read(owner.memberId(), request.savedRouteId()).content().withoutHangarShips(),
+          saved.read(owner.memberId(), request.savedRouteId()).content().withoutFleet(),
           List.of());
     }
     if (request.unitRouteId() != null) {
@@ -348,10 +348,12 @@ public class MissionRouteService {
     return found;
   }
 
+  /** Keeps the starting capital only of ships that fly for units of the mission. */
   @NotNull
-  private static RouteContent planOf(@NotNull JobRoute found) {
-    return new RouteContent(found.request(), found.ships(), found.route(), found.dataVersion())
-        .withoutHangarShips();
+  private static RouteContent planOf(@NotNull JobRoute found, @NotNull List<UUID> units) {
+    RouteContent plan =
+        new RouteContent(found.request(), found.ships(), found.route(), found.dataVersion());
+    return units.isEmpty() ? plan.withoutFleet() : plan.withoutHangarShips();
   }
 
   /** Accepts only the ships the units have now, so no plan is stored for a fleet of another day. */

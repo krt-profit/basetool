@@ -85,6 +85,26 @@ class ExchangeQuotasTest {
   }
 
   @Test
+  void aRouteJobIsCountedApartFromTheWritesUntilTheEndOfTomorrow() {
+    String key = "ingest:xch:trq:versekit:m-1:2026-09-27";
+    when(template.opsForValue()).thenReturn(values);
+    when(values.increment(key)).thenReturn(301L);
+
+    assertThat(quotas.countTradeRouteJob("versekit", "m-1")).isEqualTo(301L);
+
+    verify(values).setIfAbsent(key, "0", UNTIL_THE_END_OF_TOMORROW);
+    verify(values, never()).increment(KEY);
+  }
+
+  @Test
+  void aRouteJobThatCannotBeCountedFailsClosed() {
+    when(template.opsForValue()).thenThrow(new RedisConnectionFailureException("down"));
+
+    assertThatThrownBy(() -> quotas.countTradeRouteJob("versekit", "m-1"))
+        .isInstanceOf(ExchangeUnavailableException.class);
+  }
+
+  @Test
   void laterWritesRegisterTheSameEntryUnderTheSameExpiry() {
     when(template.opsForValue()).thenReturn(values);
     when(values.increment(KEY)).thenReturn(7L);

@@ -80,6 +80,7 @@ import org.springframework.mock.env.MockEnvironment;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.access.hierarchicalroles.NullRoleHierarchy;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.method.annotation.AuthenticationPrincipalArgumentResolver;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
@@ -217,6 +218,7 @@ class GateExemptPageChromeMvcTest {
                 authHelper),
             new TradeRouteNavigationAdvice(
                 new TradeRouteFeatureState(tradeRouteClient), authHelper))
+        .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
         .addFilters(new SessionGateFilter(gates, new MockEnvironment()))
         .build();
   }

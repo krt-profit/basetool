@@ -50,7 +50,7 @@ const GONE = 404;
 const OPEN = ['QUEUED', 'RUNNING'];
 
 /**
- * Why a job did not start.
+ * Why the backend did not start a job or store a route.
  *
  * @typedef {object} JobRefusal
  * @property {number} status the HTTP status, 0 without an answer
@@ -58,6 +58,24 @@ const OPEN = ['QUEUED', 'RUNNING'];
  * @property {string | null} message the localized reason
  * @property {number | null} retryAfter how many seconds to wait, from `Retry-After`
  */
+
+/**
+ * Reads why the backend refused a request.
+ *
+ * @param {number} status the HTTP status
+ * @param {{ code?: string, detail?: string, message?: string } | null} body the problem
+ * @param {Pick<Response, 'headers'>} response the answer
+ * @returns {JobRefusal} the refusal
+ */
+export function refusalOf(status, body, response) {
+    const wait = Number(response.headers.get('Retry-After'));
+    return {
+        status,
+        code: body?.code ?? null,
+        message: body?.detail ?? body?.message ?? null,
+        retryAfter: wait > 0 ? wait : null,
+    };
+}
 
 /**
  * What the follower works with.
@@ -68,7 +86,8 @@ const OPEN = ['QUEUED', 'RUNNING'];
  * @property {(handle: number) => void} cancel takes that back
  * @property {(job: RouteJob) => void} onJob hears of every state of the job
  * @property {(refusal: JobRefusal) => void} onRefused hears why a job did not start
- * @property {(jobId: string) => void} onLost hears that the job cannot be read any more
+ * @property {(jobId: string, gone: boolean) => void} onLost hears that the job cannot be read any more, and
+ *     whether the server has it no more
  */
 
 /**
@@ -142,7 +161,7 @@ export class RouteJobs {
         this.leave();
         const { turn } = this;
         /** @type {JobRefusal} */
-        const refusal = { status: 0, code: null, message: null, retryAfter: null };
+        let refusal = { status: 0, code: null, message: null, retryAfter: null };
         const answer = await this.ports.fetch.write({
             method: 'POST',
             url,
@@ -150,13 +169,7 @@ export class RouteJobs {
             toast: false,
             submitter: false,
             onError: (status, body, response) => {
-                const wait = Number(response.headers.get('Retry-After'));
-                Object.assign(refusal, {
-                    status,
-                    code: body?.code ?? null,
-                    message: body?.detail ?? body?.message ?? null,
-                    retryAfter: wait > 0 ? wait : null,
-                });
+                refusal = refusalOf(status, body, response);
                 return true;
             },
             onNetworkError: () => true,
@@ -245,9 +258,10 @@ export class RouteJobs {
      */
     failed(jobId, status) {
         this.failures += 1;
-        if (status === GONE || this.failures > PATIENCE) {
+        const gone = status === GONE;
+        if (gone || this.failures > PATIENCE) {
             this.leave();
-            this.ports.onLost(jobId);
+            this.ports.onLost(jobId, gone);
         } else this.plan();
     }
 

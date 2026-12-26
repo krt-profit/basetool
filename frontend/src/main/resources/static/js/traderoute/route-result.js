@@ -20,7 +20,7 @@
 /** The result of a route job: tabs, route card, key figures, warnings and convoy (REQ-TRADE-075). */
 
 import { krtHtml } from '/js/kernel/krt-html.js';
-import { age, duration, money, rate } from '/js/traderoute/route-format.js';
+import { age, estimatedDuration, estimatedRate, money } from '/js/traderoute/route-format.js';
 import { changeBlock } from '/js/traderoute/route-changes.js';
 import { mapsPlace } from '/js/traderoute/route-maps.js';
 import { label, marker } from '/js/traderoute/route-markers.js';
@@ -41,6 +41,7 @@ import { warningsOf } from '/js/traderoute/route-warnings.js';
  * @property {string} key the name of its text
  * @property {'btn--cta' | 'btn-outline' | 'btn-ghost'} kind how it looks
  * @property {boolean} [disabled] whether it cannot be pressed now
+ * @property {string} [reason] why it cannot be pressed
  */
 
 /** The figure each objective is about. */
@@ -82,8 +83,8 @@ export function routeTabs(routes, shown, edited = [], built = false) {
             )}</span>${edited.includes(index) && !built ? krtHtml` ${marker('edited')}` : ''} <span class="route-tabs__figures">${
                 profitPerHour === null || profitPerHour === undefined
                     ? money(profit)
-                    : rate(profitPerHour)
-            } · ${duration(seconds)}</span> <span class="tab-count">${countText(
+                    : estimatedRate(profitPerHour)
+            } · ${estimatedDuration(seconds)}</span> <span class="tab-count">${countText(
                 'stops',
                 stops.length,
             )}</span></button>`;
@@ -99,18 +100,17 @@ export function routeTabs(routes, shown, edited = [], built = false) {
  */
 export function keyFigures({ route, job }) {
     const { profit, revenue, profitPerHour, seconds, stops = [], roundTrip, capital } = route;
-    const { estimated, runsCovered, oldestPriceAt } = route;
+    const { runsCovered, oldestPriceAt } = route;
     const about = FIGURE_OF[job.request?.objective ?? 'PROFIT_PER_HOUR'];
-    const guess = estimated && typeof seconds === 'number' ? '≈ ' : '';
     const stale = stops.some(({ trades = [] }) => trades.some((trade) => trade.age === 'STALE'));
     const planned = job.request?.plannedRuns ?? 1;
     /** @type {[string, string, string | KrtHtml][]} */
     const figures = [
         ['profit', money(profit), routeText('figure.revenue', money(revenue))],
-        ['perHour', `${guess}${rate(profitPerHour)}`, ''],
+        ['perHour', estimatedRate(profitPerHour), ''],
         [
             'duration',
-            `${guess}${duration(seconds)}`,
+            estimatedDuration(seconds),
             countText('stops', stops.length) + (roundTrip ? ` · ${routeText('roundTrip')}` : ''),
         ],
         ['capital', money(capital), routeText('figure.capital.hint')],
@@ -155,7 +155,7 @@ function convoyTable(source) {
             money(share.capital),
             money(share.revenue),
             money(share.profit),
-            rate(share.profitPerHour),
+            estimatedRate(share.profitPerHour),
         ];
         return krtHtml`<tr${role ? krtHtml` class="${role}"` : ''}><td>${name}</td>${values.map(
             (value, index) => krtHtml`<td data-label="${columns[index]}">${value}</td>`,
@@ -168,6 +168,19 @@ function convoyTable(source) {
     )}</tr></thead><tbody>${ships.map((share, index) =>
         row(shipLabel(source, index), share, source.fleet?.[index]?.own ? 'route-own' : ''),
     )}${row(routeText('convoy.total'), { capital, revenue, profit, profitPerHour }, 'route-total')}</tbody></table></section>`;
+}
+
+/**
+ * Names the game versions the drive data of some ships is from (REQ-TRADE-016).
+ *
+ * @param {ApiDto<'RouteJobShip'>[]} ships the ships of the route
+ * @returns {KrtHtml | null} the line, or null when nothing states a version
+ */
+function driveVersions(ships) {
+    const versions = new Set(ships.flatMap(({ values }) => values?.drive?.gameVersion ?? []));
+    return versions.size > 0
+        ? krtHtml`<p class="form-hint">${routeText('driveVersion', [...versions].join(', '))}</p>`
+        : null;
 }
 
 /**
@@ -190,12 +203,12 @@ export function routeCard(source, buttons, tab = null) {
     }>
         <div class="card-head"><div><h3 class="card-title route-card__title" id="route-card-title">${route.title}</h3><p class="text-muted">${
             ships.length > 1 ? routeText('convoy', ships.length) : shipLabel(source, 0)
-        }${ships.some(({ values }) => (values?.drive?.estimates ?? []).length > 0) ? krtHtml` ${label(routeText('mark.driveEstimated'), 'info')}` : ''}</p></div>
+        }${ships.some(({ values }) => (values?.drive?.estimates ?? []).length > 0) ? krtHtml` ${label(routeText('mark.driveEstimated'), 'info')}` : ''}</p>${driveVersions(ships)}</div>
         <div class="route-actions">${buttons.map(
-            ({ id, key, kind, disabled }) =>
+            ({ id, key, kind, disabled, reason }) =>
                 krtHtml`<button type="button" class="btn ${kind}" data-route-action="${id}"${
                     disabled ? krtHtml` disabled` : ''
-                }>${routeText(key)}</button>`,
+                }${reason ? krtHtml` title="${reason}"` : ''}>${routeText(key)}</button>`,
         )}</div></div>
         ${editing?.bar}
         ${job.result ? refusalBox(job.result) : ''}

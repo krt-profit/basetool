@@ -16,6 +16,7 @@
                         <p class="form-hint" id="route-save-note-hint" th:text="#{traderoute.note.hint}">Nur f&uuml;r dich sichtbar.</p>
                     </div>
                     <p id="route-save-count" class="form-hint" data-testid="route-save-count"></p>
+                    <div class="alert alert-info route-status" id="route-save-state" role="status" hidden></div>
                 </div>
                 <div class="krt-modal-foot">
                     <button type="button" class="btn btn-ghost" data-trigger="close-modal-display" data-modal-id="route-save-modal" th:text="#{general.cancel}">Abbrechen</button>
@@ -45,6 +46,7 @@
                         <textarea id="route-unit-note" maxlength="500" rows="3" aria-describedby="route-unit-note-hint"></textarea>
                         <p class="form-hint" id="route-unit-note-hint" th:text="#{traderoute.page.note.unit}">Die Einheit liest die Notiz.</p>
                     </div>
+                    <div class="alert alert-info route-status" id="route-unit-state" role="status" hidden></div>
                 </div>
                 <div class="krt-modal-foot">
                     <button type="button" class="btn btn-ghost" data-trigger="close-modal-display" data-modal-id="route-unit-modal" th:text="#{general.cancel}">Abbrechen</button>

@@ -48,6 +48,6 @@ public final class TestDrives {
    * @return the ship's effective drive
    */
   public static ShipDrive.Known known(QuantumDrive values) {
-    return new ShipDrive.Known(values, null, DriveSource.FACTORY, false, Set.of());
+    return new ShipDrive.Known(values, null, DriveSource.FACTORY, false, Set.of(), null);
   }
 }

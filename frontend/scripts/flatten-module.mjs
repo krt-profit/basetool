@@ -114,7 +114,7 @@ const EXPORTED = /^export\s+(?:async\s+function|function|const|let|class)\s+([\w
  * Turns a browser ES module and the modules it imports into one classic script that keeps a scope
  * per module, so modules of one graph may share names.
  *
- * @param {string} entry the entry module, relative to `static/js`
+ * @param {string | string[]} entry the entry module or several, relative to `static/js`
  * @param {Record<string, string>} [stubs] module text to use instead of a module, keyed by its path
  * @returns {string} an expression whose value holds the exports of every module
  */
@@ -140,6 +140,6 @@ export function bundleModule(entry, stubs = {}) {
             `const ${names.get(path)} = (() => {\n${body}\nreturn { ${exported.join(', ')} };\n})();`,
         );
     };
-    visit(`/js/${entry}`);
+    [entry].flat().forEach((path) => visit(`/js/${path}`));
     return `(() => {\n${parts.join('\n')}\nreturn Object.assign({}, ${[...names.values()].join(', ')});\n})()`;
 }

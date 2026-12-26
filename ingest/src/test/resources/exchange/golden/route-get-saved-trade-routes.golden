@@ -1,0 +1,29 @@
+=== request
+GET /exchange/v1/trade-routes/saved-routes
+=== relayed
+GET /api/v1/exchange/trade-routes/saved-routes
+accept: application/json, application/problem+json
+accept-encoding: gzip, deflate
+authorization: Bearer gateway-service-token
+x-correlation-id: <correlation-id>
+x-exchange-capabilities: exchange.bank.queue,exchange.bank.read,exchange.bank.request,exchange.blueprints.read,exchange.blueprints.write,exchange.catalog.blueprints.read,exchange.catalog.commodities.read,exchange.catalog.contracts.read,exchange.catalog.factions.read,exchange.catalog.items.read,exchange.catalog.loadouts.read,exchange.catalog.manufacturers.read,exchange.catalog.ships.read,exchange.catalog.shops.read,exchange.catalog.starmap.read,exchange.connect,exchange.demand.details,exchange.demand.read,exchange.drafts.blueprints,exchange.drafts.refinery,exchange.hangar.read,exchange.hangar.write,exchange.joborders.read,exchange.joborders.write,exchange.orgstock.details,exchange.orgstock.read,exchange.orgstock.write,exchange.orgunits.read,exchange.patch.read,exchange.patch.write,exchange.refinery.read,exchange.refinery.store,exchange.refinery.write,exchange.stock.read,exchange.stock.write,exchange.stopratings.read,exchange.stopratings.write,exchange.traderoutes.fly,exchange.traderoutes.plan,exchange.traderoutes.read,exchange.traderoutes.write
+x-exchange-client: versekit
+x-exchange-connected-at: <connected-at>
+x-exchange-installation: <thumbprint>
+x-ingest-on-behalf-of: 6f1c2e7a-3b4d-4c5e-8f60-718293a4b5c6
+=== response
+200
+cache-control: no-cache, no-store, max-age=0, must-revalidate
+content-security-policy: default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'
+content-type: application/json
+dpop-nonce: <dpop-nonce>
+expires: 0
+pragma: no-cache
+ratelimit: limit=1000, remaining=<remaining>, reset=<reset>
+ratelimit-policy: 1000;w=60
+vary: Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+x-content-type-options: nosniff
+x-correlation-id: <correlation-id>
+x-frame-options: DENY
+x-xss-protection: 0
+{"items":[{"id":"8c2f3d4e-5a6b-4c7d-8e9f-0a1b2c3d4e5f","name":"Iron run","note":"Only with an escort.","labelVersion":1,"contentVersion":0,"lastOpenedAt":"2026-12-20T19:05:00Z","dataVersion":"9f2c41d07be35a68","stops":[{"terminal":{"bt":"1a6cae2d-3b4f-4c5e-9d60-7b8c9d0e1f02","uexId":89,"name":"Admin - Baijini Point"},"place":{"name":"Baijini Point","uex":{"kind":"SPACE_STATION","id":12},"guid":"8c1f0d2e-3b4a-4c5d-9e6f-7a8b9c0d1e2f","starmapName":"Baijini Point"}},{"terminal":{"bt":"1a6cae2d-3b4f-4c5e-9d60-7b8c9d0e1f03","uexId":90,"name":"TDD - Area 18"},"place":{"name":"Area 18","uex":{"kind":"CITY","id":1},"starmapName":null}}],"ships":[{"shipTypeBt":"4d9fd150-6e72-4f81-a093-0e1f2a3b4c05","count":2}],"figuresWithheld":false,"profit":88000,"duration":{"seconds":2460,"estimated":true,"reasons":["ORBIT_DISTANCE"]},"profitPerHour":128780},{"id":"8c2f3d4e-5a6b-4c7d-8e9f-0a1b2c3d4e60","name":"Own loadout","note":null,"labelVersion":1,"contentVersion":0,"lastOpenedAt":"2026-12-20T19:05:00Z","dataVersion":"9f2c41d07be35a68","stops":[{"terminal":{"bt":"1a6cae2d-3b4f-4c5e-9d60-7b8c9d0e1f02","uexId":89,"name":"Admin - Baijini Point"},"place":{"name":"Baijini Point","uex":{"kind":"SPACE_STATION","id":12},"guid":"8c1f0d2e-3b4a-4c5d-9e6f-7a8b9c0d1e2f","starmapName":"Baijini Point"}},{"terminal":{"bt":"1a6cae2d-3b4f-4c5e-9d60-7b8c9d0e1f03","uexId":90,"name":"TDD - Area 18"},"place":{"name":"Area 18","uex":{"kind":"CITY","id":1},"starmapName":null}}],"ships":[{"shipTypeBt":"4d9fd150-6e72-4f81-a093-0e1f2a3b4c05","count":2}],"figuresWithheld":true,"profit":null,"duration":null,"profitPerHour":null}]}

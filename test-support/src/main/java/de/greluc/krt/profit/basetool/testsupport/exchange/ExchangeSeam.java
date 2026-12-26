@@ -23,8 +23,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
 /**
@@ -51,6 +51,12 @@ public final class ExchangeSeam {
    * gates and, for its {@code POST}s, the job-order writes switch.
    */
   public static final String JOB_ORDERS_PATH = "/job-orders";
+
+  /**
+   * The root of the trade-route family below either prefix, which closes with the route tool's
+   * switch.
+   */
+  public static final String TRADE_ROUTES_PATH = "/trade-routes";
 
   /**
    * The seconds a client waits after the {@code 503} of an area switch: {@code
@@ -86,11 +92,8 @@ public final class ExchangeSeam {
   /** The base capability every client holds. */
   public static final String CONNECT = "exchange.connect";
 
-  /**
-   * The 66 relay operations on 63 backend paths, each with the gateway route that relays it, the
-   * capability both sides demand and the published schemas of its body and answer.
-   */
-  public static final @Unmodifiable List<RelayOperation> OPERATIONS =
+  /** The relay operations outside the trade-route family. */
+  private static final @Unmodifiable List<RelayOperation> SHARED_OPERATIONS =
       List.of(
           new RelayOperation(
               "GET",
@@ -622,6 +625,14 @@ public final class ExchangeSeam {
               "job-order-write.schema.json#/$defs/comment",
               "job-order-write.schema.json#/$defs/written"));
 
+  /**
+   * The 98 relay operations on 93 backend paths, each with the gateway route that relays it, the
+   * capability both sides demand and the published schemas of its body and answer.
+   */
+  public static final @Unmodifiable List<RelayOperation> OPERATIONS =
+      Stream.concat(SHARED_OPERATIONS.stream(), ExchangeTradeRouteSeam.OPERATIONS.stream())
+          .toList();
+
   /** The query parameters a paged relay operation passes on. */
   public static final @Unmodifiable List<String> PAGE_PARAMETERS = List.of("cursor", "limit");
 
@@ -707,16 +718,6 @@ public final class ExchangeSeam {
   public static final @Unmodifiable Set<String> ADDITIVE_SCOPES =
       Set.of("exchange.orgstock.details", "exchange.demand.details");
 
-  /** The capability scopes no route demands (REQ-TXCH-002). */
-  public static final @Unmodifiable Set<String> UNROUTED_SCOPES =
-      Set.of(
-          "exchange.traderoutes.plan",
-          "exchange.traderoutes.read",
-          "exchange.traderoutes.write",
-          "exchange.traderoutes.fly",
-          "exchange.stopratings.read",
-          "exchange.stopratings.write");
-
   /**
    * The registry gate's codes, each with the only status either side answers it with (REQ-XCH-025).
    */
@@ -726,6 +727,7 @@ public final class ExchangeSeam {
           Map.entry("BANK_EXCHANGE_DISABLED", 503),
           Map.entry("JOB_ORDER_EXCHANGE_DISABLED", 503),
           Map.entry("JOB_ORDER_WRITES_DISABLED", 503),
+          Map.entry("TRADE_ROUTES_DISABLED", 404),
           Map.entry("REGISTRY_UNAVAILABLE", 503),
           Map.entry("CLIENT_NOT_ALLOWED", 403),
           Map.entry("CLIENT_SUSPENDED", 403),
@@ -739,6 +741,7 @@ public final class ExchangeSeam {
           "TERMS_NOT_ACCEPTED",
           "PENDING_APPROVAL",
           "NO_ROLE",
+          "RATE_LIMITED",
           "ACTING_MEMBER_REFUSED",
           "NOT_PERMITTED",
           "NOT_FOUND",
@@ -767,7 +770,41 @@ public final class ExchangeSeam {
           "JOB_ORDER_MONEY_STARTED",
           "JOB_ORDER_TARGET_TOO_LOW",
           "CATALOG_VERSION_EXPIRED",
-          "CATALOG_NOT_READY");
+          "CATALOG_NOT_READY",
+          "TRADE_ROUTE_DAILY_CAP",
+          "TRADE_ROUTE_BUDGET_EXCEEDED",
+          "TRADE_ROUTE_SEARCH_BUSY",
+          "TRADE_ROUTE_LONG_SLOT_FULL",
+          "TRADE_ROUTE_FAST_LANE_BUSY",
+          "TRADE_ROUTE_EDIT_LIMIT_REACHED",
+          "TRADE_ROUTE_SAVED_LIMIT_REACHED",
+          "TRADE_ROUTE_JOB_EXPIRED",
+          "TRADE_ROUTE_BASE_NOT_USABLE",
+          "TRADE_ROUTE_UNKNOWN_REFERENCE",
+          "TRADE_ROUTE_SHIP_NOT_OFFERED",
+          "TRADE_ROUTE_SHIP_NO_SPACESHIP",
+          "TRADE_ROUTE_SHIP_NO_QUANTUM_DRIVE",
+          "TRADE_ROUTE_SHIP_DRIVE_NOT_OFFERED",
+          "TRADE_ROUTE_SHIP_DRIVE_NOT_FITTING",
+          "TRADE_ROUTE_SHIP_CARGO_UNKNOWN",
+          "TRADE_ROUTE_SHIP_NO_CARGO",
+          "TRADE_ROUTE_SHIP_RESERVE_ABOVE_CAPACITY",
+          "TRADE_ROUTE_DRIVE_UNKNOWN",
+          "TRADE_ROUTE_END_EXCLUDED",
+          "TRADE_ROUTE_TOO_MANY_TERMINALS",
+          "TRADE_ROUTE_STOPS_INVALID",
+          "TRADE_ROUTE_N_ABOVE_SEARCH_LIMIT",
+          "TRADE_ROUTE_SYSTEM_UNREACHABLE",
+          "TRADE_ROUTE_POSITION_INVALID",
+          "TRADE_ROUTE_MARK_INVALID",
+          "TRADE_ROUTE_PATH_NOT_FITTING",
+          "TRADE_ROUTE_BUILD_START_INVALID",
+          "TRADE_ROUTE_HOLD_NOT_ALLOWED",
+          "TRADE_ROUTE_NOT_FOUND",
+          "TRADE_ROUTE_SHARE_NOT_FOUND",
+          "TRADE_ROUTE_NO_FLIGHT",
+          "TRADE_ROUTE_FLIGHT_RUNNING",
+          "TRADE_ROUTE_TICK_OUT_OF_BOUNDS");
 
   /** The backend-wide codes the gateway translates into a code of the exchange registry. */
   public static final @Unmodifiable Map<String, String> TRANSLATED_CODES =
@@ -776,7 +813,8 @@ public final class ExchangeSeam {
           "VALIDATION_FAILED", "SCHEMA_INVALID",
           "BAD_REQUEST", "SCHEMA_INVALID",
           "OPTIMISTIC_LOCK", "VERSION_CONFLICT",
-          "CONSTRAINT_VIOLATION", "SCHEMA_INVALID");
+          "CONSTRAINT_VIOLATION", "SCHEMA_INVALID",
+          "RATE_LIMIT_EXCEEDED", "RATE_LIMITED");
 
   /** The Redis key the backend writes the registry mirror under by default. */
   public static final String REGISTRY_KEY = "exchange:registry";
@@ -797,6 +835,7 @@ public final class ExchangeSeam {
           "bankEnabled",
           "jobOrdersEnabled",
           "jobOrderWritesEnabled",
+          "tradeRoutesEnabled",
           "clients");
 
   /** The members of one client in the registry mirror document. */
@@ -821,7 +860,7 @@ public final class ExchangeSeam {
       """
       {"schemaVersion":1,"revision":42,"writtenAt":"2026-10-01T12:00:00Z","enabled":true,\
       "bankEnabled":true,"jobOrdersEnabled":true,"jobOrderWritesEnabled":true,\
-      "clients":{\
+      "tradeRoutesEnabled":true,"clients":{\
       "sx-tool":{"displayName":"SC Extractor","status":"SUSPENDED",\
       "capabilities":["exchange.connect"],"minClientVersion":null,\
       "requestsPerMinute":null,"writesPerDay":null,"catalogMemberRequestsPerMinute":null,\
@@ -913,81 +952,5 @@ public final class ExchangeSeam {
     Set<String> paths = new TreeSet<>();
     OPERATIONS.forEach(operation -> paths.add(RELAY_PREFIX + operation.relayPath()));
     return Set.copyOf(paths);
-  }
-
-  /**
-   * One operation of the relay seam.
-   *
-   * @param method the HTTP method on both sides
-   * @param gatewayPath the gateway route below {@link #GATEWAY_PREFIX} that relays it, empty for
-   *     the service document
-   * @param relayPath the backend path below {@link #RELAY_PREFIX}
-   * @param capability the capability both sides demand, or {@link #PER_KIND_CAPABILITY}
-   * @param paged whether the relay passes {@link #PAGE_PARAMETERS} on
-   * @param requestSchema the published schema of the body, or {@code null} for none
-   * @param responseSchema the published schema of the backend's answer, or of its {@code
-   *     answerMember}; {@code null} when the gateway stages the answer instead of relaying it
-   * @param answerMember the one member of the answer the gateway takes over, or {@code null} when
-   *     it relays the whole answer
-   */
-  public record RelayOperation(
-      @NotNull String method,
-      @NotNull String gatewayPath,
-      @NotNull String relayPath,
-      @NotNull String capability,
-      boolean paged,
-      @Nullable String requestSchema,
-      @Nullable String responseSchema,
-      @Nullable String answerMember) {
-
-    /**
-     * Creates an operation whose whole answer the gateway relays.
-     *
-     * @param method the HTTP method on both sides
-     * @param gatewayPath the gateway route below {@link #GATEWAY_PREFIX}
-     * @param relayPath the backend path below {@link #RELAY_PREFIX}
-     * @param capability the capability both sides demand, or {@link #PER_KIND_CAPABILITY}
-     * @param paged whether the relay passes {@link #PAGE_PARAMETERS} on
-     * @param requestSchema the published schema of the body, or {@code null} for none
-     * @param responseSchema the published schema of the answer, or {@code null} when it is staged
-     */
-    public RelayOperation(
-        @NotNull String method,
-        @NotNull String gatewayPath,
-        @NotNull String relayPath,
-        @NotNull String capability,
-        boolean paged,
-        @Nullable String requestSchema,
-        @Nullable String responseSchema) {
-      this(method, gatewayPath, relayPath, capability, paged, requestSchema, responseSchema, null);
-    }
-
-    /**
-     * Renders the backend side as {@code GET /api/v1/exchange/me/stock}.
-     *
-     * @return the method and the full backend path
-     */
-    public @NotNull String relayed() {
-      return method + " " + RELAY_PREFIX + relayPath;
-    }
-
-    /**
-     * Renders the gateway side as {@code GET /exchange/v1/me/stock}.
-     *
-     * @return the method and the full gateway path
-     */
-    public @NotNull String gateway() {
-      return method + " " + GATEWAY_PREFIX + gatewayPath;
-    }
-
-    /**
-     * Tells whether the operation admits any other usable capability until the end of the catalogue
-     * scope transition.
-     *
-     * @return {@code true} when {@link #SCOPE_TRANSITION_PATHS} lists the gateway route
-     */
-    public boolean scopeTransition() {
-      return SCOPE_TRANSITION_PATHS.contains(gatewayPath);
-    }
   }
 }

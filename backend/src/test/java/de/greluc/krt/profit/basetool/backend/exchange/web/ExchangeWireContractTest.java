@@ -92,10 +92,34 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeOrgUn
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangePatchChangeDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeRefineryOrderPageDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeResolveResponse;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeSavedTradeRouteDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeSavedTradeRouteListDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeSavedTradeRouteWriteDto.ExchangeSavedTradeRouteContentDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeSavedTradeRouteWriteDto.ExchangeSavedTradeRouteCreateDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeSavedTradeRouteWriteDto.ExchangeSavedTradeRouteDeleteDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeSavedTradeRouteWriteDto.ExchangeSavedTradeRouteDeletedDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeSavedTradeRouteWriteDto.ExchangeSavedTradeRouteLabelDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeSavedTradeRouteWriteDto.ExchangeSavedTradeRouteWrittenDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeShipPageDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeStockPageDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeStopRatingReportsDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeStopRatingReportsDto.ExchangeStopRatingReportDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeStopRatingWriteDto.ExchangeStopRatingDeletedDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeStopRatingWriteDto.ExchangeStopRatingNewDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeStopRatingsDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeStoreChoiceJobOrdersDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeStoreChoiceReceiversDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeFlightDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeFlightHistoryDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeFlightWriteDto.ExchangeTradeFlightCounterDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeFlightWriteDto.ExchangeTradeFlightEntryDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeFlightWriteDto.ExchangeTradeFlightMarksDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeFlightWriteDto.ExchangeTradeFlightPositionDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeFlightWriteDto.ExchangeTradeFlightStartDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeFlightWriteDto.ExchangeTradeFlightTickDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRouteCatalogDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRouteJobDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRouteSettingsDto;
 import de.greluc.krt.profit.basetool.backend.identity.api.ApprovalStatus;
 import de.greluc.krt.profit.basetool.backend.identity.api.RoleRepository;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
@@ -107,6 +131,7 @@ import de.greluc.krt.profit.basetool.backend.scope.api.CustomJwtGrantedAuthoriti
 import de.greluc.krt.profit.basetool.backend.support.TestPlaces;
 import de.greluc.krt.profit.basetool.testsupport.exchange.ExchangeSeam;
 import de.greluc.krt.profit.basetool.testsupport.exchange.PublicCatalogSeam;
+import de.greluc.krt.profit.basetool.testsupport.exchange.RelayOperation;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -174,6 +199,13 @@ class ExchangeWireContractTest {
           Map.of(
               "warnings", "the gateway adds the UNKNOWN_FIELD warnings",
               "cursor", "reserved; not sent in v1"));
+
+  /**
+   * The prefix of the trade routes, which answer only with the route tool on; {@code
+   * ExchangeTradeRouteReadsTest} and {@code ExchangeTradeRouteJobsTest} check their answers against
+   * the published schemas on a world of their own.
+   */
+  private static final String TRADE_ROUTES = "/trade-routes/";
 
   /** The relay path of the org-stock roster, which names its unit in a query parameter. */
   private static final String ROSTER = "/org-stock/members";
@@ -264,6 +296,30 @@ class ExchangeWireContractTest {
           Map.entry("job-order-write--written", ExchangeJobOrderWrittenDto.class),
           Map.entry("job-order-write--targetChanged", ExchangeJobOrderWithTargetDto.class),
           Map.entry("job-order-create-options", ExchangeJobOrderCreateOptionsDto.class),
+          Map.entry("trade-route-catalog", ExchangeTradeRouteCatalogDto.class),
+          Map.entry("trade-route-settings", ExchangeTradeRouteSettingsDto.class),
+          Map.entry("trade-route-job", ExchangeTradeRouteJobDto.class),
+          Map.entry("saved-trade-route", ExchangeSavedTradeRouteDto.class),
+          Map.entry("saved-trade-route-list", ExchangeSavedTradeRouteListDto.class),
+          Map.entry("trade-route-flight", ExchangeTradeFlightDto.class),
+          Map.entry("trade-route-flight-history", ExchangeTradeFlightHistoryDto.class),
+          Map.entry("trade-route-flight-write--start", ExchangeTradeFlightStartDto.class),
+          Map.entry("trade-route-flight-write--position", ExchangeTradeFlightPositionDto.class),
+          Map.entry("trade-route-flight-write--tick", ExchangeTradeFlightTickDto.class),
+          Map.entry("trade-route-flight-write--marks", ExchangeTradeFlightMarksDto.class),
+          Map.entry("trade-route-flight-write--counter", ExchangeTradeFlightCounterDto.class),
+          Map.entry("trade-route-flight-write--entry", ExchangeTradeFlightEntryDto.class),
+          Map.entry("saved-trade-route-write--create", ExchangeSavedTradeRouteCreateDto.class),
+          Map.entry("saved-trade-route-write--label", ExchangeSavedTradeRouteLabelDto.class),
+          Map.entry("saved-trade-route-write--content", ExchangeSavedTradeRouteContentDto.class),
+          Map.entry("saved-trade-route-write--delete", ExchangeSavedTradeRouteDeleteDto.class),
+          Map.entry("saved-trade-route-write--written", ExchangeSavedTradeRouteWrittenDto.class),
+          Map.entry("saved-trade-route-write--deleted", ExchangeSavedTradeRouteDeletedDto.class),
+          Map.entry("stop-ratings", ExchangeStopRatingsDto.class),
+          Map.entry("stop-rating-reports", ExchangeStopRatingReportsDto.class),
+          Map.entry("stop-rating-write--reported", ExchangeStopRatingReportDto.class),
+          Map.entry("stop-rating-write--report", ExchangeStopRatingNewDto.class),
+          Map.entry("stop-rating-write--deleted", ExchangeStopRatingDeletedDto.class),
           Map.entry("change-result", ExchangeChangeResultDto.class),
           Map.entry("org-demand", ExchangeOrgDemandDto.class),
           Map.entry("org-stock-members", ExchangeOrgStockMembersDto.class),
@@ -390,11 +446,12 @@ class ExchangeWireContractTest {
   @Test
   void everyPublishedRequestFixtureIsAcceptedAndEveryAnswerMatchesItsSchema() throws Exception {
     int sent = 0;
-    for (ExchangeSeam.RelayOperation operation : ExchangeSeam.OPERATIONS) {
+    for (RelayOperation operation : ExchangeSeam.OPERATIONS) {
       if (operation.requestSchema() == null
           || BANK_WRITES.contains(operation.relayPath())
           || JOB_ORDER_WRITES.contains(operation.relayPath())
-          || HOME_LOCATION_CHOICE.equals(operation.relayPath())) {
+          || HOME_LOCATION_CHOICE.equals(operation.relayPath())
+          || operation.relayPath().startsWith(TRADE_ROUTES)) {
         continue;
       }
       String folder = folderOf(operation.requestSchema());
@@ -452,10 +509,11 @@ class ExchangeWireContractTest {
               .getVersion());
     }
     Map<String, Integer> items = new TreeMap<>();
-    for (ExchangeSeam.RelayOperation operation : ExchangeSeam.OPERATIONS) {
+    for (RelayOperation operation : ExchangeSeam.OPERATIONS) {
       if (!"GET".equals(operation.method())
           || BANK_READS.contains(operation.relayPath())
-          || JOB_ORDER_READS.contains(operation.relayPath())) {
+          || JOB_ORDER_READS.contains(operation.relayPath())
+          || operation.relayPath().startsWith(TRADE_ROUTES)) {
         continue;
       }
       String path =
@@ -512,7 +570,7 @@ class ExchangeWireContractTest {
   void everyTombstoneMatchesItsSchema() throws Exception {
     seed();
     Map<String, String> cursors = new TreeMap<>();
-    for (ExchangeSeam.RelayOperation operation : ExchangeSeam.OPERATIONS) {
+    for (RelayOperation operation : ExchangeSeam.OPERATIONS) {
       if (operation.paged()
           && !BANK_READS.contains(operation.relayPath())
           && !JOB_ORDER_READS.contains(operation.relayPath())) {
@@ -529,7 +587,7 @@ class ExchangeWireContractTest {
     jdbc.update("DELETE FROM ship WHERE owner_id = ?", member);
     deleteRefineryOrders();
     Map<String, Integer> removed = new TreeMap<>();
-    for (ExchangeSeam.RelayOperation operation : ExchangeSeam.OPERATIONS) {
+    for (RelayOperation operation : ExchangeSeam.OPERATIONS) {
       if (cursors.containsKey(operation.relayPath())) {
         String feed =
             read(

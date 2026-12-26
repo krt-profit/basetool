@@ -21,7 +21,7 @@
 
 import { courseOver } from '/js/kernel/krt-way-course.js';
 import { distance } from '/js/traderoute/route-format.js';
-import { crossings, legTime } from '/js/traderoute/route-leg-text.js';
+import { crossings, legTime } from '/js/traderoute/route-way.js';
 import { countText, routeText } from '/js/traderoute/route-text.js';
 import { isDangerous } from '/js/traderoute/route-warnings.js';
 

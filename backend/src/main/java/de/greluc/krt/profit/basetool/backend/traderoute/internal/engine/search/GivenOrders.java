@@ -49,6 +49,10 @@ final class GivenOrders {
   /** Plans the cargo of an order anew. */
   @NotNull
   EvaluatedRoute replan(@NotNull StopOrder order) {
+    LoadedHolds loaded = ground.evaluator().loaded();
+    if (loaded != null) {
+      return beyond(order, loaded.sold(offersAlong(order), nothing(holds().size())));
+    }
     return trimmed(order, ground.evaluator().payablePlans(order), holds(), nothing(holds().size()));
   }
 
@@ -61,7 +65,14 @@ final class GivenOrders {
    */
   @NotNull
   EvaluatedRoute keep(@NotNull StopOrder order, @NotNull List<CargoPlan> wanted) {
-    return route(order, planner.keep(offersAlong(order), holds(), wanted));
+    List<StopOffers> offers = offersAlong(order);
+    LoadedHolds loaded = ground.evaluator().loaded();
+    if (loaded == null) {
+      return route(order, planner.keep(offers, holds(), wanted));
+    }
+    HeldCargo aboard = loaded.sold(offers, wanted).asPlanned();
+    return route(
+        order, planner.keepBeyond(offers, loaded.holdsFor(aboard.ships()), wanted, aboard));
   }
 
   /**
@@ -73,13 +84,14 @@ final class GivenOrders {
    */
   @NotNull
   EvaluatedRoute beyond(@NotNull StopOrder order, @NotNull HeldCargo held) {
-    List<CargoPlan> plans = planner.planBeyond(offersAlong(order), holds(), held);
-    return trimmed(order, plans, holds(), boughtBefore(held.openFrom(), plans));
+    List<CargoHold> holds = ground.evaluator().holdsFor(held.ships());
+    List<CargoPlan> plans = planner.planBeyond(offersAlong(order), holds, held);
+    return trimmed(order, plans, holds, boughtBefore(held.openFrom(), plans));
   }
 
   /**
    * Rates an order as if the ships shared their holds and their cash, which takes less time than
-   * planning every ship.
+   * planning every ship. Ships with cargo aboard are planned one by one all the same.
    *
    * @param order the stops
    * @param held the cargo that stays, or {@code null} without any
@@ -87,6 +99,9 @@ final class GivenOrders {
    */
   @NotNull
   EvaluatedRoute pooled(@NotNull StopOrder order, @Nullable HeldCargo held) {
+    if (ground.evaluator().loaded() != null) {
+      return held == null ? replan(order) : beyond(order, held);
+    }
     CargoHold pool = ground.evaluator().pool();
     List<StopOffers> offers = offersAlong(order);
     CargoPlan plan =
@@ -104,7 +119,9 @@ final class GivenOrders {
   /** Rates given cargo as it is. */
   @NotNull
   EvaluatedRoute route(@NotNull StopOrder order, @NotNull List<CargoPlan> plans) {
-    return trim(order, plans, holds(), nothing(plans.size()), ground.goal()).route(true);
+    return trim(
+            order, plans, ground.evaluator().holdsFor(plans), nothing(plans.size()), ground.goal())
+        .route(true);
   }
 
   @NotNull

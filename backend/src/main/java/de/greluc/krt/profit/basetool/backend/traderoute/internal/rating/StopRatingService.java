@@ -21,9 +21,12 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal.rating;
 
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.LatestPatchChange;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.OwnStopRating;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingAggregate;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingObject;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingScale;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.StopRatingAggregates;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.StopRatingRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteData;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteDataSource;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteLiveSync;
@@ -39,6 +42,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Predicate;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -91,10 +95,7 @@ public class StopRatingService {
         current.version(),
         newest(memberId, availabilityAt),
         rules.places().stream().sorted().toList(),
-        current.ratings().byObject().values().stream()
-            .filter(rating -> isShown(rating.object(), availabilityAt))
-            .sorted(Comparator.comparing(RatingAggregate::object, FIXED_ORDER))
-            .toList(),
+        ordered(current, rating -> isShown(rating.object(), availabilityAt)),
         rules.tradedAt(availabilityAt).stream().sorted(FIXED_ORDER).toList(),
         Arrays.stream(RatingScale.values()).map(this::rule).toList(),
         rules.terminalsAmong(availabilityAt).stream().sorted().toList());
@@ -109,19 +110,53 @@ public class StopRatingService {
   }
 
   /**
-   * Stores a member's report. A second one on the same object and UTC day replaces the first. The
-   * route data is read before the transaction, which would hold its connection meanwhile.
+   * Shows every aggregate, availability included.
+   *
+   * @return the aggregates of the current data version
+   */
+  @NotNull
+  public StopRatingAggregates aggregates() {
+    RouteData current = data.current();
+    return new StopRatingAggregates(current.version(), ordered(current, _ -> true));
+  }
+
+  @NotNull
+  @Unmodifiable
+  private static List<RatingAggregate> ordered(
+      @NotNull RouteData current, @NotNull Predicate<RatingAggregate> shown) {
+    return current.ratings().byObject().values().stream()
+        .filter(shown)
+        .sorted(Comparator.comparing(RatingAggregate::object, FIXED_ORDER))
+        .toList();
+  }
+
+  /**
+   * Stores a member's report of the web.
    *
    * @param memberId the member
    * @param request what the member observed
    */
   public void report(@NotNull UUID memberId, @NotNull StopRatingRequest request) {
-    budget.spend(memberId);
-    new StopRatingRules(data.current().catalogue()).require(request.object());
-    transaction.executeWithoutResult(_ -> store(memberId, request));
+    report(memberId, request, WEB);
   }
 
-  private void store(@NotNull UUID memberId, @NotNull StopRatingRequest request) {
+  /**
+   * Stores a member's report. A second one on the same object and UTC day replaces the first. The
+   * route data is read before the transaction, which would hold its connection meanwhile.
+   *
+   * @param memberId the member
+   * @param request what the member observed
+   * @param origin through which client it came
+   */
+  public void report(
+      @NotNull UUID memberId, @NotNull StopRatingRequest request, @NotNull String origin) {
+    budget.spend(memberId);
+    new StopRatingRules(data.current().catalogue()).require(request.object());
+    transaction.executeWithoutResult(_ -> store(memberId, request, origin));
+  }
+
+  private void store(
+      @NotNull UUID memberId, @NotNull StopRatingRequest request, @NotNull String origin) {
     RatingObject object = request.object();
     Instant now = clock.instant();
     reports.report(
@@ -135,7 +170,7 @@ public class StopRatingService {
         request.value(),
         now,
         LocalDate.ofInstant(now, ZoneOffset.UTC),
-        WEB,
+        origin,
         null,
         null,
         RatingLife.lastFullHour(now));

@@ -19,6 +19,15 @@
 
 /** The addresses of the stored routes, which belong to a member, a unit or a mission. */
 
+/** What the address of the planner ends in to open the member's flight. */
+export const FLIGHT_HASH = '#flight';
+
+/** The page that shows the member's flight. */
+export const FLIGHT_PAGE = `/trade-routes${FLIGHT_HASH}`;
+
+/** The page that lists the member's ended flights. */
+export const FLIGHTS_PAGE = '/trade-routes/routes?tab=flights';
+
 /**
  * The stored routes a name, a note and versions belong to.
  *
@@ -49,6 +58,16 @@ export function missionPageUrl({ missionId = '' }) {
 }
 
 /**
+ * Names the address of the stored routes the member can see.
+ *
+ * @param {'saved' | 'unit'} kind the kind of routes
+ * @returns {string} the address
+ */
+export function storedRoutesUrl(kind) {
+    return `/api/proxy/trade-routes/${kind}`;
+}
+
+/**
  * Names the address of a stored route.
  *
  * @param {LabelledKind} kind the kind of route
@@ -59,5 +78,5 @@ export function missionPageUrl({ missionId = '' }) {
 export function storedRouteUrl(kind, { id, missionId = '' }) {
     return kind === 'mission'
         ? `${missionRoutesUrl(missionId)}/${id}`
-        : `/api/proxy/trade-routes/${kind}/${id}`;
+        : `${storedRoutesUrl(kind)}/${id}`;
 }

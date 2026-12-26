@@ -66,7 +66,10 @@ public final class CandidateSearch {
   private final StopOrder order;
   private final boolean convoy;
 
-  /** The cargo that stays, cut to today's data; the new stop has no part in it. */
+  /**
+   * The cargo that stays, cut to today's data. The new stop has no part in it, unless it buys what
+   * the ships have aboard; then it is worked out for every stop.
+   */
   private @Nullable HeldCargo held;
 
   /**
@@ -182,7 +185,8 @@ public final class CandidateSearch {
 
   @Nullable
   private HeldCargo heldIn(@NotNull StopOrder longer) {
-    if (held == null && question.held() != null) {
+    boolean dependsOnStop = ground.evaluator().loaded() != null;
+    if ((held == null || dependsOnStop) && question.held() != null) {
       List<CargoPlan> cargo =
           ground.market().cargoOf(question.held().lots(), ground.evaluator().holds().size());
       held = HeldCargo.before(question.held().openFrom(), orders.keep(longer, cargo).plans());

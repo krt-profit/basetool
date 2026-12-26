@@ -23,6 +23,7 @@ import de.greluc.krt.profit.basetool.ingest.auth.ExchangeTokenGateFilter;
 import de.greluc.krt.profit.basetool.ingest.config.ExchangeLimitProperties;
 import de.greluc.krt.profit.basetool.ingest.config.LoggingProperties;
 import de.greluc.krt.profit.basetool.ingest.contract.ExchangeRoutes;
+import de.greluc.krt.profit.basetool.ingest.contract.TradeRouteRefusal;
 import de.greluc.krt.profit.basetool.ingest.edge.RateLimitBuckets;
 import de.greluc.krt.profit.basetool.ingest.gate.ExchangeRequestContext;
 import de.greluc.krt.profit.basetool.ingest.observability.ExchangeAnswerCode;
@@ -197,6 +198,9 @@ public class ExchangeLimitFilter extends OncePerRequestFilter {
       }
     }
     describe(response, memberLimit, member);
+    if (route.startsTradeRouteJob()) {
+      return withinJobCap(context, request, response);
+    }
     return !route.write() || withinQuota(context, request, response);
   }
 
@@ -272,6 +276,46 @@ public class ExchangeLimitFilter extends OncePerRequestFilter {
     }
     if (count > limit) {
       quotaExceeded(context.clientId(), request, response, "The daily write quota is exhausted.");
+      return false;
+    }
+    return true;
+  }
+
+  /**
+   * Counts a trade-route job start and refuses it beyond the daily cap (REQ-TXCH-009).
+   *
+   * @param context the admitted request's client and member
+   * @param request the request
+   * @param response the response a refusal is written to
+   * @return whether the job may start
+   * @throws IOException if the refusal cannot be written
+   */
+  private boolean withinJobCap(
+      @NotNull ExchangeRequestContext context,
+      @NotNull HttpServletRequest request,
+      @NotNull HttpServletResponse response)
+      throws IOException {
+    long count;
+    try {
+      count = quotas.countTradeRouteJob(context.clientId(), context.member());
+    } catch (ExchangeUnavailableException _) {
+      unavailable(
+          context.clientId(),
+          request,
+          response,
+          "The trade-route job cap cannot be counted; try again later.");
+      return false;
+    }
+    if (count > properties.tradeRouteJobsPerDay()) {
+      TradeRouteRefusal refusal = TradeRouteRefusal.TRADE_ROUTE_DAILY_CAP;
+      response.setHeader(HttpHeaders.RETRY_AFTER, String.valueOf(quotas.secondsUntilTomorrow()));
+      refuse(
+          context.clientId(),
+          request,
+          response,
+          refusal.getStatus(),
+          refusal.name(),
+          refusal.getDetail());
       return false;
     }
     return true;

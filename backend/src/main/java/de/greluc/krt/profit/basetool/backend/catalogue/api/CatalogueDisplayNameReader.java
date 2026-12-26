@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.api;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -70,6 +71,16 @@ public interface CatalogueDisplayNameReader {
   @NotNull
   @Unmodifiable
   Map<UUID, String> starmapNames();
+
+  /**
+   * Reads the English names of some starmap objects.
+   *
+   * @param guids the objects' GUIDs
+   * @return the names by GUID; an unknown or unnamed object is absent
+   */
+  @NotNull
+  @Unmodifiable
+  Map<UUID, String> starmapNames(@NotNull Set<UUID> guids);
 
   /**
    * The English texts of one ship type.

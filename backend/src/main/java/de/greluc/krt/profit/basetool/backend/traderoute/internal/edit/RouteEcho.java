@@ -57,14 +57,15 @@ public record RouteEcho(@NotNull RouteJobKind kind, @NotNull @Unmodifiable Set<I
   @NotNull
   RouteTask of(@NotNull RouteTask task) {
     return new RouteTask(
-        kind,
-        task.stops(),
-        task.fingerprint(),
-        task.currentUntil(),
-        requestOf(task.request()),
-        shipsOf(task.request(), task.ships()),
-        task.vanished(),
-        task.work());
+            kind,
+            task.stops(),
+            task.fingerprint(),
+            task.currentUntil(),
+            requestOf(task.request()),
+            shipsOf(task.request(), task.ships()),
+            task.vanished(),
+            task.work())
+        .withBasedOn(task.basedOn());
   }
 
   /**

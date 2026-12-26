@@ -45,6 +45,7 @@ import org.springframework.validation.annotation.Validated;
  * @param jobs how route jobs run
  * @param deviation when a stored route's change is highlighted
  * @param ratings how the members' reports count
+ * @param flight how long flights are kept
  * @param edit how routes are edited
  */
 @Validated
@@ -58,6 +59,7 @@ public record TradeRouteProperties(
     @DefaultValue @NotNull @Valid Jobs jobs,
     @DefaultValue @NotNull @Valid Deviation deviation,
     @DefaultValue @NotNull @Valid Ratings ratings,
+    @DefaultValue @NotNull @Valid Flight flight,
     @DefaultValue @NotNull @Valid Edit edit) {
 
   /** The most edit steps a browser tab can be told to keep. */
@@ -99,8 +101,10 @@ public record TradeRouteProperties(
    * @param route the most stops any route holds, through editing, stored or flown
    */
   public record StopLimits(
-      @DefaultValue("10") @Min(RouteRequestLimits.MIN_STOPS) int search,
-      @DefaultValue("10") @Min(RouteRequestLimits.MIN_STOPS) int route) {
+      @DefaultValue("10") @Min(RouteRequestLimits.MIN_STOPS) @Max(RouteRequestLimits.MAX_STOPS)
+          int search,
+      @DefaultValue("10") @Min(RouteRequestLimits.MIN_STOPS) @Max(RouteRequestLimits.MAX_STOPS)
+          int route) {
 
     /**
      * Whether every route a search plans fits the route limit; startup fails when it does not.
@@ -170,6 +174,16 @@ public record TradeRouteProperties(
       @DefaultValue("4") @Min(1) @Max(MOST_HALF_LIVES) int lifetimeHalfLives,
       @DefaultValue @NotNull @Valid MinMembers minMembers,
       @DefaultValue("60") @Min(1) int reportBudget) {}
+
+  /**
+   * How long flights are kept (REQ-TRADE-149, REQ-TRADE-150).
+   *
+   * @param expiry after which time without a write a running flight ends
+   * @param historyRetention how long an ended flight stays in its member's history
+   */
+  public record Flight(
+      @DefaultValue("P7D") @NotNull @DurationMin(hours = 1) Duration expiry,
+      @DefaultValue("P90D") @NotNull @DurationMin(days = 1) Duration historyRetention) {}
 
   /**
    * After which time a report of each scale weighs half.

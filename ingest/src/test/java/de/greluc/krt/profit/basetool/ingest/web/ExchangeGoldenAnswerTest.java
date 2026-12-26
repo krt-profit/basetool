@@ -65,7 +65,6 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
-import java.util.stream.Collectors;
 import okhttp3.mockwebserver.Dispatcher;
 import okhttp3.mockwebserver.MockResponse;
 import okhttp3.mockwebserver.MockWebServer;
@@ -123,10 +122,7 @@ class ExchangeGoldenAnswerTest {
   private static final String USER_AGENT = "VerseKit/2.1.0";
 
   /** Every scope a route reads, which is what the golden client holds. */
-  private static final Set<String> SCOPES =
-      ExchangeSeam.CAPABILITY_SCOPES.stream()
-          .filter(scope -> !ExchangeSeam.UNROUTED_SCOPES.contains(scope))
-          .collect(Collectors.toUnmodifiableSet());
+  private static final Set<String> SCOPES = ExchangeSeam.CAPABILITY_SCOPES;
 
   /** Relayed request headers left out of a golden, each with the reason. */
   private static final Map<String, String> UNRECORDED_RELAY_HEADERS =
@@ -657,6 +653,131 @@ class ExchangeGoldenAnswerTest {
         post(
             "/job-orders/7b1e2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d/comment",
             fixture("job-order-write--comment/valid/comment.json")));
+    routes.put("route-get-trade-route-catalog", get("/trade-routes/catalog"));
+    routes.put("route-get-trade-route-settings", get("/trade-routes/settings"));
+    routes.put(
+        "route-post-trade-route-search",
+        post("/trade-routes/jobs/search", fixture("trade-route-request/valid/every-field.json")));
+    routes.put(
+        "route-get-trade-route-job",
+        get("/trade-routes/jobs/7b1e2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d"));
+    routes.put(
+        "route-post-trade-route-stop",
+        post(
+            "/trade-routes/jobs/7b1e2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d/stop",
+            fixture("trade-route-request/valid/ship-list-only.json")));
+    routes.put("route-get-trade-flight", get("/trade-routes/flight"));
+    routes.put("route-get-trade-flight-history", get("/trade-routes/flight/history"));
+    routes.put(
+        "route-post-trade-flight-start",
+        post(
+            "/trade-routes/flight",
+            fixture("trade-route-flight-write--start/valid/best-route.json")));
+    routes.put(
+        "route-post-trade-flight-position",
+        post(
+            "/trade-routes/flight/position",
+            fixture("trade-route-flight-write--position/valid/next-leg.json")));
+    routes.put(
+        "route-post-trade-flight-tick",
+        post(
+            "/trade-routes/flight/loading-jobs/7b1e2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
+            fixture("trade-route-flight-write--tick/valid/as-planned.json")));
+    routes.put(
+        "route-post-trade-flight-marks",
+        post(
+            "/trade-routes/flight/marks",
+            fixture("trade-route-flight-write--marks/valid/sold-out.json")));
+    routes.put(
+        "route-post-trade-flight-undo",
+        post(
+            "/trade-routes/flight/undo",
+            fixture("trade-route-flight-write--counter/valid/counter.json")));
+    routes.put(
+        "route-post-trade-flight-redo",
+        post(
+            "/trade-routes/flight/redo",
+            fixture("trade-route-flight-write--counter/valid/counter.json")));
+    routes.put(
+        "route-post-trade-flight-finish",
+        post(
+            "/trade-routes/flight/finish",
+            fixture("trade-route-flight-write--counter/valid/counter.json")));
+    routes.put(
+        "route-post-trade-flight-abandon",
+        post(
+            "/trade-routes/flight/abandon",
+            fixture("trade-route-flight-write--counter/valid/counter.json")));
+    routes.put(
+        "route-post-trade-flight-history-delete",
+        post(
+            "/trade-routes/flight/history/7b1e2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d/delete",
+            fixture("trade-route-flight-write--delete/valid/delete.json")));
+    routes.put("route-get-saved-trade-routes", get("/trade-routes/saved-routes"));
+    routes.put(
+        "route-get-saved-trade-route",
+        get("/trade-routes/saved-routes/7b1e2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d"));
+    routes.put(
+        "route-post-saved-trade-route",
+        post(
+            "/trade-routes/saved-routes",
+            fixture("saved-trade-route-write--create/valid/iron-run.json")));
+    routes.put(
+        "route-post-saved-trade-route-label",
+        post(
+            "/trade-routes/saved-routes/7b1e2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d/label",
+            fixture("saved-trade-route-write--label/valid/new-name.json")));
+    routes.put(
+        "route-post-saved-trade-route-content",
+        post(
+            "/trade-routes/saved-routes/7b1e2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d/content",
+            fixture("saved-trade-route-write--content/valid/next-result.json")));
+    routes.put(
+        "route-post-saved-trade-route-delete",
+        post(
+            "/trade-routes/saved-routes/7b1e2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d/delete",
+            fixture("saved-trade-route-write--delete/valid/delete.json")));
+    routes.put(
+        "route-post-trade-route-open-saved",
+        post(
+            "/trade-routes/jobs/open-saved",
+            fixture("trade-route-open--saved/valid/own-ships.json")));
+    routes.put(
+        "route-post-trade-route-open-shared",
+        post(
+            "/trade-routes/jobs/open-shared",
+            fixture("trade-route-open--shared/valid/typed-code.json")));
+    routes.put(
+        "route-post-trade-route-replan",
+        post(
+            "/trade-routes/jobs/replan", fixture("trade-route-step--replan/valid/new-order.json")));
+    routes.put(
+        "route-post-trade-route-optimise",
+        post(
+            "/trade-routes/jobs/optimise",
+            fixture("trade-route-step--optimise/valid/pinned.json")));
+    routes.put(
+        "route-post-trade-route-candidates",
+        post(
+            "/trade-routes/jobs/candidates",
+            fixture("trade-route-step--candidates/valid/append.json")));
+    routes.put(
+        "route-post-trade-route-alternatives",
+        post(
+            "/trade-routes/jobs/alternatives",
+            fixture("trade-route-step--alternatives/valid/first-stop.json")));
+    routes.put("route-get-stop-ratings", get("/trade-routes/stop-ratings"));
+    routes.put("route-get-own-stop-ratings", get("/trade-routes/stop-ratings/mine"));
+    routes.put(
+        "route-post-stop-rating",
+        post(
+            "/trade-routes/stop-ratings/reports",
+            fixture("stop-rating-write--report/valid/stock.json")));
+    routes.put(
+        "route-post-stop-rating-delete",
+        post(
+            "/trade-routes/stop-ratings/reports/7b1e2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d/delete",
+            fixture("stop-rating-write--delete/valid/empty.json")));
     routes.put("route-get-openapi", get("/openapi.json"));
     routes.put("route-get-schema", get("/schemas/page.schema.json"));
     return routes;
@@ -782,6 +903,70 @@ class ExchangeGoldenAnswerTest {
                 feed
                     ? "page--jobOrderPage/valid/feed.json"
                     : "page--jobOrderPage/valid/snapshot.json");
+        case "GET /api/v1/exchange/trade-routes/catalog" ->
+            fixture("trade-route-catalog/valid/small.json");
+        case "GET /api/v1/exchange/trade-routes/settings" ->
+            fixture("trade-route-settings/valid/own-values.json");
+        case "POST /api/v1/exchange/trade-routes/jobs/search" ->
+            fixture("trade-route-job/valid/queued.json");
+        case "GET /api/v1/exchange/trade-routes/jobs/{id}" ->
+            fixture("trade-route-job/valid/completed.json");
+        case "POST /api/v1/exchange/trade-routes/jobs/{id}/stop" ->
+            fixture("trade-route-job/valid/completed.json");
+        case "GET /api/v1/exchange/trade-routes/flight" ->
+            fixture("trade-route-flight/valid/started.json");
+        case "GET /api/v1/exchange/trade-routes/flight/history" ->
+            fixture("trade-route-flight-history/valid/one-withheld.json");
+        case "POST /api/v1/exchange/trade-routes/flight" ->
+            fixture("trade-route-flight/valid/started.json");
+        case "POST /api/v1/exchange/trade-routes/flight/position" ->
+            fixture("trade-route-flight/valid/started.json");
+        case "POST /api/v1/exchange/trade-routes/flight/loading-jobs/{id}" ->
+            fixture("trade-route-flight/valid/ticked.json");
+        case "POST /api/v1/exchange/trade-routes/flight/marks" ->
+            fixture("trade-route-flight/valid/started.json");
+        case "POST /api/v1/exchange/trade-routes/flight/undo" ->
+            fixture("trade-route-flight/valid/started.json");
+        case "POST /api/v1/exchange/trade-routes/flight/redo" ->
+            fixture("trade-route-flight/valid/started.json");
+        case "POST /api/v1/exchange/trade-routes/flight/finish" ->
+            fixture("trade-route-flight-write--entry/valid/ended.json");
+        case "POST /api/v1/exchange/trade-routes/flight/abandon" ->
+            fixture("trade-route-flight-write--entry/valid/ended.json");
+        case "POST /api/v1/exchange/trade-routes/flight/history/{id}/delete" ->
+            fixture("trade-route-flight-write--entry/valid/ended.json");
+        case "GET /api/v1/exchange/trade-routes/saved-routes" ->
+            fixture("saved-trade-route-list/valid/one-withheld.json");
+        case "GET /api/v1/exchange/trade-routes/saved-routes/{id}" ->
+            fixture("saved-trade-route/valid/iron-run.json");
+        case "POST /api/v1/exchange/trade-routes/saved-routes" ->
+            fixture("saved-trade-route-write--written/valid/saved.json");
+        case "POST /api/v1/exchange/trade-routes/saved-routes/{id}/label" ->
+            fixture("saved-trade-route-write--written/valid/saved.json");
+        case "POST /api/v1/exchange/trade-routes/saved-routes/{id}/content" ->
+            fixture("saved-trade-route-write--written/valid/saved.json");
+        case "POST /api/v1/exchange/trade-routes/saved-routes/{id}/delete" ->
+            fixture("saved-trade-route-write--deleted/valid/deleted.json");
+        case "POST /api/v1/exchange/trade-routes/jobs/open-saved" ->
+            fixture("trade-route-job/valid/opened.json");
+        case "POST /api/v1/exchange/trade-routes/jobs/open-shared" ->
+            fixture("trade-route-job/valid/opened.json");
+        case "POST /api/v1/exchange/trade-routes/jobs/replan" ->
+            fixture("trade-route-job/valid/replanned.json");
+        case "POST /api/v1/exchange/trade-routes/jobs/optimise" ->
+            fixture("trade-route-job/valid/replanned.json");
+        case "POST /api/v1/exchange/trade-routes/jobs/candidates" ->
+            fixture("trade-route-job/valid/candidates.json");
+        case "POST /api/v1/exchange/trade-routes/jobs/alternatives" ->
+            fixture("trade-route-job/valid/alternatives.json");
+        case "GET /api/v1/exchange/trade-routes/stop-ratings" ->
+            fixture("stop-ratings/valid/rated.json");
+        case "GET /api/v1/exchange/trade-routes/stop-ratings/mine" ->
+            fixture("stop-rating-reports/valid/two.json");
+        case "POST /api/v1/exchange/trade-routes/stop-ratings/reports" ->
+            fixture("stop-rating-write--reported/valid/stock.json");
+        case "POST /api/v1/exchange/trade-routes/stop-ratings/reports/{id}/delete" ->
+            fixture("stop-rating-write--deleted/valid/deleted.json");
         case "GET /api/v1/exchange/job-orders/create-options" ->
             fixture("job-order-create-options/valid/logistician.json");
         case "POST /api/v1/exchange/job-orders" ->

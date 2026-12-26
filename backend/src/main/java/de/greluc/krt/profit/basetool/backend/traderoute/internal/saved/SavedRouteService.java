@@ -30,9 +30,9 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.MemberRoutes;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteContent;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteLiveSync;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.ReopenedRoute;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.SourceRoutes;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.StoredRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
-import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobRoutes;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -42,6 +42,7 @@ import java.util.Objects;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -61,7 +62,7 @@ public class SavedRouteService implements MemberRoutes {
   private static final String NOT_FOUND = "Saved route not found";
 
   private final SavedRouteRepository routes;
-  private final JobRoutes computed;
+  private final SourceRoutes sources;
   private final AuditRecorder auditRecorder;
   private final TradeRouteLiveSync liveSync;
   private final Clock clock;
@@ -97,28 +98,58 @@ public class SavedRouteService implements MemberRoutes {
   }
 
   /**
-   * Saves a route one of the member's jobs found.
+   * Saves a route one of the member's jobs found, or the one the member flies.
    *
    * @param owner the member and the channel the job was started through
-   * @param request the job's route and its label
+   * @param request the job's route or the flight, and the label
    * @return the saved route
    * @throws TradeRouteProblemException when the member has no such route, or keeps too many already
    */
   @NotNull
   @Transactional
   public SavedRouteSummary save(@NotNull JobOwner owner, @NotNull SavedRouteCreateRequest request) {
-    UUID memberId = owner.memberId();
+    requireRoom(owner.memberId());
+    return created(
+        owner.memberId(),
+        sources.contentOf(request.source(), owner),
+        new SavedRouteLabel(request.name(), request.note()));
+  }
+
+  /**
+   * Saves a route another part of the tool holds.
+   *
+   * @param memberId the member
+   * @param content the route
+   * @param label what the member calls it
+   * @return the saved route
+   * @throws TradeRouteProblemException when the member keeps too many already
+   */
+  @NotNull
+  @Transactional
+  public SavedRouteSummary save(
+      @NotNull UUID memberId, @NotNull RouteContent content, @NotNull SavedRouteLabel label) {
+    requireRoom(memberId);
+    return created(memberId, content, label);
+  }
+
+  /** Locks the member's routes, so that a flight a route is saved from is locked after them. */
+  private void requireRoom(@NotNull UUID memberId) {
     routes.lockLimit(memberId);
     if (routes.countByUserId(memberId) >= MAX_PER_MEMBER) {
       throw new TradeRouteProblemException(
           TradeRouteProblemCode.TRADE_ROUTE_SAVED_LIMIT_REACHED, "error.traderoute.saved.limit");
     }
+  }
+
+  @NotNull
+  private SavedRouteSummary created(
+      @NotNull UUID memberId, @NotNull RouteContent content, @NotNull SavedRouteLabel label) {
     SavedRoute route = new SavedRoute();
     route.setUserId(memberId);
-    route.setName(request.name());
-    route.setNote(request.note());
+    route.setName(label.name());
+    route.setNote(label.note());
     route.setLastOpenedAt(now());
-    store(route, computed.contentOf(request.source(), owner));
+    store(route, content);
     return written(route, TradeRouteAuditEventType.SAVED_ROUTE_CREATED, route.getContentVersion());
   }
 
@@ -151,7 +182,7 @@ public class SavedRouteService implements MemberRoutes {
 
   /**
    * Replaces the request, the stops and the snapshot by those of a route one of the member's jobs
-   * found.
+   * found, or of the route the member flies.
    *
    * @param owner the member and the channel the job was started through
    * @param routeId the saved route
@@ -168,7 +199,7 @@ public class SavedRouteService implements MemberRoutes {
     SavedRoute route = lockOwn(owner.memberId(), routeId);
     OptimisticLock.checkRequired(
         route.getContentVersion(), request.contentVersion(), SavedRoute.class, routeId);
-    store(route, computed.contentOf(request.source(), owner));
+    store(route, sources.contentOf(request.source(), owner));
     route.setContentVersion(route.getContentVersion() + 1);
     route.setLastOpen(ReopenedRoute.State.COMPUTABLE);
     return written(
@@ -204,21 +235,67 @@ public class SavedRouteService implements MemberRoutes {
   }
 
   /**
+   * Lists a member's saved routes with their contents.
+   *
+   * @param memberId the member
+   * @return the routes, last opened first
+   */
+  @NotNull
+  @Unmodifiable
+  @Transactional(readOnly = true)
+  public List<SavedRouteContent> contents(@NotNull UUID memberId) {
+    return routes.findByUserIdOrderByLastOpenedAtDescIdAsc(memberId).stream()
+        .map(SavedRouteService::withContent)
+        .toList();
+  }
+
+  /**
+   * Reads a saved route with its content.
+   *
+   * @param memberId the member
+   * @param routeId the saved route
+   * @return the route
+   */
+  @NotNull
+  @Transactional(readOnly = true)
+  public SavedRouteContent content(@NotNull UUID memberId, @NotNull UUID routeId) {
+    return withContent(own(memberId, routeId));
+  }
+
+  /**
+   * Reads a saved route with its content and locks it until the caller's transaction ends.
+   *
+   * @param memberId the member
+   * @param routeId the saved route
+   * @return the route
+   */
+  @NotNull
+  @Transactional(propagation = Propagation.MANDATORY)
+  public SavedRouteContent lockedContent(@NotNull UUID memberId, @NotNull UUID routeId) {
+    return withContent(lockOwn(memberId, routeId));
+  }
+
+  @NotNull
+  private static SavedRouteContent withContent(@NotNull SavedRoute route) {
+    return new SavedRouteContent(summary(route), route.getContent());
+  }
+
+  /**
    * Notes that a saved route was opened; no counter moves.
    *
    * @param memberId the member
    * @param opened the route as it was read
-   * @param state how much of it still stands
+   * @param state how much of it still stands, or {@code null} when it was opened with other ships
    * @return the saved route with the content counter of the opened content, which may be older than
    *     the stored one
    */
   @NotNull
   @Transactional
   SavedRouteSummary markOpened(
-      @NotNull UUID memberId, @NotNull StoredRoute opened, @NotNull ReopenedRoute.State state) {
+      @NotNull UUID memberId, @NotNull StoredRoute opened, @Nullable ReopenedRoute.State state) {
     SavedRoute route = lockOwn(memberId, opened.id());
     route.setLastOpenedAt(now());
-    if (route.getContentVersion() == opened.contentVersion()) {
+    if (state != null && route.getContentVersion() == opened.contentVersion()) {
       route.setLastOpen(state);
     }
     liveSync.savedChanged(memberId);

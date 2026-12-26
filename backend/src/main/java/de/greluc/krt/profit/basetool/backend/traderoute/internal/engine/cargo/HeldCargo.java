@@ -60,9 +60,13 @@ public record HeldCargo(
         true);
   }
 
-  /** Returns the same cargo with every lot sold where it was to be. */
+  /**
+   * Fixes where every lot is sold.
+   *
+   * @return the same cargo with every lot sold where it was to be
+   */
   @NotNull
-  HeldCargo asPlanned() {
+  public HeldCargo asPlanned() {
     return new HeldCargo(openFrom, ships, false);
   }
 

@@ -490,7 +490,7 @@ class RouteDeviationsTest {
         scu,
         List.of(),
         false,
-        new RouteShipDrive(drive, DriveSource.LOADOUT, false, Set.of(), TestDrives.TS_2));
+        new RouteShipDrive(drive, DriveSource.LOADOUT, false, Set.of(), TestDrives.TS_2, null));
   }
 
   private static TradeRoute route(

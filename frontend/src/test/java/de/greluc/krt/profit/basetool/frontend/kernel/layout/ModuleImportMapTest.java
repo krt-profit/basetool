@@ -23,6 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
 import java.util.Set;
+import java.util.function.UnaryOperator;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 
@@ -33,8 +34,10 @@ import org.junit.jupiter.api.Test;
  */
 class ModuleImportMapTest {
 
-  private final ModuleImportMap map =
-      new ModuleImportMap(path -> path.replace(".js", "-0123456789abcdef0123456789abcdef.js"));
+  private static final UnaryOperator<String> HASHED =
+      path -> path.replace(".js", "-0123456789abcdef0123456789abcdef.js");
+
+  private final ModuleImportMap map = new ModuleImportMap(HASHED, List.of());
 
   @Test
   void aPageMapsEveryModuleItsEntryScriptsImport() {
@@ -90,6 +93,18 @@ class ModuleImportMapTest {
     assertThat(map.entryModules("bank/bank-dashboard")).contains("/js/bank/bank.js");
     assertThat(map.entryModules("bank/bank-dashboard"))
         .doesNotContain("/js/mission/mission-detail.js");
+  }
+
+  @Test
+  void theModulesOfAHeaderSlotAreMappedOnEveryPage() {
+    ModuleImportMap withSlot =
+        new ModuleImportMap(HASHED, List.of("traderoute/fragments/flight-bar"));
+
+    for (String view : List.of("", "bank/bank-dashboard")) {
+      assertThat(withSlot.entryModules(view)).contains("/js/traderoute/flight-bar.js");
+      assertThat(withSlot.json(view)).contains("\"/js/traderoute/flight-store.js\":");
+      assertThat(map.json(view)).doesNotContain("/js/traderoute/");
+    }
   }
 
   @Test

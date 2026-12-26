@@ -26,6 +26,8 @@ import de.greluc.krt.profit.basetool.frontend.kernel.model.DtoMirror;
  *
  * @param enabled whether the route tool is switched on
  * @param savedRouteLimit how many saved routes a member may have
+ * @param flightHistoryLimit how many ended flights a member keeps
  */
 @DtoMirror
-public record TradeRouteStateResponse(boolean enabled, int savedRouteLimit) {}
+public record TradeRouteStateResponse(
+    boolean enabled, int savedRouteLimit, int flightHistoryLimit) {}

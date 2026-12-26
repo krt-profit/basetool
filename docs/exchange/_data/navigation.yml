@@ -58,6 +58,16 @@
       path: resources/patch-change.md
     - title: Job orders
       path: resources/job-orders.md
+    - title: Trade routes
+      path: resources/trade-routes.md
+    - title: Editing trade routes
+      path: resources/trade-route-editing.md
+    - title: Saved trade routes
+      path: resources/saved-trade-routes.md
+    - title: The flown trade route
+      path: resources/trade-route-flight.md
+    - title: Stop ratings
+      path: resources/stop-ratings.md
 - section: Reference
   items:
     - title: OpenAPI reference

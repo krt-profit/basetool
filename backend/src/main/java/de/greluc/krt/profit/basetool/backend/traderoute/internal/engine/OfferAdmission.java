@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal.engine;
 
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteCommodityFilters;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteOfferFilters;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeSide;
 import java.util.Collection;
 import java.util.Set;
 import java.util.UUID;
@@ -31,6 +32,7 @@ import org.jetbrains.annotations.NotNull;
 public final class OfferAdmission {
 
   private final Set<UUID> commodities;
+  private final Set<UUID> aboard;
   private final boolean likelyOnly;
   private final RatingAdmission thresholds;
   private final RouteRatings ratings;
@@ -41,12 +43,15 @@ public final class OfferAdmission {
    * @param commodityFilters the commodity filters
    * @param offerFilters the offer filters and rating thresholds
    * @param commodities the tradable commodities
+   * @param aboard the commodities the ships carry already, which may be sold whatever the commodity
+   *     filters
    * @param ratings the aggregates the thresholds are compared with
    */
   public OfferAdmission(
       @NotNull RouteCommodityFilters commodityFilters,
       @NotNull RouteOfferFilters offerFilters,
       @NotNull Collection<RouteCommodity> commodities,
+      @NotNull Set<UUID> aboard,
       @NotNull RouteRatings ratings) {
     CommodityAdmission admission = new CommodityAdmission(commodityFilters);
     this.commodities =
@@ -54,6 +59,7 @@ public final class OfferAdmission {
             .filter(commodity -> admission.judge(commodity).isAdmitted())
             .map(RouteCommodity::id)
             .collect(Collectors.toUnmodifiableSet());
+    this.aboard = Set.copyOf(aboard);
     this.likelyOnly = offerFilters.probablyAvailableOnly();
     this.thresholds = new RatingAdmission(offerFilters);
     this.ratings = ratings;
@@ -66,8 +72,13 @@ public final class OfferAdmission {
    * @return {@code false} when a filter of the request keeps it out
    */
   public boolean admits(@NotNull RouteOffer offer) {
-    return commodities.contains(offer.commodityId())
+    return isTraded(offer)
         && (offer.likely() || !likelyOnly)
         && thresholds.admitsAvailability(ratings.availabilityOf(offer));
+  }
+
+  private boolean isTraded(@NotNull RouteOffer offer) {
+    return commodities.contains(offer.commodityId())
+        || (offer.side() == TradeSide.SALE && aboard.contains(offer.commodityId()));
   }
 }

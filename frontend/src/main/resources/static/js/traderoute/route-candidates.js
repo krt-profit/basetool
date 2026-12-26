@@ -20,7 +20,16 @@
 /** The list of terminals a further stop can be added at (REQ-TRADE-053 to REQ-TRADE-055). */
 
 import { krtHtml } from '/js/kernel/krt-html.js';
-import { decimal, duration, money, rate, signed } from '/js/traderoute/route-format.js';
+import { availabilityText } from '/js/traderoute/rating-markup.js';
+import {
+    daysSince,
+    decimal,
+    duration,
+    estimatedDuration,
+    estimatedRate,
+    money,
+    signed,
+} from '/js/traderoute/route-format.js';
 import { label, marker } from '/js/traderoute/route-markers.js';
 import { countText, routeText } from '/js/traderoute/route-text.js';
 
@@ -43,9 +52,13 @@ import { countText, routeText } from '/js/traderoute/route-text.js';
  * @property {Set<string>} taken the terminals on the route already
  * @property {string} verb the text of the button that takes a terminal
  * @property {boolean} holding whether the earlier cargo stays
+ * @property {string | null} target the end terminal the stop comes right before, null for none
  */
 
 const SECONDS_PER_HOUR = 3_600;
+
+/** Below this percentage the availability of a commodity is marked. */
+const DOUBTFUL_AVAILABILITY = 75;
 
 /**
  * Finds the value a candidate ranks by.
@@ -89,7 +102,7 @@ function cargoOf(lines) {
  * @returns {KrtHtml} the reasons, folded
  */
 function reasons({ stop, onward, movedSales = [], addedPurchases = [], changedLines = 0 }, view) {
-    const { key, holding } = view;
+    const { key, holding, target } = view;
     const sales = (stop?.trades ?? []).filter(({ side }) => side === 'SALE');
     const purchases = (stop?.trades ?? []).filter(({ side }) => side === 'PURCHASE');
     const line = (/** @type {ApiDto<'TradeRouteTrade'>} */ trade) =>
@@ -100,7 +113,7 @@ function reasons({ stop, onward, movedSales = [], addedPurchases = [], changedLi
             trade.side === 'SALE' && typeof trade.offeredScu !== 'number'
                 ? krtHtml` ${marker('demandUnknown')}`
                 : ''
-        }</li>`;
+        } ${availabilityText(trade.availability)}</li>`;
     const effect = holding
         ? [
               movedSales.length > 0 && routeText('candidate.moved', cargoOf(movedSales)),
@@ -111,18 +124,45 @@ function reasons({ stop, onward, movedSales = [], addedPurchases = [], changedLi
           : [];
     return krtHtml`<details class="route-group route-candidate__reasons"><summary><span class="route-group__name">${routeText('candidate.reasons')}</span></summary>
         ${sales.length > 0 ? krtHtml`<h5>${routeText('candidate.sells')}</h5><ul>${sales.map(line)}</ul>` : ''}
-        ${purchases.length > 0 ? krtHtml`<h5>${routeText('candidate.buys')}</h5><ul>${purchases.map(line)}</ul>` : ''}
+        ${purchases.length > 0 ? krtHtml`<h5>${target ? routeText('candidate.buysFor', target) : routeText('candidate.buys')}</h5><ul>${purchases.map(line)}</ul>` : ''}
         ${
             key === 'withOnwardFlight' && onward
                 ? krtHtml`<h5>${routeText('candidate.estimate')}</h5><p>${(onward.cargo ?? [])
                       .map(({ commodityName, scu = 0 }) => `${commodityName} ${decimal(scu)} SCU`)
-                      .join(', ')} → ${onward.terminalName} · ${money(onward.profit)} · ${duration(
+                      .join(
+                          ', ',
+                      )} → ${onward.terminalName} · ${money(onward.profit)} · ${estimatedDuration(
                       onward.seconds,
                   )}</p><p class="form-hint">${routeText('candidate.estimate.hint')}</p>`
                 : ''
         }
         ${effect.map((text) => krtHtml`<p>${text}</p>`)}
     </details>`;
+}
+
+/**
+ * Renders how far the prices and amounts of a candidate can be trusted.
+ *
+ * @param {Candidate} candidate the candidate
+ * @returns {KrtHtml[]} the marks
+ */
+function trustMarks({ stop, pricesExpired }) {
+    const trades = stop?.trades ?? [];
+    const outdated = trades
+        .filter(({ age }) => age === 'STALE')
+        .map(({ reportedAt = '' }) => daysSince(reportedAt));
+    return [
+        ...(pricesExpired ? [marker('expired')] : []),
+        ...(outdated.length > 0
+            ? [label(countText('marker.staleDays', Math.max(...outdated)), 'warning')]
+            : []),
+        ...trades.flatMap(({ availability, commodityName = '' }) => {
+            const percent = Math.round(availability?.value ?? 0);
+            if (!availability || percent >= DOUBTFUL_AVAILABILITY) return [];
+            const mark = label(routeText('marker.availability', percent, commodityName), 'warning');
+            return availability.conclusive ? [mark] : [mark, marker('fewReports')];
+        }),
+    ];
 }
 
 /**
@@ -147,7 +187,6 @@ function candidateLine(candidate, { now }, view, forced) {
     const { terminalId = '', terminalName, locationKind, bodyName, starSystemName } = stop;
     const { value, unit } = rankValue(candidate, key, request.objective ?? 'PROFIT_PER_HOUR');
     const onRoute = taken.has(terminalId);
-    const stale = (stop.trades ?? []).some((trade) => trade.age === 'STALE');
     const rating = (/** @type {'danger' | 'bugs'} */ scale) =>
         `${routeText(`rating.${scale}`)} ${stop[scale]?.conclusive ? decimal(stop[scale]?.value ?? 0, 1) : '?'}`;
     const gains = [
@@ -156,7 +195,7 @@ function candidateLine(candidate, { now }, view, forced) {
         typeof now?.seconds === 'number' &&
             typeof figures.seconds === 'number' &&
             signed(figures.seconds - now.seconds, (by) => duration(by)),
-        unit === 'perHour' ? money(figures.profit) : rate(figures.profitPerHour),
+        unit === 'perHour' ? money(figures.profit) : estimatedRate(figures.profitPerHour),
         rating('danger'),
         rating('bugs'),
     ].filter(Boolean);
@@ -174,7 +213,7 @@ function candidateLine(candidate, { now }, view, forced) {
                 label(routeText('marker.violates', routeText(`violation.${violation}`)), 'warning'),
         )}${overTimeLimit ? label(routeText('candidate.overTime'), 'warning') : ''}${
             reachesMinimumProfit ? label(routeText('candidate.reachesMinimum'), 'success') : ''
-        }${stale ? marker('stale') : ''}</div>
+        }${trustMarks(candidate)}</div>
         ${
             key === 'withOnwardFlight'
                 ? krtHtml`<p class="text-muted">${
@@ -188,8 +227,10 @@ function candidateLine(candidate, { now }, view, forced) {
                   }</p>`
                 : ''
         }</div>
-        <div class="route-candidate__figures"><strong>${key === 'withOnwardFlight' ? '≈ ' : ''}${
-            unit === 'perHour' ? rate(value) : money(value)
+        <div class="route-candidate__figures"><strong>${
+            unit === 'perHour'
+                ? estimatedRate(value)
+                : `${key === 'withOnwardFlight' ? '≈ ' : ''}${money(value)}`
         }</strong> <span>${gains.join(' · ')}</span></div>
         <button type="button" class="btn btn-outline" data-route-take="${terminalId}" aria-label="${routeText(onRoute ? 'candidate.taken' : verb)}: ${terminalName}"${
             onRoute ? krtHtml` disabled title="${routeText('candidate.taken')}"` : ''

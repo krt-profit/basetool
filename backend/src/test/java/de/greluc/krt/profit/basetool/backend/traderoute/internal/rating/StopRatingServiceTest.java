@@ -31,15 +31,21 @@ import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventRepository;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
 import de.greluc.krt.profit.basetool.backend.audit.api.TradeRouteAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeOfferFacts;
+import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import de.greluc.krt.profit.basetool.backend.kernel.RateLimitExceededException;
+import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitMembershipRepository;
+import de.greluc.krt.profit.basetool.backend.orgunit.api.SquadronRepository;
 import de.greluc.krt.profit.basetool.backend.support.BoundProperties;
 import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
+import de.greluc.krt.profit.basetool.backend.support.OrgUnitFixtures;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.LatestPatchChange;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.OwnStopRating;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingAggregate;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingObject;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingScale;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.StopRatingRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeSide;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteData;
@@ -87,6 +93,9 @@ class StopRatingServiceTest {
   @Autowired private SystemSettings settings;
   @Autowired private ApplicationContext context;
   @Autowired private JdbcTemplate jdbc;
+  @Autowired private SquadronRepository squadrons;
+  @Autowired private OrgUnitMembershipRepository memberships;
+  @Autowired private UserRepository users;
   @Autowired private TransactionTemplate transaction;
 
   private final UUID terminal = RouteWorld.id(DESK);
@@ -318,15 +327,7 @@ class StopRatingServiceTest {
             member,
             new StopRatingRequest(
                 RatingObject.availability(terminal, ore, TradeSide.PURCHASE), 100));
-    RouteData rated =
-        new RouteData(
-            data.catalogue(),
-            data.geometry(),
-            data.priceRules(),
-            ratingsAt(NOW.toString()),
-            "rated",
-            NOW);
-    StopRatingService service = service(NOW, rated);
+    StopRatingService service = service(NOW, rated());
 
     assertThat(service.show(member, Set.of()).ratings())
         .extracting(rating -> rating.object().scale())
@@ -339,6 +340,30 @@ class StopRatingServiceTest {
         .containsExactly(data.catalogue().terminals().get(terminal).placeId());
     assertThat(service.show(member, Set.of(terminal, UUID.randomUUID())).terminals())
         .containsExactly(terminal);
+  }
+
+  @Test
+  void membersOfDifferentUnitsSeeTheSameAggregate() {
+    for (UUID reader : List.of(member, other)) {
+      String tag = UUID.randomUUID().toString().substring(0, 8);
+      OrgUnitFixtures.persistedMembership(
+          memberships,
+          users.findById(reader).orElseThrow(),
+          OrgUnitFixtures.persistedSquadron(squadrons, "Unit " + tag, tag, null).getId());
+    }
+    at("2954-06-15T00:00:00Z").report(member, new StopRatingRequest(bugs, 4));
+    at("2954-06-15T00:00:00Z").report(other, new StopRatingRequest(bugs, 2));
+    StopRatingService service = service(NOW, rated());
+
+    List<RatingAggregate> seen = service.show(member, Set.of()).ratings();
+
+    assertThat(seen)
+        .singleElement()
+        .satisfies(rating -> {
+          assertThat(rating.object()).isEqualTo(bugs);
+          assertThat(rating.members()).isEqualTo(2);
+        });
+    assertThat(service.show(other, Set.of()).ratings()).isEqualTo(seen);
   }
 
   @Test
@@ -430,6 +455,17 @@ class StopRatingServiceTest {
 
     jdbc.update("DELETE FROM terminal WHERE id = ?", terminal);
     assertThat(valuesOf(other)).isEmpty();
+  }
+
+  /** The data of the route tool with the ratings that count now. */
+  private RouteData rated() {
+    return new RouteData(
+        data.catalogue(),
+        data.geometry(),
+        data.priceRules(),
+        ratingsAt(NOW.toString()),
+        "rated",
+        NOW);
   }
 
   private StopRatingService at(String time) {

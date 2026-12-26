@@ -479,6 +479,20 @@ await test('failed success callbacks expose saved data and never resend the muta
     }
 });
 
+await test('a write sends the caller headers and lets none replace its own', async () => {
+    const h = harness([reply(200, '{}', JSON_TYPE)]);
+    await h.krtFetch.write({
+        url: '/save',
+        method: 'POST',
+        payload: {},
+        headers: { 'X-Flight-Device': 'PHONE', 'X-Requested-With': 'other' },
+    });
+    const { headers } = h.calls[0].init;
+    assert.equal(headers['X-Flight-Device'], 'PHONE');
+    assert.equal(headers['X-Requested-With'], 'XMLHttpRequest');
+    assert.equal(headers['Content-Type'], 'application/json');
+});
+
 await test('rejected error callbacks are reported and do not suppress default handling', async () => {
     const h = harness([reply(400, '{}', JSON_TYPE)]);
     const result = await h.krtFetch.write({

@@ -23,9 +23,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { CHOICES, job, load, route, SHIPS, stop } from './route-harness.mjs';
 
-const { RouteChoices, changeBlock, changeGroups } = load(
-    ['route-choices', 'route-changes'],
-    ['RouteChoices', 'changeBlock', 'changeGroups'],
+const { RouteChoices, RouteHistory, changeBlock, changeGroups, editedStatus } = load(
+    ['route-choices', 'route-history', 'route-changes', 'route-edit-controls'],
+    ['RouteChoices', 'RouteHistory', 'changeBlock', 'changeGroups', 'editedStatus'],
 );
 
 const line = (status, scuBefore = 10, scuAfter = 10) => ({
@@ -79,6 +79,29 @@ test('the figures stand beside the ones before, with the change in percent', () 
     assert.match(text, /kpi-delta--neg">\+5 min \(\+50 %\)/);
     assert.match(text, /\+4\.000 aUEC&#x2F;h</);
     assert.match(text, /change\.none/);
+});
+
+test('every duration and rate beside its earlier value is marked as an estimate', () => {
+    const text = shown({ before: { profit: 800, seconds: 600, profitPerHour: 2000 }, lines: [] });
+
+    assert.match(text, /kpi-value">≈ 15 min<.*?before&lt;≈ 10 min/s);
+    assert.match(text, /kpi-value">≈ 4\.000 aUEC&#x2F;h<.*?before&lt;≈ 2\.000 aUEC/s);
+    assert.match(text, /kpi-value">1\.000 aUEC<.*?before&lt;800 aUEC/s);
+    assert.match(text, /kpi-delta--neg">\+5 min/);
+});
+
+test('an edited route names the time of the last price sync, not that of its job', () => {
+    const history = new RouteHistory(50);
+    const status = (result) => {
+        const edited = job([], { createdAt: '2026-01-01T09:41:00Z', result });
+        history.add({ job: edited, what: 'pin', about: 'a', how: 'client' });
+        return String(editedStatus(history, { job: edited }).markup);
+    };
+
+    assert.match(status({ routes: [] }), /status\.data&lt;data\.unknown/);
+    const synced = status({ routes: [], dataAt: '2026-01-01T08:17:00Z' });
+    assert.match(synced, /status\.data&lt;[^·]*17/);
+    assert.doesNotMatch(synced, /41/);
 });
 
 test('a changed line shows both amounts, a gone and a new one theirs', () => {

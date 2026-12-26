@@ -36,6 +36,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.TravelLegTimes;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search.ExtraTrade;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search.OnwardHop;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search.StopSuggestion;
+import java.time.Clock;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -60,6 +61,7 @@ class StopChoices {
   private final RouteDescriber describer;
   private final RouteDiffer differ;
   private final TradeCatalogueLabels labels;
+  private final Clock clock;
 
   /**
    * Describes the terminals for a further stop (REQ-TRADE-053 to REQ-TRADE-055, REQ-TRADE-061).
@@ -77,15 +79,21 @@ class StopChoices {
       @NotNull PreparedEdit edit,
       @NotNull TravelLegTimes legs) {
     List<TradeRoute> routes =
-        describer.describe(
-            found.stream().map(stop -> ComputedRoute.of(stop.route(), legs)).toList(),
-            edit.request());
+        describer
+            .describe(
+                found.stream().map(stop -> ComputedRoute.of(stop.route(), legs)).toList(),
+                edit.request())
+            .stream()
+            .map(edit::shown)
+            .toList();
     RouteNames names = namesOf(found);
+    Set<UUID> expired = edit.request().data().expiredTerminalsAt(clock.instant());
     List<Choice> choices =
         IntStream.range(0, found.size())
             .mapToObj(index ->
                 new Choice(
-                    found.get(index), candidate(found.get(index), routes.get(index), edit, names)))
+                    found.get(index),
+                    candidate(found.get(index), routes.get(index), edit, names, expired)))
             .toList();
     return new TradeRouteCandidates(
         now,
@@ -101,12 +109,13 @@ class StopChoices {
    * Describes what else a stop can load (REQ-TRADE-060).
    *
    * @param found the trades
-   * @param sequence the stops of the route
+   * @param edit the edit
    * @return the alternatives in the same order
    */
   @NotNull
   List<TradeRouteAlternative> describe(
-      @NotNull List<ExtraTrade> found, @NotNull StopSequence sequence) {
+      @NotNull List<ExtraTrade> found, @NotNull PreparedEdit edit) {
+    StopSequence sequence = edit.sequence();
     Map<UUID, String> commodities =
         labels.commodityNames(
             found.stream().map(ExtraTrade::commodityId).collect(Collectors.toSet()));
@@ -119,8 +128,8 @@ class StopChoices {
           return new TradeRouteAlternative(
               trade.commodityId(),
               names.commodity(trade.commodityId()),
-              trade.buyStop(),
-              trade.sellStop(),
+              edit.shownStop(trade.buyStop()),
+              edit.shownStop(trade.sellStop()),
               buyer,
               names.terminal(buyer).name(),
               trade.scu(),
@@ -163,8 +172,10 @@ class StopChoices {
       @NotNull StopSuggestion suggestion,
       @NotNull TradeRoute route,
       @NotNull PreparedEdit edit,
-      @NotNull RouteNames names) {
-    TradeRouteStop stop = route.stops().get(Objects.requireNonNull(edit.inputs().position()));
+      @NotNull RouteNames names,
+      @NotNull Set<UUID> expired) {
+    int landing = Objects.requireNonNull(edit.inputs().position());
+    TradeRouteStop stop = route.stops().get(edit.shownStop(landing));
     List<TradeRouteChangeLine> lines = changes(route, edit);
     return new TradeRouteCandidate(
         stop,
@@ -175,7 +186,8 @@ class StopChoices {
         suggestion.onward() == null ? null : describe(suggestion.onward(), names),
         soldAt(stop, lines, line -> wasLoaded(line, lines)),
         soldAt(stop, lines, line -> !wasLoaded(line, lines)),
-        (int) lines.stream().filter(StopChoices::isChangedPurchase).count());
+        (int) lines.stream().filter(StopChoices::isChangedPurchase).count(),
+        expired.contains(stop.terminalId()));
   }
 
   /** Compares the cargo with the one before; without a base nothing counts as changed. */
@@ -184,7 +196,7 @@ class StopChoices {
       @NotNull TradeRoute route, @NotNull PreparedEdit edit) {
     return edit.inputs().before() == null
         ? List.of()
-        : differ.compare(edit.inputs().planned(), PlannedTrade.of(route), false, _ -> true);
+        : differ.compare(edit.shownPlanned(), PlannedTrade.of(route), false, _ -> true);
   }
 
   @NotNull

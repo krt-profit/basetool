@@ -395,6 +395,40 @@ class ExchangeGateTest {
   }
 
   @Test
+  void aTradeRoutePathWithoutARouteIsAbsentWhileTheRouteToolIsOffAndNotFoundWhileItIsOn()
+      throws Exception {
+    switchRegistry(true, AreaSwitch.BANK);
+    double before = refused("trade_routes_disabled");
+
+    call(HttpMethod.GET, "/exchange/v1/trade-routes/no-such-route")
+        .andExpect(status().isNotFound())
+        .andExpect(header().doesNotExist(HttpHeaders.RETRY_AFTER))
+        .andExpect(jsonPath("$.code").value("TRADE_ROUTES_DISABLED"));
+    call(HttpMethod.POST, "/exchange/v1/trade%2Droutes")
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.code").value("TRADE_ROUTES_DISABLED"));
+    call(HttpMethod.GET, "/exchange/v1/trade-routes-archive")
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+    switchRegistry(true, AreaSwitch.TRADE_ROUTES);
+    call(HttpMethod.GET, "/exchange/v1/trade-routes/no-such-route")
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+
+    assertThat(refused("trade_routes_disabled") - before).isEqualTo(2.0d);
+    verify(quotas, never()).countWrite(anyString(), anyString());
+  }
+
+  @Test
+  void theGlobalSwitchWinsOverTheRouteToolsSwitch() throws Exception {
+    switchRegistry(false, AreaSwitch.BANK);
+
+    call(HttpMethod.GET, "/exchange/v1/trade-routes/no-such-route")
+        .andExpect(status().isServiceUnavailable())
+        .andExpect(jsonPath("$.code").value("EXCHANGE_DISABLED"));
+  }
+
+  @Test
   void anUnreadableRegistryFailsClosed() throws Exception {
     when(registryReader.current()).thenThrow(new ExchangeUnavailableException("down", null));
     double before = refused("registry_unavailable");

@@ -115,6 +115,21 @@ public enum TradeRouteProblemCode implements ProblemCode {
   /** The member keeps as many saved routes as a member may. */
   TRADE_ROUTE_SAVED_LIMIT_REACHED(HttpStatus.CONFLICT),
 
+  /** The member flies no route (REQ-TRADE-135). */
+  TRADE_ROUTE_NO_FLIGHT(HttpStatus.NOT_FOUND),
+
+  /** The member flies another route already (REQ-TRADE-135). */
+  TRADE_ROUTE_FLIGHT_RUNNING(HttpStatus.CONFLICT),
+
+  /** The flight changed while an edit of it was computed (REQ-TRADE-146). */
+  TRADE_ROUTE_FLIGHT_CHANGED(HttpStatus.CONFLICT),
+
+  /** A ship cannot have traded that much (REQ-TRADE-139). */
+  TRADE_ROUTE_TICK_OUT_OF_BOUNDS(HttpStatus.BAD_REQUEST),
+
+  /** The cargo aboard does not fit what a ship can hold today (REQ-TRADE-133). */
+  TRADE_ROUTE_FLIGHT_CARGO_ABOARD(HttpStatus.CONFLICT),
+
   /** The org unit keeps as many routes as a unit may (REQ-TRADE-093). */
   TRADE_ROUTE_UNIT_LIMIT_REACHED(HttpStatus.CONFLICT),
 

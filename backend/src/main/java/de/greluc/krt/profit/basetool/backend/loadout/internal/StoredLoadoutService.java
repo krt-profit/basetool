@@ -38,6 +38,7 @@ import org.springframework.transaction.annotation.Transactional;
 class StoredLoadoutService implements StoredLoadouts {
 
   private final LoadoutRepository loadouts;
+  private final ActiveLoadoutRepository marks;
 
   @NotNull
   @Override
@@ -49,6 +50,14 @@ class StoredLoadoutService implements StoredLoadouts {
     }
     return loadouts.findHeadersOfOwner(loadoutIds, ownerId).stream()
         .collect(Collectors.toUnmodifiableMap(LoadoutHeader::loadoutId, LoadoutHeader::shipId));
+  }
+
+  @NotNull
+  @Override
+  @Unmodifiable
+  @Transactional(readOnly = true)
+  public Set<UUID> withActiveLoadout(@NotNull Set<UUID> shipIds, @NotNull UUID ownerId) {
+    return shipIds.isEmpty() ? Set.of() : Set.copyOf(marks.findMarkedOfOwner(shipIds, ownerId));
   }
 
   @NotNull

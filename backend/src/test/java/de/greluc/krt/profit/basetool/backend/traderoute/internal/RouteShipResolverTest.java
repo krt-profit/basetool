@@ -235,7 +235,8 @@ class RouteShipResolverTest {
             UUID.randomUUID(),
             DriveSource.LOADOUT,
             true,
-            Set.of(DriveEstimate.EMPTY_LOADOUT_SLOT));
+            Set.of(DriveEstimate.EMPTY_LOADOUT_SLOT),
+            "4.10.0");
     RouteShipValues values =
         new RouteShipValues(72, List.of(1, 8), true, RouteShipDrive.of(crafted));
 

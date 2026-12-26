@@ -17,12 +17,14 @@
     </th:block>
 
     <p class="alert alert-warning" id="route-lists-not-live" role="status" hidden th:text="#{traderoute.routes.notLive}" data-testid="route-lists-not-live">Nicht alle Einheiten aktualisieren sich von selbst.</p>
-    <div id="route-lists" th:data-live-sync-topic="${routesLiveSyncTopic}" th:data-unit-topics="${unitRouteTopics}" th:data-load-error="#{traderoute.routes.refreshError}">
+    <p class="alert alert-warning" id="flight-delete-unsure" role="alert" hidden th:text="#{traderoute.routes.deleteUnsure}">Keine Antwort: Ob der Flug gel&ouml;scht ist, ist noch unklar.</p>
+    <div id="route-lists" th:data-live-sync-topic="${routesLiveSyncTopic}" th:data-unit-topics="${unitRouteTopics}" th:data-saved-limit="${savedRouteLimit}" th:data-load-error="#{traderoute.routes.refreshError}">
     <th:block th:fragment="routeLists">
         <nav class="tab-nav" th:aria-label="#{traderoute.routes.tabs}">
             <a class="tab" th:href="@{/trade-routes/routes}" th:classappend="${activeTab == 'saved'} ? 'active'" th:attr="aria-current=${activeTab == 'saved'} ? 'page' : null" data-testid="route-tab-saved"><span th:text="#{traderoute.routes.tab.saved}">Gespeichert</span> <span class="tab-count" th:text="${savedRoutes.size()} + '/' + ${savedRouteLimit}">3/50</span></a>
             <a class="tab" th:href="@{/trade-routes/routes(tab='unit')}" th:classappend="${activeTab == 'unit'} ? 'active'" th:attr="aria-current=${activeTab == 'unit'} ? 'page' : null" data-testid="route-tab-unit"><span th:text="#{traderoute.routes.tab.unit}">Einheitsrouten</span> <span class="tab-count" th:text="${unitRoutes.size()}">2</span></a>
             <a class="tab" th:href="@{/trade-routes/routes(tab='shared')}" th:classappend="${activeTab == 'shared'} ? 'active'" th:attr="aria-current=${activeTab == 'shared'} ? 'page' : null" data-testid="route-tab-shared"><span th:text="#{traderoute.routes.tab.shared}">Von mir geteilt</span> <span class="tab-count" th:text="${sharedRoutes.size()}">1</span></a>
+            <a class="tab" th:href="@{/trade-routes/routes(tab='flights')}" th:classappend="${activeTab == 'flights'} ? 'active'" th:attr="aria-current=${activeTab == 'flights'} ? 'page' : null" data-testid="route-tab-flights"><span th:text="#{traderoute.routes.tab.flights}">Meine Fl&uuml;ge</span> <span class="tab-count" th:text="${endedFlights.size()}">4</span></a>
         </nav>
 
         <th:block th:if="${activeTab == 'saved'}">
@@ -48,7 +50,7 @@
                                 <span class="chip chip--warning" th:if="${route.lastOpen() != null and route.lastOpen() != 'COMPUTABLE'}" th:text="#{${'traderoute.routes.lastOpen.' + route.lastOpen()}}">zuletzt nicht berechenbar</span>
                             </td>
                             <td class="num" th:attr="data-label=#{traderoute.routes.ships}" th:text="${route.ships()}">1</td>
-                            <td class="num" th:attr="data-label=#{traderoute.routes.perHour}" th:text="${route.profitPerHour() != null} ? ${#numbers.formatInteger(@moneyFormat.round(route.profitPerHour()), 1, 'DEFAULT')} : '&ndash;'">250.000</td>
+                            <td class="num" th:attr="data-label=#{traderoute.routes.perHour}" th:text="${route.profitPerHour() != null} ? '&asymp; ' + ${#numbers.formatInteger(@moneyFormat.round(route.profitPerHour()), 1, 'DEFAULT')} : '&ndash;'">&asymp; 250.000</td>
                             <td th:attr="data-label=#{traderoute.routes.opened}"><span class="utc-time" th:text="${route.lastOpenedAt()}"></span></td>
                             <td class="cell-actions">
                                 <th:block th:replace="~{kernel/fragments/components :: overflowMenu(id=${'saved-route-' + route.id()}, items=~{::saved-route-items})}">
@@ -98,7 +100,7 @@
                                 <span class="cell-sub" th:with="who=${route.contributorName() == null} ? #{traderoute.page.facts.former} : (${route.own()} ? #{traderoute.page.facts.you(${route.contributorName()})} : ${route.contributorName()})" th:text="#{traderoute.routes.unit.by(${who})}">eingetragen von Ada</span>
                             </td>
                             <td class="num" th:attr="data-label=#{traderoute.routes.ships}" th:text="${route.ships()}">1</td>
-                            <td class="num" th:attr="data-label=#{traderoute.routes.perHour}" th:text="${route.profitPerHour() != null} ? ${#numbers.formatInteger(@moneyFormat.round(route.profitPerHour()), 1, 'DEFAULT')} : '&ndash;'">250.000</td>
+                            <td class="num" th:attr="data-label=#{traderoute.routes.perHour}" th:text="${route.profitPerHour() != null} ? '&asymp; ' + ${#numbers.formatInteger(@moneyFormat.round(route.profitPerHour()), 1, 'DEFAULT')} : '&ndash;'">&asymp; 250.000</td>
                             <td th:attr="data-label=#{traderoute.routes.snapshot}"><time th:datetime="${route.snapshotAt()}" th:text="${route.snapshotAt()}" data-route-age></time></td>
                             <td class="cell-actions">
                                 <th:block th:replace="~{kernel/fragments/components :: overflowMenu(id=${'unit-route-' + route.id()}, items=~{::unit-route-items})}">
@@ -158,10 +160,54 @@
                 <th:block th:replace="~{kernel/fragments/components :: emptyState(titleKey='traderoute.routes.shared.empty.title', textKey='traderoute.routes.shared.empty.text')}"></th:block>
             </th:block>
         </th:block>
+
+        <th:block th:if="${activeTab == 'flights'}">
+            <p class="form-hint" data-testid="ended-flight-places"><span th:text="#{traderoute.routes.flights.places(${endedFlights.size()}, ${endedFlightLimit})}">4 von 100</span> &middot; <span th:text="#{traderoute.routes.flights.hint}">90 Tage, ohne Zeiten, nur f&uuml;r dich.</span></p>
+            <div class="card card--flush" th:unless="${endedFlights.isEmpty()}">
+                <table class="data-table data-table--stack">
+                    <thead><tr>
+                        <th scope="col" th:text="#{traderoute.routes.route}">Route</th>
+                        <th scope="col" th:text="#{traderoute.routes.flights.outcome}">Ausgang</th>
+                        <th scope="col" class="num" th:text="#{traderoute.routes.ships}">Schiffe</th>
+                        <th scope="col" class="num" th:text="#{traderoute.routes.flights.earned}">Verdient</th>
+                        <th scope="col" th:text="#{traderoute.routes.flights.ended}">Beendet</th>
+                        <th scope="col" class="cell-actions"><span class="visually-hidden" th:text="#{general.actions}">Aktionen</span></th>
+                    </tr></thead>
+                    <tbody>
+                        <tr th:each="entry : ${endedFlights}" data-testid="ended-flight-row" th:data-entry-id="${entry.id()}">
+                            <td>
+                                <a class="row-link" data-testid="row-link" th:data-flight-entry="${entry.id()}" th:href="@{/trade-routes/routes(tab='flights', entry=${entry.id()})}">
+                                    <span class="cell-title" th:text="${entry.title()}">Lorville &rarr; Area18</span>
+                                    <span class="cell-sub" th:text="#{${'traderoute.page.flight.source.' + entry.sourceKind()}}">Gespeicherte Route</span>
+                                </a>
+                            </td>
+                            <td th:attr="data-label=#{traderoute.routes.flights.outcome}"><span class="chip" th:classappend="${entry.outcome() == 'FINISHED'} ? 'chip--success'" th:text="#{${'traderoute.page.entry.outcome.' + entry.outcome()}(${entry.stopReached()})}">abgeschlossen</span></td>
+                            <td class="num" th:attr="data-label=#{traderoute.routes.ships}" th:text="${entry.ships()}">1</td>
+                            <td class="num" th:attr="data-label=#{traderoute.routes.flights.earned}"><span th:text="${#numbers.formatInteger(@moneyFormat.round(entry.earned()), 1, 'DEFAULT')}">250.000</span> <span class="cell-sub" th:text="#{traderoute.routes.flights.planned(${#numbers.formatInteger(@moneyFormat.round(entry.planned()), 1, 'DEFAULT')})}">geplant 260.000</span></td>
+                            <td th:attr="data-label=#{traderoute.routes.flights.ended}"><span class="utc-time" th:text="${entry.endedAt()}"></span></td>
+                            <td class="cell-actions">
+                                <th:block th:replace="~{kernel/fragments/components :: overflowMenu(id=${'ended-flight-' + entry.id()}, items=~{::ended-flight-items})}">
+                                    <th:block th:ref="ended-flight-items">
+                                        <a class="overflow-menu__item" role="menuitem" data-testid="ended-flight-again" th:href="@{/trade-routes(flown=${entry.id()})}" th:text="#{traderoute.page.entry.again}">Nochmal fliegen</a>
+                                        <button type="button" class="overflow-menu__item" role="menuitem" data-route-row="save-flight" th:data-id="${entry.id()}" th:data-name="${entry.title()}" th:text="#{traderoute.page.entry.save}">Als Route speichern</button>
+                                        <button type="button" class="overflow-menu__item" role="menuitem" data-route-row="delete-flight" th:data-id="${entry.id()}" th:data-name="${entry.title()}" th:text="#{traderoute.routes.delete}">L&ouml;schen</button>
+                                    </th:block>
+                                </th:block>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <th:block th:if="${endedFlights.isEmpty()}">
+                <th:block th:replace="~{kernel/fragments/components :: emptyState(titleKey='traderoute.routes.flights.empty.title', textKey='traderoute.routes.flights.empty.text')}"></th:block>
+            </th:block>
+        </th:block>
     </th:block>
     </div>
 
     <th:block th:replace="~{traderoute/fragments/route-dialogs :: renameDialog}"></th:block>
+    <th:block th:replace="~{traderoute/fragments/route-dialogs :: saveDialog}"></th:block>
+    <th:block th:replace="~{traderoute/fragments/flight-entry :: entryDialog}"></th:block>
     <th:block th:replace="~{traderoute/fragments/route-dialogs :: shareDialog}"></th:block>
     <th:block th:replace="~{traderoute/fragments/route-dialogs :: codeDialog}"></th:block>
 </main>
@@ -169,6 +215,7 @@
 
 <th:block th:fragment="pageTail">
 <th:block th:replace="~{traderoute/fragments/route-i18n :: routeI18n}"></th:block>
+<th:block th:replace="~{traderoute/fragments/flight-layer :: flightI18n}"></th:block>
 <script type="module" th:src="@{/js/traderoute/trade-routes-list.js}" th:attr="nonce=${cspNonce}"></script>
 </th:block>
 </body>

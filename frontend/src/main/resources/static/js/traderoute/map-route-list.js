@@ -27,7 +27,7 @@ import { krtHtml } from '/js/kernel/krt-html.js';
 import { localisedName } from '/js/kernel/krt-localised-name.js';
 import { isMarked } from '/js/traderoute/map-route-layer.js';
 import { decimal, distance } from '/js/traderoute/route-format.js';
-import { detourText, legTime } from '/js/traderoute/route-leg-text.js';
+import { detourText, legTime } from '/js/traderoute/route-way.js';
 import { routeText } from '/js/traderoute/route-text.js';
 import { isDangerous } from '/js/traderoute/route-warnings.js';
 

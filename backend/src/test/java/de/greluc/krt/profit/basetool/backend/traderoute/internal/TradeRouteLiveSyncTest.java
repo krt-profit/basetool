@@ -74,6 +74,18 @@ class TradeRouteLiveSyncTest {
   }
 
   @Test
+  void aMembersFlightAndItsHistoryAreAnnouncedInTheirOwnRoom() {
+    when(tool.isEnabled()).thenReturn(true);
+
+    liveSync.flightChanged(MEMBER);
+    liveSync.flightHistoryChanged(MEMBER);
+
+    LiveSyncTopic own = LiveSyncTopic.of(LiveSyncTopicClass.TRADE_ROUTES_OWN, MEMBER);
+    verify(publisher).publishAfterCommit(own, List.of("flight"));
+    verify(publisher).publishAfterCommit(own, List.of("flight-history"));
+  }
+
+  @Test
   void aUnitsChangedRouteListIsAnnouncedInTheUnitsRoomAndInTheRoomOfAllUnits() {
     UUID unit = UUID.randomUUID();
     when(tool.isEnabled()).thenReturn(true);
@@ -124,6 +136,8 @@ class TradeRouteLiveSyncTest {
     liveSync.dataVersionBuilt();
     liveSync.overheadsChanged(MEMBER);
     liveSync.savedChanged(MEMBER);
+    liveSync.flightChanged(MEMBER);
+    liveSync.flightHistoryChanged(MEMBER);
     liveSync.unitRoutesChanged(MEMBER);
     liveSync.missionRoutesChanged(MEMBER, MEMBER);
 

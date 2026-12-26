@@ -22,11 +22,13 @@ package de.greluc.krt.profit.basetool.frontend.traderoute.web;
 import de.greluc.krt.profit.basetool.frontend.kernel.layout.UsesLayoutModel;
 import de.greluc.krt.profit.basetool.frontend.kernel.livesync.LiveSyncTopicClass;
 import de.greluc.krt.profit.basetool.frontend.kernel.security.CurrentUser;
+import de.greluc.krt.profit.basetool.frontend.traderoute.client.FlightBackendClient;
 import de.greluc.krt.profit.basetool.frontend.traderoute.client.StoredRouteBackendClient;
 import de.greluc.krt.profit.basetool.frontend.traderoute.client.UnitRouteBackendClient;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.UnitRouteSummary;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.UnitRouteTarget;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -65,6 +67,12 @@ public class TradeRoutePageController {
   /** The tab with the routes of the units the member reads. */
   static final String TAB_UNIT = "unit";
 
+  /** The tab with the member's ended flights. */
+  static final String TAB_FLIGHTS = "flights";
+
+  /** The tabs of the routes beside the first one. */
+  private static final Set<String> FURTHER_TABS = Set.of(TAB_SHARED, TAB_UNIT, TAB_FLIGHTS);
+
   /** The tab with the member's saved routes, shown first. */
   static final String TAB_SAVED = "saved";
 
@@ -76,6 +84,7 @@ public class TradeRoutePageController {
 
   private final StoredRouteBackendClient routes;
   private final UnitRouteBackendClient unitRoutes;
+  private final FlightBackendClient flights;
   private final TradeRouteFeatureState featureState;
 
   /**
@@ -97,22 +106,26 @@ public class TradeRoutePageController {
    * Renders the planner.
    *
    * @param saved the saved route to open, or {@code null} to go on with the tab's working state
+   * @param flown the ended flight whose stops to plan anew, or {@code null}
    * @param model the model
    * @return the {@code traderoute/planner} view
    */
   @NotNull
   @GetMapping
   public String planner(
-      @RequestParam(required = false) @Nullable UUID saved, @NotNull Model model) {
+      @RequestParam(required = false) @Nullable UUID saved,
+      @RequestParam(required = false) @Nullable UUID flown,
+      @NotNull Model model) {
     model.addAttribute("savedRoute", saved);
+    model.addAttribute("flownFlight", flown);
     return "traderoute/planner";
   }
 
   /**
-   * Renders the member's saved routes, the units' routes and the member's shared ones.
+   * Renders the member's saved routes, the units' routes, the shared ones and the ended flights.
    *
-   * @param tab {@code unit} for the units' routes, {@code shared} for the shared ones, anything
-   *     else for the saved ones
+   * @param tab {@code unit} for the units' routes, {@code shared} for the shared ones, {@code
+   *     flights} for the ended flights, anything else for the saved ones
    * @param fragment {@code results} renders only the tabs with their list
    * @param model the model
    * @return the {@code traderoute/routes} view or its {@code routeLists} fragment
@@ -123,8 +136,7 @@ public class TradeRoutePageController {
       @RequestParam(required = false) @Nullable String tab,
       @RequestParam(required = false) @Nullable String fragment,
       @NotNull Model model) {
-    model.addAttribute(
-        "activeTab", TAB_SHARED.equals(tab) || TAB_UNIT.equals(tab) ? tab : TAB_SAVED);
+    model.addAttribute("activeTab", tab != null && FURTHER_TABS.contains(tab) ? tab : TAB_SAVED);
     model.addAttribute("savedRoutes", routes.saved());
     List<UnitRouteSummary> listed = unitRoutes.list();
     List<UnitRouteTarget> targets = unitRoutes.targets();
@@ -132,6 +144,8 @@ public class TradeRoutePageController {
     model.addAttribute("unitRouteTargets", targets);
     model.addAttribute("unitRouteTopics", topicsOf(listed, targets));
     model.addAttribute("sharedRoutes", routes.shared());
+    model.addAttribute("endedFlights", flights.ended());
+    model.addAttribute("endedFlightLimit", featureState.flightHistoryLimit());
     model.addAttribute("savedRouteLimit", featureState.savedRouteLimit());
     return "results".equalsIgnoreCase(fragment)
         ? "traderoute/routes :: routeLists"

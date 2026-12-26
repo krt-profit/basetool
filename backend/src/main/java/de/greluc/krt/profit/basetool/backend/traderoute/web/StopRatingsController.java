@@ -21,9 +21,9 @@ package de.greluc.krt.profit.basetool.backend.traderoute.web;
 
 import de.greluc.krt.profit.basetool.backend.kernel.Roles;
 import de.greluc.krt.profit.basetool.backend.platform.api.CurrentUserId;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.OwnStopRating;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingObject;
-import de.greluc.krt.profit.basetool.backend.traderoute.internal.rating.OwnStopRating;
-import de.greluc.krt.profit.basetool.backend.traderoute.internal.rating.StopRatingRequest;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.StopRatingRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.rating.StopRatingReset;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.rating.StopRatingResetResult;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.rating.StopRatingService;

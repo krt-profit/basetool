@@ -30,6 +30,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.backend.support.BoundProperties;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.MemberHoldings;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJob;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobKind;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
@@ -70,6 +71,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Consumer;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -90,6 +92,7 @@ class RouteReopeningTest {
   private final List<RouteContent> refreshed = new ArrayList<>();
   private boolean stopping;
   private StoredRoute stored;
+  private Consumer<MemberHoldings> admission = _ -> {};
 
   @BeforeEach
   void setUp() {
@@ -351,6 +354,51 @@ class RouteReopeningTest {
   }
 
   @Test
+  void anOpeningThatRefreshesTheSnapshotSharesNoComputationThatDoesNot() {
+    RouteWorld today = market(180);
+    reopening(today, fleet(today, true)).reopen(stored, OWNER, admission, null);
+
+    open(today, true);
+
+    assertThat(tasks).extracting(RouteTask::fingerprint).doesNotHaveDuplicates();
+    assertThat(refreshed).hasSize(1);
+  }
+
+  @Test
+  void aRefusedOpeningStartsNothing() {
+    IllegalStateException refusal = new IllegalStateException("not for this client");
+    admission =
+        _ -> {
+          throw refusal;
+        };
+
+    for (RouteWorld today : List.of(market(150), world("A", "B"))) {
+      assertThatThrownBy(() -> open(today, true)).isSameAs(refusal);
+    }
+
+    assertThat(tasks).isEmpty();
+    assertThat(refreshed).isEmpty();
+  }
+
+  @Test
+  void aRouteComputedWithOtherShipsStillTellsTheHangarShipItIsComparedWith() {
+    List<MemberHoldings> asked = new ArrayList<>();
+    admission = asked::add;
+    RouteContent other =
+        new RouteContent(
+            stored.content().getRequest().withShips(List.of(flying(null))),
+            stored.content().withoutHangarShips().getShips(),
+            stored.content().getRoute(),
+            "before");
+    stored = stored.computedAs(other);
+
+    RouteJob job = open(market(150), true).job();
+
+    assertThat(asked).containsExactly(new MemberHoldings(true, false));
+    assertThat(job.holdings()).isEqualTo(new MemberHoldings(true, false));
+  }
+
+  @Test
   void withoutBudgetNothingStarts() {
     doThrow(
             new TradeRouteProblemException(
@@ -368,7 +416,7 @@ class RouteReopeningTest {
   }
 
   private ReopenedRoute open(RouteWorld today, RouteShipResolver fleet) {
-    return reopening(today, fleet).reopen(stored, OWNER, refreshed::add);
+    return reopening(today, fleet).reopen(stored, OWNER, admission, refreshed::add);
   }
 
   private RouteReopening reopening(RouteWorld today, RouteShipResolver fleet) {
@@ -376,19 +424,21 @@ class RouteReopeningTest {
     when(jobs.start(any(), any())).thenAnswer(call -> run(call.getArgument(0)));
     RouteDescriber describer = new RouteDescriber(today);
     RouteDiffer differ = new RouteDiffer(market(1));
+    Clock clock = Clock.fixed(RouteWorld.NOW, ZoneOffset.UTC);
     return new RouteReopening(
         budget,
         fleet,
-        new EditPreparation(new JobRoutes(jobs), today.resolver(properties, fleet), properties),
+        new EditPreparation(
+            new JobRoutes(jobs), new FlightOnDesk(), today.resolver(properties, fleet), properties),
         new RouteEditComputation(
             new RouteComputation(properties),
             describer,
             differ,
-            new StopChoices(describer, differ, today)),
+            new StopChoices(describer, differ, today, clock)),
         new RouteDeviations(properties),
         today::data,
         jobs,
-        Clock.fixed(RouteWorld.NOW, ZoneOffset.UTC));
+        clock);
   }
 
   private RouteJob run(RouteTask task) {
@@ -407,7 +457,8 @@ class RouteReopeningTest {
         task.vanished(),
         0,
         0,
-        outcome.result());
+        outcome.result(),
+        task.holdings());
   }
 
   private static RouteShipResolver fleet(RouteWorld today, boolean owned) {

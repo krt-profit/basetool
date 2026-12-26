@@ -17,17 +17,19 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-/** The page "Routen" with the member's saved routes, the units' routes and the shared ones (REQ-TRADE-107). */
+/** The page "Routen" with the saved, the unit and the shared routes and the ended flights (REQ-TRADE-107). */
 
 import { krtLiveSync } from '/js/kernel/krt-live-sync.js';
 import { krtPageSections } from '/js/kernel/krt-page-sections.js';
 import { groupedCode, shareLink } from '/js/kernel/krt-share-code.js';
+import { deleteEntry, openEntry } from '/js/traderoute/flight-entry.js';
 import { age, time } from '/js/traderoute/route-format.js';
 import {
     copy,
     deleteRoute,
     openCodeDialog,
     openRenameDialog,
+    openSaveDialog,
     openShareDialog,
     revokeShare,
 } from '/js/traderoute/route-dialogs.js';
@@ -35,6 +37,9 @@ import {
 const LISTS = '#route-lists';
 
 const lists = /** @type {HTMLElement} */ (document.querySelector(LISTS));
+
+/** Says that nobody knows whether the entry of a flight is gone, until the lists are drawn anew. */
+const unsure = /** @type {HTMLElement} */ (document.getElementById('flight-delete-unsure'));
 
 /** Writes the codes of the list in groups and how old each stored state is. */
 function writeRows() {
@@ -53,6 +58,7 @@ const sections = krtPageSections.create({
     sections: {
         saved: { container: LISTS, fragmentValue: 'results' },
         shares: { container: LISTS, fragmentValue: 'results' },
+        'flight-history': { container: LISTS, fragmentValue: 'results' },
     },
     pageUrl: () => location.pathname + location.search,
     topic: lists.dataset.liveSyncTopic || null,
@@ -64,7 +70,7 @@ const sections = krtPageSections.create({
 /**
  * Draws the lists anew; the backend tells the member's other tabs.
  *
- * @param {'saved' | 'shares'} section what changed
+ * @param {'saved' | 'shares' | 'flight-history'} section what changed
  */
 function refresh(section) {
     sections.refresh(section, { broadcast: false });
@@ -80,6 +86,22 @@ const refreshUnits = () => refresh('saved');
  * @returns {'saved' | 'unit'} the kind
  */
 const kindOf = ({ kind }) => (kind === 'unit' ? 'unit' : 'saved');
+
+/**
+ * Saves the route of an ended flight.
+ *
+ * @param {string} entryId the entry
+ * @param {string} title its stop sequence
+ */
+const saveFlight = (entryId, title) =>
+    openSaveDialog({ entryId }, title, Number(lists.dataset.savedLimit), () => refresh('saved'));
+
+/**
+ * Opens the detail of an ended flight.
+ *
+ * @param {string} id the entry
+ */
+const showFlight = (id) => openEntry(id, (title) => saveFlight(id, title));
 
 /** @type {Record<string, (data: DOMStringMap) => void>} */
 const ACTIONS = {
@@ -97,10 +119,28 @@ const ACTIONS = {
     'copy-link': ({ code = '' }) => copy(shareLink('ROUTE', code), 'copied.link'),
     'copy-code': ({ code = '' }) => copy(groupedCode(code), 'copied.code'),
     revoke: ({ id = '' }) => revokeShare(id, () => refresh('shares')),
+    'save-flight': ({ id = '', name = '' }) => saveFlight(id, name),
+    'delete-flight': ({ id = '', name = '' }) =>
+        deleteEntry(
+            id,
+            name,
+            () => refresh('flight-history'),
+            () => {
+                unsure.hidden = false;
+                refresh('flight-history');
+            },
+        ),
 };
 
 lists.addEventListener('click', (event) => {
-    const button = /** @type {Element} */ (event.target).closest('[data-route-row]');
+    const target = /** @type {Element} */ (event.target);
+    const entry = target.closest('[data-flight-entry]')?.getAttribute('data-flight-entry');
+    if (entry && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+        event.preventDefault();
+        void showFlight(entry);
+        return;
+    }
+    const button = target.closest('[data-route-row]');
     if (!button) return;
     const { dataset } = /** @type {HTMLElement} */ (button);
     ACTIONS[dataset.routeRow ?? '']?.(dataset);
@@ -116,7 +156,12 @@ for (const topic of (lists.dataset.unitTopics ?? '').split(' ').filter(Boolean))
         },
     });
 }
-new MutationObserver(writeRows).observe(lists, { childList: true });
+const asked = new URLSearchParams(window.location.search).get('entry');
+if (asked) void showFlight(asked);
+new MutationObserver(() => {
+    unsure.hidden = true;
+    writeRows();
+}).observe(lists, { childList: true });
 writeRows();
 /** @type {HTMLElement} */ (document.getElementById('route-code')).addEventListener(
     'click',

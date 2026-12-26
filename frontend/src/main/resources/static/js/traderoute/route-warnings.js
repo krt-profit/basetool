@@ -20,7 +20,7 @@
 /** Finds what a member has to know before flying a route (REQ-TRADE-075). */
 
 import { distance, duration } from '/js/traderoute/route-format.js';
-import { countText, routeText } from '/js/traderoute/route-text.js';
+import { countText, estimateText, routeText } from '/js/traderoute/route-text.js';
 
 /** @import { RouteChoices } from '/js/traderoute/route-choices.js' */
 
@@ -76,7 +76,7 @@ function detours({ legs = [] }) {
 }
 
 /**
- * Names why the duration of a route is an estimate.
+ * Names why the duration or the cargo of a route is an estimate.
  *
  * @param {Route} route the route
  * @param {RouteJob} job its job, which names the ships
@@ -87,8 +87,9 @@ function estimates({ legs = [], stops = [] }, { ships = [] }) {
         ...legs.flatMap((leg) => leg.estimates ?? []),
         ...stops.flatMap((stop) => stop.estimates ?? []),
         ...ships.flatMap((ship) => ship.values?.drive?.estimates ?? []),
+        ...ships.flatMap((ship) => (ship.values?.scuEstimated ? ['HOLD'] : [])),
     ];
-    return names(reasons.map((reason) => routeText(`estimate.${reason}`)));
+    return names(reasons.map(estimateText));
 }
 
 /**

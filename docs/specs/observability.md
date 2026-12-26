@@ -2242,8 +2242,8 @@ reports.
   the zero registrations). The label is bounded by the registry, never by what a caller sends. The
   operations dashboard shows both per client beside the budget, and `ExchangeClientRefusalsSpike`
   (warning, 10 m) fires when one registered client is refused more than 30 times in 15 minutes for
-  anything but its own limits (`rate_limited`, `quota_exceeded`, `idempotency_in_progress`)
-  (REQ-XCH-028).
+  anything but its own limits and busy slots (`rate_limited`, `quota_exceeded`,
+  `idempotency_in_progress`, `relay_busy`, `daily_cap`, `exchange_slot_busy`) (REQ-XCH-028).
 - `basetool_exchange_clients{status}` gauge (backend) — the registry clients per status (`ACTIVE`,
   `SUSPENDED`), registered at zero for both. It is refreshed from the registry snapshot the mirror
   sync already reads — at startup, by the 60-second reconcile and after every committed registry
@@ -2274,7 +2274,9 @@ reports.
   `client_suspended`, `installation_revoked`, `client_revoked`, `scope_missing`,
   `client_version_unsupported`, `rate_limited`, `quota_exceeded`, `service_unavailable`,
   `idempotency_key_missing`, `idempotency_key_reused`, `idempotency_in_progress`,
-  `exchange_budget_exhausted`, `relay_busy` — registered at zero (REQ-XCH-028).
+  `exchange_budget_exhausted`, `relay_busy`, and for the trade routes `daily_cap` (the gateway's cap
+  on job starts) and `exchange_slot_busy` (the backend's busy search slot, counted by the relay;
+  REQ-TXCH-020) — registered at zero (REQ-XCH-028).
   `basetool_ingest_exchange_mass_changes_staged_total{client_id}` counts change sets the
   mass-change guard held back and the gateway staged for the member's confirmation (REQ-XCH-021;
   panel 74 of the operations dashboard).
@@ -2463,8 +2465,11 @@ reports.
 - `basetool_exchange_gate_refused_total{reason}` counter for every exchange-layer request the
   backend's `ExchangeGate` refused (`not_relayed` / `switch_off` / `client_unknown` /
   `client_suspended` / `scope_missing` / `installation_revoked` / `client_revoked` /
-  `revocations_unreadable`), registered at zero. The gateway checks first, so a
-  sustained rate means the two disagree: `ExchangeGateRefusing` (warning, 15 m). Each refusal of a
+  `revocations_unreadable` / `trade_route_switch_off` / `trade_route_not_permitted` /
+  `further_scope_missing`), registered at zero. The gateway checks first, so a
+  sustained rate means the two disagree: `ExchangeGateRefusing` (warning, 15 m). The alert leaves out
+  the two reasons only the backend can decide, a member without the route tool's role and a body
+  that needs a second scope (REQ-TXCH-001, REQ-TXCH-002). Each refusal of a
   relayed request answers the gateway gate's own code for it, which the relay passes to the client
   unchanged, so it is counted as the relay's `refused` outcome, not as `failed` (REQ-XCH-025). The relay's
   own refusals join `basetool_on_behalf_of_refused_total` as `forged_exchange_header`,
@@ -5421,7 +5426,7 @@ REQ-OBS-011, REQ-OBS-012 · **Issues:** #3109
 
 > [!note] Built so far: the jobs `uex_price_sync` with `TradeRoutePriceSyncStale`,
 > `uex_jump_point_sync` and `uex_distance_sync` with their legs in `ScheduledJobStale`, the job
-> `stop_rating_cleanup` with its leg, the entry and alert leg of `traderoute_flight_cleanup`, and the `TRADE_ROUTE` exclusion of the audit silence alert; everything else is specified only. The route tool's own spec holds the rules
+> `stop_rating_cleanup` and `traderoute_flight_cleanup` with their legs, the flight counters, and the `TRADE_ROUTE` exclusion of the audit silence alert; everything else is specified only. The route tool's own spec holds the rules
 > ([`trade-routes.md`](trade-routes.md), REQ-TRADE-177…182); this entry is the map the monitoring
 > plane reads them from.
 

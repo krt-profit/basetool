@@ -27,9 +27,11 @@ import { job, load, route, stop, trade } from './route-harness.mjs';
 const {
     crewCards,
     firstRoute,
+    fixedStops,
     fleetTable,
     operationRoutes,
     ownChains,
+    pinnedStops,
     plainFleet,
     plannedFleet,
     plannedShips,
@@ -45,6 +47,7 @@ const {
         'mission-route-tile',
         'mission-crew-card',
         'mission-fleet-form',
+        'mission-pinned-stops',
         'mission-route-jobs',
         'route-address',
         'route-timeline',
@@ -53,9 +56,11 @@ const {
     [
         'crewCards',
         'firstRoute',
+        'fixedStops',
         'fleetTable',
         'operationRoutes',
         'ownChains',
+        'pinnedStops',
         'plainFleet',
         'plannedFleet',
         'plannedShips',
@@ -240,6 +245,26 @@ test('the form reads the flying units with their capital, reserve and drive', ()
     ]);
 });
 
+test('the stored pins are set, and a route too long for a search offers none', () => {
+    const planned = route([stop('a', [], { pinned: true }), stop('b', [])]);
+    const switches = String(pinnedStops(planned, 6, null));
+
+    assert.match(switches, /aria-pressed="true" data-mission-pin="a">1 · Terminal a/);
+    assert.match(switches, /aria-pressed="false" data-mission-pin="b"/);
+    const long = String(pinnedStops(planned, 1, null));
+    assert.doesNotMatch(long, /data-mission-pin/);
+    assert.match(long, /mission\.pins\.long&lt;1/);
+});
+
+test('the chosen stops take the place of the stored pins, on the route and in its order', () => {
+    const planned = route([stop('a', [], { pinned: true }), stop('b', []), stop('c', [])]);
+
+    assert.deepEqual(fixedStops(planned, 6, null), ['a']);
+    assert.deepEqual(fixedStops(planned, 6, []), []);
+    assert.deepEqual(fixedStops(planned, 6, ['gone', 'c', 'b']), ['b', 'c']);
+    assert.deepEqual(fixedStops(planned, 2, ['b']), []);
+});
+
 test('an empty stop time is left out, a zero is kept', () => {
     const form = fields({
         'stopOverheads.city': { value: '0' },
@@ -305,19 +330,43 @@ test('only a computed route can be stored', () => {
     );
 });
 
+/** What a plan of a quarter of an hour shows. */
+const FLOWN = { seconds: 900, profitPerHour: 4000 };
+
+test('a tile marks the duration and the rate as estimates', () => {
+    const shown = { id: 'r1', name: 'Gold run', title: 'a → b', profit: 1000 };
+    const place = { index: 0, count: 1, manageable: false, open: false };
+
+    assert.match(
+        String(routeTile({ ...shown, ...FLOWN }, place)),
+        /<span>≈ 15 min<\/span><span>≈ 4\.000 aUEC/,
+    );
+    assert.match(String(routeTile(shown, place)), /<span>duration\.unknown&lt;.*<span>–/s);
+});
+
 test('an operation links each route to its mission and offers no write', () => {
     const markup = String(
         operationRoutes([
             {
                 missionId: 'm1',
                 missionName: '<b>Haul</b>',
-                routes: [{ id: 'r1', name: 'Gold run', title: 'a → b', ships: 2, profit: 1000 }],
+                routes: [
+                    {
+                        id: 'r1',
+                        name: 'Gold run',
+                        title: 'a → b',
+                        ships: 2,
+                        profit: 1000,
+                        ...FLOWN,
+                    },
+                ],
             },
         ]),
     );
 
     assert.ok(markup.includes('href="/missions/m1?tab=routes"') && markup.includes('Gold run'));
     assert.ok(!markup.includes('<b>') && !markup.includes('<button'));
+    assert.match(markup, /≈ 15 min.*≈ 4\.000 aUEC/s);
 });
 
 test('each stored route has its own address', () => {

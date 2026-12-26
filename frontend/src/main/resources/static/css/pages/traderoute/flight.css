@@ -1,0 +1,385 @@
+@layer base, components, page, utilities;
+
+@layer page {
+    .krt-modal-overlay:has(> .krt-modal--flight) {
+        padding: 0;
+    }
+
+    .krt-modal--flight {
+        max-width: none;
+        height: 100dvh;
+        max-height: 100dvh;
+        background: var(--surface-canvas);
+    }
+
+    .flight-layer,
+    .flight-view {
+        display: flex;
+        flex: 1 1 auto;
+        flex-direction: column;
+        min-width: 0;
+        min-height: 0;
+    }
+
+    .flight-head,
+    .flight-body > *,
+    .flight-foot > * {
+        width: 100%;
+        max-width: 60rem;
+        margin-inline: auto;
+    }
+
+    .flight-head {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--space-2);
+        padding: var(--space-3) var(--space-4);
+    }
+
+    .flight-head__line {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--space-2) var(--space-4);
+    }
+
+    .flight-head__name,
+    .flight-step__name,
+    .flight-head p,
+    .flight-step p {
+        min-width: 0;
+        margin: 0;
+        overflow-wrap: anywhere;
+    }
+
+    .flight-meter {
+        height: 6px;
+    }
+
+    .flight-money {
+        font-variant-numeric: tabular-nums;
+    }
+
+    .flight-ship {
+        display: flex;
+        align-items: center;
+        gap: var(--space-2);
+        min-width: 0;
+    }
+
+    .flight-ship > select {
+        min-width: 0;
+        max-width: 100%;
+    }
+
+    .flight-body {
+        display: grid;
+        flex: 1 1 auto;
+        grid-template-columns: minmax(0, 1fr);
+        align-content: start;
+        gap: var(--space-4);
+    }
+
+    .flight-notice {
+        width: 100%;
+        max-width: 60rem;
+        margin-inline: auto;
+        padding: var(--space-2) var(--space-4) 0;
+    }
+
+    .flight-notice[hidden] {
+        display: none;
+    }
+
+    .flight-step,
+    .flight-next,
+    .flight-jobs,
+    .flight-next__stops {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--space-3);
+    }
+
+    .flight-jobs,
+    .flight-next__stops {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    .flight-step__name {
+        font-size: var(--fs-h1);
+        line-height: 1.2;
+    }
+
+    .flight-step__name:focus {
+        outline: none;
+    }
+
+    .flight-step__figures {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: var(--space-1) var(--space-4);
+        font-variant-numeric: tabular-nums;
+    }
+
+    .flight-step__figures > strong {
+        font-size: var(--fs-h2);
+    }
+
+    .flight-detour {
+        display: grid;
+        gap: var(--space-2);
+        margin: 0;
+        font-size: var(--fs-h3);
+    }
+
+    .flight-detour > p {
+        font-size: var(--fs-body);
+    }
+
+    .flight-way {
+        display: grid;
+        gap: var(--space-2);
+        margin: 0;
+        padding-left: var(--space-6);
+        font-weight: var(--fw-bold);
+    }
+
+    .flight-job {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--space-2);
+        padding: var(--space-2) var(--space-3);
+        background: var(--surface-inset);
+        border-radius: var(--radius-tile);
+    }
+
+    .flight-job[data-side='SALE'] .route-cargo__side {
+        color: var(--color-success-text);
+    }
+
+    .flight-job__line,
+    .flight-values {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--space-2) var(--space-3);
+        min-width: 0;
+    }
+
+    .flight-job__line {
+        align-items: center;
+    }
+
+    .flight-adjust {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--space-3);
+    }
+
+    .flight-adjust .route-index {
+        top: 0;
+    }
+
+    .flight-adjust .trade-stop--done,
+    .flight-adjust .route-index__chip[data-done] {
+        color: var(--color-gray-2-text);
+    }
+
+    .flight-adjust .trade-stop--done {
+        background: none;
+        border-style: dashed;
+    }
+
+    .flight-last {
+        margin: 0;
+        padding: var(--space-3) var(--space-4);
+        border: 1px dashed var(--control-border);
+        border-radius: var(--radius-tile);
+    }
+
+    .flight-entry {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--space-3);
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    .flight-entry__trade {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: var(--space-1) var(--space-3);
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+
+    .flight-entry__trade[data-side='SALE'] .route-cargo__side {
+        color: var(--color-success-text);
+    }
+
+    .flight-job__acts {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--space-2);
+        margin-left: auto;
+    }
+
+    .flight-job__acts > button,
+    .flight-step .route-marked > button,
+    .flight-card .route-actions > button {
+        min-height: var(--touch-target);
+    }
+
+    .flight-values {
+        align-items: flex-end;
+    }
+
+    .flight-values > .form-group {
+        flex: 1 1 8rem;
+        min-width: 0;
+        margin: 0;
+    }
+
+    .flight-values input {
+        width: 100%;
+    }
+
+    .flight-values input,
+    .flight-values > button {
+        min-height: var(--touch-target);
+    }
+
+    .flight-job__saving {
+        color: var(--color-gray-2-text);
+        animation: flight-saving 0s 400ms both;
+    }
+
+    @keyframes flight-saving {
+        from {
+            visibility: hidden;
+        }
+    }
+
+    .flight-job__instead {
+        color: var(--color-warning-text);
+    }
+
+    .flight-card {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--space-3);
+    }
+
+    .flight-hint,
+    .flight-conflict {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--space-2);
+        margin: 0;
+    }
+
+    .flight-hint > button {
+        justify-self: start;
+        min-height: var(--touch-target);
+    }
+
+    .flight-conflict > ul {
+        margin: 0;
+        padding-left: var(--space-6);
+    }
+
+    .flight-hint p,
+    .flight-conflict p,
+    .flight-conflict li,
+    .flight-card p {
+        margin: 0;
+        overflow-wrap: anywhere;
+    }
+
+    .flight-job__tick {
+        display: flex;
+        flex: 1 1 16rem;
+        align-items: center;
+        gap: var(--space-3);
+        min-height: var(--touch-target);
+        margin: 0;
+        cursor: pointer;
+    }
+
+    .flight-job__box {
+        flex: none;
+        width: 1.75rem;
+        height: 1.75rem;
+        margin: 0;
+    }
+
+    .flight-job__what {
+        display: flex;
+        flex: 1 1 auto;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 0 var(--space-4);
+        min-width: 0;
+        overflow-wrap: anywhere;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .flight-next__stop {
+        display: flex;
+        gap: var(--space-3);
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+
+    .flight-next__stop p {
+        margin: 0;
+    }
+
+    .flight-next > button {
+        justify-self: start;
+    }
+
+    .flight-foot {
+        max-width: none;
+        padding-bottom: calc(var(--space-3) + env(safe-area-inset-bottom));
+    }
+
+    .flight-foot[hidden] {
+        display: none;
+    }
+
+    .flight-foot > .btn {
+        flex: 1 1 10rem;
+        width: auto;
+        max-width: 20rem;
+        min-height: var(--touch-target);
+        margin-inline: 0;
+    }
+
+    .flight-foot > .btn[aria-disabled='true'] {
+        opacity: 0.45;
+        cursor: not-allowed;
+    }
+
+    @media (width <= 768px) {
+        .flight-head__line {
+            flex-direction: column;
+            align-items: stretch;
+        }
+
+        .flight-foot > .btn {
+            flex-basis: 8rem;
+            max-width: none;
+        }
+
+        .flight-foot > .btn:first-child:nth-last-child(3),
+        .flight-values > button {
+            flex-basis: 100%;
+        }
+    }
+}

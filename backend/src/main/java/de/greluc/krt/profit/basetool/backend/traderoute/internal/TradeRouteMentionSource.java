@@ -46,6 +46,14 @@ public class TradeRouteMentionSource implements PersonMentionSource {
 
   private static final String RATING_TABLE = "trade_route_stop_rating";
 
+  private static final String FLIGHT_TABLE = "trade_route_flight";
+
+  private static final String FLIGHT_PLAN_TABLE = "trade_route_flight_plan";
+
+  private static final String FLIGHT_LOADING_TABLE = "trade_route_flight_loading";
+
+  private static final String FLIGHT_HISTORY_TABLE = "trade_route_flight_history";
+
   private static final String AREA = "TRADE_ROUTE";
 
   @Override
@@ -57,12 +65,14 @@ public class TradeRouteMentionSource implements PersonMentionSource {
         new Target(AREA, UNIT_TABLE, "name", "id", null),
         new Target(AREA, UNIT_TABLE, "note", "id", null),
         new Target(AREA, MISSION_TABLE, "name", "id", null),
-        new Target(AREA, MISSION_TABLE, "note", "id", null));
+        new Target(AREA, MISSION_TABLE, "note", "id", null),
+        new Target(AREA, FLIGHT_TABLE, "source_name", "id", null));
   }
 
   /**
    * Exempts the stop sequence, which holds terminal names of the catalogue, the data version, and
-   * the ids and the client of a stop report.
+   * the ids and the client of a stop report. A flight has no name and no note: its text columns are
+   * the stop sequence, the data version, the id of the client that wrote last and codes.
    *
    * @return the columns
    */
@@ -81,6 +91,15 @@ public class TradeRouteMentionSource implements PersonMentionSource {
         RATING_TABLE + ".rated_object",
         RATING_TABLE + ".origin",
         RATING_TABLE + ".scale",
-        RATING_TABLE + ".side");
+        RATING_TABLE + ".side",
+        FLIGHT_TABLE + ".source_kind",
+        FLIGHT_TABLE + ".last_client",
+        FLIGHT_TABLE + ".data_version",
+        FLIGHT_PLAN_TABLE + ".data_version",
+        FLIGHT_LOADING_TABLE + ".side",
+        FLIGHT_HISTORY_TABLE + ".source_kind",
+        FLIGHT_HISTORY_TABLE + ".outcome",
+        FLIGHT_HISTORY_TABLE + ".title",
+        FLIGHT_HISTORY_TABLE + ".data_version");
   }
 }

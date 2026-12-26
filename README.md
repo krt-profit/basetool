@@ -483,6 +483,9 @@ value outside its contract:
 | `traderoute.ratings.min-members.danger`, `.bugs`, `.availability` | `3`, `3`, `2` | From how many members on a rating threshold applies; at least 1 ([REQ-TRADE-125](docs/specs/trade-routes.md#req-trade-125--below-the-minimum-count-an-aggregate-is-shown-marked-and-filters-nothing)). |
 | `traderoute.ratings.report-budget` | `60` | How many reports a member may make within an hour; at least 1. |
 | `traderoute.ratings.cleanup-cron` | `0 40 3 * * *` | When the daily deletion of ended reports starts, in UTC. |
+| `traderoute.flight.expiry` | `P7D` | After which time without a write a running flight ends as expired; at least one hour ([REQ-TRADE-149](docs/specs/trade-routes.md#req-trade-149--a-flight-ends-finished-abandoned-or-expired)). |
+| `traderoute.flight.history-retention` | `P90D` | How long an ended flight stays in its member's history; at least one day. |
+| `traderoute.flight.cleanup-cron` | `0 50 3 * * *` | When the daily job ends expired flights and deletes old history entries, in UTC. |
 | `traderoute.snapshot.max-age` | `PT15M` | How long a replica computes on its data before it reads them again without an announced change; at least one second. |
 | `traderoute.snapshot.check-interval` | `PT1M` | Pause between two checks whether the data in memory is current and the switch is on. |
 | `traderoute.time.stop-overhead.space-station`, `.outpost`, `.city`, `.other` | `4`, `5`, `10`, `5` | Minutes a stop costs beside the loading, per kind of place, unless the member sets their own (`0`–`120`). |

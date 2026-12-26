@@ -69,7 +69,7 @@ class AssetReferenceResolutionTest {
     Set<String> linked = new TreeSet<>();
     AssetReferences.inTemplates(RESOURCES.resolve("templates"))
         .forEach(reference -> linked.add(reference.url()));
-    linked.addAll(new ModuleImportMap(path -> path).importClosure(Set.copyOf(linked)));
+    linked.addAll(new ModuleImportMap(path -> path, List.of()).importClosure(Set.copyOf(linked)));
 
     assertThat(orphans(RESOURCES, linked))
         .as("scripts and stylesheets no template links and no linked module imports")

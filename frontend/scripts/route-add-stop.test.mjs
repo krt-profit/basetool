@@ -21,7 +21,8 @@
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { CHOICES, job, load, route, SHIPS, stop } from './route-harness.mjs';
+import { miniDocument } from './mini-dom.mjs';
+import { CHOICES, job, load, route, SHIPS, stop, trade } from './route-harness.mjs';
 
 const names = [
     'CandidatePanel',
@@ -84,9 +85,11 @@ function tab() {
     });
 }
 
+/** Stands in for an element whose markup a test reads as text. */
+const textRoot = () => ({ innerHTML: '', addEventListener: () => {}, querySelector: () => null });
+
 /** Builds a panel whose job answers at once. */
-function panel(candidates, { storage = tab(), answers } = {}) {
-    const root = { innerHTML: '', addEventListener: () => {}, querySelector: () => null };
+function panel(candidates, { storage = tab(), answers, root = textRoot() } = {}) {
     const asked = [];
     const waiting = answers ?? [{ ok: true, body: job([], { result: { candidates } }) }];
     const drawn = new CandidatePanel(root, choices, {
@@ -148,6 +151,31 @@ test('the switch ranks anew and keeps its value in the tab', async () => {
     assert.equal(drawn.holds(), false);
     assert.equal(readChosen(storage).hold, false);
     assert.deepEqual(readChosen(tab()), { key: 'withOnwardFlight', hold: true });
+});
+
+test('the found terminals leave the focus on the switch that asked for them', async () => {
+    const page = miniDocument('<div id="panel"></div>');
+    const root = page.getElementById('panel');
+    const { drawn } = panel(both, { root });
+    drawn.show(ask());
+    root.querySelector('[data-route-hold="true"]').focus();
+    await settle();
+
+    assert.match(root.textContent, /Terminal c/);
+    assert.ok(page.activeElement === root.querySelector('[data-route-hold="true"]'));
+});
+
+test('a stop right before the end terminal buys for that terminal', async () => {
+    const buying = { ...candidate('b'), stop: stop('b', [trade('PURCHASE')]) };
+    const shown = async (extra) => {
+        const { drawn, root } = panel({ upToHere: [buying], withOnwardFlight: null });
+        drawn.show(ask({ request: draftOf({ endTerminalId: 'c' }), ...extra }));
+        await settle();
+        return String(root.innerHTML);
+    };
+
+    assert.match(await shown({}), /candidate\.buysFor&lt;Terminal c\|/);
+    assert.match(await shown({ appended: false, holdable: false }), /candidate\.buys&lt;/);
 });
 
 test('one ranking alone names its reason', async () => {

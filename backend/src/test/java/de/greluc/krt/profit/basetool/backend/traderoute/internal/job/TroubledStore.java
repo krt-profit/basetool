@@ -25,6 +25,7 @@ import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiPredicate;
 
 /** A shared store that is unreachable for the commands a test names, and notes every command. */
@@ -43,6 +44,7 @@ final class TroubledStore {
   private final SharedStore real;
   private volatile Trouble trouble = Trouble.LOST;
   private volatile BiPredicate<String, String> hit = (_, _) -> false;
+  private final AtomicReference<Interruption> next = new AtomicReference<>();
 
   TroubledStore(SharedStore real) {
     this.real = real;
@@ -58,6 +60,11 @@ final class TroubledStore {
     hit = (_, _) -> false;
   }
 
+  /** Runs something once, right before the next command of that name on that key. */
+  void justBefore(String command, String key, Runnable step) {
+    next.set(new Interruption(command + " " + key, step));
+  }
+
   SharedStore store() {
     return (SharedStore)
         Proxy.newProxyInstance(
@@ -68,6 +75,10 @@ final class TroubledStore {
     String key = (String) arguments[0];
     String name = command.getName() + " " + key;
     asked.add(name);
+    Interruption due = next.get();
+    if (due != null && due.name().equals(name) && next.compareAndSet(due, null)) {
+      due.step().run();
+    }
     boolean fails = hit.test(command.getName(), key);
     if (fails && trouble == Trouble.LOST) {
       throw refusal(name);
@@ -91,4 +102,12 @@ final class TroubledStore {
     refused.add(name);
     return new RouteJobsUnavailableException(new IllegalStateException(name));
   }
+
+  /**
+   * What happens right before a command.
+   *
+   * @param name the command with its key
+   * @param step what is run
+   */
+  private record Interruption(String name, Runnable step) {}
 }

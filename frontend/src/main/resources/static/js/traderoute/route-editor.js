@@ -35,7 +35,7 @@ import {
     releasing,
     without,
 } from '/js/traderoute/route-stops.js';
-import { routeText } from '/js/traderoute/route-text.js';
+import { refusedText, routeText } from '/js/traderoute/route-text.js';
 import { computedRoute, stateOf } from '/js/traderoute/route-work.js';
 
 /** @import { RouteChoices } from '/js/traderoute/route-choices.js' */
@@ -72,12 +72,19 @@ const HOW_OF_MODE = /** @type {const} */ ({
  */
 
 /**
+ * The route an edit starts from: one a job computed, or the one of a flight.
+ *
+ * @typedef {{ jobId: string | undefined, routeIndex: number }
+ *     | { flightId: string | undefined, routeCounter: number | undefined }} EditBase
+ */
+
+/**
  * What the body of an edit names.
  *
  * @typedef {object} EditBody
- * @property {{ jobId: string | undefined, routeIndex: number }} [base] the route it starts from
+ * @property {EditBase} [base] the route it starts from
  * @property {RouteDraft} [request] the request, left out for the one of the base
- * @property {EditStop[]} stops every stop but a round trip's return
+ * @property {EditStop[]} [stops] every stop but a round trip's return, left out for those of the base
  * @property {ApiDto<'RouteMark'>[]} [marks] the marks, left out for those of the base
  * @property {string[]} [removedTerminalIds] what stays off, left out for what the base has
  */
@@ -159,6 +166,21 @@ export class RouteEditor {
     route() {
         const { job, index } = this.state();
         return /** @type {Route} */ (job.result?.routes?.[index]);
+    }
+
+    /** @returns {RouteDraft} the request the shown route answers */
+    request() {
+        return this.state().asked ?? this.work.draft;
+    }
+
+    /** @returns {ApiDto<'RouteJobShip'>[]} the ships that fly the shown route */
+    ships() {
+        return this.state().job.ships ?? [];
+    }
+
+    /** @returns {number} the first stop whose cargo can change, which is every one before a flight */
+    openStop() {
+        return 0;
     }
 
     /** @returns {Route[]} the plans before the shown one, the newest first */
@@ -409,6 +431,16 @@ export class RouteEditor {
     }
 
     /**
+     * Adds alternatives to the plan (REQ-TRADE-060).
+     *
+     * @param {ApiDto<'RouteTakenTrade'>[]} taken the alternatives
+     * @param {string} about the names of their commodities
+     */
+    addTrades(taken, about) {
+        this.ask({ mode: 'ADD', taken, what: 'taken', about });
+    }
+
+    /**
      * Makes the first route of a build from its start and a second stop (REQ-TRADE-069).
      *
      * @param {{ id: string, name: string }} terminal the second stop
@@ -587,7 +619,7 @@ export class RouteEditor {
         const [route] = job.result?.routes ?? [];
         if (!route) {
             const refusal = job.result?.refusal;
-            this.fail(routeText(refusal ? `refused.${refusal}` : 'status.ABORTED'));
+            this.fail(refusal ? refusedText(refusal) : routeText('status.ABORTED'));
             return;
         }
         this.history(pending.tab).add({

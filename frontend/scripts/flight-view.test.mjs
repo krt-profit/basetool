@@ -1,0 +1,223 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+/** Tests of the flight view on the planner page: the leg, the stop, what follows and a reader's view. */
+
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { flight, later, load as job } from './flight-harness.mjs';
+import { FLIGHT, openFlight } from './flight-page.mjs';
+import { leg } from './route-harness.mjs';
+
+/** Answers a move with the flight at the wanted step. */
+const moving = (state) => ({
+    [`POST ${FLIGHT}/flight-1/position`]: ({ toStep }) => ({
+        body: later(state, { step: toStep }, toStep),
+    }),
+});
+
+test('the flight of the address opens over the page and names itself', async () => {
+    const { did, document, text } = await openFlight(flight(['a', 'b']));
+    assert.ok(did.opened.includes('flight-layer'));
+    assert.match(document.getElementById('flight-layer-title').textContent, /^flight\.heading</);
+    assert.match(text(), /Terminal a → Terminal b/);
+    assert.match(text(), /flight\.money<1\.000 aUEC\|/);
+});
+
+test('the head names the stored route, and the kind of source where nobody knows its name', async () => {
+    const heading = async (source) => {
+        const { document } = await openFlight(flight(['a', 'b'], source));
+        return document.getElementById('flight-layer-title').textContent;
+    };
+    assert.match(await heading({ sourceKind: 'UNIT', sourceName: 'Goldrunde' }), /<Goldrunde\|/);
+    for (const sourceKind of ['SHARED', 'SAVED', 'UNIT', 'COMPUTED']) {
+        const shown = await heading({ sourceKind, sourceName: null });
+        assert.ok(shown.includes(`flight.source.${sourceKind}`), shown);
+    }
+});
+
+test('without a flight the page says so and opens nothing', async () => {
+    const { did } = await openFlight(null);
+    assert.deepEqual(did.opened, []);
+    assert.match(did.errors[0], /^flight\.none/);
+});
+
+test('a segment stands for each stop, filled up to the last one reached', async () => {
+    const { view } = await openFlight(flight(['a', 'b', 'c'], { step: 3 }));
+    const steps = view().querySelectorAll('.step-meter__step');
+    assert.deepEqual(
+        steps.map((step) => step.matches('.is-reached')),
+        [true, true, false],
+    );
+    assert.match(
+        view().querySelector('.step-meter').getAttribute('aria-label'),
+        /flight\.position\.leg<3\|3>/,
+    );
+});
+
+test('the leg names its target, the figures, the cargo aboard and the gateways as steps', async () => {
+    const way = leg({
+        sections: [
+            { kind: 'TUNNEL', tunnel: { fromSystemName: 'Stanton', toSystemName: 'Pyro' } },
+            { kind: 'TUNNEL', tunnel: { fromSystemName: 'Pyro', toSystemName: 'Nyx' } },
+        ],
+        detour: {
+            closed: [
+                { tunnel: { fromSystemName: 'Stanton', toSystemName: 'Nyx' }, reason: 'AVOIDED' },
+            ],
+            extraSeconds: 120,
+        },
+    });
+    const state = flight(['a', 'b'], {
+        step: 1,
+        shipStates: [{ aboard: [{ commodityId: 'gold', scu: 8, value: 40 }] }],
+    });
+    state.route.legs = [way];
+    const { view, text } = await openFlight(state);
+    assert.match(text(), /flight\.leg\.to<Terminal b\|/);
+    assert.match(text(), /5 min2 Gmflight\.aboard<8\|/);
+    assert.deepEqual(
+        view()
+            .querySelectorAll('.flight-way li')
+            .map((step) => step.textContent),
+        ['flight.jump<Stanton|Pyro>', 'flight.jump<Pyro|Nyx>'],
+    );
+    const warning = view().querySelector('.flight-detour').textContent;
+    assert.match(warning, /detour\.not<Stanton – Nyx/);
+    assert.match(warning, /detour\.via<Pyro\|/);
+    assert.match(warning, /flight\.detour\.game/);
+});
+
+test('a reason for an estimate the page has no words for stands as another reason', async () => {
+    const state = flight(['a', 'b'], { step: 1 });
+    state.route.legs = [leg({ estimates: ['SUBSTITUTE_VALUES'] })];
+    const { view, window, held, signal } = await openFlight(state);
+    const reason = () => view().querySelector('.flight-step__figures .chip').getAttribute('title');
+    assert.match(reason(), /^estimate\.SUBSTITUTE_VALUES</);
+    const texts = window.krtRouteI18n;
+    window.krtRouteI18n = new Proxy(
+        {},
+        { get: (_none, key) => (key === 'estimate.BRAND_NEW' ? undefined : texts[key]) },
+    );
+    held.state = later(state, {
+        route: { ...state.route, legs: [leg({ estimates: ['BRAND_NEW'] })] },
+    });
+    await signal();
+    assert.match(reason(), /^estimate\.other</);
+});
+
+test('"Angekommen", "Zurück" and "Stopp erledigt" move the convoy one step from where it shows', async () => {
+    const state = flight(['a', 'b', 'c'], { step: 1 });
+    const { press, asked, view } = await openFlight(state, moving(state));
+    const moves = () => asked(`POST ${FLIGHT}/flight-1/position`).map(({ payload }) => payload);
+    await press('[data-flight-act="on"]');
+    assert.deepEqual(moves().at(-1), { fromStep: 1, toStep: 2 });
+    assert.match(view().querySelector('#flight-step').textContent, /Terminal b/);
+    assert.ok(view().querySelector('[data-flight-act="back"]') === null);
+    await press('[data-flight-act="on"]');
+    assert.deepEqual(moves().at(-1), { fromStep: 2, toStep: 3 });
+    await press('[data-flight-act="back"]');
+    assert.deepEqual(moves().at(-1), { fromStep: 3, toStep: 2 });
+});
+
+test('a step nobody confirmed says so and leaves the convoy where it is', async () => {
+    const state = flight(['a', 'b'], { step: 1 });
+    const { press, notice, view } = await openFlight(state, {
+        [`POST ${FLIGHT}/flight-1/position`]: () => ({ status: 409, body: { detail: 'stale' } }),
+    });
+    await press('[data-flight-act="on"]');
+    assert.match(notice(), /^flight\.not\.changed/);
+    assert.match(view().querySelector('#flight-step').textContent, /flight\.leg\.to/);
+});
+
+test('"Danach" shows three stops of a route of ten and opens the rest in place', async () => {
+    const ids = Array.from({ length: 10 }, (_none, index) => `t${index}`);
+    const { view, press } = await openFlight(flight(ids));
+    const names = () =>
+        view()
+            .querySelectorAll('.flight-next__stop strong')
+            .map((name) => name.textContent);
+    assert.deepEqual(names(), ['Terminal t1', 'Terminal t2', 'Terminal t3']);
+    assert.match(
+        view().querySelector('[data-flight-act="next"]').textContent,
+        /flight\.next\.more<6\|/,
+    );
+    await press('[data-flight-act="next"]');
+    assert.equal(names().length, 9);
+    assert.match(
+        view().querySelector('[data-flight-act="next"]').textContent,
+        /flight\.next\.less/,
+    );
+    await press('[data-flight-act="next"]');
+    assert.equal(names().length, 3);
+});
+
+test('the choice of a ship shows its share, sales first', async () => {
+    const state = flight(['a', 'b'], {
+        ships: [{ shipTypeId: 'cutlass' }, { hangarShipId: 'mine' }],
+        loadingJobs: [
+            job('buy-1', 0, 'PURCHASE'),
+            job('buy-2', 0, 'PURCHASE', { ship: 1 }),
+            job('sell-2', 0, 'SALE', { ship: 1 }),
+        ],
+    });
+    const { view } = await openFlight(state);
+    const rows = () =>
+        view()
+            .querySelectorAll('[data-flight-job]')
+            .map((row) => row.dataset.flightJob);
+    assert.deepEqual(rows(), ['sell-2', 'buy-1', 'buy-2']);
+    const choice = view().querySelector('[data-flight-ship]');
+    choice.value = '1';
+    choice.fire('change');
+    assert.deepEqual(rows(), ['sell-2', 'buy-2']);
+});
+
+test('a change of another device shows in place with a word about it, its end closes the layer', async () => {
+    const state = flight(['a', 'b']);
+    const { held, signal, did, view } = await openFlight(state);
+    held.state = later(state, { step: 1 });
+    await signal();
+    assert.match(view().querySelector('#flight-step').textContent, /flight\.leg\.to/);
+    assert.match(did.successes.at(-1), /^flight\.foreign/);
+    held.state = null;
+    await signal();
+    assert.match(did.successes.at(-1), /^flight\.over/);
+    assert.equal(did.closed.length, 1);
+});
+
+test("a reader's view carries no enabled write control", async () => {
+    const { module, document } = await openFlight(null);
+    const state = flight(['a', 'b']);
+    const store = { flight: state, listen: () => () => {} };
+    const host = document.createElement('div');
+    document.body.append(host);
+    new module.FlightView(host, {
+        store,
+        choices: { terminal: () => undefined, commodity: () => undefined, shipName: () => 'Rosi' },
+        rights: { fly: false, abandon: false },
+        ratings: { read: async () => null, report: () => {} },
+    });
+    assert.match(host.textContent, /flight\.readOnly/);
+    const boxes = host.querySelectorAll('input');
+    assert.equal(boxes.length, 1);
+    assert.ok(boxes.every((box) => box.disabled));
+    assert.ok(host.querySelector('[data-flight-act="on"]') === null);
+    assert.ok(host.querySelector('[data-flight-act="back"]') === null);
+});

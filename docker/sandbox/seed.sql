@@ -481,3 +481,7 @@ UPDATE exchange_settings
 SET job_order_writes_enabled = true, job_order_writes_updated_at = now(),
     job_order_writes_version = job_order_writes_version + 1
 WHERE id = 1 AND NOT job_order_writes_enabled;
+
+UPDATE system_setting
+SET setting_value = 'true', version = version + 1
+WHERE setting_key = 'traderoutes.enabled' AND setting_value <> 'true';

@@ -86,7 +86,7 @@ class ExchangeClientGaugesTest {
             id,
             new ExchangeRegistrySnapshot.Client(
                 id, status, List.of("exchange.connect"), null, null, null, null, null, null)));
-    return new ExchangeRegistrySnapshot(Set.of(ExchangeSwitch.GLOBAL), clients);
+    return new ExchangeRegistrySnapshot(Set.of(ExchangeSwitch.GLOBAL), true, clients);
   }
 
   /**

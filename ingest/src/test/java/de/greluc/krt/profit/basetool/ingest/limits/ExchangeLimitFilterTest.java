@@ -107,7 +107,8 @@ class ExchangeLimitFilterTest {
           "exchange.blueprints.write",
           "exchange.hangar.read",
           "exchange.hangar.write",
-          "exchange.catalog.manufacturers.read");
+          "exchange.catalog.manufacturers.read",
+          "exchange.traderoutes.plan");
   private static final String CATALOG_ENTRY = "/exchange/v1/catalog/manufacturers";
   private static final String CATALOG_PAGE = CATALOG_ENTRY + "/v/7/1";
   private static final String BACKEND_CATALOG_ENTRY =
@@ -174,6 +175,32 @@ class ExchangeLimitFilterTest {
         .andExpect(status().isTooManyRequests())
         .andExpect(header().exists(HttpHeaders.RETRY_AFTER))
         .andExpect(jsonPath("$.code").value("RATE_LIMITED"));
+  }
+
+  @Test
+  void theDailyJobCapIsCountedOnceUnderItsReasonAndClient() throws Exception {
+    when(registryReader.current())
+        .thenReturn(ExchangeTestSupport.registryWithEveryArea(GRANTS, null, 5));
+    when(quotas.countTradeRouteJob(CLIENT, member)).thenReturn(301L);
+    double before = refused("daily_cap");
+
+    call(HttpMethod.POST, "/exchange/v1/trade-routes/jobs/search")
+        .andExpect(status().isTooManyRequests())
+        .andExpect(header().string(HttpHeaders.RETRY_AFTER, "3600"))
+        .andExpect(jsonPath("$.code").value("TRADE_ROUTE_DAILY_CAP"));
+
+    assertThat(refused("daily_cap") - before).isEqualTo(1.0);
+  }
+
+  private double refused(String reason) {
+    return meterRegistry
+        .counter(
+            MetricNames.EXCHANGE_REFUSED,
+            MetricNames.TAG_REASON,
+            reason,
+            MetricNames.TAG_CLIENT_ID,
+            CLIENT)
+        .count();
   }
 
   @Test

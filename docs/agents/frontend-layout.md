@@ -16,7 +16,9 @@ outside these packages.
 
 - **The kernel takes nothing domain-specific and reaches into no domain.** Its remaining reaches
   are frozen in `KernelDomainReachTest` and may only shrink: a new one fails the build. Invert it
-  instead — move the shared type into `kernel.model`, or let the domain supply the value.
+  instead — move the shared type into `kernel.model`, or let the domain supply the value. A kernel
+  template names no fragment outside `kernel/` (same test, no exceptions): what a domain shows
+  below the page header is a `HeaderSlot` bean of that domain (REQ-FE-033).
 - **Every DTO of the backend seam carries `@DtoMirror`** (`frontend.kernel.model.DtoMirror`): the DTO
   contract tests find mirrors by it, not by package. A `*Dto`, `*Request` or `*Response` type in a
   model package without it fails the build; anything else without it is invisible to those tests.

@@ -17,24 +17,58 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-/** Reads the texts the pages of the route tool provide in `krtRouteI18n`. */
+/** Reads the texts the fragments of the route tool provide. */
 
 import { krtI18nText } from '/js/kernel/krt-i18n.js';
 
 /**
+ * Finds a text among those the page's fragments provide: the route's, the flight's and the bar's.
+ *
+ * @param {string} key the text's name
+ * @returns {string | undefined} the text, or undefined when the page has none
+ */
+function provided(key) {
+    return (
+        window.krtRouteI18n?.[key] ?? window.krtFlightI18n?.[key] ?? window.krtFlightBarI18n?.[key]
+    );
+}
+
+/**
  * Reads a text and fills its placeholders.
  *
- * @param {string} key the text's name in `krtRouteI18n`
+ * @param {string} key the text's name
  * @param {...(string | number)} values what stands for `{0}`, `{1}` and so on
  * @returns {string} the text
  */
 export function routeText(key, ...values) {
-    const text = krtI18nText((window.krtRouteI18n || {})[key], `krtRouteI18n.${key}`);
+    const text = krtI18nText(provided(key), `krtRouteI18n.${key}`);
     return values.reduce(
         (/** @type {string} */ filled, value, index) =>
             filled.replaceAll(`{${index}}`, () => String(value)),
         text,
     );
+}
+
+/**
+ * Says why a value is an estimate.
+ *
+ * @param {string} reason the reason the server names
+ * @returns {string} its text, or that of any other reason when the page has none for it
+ */
+export function estimateText(reason) {
+    const key = `estimate.${reason}`;
+    return routeText(provided(key) ? key : 'estimate.other');
+}
+
+/**
+ * Says why a route cannot be planned.
+ *
+ * @param {string} code the problem code of the server
+ * @returns {string} its text, or that of any other reason when the page has none for it
+ */
+export function refusedText(code) {
+    const key = `refused.${code}`;
+    return routeText(provided(key) ? key : 'refused.other');
 }
 
 /**

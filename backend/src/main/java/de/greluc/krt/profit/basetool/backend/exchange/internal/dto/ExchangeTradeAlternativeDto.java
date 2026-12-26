@@ -1,0 +1,44 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.exchange.internal.dto;
+
+import org.jetbrains.annotations.NotNull;
+
+/**
+ * What else a stop can load for a later one while the rest of the plan stays (REQ-TXCH-016).
+ *
+ * @param commodity the commodity
+ * @param buyStop the index of the stop it is bought at
+ * @param sellStop the index of the stop it is sold at
+ * @param sellTerminal that stop's terminal
+ * @param scu how much fits
+ * @param purchasePrice the price of one SCU paid
+ * @param salePrice the price of one SCU received
+ * @param profit what it adds
+ */
+public record ExchangeTradeAlternativeDto(
+    @NotNull ExchangeTradeNamedDto commodity,
+    int buyStop,
+    int sellStop,
+    @NotNull ExchangeTradeNamedDto sellTerminal,
+    int scu,
+    long purchasePrice,
+    long salePrice,
+    long profit) {}

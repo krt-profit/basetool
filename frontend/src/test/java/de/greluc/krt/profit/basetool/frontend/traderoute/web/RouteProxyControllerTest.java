@@ -26,11 +26,18 @@ import de.greluc.krt.profit.basetool.frontend.sharing.client.ShareCodeBackendCli
 import de.greluc.krt.profit.basetool.frontend.sharing.model.ShareLookupRequest;
 import de.greluc.krt.profit.basetool.frontend.sharing.web.ShareCodeProxyController;
 import de.greluc.krt.profit.basetool.frontend.support.RealBackendApiClient;
+import de.greluc.krt.profit.basetool.frontend.traderoute.client.FlightBackendClient;
 import de.greluc.krt.profit.basetool.frontend.traderoute.client.MissionRouteBackendClient;
 import de.greluc.krt.profit.basetool.frontend.traderoute.client.RouteJobBackendClient;
 import de.greluc.krt.profit.basetool.frontend.traderoute.client.StopRatingBackendClient;
 import de.greluc.krt.profit.basetool.frontend.traderoute.client.StoredRouteBackendClient;
 import de.greluc.krt.profit.basetool.frontend.traderoute.client.UnitRouteBackendClient;
+import de.greluc.krt.profit.basetool.frontend.traderoute.model.FlightEnded;
+import de.greluc.krt.profit.basetool.frontend.traderoute.model.FlightMarksRequest;
+import de.greluc.krt.profit.basetool.frontend.traderoute.model.FlightStartRequest;
+import de.greluc.krt.profit.basetool.frontend.traderoute.model.FlightStepRequest;
+import de.greluc.krt.profit.basetool.frontend.traderoute.model.FlightTickRequest;
+import de.greluc.krt.profit.basetool.frontend.traderoute.model.FlightWriteRequest;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.MissionRouteContentRequest;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.MissionRouteCreateRequest;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.MissionRouteOrderRequest;
@@ -40,11 +47,13 @@ import de.greluc.krt.profit.basetool.frontend.traderoute.model.RatingObject;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.RouteBase;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.SavedRouteContentRequest;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.SavedRouteDetail;
+import de.greluc.krt.profit.basetool.frontend.traderoute.model.SavedRouteLabel;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.SavedRouteLabelRequest;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.SharedRouteOpenRequest;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.StopRatingRequest;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.StopRatingResetResult;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.UnitRouteCreateRequest;
+import java.math.BigDecimal;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.UnitRouteDetail;
 import java.util.List;
 import java.util.Set;
@@ -64,7 +73,10 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.reactive.function.client.WebClient;
 
-/** The proxies of the route pages against a backend stand-in (REQ-TRADE-039, REQ-TRADE-089). */
+/**
+ * The proxies of the route pages against a backend stand-in (REQ-TRADE-039, REQ-TRADE-089,
+ * REQ-TRADE-133).
+ */
 class RouteProxyControllerTest {
 
   private static final UUID ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
@@ -79,6 +91,7 @@ class RouteProxyControllerTest {
   private UnitRouteProxyController units;
   private MissionRouteProxyController missions;
   private OperationRouteProxyController operations;
+  private FlightProxyController flights;
 
   @BeforeEach
   void setUp() throws Exception {
@@ -93,6 +106,7 @@ class RouteProxyControllerTest {
     units = new UnitRouteProxyController(new UnitRouteBackendClient(backend));
     missions = new MissionRouteProxyController(new MissionRouteBackendClient(backend));
     operations = new OperationRouteProxyController(new MissionRouteBackendClient(backend));
+    flights = new FlightProxyController(new FlightBackendClient(backend));
   }
 
   @AfterEach
@@ -251,6 +265,17 @@ class RouteProxyControllerTest {
   }
 
   @Test
+  void theUnitRoutesAreListedAndNeverKeptByTheBrowser() throws Exception {
+    server.enqueue(json(200, "[]"));
+
+    ResponseEntity<Object> answer = units.list();
+
+    assertThat(answer.getBody()).isEqualTo(List.of());
+    assertThat(answer.getHeaders().getCacheControl()).isEqualTo("no-store");
+    assertThat(asked()).isEqualTo("GET /api/v1/trade-routes/unit");
+  }
+
+  @Test
   void aUnitRouteIsRenamedUpdatedOpenedAndDeletedAtItsOwnAddress() throws Exception {
     String route = "/api/v1/trade-routes/unit/" + ID;
     server.enqueue(json(200, "[]"));
@@ -317,8 +342,105 @@ class RouteProxyControllerTest {
     assertThat(asked()).isEqualTo("POST " + list + "/" + ID + "/copy");
     missions.plan(OTHER, ID, new MissionRoutePlanRequest(List.of(), null));
     assertThat(asked()).isEqualTo("POST " + list + "/" + ID + "/plan");
-    missions.search(OTHER, new MissionRouteSearchRequest(List.of(), null));
+    missions.search(OTHER, new MissionRouteSearchRequest(List.of(), null, Set.of()));
     assertThat(asked()).isEqualTo("POST " + list + "/search");
+  }
+
+  @Test
+  void theFlightIsReadAndWrittenAtItsOwnAddress() throws Exception {
+    String flight = "/api/v1/trade-routes/flight";
+    String own = flight + "/" + ID;
+    FlightWriteRequest seen = new FlightWriteRequest(3L);
+    server.enqueue(json(200, "{\"id\":\"" + ID + "\"}"));
+    server.enqueue(json(201, "{}"));
+    IntStream.range(0, 5).forEach(_ -> server.enqueue(json(200, "{}")));
+
+    assertThat(flights.current().getHeaders().getCacheControl()).isEqualTo("no-store");
+    assertThat(asked()).isEqualTo("GET " + flight);
+    assertThat(
+            flights
+                .start(new FlightStartRequest(OTHER, 0, "UNIT", null, OTHER, ID), null)
+                .getStatusCode())
+        .isEqualTo(HttpStatus.CREATED);
+    assertThat(asked()).isEqualTo("POST " + flight);
+    flights.move(ID, new FlightStepRequest(0, 1), null);
+    assertThat(asked()).isEqualTo("POST " + own + "/position");
+    flights.mark(ID, new FlightMarksRequest(List.of(), 3L), null);
+    assertThat(asked()).isEqualTo("PUT " + own + "/marks");
+    flights.undo(ID, seen, null);
+    assertThat(asked()).isEqualTo("POST " + own + "/undo");
+    flights.redo(ID, seen, null);
+    assertThat(asked()).isEqualTo("POST " + own + "/redo");
+    flights.takeShips(ID, seen, null);
+    assertThat(asked()).isEqualTo("POST " + own + "/ships");
+  }
+
+  @Test
+  void aTickReachesTheBackendWithItsQuantityItsPriceAndItsVersion() throws Exception {
+    server.enqueue(json(200, "{}"));
+
+    flights.tick(ID, OTHER, new FlightTickRequest(true, 96, new BigDecimal("12.5"), 4L), null);
+
+    RecordedRequest request = server.takeRequest(1, TimeUnit.SECONDS);
+    assertThat(request).isNotNull();
+    assertThat(request.getPath())
+        .isEqualTo("/api/v1/trade-routes/flight/" + ID + "/loading-jobs/" + OTHER);
+    assertThat(request.getBody().readUtf8())
+        .contains("\"ticked\":true", "\"scu\":96", "\"price\":12.5", "\"version\":4");
+  }
+
+  @Test
+  void anEndedFlightNamesItsEntryInTheHistory() throws Exception {
+    FlightWriteRequest seen = new FlightWriteRequest(3L);
+    server.enqueue(json(200, "{\"historyEntryId\":\"" + OTHER + "\"}"));
+    server.enqueue(json(200, "{\"historyEntryId\":\"" + OTHER + "\"}"));
+
+    assertThat(flights.finish(ID, seen, null).getBody()).isEqualTo(new FlightEnded(OTHER));
+    assertThat(asked()).isEqualTo("POST /api/v1/trade-routes/flight/" + ID + "/finish");
+    assertThat(flights.abandon(ID, seen, null).getBody()).isEqualTo(new FlightEnded(OTHER));
+    assertThat(asked()).isEqualTo("POST /api/v1/trade-routes/flight/" + ID + "/abandon");
+  }
+
+  @Test
+  void aMemberWithoutAFlightLeavesNoContent() {
+    server.enqueue(problem(404, "TRADE_ROUTE_NO_FLIGHT"));
+
+    ResponseEntity<Object> none = flights.current();
+
+    assertThat(none.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+    assertThat(none.getHeaders().getCacheControl()).isEqualTo("no-store");
+  }
+
+  @Test
+  void aFlightNobodyCouldReadIsNoMissingFlight() {
+    server.enqueue(problem(404, "TRADE_ROUTES_DISABLED"));
+
+    ResponseEntity<Object> answer = flights.current();
+
+    assertThat(answer.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+    assertThat(String.valueOf(answer.getBody())).contains("TRADE_ROUTES_DISABLED");
+  }
+
+  @Test
+  void theEndedFlightsAreReadDeletedPlannedAnewAndSaved() throws Exception {
+    String list = "/api/v1/trade-routes/flight-history";
+    server.enqueue(json(200, "[]"));
+    server.enqueue(json(200, "{}"));
+    server.enqueue(new MockResponse().setResponseCode(204));
+    server.enqueue(json(202, "{}"));
+    server.enqueue(json(201, "{}"));
+
+    assertThat(flights.ended().getBody()).isEqualTo(List.of());
+    assertThat(asked()).isEqualTo("GET " + list);
+    assertThat(flights.ended(ID).getHeaders().getCacheControl()).isEqualTo("no-store");
+    assertThat(asked()).isEqualTo("GET " + list + "/" + ID);
+    assertThat(flights.delete(ID).getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+    assertThat(asked()).isEqualTo("DELETE " + list + "/" + ID);
+    assertThat(flights.replan(ID).getStatusCode()).isEqualTo(HttpStatus.ACCEPTED);
+    assertThat(asked()).isEqualTo("POST " + list + "/" + ID + "/replan");
+    assertThat(flights.save(ID, new SavedRouteLabel("Gold", null)).getStatusCode())
+        .isEqualTo(HttpStatus.CREATED);
+    assertThat(asked()).isEqualTo("POST " + list + "/" + ID + "/save");
   }
 
   private String asked() throws InterruptedException {
