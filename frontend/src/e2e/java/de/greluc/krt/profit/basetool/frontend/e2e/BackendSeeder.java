@@ -2471,21 +2471,90 @@ public final class BackendSeeder {
    * @param portName the port's name in the game files, e.g. {@code hardpoint_nose}
    * @param portType the port's item type, e.g. {@code WeaponGun}
    * @param gameItemId the id of the game item it holds
+   * @return the created port's id
    */
-  public void seedLoadoutPort(
+  public String seedLoadoutPort(
       String shipTypeId, int position, String portName, String portType, String gameItemId) {
+    UUID id = UUID.randomUUID();
     try (Connection connection = DriverManager.getConnection(JDBC_URL, DB_USER, DB_PASSWORD);
         PreparedStatement ps =
             connection.prepareStatement(E2eSeedStatement.SHIP_LOADOUT_PORT.getSql())) {
-      ps.setObject(1, UUID.randomUUID());
+      ps.setObject(1, id);
       ps.setObject(2, UUID.fromString(shipTypeId));
       ps.setInt(3, position);
       ps.setString(4, portName);
       ps.setString(5, portType);
       ps.setObject(6, UUID.fromString(gameItemId));
       ps.executeUpdate();
+      return id.toString();
     } catch (Exception e) {
       throw new IllegalStateException("BackendSeeder.seedLoadoutPort failed", e);
+    }
+  }
+
+  /**
+   * Seeds over JDBC a port below another one of a default loadout, with a factory part. Local-stack
+   * only.
+   *
+   * @param portId the id of a port seeded via {@link #seedLoadoutPort}
+   * @param portName the port's name in the game files
+   * @param portType the port's item type, e.g. {@code WeaponGun}
+   * @param gameItemId the id of the game item it holds
+   */
+  public void seedLoadoutPortBelow(
+      String portId, String portName, String portType, String gameItemId) {
+    try (Connection connection = DriverManager.getConnection(JDBC_URL, DB_USER, DB_PASSWORD);
+        PreparedStatement ps =
+            connection.prepareStatement(E2eSeedStatement.NESTED_SHIP_LOADOUT_PORT.getSql())) {
+      ps.setObject(1, UUID.randomUUID());
+      ps.setString(2, portName);
+      ps.setString(3, portType);
+      ps.setObject(4, UUID.fromString(gameItemId));
+      ps.setObject(5, UUID.fromString(portId));
+      if (ps.executeUpdate() != 1) {
+        throw new IllegalStateException("No loadout port " + portId);
+      }
+    } catch (IllegalStateException e) {
+      throw e;
+    } catch (Exception e) {
+      throw new IllegalStateException("BackendSeeder.seedLoadoutPortBelow failed", e);
+    }
+  }
+
+  /**
+   * Seeds over JDBC a blueprint of the game files for an item, with one recipe position that takes
+   * a quality (REQ-LOADOUT-028). Local-stack only.
+   *
+   * @param gameItemName the name of an item seeded before
+   * @param blueprintName the blueprint's name, which the editor offers
+   */
+  public void seedPartBlueprint(String gameItemName, String blueprintName) {
+    UUID blueprintId = UUID.randomUUID();
+    try (Connection connection = DriverManager.getConnection(JDBC_URL, DB_USER, DB_PASSWORD);
+        PreparedStatement item =
+            connection.prepareStatement(E2eSeedStatement.GAME_ITEM_BY_NAME.getSql());
+        PreparedStatement blueprint =
+            connection.prepareStatement(E2eSeedStatement.GAME_FILE_BLUEPRINT.getSql());
+        PreparedStatement quality =
+            connection.prepareStatement(E2eSeedStatement.RECIPE_QUALITY.getSql())) {
+      item.setString(1, gameItemName);
+      try (ResultSet found = item.executeQuery()) {
+        if (!found.next()) {
+          throw new IllegalStateException("No game item " + gameItemName);
+        }
+        blueprint.setObject(3, found.getObject(1, UUID.class));
+      }
+      blueprint.setObject(1, blueprintId);
+      blueprint.setObject(2, UUID.randomUUID());
+      blueprint.setString(4, blueprintName);
+      blueprint.executeUpdate();
+      quality.setObject(1, UUID.randomUUID());
+      quality.setObject(2, blueprintId);
+      quality.executeUpdate();
+    } catch (IllegalStateException e) {
+      throw e;
+    } catch (Exception e) {
+      throw new IllegalStateException("BackendSeeder.seedPartBlueprint failed", e);
     }
   }
 

@@ -25,10 +25,13 @@ import static de.greluc.krt.profit.basetool.frontend.e2e.LoadoutPageActions.conf
 import static de.greluc.krt.profit.basetool.frontend.e2e.LoadoutPageActions.create;
 import static de.greluc.krt.profit.basetool.frontend.e2e.LoadoutPageActions.openMore;
 import static de.greluc.krt.profit.basetool.frontend.e2e.LoadoutPageActions.openSlot;
+import static de.greluc.krt.profit.basetool.frontend.e2e.LoadoutPageActions.press;
 import static de.greluc.krt.profit.basetool.frontend.e2e.LoadoutPageActions.saveName;
 import static de.greluc.krt.profit.basetool.frontend.e2e.LoadoutPageActions.slot;
+import static de.greluc.krt.profit.basetool.frontend.e2e.LoadoutPageActions.unfold;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import com.google.gson.JsonParser;
 import com.microsoft.playwright.Browser;
 import com.microsoft.playwright.BrowserContext;
 import com.microsoft.playwright.Locator;
@@ -70,6 +73,10 @@ class LoadoutSharingE2eTest {
   private static final int DESKTOP_WIDTH = 1280;
   private static final int PHONE_WIDTH = 360;
   private static final int HEIGHT = 812;
+  private static final String NOSE_GUN = "hardpoint_weapon_nose";
+  private static final String TURRET = "hardpoint_turret";
+  private static final String TURRET_GUN = "hardpoint_turret/hardpoint_gun";
+  private static final String EMPTY = "loadout-slot-empty";
   private static final Pattern TAKEN_OVER =
       Pattern.compile(".*/hangar/ships/[0-9a-f-]{36}/loadouts\\?loadout=[0-9a-f-]{36}$");
 
@@ -206,6 +213,107 @@ class LoadoutSharingE2eTest {
     }
   }
 
+  @Test
+  void onAPhone_theOwnerEndsTheShareByKeyboard_andTheOpenPageLosesIt() {
+    String name = "E2E Share End " + UUID.randomUUID().toString().substring(0, 8);
+    String shipId = seeder.seedShipWithSlots(MEMBER, MEMBER_PASSWORD, name);
+    try (BrowserContext owner = context(MEMBER, MEMBER_PASSWORD, PHONE_WIDTH);
+        BrowserContext reader = context(ADMIN, ADMIN_PASSWORD, PHONE_WIDTH)) {
+      Page editor = owner.newPage();
+      Page shared = reader.newPage();
+      try {
+        openLoadouts(editor, shipId);
+        create(editor, "Eskorte");
+        press(editor, editor.getByTestId("loadout-editor").getByTestId("overflow-menu-toggle"));
+        press(editor, editor.getByTestId("loadout-share-open"));
+        press(editor, editor.locator(".krt-confirm-overlay .krt-confirm-ok"));
+        String link =
+            STACK.baseUrl() + editor.getByTestId("loadout-share-link").getAttribute("href");
+        E2eSupport.navigate(shared, link);
+        shared.evaluate("window.__krtNoReload = true;");
+        assertThat(shared.getByTestId("shared-loadout-name")).hasText("Eskorte");
+
+        press(editor, editor.getByTestId("loadout-share-end"));
+        press(editor, editor.locator(".krt-confirm-overlay .krt-confirm-ok"));
+        assertThat(editor.getByTestId("loadout-shared")).hasCount(0);
+        assertThat(shared.getByTestId("shared-loadout-lost")).isVisible();
+        assertThat(shared.getByTestId("shared-loadout-name")).hasCount(0);
+        assertEquals(
+            Boolean.TRUE,
+            shared.evaluate("window.__krtNoReload === true"),
+            "the shared page must not reload");
+        assertNoSidewaysScroll(shared);
+        E2eSupport.capture(shared, "loadout-share-lost-phone");
+        E2eSupport.navigate(shared, link);
+        assertThat(shared.getByTestId("shared-loadout-lost")).isVisible();
+      } catch (RuntimeException | AssertionError failure) {
+        E2eSupport.dump(editor, "loadout-share-end-owner");
+        E2eSupport.dump(shared, "loadout-share-end");
+        throw failure;
+      }
+    }
+  }
+
+  @Test
+  void onAPhone_theWindowListsOnlyWhatDeviates_byKeyboard() {
+    String name = "E2E Window " + UUID.randomUUID().toString().substring(0, 8);
+    String shipId = seedShipWithATurret(name);
+    String loadout =
+        JsonParser.parseString(
+                seeder.postBody(
+                    MEMBER,
+                    MEMBER_PASSWORD,
+                    "/api/v1/loadouts/ships/" + shipId,
+                    "{\"name\":\"Eskorte\"}"))
+            .getAsJsonObject()
+            .get("id")
+            .getAsString();
+    try (BrowserContext owner = context(MEMBER, MEMBER_PASSWORD, DESKTOP_WIDTH);
+        BrowserContext reader = context(ADMIN, ADMIN_PASSWORD, PHONE_WIDTH)) {
+      Page editor = owner.newPage();
+      Page window = reader.newPage();
+      try {
+        E2eSupport.navigate(
+            editor, STACK.baseUrl() + "/hangar/ships/" + shipId + "/loadouts?loadout=" + loadout);
+        press(editor, unfold(editor, editorSlot(editor, TURRET_GUN)).getByTestId(EMPTY));
+        assertThat(editorSlot(editor, TURRET_GUN)).containsText("Leer");
+        press(editor, editor.getByTestId("loadout-draft-save"));
+        assertThat(editor.getByTestId("loadout-draft")).isHidden();
+
+        E2eSupport.navigate(window, STACK.baseUrl() + "/admin/members/" + memberId() + "/hangar");
+        press(
+            window,
+            window
+                .locator("tr")
+                .filter(new Locator.FilterOptions().setHasText(name))
+                .getByTestId("member-loadouts-open"));
+        assertThat(windowRow(window, TURRET)).isVisible();
+        assertThat(windowRow(window, TURRET_GUN)).containsText("Leer");
+        assertThat(windowRow(window, NOSE_GUN)).isVisible();
+        Locator onlyDeviations = window.getByTestId("loadout-only-deviations");
+        assertThat(onlyDeviations).not().isChecked();
+
+        onlyDeviations.focus();
+        window.keyboard().press("Space");
+        assertThat(onlyDeviations).isChecked();
+        assertThat(windowRow(window, TURRET_GUN)).isVisible();
+        assertThat(windowRow(window, TURRET)).isVisible();
+        assertThat(windowRow(window, NOSE_GUN)).isHidden();
+        assertNoSidewaysScroll(window);
+        E2eSupport.capture(window, "loadout-window-deviations-phone");
+
+        window.keyboard().press("Space");
+        assertThat(windowRow(window, NOSE_GUN)).isVisible();
+        window.keyboard().press("Escape");
+        assertThat(window.getByTestId("loadout-window-facts")).isHidden();
+      } catch (RuntimeException | AssertionError failure) {
+        E2eSupport.dump(editor, "loadout-window-owner");
+        E2eSupport.dump(window, "loadout-window-deviations");
+        throw failure;
+      }
+    }
+  }
+
   @ParameterizedTest
   @ValueSource(ints = {PHONE_WIDTH, DESKTOP_WIDTH})
   void aPrivateNote_isSavedByItself_andSurvivesAReload(int width) {
@@ -278,6 +386,30 @@ class LoadoutSharingE2eTest {
         throw failure;
       }
     }
+  }
+
+  private static String seedShipWithATurret(String name) {
+    String shipTypeId = seeder.seedListedShipType(name + " Type");
+    String gun = seeder.seedStockableItem(name + " Repeater", "WeaponGun", "Gun");
+    seeder.seedLoadoutPort(shipTypeId, 0, NOSE_GUN, "WeaponGun", gun);
+    String turret =
+        seeder.seedLoadoutPort(
+            shipTypeId,
+            1,
+            TURRET,
+            "Turret",
+            seeder.seedStockableItem(name + " Turret", "Turret", "GunTurret"));
+    seeder.seedLoadoutPortBelow(turret, "hardpoint_gun", "WeaponGun", gun);
+    return seeder.seedShip(MEMBER, MEMBER_PASSWORD, name, shipTypeId, "LTI");
+  }
+
+  private static Locator editorSlot(Page page, String path) {
+    return page.locator("details[data-testid='loadout-slot'][data-slot='" + path + "']");
+  }
+
+  private static Locator windowRow(Page page, String path) {
+    return page.getByTestId("loadout-window")
+        .locator("[data-testid='loadout-row'][data-slot='" + path + "']");
   }
 
   private static String memberId() {
