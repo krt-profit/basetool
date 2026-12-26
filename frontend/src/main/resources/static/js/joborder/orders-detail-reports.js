@@ -17,7 +17,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-/* global MSG_HANDOVER_REPORT_ERROR, MSG_HANDOVER_REPORT_VALIDATION_DATE, MSG_HANDOVER_REPORT_VALIDATION_TIME, MSG_HANDOVER_REPORT_VALIDATION_HANDING_OVER, MSG_HANDOVER_REPORT_VALIDATION_HANDLE,MSG_HANDOVER_REPORT_VALIDATION_ITEMS, MSG_OWNER, MSG_LOCATION, MSG_STOLEN, MSG_QUALITY, MSG_QUANTITY, MSG_SQUADRON, MSG_LOADING_INVENTORY, MSG_EMPTY_INVENTORY, MSG_INVENTORY_LOAD_ERROR, MSG_INVENTORY_BELOW_FLOOR, MSG_INVENTORY_PART_OF, MSG_INVENTORY_UNLINK_TOOLTIP, MSG_UNIT_SCU, MSG_UNIT_PIECE, ORDER_HANDOVER_I18N */
+/* global MSG_HANDOVER_REPORT_ERROR, MSG_HANDOVER_REPORT_VALIDATION_DATE, MSG_HANDOVER_REPORT_VALIDATION_TIME, MSG_HANDOVER_REPORT_VALIDATION_HANDING_OVER, MSG_HANDOVER_REPORT_VALIDATION_HANDLE,MSG_HANDOVER_REPORT_VALIDATION_ITEMS, MSG_OWNER, MSG_LOCATION, MSG_MAP_LINK, MSG_STOLEN, MSG_QUALITY, MSG_QUANTITY, MSG_SQUADRON, MSG_LOADING_INVENTORY, MSG_EMPTY_INVENTORY, MSG_INVENTORY_LOAD_ERROR, MSG_INVENTORY_BELOW_FLOOR, MSG_INVENTORY_PART_OF, MSG_INVENTORY_UNLINK_TOOLTIP, MSG_UNIT_SCU, MSG_UNIT_PIECE, ORDER_HANDOVER_I18N */
 
 import { formatNumber } from '/js/kernel/krt-number-format.js';
 import {
@@ -30,6 +30,7 @@ import { krtModal } from '/js/kernel/krt-modal.js';
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { krtI18nText } from '/js/kernel/krt-i18n.js';
+import { mapName, showMapSymbols } from '/js/kernel/krt-map-symbols.js';
 
 /**
  * Downloads the PDF report of a material handover.
@@ -425,7 +426,7 @@ export async function toggleInventory(row) {
 
         const rows = items.map((/** @type {any} */ item) => {
             const ownerName = item.user ? item.user.effectiveName : '-';
-            const locationName = item.location ? item.location.name : '-';
+            const place = item.location ? mapName(item.location.name, item.location.id) : '-';
             /** @type {KrtHtml[]} */
             const chips = [];
             if (item.stolen) {
@@ -478,7 +479,7 @@ export async function toggleInventory(row) {
                                     <tr class="${rowClass}">
                                         <td>${ownerName}</td>
                                         <td>${squadronCell}</td>
-                                        <td>${locationName}${chips}</td>
+                                        <td>${place}${chips}</td>
                                         <td>${quality}</td>
                                         <td>${quantity}</td>
                                         ${unlinkCell}
@@ -512,6 +513,7 @@ export async function toggleInventory(row) {
                 </td>
             `,
         );
+        showMapSymbols(detailsRow, { tab: 'stock', label: MSG_MAP_LINK });
     } catch (error) {
         console.error('Error fetching inventory items:', error);
         krtHtml.set(

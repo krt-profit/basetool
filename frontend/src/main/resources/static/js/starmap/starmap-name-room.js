@@ -26,7 +26,7 @@ import { isMarker } from '/js/starmap/starmap-crowding.js';
 import { leadsHome, standsByAnother } from '/js/starmap/starmap-leaders.js';
 import { runsThrough } from '/js/starmap/starmap-lines.js';
 import { nodeBox } from '/js/starmap/starmap-rings.js';
-import { clearance, isCut, overlap, roomCost } from '/js/starmap/starmap-room.js';
+import { clearance, hiddenArea, isCut, overlap, roomCost } from '/js/starmap/starmap-room.js';
 
 /** @import { MapNode, MapSize } from '/js/starmap/starmap-frame.js' */
 /** @import { LabelSpot } from '/js/starmap/starmap-labels.js' */
@@ -188,10 +188,12 @@ export class NameRoom {
      *
      * @param {MapNode} node the node of the name
      * @param {LabelSpot} spot the spot
-     * @returns {number} the covered square pixels, with a surcharge for a line over something else
+     * @returns {number} the covered and hidden square pixels, with a surcharge for a line over something
+     *     else
      */
     costOf(node, spot) {
-        return this.costAmongAll(spot.box) + (this.isClear(node, spot) ? 0 : LINE_OVER);
+        const line = this.isClear(node, spot) ? 0 : LINE_OVER;
+        return this.costAmongAll(spot.box) + hiddenArea(this.size, spot.box) + line;
     }
 
     /**
