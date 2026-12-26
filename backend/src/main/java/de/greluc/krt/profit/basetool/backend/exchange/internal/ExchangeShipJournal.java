@@ -157,6 +157,24 @@ public class ExchangeShipJournal implements ExchangeEntryRestorer {
   }
 
   /**
+   * Lists the loadouts that went with the ships a client deleted.
+   *
+   * @param ships the client's writes to each ship, newest first
+   * @return the captured loadouts, one element for each ship that had some
+   */
+  @NotNull
+  List<JsonNode> capturedLoadouts(@NotNull List<List<ExchangeJournalEntry>> ships) {
+    return ships.stream()
+        .flatMap(group ->
+            group.stream()
+                .filter(entry -> entry.getAction() != ExchangeJournalAction.SHIP_LINK)
+                .limit(1))
+        .map(this::loadoutsOf)
+        .filter(Objects::nonNull)
+        .toList();
+  }
+
+  /**
    * Reads the loadouts a client's deletion took along.
    *
    * @param newest the client's newest write to the ship

@@ -31,6 +31,7 @@ import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCounters;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -165,6 +166,21 @@ class LoadoutMementos {
   @Transactional(propagation = Propagation.MANDATORY)
   public @NotNull KeptParts partsOf(@NotNull LoadoutMemento.Kept kept) {
     return new KeptParts(kept, itemHold.hold(itemIds(List.of(kept))));
+  }
+
+  /**
+   * Holds every item of several loadouts against a merge in one pass.
+   *
+   * @param loadouts the loadouts
+   * @param captured the loadouts captured with their ships
+   */
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void holdItems(
+      @NotNull Collection<LoadoutMemento.Kept> loadouts, @NotNull Collection<JsonNode> captured) {
+    List<LoadoutMemento.Kept> all = new ArrayList<>(loadouts);
+    captured.forEach(
+        ship -> all.addAll(objectMapper.treeToValue(ship, LoadoutMemento.class).loadouts()));
+    itemHold.hold(itemIds(all));
   }
 
   private static @NotNull LoadoutMemento.Kept kept(

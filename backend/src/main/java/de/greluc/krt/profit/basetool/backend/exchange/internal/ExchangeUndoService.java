@@ -225,6 +225,8 @@ public class ExchangeUndoService {
                 clientId,
                 shipsOf(groups, loadouts),
                 !of(groups, EnumSet.of(ExchangeResource.SHIP)).isEmpty()));
+    loadoutUndo.holdItems(
+        loadouts, shipJournal.capturedLoadouts(of(groups, EnumSet.of(ExchangeResource.SHIP))));
     Map<String, ExchangeUndoSkipReason> reasons = new HashMap<>();
     groups.forEach((key, group) -> {
       if (!concernsLoadouts(group)) {

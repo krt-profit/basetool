@@ -59,6 +59,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 import org.springframework.stereotype.Component;
+import tools.jackson.databind.JsonNode;
 
 /**
  * Sets the loadouts and active marks of one undo back together, ship by ship, after the ships
@@ -95,6 +96,22 @@ class ExchangeLoadoutUndo {
       @NotNull Collection<List<ExchangeJournalEntry>> loadouts,
       @NotNull Collection<List<ExchangeJournalEntry>> ships) {
     return ExchangeLoadoutWrites.read(journal, loadouts, ships);
+  }
+
+  /**
+   * Holds the items of every loadout the undo can bring back, before it writes one.
+   *
+   * @param writes the client's writes
+   * @param captured the loadouts captured with the ships the client deleted
+   */
+  void holdItems(@NotNull ExchangeLoadoutWrites writes, @NotNull List<JsonNode> captured) {
+    restorer.holdItems(
+        writes.byShip().values().stream()
+            .flatMap(ship -> ship.loadoutsNewestFirst().stream())
+            .map(Changed::before)
+            .filter(Objects::nonNull)
+            .toList(),
+        captured);
   }
 
   /**

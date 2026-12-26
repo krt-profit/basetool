@@ -1,0 +1,262 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.exchange.web;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeUndoService;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCommands;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCreateRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutDraft;
+import de.greluc.krt.profit.basetool.backend.loadout.api.SlotEntryRequest;
+import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
+import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
+import de.greluc.krt.profit.basetool.backend.support.LockRace;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.List;
+import java.util.Objects;
+import java.util.UUID;
+import java.util.concurrent.Future;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Supplier;
+import java.util.stream.Stream;
+import org.awaitility.Awaitility;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.web.FilterChainProxy;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.web.context.WebApplicationContext;
+
+/**
+ * A write of several loadouts that names both items of a merge, the one the merge locks last first,
+ * does not end in a deadlock with it (REQ-LXCH-006, REQ-LOADOUT-020). Writes commit.
+ */
+@SpringBootTest
+class ExchangeLoadoutItemRaceTest {
+
+  @Autowired private WebApplicationContext context;
+  @Autowired private LoadoutCommands commands;
+  @Autowired private ExchangeUndoService undoService;
+  @Autowired private GameItemRepository items;
+  @Autowired private TransactionTemplate transactions;
+  @Autowired private JdbcTemplate jdbc;
+
+  @RegisterExtension final CommittedRows committed = new CommittedRows();
+
+  private MockMvc mockMvc;
+  private ExchangeLoadoutStage stage;
+  private UUID member;
+
+  /** The item a merge of the two locks first. */
+  private UUID low;
+
+  private UUID high;
+
+  @BeforeEach
+  void setUp() {
+    mockMvc =
+        MockMvcBuilders.webAppContextSetup(context)
+            .addFilters(context.getBean(FilterChainProxy.class))
+            .build();
+    member =
+        HangarFixtures.of(context)
+            .withTag("Li" + UUID.randomUUID())
+            .withCommitted(committed)
+            .member("loadout-item-racer")
+            .getId();
+    stage = new ExchangeLoadoutStage(context, committed);
+    List<UUID> ascending = ascending(stage.gun, stage.otherGun);
+    low = ascending.getFirst();
+    high = ascending.getLast();
+  }
+
+  @AfterEach
+  void restoreExchangeSwitch() {
+    stage.close();
+  }
+
+  @Test
+  void aChangeSet_waitsForTheMerge_andThenWritesBothLoadouts() throws Exception {
+    UUID ship = stage.ship(member, false);
+    String ops =
+        String.join(
+            ",",
+            slot(loadout(ship, "First", null), high),
+            slot(loadout(ship, "Second", null), low));
+
+    besideAMerge(() -> {
+      applied(ops, 2);
+      return null;
+    });
+
+    assertThat(guns(ship)).containsExactly(high, low);
+  }
+
+  @Test
+  void anUndoOfTwoLoadouts_waitsForTheMerge_andThenSetsBothBack() throws Exception {
+    UUID ship = stage.ship(member, false);
+    UUID first = loadout(ship, "First", high);
+    UUID second = loadout(ship, "Second", low);
+    applied(slot(second, null) + "," + slot(first, null), 2);
+
+    assertThat(besideAMerge(this::undone)).isEqualTo(2);
+
+    assertThat(guns(ship)).containsExactly(high, low);
+  }
+
+  @Test
+  void anUndoOfTwoRemovedShips_waitsForTheMerge_andThenBringsBothLoadoutsBack() throws Exception {
+    List<UUID> ships = ascending(UUID.randomUUID(), UUID.randomUUID());
+    ships.forEach(ship -> stage.ship(ship, member, false));
+    loadout(ships.getFirst(), "First", high);
+    loadout(ships.getLast(), "Second", low);
+    for (UUID ship : ships) {
+      stage.removeShip(mockMvc, member, ship);
+    }
+
+    assertThat(besideAMerge(this::undone)).isEqualTo(2);
+
+    assertThat(
+            jdbc.queryForList(
+                "SELECT e.item_id FROM ship_loadout_entry e"
+                    + " JOIN ship_loadout l ON l.id = e.loadout_id"
+                    + " JOIN ship s ON s.id = l.ship_id WHERE s.owner_id = ? ORDER BY l.name",
+                UUID.class,
+                member))
+        .containsExactly(high, low);
+  }
+
+  /**
+   * Runs a write that starts while a merge of the two items waits for the first of them, and lets
+   * the merge go on once the write waits as well.
+   *
+   * @param write the write
+   * @param <T> what it answers
+   * @return its answer
+   */
+  private <T> T besideAMerge(@NotNull Supplier<T> write) throws Exception {
+    try (LockRace race = new LockRace(transactions, jdbc)) {
+      AtomicReference<Future<Integer>> merge = new AtomicReference<>();
+      AtomicReference<Future<T>> written = new AtomicReference<>();
+      transactions.executeWithoutResult(_ -> {
+        items.lockReconciliationRows(List.of(low));
+        merge.set(race.start(null, this::lockAsAMerge));
+        awaitItemWaiters(1, merge.get());
+        written.set(race.start(null, write));
+        awaitItemWaiters(2, written.get());
+      });
+      assertThat(LockRace.finish(merge.get())).isEqualTo(2);
+      return LockRace.finish(written.get());
+    }
+  }
+
+  /**
+   * Waits until some sessions wait for an item's row; a wait for any other row does not count.
+   *
+   * @param count how many sessions
+   * @param last the work started last, which must not end before
+   */
+  private void awaitItemWaiters(int count, @NotNull Future<?> last) {
+    Awaitility.await("sessions that wait for an item")
+        .atMost(Duration.ofSeconds(30))
+        .until(() -> last.isDone() || itemWaiters() == count);
+    assertThat(last.isDone()).as("the work ended without waiting for an item").isFalse();
+  }
+
+  private int itemWaiters() {
+    return Objects.requireNonNull(
+        jdbc.queryForObject(
+            "SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock'"
+                + " AND datname = current_database() AND query ILIKE '%game_item%'",
+            Integer.class));
+  }
+
+  private Integer lockAsAMerge() {
+    return transactions.execute(_ -> items.lockReconciliationRows(List.of(low, high)).size());
+  }
+
+  private int undone() {
+    return undoService
+        .undo(member, stage.client, Instant.now().minus(1, ChronoUnit.HOURS))
+        .restored();
+  }
+
+  private @NotNull UUID loadout(@NotNull UUID ship, @NotNull String name, @Nullable UUID gun) {
+    List<SlotEntryRequest> entries =
+        gun == null
+            ? List.of()
+            : List.of(new SlotEntryRequest(ExchangeLoadoutStage.NOSE, gun, null, null, null));
+    return commands
+        .createFilled(
+            member,
+            ship,
+            new LoadoutDraft(new LoadoutCreateRequest(name, null), null, entries, List.of()))
+        .id();
+  }
+
+  private @NotNull String slot(@NotNull UUID loadout, @Nullable UUID gun) {
+    return "{\"op\":\"slots\",\"loadoutId\":\"%s\",\"slotsVersion\":%d,\"slots\":[%s]}"
+        .formatted(
+            loadout,
+            jdbc.queryForObject(
+                "SELECT equipment_version FROM ship_loadout WHERE id = ?", Long.class, loadout),
+            "{\"slot\":\"%s\",\"itemBt\":%s}"
+                .formatted(ExchangeLoadoutStage.NOSE, gun == null ? null : "\"" + gun + "\""));
+  }
+
+  private void applied(@NotNull String ops, int count) {
+    try {
+      stage
+          .changes(mockMvc, member, ops, false)
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.applied").value(count));
+    } catch (Exception failure) {
+      throw new IllegalStateException(failure);
+    }
+  }
+
+  private @NotNull List<UUID> guns(@NotNull UUID ship) {
+    return jdbc.queryForList(
+        "SELECT e.item_id FROM ship_loadout_entry e JOIN ship_loadout l ON l.id = e.loadout_id"
+            + " WHERE l.ship_id = ? ORDER BY l.name",
+        UUID.class,
+        ship);
+  }
+
+  private static @NotNull List<UUID> ascending(@NotNull UUID one, @NotNull UUID other) {
+    return Stream.of(one, other)
+        .sorted((left, right) -> left.toString().compareTo(right.toString()))
+        .toList();
+  }
+}

@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.exchange.internal;
 
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeChangeSetAdapter.Planned;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeChangeSetAdapter.Write;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeLoadoutChangeSet;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeLoadoutChangeSet.Op;
 import de.greluc.krt.profit.basetool.backend.hangar.api.HeldShipRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
@@ -30,9 +31,11 @@ import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutStateReader;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -68,7 +71,7 @@ class ExchangeLoadoutRuns {
 
   /**
    * Locks every ship a change set touches and then their active marks, each in ascending order of
-   * the ships' ids, and reads the loadouts it names.
+   * the ships' ids, holds the items its ops name, and reads the loadouts it names.
    *
    * @param caller the client, installation and member
    * @param batchId the change set's id in the journal
@@ -84,11 +87,17 @@ class ExchangeLoadoutRuns {
       boolean dryRun) {
     Set<UUID> named = new HashSet<>();
     Set<UUID> shipIds = new HashSet<>();
+    Set<UUID> items = new HashSet<>();
     for (Planned<Op> planned : plan) {
       if (planned instanceof Write<Op>(Op op)) {
         addId(named, op.loadoutId());
         addId(shipIds, op.shipId());
         addId(shipIds, op.loanerId());
+        Stream.concat(
+                op.slots().stream().map(ExchangeLoadoutChangeSet.Slot::itemBt),
+                Stream.ofNullable(op.paint()).map(ExchangeLoadoutChangeSet.Paint::itemBt))
+            .filter(Objects::nonNull)
+            .forEach(items::add);
       }
     }
     states.of(caller.member(), named).values().stream()
@@ -98,6 +107,7 @@ class ExchangeLoadoutRuns {
         ships.lockAllHeldByOrderById(shipIds, caller.member()).stream()
             .collect(Collectors.toUnmodifiableMap(Ship::getId, Ship::isLoaner));
     batch.holdMarks(loaners.keySet());
+    batch.holdItems(items);
     return new ExchangeLoadoutRun(
         this, caller, batchId, dryRun, loaners, states.of(caller.member(), named));
   }

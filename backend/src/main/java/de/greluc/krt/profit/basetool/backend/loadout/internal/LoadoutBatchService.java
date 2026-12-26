@@ -26,6 +26,7 @@ import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCommands;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutNoteCommands;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutRefusedException;
 import java.util.Collection;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import org.jetbrains.annotations.NotNull;
@@ -47,6 +48,7 @@ class LoadoutBatchService implements LoadoutBatch {
   private final LoadoutCommands commands;
   private final LoadoutNoteCommands notes;
   private final ActiveLoadoutRepository marks;
+  private final LoadoutItemHold itemHold;
 
   /**
    * Builds the commands from the services the web's commands use as well.
@@ -58,6 +60,7 @@ class LoadoutBatchService implements LoadoutBatch {
    * @param activeLoadouts marks the active loadout
    * @param noteService writes the private notes
    * @param marks locks the active marks
+   * @param itemHold holds the items
    */
   LoadoutBatchService(
       @NotNull LoadoutService loadouts,
@@ -66,10 +69,12 @@ class LoadoutBatchService implements LoadoutBatch {
       @NotNull LoadoutMoveService moves,
       @NotNull ActiveLoadoutService activeLoadouts,
       @NotNull LoadoutNoteService noteService,
-      @NotNull ActiveLoadoutRepository marks) {
+      @NotNull ActiveLoadoutRepository marks,
+      @NotNull LoadoutItemHold itemHold) {
     commands = new LoadoutCommandService(loadouts, drafts, equipment, moves, activeLoadouts);
     notes = new LoadoutNoteCommandService(noteService);
     this.marks = marks;
+    this.itemHold = itemHold;
   }
 
   @Override
@@ -78,6 +83,12 @@ class LoadoutBatchService implements LoadoutBatch {
     if (!shipIds.isEmpty()) {
       marks.holdAllOf(shipIds);
     }
+  }
+
+  @Override
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void holdItems(@NotNull Collection<UUID> itemIds) {
+    itemHold.hold(Set.copyOf(itemIds));
   }
 
   @Override

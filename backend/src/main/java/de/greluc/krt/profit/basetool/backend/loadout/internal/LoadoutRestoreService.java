@@ -28,6 +28,7 @@ import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutRestored;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutRestorer;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutState;
 import de.greluc.krt.profit.basetool.backend.loadout.api.SlotEntryRequest;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -38,6 +39,7 @@ import org.jetbrains.annotations.Unmodifiable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.JsonNode;
 
 /** Puts loadouts back into an earlier state for an undo (REQ-LXCH-008). */
 @Service
@@ -56,6 +58,12 @@ public class LoadoutRestoreService implements LoadoutRestorer {
   private final LoadoutMementos mementos;
   private final LoadoutEquipmentStore store;
   private final LoadoutEquipmentWriter writer;
+
+  @Override
+  public void holdItems(
+      @NotNull Collection<LoadoutState> formers, @NotNull Collection<JsonNode> captured) {
+    mementos.holdItems(formers.stream().map(LoadoutRestoreService::kept).toList(), captured);
+  }
 
   @Override
   public @NotNull @Unmodifiable Map<UUID, LoadoutRestored> restore(

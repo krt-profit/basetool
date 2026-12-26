@@ -19,11 +19,13 @@
 
 package de.greluc.krt.profit.basetool.backend.loadout.api;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
+import tools.jackson.databind.JsonNode;
 
 /**
  * Puts a member's loadouts back into a state a {@link LoadoutStateReader} read (REQ-LXCH-008), as
@@ -34,6 +36,16 @@ import org.jetbrains.annotations.Unmodifiable;
  * loadout since.
  */
 public interface LoadoutRestorer {
+
+  /**
+   * Holds every item that several loadouts name against a merge until the transaction ends, all in
+   * one pass by id as a merge takes them (REQ-LOADOUT-020). Call it before the first of them comes
+   * back.
+   *
+   * @param formers the loadouts as they are to be again
+   * @param captured the captured loadouts of the ships that come back
+   */
+  void holdItems(@NotNull Collection<LoadoutState> formers, @NotNull Collection<JsonNode> captured);
 
   /**
    * Puts loadouts of one ship back together, so one may take the name or the place another of them
