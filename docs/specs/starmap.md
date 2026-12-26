@@ -564,6 +564,9 @@ accepted this.
   or the part itself, never to a button that does something else, so a second Enter does nothing. A part
   that becomes empty hands it to the next control or to the area around the map. There Enter does
   nothing, and the next Tab leads to the map.
+- There is one exception. Closing the details while the place has no row on screen puts the focus on the
+  map, so Escape and the arrow keys go on from there. Enter then chooses what the map cursor stands on,
+  which can open the details again.
 
 **Acceptance**
 
