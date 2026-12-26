@@ -272,6 +272,7 @@ class P4kUnreadableKeyImportTest {
         arguments("minSize", "\"big\""),
         arguments("types", "5"),
         arguments("flags", "[5]"),
+        arguments("displayNameKey", "\"Weapon Slot\""),
         arguments("name", '"' + "x".repeat(256) + '"'));
   }
 
