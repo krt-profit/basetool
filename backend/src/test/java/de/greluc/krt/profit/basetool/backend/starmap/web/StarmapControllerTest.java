@@ -21,19 +21,29 @@ package de.greluc.krt.profit.basetool.backend.starmap.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.handler;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
+import de.greluc.krt.profit.basetool.backend.platform.internal.RequestLoggingFilter;
 import java.util.UUID;
 import java.util.stream.IntStream;
 import lombok.SneakyThrows;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpHeaders;
@@ -49,14 +59,18 @@ import org.springframework.web.context.WebApplicationContext;
 @SpringBootTest
 class StarmapControllerTest {
 
-  private static final String PLACE = "/api/v1/starmap/places/{id}";
-  private static final String ITEMS = PLACE + "/shops/{shopId}/items";
+  private static final String BY_ID = "?id={id}";
+  private static final String PLACES = "/api/v1/starmap/places";
+  private static final String ITEMS = PLACES + "/shops/items" + BY_ID + "&shopId={shopId}";
   private static final String STOCK_PLACES = "/api/v1/starmap/matches/stock";
   private static final String COMMODITY = "/api/v1/starmap/matches/commodity";
   private static final String ITEM = "/api/v1/starmap/matches/item";
-  private static final String REDIRECT = "/api/v1/starmap/redirects/{id}";
+  private static final String REDIRECT = "/api/v1/starmap/redirects" + BY_ID;
 
   @Autowired private WebApplicationContext context;
+
+  /** Writes one line per request. */
+  @Autowired private RequestLoggingFilter requestLog;
 
   private MockMvc mockMvc;
 
@@ -78,18 +92,20 @@ class StarmapControllerTest {
   @Test
   @DisplayName("an object that is nowhere on the starmap is not found")
   void anUnknownPlaceIsNotFound() throws Exception {
-    mockMvc.perform(get(PLACE, UUID.randomUUID()).with(jwt())).andExpect(status().isNotFound());
     mockMvc
-        .perform(get(PLACE + "/trade", UUID.randomUUID()).with(jwt()))
+        .perform(get(PLACES + BY_ID, UUID.randomUUID()).with(jwt()))
         .andExpect(status().isNotFound());
     mockMvc
-        .perform(get(PLACE + "/shops", UUID.randomUUID()).with(jwt()))
+        .perform(get(PLACES + "/trade" + BY_ID, UUID.randomUUID()).with(jwt()))
+        .andExpect(status().isNotFound());
+    mockMvc
+        .perform(get(PLACES + "/shops" + BY_ID, UUID.randomUUID()).with(jwt()))
         .andExpect(status().isNotFound());
     mockMvc
         .perform(get(ITEMS, UUID.randomUUID(), UUID.randomUUID()).with(jwt()))
         .andExpect(status().isNotFound());
     mockMvc
-        .perform(get(PLACE + "/stock", UUID.randomUUID()).with(jwt()))
+        .perform(get(PLACES + "/stock" + BY_ID, UUID.randomUUID()).with(jwt()))
         .andExpect(status().isNotFound());
   }
 
@@ -149,17 +165,74 @@ class StarmapControllerTest {
     return mockMvc.perform(request).andReturn().getResponse();
   }
 
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "/api/v1/starmap/redirects",
+        "/api/v1/starmap/places",
+        "/api/v1/starmap/places/trade",
+        "/api/v1/starmap/places/shops",
+        "/api/v1/starmap/places/shops/items",
+        "/api/v1/starmap/places/stock",
+        "/api/v1/starmap/places/stock/UNIT_LAGER",
+        COMMODITY,
+        ITEM
+      })
+  @DisplayName("the log of a read names neither the place nor the good")
+  void theLogNamesNeitherPlaceNorGood(String address) throws Exception {
+    MockMvc logged =
+        MockMvcBuilders.webAppContextSetup(context)
+            .addFilter(requestLog)
+            .apply(springSecurity())
+            .build();
+    Logger root = (Logger) LoggerFactory.getLogger(org.slf4j.Logger.ROOT_LOGGER_NAME);
+    Logger requests = (Logger) LoggerFactory.getLogger(RequestLoggingFilter.class);
+    Level level = requests.getLevel();
+    requests.setLevel(Level.INFO);
+    ListAppender<ILoggingEvent> lines = new ListAppender<>();
+    lines.start();
+    root.addAppender(lines);
+    String place = UUID.randomUUID().toString();
+    String shop = UUID.randomUUID().toString();
+    try {
+      logged
+          .perform(
+              get(address)
+                  .queryParam("id", place)
+                  .queryParam("shopId", shop)
+                  .queryParam("side", "BUY")
+                  .with(jwt()))
+          .andExpect(handler().methodName(startsWith("get")))
+          .andExpect(status().isNotFound());
+    } finally {
+      root.detachAppender(lines);
+      requests.setLevel(level);
+    }
+
+    assertThat(lines.list)
+        .extracting(ILoggingEvent::getFormattedMessage)
+        .anyMatch(line -> line.contains("GET " + address + " "))
+        .noneMatch(line -> line.contains(place))
+        .noneMatch(line -> line.contains(shop));
+  }
+
   @Test
   @DisplayName("nobody reads the starmap without signing in")
   void anAnonymousCallIsRefused() throws Exception {
     mockMvc.perform(get("/api/v1/starmap")).andExpect(status().isUnauthorized());
-    mockMvc.perform(get(PLACE, UUID.randomUUID())).andExpect(status().isUnauthorized());
-    mockMvc.perform(get(PLACE + "/trade", UUID.randomUUID())).andExpect(status().isUnauthorized());
-    mockMvc.perform(get(PLACE + "/shops", UUID.randomUUID())).andExpect(status().isUnauthorized());
+    mockMvc.perform(get(PLACES + BY_ID, UUID.randomUUID())).andExpect(status().isUnauthorized());
+    mockMvc
+        .perform(get(PLACES + "/trade" + BY_ID, UUID.randomUUID()))
+        .andExpect(status().isUnauthorized());
+    mockMvc
+        .perform(get(PLACES + "/shops" + BY_ID, UUID.randomUUID()))
+        .andExpect(status().isUnauthorized());
     mockMvc
         .perform(get(ITEMS, UUID.randomUUID(), UUID.randomUUID()))
         .andExpect(status().isUnauthorized());
-    mockMvc.perform(get(PLACE + "/stock", UUID.randomUUID())).andExpect(status().isUnauthorized());
+    mockMvc
+        .perform(get(PLACES + "/stock" + BY_ID, UUID.randomUUID()))
+        .andExpect(status().isUnauthorized());
     mockMvc.perform(get(STOCK_PLACES).param("block", "OWN")).andExpect(status().isUnauthorized());
     mockMvc.perform(get(COMMODITY)).andExpect(status().isUnauthorized());
     mockMvc.perform(get(ITEM)).andExpect(status().isUnauthorized());

@@ -111,7 +111,7 @@ export const overviewTab = {
     atOnce: true,
     outOfGame: false,
     count: () => null,
-    read: (id) => krtFetch.getJson(`/starmap/places/${encodeURIComponent(id)}`),
+    read: (id) => krtFetch.getJson(`/starmap/places?id=${encodeURIComponent(id)}`),
     render: (object, /** @type {PlaceAnswer} */ place) => {
         const parts = equipmentOf(place);
         const yields = place.refineryYields ?? [];

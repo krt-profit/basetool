@@ -612,11 +612,11 @@ accepted this.
 **Acceptance**
 
 - [x] Each listed page shows the symbol at a linked place and none at an unlinked one.
+- [x] The stock a job order unfolds below a material shows it at each entry and opens *Bestand*
+  (`orders-detail-inventory.test.mjs`).
 - [x] A link from *Bestand* opens a page that lists exactly the section's entries.
 
 #### REQ-MAP-035 — Every signed-in member may open the map
-- [x] The stock a job order unfolds below a material shows it at each entry and opens *Bestand*
-  (`orders-detail-inventory.test.mjs`).
 
 - The page and its reads are gated `isAuthenticated()`. There is no role of its own. Stock follows
   REQ-MAP-020.
@@ -625,9 +625,10 @@ accepted this.
 - Reads of commodity and stock filters share a budget of 120 per minute and member
   (`starmap.filter.budget`, REQ-SEC-033). Beyond it the last state stays with a note, and the page
   tries again after `Retry-After`, never before, whatever the member switches meanwhile.
-- Stock is cached nowhere (`no-store`, REQ-SEC-031). Place and commodity ids travel in the query
-  string. No log line and no metric label names a member, place, search text, commodity, ship or
-  stock.
+- Stock is cached nowhere (`no-store`, REQ-SEC-031). Every read that names a place, a shop, a commodity
+  or an item carries its id in the query string, on the page's addresses and on the backend's; a star
+  system stands in the path, because the page reads every system anyway. No log line and no metric
+  label names a member, place, search text, commodity, ship or stock.
 - Reading the map changes nothing and records no audit event (REQ-AUDIT-001). Its one writing place,
   the step buttons of a running flight, follows the flight's rules (REQ-TRADE-194).
 
@@ -636,6 +637,8 @@ accepted this.
 - [x] A signed-out request is sent to the login; an account without a unit opens the map without the
   block *Einheit*.
 - [x] A member who has used up the 120 filter requests gets `429` with `Retry-After`.
+- [x] The log of a read of a place, a shop, a commodity or an item holds none of their ids
+  (`StarmapControllerTest`, `StarmapControllersMvcTest`).
 
 #### REQ-MAP-036 — The map is measured and watched
 

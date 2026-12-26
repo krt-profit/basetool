@@ -194,7 +194,7 @@ const items = (count, from = 0) =>
     assert.equal(page.region.attributes['aria-busy'], 'true');
     assert.equal(
         await page.answer({ content: items(50), totalElements: 1001 }),
-        '/starmap/places/lorville/shops/arms/items?query=&page=0',
+        '/starmap/places/shops/items?id=lorville&shopId=arms&query=&page=0',
     );
     assert.match(page.region.markup, /Item 49<[^]*data-more[^]*more951/);
     assert.match(page.region.markup, /auec10<[^]*vor 2 Tagen/);
@@ -214,7 +214,7 @@ const items = (count, from = 0) =>
     assert.equal(reads.length, 1, 'and does nothing while it waits');
     assert.equal(
         await page.answer({ content: items(50, 50), totalElements: 1001 }),
-        '/starmap/places/lorville/shops/arms/items?query=&page=1',
+        '/starmap/places/shops/items?id=lorville&shopId=arms&query=&page=1',
     );
     assert.match(page.region.markup, /Item 0<[^]*Item 99<[^]*more901/);
     assert.match(page.region.markup, /tabindex="-1" data-first-new="items"><[^<]*Item 50</);
@@ -304,7 +304,7 @@ const items = (count, from = 0) =>
 
     const again = page.tab.read('lorville', true);
     const [cheap, ...others] = items(50).reverse();
-    assert.equal(await page.answer(SHOPS), '/starmap/places/lorville/shops');
+    assert.equal(await page.answer(SHOPS), '/starmap/places/shops?id=lorville');
     assert.match(
         await page.answer({ content: [{ ...cheap, buyPrice: 4 }, ...others], totalElements: 60 }),
         /page=0$/,
