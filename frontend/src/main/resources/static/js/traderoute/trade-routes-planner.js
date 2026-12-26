@@ -157,7 +157,7 @@ function bindRequestBox(collapsed) {
 async function save(view, onSaved) {
     const storable = await view.storable({ what: 'save' });
     if (!storable) return;
-    openSaveDialog(storable, view.title(), view.choices.limits.savedRoutes, (stored) => {
+    openSaveDialog(storable, storable.title, view.choices.limits.savedRoutes, (stored) => {
         onSaved(stored, storable.route);
         showSavedCount();
     });
@@ -169,8 +169,10 @@ async function save(view, onSaved) {
  * @param {RouteView} view the result
  */
 async function share(view) {
-    const { route, content = null } = (await view.storable({ what: 'share' })) ?? {};
-    if (route) openShareDialog({ source: route }, view.work.source?.name ?? view.title(), content);
+    const storable = await view.storable({ what: 'share' });
+    if (!storable) return;
+    const { route, content, title, source } = storable;
+    openShareDialog({ source: route }, source?.name ?? title, content);
 }
 
 /**
@@ -182,9 +184,9 @@ async function share(view) {
 async function toUnit(view, onAdded) {
     const storable = await view.storable({ what: 'unit' }, readUnits);
     if (!storable) return;
-    const { source } = view.work;
+    const { source, title } = storable;
     const choice = { targets: storable.more, unitId: source?.unitId };
-    openUnitDialog(storable, source?.name ?? view.title(), choice, (added) =>
+    openUnitDialog(storable, source?.name ?? title, choice, (added) =>
         onAdded(added, storable.route),
     );
 }
@@ -199,7 +201,7 @@ async function toUnit(view, onAdded) {
 async function toMission(view, beside, onAdded) {
     const storable = await view.storable({ what: 'mission' });
     if (!storable) return;
-    openMissionDialog(storable, view.work.source?.name ?? view.title(), beside, (added) =>
+    openMissionDialog(storable, storable.source?.name ?? storable.title, beside, (added) =>
         onAdded(added, storable.route),
     );
 }

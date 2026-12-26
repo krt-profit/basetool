@@ -308,7 +308,7 @@ class MissionRoutesTab {
         openAddDialog(
             this.missionId,
             this.routes,
-            { route: storable.route, content: storable.content, fleet, title: view.title() },
+            { route: storable.route, content: storable.content, fleet, title: storable.title },
             (stored) => {
                 if (this.search === search && isShown(view.work, storable.route)) {
                     this.closeSearch();

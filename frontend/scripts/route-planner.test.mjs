@@ -1320,7 +1320,8 @@ for (const [first, does] of [
         assert.deepEqual(page.did.opened, []);
 
         await page.press('[data-route-action="save"]');
-        await replans.arrive(1, { status: 202, body: found('newer') });
+        const renewed = found('newer', { result: { routes: [TWO_BUYS] } });
+        await replans.arrive(1, { status: 202, body: renewed });
         assert.deepEqual(page.did.opened, ['route-save-modal']);
     });
 }

@@ -78,10 +78,11 @@ export class SlowBackend {
     answerTo(call) {
         const kind = this.slow.find(([pattern]) => pattern.test(call));
         if (!kind) return this.quick[call];
-        return (payload) => {
+        return (sent) => {
+            const payload = structuredClone(sent);
             const waiting = later();
             const find = () => kind[1](payload, call);
-            this.open.push({ call, find, arrive: waiting.arrive });
+            this.open.push({ call, payload, find, arrive: waiting.arrive });
             return waiting.answer;
         };
     }

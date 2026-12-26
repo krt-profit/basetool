@@ -292,16 +292,17 @@ export const SOURCE_OF = /** @type {const} */ ({ saved: savedSource, unit: unitS
  * working state that has another source by the time of the answer keeps that one.
  *
  * @param {RouteWork} work the working state
- * @param {StorableRoute} storable the shown route
+ * @param {RouteSource} source the stored route
+ * @param {StorableRoute} storable the route that replaces its content
  * @param {WriteBackPorts} ports what writing back works with
  */
 export async function updateSource(
     work,
+    source,
     { route: computed, content },
     { fetch, onStored, onConflict },
 ) {
-    const { source } = work;
-    if (!source || source.kind === 'shared') return;
+    if (source.kind === 'shared') return;
     const { kind, missionId = '' } = source;
     await fetch.write({
         method: 'PUT',

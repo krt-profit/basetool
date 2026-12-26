@@ -190,6 +190,7 @@ async function update({ status = 200, body = {}, source = SAVED }) {
     const heard = [];
     await updateSource(
         work,
+        work.source,
         { route: { jobId: 'edit', routeIndex: 0 }, content: null },
         {
             fetch: {

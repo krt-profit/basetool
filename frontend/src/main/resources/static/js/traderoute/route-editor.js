@@ -19,6 +19,7 @@
 
 /** Changes the shown route step by step (REQ-TRADE-048 to REQ-TRADE-064). */
 
+import { showFrontendErrorToast } from '/js/kernel/toast.js';
 import { editedStatus, editMarkup } from '/js/traderoute/route-edit-controls.js';
 import { RouteHistory } from '/js/traderoute/route-history.js';
 import { isEnded, JOB_EXPIRED, RouteJobs } from '/js/traderoute/route-job.js';
@@ -37,7 +38,7 @@ import {
     without,
 } from '/js/traderoute/route-stops.js';
 import { routeText } from '/js/traderoute/route-text.js';
-import { computedRoute, stateOf } from '/js/traderoute/route-work.js';
+import { computedRoute, holdShown, stateOf } from '/js/traderoute/route-work.js';
 
 /** @import { RouteChoices } from '/js/traderoute/route-choices.js' */
 /** @import { EditStep } from '/js/traderoute/route-history.js' */
@@ -548,9 +549,14 @@ export class RouteEditor {
         /** @type {PromiseWithResolvers<boolean>} */
         const ended = Promise.withResolvers();
         const { kind = 'replan', mode = 'REPLAN', taken = [] } = ask;
+        const holds = holdShown(this.work);
         this.pending = {
             ...ask,
-            ...about,
+            before: about.before,
+            again: () => {
+                if (holds()) about.again();
+                else showFrontendErrorToast(routeText('route.changed'));
+            },
             kind,
             edit,
             tab: this.work.shown,

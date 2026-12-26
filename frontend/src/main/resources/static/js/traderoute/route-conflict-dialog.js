@@ -30,8 +30,8 @@ import { routeText } from '/js/traderoute/route-text.js';
 const DIALOG = 'route-conflict-modal';
 
 /**
- * Asks what becomes of the working state. While another dialog is open, a message says that the update
- * met something, and the next update asks.
+ * Asks what becomes of an updated route that still shows. While another dialog is open, a message says
+ * that the update met something, and the next update asks.
  *
  * @param {Conflict} conflict what the update met
  * @param {() => boolean} holds whether the page still shows the route it asks about
@@ -39,6 +39,10 @@ const DIALOG = 'route-conflict-modal';
  *     nothing when the dialog was closed, did not open or asked about a route that shows no more
  */
 export function askAboutConflict(conflict, holds) {
+    if (!holds()) {
+        showFrontendErrorToast(routeText('route.changed'));
+        return Promise.resolve(null);
+    }
     if (krtModal.topmost()) {
         showFrontendErrorToast(routeText('conflict.later'));
         return Promise.resolve(null);

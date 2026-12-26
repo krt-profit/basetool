@@ -33,6 +33,12 @@ const CHANGED = 'route.changed<{0}|{1}>';
 const MARK = 'route-mark-modal';
 const OTHER_WAY = 'route-other-way-modal';
 const STOP = 'route-stop-modal';
+const CONFLICT = 'route-conflict-modal';
+const SAVE = 'route-save-modal';
+
+const SAVED = '/api/proxy/trade-routes/saved';
+const UPDATE = `PUT ${SAVED}/r1/content`;
+const SOURCE = { id: 'r1', kind: 'saved', name: 'Gold', note: null, contentVersion: 1 };
 
 const edit = (name, more = '') => `[data-route-edit="${name}"]${more}`;
 const onStop = (index) => `[data-stop="${index}"]`;
@@ -76,14 +82,20 @@ const NEW_STOPS = {
 };
 
 /** Opens the planner on a route over three terminals, with a backend that answers late. */
-async function planner({ searchRuns = () => false } = {}) {
+async function planner({ searchRuns = () => false, source = SOURCE, draft = REQUEST } = {}) {
     const planned = ({ edit: { base, stops } }) => {
         if (base && backend.held(base.jobId) === EXPIRED) return EXPIRED;
         return backend.found(markedAt(stops.map(({ terminalId }) => terminalId)));
     };
     const ended = (result) => () => ({ status: 202, body: job([], { result }) });
     const backend = new SlowBackend({}, [
-        [/\/jobs\/replan$/, planned],
+        [/\/jobs\/(replan|optimise)$/, planned],
+        [/^PUT .*\/content$/, () => ({ body: { ...SOURCE, contentVersion: 2 } })],
+        [/^POST .*\/saved$/, () => ({ body: { ...SOURCE, id: 'r2' } })],
+        [
+            /^POST .*\/saved\/\w+\/open$/,
+            () => ({ body: { job: backend.found(markedAt(FIRST)).body, route: SOURCE } }),
+        ],
         [
             /\/jobs\/search$/,
             () => backend[searchRuns() ? 'running' : 'found'](...SEARCHED.map(markedAt)),
@@ -97,7 +109,13 @@ async function planner({ searchRuns = () => false } = {}) {
         templates: ['planner', 'fragments/route-form', 'fragments/route-dialogs'],
         entry: 'trade-routes-planner',
         root: 'route-planner',
-        work: { draft: REQUEST, asked: REQUEST, job: body },
+        around: '<h2 id="route-conflict-modal-title"></h2>',
+        work: {
+            draft,
+            asked: REQUEST,
+            job: body,
+            source: { ...source, stored: 'before' },
+        },
         answers: backend.answers,
     });
     /** Lets the oldest request of a kind arrive. */
@@ -235,20 +253,132 @@ for (const [name, opening, reads] of [
     });
 }
 
+const UPDATE_IT = '[data-route-action="update"]';
+const SAVE_BESIDE = '#route-conflict-modal-save';
+const REFUSED = { status: 409, body: {} };
+
+/** What takes the place of the shown route on the first tab. */
+const REPLACEMENTS = {
+    'another tab shows': (page) => page.press('[data-route-tab="1"]'),
+    'an edit took its place': async (page, arrive) => {
+        await page.press(edit('down', onStop(0)));
+        await arrive('/replan');
+    },
+};
+
+for (const [name, replace] of Object.entries(REPLACEMENTS)) {
+    test(`an update that is refused once ${name} says so and asks nothing`, async () => {
+        const { page, arrive } = await planner();
+        await page.press(UPDATE_IT);
+        await arrive('');
+        await replace(page, arrive);
+        await arrive('/content', REFUSED);
+
+        assert.deepEqual([page.did.opened, page.did.errors], [[], [CHANGED]]);
+    });
+}
+
+test('a route beside the changed one is not offered once an edit took its place', async () => {
+    const unitRoute = { ...SOURCE, kind: 'unit', unitId: 'alpha', manageable: true };
+    const { page, arrive } = await planner({ source: unitRoute });
+    await page.press(UPDATE_IT);
+    await arrive('');
+    await page.press(edit('down', onStop(0)));
+    await arrive('/content', REFUSED);
+    await page.press(SAVE_BESIDE);
+    await arrive('/replan');
+    await arrive('/targets');
+
+    assert.deepEqual([page.did.opened, page.did.errors], [[CONFLICT], [CHANGED]]);
+});
+
+test('a press that waits for an edit opens nothing for the stops of the edit', async () => {
+    const { page, backend, arrive } = await planner();
+    await page.press(edit('down', onStop(0)));
+    await page.press('[data-route-action="save"]');
+    backend.expire();
+    await arrive('/job1');
+    await arrive('/replan');
+    await arrive('/replan');
+
+    assert.deepEqual([page.did.opened, page.did.errors], [[], [CHANGED]]);
+});
+
+test('a refused edit is not tried again on another route', async () => {
+    const { page, arrive } = await planner();
+    await page.press(edit('down', onStop(0)));
+    await page.press('[data-route-tab="1"]');
+    await arrive('/replan', { status: 429, body: {} });
+    const sent = page.did.asked.length;
+    await page.press('#route-status [data-route-retry]');
+
+    assert.deepEqual([sentSince(page, sent), page.did.errors], [[], [CHANGED]]);
+});
+
+test('the late answer of a report leaves the buttons of a later opening', async () => {
+    const { page, arrive } = await planner();
+    const open = async () => {
+        await page.press(edit('alternatives', onStop(1)));
+        await arrive('/alternatives');
+    };
+    await open();
+    await page.press(REPORT_NONE);
+    page.dismiss(OTHER_WAY);
+    await open();
+    await arrive('/ratings');
+
+    assert.equal(page.document.getElementById('route-other-way-report').hidden, false);
+});
+
+/** Whether each button that edits the route is disabled, with the reason it gives. */
+const editButtons = (page) =>
+    page.document
+        .querySelectorAll('#route-result [data-route-edit]')
+        .map((button) => [button.disabled, button.getAttribute('title')]);
+
+/** The same buttons while the route is locked. */
+const locked = (buttons) => buttons.map(() => [true, 'edit.locked<{0}|{1}>']);
+
+test('a better order locks every edit each time it is looked for', async () => {
+    const { page, arrive } = await planner();
+    for (let time = 0; time < 2; time += 1) {
+        const free = editButtons(page);
+        await page.press(edit('optimise'));
+        assert.deepEqual(editButtons(page), locked(free));
+        await arrive('/optimise');
+        assert.ok(editButtons(page).some(([isDisabled]) => !isDisabled));
+    }
+});
+
+test('the answer of an earlier search leaves the edits locked for the later one', async () => {
+    const { page, arrive } = await planner();
+    const free = editButtons(page);
+    await page.press('#route-search');
+    await page.press('#route-search');
+    await arrive('/search');
+
+    assert.deepEqual(editButtons(page), locked(free));
+});
+
+test('a route built during a search can be edited', async () => {
+    const { page, arrive } = await planner({ draft: { ...REQUEST, startTerminalId: 'a' } });
+    await page.press('#route-search');
+    await page.press('#route-build');
+    await arrive('/candidates');
+    await page.press(`#route-begin [data-route-take="${NEW_STOP}"]`);
+    await arrive('/replan');
+
+    assert.ok(editButtons(page).some(([isDisabled]) => !isDisabled));
+});
+
 test('a search locks every edit with its reason from the press on', async () => {
-    const buttons = () =>
-        page.document
-            .querySelectorAll('#route-result [data-route-edit]')
-            .map((button) => [button.disabled, button.getAttribute('title')]);
+    const buttons = () => editButtons(page);
     const { page, arrive } = await planner();
     const free = buttons();
     await page.press('#route-search');
 
     assert.ok(free.length > 0);
-    assert.deepEqual(
-        buttons(),
-        free.map(() => [true, 'edit.locked<{0}|{1}>']),
-    );
+    assert.deepEqual(buttons(), locked(free));
     await arrive('/search', { status: 429, body: {} });
     assert.deepEqual(buttons(), free);
 });
@@ -273,6 +403,9 @@ const FAILS_EVERY = 5;
 const EXPIRES_EVERY = 12;
 const FAILURES = [{ status: 409, body: { detail: 'refused' } }, { status: 504 }, { status: 0 }];
 
+/** The requests of an edit. */
+const EDITS = /\/jobs\/(replan|optimise)$/;
+
 /** What a member presses on the page, and what opens at once by it. */
 const PAGE_PRESSES = [
     [edit('up', onStop(1))],
@@ -282,6 +415,11 @@ const PAGE_PRESSES = [
     ['[data-route-tab="0"]'],
     ['[data-route-tab="1"]'],
     ['#route-search'],
+    ['#route-status [data-route-retry]'],
+    ...Array(4).fill(['[data-route-action="update"]']),
+    ['[data-route-action="save"]'],
+    [edit('optimise')],
+    [edit('optimise')],
     ...[0, 1].flatMap((index) => [
         [edit('mark', onStop(index)), MARK],
         [edit('alternatives', onStop(index) + PURCHASE), OTHER_WAY],
@@ -303,6 +441,11 @@ const DIALOG_PRESSES = {
         [REPORT_NONE, true],
     ],
     [STOP]: [[`[data-route-take="${NEW_STOP}"]`, true]],
+    [CONFLICT]: [
+        ['#route-conflict-modal-save', true],
+        ['#route-conflict-modal-reload', true],
+    ],
+    [SAVE]: [['#route-save-form', true]],
 };
 
 /** The presses in a dialog that open one, unless the route is gone. */
@@ -329,51 +472,89 @@ async function run(seed, pressed) {
     const said = () => did.errors.length + did.muted.length;
     /** The open dialog with the route and the terminals it was opened for. */
     let dialog = null;
-    /** Whether a sent mark still has to open the other ways or to say why not. */
+    /** The dialog that a press still has to open, with the route it was for. */
     let waits = null;
+    /** The request of a search or a better order, which locks the edits until its answer. */
+    let locking = null;
+    /** The last edit that was refused, which the status line offers to try again. */
+    let refused = null;
 
     const shownTitle = () => document.querySelector('.route-card__title')?.textContent;
+    const titleOf = ({ jobId, routeIndex }) => backend.titles[jobId][routeIndex];
     const namesIn = (id) =>
         [...document.getElementById(NAMED_IN[id]).textContent.matchAll(/Terminal (\w)/g)].map(
             ([, name]) => name,
         );
+    /** Remembers what a dialog that just opened is for, and checks that a press asked for it. */
+    const open = (id, isExpected) => {
+        const names = NAMED_IN[id] ? namesIn(id) : [];
+        let title = shownTitle();
+        if (id === SAVE) {
+            assert.equal(document.getElementById('route-save-name').value, waits?.title, story());
+        }
+        if (id === CONFLICT) {
+            const { payload } = page.asked(UPDATE).at(-1);
+            assert.equal(title, titleOf(payload.source), `asks about another one\n${story()}`);
+        } else if (!isExpected) {
+            assert.equal(id, waits?.opens, story());
+            if (id === OTHER_WAY) assert.deepEqual(names, waits.names, story());
+            else title = waits.title;
+        }
+        dialog = { id, title, names };
+    };
     const look = (expected) => {
         const opened = did.opened.slice(seen.opened);
         seen.opened = did.opened.length;
         const words = said() - seen.said;
         seen.said = said();
         assert.ok(words <= 1, `said ${did.errors.slice(-words)}\n${story()}`);
+        assert.ok(opened.length <= 1, `opened ${opened}\n${story()}`);
         if (expected) assert.deepEqual(opened, [expected], story());
-        if (!expected && opened.length > 0) {
-            assert.deepEqual([opened, Boolean(waits)], [[OTHER_WAY], true], story());
-            assert.deepEqual(namesIn(OTHER_WAY), waits.names, story());
-        }
+        if (opened.length > 0) open(opened[0], Boolean(expected));
         if (opened.length > 0 || words > 0) waits = null;
-        const id = page.dialog();
-        if (opened.length > 0) dialog = { id, title: shownTitle(), names: namesIn(id) };
-        if (!id) dialog = null;
+        if (!page.dialog()) dialog = null;
+        if (backend.open.includes(locking)) {
+            const free = document
+                .querySelectorAll('[data-route-edit]')
+                .filter(({ disabled }) => !disabled);
+            assert.equal(free.length, 0, `edits are open during a search\n${story()}`);
+        }
         return words;
     };
     const answerOne = async () => {
         const { call } = backend.open[random(backend.open.length)];
-        const isLate = random(FAILS_EVERY) === 0;
-        const failure = isLate ? FAILURES[random(FAILURES.length)] : undefined;
+        const { payload } = backend.open.find((request) => request.call === call);
+        const isRefused = call === UPDATE && random(2) === 0;
+        const isLost = random(FAILS_EVERY) === 0;
+        const failure = isRefused
+            ? FAILURES[0]
+            : isLost
+              ? FAILURES[random(FAILURES.length)]
+              : undefined;
         log.push(`${call} -> ${failure?.status ?? 'answered'}`);
-        await arrive(call, failure);
+        const last = did.asked.findLast((request) => EDITS.test(request.call));
+        if (failure && last?.call === call) {
+            const isLast = JSON.stringify(last.payload) === JSON.stringify(payload);
+            if (isLast) refused = last;
+        }
+        if (call.endsWith('/search') && !failure) locking = null;
         if (failure && waits) waits.mayEnd = true;
+        await arrive(call, failure);
         look();
     };
+    const posts = () => did.asked.slice(seen.asked).filter(({ call }) => call.startsWith('POST'));
     /** Checks that a confirmation concerns what its dialog named, or was refused with a word. */
-    const checkSent = ({ title, names }, words) => {
-        const posts = did.asked.slice(seen.asked).filter(({ call }) => call.startsWith('POST'));
-        assert.equal(posts.length + words, 1, `sent ${posts.length}, said ${words}\n${story()}`);
-        for (const { call, payload } of posts) {
-            if (call === REPORT) assert.equal(payload.object.terminalId, names[0], story());
-            else {
-                const { jobId, routeIndex } = payload.edit.base;
-                assert.equal(backend.titles[jobId][routeIndex], title, story());
-            }
+    const checkSent = ({ id, title, names }, selector, words) => {
+        const sent = posts();
+        if (selector === '#route-conflict-modal-save') {
+            if (words === 0) waits = { opens: SAVE, title };
+            return;
         }
+        assert.equal(sent.length + words, 1, `sent ${sent.length}, said ${words}\n${story()}`);
+        if (sent.length === 0 || id === CONFLICT) return;
+        const [{ call, payload }] = sent;
+        if (call === REPORT) assert.equal(payload.object.terminalId, names[0], story());
+        else assert.equal(titleOf(payload.source ?? payload.edit.base), title, story());
     };
     const pressDialog = async () => {
         const opened = dialog;
@@ -385,13 +566,17 @@ async function run(seed, pressed) {
         log.push(`in ${opened.id} for ${opened.names} of ${opened.title}: ${selector}`);
         seen.asked = did.asked.length;
         if (opened.id === MARK) {
-            waits = { names: opened.names };
+            waits = { opens: OTHER_WAY, names: opened.names };
             await submitMark(page);
+        } else if (opened.id === SAVE) {
+            control.fire('submit', { submitter: null });
+            await settle();
+            page.dismiss(SAVE);
         } else if (control.tagName === 'INPUT') await choose(page);
         else await page.press(selector);
         const isGone = said() > seen.said;
         const words = look(isGone ? undefined : REOPENS[selector]);
-        if (confirms) checkSent(opened, words);
+        if (confirms) checkSent(opened, selector, words);
     };
     const pressPage = async () => {
         const [selector, opens] = PAGE_PRESSES[random(PAGE_PRESSES.length)];
@@ -399,8 +584,19 @@ async function run(seed, pressed) {
         if (!button || button.disabled) return;
         pressed.add(selector);
         log.push(`${selector} on ${shownTitle()}`);
-        waits = null;
+        const isSave = selector.includes('"save"');
+        if (!selector.includes('"update"')) waits = null;
+        if (isSave) waits = { opens: SAVE, title: shownTitle() };
+        seen.asked = did.asked.length;
         await page.press(selector);
+        const [first] = posts();
+        if (/\/(search|optimise)$/.test(first?.call)) locking = backend.open.at(-1);
+        if (selector.includes('retry') && first?.call === refused?.call) {
+            const { base } = refused?.payload.edit ?? {};
+            if (base && first.payload.edit.base) {
+                assert.equal(titleOf(first.payload.edit.base), titleOf(base), story());
+            }
+        }
         look(opens);
     };
     const runTimers = async () => {
@@ -423,17 +619,20 @@ async function run(seed, pressed) {
             log.push('a search under the open dialog');
             waits = null;
             await page.press('#route-search');
+            locking = backend.open.at(-1);
             look();
         } else if (kind === 5) page.dismiss(dialog.id);
         else await pressDialog();
         look();
     }
     while (backend.open.length > 0) {
-        log.push(`${backend.open[0].call} -> answered`);
-        await arrive(backend.open[0].call);
+        const [{ call }] = backend.open;
+        log.push(`${call} -> answered`);
+        if (call.endsWith('/search')) locking = null;
+        await arrive(call);
         look();
     }
-    assert.ok(!waits || waits.mayEnd, `a mark ended without a word\n${story()}`);
+    assert.ok(!waits || waits.mayEnd, `${waits?.opens} never opened\n${story()}`);
 }
 
 test('random presses: a dialog acts for what it was opened for, or says that it is gone', async () => {

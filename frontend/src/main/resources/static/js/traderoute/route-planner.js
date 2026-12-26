@@ -341,16 +341,18 @@ export class RoutePlanner {
      * planned anew only shows, so that the member sees its deviations before they replace the source.
      */
     async update() {
+        const { source } = this.work;
+        const holds = holdShown(this.work);
         const storable = await this.view.writable();
-        if (!storable) return;
-        await updateSource(this.work, storable, {
+        if (!storable || !source) return;
+        await updateSource(this.work, source, storable, {
             fetch: this.ports.fetch,
             onStored: () => {
                 this.renderSource();
                 this.view.keep();
                 this.view.renderResult();
             },
-            onConflict: (conflict) => this.settle(conflict),
+            onConflict: (conflict) => this.settle(conflict, source, holds),
         });
     }
 
@@ -358,10 +360,10 @@ export class RoutePlanner {
      * Lets the member choose what becomes of an update that met another content or none.
      *
      * @param {Conflict} conflict what the update met
+     * @param {RouteSource} source the stored route it was for
+     * @param {() => boolean} holds whether the updated route still shows
      */
-    async settle(conflict) {
-        const { source } = this.work;
-        const holds = holdShown(this.work);
+    async settle(conflict, source, holds) {
         const way = await this.ports.conflicted(conflict, holds);
         if (way === 'save') {
             const beside = await askLast({ what: 'beside' }, async () => {
@@ -371,7 +373,7 @@ export class RoutePlanner {
             });
             if (beside) this.saveBeside(beside);
         }
-        if (way === 'reload' && source && source.kind !== 'shared') {
+        if (way === 'reload' && source.kind !== 'shared') {
             if (source.kind === 'mission') window.location.assign(missionPage(source));
             else if (source.id) await this.openStored(source.kind, source.id);
         }

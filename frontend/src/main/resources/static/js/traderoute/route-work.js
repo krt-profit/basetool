@@ -186,15 +186,19 @@ export function isShown(work, route) {
 }
 
 /**
- * Remembers which route shows.
+ * Remembers which route shows, or that a build has none yet.
  *
- * @param {RouteWork} work the working state, which shows a route
+ * @param {RouteWork} work the working state
  * @returns {() => boolean} tells whether the same one still does
  */
 export function holdShown(work) {
-    const { shown } = work;
-    const route = computedRoute(/** @type {ShownState} */ (stateOf(work)));
-    return () => work.shown === shown && isShown(work, route);
+    const { shown, built } = work;
+    const state = stateOf(work);
+    const route = state && computedRoute(state);
+    return () =>
+        work.shown === shown &&
+        work.built === built &&
+        (route ? isShown(work, route) : stateOf(work) === null);
 }
 
 /**

@@ -53,7 +53,7 @@ import { computedRoute, isShown, keyOf, stateOf } from '/js/traderoute/route-wor
 /** @import { RouteButton } from '/js/traderoute/route-result.js' */
 /** @import { RouteEditor } from '/js/traderoute/route-editor.js' */
 /** @import { PlannedShip } from '/js/traderoute/route-timeline.js' */
-/** @import { ComputedRoute, RouteWork, ShownState } from '/js/traderoute/route-work.js' */
+/** @import { ComputedRoute, RouteSource, RouteWork, ShownState } from '/js/traderoute/route-work.js' */
 /** @import { RouteFetch } from '/js/traderoute/route-write.js' */
 
 /** How often the status line counts on, in milliseconds. */
@@ -75,7 +75,16 @@ const TICK = 1_000;
  * @property {StorableRoute} shown the route with what it holds
  * @property {string | undefined} jobId the job of the result
  * @property {number} tab the position of the route in the result
+ * @property {string} stops the terminals of the route in flying order
  * @property {PromiseWithResolvers<boolean>} ended the end of the job that was asked for last
+ */
+
+/**
+ * What a dialog calls a route.
+ *
+ * @typedef {object} NamedRoute
+ * @property {string} title its stop sequence
+ * @property {RouteSource | null} source the stored route it came from
  */
 
 /**
@@ -304,10 +313,22 @@ export class RouteView {
         return { route: this.shownRoute(), content: contentOf(job, index) };
     }
 
+    /** @returns {string} the terminals of the shown route in flying order */
+    shownStops() {
+        const { stops = [] } = this.routes()[this.work.shown] ?? {};
+        return stops.map(({ terminalId }) => terminalId).join();
+    }
+
     /** @returns {Pressed} what shows for a press that comes now */
     pressed() {
         const { job, shown: tab } = this.work;
-        return { shown: this.shownContent(), jobId: job?.id, tab, ended: this.ended };
+        return {
+            shown: this.shownContent(),
+            jobId: job?.id,
+            tab,
+            stops: this.shownStops(),
+            ended: this.ended,
+        };
     }
 
     /**
@@ -315,11 +336,12 @@ export class RouteView {
      * same route anew.
      *
      * @param {Pressed} pressed what showed
-     * @returns {boolean} true for another result and for another route of the same one
+     * @returns {boolean} true for another result, for another route of the same one and for other stops
      */
-    isReplaced({ jobId, tab }) {
+    isReplaced({ jobId, tab, stops }) {
         const { job, shown } = this.work;
-        return Boolean(this.ports.editor) && (job?.id !== jobId || shown !== tab);
+        const isSame = job?.id === jobId && shown === tab && this.shownStops() === stops;
+        return Boolean(this.ports.editor) && !isSame;
     }
 
     /**
@@ -330,22 +352,24 @@ export class RouteView {
      * @param {Wish} wish what the press opens, which belongs to the shown route unless it says
      *     otherwise
      * @param {() => Promise<T>} [readMore] reads what the dialog needs besides the route
-     * @returns {Promise<(StorableRoute & { renewed: boolean, more: T }) | null>} the route, whether it
-     *     was planned anew and what the dialog needs, or null when that failed, which the member was
-     *     told, or when the page took another press meanwhile
+     * @returns {Promise<(StorableRoute & NamedRoute & { renewed: boolean, more: T }) | null>} the route,
+     *     whether it was planned anew and what the dialog needs, or null when that failed, which the
+     *     member was told, or when the page took another press meanwhile
      */
     async storable(wish, readMore) {
         const pressed = this.pressed();
         const { shown } = pressed;
+        /** @type {NamedRoute} */
+        const named = { title: this.title(), source: this.work.source };
         const ofRoute = { of: keyOf(shown.route), ...wish };
         const read = await askLast(ofRoute, () =>
             Promise.all([isHeld(this.ports.fetch, shown.route.jobId), readMore?.()]),
         );
         if (!read) return null;
         const more = /** @type {T} */ (read[1]);
-        if (read[0]) return { ...shown, renewed: false, more };
+        if (read[0]) return { ...shown, ...named, renewed: false, more };
         const isFresh = await askLast(ofRoute, () => this.renewed(pressed));
-        return isFresh ? { ...this.shownContent(), renewed: true, more } : null;
+        return isFresh ? { ...this.shownContent(), ...named, renewed: true, more } : null;
     }
 
     /**

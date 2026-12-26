@@ -2675,11 +2675,14 @@ in both message bundles. Phone means up to 768 px.
   of a stored route do the same.
 - A dialog stores the route that showed when it was asked for. When the job of that route expired, its
   cargo is planned anew first; every press on this route shares that renewal, and none on another one
-  does. When another result took the place of the route by then, or another route of the result is being
-  computed, a message says so and nothing opens, whichever answer came first.
+  does. When another result took the place of the route by then, when an edit gave it other stops, or when
+  another route of the result is being computed, a message says so and nothing opens, whichever answer
+  came first. The dialog names the route and the stored route as they were at the press.
 - Writing back ("Aktualisieren", "Übernehmen") runs beside a waiting press, but not once its plan was
-  closed. An expired route that no longer shows is not written, and a message says so. A refusal that
-  arrives while another dialog is open is a message, too; the next "Aktualisieren" asks what to do.
+  closed. An expired route that no longer shows is not written, and a message says so. A refusal asks what
+  to do with the updated route. When another one shows by then, a message says so and nothing opens; while
+  another dialog is open it is a message, too, and the next "Aktualisieren" asks.
+- "Erneut versuchen" after a refused edit tries it on the route it was for, or says that this route is gone.
 - A dialog that marks, replans, extends or settles the shown route belongs to that route, and a report
   goes to the terminal the dialog names. When another plan or another route of the result shows by the
   time of a press in it, or when the ways it offers arrive, the dialog closes, a message says so and
@@ -2707,6 +2710,7 @@ in both message bundles. Phone means up to 768 px.
   it was opened for, or a message says that the route is gone.
 - [x] A search and a better order lock every edit control from the press on, each time, and an edit whose
   route a result replaces is not lost without a word.
+- [x] An update that is refused once another route shows asks nothing and stores nothing.
 - [x] Storing or computing the plan of a route that was removed meanwhile ends without a message.
 
 **Enforced by:** `:frontend:testMissionRoutesJs`, `:frontend:testMissionRoutesPageJs`,
