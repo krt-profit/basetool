@@ -132,7 +132,7 @@ test('a view that is closed waits for nothing', async () => {
     assert.equal(waiting().length, 0);
 });
 
-test('opening another flight replaces the opening that is under way', async () => {
+test('opening another flight or closing the view takes back what is under way', async () => {
     const source = flattenModule(['traderoute/flight-layer.js', 'traderoute/last-wish.js'], {
         ...UI_STUBS,
         '/js/kernel/krt-html.js': '',
@@ -151,4 +151,10 @@ test('opening another flight replaces the opening that is under way', async () =
     openLayer({ store: { flight: null, listen: () => () => {} } });
     read.resolve('choices');
     assert.equal(await opening, null);
+
+    const entry = Promise.withResolvers();
+    const reading = askLast({ what: 'entry' }, () => entry.promise);
+    document.getElementById(LAYER).fire('close');
+    entry.resolve('entry');
+    assert.equal(await reading, null, 'closing the view takes back what was pressed in it');
 });

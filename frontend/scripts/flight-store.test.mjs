@@ -1400,3 +1400,15 @@ test('a change that shows once the member may see the flight again is not told a
     await backend.answer(200, before);
     assert.deepEqual([store.flight?.id, heard.at(-1).foreign], [before.id, false]);
 });
+
+test('a flight that was read takes the reason of the earlier failure away', async () => {
+    const { store, backend } = await opened(null);
+    const refused = store.read();
+    await backend.answer(503);
+    await refused;
+    assert.equal(store.failure?.status, 503);
+    const read = store.read();
+    await backend.answer(200, flight(['a', 'b']));
+    await read;
+    assert.equal(store.failure, null);
+});
