@@ -236,6 +236,12 @@ test('a route stored in another tab or by another member draws the open list ane
     assert.deepEqual(did.swapped, ['#route-lists', '#route-lists']);
 });
 
+test('a flight that ended or was deleted on another device draws the open list anew', async () => {
+    const { did } = await lists();
+    did.receivers.own.refresh(['flight-history']);
+    assert.deepEqual(did.swapped, ['#route-lists']);
+});
+
 test('a deletion and a revoked share name what stays before they are sent', async () => {
     const page = await lists();
     for (const action of ['delete', 'revoke']) {

@@ -33,6 +33,9 @@ import { routeText } from '/js/traderoute/route-text.js';
 /** The address of the ended flights. */
 const ENTRIES = '/api/proxy/trade-routes/flight-history';
 
+/** The HTTP status of an entry that is gone already. */
+const GONE = 404;
+
 /** The dialog that shows an ended flight. */
 const DIALOG = 'flight-entry-modal';
 
@@ -116,7 +119,8 @@ export async function openEntry(id, save) {
 }
 
 /**
- * Asks whether to delete an ended flight and does so.
+ * Asks whether to delete an ended flight and does so. One that another device deleted meanwhile just leaves
+ * the list.
  *
  * @param {string} id the entry
  * @param {string} title its stop sequence
@@ -136,5 +140,9 @@ export async function deleteEntry(id, title, onDone) {
         errorMessage: routeText('entry.delete.failed'),
         submitter: false,
         onSuccess: onDone,
+        onError: (status) => {
+            if (status === GONE) onDone();
+            return status === GONE;
+        },
     });
 }

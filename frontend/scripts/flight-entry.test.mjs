@@ -97,6 +97,13 @@ test('an entry that could not be deleted stays', async () => {
     assert.equal(page.did.errors.length, 1);
 });
 
+test('an entry another device deleted already leaves the list without an error', async () => {
+    const page = await openList({ [`DELETE ${ENTRY}`]: () => ({ status: 404 }) });
+    await page.press('[data-route-row="delete-flight"]');
+    assert.deepEqual(page.did.swapped, ['#route-lists']);
+    assert.deepEqual(page.did.errors, []);
+});
+
 test('a row opens what was traded at each stop', async () => {
     const page = await openList();
     await page.press('[data-testid="row-link"]');
