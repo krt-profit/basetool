@@ -832,9 +832,10 @@ export class BrowserPage {
     observers = new Set();
     pressed = null;
     /**
-     * What an input method composes in the focused field: where it starts and what it holds so far.
+     * What an input method composes in the focused field: the place its next text takes, and the text
+     * so far.
      *
-     * @type {{ start: number, text: string } | null}
+     * @type {{ start: number, end: number, text: string } | null}
      */
     composed = null;
 
@@ -1137,12 +1138,13 @@ export class BrowserPage {
         const field = this.active;
         if (!(field instanceof TextControl) || !this.reaches(field)) return;
         if (!this.composed) {
-            this.composed = { start: field.selectionStart, text: '' };
+            const { selectionStart: start, selectionEnd: end } = field;
+            this.composed = { start, end, text: '' };
             await this.#act(this.deliver(field, new PageEvent('compositionstart')));
         }
-        const { start, text: last } = this.composed;
-        field.setSelectionRange(start, start + last.length);
-        this.composed.text = text;
+        const { start, end } = this.composed;
+        field.setSelectionRange(start, end);
+        Object.assign(this.composed, { end: start + text.length, text });
         await this.#insert(field, text, true);
     }
 

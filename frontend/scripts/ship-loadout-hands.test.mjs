@@ -563,7 +563,7 @@ for (const [name, stored] of [
             net: ({ url }) => ({ delay: 20, lost: url.includes('/notes') && lost }),
             stored: (server) => stored && server.setNote('l1', 'nose', stored),
         });
-        await it.type(it.note('nose'), ' neu ');
+        await it.type(it.note('nose'), ' nu\u0308 ');
         await it.page.click(it.noteSave('nose'));
         await it.idle();
         assert.equal(it.asksToLeave(), true);
@@ -573,6 +573,7 @@ for (const [name, stored] of [
         assert.equal(it.find('#loadout-slot-nose [data-note-stored]').hidden, true);
         assert.equal(it.note('nose').value, it.server.note('l1', 'nose'));
         assert.equal(it.said.at(-1).text, 'note-saved');
+        assert.deepEqual([...it.page.window.broadcasts], ['topic loadouts']);
         assert.equal(it.asksToLeave(), false);
     });
 }
@@ -615,6 +616,7 @@ test('a name whose answer got lost is saved by the next press', async () => {
     assert.equal(it.dialogs().length, 0);
     assert.equal(it.errors().length, told);
     assert.equal(it.said.at(-1).text, 'labelled');
+    assert.deepEqual([...it.page.window.broadcasts], ['topic loadouts']);
     assert.equal(it.asksToLeave(), false);
 });
 
@@ -709,14 +711,29 @@ async function randomRun(seed, lossRate) {
     const run = `run ${seed} with ${lossRate} % lost`;
     const typed = new Map();
     let number = 0;
+    const hasPeers = seed % 3 > 0;
     let peers = 0;
-    let named = null;
+    let naming = null;
     const words = () => it.said.length;
 
     /** Remembers what a member put into a field, and what was said until then. */
     const keep = (kind, slot, value) => {
         const id = it.shown();
         typed.set(`${id} ${kind} ${slot}`, { id, kind, slot, value, words: words() });
+    };
+    const isStored = ({ id, kind, slot, value }) =>
+        value === (kind === 'quality' ? server.quality(id, slot) : server.note(id, slot));
+    /** Forgets what a loadout stores, before another page or a deletion replaces it. */
+    const settle = (id) =>
+        typed.forEach((one, key) => one.id === id && isStored(one) && typed.delete(key));
+    const { delete: remove } = server.loadouts;
+    server.loadouts.delete = (id) => {
+        settle(id);
+        typed.forEach((one) => {
+            const field = one.kind === 'quality' && it.quality(one.slot);
+            one.isSent = one.id !== it.shown() || field !== page.active;
+        });
+        return remove.call(server.loadouts, id);
     };
     const quality = async () => {
         const slot = ['nose', 'wing'][random(2)];
@@ -732,9 +749,27 @@ async function randomRun(seed, lossRate) {
             await page.key(char);
             await page.clock.pass([0, 60, 120][random(3)]);
         }
-        if (!it.quality(slot) || it.shown() !== id || !server.loadouts.has(id)) return;
+        if (!it.quality(slot) || it.shown() !== id) return;
         assert.equal(it.quality(slot).value, text, `${run}: ${text} was typed`);
         keep('quality', slot, Number(text));
+    };
+    /** Types a text with an input method, which shows it before the member confirms it. */
+    const compose = async (text) => {
+        for (const shown of [text.slice(0, 2), text]) {
+            await page.compose(shown);
+            await page.clock.pass(random(700));
+        }
+        await page.confirm();
+    };
+    /** Chooses an option; the focus stays on the choice while its loadout can be edited. */
+    const choose = async (selector, value) => {
+        const id = it.shown();
+        if (!(await page.choose(it.find(selector), value))) return;
+        await page.clock.pass(random(900));
+        const select = it.find(selector);
+        if (it.shown() !== id || !select || !page.reaches(select)) return;
+        const isHeld = page.active === select;
+        assert.ok(isHeld, `${run}: ${selector} lost the focus to ${named(page.active)}`);
     };
     const note = async () => {
         const slot = ['nose', 'wing'][random(2)];
@@ -746,11 +781,14 @@ async function randomRun(seed, lossRate) {
         await page.click(field);
         if (page.active !== it.note(slot)) return;
         page.active.select();
-        for (const char of text) {
-            await page.key(char);
-            await page.clock.pass([0, 60][random(2)]);
+        if (random(3) === 0) await compose(text);
+        else {
+            for (const char of text) {
+                await page.key(char);
+                await page.clock.pass([0, 60][random(2)]);
+            }
         }
-        if (!it.note(slot) || it.shown() !== id || !server.loadouts.has(id)) return;
+        if (!it.note(slot) || it.shown() !== id) return;
         assert.equal(it.note(slot).value, text, `${run}: ${text} was typed`);
         keep('note', slot, text);
     };
@@ -777,14 +815,14 @@ async function randomRun(seed, lossRate) {
         await page.click(field);
         page.active.select();
         for (const char of text) await page.key(char);
-        named = { text };
+        naming = { text };
         await page.clock.pass(random(500));
-        if (named?.text === text && page.reaches(field)) {
+        if (naming?.text === text && page.reaches(field)) {
             assert.equal(field.value, text, `${run}: the dialog lost ${text}`);
         }
         if (random(4) > 0) await twice(() => it.submit('loadout-label-form'));
         if (random(3) === 0) await page.escape();
-        named = null;
+        naming = null;
     };
     const acts = [
         quality,
@@ -797,7 +835,14 @@ async function randomRun(seed, lossRate) {
         () => twice(() => it.action('activate')),
         () => press(it.tab(['', 'l1', 'l2', 'l3'][random(4)])),
         () => press(it.tab(['l1', 'l2'][random(2)])),
-        () => page.choose(it.find('#loadout-paint-select'), ['', 'red', 'blue'][random(3)]),
+        () => choose('#loadout-paint-select', ['', 'red', 'blue'][random(3)]),
+        () => choose('#loadout-basis', ['', 'DEFAULT', 'own-1'][random(3)]),
+        () => {
+            const slot = ['nose', 'wing'][random(2)];
+            const isCrafted = random(3) > 0;
+            if (!isCrafted) typed.delete(`${it.shown()} quality ${slot}`);
+            return choose(`#loadout-acquisition-${slot}`, isCrafted ? 'CRAFTED' : 'UNKNOWN');
+        },
         () => page.escape(),
         () => page.click(it.find('#unsaved-stay-btn')),
         () => name('label'),
@@ -838,13 +883,25 @@ async function randomRun(seed, lossRate) {
             }
         },
         () => {
-            if (random(3) > 0) return;
+            if (!hasPeers) return;
             peers += 1;
-            const [stored] = [...server.loadouts.values()].slice(random(2));
-            if (!stored) return;
-            stored.version += 1;
-            page.window.peerChanged(['loadouts']);
+            const id = [it.shown(), 'l1', 'l2'][random(3)];
+            if (!server.loadouts.has(id)) return;
+            const at = random(2);
+            settle(id);
+            [
+                () => server.loadouts.delete(id),
+                () => server.setNote(id, ['nose', 'wing'][at], `${id}peer`),
+                () => server.change(id, ({ entries }) => (entries[at].quality = digitOf(id))),
+                () =>
+                    server.change(id, ({ entries }) =>
+                        Object.assign(entries[at], { itemId: null, quality: null }),
+                    ),
+                () => server.change(id, (holds) => (holds.paint = 'blue')),
+            ][random(5)]();
+            if (random(3) > 0) page.window.peerChanged(['loadouts']);
         },
+        () => press(it.action('draft-rebase')),
     ];
     for (let step = 0; step < 26; step += 1) {
         await acts[random(acts.length)]();
@@ -879,12 +936,15 @@ async function randomRun(seed, lossRate) {
             assert.ok(text.startsWith(id), `${run}: ${text} is stored in ${id}`),
         );
     });
-    typed.forEach(({ id, kind, slot, value, words: until }) => {
-        const stored = kind === 'quality' ? server.quality(id, slot) : server.note(id, slot);
-        if (stored === value || !server.loadouts.has(id)) return;
+    typed.forEach(({ id, kind, slot, value, isSent, words: until }) => {
+        if (isStored({ id, kind, slot, value })) return;
         const field = kind === 'quality' ? it.quality(slot) : it.note(slot);
         const held = it.shown() === id && field?.value === String(value);
-        const told = it.said.slice(until).some(({ error }) => error);
+        // The unsaved state of a loadout that is gone is told as a whole.
+        const isState = kind === 'quality' && isSent && !server.loadouts.has(id);
+        const told = it.said
+            .slice(until)
+            .some(({ text }) => text.includes(String(value)) || (isState && text === 'conflict'));
         assert.ok(held || told, `${run}: ${value} of ${id} is lost`);
         if (held) assert.ok(it.asksToLeave(), `${run}: leaving loses ${value} unasked`);
     });

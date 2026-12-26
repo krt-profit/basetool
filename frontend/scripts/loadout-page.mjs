@@ -34,8 +34,10 @@ const STUBS = {
     '/js/kernel/krt-live-sync.js': `export const krtLiveSync = {
         createReceiver(cfg) {
             window.peerChanged = cfg.refresh;
+            window.broadcasts = [];
             return { beginRefresh: () => () => {} };
         },
+        sendChanged: (topic, keys) => window.broadcasts.push([topic, keys].flat().join(" ")),
     };`,
     '/js/kernel/krt-table-sort.js': 'export const krtTableSort = { attach() {} };',
 };
