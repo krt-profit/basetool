@@ -185,7 +185,7 @@ The guiding rules:
 
 - [x] Every family schema passes the field ratchet; an answer with an undeclared property is `502`.
   *`ExchangeFieldRatchetTest`, `ExchangeTradeRouteRouteTest`.*
-- [ ] The duration of a route is an estimate with its reason when a ship flies with a substitute drive
+- [x] The duration of a route is an estimate with its reason when a ship flies with a substitute drive
   or a hold taken from its type. *`TradeRouteDurationTest`.*
 
 #### REQ-TXCH-006 — A place carries its English starmap name

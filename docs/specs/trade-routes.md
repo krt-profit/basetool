@@ -359,7 +359,7 @@ a row cost their loading only, no second overhead.
 **Acceptance**
 
 - [ ] Each gap reason sets the marker; an implausible drive is replaced by the size median.
-- [ ] A stand-in for the drive or the hold of one ship marks the route. *`RouteDescriberTest`,
+- [x] A stand-in for the drive or the hold of one ship marks the route. *`RouteDescriberTest`,
   `RouteFingerprintTest`.*
 - [x] A route names the game version of its drive data, and a new version with the same values
   changes no fleet.
@@ -1422,7 +1422,7 @@ need the plan itself, so they wait until the route is planned anew.
 **Acceptance**
 
 - [x] Moving a stop and back yields the original plan.
-- [ ] Moving an open stop of a flight away and back yields the cargo planned before, also with cargo
+- [x] Moving an open stop of a flight away and back yields the cargo planned before, also with cargo
   aboard.
   *`FlightEditTest`, `FlightEditApplyTest`.*
 - [x] A path whose sale precedes its purchase is struck through, never re-planned silently.
@@ -3168,7 +3168,7 @@ and channel shows the same state. The decision is recorded in
 - [x] A fleet crew's abandon is refused; a mission manager's succeeds.
 - [x] A crew member who left the fleet's units is refused the next write.
 - [x] An exchange client gets a mission flight neither to read nor to write.
-- [ ] A flier who may not see the loadouts gets no drive of one and no reason out of it, neither from
+- [x] A flier who may not see the loadouts gets no drive of one and no reason out of it, neither from
   the flight and an edit job nor in a copy. *`MissionFlightDrivesTest`.*
 - [x] A start beside the end of its mission leaves no running flight, whichever comes first.
 - [x] A first tick beside a merge of its member's account names the surviving account or is refused;
@@ -3415,16 +3415,16 @@ and mission routes:
 
 **Acceptance**
 
-- [ ] After a tick with another quantity and price, a saved, a unit and a mission route take the
+- [x] After a tick with another quantity and price, a saved, a unit and a mission route take the
   planned quantities and today's prices; a unit route holds neither the hangar ship nor the starting
   capital.
   *`FlightWriteBackTest`, `MissionFlightsTest`.*
-- [ ] Stops without any cargo, or a stop that is gone, replace no stored route and leave the flight;
+- [x] Stops without any cargo, or a stop that is gone, replace no stored route and leave the flight;
   the same write works once the data allows it.
   *`FlightWriteBackTest`.*
-- [ ] The result of an edit job in flight can be neither stored nor flown nor edited as a job.
+- [x] The result of an edit job in flight can be neither stored nor flown nor edited as a job.
   *`FlightWriteBackTest`.*
-- [ ] A flight or a stored route that changes while the plan is made refuses the write.
+- [x] A flight or a stored route that changes while the plan is made refuses the write.
   *`FlightWriteBackTest`, `MissionFlightsTest`.*
 
 - [x] A unit route takes the content of the caller's flight under its own rights; another member's
@@ -3482,7 +3482,7 @@ and mission routes:
 
 **Acceptance**
 
-- [ ] A saved history entry holds a plan and not what was bought.
+- [x] A saved history entry holds a plan and not what was bought.
   *`FlightWriteBackTest`.*
 - [ ] "Nochmal fliegen" starts no flight by itself.
 
