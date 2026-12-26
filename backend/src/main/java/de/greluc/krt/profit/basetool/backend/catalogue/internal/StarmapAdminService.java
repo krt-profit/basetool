@@ -32,7 +32,6 @@ import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.kernel.LikePatterns;
 import de.greluc.krt.profit.basetool.backend.kernel.ListPages;
 import de.greluc.krt.profit.basetool.backend.kernel.OptimisticLock;
-import de.greluc.krt.profit.basetool.backend.platform.api.CacheConfig;
 import java.time.Duration;
 import java.util.Comparator;
 import java.util.List;
@@ -49,7 +48,6 @@ import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
@@ -91,6 +89,7 @@ public class StarmapAdminService {
   private final SyncCoordinator syncCoordinator;
   private final AuditRecorder auditRecorder;
   private final CatalogueAdminLiveSync adminLiveSync;
+  private final CatalogueChange catalogueChange;
 
   /**
    * Pages the starmap objects, each with its visibility, storage place and storage registration.
@@ -133,7 +132,6 @@ public class StarmapAdminService {
    * @throws ObjectOptimisticLockingFailureException when the version is stale
    */
   @Transactional
-  @CacheEvict(cacheNames = CacheConfig.LOCATIONS_CACHE, allEntries = true)
   @NotNull
   public StarmapObjectAdminDto overrideVisibility(
       @NotNull UUID id, @Nullable StarmapVisibilityOverride override, long version) {
@@ -148,7 +146,7 @@ public class StarmapAdminService {
           object.getClassName(),
           null,
           AuditDetails.of("visibility", override == null ? "RULE" : override.name()));
-      adminLiveSync.starmapChanged();
+      catalogueChange.starmapChanged();
     }
     return toDto(object);
   }

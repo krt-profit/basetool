@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
@@ -77,7 +78,8 @@ class CatalogueVisibilityLiveSyncTest {
     CatalogueChange catalogueChange =
         new CatalogueChange(
             new ConcurrentMapCacheManager(),
-            new CatalogueLiveSync(new LiveSyncPublisher(fanout, new SimpleMeterRegistry())));
+            new CatalogueLiveSync(new LiveSyncPublisher(fanout, new SimpleMeterRegistry())),
+            mock());
     shipTypeService =
         new ShipTypeService(shipTypeRepository, shipTypeMapper, auditRecorder, catalogueChange);
     manufacturerService =

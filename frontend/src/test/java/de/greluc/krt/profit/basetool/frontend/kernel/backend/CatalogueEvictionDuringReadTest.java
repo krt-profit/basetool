@@ -29,6 +29,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.AutoClose;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.cache.CacheManager;
 import org.springframework.cache.annotation.EnableCaching;
 import org.springframework.cache.caffeine.CaffeineCache;
@@ -55,17 +57,18 @@ class CatalogueEvictionDuringReadTest {
   private final HeldBackend backend = context.getBean(HeldBackend.class);
   private final CacheManager cacheManager = context.getBean(CacheManager.class);
 
-  @Test
-  void anAnswerFromBeforeTheEvictionIsNotKept() throws Exception {
-    evictDuringTheFirstRead();
+  @ParameterizedTest
+  @EnumSource(names = {"MATERIALS_LOOKUP", "STARMAP"})
+  void anAnswerFromBeforeTheEvictionIsNotKept(CachedCatalog catalog) throws Exception {
+    evictDuringTheFirstRead(catalog);
 
-    assertThat(readMaterials()).as("the read after the eviction").isEqualTo("answer 2");
-    assertThat(readMaterials()).as("the kept answer").isEqualTo("answer 2");
+    assertThat(read(catalog)).as("the read after the eviction").isEqualTo("answer 2");
+    assertThat(read(catalog)).as("the kept answer").isEqualTo("answer 2");
   }
 
   @Test
   void aLateAnswerLeavesTheCacheWithTheNextEviction() throws Exception {
-    evictDuringTheFirstRead();
+    evictDuringTheFirstRead(CachedCatalog.MATERIALS_LOOKUP);
     assertThat(keptAnswers()).isEqualTo(1);
 
     client.evict(CacheDomain.MATERIAL);
@@ -76,18 +79,18 @@ class CatalogueEvictionDuringReadTest {
   @Test
   void anEvictionOfAnotherDomainKeepsTheAnswer() {
     backend.release.countDown();
-    assertThat(readMaterials()).isEqualTo("answer 1");
+    assertThat(read(CachedCatalog.MATERIALS_LOOKUP)).isEqualTo("answer 1");
 
     client.evict(CacheDomain.SQUADRON);
 
-    assertThat(readMaterials()).isEqualTo("answer 1");
+    assertThat(read(CachedCatalog.MATERIALS_LOOKUP)).isEqualTo("answer 1");
   }
 
-  private void evictDuringTheFirstRead() throws InterruptedException {
-    CompletableFuture<String> early = CompletableFuture.supplyAsync(this::readMaterials);
+  private void evictDuringTheFirstRead(CachedCatalog catalog) throws InterruptedException {
+    CompletableFuture<String> early = CompletableFuture.supplyAsync(() -> read(catalog));
     assertThat(backend.reading.await(LIMIT.toSeconds(), TimeUnit.SECONDS)).isTrue();
 
-    client.evict(CacheDomain.MATERIAL);
+    client.evict(catalog.getDomain());
     assertThat(early).as("the eviction does not wait for the read").isNotDone();
     backend.release.countDown();
 
@@ -100,8 +103,8 @@ class CatalogueEvictionDuringReadTest {
     return cache.getNativeCache().asMap().size();
   }
 
-  private String readMaterials() {
-    return client.getCached(CachedCatalog.MATERIALS_LOOKUP, String.class);
+  private String read(CachedCatalog catalog) {
+    return client.getCached(catalog, String.class);
   }
 
   /** Numbers its answers and holds the first one until it is released. */

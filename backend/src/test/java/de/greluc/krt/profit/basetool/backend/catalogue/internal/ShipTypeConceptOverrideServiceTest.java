@@ -101,7 +101,9 @@ class ShipTypeConceptOverrideServiceTest {
                 adminLiveSync,
                 new CatalogueLoanersLiveSync(liveSyncPublisher)),
             new CatalogueChange(
-                new ConcurrentMapCacheManager(), new CatalogueLiveSync(liveSyncPublisher)));
+                new ConcurrentMapCacheManager(),
+                new CatalogueLiveSync(liveSyncPublisher),
+                adminLiveSync));
     lenient()
         .when(loanerObserver.loanerGrantsChanged(any(), any(), any()))
         .thenReturn(LoanerGrantOutcome.NONE);

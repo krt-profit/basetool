@@ -881,11 +881,13 @@ Each writer therefore evicts the caches it can make stale **on completion**, thr
   before the change, a write that reads its own change through the cache and fails before it evicts, and
   a value stored on the cache itself, such as by `Cache.get` with a loader
   (`CacheEvictionDuringReadTest`, `CacheGuardRulesTest`).
-- **A write evicts before it announces.** The ship-type and manufacturer toggles and the concept-ship
-  override do both through `CatalogueChange`, inside their transaction. `@CacheEvict` evicts only after
-  the transaction, when the announcement is out, so a method that carries it must not announce the
-  catalogue; the `catalogue-admin` room evicts nothing, so its announcers may carry it
-  (`CatalogueAnnouncementOrderTest`, `CacheGuardRulesTest`).
+- **A write evicts before it announces.** The ship-type and manufacturer toggles, the concept-ship
+  override, and an admin's change of a storage place, a place link or an object's visibility do both
+  through `CatalogueChange`, inside their transaction. `@CacheEvict` evicts only after the transaction,
+  when the announcement is out, so a method that carries it must not announce the catalogue, neither
+  itself nor through what it calls. It may tell the `catalogue-admin` room, which evicts nothing, but
+  not by a method that names the `catalogue` room too, as those for map objects, place links and shop
+  links do (`CatalogueAnnouncementOrderTest`, `CacheGuardRulesTest`).
 - The three per-writer cache-name sets (`UEX_SYNCED_CACHES`, `SCWIKI_SYNCED_CACHES`, `P4K_SYNCED_CACHES`)
   are the **single source of truth** for "this writer can make these stale". **A new cache added over a
   written table MUST be added to the matching set(s)**, or it silently lags the TTL again after a

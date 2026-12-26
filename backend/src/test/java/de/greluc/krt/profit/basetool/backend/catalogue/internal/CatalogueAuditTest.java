@@ -298,7 +298,7 @@ class CatalogueAuditTest {
             mock(StarmapVisibility.class),
             mock(UexStoragePlaceRows.class),
             mock(StarmapStorageProposals.class),
-            mock(CatalogueAdminLiveSync.class));
+            catalogueChange);
     Location location = new Location();
     location.setId(ID);
     location.setName("Home");
@@ -330,7 +330,7 @@ class CatalogueAuditTest {
             mock(StarmapVisibility.class),
             mock(UexStoragePlaceRows.class),
             mock(StarmapStorageProposals.class),
-            mock(CatalogueAdminLiveSync.class));
+            catalogueChange);
     Location location = new Location();
     location.setId(ID);
     location.setName("Home");

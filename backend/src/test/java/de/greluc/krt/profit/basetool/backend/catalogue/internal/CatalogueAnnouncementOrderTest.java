@@ -30,6 +30,11 @@ import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptOverride;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationMapperImpl;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationUsage;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Manufacturer;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ManufacturerMapperImpl;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
@@ -78,6 +83,8 @@ class CatalogueAnnouncementOrderTest {
   private final ManufacturerService manufacturers = context.getBean(ManufacturerService.class);
   private final ShipTypeConceptOverrideService overrides =
       context.getBean(ShipTypeConceptOverrideService.class);
+  private final LocationService locations = context.getBean(LocationService.class);
+  private final StarmapLinkChanger links = context.getBean(StarmapLinkChanger.class);
   private final Reader reader = context.getBean(Reader.class);
 
   @Test
@@ -107,6 +114,27 @@ class CatalogueAnnouncementOrderTest {
     assertThat(reader.answer).succeedsWithin(LIMIT).isEqualTo(ConceptOverride.FLIGHT_READY);
   }
 
+  @Test
+  void aStoragePlacesName() {
+    reader.readsOnAnnouncement(() -> locations.getLocation(ID).name());
+
+    locations.updateLocation(
+        ID, new LocationDto(ID, "Lorville", null, false, false, 0L, null, null, null, null));
+
+    assertThat(reader.answer).succeedsWithin(LIMIT).isEqualTo("Lorville");
+  }
+
+  @Test
+  void aStoragePlacesUexNameAfterALinkChange() {
+    reader.readsOnAnnouncement(() -> locations.getLocation(ID).uexName());
+
+    links.change(
+        new StarmapLinkChange(
+            StarmapPlaceKind.CITY, ID, StarmapLinkAction.RELEASE, null, null, false, null, false));
+
+    assertThat(reader.answer).succeedsWithin(LIMIT).isEqualTo("Lorville");
+  }
+
   /** Reads a catalogue on another thread as soon as an announcement arrives. */
   static class Reader implements LiveSyncFanout {
 
@@ -132,7 +160,7 @@ class CatalogueAnnouncementOrderTest {
     }
   }
 
-  /** The catalogue services over one ship type and one manufacturer. */
+  /** The catalogue services over one ship type, one manufacturer and one storage place. */
   @Configuration
   @Import({
     CacheConfig.class,
@@ -141,7 +169,11 @@ class CatalogueAnnouncementOrderTest {
     ShipTypeConceptOverrideService.class,
     CatalogueChange.class,
     CatalogueLiveSync.class,
+    CatalogueAdminLiveSync.class,
     LiveSyncPublisher.class,
+    LocationService.class,
+    LocationMapperImpl.class,
+    StarmapLinkChanger.class,
     ShipTypeMapperImpl.class,
     ManufacturerMapperImpl.class
   })
@@ -191,6 +223,81 @@ class CatalogueAnnouncementOrderTest {
             return 1;
           });
       return repository;
+    }
+
+    @Bean
+    LocationRepository locationRepository() {
+      Location location = new Location();
+      location.setId(ID);
+      location.setName("Hurston");
+      location.setVersion(0L);
+      LocationRepository repository = mock();
+      when(repository.findById(ID)).thenReturn(Optional.of(location));
+      when(repository.saveAndFlush(location)).then(returnsFirstArg());
+      return repository;
+    }
+
+    @Bean
+    LocationUsage locationUsage() {
+      return mock();
+    }
+
+    @Bean
+    StarmapObjectRepository starmapObjectRepository() {
+      StarmapObjectRepository repository = mock();
+      when(repository.findSourceNamesOfLocations(any()))
+          .thenReturn(List.of())
+          .thenReturn(List.<Object[]>of(new Object[] {ID, null, null, "Lorville"}));
+      return repository;
+    }
+
+    @Bean
+    StarmapPlaceRows starmapPlaceRows() {
+      StarmapPlaceRow city =
+          StarmapPlaceRow.of(
+              StarmapPlaceKind.CITY,
+              new Object[] {
+                ID,
+                null,
+                "Lorville",
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                false,
+                true
+              });
+      StarmapPlaceRows rows = mock();
+      when(rows.row(StarmapPlaceKind.CITY, ID)).thenReturn(Optional.of(city));
+      when(rows.manualLink(StarmapPlaceKind.CITY, ID, null, false, null, false)).thenReturn(true);
+      return rows;
+    }
+
+    @Bean
+    StarmapObjectLocks starmapObjectLocks() {
+      return mock();
+    }
+
+    @Bean
+    StarmapVisibility starmapVisibility() {
+      return mock();
+    }
+
+    @Bean
+    UexStoragePlaceRows uexStoragePlaceRows() {
+      return mock();
+    }
+
+    @Bean
+    StarmapStorageProposals starmapStorageProposals() {
+      return mock();
     }
 
     @Bean

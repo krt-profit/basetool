@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import de.greluc.krt.profit.basetool.backend.platform.api.CacheConfig;
 import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
@@ -36,6 +37,7 @@ public class CatalogueChange {
 
   private final CacheManager cacheManager;
   private final CatalogueLiveSync catalogueLiveSync;
+  private final CatalogueAdminLiveSync adminLiveSync;
 
   /**
    * Evicts a cache and announces the catalogue room. Inside a transaction the cache is emptied
@@ -44,7 +46,29 @@ public class CatalogueChange {
    * @param cacheName the cache that holds the changed catalogue
    */
   public void evictAndAnnounce(@NotNull String cacheName) {
-    Objects.requireNonNull(cacheManager.getCache(cacheName), cacheName).clear();
+    evict(cacheName);
     catalogueLiveSync.announceAfterCommit();
+  }
+
+  /**
+   * Evicts the storage places and announces a changed storage place or map object to the admin
+   * starmap and to the open starmaps, in the order of {@link #evictAndAnnounce(String)}.
+   */
+  public void starmapChanged() {
+    evict(CacheConfig.LOCATIONS_CACHE);
+    adminLiveSync.starmapChanged();
+  }
+
+  /**
+   * Evicts the storage places and announces a changed place link with its review proposals, in the
+   * order of {@link #evictAndAnnounce(String)}.
+   */
+  public void starmapLinksChanged() {
+    evict(CacheConfig.LOCATIONS_CACHE);
+    adminLiveSync.starmapLinksChanged();
+  }
+
+  private void evict(@NotNull String cacheName) {
+    Objects.requireNonNull(cacheManager.getCache(cacheName), cacheName).clear();
   }
 }

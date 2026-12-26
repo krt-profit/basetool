@@ -214,6 +214,8 @@ planet, moon, city, station, outpost or point of interest of UEX linked to it. A
 | Inventar | read again when the tab opens, when *Mein Bestand* is switched on and when the window returns to the front | none |
 
 - The hint appears only when a checksum differs, so a sync that changes prices alone raises none.
+- Map objects that change while a click swaps the systems raise the hint again
+  (`starmap-live.test.mjs`).
 - A visibility override, a place link, a shop link, a storage place or a surface type an admin
   changes announces the room `catalogue` beside `catalogue-admin` and empties the frontend's
   catalogue.

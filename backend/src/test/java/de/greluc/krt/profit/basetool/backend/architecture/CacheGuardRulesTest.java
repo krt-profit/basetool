@@ -21,14 +21,19 @@ package de.greluc.krt.profit.basetool.backend.architecture;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.tngtech.archunit.core.domain.AccessTarget;
+import com.tngtech.archunit.core.domain.JavaAccess;
 import com.tngtech.archunit.core.domain.JavaClasses;
+import com.tngtech.archunit.core.domain.JavaCodeUnit;
 import com.tngtech.archunit.core.domain.JavaMethod;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import de.greluc.krt.profit.basetool.backend.architecture.fixture.CacheGuardFixtures;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.CatalogueAdminLiveSync;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.CatalogueChange;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.CatalogueLiveSync;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kCatalogueChange;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.Predicate;
@@ -48,14 +53,19 @@ import org.springframework.cache.interceptor.CacheableOperation;
  * whose cache is still full (REQ-DATA-011).
  *
  * <p>Both rules are proven able to fail on {@link CacheGuardFixtures}. An announcement is found in
- * the annotated method itself, not in a private method it calls.
+ * the annotated method and in whatever it calls, but not behind an interface.
  */
 class CacheGuardRulesTest {
 
   private static final JavaClasses PRODUCTION = ModuleSubjects.importBackendMainClasses();
 
   private static final JavaClasses FIXTURES =
-      new ClassFileImporter().importClasses(CacheGuardFixtures.class.getDeclaredClasses());
+      new ClassFileImporter()
+          .importClasses(
+              Stream.concat(
+                      Stream.of(CacheGuardFixtures.class.getDeclaredClasses()),
+                      Stream.of(CatalogueAdminLiveSync.class))
+                  .toList());
 
   private static final CacheOperationSource CACHE_ANNOTATIONS =
       new AnnotationCacheOperationSource(false);
@@ -105,6 +115,8 @@ class CacheGuardRulesTest {
   void plantedEarlyAnnouncementsAreReported() {
     assertThat(methods(FIXTURES, m -> evicts(m) && announcesTheCatalogue(m)))
         .containsExactly(
+            "PlantedAdminAnnouncer#announceInPrivate",
+            "PlantedAdminAnnouncer#changeLink",
             "PlantedEarlyAnnouncer#announceByReference",
             "PlantedEarlyAnnouncer#evictOne",
             "PlantedEarlyAnnouncer#evictSeveral",
@@ -143,7 +155,21 @@ class CacheGuardRulesTest {
   }
 
   private static boolean announcesTheCatalogue(JavaMethod method) {
-    return method.getAccessesFromSelf().stream()
-        .anyMatch(access -> ANNOUNCERS.stream().anyMatch(access.getTargetOwner()::isEquivalentTo));
+    return reachesAnAnnouncer(method, new HashSet<>());
+  }
+
+  private static boolean reachesAnAnnouncer(JavaCodeUnit unit, Set<JavaCodeUnit> visited) {
+    return visited.add(unit)
+        && unit.getAccessesFromSelf().stream()
+            .map(JavaAccess::getTarget)
+            .anyMatch(target ->
+                ANNOUNCERS.stream().anyMatch(target.getOwner()::isEquivalentTo)
+                    || calledUnit(target).anyMatch(called -> reachesAnAnnouncer(called, visited)));
+  }
+
+  private static Stream<JavaCodeUnit> calledUnit(AccessTarget target) {
+    return target.resolveMember().stream()
+        .filter(JavaCodeUnit.class::isInstance)
+        .map(JavaCodeUnit.class::cast);
   }
 }

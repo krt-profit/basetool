@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.architecture.fixture;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.CatalogueAdminLiveSync;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.CatalogueLiveSync;
 import de.greluc.krt.profit.basetool.backend.platform.api.CacheConfig;
 import lombok.RequiredArgsConstructor;
@@ -127,6 +128,35 @@ public final class CacheGuardFixtures {
     public void announceByReference() {
       Runnable announcement = catalogueLiveSync::announceAfterCommit;
       announcement.run();
+    }
+  }
+
+  /** Announces to the admin pages, of which some changes reach the catalogue room as well. */
+  @RequiredArgsConstructor
+  public static class PlantedAdminAnnouncer {
+
+    private final CatalogueAdminLiveSync adminLiveSync;
+
+    /** Announces the catalogue through the admin announcer. */
+    @CacheEvict(cacheNames = CacheConfig.CITIES_CACHE, allEntries = true)
+    public void changeLink() {
+      adminLiveSync.starmapLinksChanged();
+    }
+
+    /** Announces the catalogue through a method of its own. */
+    @CacheEvict(cacheNames = CacheConfig.CITIES_CACHE, allEntries = true)
+    public void announceInPrivate() {
+      announce();
+    }
+
+    /** Tells the admin pages alone, which is allowed. */
+    @CacheEvict(cacheNames = CacheConfig.CITIES_CACHE, allEntries = true)
+    public void dismissProposal() {
+      adminLiveSync.storageProposalsChanged();
+    }
+
+    private void announce() {
+      adminLiveSync.starmapChanged();
     }
   }
 

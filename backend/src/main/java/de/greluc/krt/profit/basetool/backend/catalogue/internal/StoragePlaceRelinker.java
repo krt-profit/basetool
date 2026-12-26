@@ -26,13 +26,11 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository.StationStoragePlaceRow;
 import de.greluc.krt.profit.basetool.backend.kernel.BusinessConflictException;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
-import de.greluc.krt.profit.basetool.backend.platform.api.CacheConfig;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -52,7 +50,7 @@ public class StoragePlaceRelinker {
   private final UexStoragePlaceRows uexStoragePlaceRows;
   private final StarmapObjectMover mover;
   private final AuditRecorder auditRecorder;
-  private final CatalogueAdminLiveSync adminLiveSync;
+  private final CatalogueChange catalogueChange;
 
   /**
    * An admin's confirmed move, with the state the confirmation showed.
@@ -85,7 +83,6 @@ public class StoragePlaceRelinker {
    * @throws ObjectOptimisticLockingFailureException when the station's link changed meanwhile
    */
   @Transactional
-  @CacheEvict(cacheNames = CacheConfig.LOCATIONS_CACHE, allEntries = true)
   @NotNull
   public StarmapPlaceLinkDto relink(@NotNull Relink move) {
     Entities.require(placeRows.row(move.kind(), move.rowId()), "UEX location not found");
@@ -124,8 +121,7 @@ public class StoragePlaceRelinker {
         place.getName(),
         null,
         AuditDetails.of("guid", guid).with("previousGuid", previousGuid));
-    adminLiveSync.starmapChanged();
-    adminLiveSync.starmapLinksChanged();
+    catalogueChange.starmapLinksChanged();
     return StarmapPlaceLinkDto.of(
         Entities.require(placeRows.row(move.kind(), move.rowId()), "UEX location not found"),
         object,
