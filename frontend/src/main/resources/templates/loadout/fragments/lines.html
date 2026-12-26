@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--/* One value of a closed bar or a line, with what it rests on. */-->
+<span th:fragment="value(line)" class="lo-phonebar__value"><span
+        th:text="#{__${line.labelKey()}__}">DPS</span> <strong th:text="${line.text() == null} ? #{loadout.value.unknown} : ${line.text()}">1.234</strong>
+    <span th:if="${line.estimated()}" class="chip chip--info" th:text="#{loadout.chip.estimated}">Gesch&auml;tzt</span>
+    <span th:if="${!#lists.isEmpty(line.missing())}" class="chip chip--warning" th:text="#{loadout.chip.incomplete}">Unvollst&auml;ndig</span></span>
+
+<!--/* The line that opens the window with a ship's loadout. */-->
+<button th:fragment="line(line, url)" type="button" class="lo-line" data-trigger="loadout-window-open" data-testid="loadout-line"
+        th:data-url="${url}"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-gear"/></svg>
+    <span class="lo-line__name" th:text="${line.standard()} ? #{loadout.line.none} : #{loadout.line.active}">Loadout</span>
+    <th:block th:each="value : ${line.inBrief()}"><span th:replace="~{:: value(${value})}"></span></th:block>
+    <span th:if="${line.stale()}" class="chip chip--warning" th:text="#{loadout.line.stale}">Teile veraltet</span></button>
+
+<!--/* The lines of the ships of one type; the script puts each into its owner row. */-->
+<div th:fragment="unit">
+    <div th:each="line : ${lines}" th:data-loadout-line="${line.shipId()}">
+        <button th:replace="~{:: line(${line}, @{/hangar/squadron/loadouts/{ship}(ship=${line.shipId()})})}"></button>
+    </div>
+</div>
+</body>
+</html>

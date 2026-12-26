@@ -43,7 +43,7 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 class LoadoutShips {
 
-  private static final String SHIP_NOT_FOUND = "Ship not found";
+  static final String SHIP_NOT_FOUND = "Ship not found";
 
   private final ShipRepository ships;
   private final LoadoutRepository loadouts;

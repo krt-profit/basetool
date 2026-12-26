@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.frontend.loadout.web;
 
 import de.greluc.krt.profit.basetool.frontend.loadout.model.Channels;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.KeyValuesDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutArmourDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutDamageDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutFlightDto;
@@ -74,6 +75,43 @@ final class StatedValues {
     groups.put("travel", travel(values));
     groups.put("cargo", cargo(values));
     return groups;
+  }
+
+  /**
+   * Lists the values a line about a loadout can name.
+   *
+   * @param values the values
+   * @return those the ship has
+   */
+  static @NotNull List<StatedValue> of(@NotNull KeyValuesDto values) {
+    List<StatedValue> stated = new ArrayList<>();
+    addDamage(stated, "dps", LoadoutValueKind.NOMINAL_DPS, values.nominalDps());
+    addSum(stated, "beamDps", LoadoutValueKind.BEAM_DPS, values.beamDps(), StatedValues::plain);
+    addSum(
+        stated,
+        "shieldCapacity",
+        LoadoutValueKind.SHIELD_CAPACITY,
+        values.shieldCapacity(),
+        StatedValues::plain);
+    addDamage(stated, "missiles", LoadoutValueKind.MISSILES, values.missiles());
+    if (values.quantumSpeed() != null) {
+      stated.add(quantumSpeed(values.quantumSpeed()));
+    }
+    addSum(
+        stated,
+        "cargo",
+        LoadoutValueKind.CARGO,
+        values.cargo(),
+        amount -> Map.of(CARGO_UNIT, amount));
+    return stated;
+  }
+
+  private static @NotNull StatedValue quantumSpeed(@Nullable Double metersPerSecond) {
+    return StatedValue.stored(
+        "quantumSpeed",
+        null,
+        metersPerSecond == null ? null : metersPerSecond / Quantities.METERS_PER_KILOMETER,
+        Quantities.KILOMETER_PER_SECOND);
   }
 
   /**
@@ -159,12 +197,7 @@ final class StatedValues {
       stated.add(StatedValue.stored("roll", null, flight.roll(), DEGREE_PER_SECOND));
     }
     for (LoadoutQuantumDriveDto drive : values.travel().quantumDrives()) {
-      stated.add(
-          StatedValue.stored(
-              "quantumSpeed",
-              null,
-              drive.speed() == null ? null : drive.speed() / Quantities.METERS_PER_KILOMETER,
-              Quantities.KILOMETER_PER_SECOND));
+      stated.add(quantumSpeed(drive.speed()));
       stated.add(StatedValue.stored("spoolUpTime", null, drive.spoolUpTime(), SECOND));
       stated.add(StatedValue.stored("cooldownTime", null, drive.cooldownTime(), SECOND));
     }

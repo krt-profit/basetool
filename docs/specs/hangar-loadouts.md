@@ -834,7 +834,11 @@ It can be opened. A slot that differs, or that has a note or a mark of its own, 
 
 - [ ] Each circle reads what the table says, and every other caller is refused by the backend.
 - [ ] After the owner leaves the roster, and after the mission is completed, the read is refused.
-- [ ] A ship without an org unit gives the OL its count and no loadout.
+- [x] A ship without an org unit gives the OL its count and no loadout.
+
+**Tests:** `UnitLoadoutReadsTest`, `HangarUnitOverviewServiceTest`
+
+> Built: the read for officers of the ship's unit. Open: the read for the circle of a mission.
 
 #### REQ-LOADOUT-034 — The two circles never see what is private
 
@@ -855,6 +859,8 @@ It can be opened. A slot that differs, or that has a note or a mark of its own, 
 
 - [ ] The answer for either circle has no field for a note, a name, an acquisition or a link.
 
+**Tests:** `UnitLoadoutReadsTest`, `UnitLoadoutsMvcTest`
+
 #### REQ-LOADOUT-035 — Another member's loadout opens in a window
 
 A line with DPS and shield leads to it. The window shows the editor's table without its controls; a
@@ -872,10 +878,12 @@ the bottom, and compares with the default loadout only.
 - [ ] A loadout that changes while the window is open is shown anew; one the reader may no longer see
   closes with a notice.
 
-**Tests:** `MemberLoadoutsMvcTest`, `SharedLoadoutServiceTest`, `loadout-window.test.mjs`
+**Tests:** `MemberLoadoutsMvcTest`, `UnitLoadoutsMvcTest`, `SharedLoadoutServiceTest`,
+`loadout-window.test.mjs`, `loadout-lines.test.mjs`
 
-> Built: the window, its table with both switches, and its use in the member hangar; the page behind a
-> share code shows the same table. Open: the unit overview and the mission pages.
+> Built: the window, its table with both switches, its use in the member hangar, and lines and window
+> for the unit overview; the page behind a share code shows the same table. Open: the lines on the page
+> of the unit overview and the mission pages.
 
 #### REQ-LOADOUT-036 — An admin reads a member's loadouts and can delete one
 
@@ -1157,7 +1165,7 @@ No notice carries a loadout's name, a code, a report's text or the reporter.
 | `loadouts:{userId}` | that member only, no admin | a loadout, a note or a share changed |
 | `hangar:{userId}`, new section `loadouts` | the member, and admins in the member hangar | a loadout changed; **never that a note did** |
 | `mission-loadouts:{missionId}` | managers, registered participants and admins, until the mission ends | a loadout shown there changed |
-| `hangar-unit:{orgUnitId}`, `hangar-units` | as today | the existing section `ships` changed |
+| `hangar-unit:{orgUnitId}`, `hangar-units` | as today | the existing section `ships` changed, also by a loadout of a ship's owner; **never by a note** |
 | `loadout-share:{id}` | signed-in members with the page open | the share changed or ended |
 | `loadout-admin` | admins | reports or bans changed |
 

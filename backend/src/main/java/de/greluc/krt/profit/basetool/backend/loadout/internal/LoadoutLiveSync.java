@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
+import de.greluc.krt.profit.basetool.backend.hangar.api.UnitOverviewLiveSync;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncPublisher;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopic;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopicClass;
@@ -43,6 +44,7 @@ class LoadoutLiveSync {
   private static final List<String> SHARE = List.of("share");
 
   private final LiveSyncPublisher publisher;
+  private final UnitOverviewLiveSync overviews;
 
   /**
    * Announces that the loadouts of a member read differently, to the member's pages and to the
@@ -57,13 +59,15 @@ class LoadoutLiveSync {
   }
 
   /**
-   * Announces to the hangar room, which administrators may hear, that a loadout of the member
-   * changed. A write of a note alone never calls it.
+   * Announces to the hangar room, which administrators may hear, and to the overviews of the units
+   * the member's ships belong to that a loadout of the member changed. A write of a note alone
+   * never calls it.
    *
    * @param member the member's {@code app_user.id}
    */
   void hangarChanged(@NotNull UUID member) {
     publisher.publishAfterCommit(LiveSyncTopic.of(LiveSyncTopicClass.HANGAR_OWN, member), LOADOUTS);
+    overviews.shownShipsChanged(member);
   }
 
   /**

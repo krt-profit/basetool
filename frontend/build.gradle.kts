@@ -1440,6 +1440,19 @@ val testShipLoadoutValuesJs =
     )
   }
 
+val testLoadoutLinesJs =
+  registerNodeScriptTest(
+    "testLoadoutLinesJs",
+    "Regression tests for the lines that lead to other members' loadouts.",
+    "scripts/loadout-lines.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/loadout/loadout-lines.js"),
+    )
+  }
+
 val testLoadoutWindowJs =
   registerNodeScriptTest(
     "testLoadoutWindowJs",
@@ -2331,6 +2344,7 @@ tasks.named("check").configure {
     testShipLoadoutNotesJs,
     testShipLoadoutValuesJs,
     testLoadoutSharingJs,
+    testLoadoutLinesJs,
     testLoadoutWindowJs,
     testRefusedShipTypesJs,
     testMissionTemplateSourceJs,

@@ -870,6 +870,8 @@ interface DocumentEventMap {
     'krt:inventory-changed': CustomEvent<null>;
     /** Fired when a peer changed a loadout the page shows, so an open loadout window re-renders. */
     'krt:loadouts-changed': CustomEvent<null>;
+    /** Fired when a page opened rows that take the lines about the loadouts of their ships. */
+    'krt:loadout-lines': CustomEvent<{ group: HTMLElement }>;
     /** Fired after a loadout script of the page wrote, so the page re-renders its own list. */
     'krt:loadouts-written': CustomEvent<null>;
 }

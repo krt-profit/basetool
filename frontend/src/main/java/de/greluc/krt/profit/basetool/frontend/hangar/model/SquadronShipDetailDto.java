@@ -26,6 +26,7 @@ import org.jetbrains.annotations.Nullable;
 /**
  * One ship of a ship type on the unit hangar overview.
  *
+ * @param shipId the ship, by which its loadout is read
  * @param ownerName the owner's effective name
  * @param locationId the ship's location, or {@code null} when it has none
  * @param locationName that location's name, or {@code null}
@@ -35,6 +36,7 @@ import org.jetbrains.annotations.Nullable;
  */
 @DtoMirror
 public record SquadronShipDetailDto(
+    UUID shipId,
     String ownerName,
     @Nullable UUID locationId,
     String locationName,

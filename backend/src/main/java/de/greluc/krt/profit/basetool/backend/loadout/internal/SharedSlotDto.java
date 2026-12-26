@@ -27,7 +27,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * One listed slot of a shared loadout with the part that counts (REQ-LOADOUT-038).
+ * One listed slot of a loadout with the part that counts, as others than its owner read it
+ * (REQ-LOADOUT-034, REQ-LOADOUT-038).
  *
  * @param path the port names from the ship down joined with {@code /}
  * @param parentPath the path of the next listed slot above it, or {@code null}
@@ -64,7 +65,7 @@ public record SharedSlotDto(
     boolean deviates) {
 
   /**
-   * Takes over what everyone with the code may read.
+   * Takes over what others may read.
    *
    * @param slot the slot
    * @return the slot for a reader

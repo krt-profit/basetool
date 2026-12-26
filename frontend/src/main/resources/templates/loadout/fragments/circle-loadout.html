@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<th:block th:fragment="window">
+    <p th:if="${shown == null}" class="alert alert-info" role="status" data-loadout-gone data-testid="loadout-window-gone"
+       th:text="#{loadout.window.gone}">Dieses Loadout gibt es nicht mehr.</p>
+    <th:block th:if="${shown != null}">
+        <p class="lo-facts" data-testid="loadout-window-facts"><span th:text="${shown.shipTypeName()}">Constellation Andromeda</span>
+            <span th:if="${shown.buildVersion() != null}" class="lo-build" th:text="#{loadout.facts.build(${shown.buildVersion()})}">Gespeichert mit Build 4.8.0.</span></p>
+        <p th:if="${shown.standard()}" class="alert alert-info" role="status" data-testid="loadout-window-standard"
+           th:text="#{loadout.window.standard}">Kein aktives Loadout. Gezeigt wird das Standard-Loadout.</p>
+        <th:block th:replace="~{loadout/fragments/reading :: content(${shown.entriesWithoutSlot()})}"></th:block>
+    </th:block>
+</th:block>
+</body>
+</html>

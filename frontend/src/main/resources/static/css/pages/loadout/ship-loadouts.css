@@ -282,6 +282,32 @@
         font-size: var(--fs-xs);
         font-weight: 400;
     }
+    .lo-line {
+        display: inline-flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--space-1) var(--space-3);
+        min-height: var(--touch-target-dense);
+        padding: var(--space-1) 0;
+        background: none;
+        border: 0;
+        color: var(--color-gray-1);
+        font: inherit;
+        font-size: var(--fs-sm);
+        text-align: left;
+        cursor: pointer;
+    }
+    .lo-line:hover .lo-line__name {
+        color: var(--color-primary);
+    }
+    .lo-line:focus-visible {
+        outline: 2px solid var(--color-primary);
+        outline-offset: 2px;
+    }
+    .lo-line__name {
+        color: var(--color-text-strong);
+        text-decoration: underline;
+    }
     .lo-values__group {
         margin: var(--space-2) 0 0;
         color: var(--color-text-strong);

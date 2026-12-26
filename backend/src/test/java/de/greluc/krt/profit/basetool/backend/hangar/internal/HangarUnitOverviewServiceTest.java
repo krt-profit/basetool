@@ -49,6 +49,7 @@ import de.greluc.krt.profit.basetool.backend.scope.api.RequestScopeResolver;
 import de.greluc.krt.profit.basetool.backend.scope.api.ScopePredicate;
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
@@ -72,6 +73,7 @@ import org.springframework.data.domain.Pageable;
 class HangarUnitOverviewServiceTest {
 
   @Mock private ShipRepository shipRepository;
+  @Mock private UnitOverviewShipRepository overviewShips;
   @Mock private ShipTypeRepository shipTypeRepository;
   @Mock private ShipTypeMapper shipTypeMapper;
   @Mock private LoanerGrants loanerGrants;
@@ -86,6 +88,7 @@ class HangarUnitOverviewServiceTest {
     overviewService =
         new HangarUnitOverviewService(
             shipRepository,
+            overviewShips,
             shipTypeRepository,
             shipTypeMapper,
             loanerGrants,
@@ -181,6 +184,49 @@ class HangarUnitOverviewServiceTest {
     assertThat(page.getContent().get(0).details())
         .extracting(SquadronShipDetailDto::ownerName)
         .containsExactly("pilot");
+  }
+
+  @Test
+  void theShipsForAnotherModule_followTheOwnerRows() {
+    UUID reachedUnit = UUID.randomUUID();
+    UUID foreignUnit = UUID.randomUUID();
+    Set<UUID> units = Set.of(reachedUnit, foreignUnit);
+    when(requestScopeResolver.currentUnitOverviewScope())
+        .thenReturn(new ScopePredicate(false, null, units));
+    ShipType fighter = shipType("Fighter");
+    Ship reached = shipOf(fighter, "reached", reachedUnit);
+    Ship foreign = shipOf(fighter, "foreign", foreignUnit);
+    reached.setId(UUID.randomUUID());
+    foreign.setId(UUID.randomUUID());
+    UUID unknown = UUID.randomUUID();
+    when(accessGateService.canActAsOfficerInOwner(reachedUnit)).thenReturn(true);
+    when(accessGateService.canActAsOfficerInOwner(foreignUnit)).thenReturn(false);
+    when(shipTypeRepository.getReferenceById(fighter.getId())).thenReturn(fighter);
+    when(shipRepository.findByShipTypeInScoped(List.of(fighter), false, null, units))
+        .thenReturn(List.of(reached, foreign));
+    when(overviewShips.findScoped(reached.getId(), false, null, units))
+        .thenReturn(Optional.of(reached));
+    when(overviewShips.findScoped(foreign.getId(), false, null, units))
+        .thenReturn(Optional.of(foreign));
+    when(overviewShips.findScoped(unknown, false, null, units)).thenReturn(Optional.empty());
+
+    assertThat(overviewService.ofType(fighter.getId())).containsExactly(reached);
+    assertThat(overviewService.find(reached.getId())).contains(reached);
+    assertThat(overviewService.find(foreign.getId())).isEmpty();
+    assertThat(overviewService.find(unknown)).isEmpty();
+  }
+
+  @Test
+  void aShipWithoutAUnit_isKeptFromAnOlMemberWhoCountsIt() {
+    when(requestScopeResolver.currentUnitOverviewScope())
+        .thenReturn(new ScopePredicate(true, null, Set.of()));
+    Ship unitless = shipOf(shipType("Fighter"), "unitless", null);
+    unitless.setId(UUID.randomUUID());
+    when(overviewShips.findScoped(unitless.getId(), true, null, Set.of()))
+        .thenReturn(Optional.of(unitless));
+    when(accessGateService.canActAsOfficerInOwner(null)).thenReturn(false);
+
+    assertThat(overviewService.find(unitless.getId())).isEmpty();
   }
 
   @Test

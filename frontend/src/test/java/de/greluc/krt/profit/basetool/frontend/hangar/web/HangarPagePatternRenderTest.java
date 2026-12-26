@@ -715,8 +715,8 @@ class HangarPagePatternRenderTest {
             3L,
             0L,
             List.of(
-                new SquadronShipDetailDto("Pilot Eins", AREA18, "Area18", true, false, false),
-                new SquadronShipDetailDto("Pilot Zwei", null, null, false, false, false)));
+                new SquadronShipDetailDto(null, "Pilot Eins", AREA18, "Area18", true, false, false),
+                new SquadronShipDetailDto(null, "Pilot Zwei", null, null, false, false, false)));
     when(backendApiClient.get(startsWith(OVERVIEW), anyTypeRef()))
         .thenReturn(page(List.of(cutlass), 1L));
     when(backendApiClient.get(startsWith(MY_SHIPS), anyTypeRef())).thenReturn(page(List.of(), 7L));
@@ -755,8 +755,8 @@ class HangarPagePatternRenderTest {
             1L,
             0L,
             List.of(
-                new SquadronShipDetailDto("Pilot Eins", AREA18, "Area18", true, false, false),
-                new SquadronShipDetailDto("Pilot Zwei", null, null, false, true, false)));
+                new SquadronShipDetailDto(null, "Pilot Eins", AREA18, "Area18", true, false, false),
+                new SquadronShipDetailDto(null, "Pilot Zwei", null, null, false, true, false)));
     when(backendApiClient.get(startsWith(OVERVIEW), anyTypeRef()))
         .thenReturn(page(List.of(cutlass), 1L));
     when(backendApiClient.get(startsWith(MY_SHIPS), anyTypeRef())).thenReturn(page(List.of(), 0L));
@@ -824,7 +824,7 @@ class HangarPagePatternRenderTest {
                     List.of(),
                     List.of(
                         new SquadronShipDetailDto(
-                            "Pilot Eins", AREA18, "Area18", false, false, false)))));
+                            null, "Pilot Eins", AREA18, "Area18", false, false, false)))));
 
     String html = render("/hangar/squadron");
 
@@ -863,7 +863,9 @@ class HangarPagePatternRenderTest {
             2L,
             1L,
             0L,
-            List.of(new SquadronShipDetailDto("Pilot Eins", AREA18, "Area18", true, false, false)));
+            List.of(
+                new SquadronShipDetailDto(
+                    null, "Pilot Eins", AREA18, "Area18", true, false, false)));
     when(backendApiClient.get(startsWith(OVERVIEW), anyTypeRef()))
         .thenReturn(page(List.of(cutlass), 1L));
 
@@ -892,8 +894,10 @@ class HangarPagePatternRenderTest {
             1L,
             1L,
             List.of(
-                new SquadronShipDetailDto("Pilot Eins", AREA18, "Area18", false, false, false),
-                new SquadronShipDetailDto("Pilot Zwei", AREA18, "Area18", true, false, true)));
+                new SquadronShipDetailDto(
+                    null, "Pilot Eins", AREA18, "Area18", false, false, false),
+                new SquadronShipDetailDto(
+                    null, "Pilot Zwei", AREA18, "Area18", true, false, true)));
     when(backendApiClient.get(startsWith(OVERVIEW), anyTypeRef()))
         .thenReturn(page(List.of(arrow), 1L));
 

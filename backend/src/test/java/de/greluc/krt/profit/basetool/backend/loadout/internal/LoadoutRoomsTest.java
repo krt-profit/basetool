@@ -20,6 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
 import static de.greluc.krt.profit.basetool.backend.loadout.internal.EquipmentFixtures.SHIELD;
+import static de.greluc.krt.profit.basetool.backend.support.HangarFixtures.ownedBy;
+import static de.greluc.krt.profit.basetool.backend.support.OrgUnitFixtures.persistedSquadron;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.clearInvocations;
@@ -35,6 +37,8 @@ import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutEquipmentRequest
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutNoteCreateRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutNoteDto;
 import de.greluc.krt.profit.basetool.backend.loadout.api.SlotEntryRequest;
+import de.greluc.krt.profit.basetool.backend.orgunit.api.Squadron;
+import de.greluc.krt.profit.basetool.backend.orgunit.api.SquadronRepository;
 import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
 import java.util.List;
 import java.util.UUID;
@@ -55,19 +59,22 @@ class LoadoutRoomsTest {
 
   @Autowired private LoadoutCommandService commands;
   @Autowired private LoadoutNoteService notes;
+  @Autowired private SquadronRepository squadrons;
   @Autowired private ApplicationContext context;
   @MockitoSpyBean private LiveSyncPublisher publisher;
 
+  private HangarFixtures hangar;
   private EquipmentFixtures parts;
+  private User owner;
   private UUID member;
   private UUID ship;
   private UUID loadout;
 
   @BeforeEach
   void seed() {
-    HangarFixtures hangar = HangarFixtures.of(context).withTag("Rooms" + UUID.randomUUID());
+    hangar = HangarFixtures.of(context).withTag("Rooms" + UUID.randomUUID());
     parts = new EquipmentFixtures(context, hangar);
-    User owner = hangar.user("member");
+    owner = hangar.user("member");
     member = owner.getId();
     ship = hangar.ship(owner, parts.type).getId();
     loadout = commands.create(member, ship, new LoadoutCreateRequest("Escort", null)).id();
@@ -89,6 +96,22 @@ class LoadoutRoomsTest {
     heard();
     commands.delete(member, loadout);
     heard();
+  }
+
+  @Test
+  void aWriteOfALoadout_reachesTheOverviewOfTheShipsUnit_andAWriteOfANoteDoesNot() {
+    Squadron unit = persistedSquadron(squadrons, "Rooms " + UUID.randomUUID(), null);
+    hangar.ship(owner, parts.type, ownedBy(unit));
+    clearInvocations(publisher);
+    LiveSyncTopic overview = LiveSyncTopic.of(LiveSyncTopicClass.HANGAR_UNIT, unit.getId());
+
+    commands.delete(member, loadout);
+    verify(publisher).publishAfterCommit(eq(overview), any());
+
+    UUID other = commands.create(member, ship, new LoadoutCreateRequest("Racing", null)).id();
+    clearInvocations(publisher);
+    notes.create(member, other, new LoadoutNoteCreateRequest(SHIELD, "Secret"));
+    verify(publisher, never()).publishAfterCommit(eq(overview), any());
   }
 
   @Test

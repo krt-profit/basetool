@@ -20,11 +20,13 @@
 package de.greluc.krt.profit.basetool.frontend.loadout.web;
 
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutCalculationDto;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutLine;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutPartDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutValueKind;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutValuesDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.LoadoutWeaponGroupDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.SharedCalculationDto;
+import de.greluc.krt.profit.basetool.frontend.loadout.model.ShipKeyValuesDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.SlotPartDto;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.ValueDifference;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.ValueGroup;
@@ -119,6 +121,26 @@ class ValuePanel {
         List.of(),
         calculated.buildVersion(),
         calculated.formulaVersion());
+  }
+
+  /**
+   * Writes the lines about the loadouts of some ships.
+   *
+   * @param ships the values of the ships
+   * @param locale the page's language
+   * @return the lines in the same order
+   */
+  @NotNull
+  List<LoadoutLine> shipLines(@NotNull List<ShipKeyValuesDto> ships, @NotNull Locale locale) {
+    Writing writing = new Writing(Set.of(), Map.of(), locale);
+    return ships.stream()
+        .map(ship ->
+            new LoadoutLine(
+                ship.shipId(),
+                ship.standard(),
+                ship.stale(),
+                lines(StatedValues.of(ship.values()), List.of(), writing)))
+        .toList();
   }
 
   /**

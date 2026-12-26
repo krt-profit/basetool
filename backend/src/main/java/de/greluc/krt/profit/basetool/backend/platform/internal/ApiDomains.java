@@ -237,6 +237,7 @@ public final class ApiDomains {
           Map.entry("TerminalController", "catalogue"),
           Map.entry("TermsController", "identity"),
           Map.entry("TermsDocumentController", "identity"),
+          Map.entry("UnitLoadoutController", "loadout"),
           Map.entry("UserController", "identity"),
           Map.entry("UserProfileController", "identity"),
           Map.entry("UserRoleController", "identity"));

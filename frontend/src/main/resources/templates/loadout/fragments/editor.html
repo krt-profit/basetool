@@ -202,10 +202,7 @@
         <button type="button" class="lo-phonebar" data-trigger="loadout-values-toggle" data-testid="loadout-values-toggle"
                 aria-expanded="false" aria-controls="loadout-values-all">
             <strong th:text="#{loadout.values.title}">Werte</strong>
-            <th:block th:if="${values != null}"><span th:each="line : ${values.inBrief()}" class="lo-phonebar__value"><span
-                    th:text="#{__${line.labelKey()}__}">DPS</span> <strong th:text="${line.text() == null} ? #{loadout.value.unknown} : ${line.text()}">1.234</strong>
-                <span th:if="${line.estimated()}" class="chip chip--info" th:text="#{loadout.chip.estimated}">Gesch&auml;tzt</span>
-                <span th:if="${!#lists.isEmpty(line.missing())}" class="chip chip--warning" th:text="#{loadout.chip.incomplete}">Unvollst&auml;ndig</span></span></th:block>
+            <th:block th:if="${values != null}"><th:block th:each="line : ${values.inBrief()}"><span th:replace="~{loadout/fragments/lines :: value(${line})}"></span></th:block></th:block>
             <svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-chevron-down"/></svg>
         </button>
         <div id="loadout-values-all" class="lo-values-all">

@@ -29,6 +29,7 @@ import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository.ShipTypeCount;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository.ShipTypeCounts;
+import de.greluc.krt.profit.basetool.backend.hangar.api.UnitOverviewShips;
 import de.greluc.krt.profit.basetool.backend.kernel.LikePatterns;
 import de.greluc.krt.profit.basetool.backend.kernel.StringNormalization;
 import de.greluc.krt.profit.basetool.backend.scope.api.AccessGateService;
@@ -39,6 +40,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -62,13 +64,14 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
-public class HangarUnitOverviewService {
+public class HangarUnitOverviewService implements UnitOverviewShips {
 
   /** The order of a concept type's loaners in the box. */
   private static final Comparator<ShipType> BY_NAME =
       Comparator.comparing(ShipType::getName, String.CASE_INSENSITIVE_ORDER);
 
   private final ShipRepository shipRepository;
+  private final UnitOverviewShipRepository overviewShips;
   private final ShipTypeRepository shipTypeRepository;
   private final ShipTypeMapper shipTypeMapper;
   private final LoanerGrants loanerGrants;
@@ -143,6 +146,22 @@ public class HangarUnitOverviewService {
         .toList();
   }
 
+  @Override
+  public @NotNull List<Ship> ofType(@NotNull UUID shipTypeId) {
+    return reached(
+        requestScopeResolver.currentUnitOverviewScope(),
+        List.of(shipTypeRepository.getReferenceById(shipTypeId)));
+  }
+
+  @Override
+  public @NotNull Optional<Ship> find(@NotNull UUID shipId) {
+    ScopePredicate scope = requestScopeResolver.currentUnitOverviewScope();
+    return overviewShips
+        .findScoped(
+            shipId, scope.adminAllScope(), scope.activeOrgUnitId(), scope.memberOrgUnitIds())
+        .filter(this::reaches);
+  }
+
   /**
    * Reads the loaners the given concept types grant under the applied loaner matrix, from the
    * catalogue alone: what the members hold plays no part.
@@ -192,13 +211,7 @@ public class HangarUnitOverviewService {
     if (types.isEmpty()) {
       return Map.of();
     }
-    List<Ship> ships =
-        shipRepository
-            .findByShipTypeInScoped(
-                types, scope.adminAllScope(), scope.activeOrgUnitId(), scope.memberOrgUnitIds())
-            .stream()
-            .filter(ship -> accessGateService.canActAsOfficerInOwner(owningUnitId(ship)))
-            .toList();
+    List<Ship> ships = reached(scope, types);
     Set<UUID> relocationPending = relocationGuard.pendingShips(ships);
     return ships.stream()
         .collect(
@@ -207,6 +220,7 @@ public class HangarUnitOverviewService {
                 Collectors.mapping(
                     ship ->
                         new SquadronShipDetailDto(
+                            ship.getId(),
                             ship.getOwner().getEffectiveName(),
                             ship.getLocation() != null ? ship.getLocation().getId() : null,
                             ship.getLocation() != null ? ship.getLocation().getName() : null,
@@ -214,6 +228,20 @@ public class HangarUnitOverviewService {
                             relocationPending.contains(ship.getId()),
                             ship.isLoaner()),
                     Collectors.toList())));
+  }
+
+  private @NotNull List<Ship> reached(
+      @NotNull ScopePredicate scope, @NotNull List<ShipType> types) {
+    return shipRepository
+        .findByShipTypeInScoped(
+            types, scope.adminAllScope(), scope.activeOrgUnitId(), scope.memberOrgUnitIds())
+        .stream()
+        .filter(this::reaches)
+        .toList();
+  }
+
+  private boolean reaches(@NotNull Ship ship) {
+    return accessGateService.canActAsOfficerInOwner(owningUnitId(ship));
   }
 
   /**

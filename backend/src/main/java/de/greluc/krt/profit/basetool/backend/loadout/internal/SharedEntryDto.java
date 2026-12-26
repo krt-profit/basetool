@@ -28,7 +28,8 @@ import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
 /**
- * What the owner of a shared loadout set on a slot, without how they got it (REQ-LOADOUT-038).
+ * What the owner of a loadout set on a slot, without how they got it (REQ-LOADOUT-034,
+ * REQ-LOADOUT-038).
  *
  * @param part the part, or {@code null} for a slot left explicitly empty
  * @param stale whether it no longer holds, so the factory part stands in
@@ -57,7 +58,7 @@ public record SharedEntryDto(
   }
 
   /**
-   * Takes over what everyone with the code may read.
+   * Takes over what others may read.
    *
    * @param entry the entry, or {@code null} without one
    * @return the entry for a reader, or {@code null} without one

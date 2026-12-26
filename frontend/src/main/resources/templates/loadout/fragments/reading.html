@@ -15,6 +15,14 @@
        th:text="#{loadout.reading.noDeviation}">Kein Teil weicht vom Standard ab.</p>
 </div>
 
+<!--/* What every window shows of a loadout below its head. */-->
+<th:block th:fragment="content(withoutSlot)">
+    <p th:if="${withoutSlot > 0}" class="alert alert-warning" data-testid="loadout-window-without-slot"
+       th:text="${withoutSlot == 1} ? #{loadout.shared.withoutSlot.one} : #{loadout.shared.withoutSlot.many(${withoutSlot})}">2 Eintr&auml;ge haben keinen Slot mehr.</p>
+    <div th:replace="~{:: controls}"></div>
+    <div th:replace="~{loadout/fragments/editor :: table}"></div>
+</th:block>
+
 <th:block th:fragment="slot(row)">
     <th:block th:unless="${reading.opens(row)}"><span th:replace="~{loadout/fragments/editor :: slotRow(${row}, 1)}"></span></th:block>
     <details th:if="${reading.opens(row)}" class="lo-run" data-preserve-open data-testid="loadout-slot-values"

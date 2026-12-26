@@ -25,7 +25,8 @@ import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
 /**
- * The values of a shared loadout, computed as if no part had a crafting quality (REQ-LOADOUT-038).
+ * The values of a loadout as others than its owner read them. Those of a loadout behind a code are
+ * computed as if no part had a crafting quality (REQ-LOADOUT-038).
  *
  * @param buildVersion the version of the Build they are read from, or {@code null} before the first
  *     import
