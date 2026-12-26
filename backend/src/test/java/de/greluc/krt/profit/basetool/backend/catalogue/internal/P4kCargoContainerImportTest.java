@@ -254,6 +254,34 @@ class P4kCargoContainerImportTest {
     assertThat(reload(titan).getCargoContainerScu()).containsExactly(1.0);
   }
 
+  @Test
+  void twoShipsOfOneRecordNumber_keepTheirSizes_andAGoneShipIsStillStamped() {
+    ShipType titan = titan();
+    ShipType gone = new ShipType();
+    gone.setName("Krt Gone Ship");
+    gone.setP4kUuid(UUID.randomUUID());
+    shipTypeRepository.saveAndFlush(gone);
+    ObjectNode listed = withSmallGrid();
+    P4kReducedRecords.copyShip(
+        listed, P4kTestCatalogues.PLAYER_SHIP, gone.getP4kUuid(), "KRTR_Gone");
+    P4kReducedRecords.row(
+            listed, "projections.shipBaseFacts", "shipGuid", gone.getP4kUuid().toString())
+        .remove("shipRecordIndex");
+    runs.apply(P4kTestCatalogues.bytes(listed), false);
+    ObjectNode root = withLargeGrid();
+    P4kReducedRecords.copyShip(root, P4kTestCatalogues.PLAYER_SHIP, UUID.randomUUID(), "KRTR_Copy");
+
+    UUID runId = runs.apply(P4kTestCatalogues.bytes(root), true).runId();
+
+    assertThat(reload(titan).getCargoContainerScu()).containsExactly(1.0);
+    assertThat(reload(gone).getP4kDeletedAt()).isNotNull();
+    assertThat(P4kImportRuns.report(changeRepository, runId))
+        .filteredOn(change -> change.getChangeType() == P4kChangeType.UNKNOWN_VALUE)
+        .anySatisfy(change ->
+            assertThat(change.getFieldName() + " " + change.getNewValue() + change.getOldValue())
+                .contains("shipRecordIndex"));
+  }
+
   @NotNull
   private static ObjectNode grid(@NotNull ObjectNode root) {
     return P4kReducedRecords.row(

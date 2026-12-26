@@ -5734,6 +5734,10 @@ loadout record and port ordinals, and from there by owner GUID and component ord
   with `cargo.mounts` when the place or purpose of one of the ship's grids has. The occupancy of a
   cargo item in the wrong form leaves open what a container is: it keeps the sizes of every ship.
   The unit `base` states no amount and is no wrong form.
+- **Record number.** A ship is named by its GUID; its record number (`shipRecordIndex`) only joins it
+  to its grids. A number that cannot be read or that several ships state keeps the stored sizes of
+  these ships and is reported with its dataset; the ship list stays complete and is swept
+  (REQ-P4K-011).
 - **Origin.** The sizes take the strictest origin of the mounts, grids and container shapes they
   rest on (REQ-P4K-085); a shape several items state takes the most open of their origins.
 - **Read.** The ship catalogue projection carries the sizes (`ShipCatalogueFacts.cargoContainerScu`,
