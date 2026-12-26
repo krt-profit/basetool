@@ -286,8 +286,9 @@ export function createReviewDetail({ pageUrl, t, sections, onApplied, onConflict
                 payload,
                 submitter: button,
                 toast: false,
-                onConflict() {
-                    showFrontendErrorToast(t(refused));
+                onConflict(problem) {
+                    const busy = problem?.code === 'PESSIMISTIC_LOCK';
+                    showFrontendErrorToast(t(busy ? 'reviewBusy' : refused));
                     onConflict();
                     return true;
                 },

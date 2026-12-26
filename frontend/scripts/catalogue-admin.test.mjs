@@ -1475,11 +1475,12 @@ await test('a detail refresh keeps the same preview and clears a stale one', asy
     assert.equal(content.markup, null);
 });
 
-for (const [action, toast] of [
-    ['MOVE_STORAGE_PLACE', 'relinkConflict'],
-    ['LINK_UEX_PLACE', 'conflict'],
+for (const [action, code, toast] of [
+    ['MOVE_STORAGE_PLACE', 'BUSINESS_CONFLICT', 'relinkConflict'],
+    ['LINK_UEX_PLACE', 'BUSINESS_CONFLICT', 'conflict'],
+    ['MERGE_ITEM', 'PESSIMISTIC_LOCK', 'reviewBusy'],
 ]) {
-    await test(`a refused ${action} tells the reason of that action`, async () => {
+    await test(`${action} refused with ${code} tells the reason`, async () => {
         const panel = new FakeElement('krt-p4k-review-detail');
         const content = new FakeElement('krt-p4k-review-detail-content');
         panel.focus = () => {};
@@ -1520,7 +1521,7 @@ for (const [action, toast] of [
         click('data-review-preview');
         click('data-review-confirm');
 
-        assert.equal(page.net.writes[0].onConflict({}), true);
+        assert.equal(page.net.writes[0].onConflict({ code }), true);
         assert.deepEqual(page.ui.errors, [toast]);
         assert.equal(reloads, 1);
     });
