@@ -570,8 +570,9 @@ class ExchangeUndoControllerTest {
 
     undo(Instant.now().minus(1, ChronoUnit.HOURS))
         .andExpect(jsonPath("$.restored").value(0))
-        .andExpect(jsonPath("$.leftOutTotal").value(1))
-        .andExpect(jsonPath("$.leftOut[0].reason").value("HOLDS_OWN_LOADOUTS"));
+        .andExpect(jsonPath("$.skipped.length()").value(1))
+        .andExpect(jsonPath("$.skipped[0].resource").value("SHIP"))
+        .andExpect(jsonPath("$.skipped[0].reason").value("HOLDS_OWN_LOADOUTS"));
 
     assertThat(
             jdbc.queryForObject(

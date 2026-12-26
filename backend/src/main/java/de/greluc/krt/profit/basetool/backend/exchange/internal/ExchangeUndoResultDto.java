@@ -55,8 +55,9 @@ public record ExchangeUndoResultDto(
    * @param label the entry's name — a blueprint, a material or item, a ship's or a loaner's type, a
    *     refinery order's location — or {@code null} when it is no longer known
    * @param reason {@code CHANGED_AFTERWARDS} when it was changed after the client's last write,
-   *     {@code GONE} when it no longer belongs to the member or what it names is gone, or {@code
-   *     STOCK_BOOKED} when a refinery pickup booked its yield into stock
+   *     {@code GONE} when it no longer belongs to the member or what it names is gone, {@code
+   *     HOLDS_OWN_LOADOUTS} when a ship the client created holds a loadout or note of the member's
+   *     own, or {@code STOCK_BOOKED} when a refinery pickup booked its yield into stock
    */
   @Schema(name = "Skipped")
   public record Skipped(@NotNull String resource, @Nullable String label, @NotNull String reason) {}
