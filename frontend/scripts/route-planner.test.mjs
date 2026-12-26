@@ -1159,6 +1159,24 @@ test('the request stays open on a phone when nothing was searched, and closes wi
     );
 });
 
+test('a page that gets narrow closes the request a search was started from', async () => {
+    const page = await planner({
+        form: REQUEST,
+        answers: { [`POST ${JOBS}/search`]: () => ({ body: found('new', { status: 'RUNNING' }) }) },
+    });
+    const box = page.document.getElementById('route-request');
+    const isClosed = () => box.hasAttribute('data-collapsed');
+    page.resize(false);
+    assert.equal(isClosed(), false);
+    page.resize(true);
+    await page.press('#route-search');
+    assert.equal(isClosed(), false);
+    page.resize(false);
+    assert.equal(isClosed(), true);
+    page.resize(true);
+    assert.equal(isClosed(), false);
+});
+
 test('a missing start opens the request, and a reset takes the message back', async () => {
     const page = await planner({ narrow: true, work: kept({ job: null }) });
     const box = page.document.getElementById('route-request');

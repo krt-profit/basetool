@@ -96,14 +96,18 @@ async function showSavedCount() {
 }
 
 /**
- * Lets the request box open and close on narrow pages.
+ * Lets the request box open and close on narrow pages. What a wide page would have closed is closed
+ * once the page gets narrow.
  *
  * @param {boolean} collapsed whether it starts closed
- * @returns {{ open: () => void, close: () => void }} opens it, and closes it on a narrow page
+ * @returns {{ open: () => void, close: () => void }} opens it, and closes it as long as
+ *     the page is narrow
  */
 function bindRequestBox(collapsed) {
     const box = part('route-request');
     const wide = window.matchMedia(TWO_COLUMNS);
+    /** Whether the box is closed as long as the page is narrow. */
+    let isClosed = collapsed;
     const show = (/** @type {boolean} */ open) => {
         box.toggleAttribute('data-collapsed', !open);
         for (const button of box.querySelectorAll('[data-route-box]')) {
@@ -112,21 +116,28 @@ function bindRequestBox(collapsed) {
     };
     box.addEventListener('click', (event) => {
         const button = /** @type {Element} */ (event.target).closest('[data-route-box]');
-        if (button) show(button.getAttribute('data-route-box') === 'open');
+        if (!button) return;
+        isClosed = button.getAttribute('data-route-box') !== 'open';
+        show(!isClosed);
     });
-    wide.addEventListener('change', () => {
-        if (wide.matches) show(true);
-    });
-    show(wide.matches || !collapsed);
+    const follow = () => {
+        const isOpen = wide.matches || !isClosed;
+        const focused = box.contains(document.activeElement);
+        show(isOpen);
+        if (focused && !isOpen) {
+            /** @type {HTMLElement} */ (box.querySelector('[data-route-box="open"]')).focus();
+        }
+    };
+    wide.addEventListener('change', follow);
+    follow();
     return {
-        open: () => show(true),
+        open: () => {
+            isClosed = false;
+            follow();
+        },
         close: () => {
-            if (wide.matches) return;
-            const focused = box.contains(document.activeElement);
-            show(false);
-            if (focused) {
-                /** @type {HTMLElement} */ (box.querySelector('[data-route-box="open"]')).focus();
-            }
+            isClosed = true;
+            follow();
         },
     };
 }

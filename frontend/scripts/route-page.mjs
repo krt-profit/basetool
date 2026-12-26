@@ -172,6 +172,7 @@ export async function openPage({
         swapped: [],
         observed: [],
         questions: [],
+        widths: [],
     };
     let isDown = false;
     const showError = (text) => (isDown ? did.muted : did.errors).push(text);
@@ -207,7 +208,17 @@ export async function openPage({
         krtRouteI18n: TEXTS,
         krtI18nText: (value) => value,
         addEventListener() {},
-        matchMedia: () => ({ matches: !narrow, addEventListener() {} }),
+        matchMedia: () => {
+            const query = {
+                matches: !narrow,
+                addEventListener: (_type, hear) =>
+                    did.widths.push((matches) => {
+                        query.matches = matches;
+                        hear();
+                    }),
+            };
+            return query;
+        },
         sessionStorage: tab,
         localStorage: browser,
         location: {
@@ -309,6 +320,7 @@ export async function openPage({
             return line.closest('[hidden]') ? null : line.textContent;
         },
         dismiss: (id) => window.krtModal.close(id),
+        resize: (isWide) => did.widths.forEach((hear) => hear(isWide)),
         press: async (selector) => {
             const button = document.querySelector(selector);
             if (!button) throw new Error(`${selector} is not on the page`);

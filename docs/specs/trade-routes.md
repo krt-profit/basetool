@@ -1691,7 +1691,7 @@ label is in both message bundles. Phone means up to 768 px.
   count and "Code öffnen"; no CTA in the head.
 - From 1025 px two columns: the request box (400 px, 340 px up to 1280 px) sticky beside the result.
   Up to 1024 px the request box sits above the result, collapsed to a one-line summary with
-  "Aufklappen".
+  "Aufklappen". A box whose search started on a wide page collapses when the page gets narrow.
 - Nothing scrolls sideways at any width.
 - `GET /api/v1/trade-routes/choices` gives the page what a request can name on the current data version,
   with the limits of a request; `GET /api/v1/trade-routes/choices/ships` the ship types and the member's
