@@ -9,6 +9,7 @@ on:
       - ingest/src/main/resources/exchange/v1/schemas/**
       - .github/workflows/exchange-docs.yml
       - .github/scripts/check_exchange_docs_links.py
+      - .github/scripts/check_exchange_reference_render.py
       - .github/scripts/prepare_exchange_reference.py
       - .github/tools/markdownlint/**
       - frontend/src/main/resources/static/fonts/**
@@ -20,6 +21,7 @@ on:
       - ingest/src/main/resources/exchange/v1/schemas/**
       - .github/workflows/exchange-docs.yml
       - .github/scripts/check_exchange_docs_links.py
+      - .github/scripts/check_exchange_reference_render.py
       - .github/scripts/prepare_exchange_reference.py
       - .github/tools/markdownlint/**
       - frontend/src/main/resources/static/fonts/**
@@ -68,15 +70,17 @@ jobs:
         run: python3 -m unittest discover -s docs/exchange/dpop-reference -v
 
       - name: reference / Self-test the reference preparation
-        run: python3 .github/scripts/prepare_exchange_reference.py --selftest
+        run: |
+          python3 .github/scripts/prepare_exchange_reference.py --selftest
+          python3 .github/scripts/check_exchange_reference_render.py --selftest
 
       - name: reference / Prepare the OpenAPI reference page
         run: python3 .github/scripts/prepare_exchange_reference.py --out build/exchange-reference
 
       - name: reference / Add the pinned Redoc bundle
         env:
-          REDOC_VERSION: 3.4.1
-          REDOC_INTEGRITY: sha512-ft9XKPfRgR7Bfr1w9U6mmDO5aKjr/SIqTWTR0Qb5TlmAE1wk/Qa8uINPi3WgfguNxABhzDauQOzSlcJO5boqLg==
+          REDOC_VERSION: 3.4.2
+          REDOC_INTEGRITY: sha512-ciRhK/aJcEIEZNnKntyDSrYMKpFX6bRPIOBuBkUu2lR0CfUKRJmRPTps3tVNP0sYkwvIdS+i6sVHHLfVGzOgnA==
         run: |
           set -euo pipefail
           mkdir -p build/redoc
@@ -106,6 +110,9 @@ jobs:
         with:
           source: build/exchange-site
           destination: build/exchange-pages
+
+      - name: reference / Check the built page renders in a browser
+        run: python3 .github/scripts/check_exchange_reference_render.py --site build/exchange-pages
 
       - name: site / Upload the Pages artifact
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf

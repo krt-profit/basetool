@@ -30,4 +30,4 @@ import java.util.List;
  * @param classes the classes to change
  */
 @DtoMirror
-public record UpdateRiskClassesRequest(@NotEmpty @Valid List<UpdateRiskClassEntry> classes) {}
+public record UpdateRiskClassesRequest(@NotEmpty List<@Valid UpdateRiskClassEntry> classes) {}
