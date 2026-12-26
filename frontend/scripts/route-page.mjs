@@ -295,6 +295,7 @@ export async function openPage({
                 shown.delete(id);
             },
             isOpen: (id) => shown.has(id),
+            topmost: () => (shown.size > 0 ? [...shown].at(-1) : null),
         },
         toasts: {
             showFrontendErrorToast: showError,

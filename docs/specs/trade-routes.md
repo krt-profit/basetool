@@ -2677,7 +2677,8 @@ in both message bundles. Phone means up to 768 px.
   does. When another result took the place of the route by then, or another route of the result is being
   computed, a message says so and nothing opens, whichever answer came first.
 - Writing back ("Aktualisieren", "Übernehmen") runs beside a waiting press, but not once its plan was
-  closed. An expired route that no longer shows is not written, and a message says so.
+  closed. An expired route that no longer shows is not written, and a message says so. A refusal that
+  arrives while another dialog is open is a message, too; the next "Aktualisieren" asks what to do.
 - A refresh or another order leaves the opened plan, the field in use and what is typed on the page.
   When the page itself stores a plan, what the plan does not hold (stop times beside an adopted
   search, a value typed meanwhile, the chosen fixed stops) stays an unsaved change of the new plan.

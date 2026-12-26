@@ -1498,6 +1498,31 @@ test('a refused update opens the conflict and keeps the version, whatever the li
     }
 });
 
+test('an update refused under an open dialog leaves the dialog alone and asks the next time', async () => {
+    const refusal = { status: 409, body: { code: 'OPTIMISTIC_LOCK' } };
+    const update = 'PUT /api/proxy/trade-routes/saved/r1/content';
+    const send = later();
+    const page = await planner({
+        around: '<h2 id="route-conflict-modal-title"></h2>',
+        work: kept({ source: { ...SAVED, kind: 'saved', stored: 'before' } }),
+        answers: {
+            [`GET ${JOBS}/old`]: () => ({ body: found('old') }),
+            [update]: () => send.answer,
+        },
+    });
+    await page.press('[data-route-action="update"]');
+    await page.press('[data-route-action="save"]');
+    page.document.getElementById('route-save-name').value = 'Typed';
+    await send.arrive(refusal);
+    assert.deepEqual(page.did.opened, ['route-save-modal']);
+    assert.deepEqual(page.did.errors, ['conflict.later<{0}|{1}>']);
+    assert.equal(page.document.getElementById('route-save-name').value, 'Typed');
+
+    page.dismiss('route-save-modal');
+    await page.press('[data-route-action="update"]');
+    assert.equal(page.asked(update).length, 2);
+    assert.equal(page.did.opened.at(-1), 'route-conflict-modal');
+});
 test('an update whose computed route is gone is no success, whatever the list shows', async () => {
     for (const { source, content, list, listed } of Object.values(UPDATED)) {
         const page = await changedOf(source, {
