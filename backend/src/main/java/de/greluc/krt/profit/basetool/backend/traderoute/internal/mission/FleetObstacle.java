@@ -79,11 +79,11 @@ public enum FleetObstacle {
   /**
    * Leaves out what the obstacle says about a loadout (REQ-TRADE-104).
    *
-   * @param seesEquipment whether the reader may see the loadouts of the mission's ships
+   * @param isLoadoutShown whether the reader may see the ship's loadout
    * @return the obstacle as the reader is told it
    */
   @NotNull
-  FleetObstacle toldTo(boolean seesEquipment) {
-    return this == NO_CARGO_IN_LOADOUT && !seesEquipment ? NO_CARGO : this;
+  FleetObstacle toldTo(boolean isLoadoutShown) {
+    return this == NO_CARGO_IN_LOADOUT && !isLoadoutShown ? NO_CARGO : this;
   }
 }

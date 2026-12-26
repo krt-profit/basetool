@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.mission;
 
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
+import de.greluc.krt.profit.basetool.backend.mission.api.LoadoutReach;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionRouteBoard;
 import de.greluc.krt.profit.basetool.backend.mission.api.RouteMission;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJob;
@@ -89,8 +90,8 @@ public class MissionRouteJobs {
     return replan(
         reader,
         mission,
-        shown(route, board, mission.seesEquipment()),
-        fleetToday(route, board, mission.seesEquipment()),
+        shown(route, board, mission.loadouts()),
+        fleetToday(route, board, mission.loadouts()),
         stopTimesOf(route));
   }
 
@@ -116,10 +117,10 @@ public class MissionRouteJobs {
     return replan(
         manager,
         mission,
-        shown(route, board, mission.seesEquipment()),
+        shown(route, board, mission.loadouts()),
         request.fleet() == null
-            ? fleetToday(route, board, mission.seesEquipment())
-            : fleetOf(request.fleet(), board, mission.seesEquipment()),
+            ? fleetToday(route, board, mission.loadouts())
+            : fleetOf(request.fleet(), board, mission.loadouts()),
         request.stopTimes() == null ? stopTimesOf(route) : request.stopTimes());
   }
 
@@ -142,12 +143,12 @@ public class MissionRouteJobs {
     FleetBoard board = fleets.read(missionId);
     Fleet fleet =
         mission.finished()
-            ? storedFleet(route, board, mission.seesEquipment())
-            : fleetToday(route, board, mission.seesEquipment());
+            ? storedFleet(route, board, mission.loadouts())
+            : fleetToday(route, board, mission.loadouts());
     List<RouteShipEntry> ships = withTypeDrives(fleet);
     return reopening
         .reopen(
-            shown(route, board, mission.seesEquipment()).flownBy(ships, stopTimesOf(route)),
+            shown(route, board, mission.loadouts()).flownBy(ships, stopTimesOf(route)),
             reader,
             RouteEcho.FULL)
         .job();
@@ -170,7 +171,7 @@ public class MissionRouteJobs {
       @NotNull UUID missionId,
       @NotNull MissionRouteSearchRequest request) {
     RouteMission mission = MissionRouteFreeze.requireOpen(missions.manageable(missionId));
-    Fleet fleet = fleetOf(request.fleet(), fleets.read(missionId), mission.seesEquipment());
+    Fleet fleet = fleetOf(request.fleet(), fleets.read(missionId), mission.loadouts());
     List<RouteShipEntry> ships = withTypeDrives(fleet);
     if (request.routeId() == null) {
       return searches.search(RouteRequest.fresh(ships), manager);
@@ -213,16 +214,16 @@ public class MissionRouteJobs {
         .reopen(
             plan.flownBy(fleet.entries(), stopTimes),
             owner,
-            mission.seesEquipment()
-                ? RouteEcho.FULL
-                : new RouteEcho(RouteJobKind.CHECK, fleet.concealed()))
+            mission.loadouts() == LoadoutReach.OWN || !fleet.concealed().isEmpty()
+                ? new RouteEcho(RouteJobKind.CHECK, fleet.concealed())
+                : RouteEcho.FULL)
         .job();
   }
 
   /** Leaves out the loadouts' drives of the stored plan that the caller may not see. */
   @NotNull
   private static ShownPlan shown(
-      @NotNull MissionRoute route, @NotNull FleetBoard board, boolean seesEquipment) {
+      @NotNull MissionRoute route, @NotNull FleetBoard board, @NotNull LoadoutReach reach) {
     List<RouteJobShip> ships = route.getContent().getShips();
     List<FleetMember> fleet = route.getFleet();
     return new ShownPlan(
@@ -231,7 +232,7 @@ public class MissionRouteJobs {
             .mapToObj(position ->
                 position < fleet.size()
                         && fleet.get(position).fliesLoadoutDrive()
-                        && !board.showsEquipmentOf(fleet.get(position), seesEquipment)
+                        && !board.showsLoadoutOf(fleet.get(position), reach)
                     ? ships.get(position).withoutDrive()
                     : ships.get(position))
             .toList());
@@ -245,23 +246,23 @@ public class MissionRouteJobs {
   /** Takes the ships the stored plan counts with. */
   @NotNull
   private static Fleet storedFleet(
-      @NotNull MissionRoute route, @NotNull FleetBoard board, boolean seesEquipment) {
+      @NotNull MissionRoute route, @NotNull FleetBoard board, @NotNull LoadoutReach reach) {
     return new Fleet(
         route.getContent().getRequest().ships(),
         positions(
             route.getFleet().stream()
-                .map(member ->
-                    member.hangarShipId() != null && !board.showsEquipmentOf(member, seesEquipment))
+                .map(
+                    member -> member.hangarShipId() != null && !board.showsLoadoutOf(member, reach))
                 .toList()));
   }
 
   /** Takes the members that still have a ship; without one the ships of the stored plan fly. */
   @NotNull
   private static Fleet fleetToday(
-      @NotNull MissionRoute route, @NotNull FleetBoard board, boolean seesEquipment) {
+      @NotNull MissionRoute route, @NotNull FleetBoard board, @NotNull LoadoutReach reach) {
     List<FleetBoard.Flown> flown = board.flownBy(route.getFleet());
     if (flown.isEmpty()) {
-      return storedFleet(route, board, seesEquipment);
+      return storedFleet(route, board, reach);
     }
     return new Fleet(
         flown.stream()
@@ -272,15 +273,17 @@ public class MissionRouteJobs {
                         pair.member().reservedScu(),
                         pair.member().quantumDriveId()))
             .toList(),
-        positions(flown.stream().map(pair -> conceals(pair.ship(), seesEquipment)).toList()));
+        positions(flown.stream().map(pair -> conceals(pair.ship(), reach)).toList()));
   }
 
   @NotNull
   private static Fleet fleetOf(
-      @NotNull List<MissionFleetEntry> asked, @NotNull FleetBoard board, boolean seesEquipment) {
+      @NotNull List<MissionFleetEntry> asked,
+      @NotNull FleetBoard board,
+      @NotNull LoadoutReach reach) {
     List<FleetShip> ships =
         IntStream.range(0, asked.size())
-            .mapToObj(index -> joining(asked.get(index).unitId(), index, board, seesEquipment))
+            .mapToObj(index -> joining(asked.get(index).unitId(), index, board, reach))
             .toList();
     return new Fleet(
         IntStream.range(0, asked.size())
@@ -291,16 +294,16 @@ public class MissionRouteJobs {
                   .entry(entry.startingCapital(), entry.reservedScu(), entry.quantumDriveId());
             })
             .toList(),
-        positions(ships.stream().map(ship -> conceals(ship, seesEquipment)).toList()));
+        positions(ships.stream().map(ship -> conceals(ship, reach)).toList()));
   }
 
-  private static boolean conceals(@NotNull FleetShip ship, boolean seesEquipment) {
-    return ship.hangarShipId() != null && !ship.showsEquipment(seesEquipment);
+  private static boolean conceals(@NotNull FleetShip ship, @NotNull LoadoutReach reach) {
+    return ship.hangarShipId() != null && !ship.unit().showsLoadoutTo(reach);
   }
 
   @NotNull
   private static FleetShip joining(
-      @NotNull UUID unitId, int index, @NotNull FleetBoard board, boolean seesEquipment) {
+      @NotNull UUID unitId, int index, @NotNull FleetBoard board, @NotNull LoadoutReach reach) {
     FleetShip ship =
         board
             .find(unitId)
@@ -308,7 +311,7 @@ public class MissionRouteJobs {
                 TradeRouteProblemException.unknownReference(
                     "error.traderoute.unknown.missionUnit", "/fleet/" + index + "/unitId", unitId));
     if (ship.obstacle() != null) {
-      FleetObstacle told = ship.obstacle().toldTo(ship.showsEquipment(seesEquipment));
+      FleetObstacle told = ship.obstacle().toldTo(ship.unit().showsLoadoutTo(reach));
       throw TradeRouteProblemException.ship(told.getProblemCode(), told.getMessageKey(), index);
     }
     return ship;

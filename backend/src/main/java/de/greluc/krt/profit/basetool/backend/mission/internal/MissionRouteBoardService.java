@@ -24,6 +24,7 @@ import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserDtoRedaction;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserReferenceDto;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
+import de.greluc.krt.profit.basetool.backend.mission.api.LoadoutReach;
 import de.greluc.krt.profit.basetool.backend.mission.api.Mission;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionCrew;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionParticipantRepository;
@@ -155,7 +156,6 @@ class MissionRouteBoardService implements MissionRouteBoard {
   private RouteMission described(@NotNull Mission mission) {
     boolean manages = access.canManageLoadedMission(mission, callers.rawAuthentication());
     boolean finished = UnitShipRelease.isFinished(mission.getStatus());
-    boolean inCircle = !finished && (manages || isRegistered(mission));
     return new RouteMission(
         mission.getId(),
         mission.getName(),
@@ -163,7 +163,17 @@ class MissionRouteBoardService implements MissionRouteBoard {
         MissionSection.ROUTES.current(mission),
         finished,
         manages,
-        callers.isAdmin() || inCircle);
+        reachOf(mission, finished, manages));
+  }
+
+  @NotNull
+  private LoadoutReach reachOf(@NotNull Mission mission, boolean finished, boolean manages) {
+    if (callers.isAdmin()) {
+      return LoadoutReach.EVERY;
+    }
+    return !finished && (manages || isRegistered(mission))
+        ? LoadoutReach.MISSION
+        : LoadoutReach.OWN;
   }
 
   private boolean isRegistered(@NotNull Mission mission) {

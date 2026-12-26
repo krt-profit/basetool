@@ -84,9 +84,7 @@ public class MissionRouteViews {
         MissionRouteService.MAX_PER_MISSION,
         mission.manageable(),
         mission.finished(),
-        board.ships().stream()
-            .map(ship -> MissionFleetUnit.of(ship, mission.seesEquipment()))
-            .toList(),
+        board.ships().stream().map(ship -> MissionFleetUnit.of(ship, mission.loadouts())).toList(),
         summaries(present, board, data, mission),
         RouteChains.of(present, data.geometry()));
   }
@@ -198,7 +196,7 @@ public class MissionRouteViews {
       @Nullable ShipType type,
       @NotNull RouteMission mission) {
     FleetShip today = member == null ? null : board.find(member.unitId()).orElse(null);
-    boolean shown = member == null || board.showsEquipmentOf(member, mission.seesEquipment());
+    boolean shown = member == null || board.showsLoadoutOf(member, mission.loadouts());
     boolean concealed = member != null && member.fliesLoadoutDrive() && !shown;
     return new MissionRouteShip(
         planned.shipTypeId(),
@@ -227,7 +225,7 @@ public class MissionRouteViews {
       @NotNull RouteJobShip planned,
       @NotNull FleetMember member,
       @Nullable FleetShip today,
-      boolean equipmentShown) {
+      boolean isLoadoutShown) {
     if (today == null) {
       return Set.of(FleetChange.UNIT_GONE);
     }
@@ -242,7 +240,7 @@ public class MissionRouteViews {
     if (!today.holdsLike(planned.values())) {
       changes.add(FleetChange.CAPACITY_CHANGED);
     }
-    if (equipmentShown && member.fliesLoadoutDrive() && !today.fliesLike(planned.values())) {
+    if (isLoadoutShown && member.fliesLoadoutDrive() && !today.fliesLike(planned.values())) {
       changes.add(FleetChange.DRIVE_CHANGED);
     }
     return Set.copyOf(changes);

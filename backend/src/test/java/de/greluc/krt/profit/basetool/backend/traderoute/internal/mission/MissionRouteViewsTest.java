@@ -27,6 +27,7 @@ import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
+import de.greluc.krt.profit.basetool.backend.mission.api.LoadoutReach;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionRouteBoard;
 import de.greluc.krt.profit.basetool.backend.mission.api.RouteMission;
 import de.greluc.krt.profit.basetool.backend.mission.api.RouteUnit;
@@ -58,7 +59,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.provider.EnumSource;
 
 /** What a mission route's list line tells whom about its ships (REQ-TRADE-100, REQ-TRADE-105). */
 class MissionRouteViewsTest {
@@ -111,10 +112,10 @@ class MissionRouteViewsTest {
   void anotherDriveMarksTheShipForTheCircleOnly() {
     today(ship(SHIP_TYPE, HANGAR_SHIP, 74, TestDrives.BEACON));
 
-    MissionRouteShip seen = shipFor(true);
+    MissionRouteShip seen = shipFor(LoadoutReach.MISSION);
     assertThat(seen.drive()).isNotNull();
     assertThat(seen.changes()).containsExactly(FleetChange.DRIVE_CHANGED);
-    MissionRouteShip told = shipFor(false);
+    MissionRouteShip told = shipFor(LoadoutReach.OWN);
     assertThat(told.drive()).isNull();
     assertThat(told.changes()).isEmpty();
   }
@@ -122,44 +123,55 @@ class MissionRouteViewsTest {
   @Test
   void theOwnerSeesTheDriveOfTheirOwnShipOutsideTheCircle() {
     today(FleetShips.owned(ship(SHIP_TYPE, HANGAR_SHIP, 74, TestDrives.BEACON)));
-    assertThat(shipFor(false).drive()).isEqualTo(shipFor(true).drive()).isNotNull();
-    assertThat(shipFor(false).changes()).containsExactly(FleetChange.DRIVE_CHANGED);
+    assertThat(shipFor(LoadoutReach.OWN).drive())
+        .isEqualTo(shipFor(LoadoutReach.MISSION).drive())
+        .isNotNull();
+    assertThat(shipFor(LoadoutReach.OWN).changes()).containsExactly(FleetChange.DRIVE_CHANGED);
 
-    FleetShip leftRoster =
-        new FleetShip(
-            new RouteUnit(UNIT, "Alpha", SHIP_TYPE, HANGAR_SHIP, null, false, true, true),
-            "Hauler",
-            null,
-            null,
-            null,
-            10,
-            null);
-    today(leftRoster);
-    assertThat(shipFor(false).drive()).isNotNull();
+    today(FleetShips.offRoster(FleetShips.owned(stored)));
+    assertThat(shipFor(LoadoutReach.OWN).drive()).isNotNull();
 
     today(FleetShips.owned(ship(SHIP_TYPE, UUID.randomUUID(), 74, TestDrives.TS_2)));
-    assertThat(shipFor(false).drive()).isNull();
+    assertThat(shipFor(LoadoutReach.OWN).drive()).isNull();
+  }
+
+  @Test
+  void theCircleSeesALoadoutOnlyWhileItsOwnerIsOnTheRosterAndTheUnitCarriesTheShip() {
+    today(stored);
+    assertThat(shipFor(LoadoutReach.MISSION).drive()).isNotNull();
+
+    today(FleetShips.offRoster(stored));
+    assertThat(shipFor(LoadoutReach.MISSION).drive()).isNull();
+    assertThat(shipFor(LoadoutReach.EVERY).drive()).isNotNull();
+
+    today(ship(SHIP_TYPE, UUID.randomUUID(), 74, TestDrives.TS_2));
+    assertThat(shipFor(LoadoutReach.MISSION).drive()).isNull();
+    assertThat(shipFor(LoadoutReach.EVERY).drive()).isNotNull();
+
+    when(fleets.read(MISSION)).thenReturn(new FleetBoard(List.of()));
+    assertThat(shipFor(LoadoutReach.MISSION).drive()).isNull();
+    assertThat(shipFor(LoadoutReach.EVERY).drive()).isNotNull();
   }
 
   @Test
   void everyReaderSeesWhatBecameOfAShip() {
     today(ship(SHIP_TYPE, HANGAR_SHIP, 66, TestDrives.TS_2));
-    assertThat(shipFor(false).changes()).containsExactly(FleetChange.CAPACITY_CHANGED);
+    assertThat(shipFor(LoadoutReach.OWN).changes()).containsExactly(FleetChange.CAPACITY_CHANGED);
 
     today(ship(SHIP_TYPE, UUID.randomUUID(), 74, TestDrives.TS_2));
-    assertThat(shipFor(false).changes()).containsExactly(FleetChange.SHIP_SWAPPED);
+    assertThat(shipFor(LoadoutReach.OWN).changes()).containsExactly(FleetChange.SHIP_SWAPPED);
 
     today(ship(null, null, 0, TestDrives.TS_2));
-    assertThat(shipFor(false).changes()).containsExactly(FleetChange.SHIP_REMOVED);
+    assertThat(shipFor(LoadoutReach.OWN).changes()).containsExactly(FleetChange.SHIP_REMOVED);
 
     today(stored);
-    assertThat(shipFor(false).changes()).isEmpty();
+    assertThat(shipFor(LoadoutReach.OWN).changes()).isEmpty();
   }
 
   @Test
   void everyReaderLearnsThatTheHoldIsEstimated() {
     today(stored);
-    assertThat(shipFor(false).scuEstimated()).isFalse();
+    assertThat(shipFor(LoadoutReach.OWN).scuEstimated()).isFalse();
 
     RouteContent plan = route.getContent();
     RouteShipValues guessed = new RouteShipValues(74, List.of(1, 8), true, null);
@@ -172,24 +184,25 @@ class MissionRouteViewsTest {
         route.getFleet(),
         Instant.EPOCH);
 
-    assertThat(shipFor(false).scuEstimated()).isTrue();
-    assertThat(shipFor(true).scuEstimated()).isTrue();
+    assertThat(shipFor(LoadoutReach.OWN).scuEstimated()).isTrue();
+    assertThat(shipFor(LoadoutReach.MISSION).scuEstimated()).isTrue();
   }
 
   @Test
   void onlyTheCircleAndTheOwnerSeeThatALoadoutLeavesNoRoom() {
     today(ship(SHIP_TYPE, HANGAR_SHIP, 0, TestDrives.TS_2, FleetObstacle.NO_CARGO_IN_LOADOUT));
 
-    assertThat(unitFor(true).obstacle()).isEqualTo(FleetObstacle.NO_CARGO_IN_LOADOUT);
-    assertThat(unitFor(false).obstacle()).isEqualTo(FleetObstacle.NO_CARGO);
+    assertThat(unitFor(LoadoutReach.MISSION).obstacle())
+        .isEqualTo(FleetObstacle.NO_CARGO_IN_LOADOUT);
+    assertThat(unitFor(LoadoutReach.OWN).obstacle()).isEqualTo(FleetObstacle.NO_CARGO);
 
     today(
         FleetShips.owned(
             ship(SHIP_TYPE, HANGAR_SHIP, 0, TestDrives.TS_2, FleetObstacle.NO_CARGO_IN_LOADOUT)));
-    assertThat(unitFor(false).obstacle()).isEqualTo(FleetObstacle.NO_CARGO_IN_LOADOUT);
+    assertThat(unitFor(LoadoutReach.OWN).obstacle()).isEqualTo(FleetObstacle.NO_CARGO_IN_LOADOUT);
 
     today(ship(null, null, 0, TestDrives.TS_2, FleetObstacle.NO_SHIP));
-    assertThat(unitFor(false).obstacle()).isEqualTo(FleetObstacle.NO_SHIP);
+    assertThat(unitFor(LoadoutReach.OWN).obstacle()).isEqualTo(FleetObstacle.NO_SHIP);
   }
 
   @Test
@@ -216,21 +229,21 @@ class MissionRouteViewsTest {
     today(stored);
 
     route.store(found, route.getFleet(), Instant.EPOCH);
-    MissionRouteShip seen = shipFor(true);
+    MissionRouteShip seen = shipFor(LoadoutReach.MISSION);
     assertThat(seen.drive()).isEqualTo(guessed);
     assertThat(seen.changes()).isEmpty();
-    assertThat(shipFor(false).drive()).isNull();
+    assertThat(shipFor(LoadoutReach.OWN).drive()).isNull();
 
     route.store(found, List.of(), Instant.EPOCH);
-    assertThat(shipFor(false).drive().estimates())
+    assertThat(shipFor(LoadoutReach.OWN).drive().estimates())
         .containsExactly(DriveEstimate.FACTORY_DRIVE_ASSUMED);
     assertThat(route.getContent().getRequest().ships().getFirst().values().drive().estimates())
         .containsExactly(DriveEstimate.FACTORY_DRIVE_ASSUMED);
   }
 
   @ParameterizedTest
-  @ValueSource(booleans = {true, false})
-  void aMissionThatIsOverShowsOnlyWhatWasPlanned(boolean seesEquipment) {
+  @EnumSource
+  void aMissionThatIsOverShowsOnlyWhatWasPlanned(LoadoutReach reach) {
     doReturn(BigDecimal.TEN).when(deviations).largestPriceChange(any(), any());
     FleetShip other = ship(UUID.randomUUID(), UUID.randomUUID(), 12, TestDrives.BEACON);
     today(
@@ -251,13 +264,13 @@ class MissionRouteViewsTest {
             12,
             null));
 
-    MissionRoutesResponse open = listed(false, seesEquipment);
+    MissionRoutesResponse open = listed(false, reach);
     assertThat(open.frozen()).isFalse();
     assertThat(open.routes().getFirst().fleetChanged()).isTrue();
     assertThat(open.routes().getFirst().priceChangePercent()).isEqualTo(BigDecimal.TEN);
     assertThat(open.routes().getFirst().ships().getFirst().unitName()).isEqualTo("Renamed");
 
-    MissionRoutesResponse over = listed(true, seesEquipment);
+    MissionRoutesResponse over = listed(true, reach);
     assertThat(over.frozen()).isTrue();
     MissionRouteSummary summary = over.routes().getFirst();
     assertThat(summary.fleetChanged()).isFalse();
@@ -267,13 +280,13 @@ class MissionRouteViewsTest {
     assertThat(planned.shipTypeId()).isEqualTo(SHIP_TYPE);
     assertThat(planned.unitName()).isEqualTo("Alpha");
     assertThat(planned.plannedScu()).isEqualTo(74);
-    assertThat(planned.drive() != null).isEqualTo(seesEquipment);
+    assertThat(planned.drive() != null).isEqualTo(reach == LoadoutReach.EVERY);
     assertThat(views.read(MISSION, route.getId()).summary()).isEqualTo(summary);
   }
 
-  private MissionRoutesResponse listed(boolean finished, boolean seesEquipment) {
+  private MissionRoutesResponse listed(boolean finished, LoadoutReach reach) {
     when(missions.readable(MISSION))
-        .thenReturn(new RouteMission(MISSION, "Haul", null, 0, finished, false, seesEquipment));
+        .thenReturn(new RouteMission(MISSION, "Haul", null, 0, finished, false, reach));
     when(routes.findByIdAndMissionId(route.getId(), MISSION)).thenReturn(Optional.of(route));
     return views.list(MISSION);
   }
@@ -282,15 +295,15 @@ class MissionRouteViewsTest {
     when(fleets.read(MISSION)).thenReturn(new FleetBoard(List.of(ship)));
   }
 
-  private MissionRouteShip shipFor(boolean seesEquipment) {
+  private MissionRouteShip shipFor(LoadoutReach reach) {
     when(missions.readable(MISSION))
-        .thenReturn(new RouteMission(MISSION, "Haul", null, 0, false, false, seesEquipment));
+        .thenReturn(new RouteMission(MISSION, "Haul", null, 0, false, false, reach));
     return views.list(MISSION).routes().getFirst().ships().getFirst();
   }
 
-  private MissionFleetUnit unitFor(boolean seesEquipment) {
+  private MissionFleetUnit unitFor(LoadoutReach reach) {
     when(missions.readable(MISSION))
-        .thenReturn(new RouteMission(MISSION, "Haul", null, 0, false, false, seesEquipment));
+        .thenReturn(new RouteMission(MISSION, "Haul", null, 0, false, false, reach));
     return views.list(MISSION).units().getFirst();
   }
 

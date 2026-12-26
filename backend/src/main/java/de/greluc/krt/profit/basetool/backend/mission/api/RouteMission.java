@@ -32,8 +32,7 @@ import org.jetbrains.annotations.Nullable;
  * @param routesVersion the counter of its route order
  * @param finished whether it is completed or cancelled
  * @param manageable whether the caller may manage the mission
- * @param seesEquipment whether the caller may see what every ship is fitted with (REQ-LOADOUT-033):
- *     an admin always, a manager and a registered participant until the mission is finished
+ * @param loadouts whose loadouts the caller may see
  */
 public record RouteMission(
     @NotNull UUID id,
@@ -42,4 +41,4 @@ public record RouteMission(
     long routesVersion,
     boolean finished,
     boolean manageable,
-    boolean seesEquipment) {}
+    @NotNull LoadoutReach loadouts) {}

@@ -50,16 +50,6 @@ record FleetShip(
     @Nullable FleetObstacle obstacle) {
 
   /**
-   * Whether the caller may see what the ship is fitted with (REQ-TRADE-104).
-   *
-   * @param seesEquipment whether they may see it for every ship of the mission
-   * @return {@code true} for their own ship as well
-   */
-  boolean showsEquipment(boolean seesEquipment) {
-    return seesEquipment || unit.ownShip();
-  }
-
-  /**
    * Turns the ship into an entry of a route request, which names no hangar ship.
    *
    * @param startingCapital the aUEC it starts with, or {@code null} for unlimited

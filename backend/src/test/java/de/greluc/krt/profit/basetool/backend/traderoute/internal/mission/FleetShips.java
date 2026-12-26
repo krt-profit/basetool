@@ -51,4 +51,30 @@ final class FleetShips {
         ship.scu(),
         ship.obstacle());
   }
+
+  /**
+   * Takes the owner of a hangar ship off the roster, which makes the ship count as its type.
+   *
+   * @param ship the ship
+   * @return the same unit as the board reads it then
+   */
+  static FleetShip offRoster(FleetShip ship) {
+    RouteUnit unit = ship.unit();
+    return new FleetShip(
+        new RouteUnit(
+            unit.id(),
+            unit.name(),
+            unit.shipTypeId(),
+            unit.hangarShipId(),
+            unit.owner(),
+            false,
+            unit.ownShip(),
+            unit.aboard()),
+        ship.typeName(),
+        ship.typeNameDe(),
+        null,
+        null,
+        ship.scu(),
+        ship.obstacle());
+  }
 }

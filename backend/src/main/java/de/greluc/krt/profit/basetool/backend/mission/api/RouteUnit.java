@@ -44,4 +44,19 @@ public record RouteUnit(
     @Nullable UserReferenceDto owner,
     boolean ownerOnRoster,
     boolean ownShip,
-    boolean aboard) {}
+    boolean aboard) {
+
+  /**
+   * Whether a reader may see what the unit's hangar ship is fitted with.
+   *
+   * @param reach whose loadouts the reader may see
+   * @return {@code true} for the reader's own ship in any case
+   */
+  public boolean showsLoadoutTo(@NotNull LoadoutReach reach) {
+    return switch (reach) {
+      case EVERY -> true;
+      case MISSION -> ownShip || ownerOnRoster;
+      case OWN -> ownShip;
+    };
+  }
+}

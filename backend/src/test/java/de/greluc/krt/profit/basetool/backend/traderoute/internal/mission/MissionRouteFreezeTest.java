@@ -24,6 +24,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 
+import de.greluc.krt.profit.basetool.backend.mission.api.LoadoutReach;
 import de.greluc.krt.profit.basetool.backend.mission.api.RouteMission;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteLiveSync;
@@ -55,6 +56,6 @@ class MissionRouteFreezeTest {
   }
 
   private static RouteMission mission(boolean finished) {
-    return new RouteMission(MISSION, "Haul", null, 0, finished, true, true);
+    return new RouteMission(MISSION, "Haul", null, 0, finished, true, LoadoutReach.MISSION);
   }
 }
