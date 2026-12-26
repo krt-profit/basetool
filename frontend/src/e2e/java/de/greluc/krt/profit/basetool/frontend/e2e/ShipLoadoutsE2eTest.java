@@ -261,7 +261,7 @@ class ShipLoadoutsE2eTest {
         create(page, "W".repeat(LONGEST_NAME));
         assertCurrentTabInView(page);
         Locator run = page.getByTestId("loadout-run");
-        run.locator("summary").focus();
+        run.locator("summary").first().focus();
         page.keyboard().press("Enter");
         assertThat(run.getByTestId("loadout-row").last()).isVisible();
         assertNoSidewaysScroll(page);
@@ -327,7 +327,7 @@ class ShipLoadoutsE2eTest {
       try {
         open(page, shipId);
         create(page, "Eskorte");
-        press(page, openSlot(page, 0).getByTestId("loadout-slot-empty"));
+        press(page, openSlot(page, 1).getByTestId("loadout-slot-empty"));
         Locator save = page.getByTestId("loadout-draft-save");
         assertThat(save).isVisible();
         Locator bar = page.getByTestId("loadout-values-toggle");

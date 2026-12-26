@@ -2398,18 +2398,36 @@ public final class BackendSeeder {
    * @return the created game item's id
    */
   public String seedStockableItem(String gameItemName, String wikiType, String wikiSubType) {
+    return insertTypedItem(
+        E2eSeedStatement.STOCKABLE_GAME_ITEM, gameItemName, wikiType, wikiSubType);
+  }
+
+  /**
+   * Seeds over JDBC a ship part with the type the game files give it, which decides where a loadout
+   * takes it and whether it is a weapon. Local-stack only.
+   *
+   * @param name the part's name
+   * @param type the type in the game files, e.g. {@code WeaponGun}
+   * @param subType the subtype in the game files, e.g. {@code Gun}
+   * @return the created game item's id
+   */
+  public String seedLoadoutPart(String name, String type, String subType) {
+    return insertTypedItem(E2eSeedStatement.GAME_FILE_PART, name, type, subType);
+  }
+
+  private String insertTypedItem(
+      E2eSeedStatement insert, String name, String type, String subType) {
     UUID gameItemId = UUID.randomUUID();
     try (Connection connection = DriverManager.getConnection(JDBC_URL, DB_USER, DB_PASSWORD);
-        PreparedStatement ps =
-            connection.prepareStatement(E2eSeedStatement.STOCKABLE_GAME_ITEM.getSql())) {
+        PreparedStatement ps = connection.prepareStatement(insert.getSql())) {
       ps.setObject(1, gameItemId);
-      ps.setString(2, gameItemName);
-      ps.setString(3, wikiType);
-      ps.setString(4, wikiSubType);
+      ps.setString(2, name);
+      ps.setString(3, type);
+      ps.setString(4, subType);
       ps.executeUpdate();
       return gameItemId.toString();
     } catch (Exception e) {
-      throw new IllegalStateException("BackendSeeder.seedStockableItem failed", e);
+      throw new IllegalStateException("BackendSeeder failed on " + insert, e);
     }
   }
 
@@ -2470,7 +2488,7 @@ public final class BackendSeeder {
    * @param position the port's place among the ports of the ship type
    * @param portName the port's name in the game files, e.g. {@code hardpoint_nose}
    * @param portType the port's item type, e.g. {@code WeaponGun}
-   * @param gameItemId the id of the game item it holds
+   * @param gameItemId the id of a part seeded via {@link #seedLoadoutPart}
    * @return the created port's id
    */
   public String seedLoadoutPort(
@@ -2499,7 +2517,7 @@ public final class BackendSeeder {
    * @param portId the id of a port seeded via {@link #seedLoadoutPort}
    * @param portName the port's name in the game files
    * @param portType the port's item type, e.g. {@code WeaponGun}
-   * @param gameItemId the id of the game item it holds
+   * @param gameItemId the id of a part seeded via {@link #seedLoadoutPart}
    */
   public void seedLoadoutPortBelow(
       String portId, String portName, String portType, String gameItemId) {
@@ -2567,18 +2585,28 @@ public final class BackendSeeder {
    * @return the created ship's id
    */
   public String seedShipWithSlots(String username, String password, String name) {
+    return seedShip(username, password, name, seedShipTypeWithSlots(name), "LTI");
+  }
+
+  /**
+   * Seeds a ship type that has a gun and three missiles from the factory.
+   *
+   * @param name part of the names of the type and its parts
+   * @return the created ship type's id
+   */
+  public String seedShipTypeWithSlots(String name) {
     String shipTypeId = seedListedShipType(name + " Type");
     seedLoadoutPort(
         shipTypeId,
         0,
         "hardpoint_weapon_nose",
         "WeaponGun",
-        seedStockableItem(name + " Repeater", "WeaponGun", "Gun"));
-    String missile = seedStockableItem(name + " Missile", "Missile", "Missile");
+        seedLoadoutPart(name + " Repeater", "WeaponGun", "Gun"));
+    String missile = seedLoadoutPart(name + " Missile", "Missile", "Missile");
     for (int index = 1; index <= 3; index++) {
       seedLoadoutPort(shipTypeId, index, "missile_0" + index, "Missile", missile);
     }
-    return seedShip(username, password, name, shipTypeId, "LTI");
+    return shipTypeId;
   }
 
   /**

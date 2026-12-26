@@ -120,13 +120,9 @@ class LoadoutSharingE2eTest {
   @Test
   void aSharedLoadout_isTakenOverComparedAndFollowed_untilAnAdministratorEndsIt() {
     String name = "E2E Share " + UUID.randomUUID().toString().substring(0, 8);
-    String shipId = seeder.seedShipWithSlots(MEMBER, MEMBER_PASSWORD, name);
-    seeder.seedShip(
-        ADMIN,
-        ADMIN_PASSWORD,
-        name + " Copy",
-        seeder.findShipTypeIdByName(ADMIN, ADMIN_PASSWORD, name + " Type"),
-        "LTI");
+    String shipTypeId = seeder.seedShipTypeWithSlots(name);
+    String shipId = seeder.seedShip(MEMBER, MEMBER_PASSWORD, name, shipTypeId, "LTI");
+    seeder.seedShip(ADMIN, ADMIN_PASSWORD, name + " Copy", shipTypeId, "LTI");
     try (BrowserContext owner = context(MEMBER, MEMBER_PASSWORD, DESKTOP_WIDTH);
         BrowserContext reader = context(ADMIN, ADMIN_PASSWORD, DESKTOP_WIDTH)) {
       Page editor = owner.newPage();
@@ -390,7 +386,7 @@ class LoadoutSharingE2eTest {
 
   private static String seedShipWithATurret(String name) {
     String shipTypeId = seeder.seedListedShipType(name + " Type");
-    String gun = seeder.seedStockableItem(name + " Repeater", "WeaponGun", "Gun");
+    String gun = seeder.seedLoadoutPart(name + " Repeater", "WeaponGun", "Gun");
     seeder.seedLoadoutPort(shipTypeId, 0, NOSE_GUN, "WeaponGun", gun);
     String turret =
         seeder.seedLoadoutPort(
@@ -398,7 +394,7 @@ class LoadoutSharingE2eTest {
             1,
             TURRET,
             "Turret",
-            seeder.seedStockableItem(name + " Turret", "Turret", "GunTurret"));
+            seeder.seedLoadoutPart(name + " Turret", "Turret", "GunTurret"));
     seeder.seedLoadoutPortBelow(turret, "hardpoint_gun", "WeaponGun", gun);
     return seeder.seedShip(MEMBER, MEMBER_PASSWORD, name, shipTypeId, "LTI");
   }

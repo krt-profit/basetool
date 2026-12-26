@@ -80,6 +80,11 @@ public enum E2eSeedStatement {
       "INSERT INTO game_item (id, name, kind, wiki_type, wiki_sub_type)"
           + " VALUES (?, ?, 'GENERIC', ?, ?) ON CONFLICT DO NOTHING"),
 
+  /** Inserts a ship part of the game files; binds its id, its name, its type and its subtype. */
+  GAME_FILE_PART(
+      "INSERT INTO game_item (id, name, kind, p4k_uuid, p4k_type, p4k_sub_type)"
+          + " VALUES (?, ?, 'VEHICLE_ITEM', gen_random_uuid(), ?, ?)"),
+
   /**
    * Makes a game item a ship component; binds the SC Wiki type, the size, the grade and the item's
    * id.
@@ -98,22 +103,24 @@ public enum E2eSeedStatement {
 
   /**
    * Inserts a top-level port of a ship type's default loadout; binds its id, the ship type's id,
-   * its position, its name, its port type and the id of the item it holds.
+   * its position, its name, its port type and the id of the item of the game files it holds.
    */
   SHIP_LOADOUT_PORT(
       "INSERT INTO ship_type_loadout_port (id, ship_type_id, position, name, types, flags,"
-          + " port_tags, required_tags, game_item_id)"
-          + " VALUES (?, ?, ?, ?, ARRAY[?], '{}', '{}', '{}', ?)"),
+          + " port_tags, required_tags, item_guid, game_item_id)"
+          + " SELECT ?, ?, ?, ?, ARRAY[?], '{}', '{}', '{}', part.p4k_uuid, part.id"
+          + " FROM game_item part WHERE part.id = ?"),
 
   /**
    * Inserts a port below another port of a ship type's default loadout; binds its id, its name, its
-   * port type, the id of the item it holds and the id of the port above.
+   * port type, the id of the item of the game files it holds and the id of the port above.
    */
   NESTED_SHIP_LOADOUT_PORT(
       "INSERT INTO ship_type_loadout_port (id, ship_type_id, parent_id, position, name, types,"
-          + " flags, port_tags, required_tags, game_item_id)"
-          + " SELECT ?, above.ship_type_id, above.id, 0, ?, ARRAY[?], '{}', '{}', '{}', ?"
-          + " FROM ship_type_loadout_port above WHERE above.id = ?"),
+          + " flags, port_tags, required_tags, item_guid, game_item_id)"
+          + " SELECT ?, above.ship_type_id, above.id, 0, ?, ARRAY[?], '{}', '{}', '{}',"
+          + " part.p4k_uuid, part.id FROM game_item part, ship_type_loadout_port above"
+          + " WHERE part.id = ? AND above.id = ?"),
 
   /**
    * Inserts a blueprint of the game files; binds its id, its P4K GUID, the id of the item it
