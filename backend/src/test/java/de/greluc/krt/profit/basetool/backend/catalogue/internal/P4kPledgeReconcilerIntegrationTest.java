@@ -719,7 +719,7 @@ class P4kPledgeReconcilerIntegrationTest {
                     entry(null, named.getName(), null, "in-flight-test"),
                     entry(slug("Nowhere"), TAG + " Nowhere", null, IN_CONCEPT))),
             true);
-    P4kImportContext preview = P4kImportContext.forPreview(catalogue, NOW, Set.of());
+    P4kImportContext preview = preview(catalogue);
 
     assertThat(pledgeReconciler.reconcile(catalogue, preview)).isFalse();
 
@@ -756,7 +756,7 @@ class P4kPledgeReconcilerIntegrationTest {
             List.of(binding(moved.getRsiId(), guid, false)),
             dataset(List.of(entry(slug("Stamped"), null, null, IN_CONCEPT))),
             true);
-    P4kImportContext preview = P4kImportContext.forPreview(catalogue, NOW, Set.of());
+    P4kImportContext preview = preview(catalogue);
     preview.stamp(P4kKind.SHIP, record, stamped, guid);
 
     pledgeReconciler.reconcile(catalogue, preview);
@@ -782,7 +782,7 @@ class P4kPledgeReconcilerIntegrationTest {
     P4kCatalogue catalogue =
         catalogue(
             List.of(record), List.of(binding(rsiId, guid, false)), dataset(List.of(entry)), true);
-    P4kImportContext preview = P4kImportContext.forPreview(catalogue, NOW, Set.of());
+    P4kImportContext preview = preview(catalogue);
     preview.stamp(P4kKind.SHIP, record, newShip("Created"), guid);
 
     pledgeReconciler.reconcile(catalogue, preview);
@@ -804,16 +804,17 @@ class P4kPledgeReconcilerIntegrationTest {
     String code = "R" + HEX.substring(0, 6).toUpperCase(Locale.ROOT);
     P4kCatalogue catalogue =
         catalogue(List.of(entry(slug("First"), TAG + " First", code, IN_CONCEPT)), true);
-    P4kImportContext preview = P4kImportContext.forPreview(catalogue, NOW, Set.of());
+    P4kImportContext preview = preview(catalogue);
     Manufacturer unsaved = new Manufacturer();
     unsaved.setName(TAG + " Newcomers");
     unsaved.setAbbreviation(code);
     preview.stamp(P4kKind.MANUFACTURER, ship(UUID.randomUUID(), "ai"), unsaved, UUID.randomUUID());
+    preview.manufacturerRows().add(unsaved);
 
     pledgeReconciler.reconcile(catalogue, preview);
 
-    P4kImportContext applied = apply(catalogue, true);
     manufacturer(TAG + " Newcomers", code);
+    P4kImportContext applied = apply(catalogue, true);
     pledgeReconciler.reconcile(catalogue, applied);
     assertThat(shipTypeRepository.findByNameIgnoreCase(TAG + " First")).isPresent();
     assertThat(reported(preview)).isEqualTo(reported(applied));
@@ -832,7 +833,7 @@ class P4kPledgeReconcilerIntegrationTest {
                 entry(null, after, null, IN_CONCEPT),
                 entry(slug("Retired"), null, null, IN_CONCEPT)),
             true);
-    P4kImportContext preview = P4kImportContext.forPreview(catalogue, NOW, Set.of());
+    P4kImportContext preview = preview(catalogue);
     preview.writeKey(P4kKind.SHIP, renamed, P4kRowKey.NAME, after);
     preview.retire(P4kKind.SHIP, retired.getId());
 
@@ -858,7 +859,7 @@ class P4kPledgeReconcilerIntegrationTest {
     String name = TAG + " Previewed";
     P4kCatalogue catalogue =
         catalogue(List.of(entry(slug("Previewed"), name, code, IN_CONCEPT)), true);
-    P4kImportContext preview = P4kImportContext.forPreview(catalogue, NOW, Set.of());
+    P4kImportContext preview = preview(catalogue);
 
     pledgeReconciler.reconcile(catalogue, preview);
 
@@ -1095,8 +1096,7 @@ class P4kPledgeReconcilerIntegrationTest {
   }
 
   @NotNull
-  private static P4kImportContext apply(
-      @NotNull P4kCatalogue catalogue, boolean createItemsAndShips) {
+  private P4kImportContext apply(@NotNull P4kCatalogue catalogue, boolean createItemsAndShips) {
     return apply(catalogue, UUID.randomUUID(), createItemsAndShips);
   }
 
@@ -1119,10 +1119,39 @@ class P4kPledgeReconcilerIntegrationTest {
   }
 
   @NotNull
-  private static P4kImportContext apply(
+  private P4kImportContext apply(
       @NotNull P4kCatalogue catalogue, @NotNull UUID runId, boolean createItemsAndShips) {
-    return P4kImportContext.forApply(
-        catalogue, NOW, runId, new P4kApplyChoices(createItemsAndShips, false, false), Set.of());
+    return withManufacturers(
+        P4kImportContext.forApply(
+            catalogue,
+            NOW,
+            runId,
+            new P4kApplyChoices(createItemsAndShips, false, false),
+            Set.of()));
+  }
+
+  @NotNull
+  private P4kImportContext preview(@NotNull P4kCatalogue catalogue) {
+    return withManufacturers(P4kImportContext.forPreview(catalogue, NOW, Set.of()));
+  }
+
+  /**
+   * Gives a run the stored manufacturers, which the manufacturer reconciler loads before the
+   * pledges.
+   *
+   * @param context the run
+   * @return the run
+   */
+  @NotNull
+  private P4kImportContext withManufacturers(@NotNull P4kImportContext context) {
+    context.indexManufacturerRows(
+        new P4kRowIndex<>(
+            manufacturerRepository.findAll(),
+            context.p4kUuids(P4kKind.MANUFACTURER),
+            Manufacturer::getScwikiUuid,
+            context.keys(P4kKind.MANUFACTURER, P4kRowKey.CLASS_NAME, Manufacturer::getAbbreviation),
+            context.keys(P4kKind.MANUFACTURER, P4kRowKey.NAME, Manufacturer::getName)));
+    return context;
   }
 
   @NotNull

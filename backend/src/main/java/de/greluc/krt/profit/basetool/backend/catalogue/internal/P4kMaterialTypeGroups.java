@@ -92,7 +92,7 @@ final class P4kMaterialTypeGroups {
           .getReport()
           .changed(
               P4kKind.COMMODITY,
-              new P4kMaterialRecord(material),
+              P4kMaterialRecord.of(material, context),
               P4kReportColumns.RESOURCE_GROUP,
               current == null ? null : current.getName(),
               group.getName());

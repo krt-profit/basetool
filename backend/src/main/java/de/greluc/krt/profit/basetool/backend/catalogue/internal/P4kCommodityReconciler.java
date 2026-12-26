@@ -565,10 +565,8 @@ public class P4kCommodityReconciler {
     if (!P4kNewRows.admit(P4kKind.COMMODITY, commodity, row, context)) {
       return null;
     }
-    if (context.isApply()) {
-      context.stamp(P4kKind.COMMODITY, commodity, row, guid);
-      context.commodityRows().add(materialRepository.save(row));
-    }
+    context.stamp(P4kKind.COMMODITY, commodity, row, guid);
+    context.commodityRows().add(context.isApply() ? materialRepository.save(row) : row);
     context.getReport().added(P4kKind.COMMODITY, commodity);
     reportUnreadable(commodity, context);
     return row;

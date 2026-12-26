@@ -789,14 +789,16 @@ name or name either, so the class-name and name steps, the kinds' rules and a bl
 name read a row's class name (a blueprint's SC Wiki key) and name as the run led them
 (`P4kImportContext.key`): a later record finds, covers or passes over a row under the name an
 earlier record gave it, and leaves the name that row gave up free, as the APPLY does. A preview keeps
-each manufacturer, item and ship it would create as an unsaved row for the rest of its run, so the
+each manufacturer, item, ship and commodity it would create as an unsaved row for the rest of its run, so the
 later records and the pledge dataset (REQ-P4K-087) find it as the APPLY finds the saved one, and every
 reference to a listed record, as a paint's ship, a perk's reward, a shop's item or a loadout's owner,
 resolves to it (`P4kRowIds`). The steps after the match read a row the same way: the pledge dataset
 finds a manufacturer under the code the run gave it, and a ship under its manufacturer of this run;
 it does not see a ship twin the run merges, whose RSI identities count for the survivor; the sweep
-counts neither that twin nor a row that moved to another GUID; and the check of the concept overrides
-asks the sources as this run leaves them (`P4kRunShips`, `P4kKnownRows`). A row
+counts neither that twin nor a row that moved to another GUID; the check of the concept overrides
+asks the sources as this run leaves them (`P4kRunShips`, `P4kKnownRows`); and the review of the
+materials without a resource group (REQ-P4K-025) names a material by the name the run gives it and
+leaves out one the run merges or hides. A row
 that two P4K GUIDs would claim, or a P4K GUID that
 two rows would claim (also two catalogue records sharing a name), is not resolved by the import:
 the conflict goes to the review list (REQ-P4K-016) and the admin merges or splits; the import never
@@ -841,7 +843,8 @@ P4K-seeded item gains its Wiki UUID instead of a second row.
   APPLY does.
 - [x] Over a catalogue with a changed manufacturer code, a ship twin, a departed twin, a moved GUID, a
   forced concept override and a pledge entry, a preview reports the rows of its APPLY with the same
-  GUIDs, old and new values.
+  GUIDs, old and new values, and the same counts.
+- [x] A preview that would rename, merge or hide a material opens the resource-group cases of its APPLY.
 
 **Enforced by:** `P4kIdentityCleanupTest`, `P4kRowIdsTest`, `P4kGameFactionImportTest`, `V343MigrationTest`, `ItemReconciliationServiceTest`,
 `ScWikiItemSyncServiceBackfillTest`, `ScWikiItemSyncServiceClosureTest`, `UexItemSyncServiceTest`,

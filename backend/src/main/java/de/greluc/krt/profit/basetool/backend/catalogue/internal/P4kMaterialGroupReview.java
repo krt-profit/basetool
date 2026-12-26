@@ -32,6 +32,7 @@ import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
 /**
@@ -78,20 +79,24 @@ public class P4kMaterialGroupReview {
       @NotNull P4kCommodityReconciler.Outcome outcome, @NotNull P4kImportContext context) {
     Set<UUID> vanished =
         context.isApply() ? Set.of() : context.getReport().vanishedGuids(P4kKind.COMMODITY);
-    List<Material> ungrouped = new ArrayList<>();
+    List<Ungrouped> ungrouped = new ArrayList<>();
     for (Material material : entityManager.createQuery(UNGROUPED, Material.class).getResultList()) {
       UUID guid = material.getP4kUuid();
       if (!outcome.grouped().contains(material.getId())
           && outcome.known().contains(material.getId())
+          && staysLive(material, context)
           && (guid == null || !vanished.contains(guid))) {
-        ungrouped.add(material);
+        ungrouped.add(Ungrouped.of(material, context));
       }
     }
-    outcome.createdWithoutGroup().stream().filter(m -> m.getId() == null).forEach(ungrouped::add);
-    ungrouped.sort(Comparator.comparing(Material::getName, String.CASE_INSENSITIVE_ORDER));
+    outcome.createdWithoutGroup().stream()
+        .filter(material -> material.getId() == null)
+        .forEach(material -> ungrouped.add(Ungrouped.of(material, context)));
+    ungrouped.sort(
+        Comparator.comparing(row -> row.record().materialName(), String.CASE_INSENSITIVE_ORDER));
     Set<P4kRunResolvedCases.Found> found = new HashSet<>();
-    for (Material material : ungrouped) {
-      P4kMaterialRecord record = new P4kMaterialRecord(material);
+    for (Ungrouped row : ungrouped) {
+      P4kMaterialRecord record = row.record();
       P4kRunResolvedCases.Found finding =
           new P4kRunResolvedCases.Found(record.caseGuid(), P4kReviewReason.NO_RESOURCE_GROUP);
       found.add(finding);
@@ -102,7 +107,7 @@ public class P4kMaterialGroupReview {
               record,
               record.caseGuid(),
               P4kReviewReason.NO_RESOURCE_GROUP,
-              material.getId());
+              row.materialId());
     }
     if (!context.isApply()) {
       return 0;
@@ -114,6 +119,39 @@ public class P4kMaterialGroupReview {
             .getResultList();
     retired.forEach(entityManager::remove);
     return retired.size();
+  }
+
+  /**
+   * A material without a resource group.
+   *
+   * @param materialId the material's id, {@code null} for one a preview would create
+   * @param record the record its case names
+   */
+  private record Ungrouped(@Nullable UUID materialId, @NotNull P4kMaterialRecord record) {
+
+    /**
+     * Takes a material as the run leaves it.
+     *
+     * @param material the material
+     * @param context the run
+     * @return the material's id and record
+     */
+    @NotNull
+    static Ungrouped of(@NotNull Material material, @NotNull P4kImportContext context) {
+      return new Ungrouped(material.getId(), P4kMaterialRecord.of(material, context));
+    }
+  }
+
+  /**
+   * Whether the run leaves a stored material live: it neither merged it away nor hid it.
+   *
+   * @param material the material
+   * @param context the run
+   * @return {@code false} for a material the run retires
+   */
+  private static boolean staysLive(@NotNull Material material, @NotNull P4kImportContext context) {
+    return !context.isMergedAway(P4kKind.COMMODITY, material.getId())
+        && !context.isRetired(P4kKind.COMMODITY, material.getId());
   }
 
   /**
