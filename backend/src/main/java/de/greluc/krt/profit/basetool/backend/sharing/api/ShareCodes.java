@@ -44,6 +44,14 @@ public interface ShareCodes {
   void lockForShare(@NotNull UUID ownerId);
 
   /**
+   * Takes the sharing locks of several members as {@link #lockForShare(UUID)} does, in the order a
+   * merge of two of them takes them.
+   *
+   * @param memberIds the members, each an {@code app_user.id}
+   */
+  void lockAllForShare(@NotNull Collection<UUID> memberIds);
+
+  /**
    * Shares a target. A target has at most one code, so sharing it again returns the running one.
    *
    * @param target what to share

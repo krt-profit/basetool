@@ -62,6 +62,12 @@ class ShareCodeService implements ShareCodes {
   }
 
   @Override
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void lockAllForShare(@NotNull Collection<UUID> memberIds) {
+    memberIds.stream().map(UUID::hashCode).distinct().sorted().forEach(bans::lockForSharing);
+  }
+
+  @Override
   @Transactional
   public @NotNull ShareCode share(@NotNull ShareTarget target, @NotNull UUID ownerId) {
     bans.lockForSharing(ownerId.hashCode());
