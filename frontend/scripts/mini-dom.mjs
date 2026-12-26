@@ -69,12 +69,8 @@ class MiniText {
         return other.nodeType === 3 && other.data === this.data;
     }
 
-    remove() {
-        this.parentNode?.drop(this);
-    }
-
-    replaceWith(node) {
-        this.parentNode.put(node, this);
+    contains(node) {
+        return node === this;
     }
 }
 
@@ -199,6 +195,15 @@ class MiniElement {
         this.replaceChildren(...this.page.parse(String(value)));
     }
 
+    get firstChild() {
+        return this.childNodes[0] ?? null;
+    }
+
+    prepend(node) {
+        this.adopt(node);
+        this.childNodes.unshift(node);
+    }
+
     adopt(node) {
         node.remove?.();
         node.parentNode = this;
@@ -229,20 +234,6 @@ class MiniElement {
         node.parentNode = null;
         const { page } = this;
         if (page.active && !page.document.body.contains(page.active)) page.active = null;
-    }
-
-    remove() {
-        this.parentNode?.drop(this);
-    }
-
-    before(node) {
-        const { parentNode } = this;
-        parentNode.adopt(node);
-        parentNode.childNodes.splice(parentNode.childNodes.indexOf(this), 0, node);
-    }
-
-    replaceWith(node) {
-        this.parentNode.put(node, this);
     }
 
     cloneNode(deep = false) {
@@ -374,6 +365,43 @@ class MiniElement {
         }
         for (const option of this.querySelectorAll('option')) option.chosen = undefined;
     }
+}
+
+/** What a text and an element do among their siblings. */
+const AMONG_SIBLINGS = {
+    nextSibling: {
+        get() {
+            const { childNodes = [] } = this.parentNode ?? {};
+            return childNodes[childNodes.indexOf(this) + 1] ?? null;
+        },
+    },
+    remove: {
+        value() {
+            this.parentNode?.drop(this);
+        },
+    },
+    before: {
+        value(node) {
+            const { parentNode } = this;
+            parentNode.adopt(node);
+            parentNode.childNodes.splice(parentNode.childNodes.indexOf(this), 0, node);
+        },
+    },
+    after: {
+        value(node) {
+            const { parentNode } = this;
+            parentNode.adopt(node);
+            parentNode.childNodes.splice(parentNode.childNodes.indexOf(this) + 1, 0, node);
+        },
+    },
+    replaceWith: {
+        value(node) {
+            this.parentNode.put(node, this);
+        },
+    },
+};
+for (const { prototype } of [MiniText, MiniElement]) {
+    Object.defineProperties(prototype, AMONG_SIBLINGS);
 }
 
 for (const name of ['hidden', 'disabled', 'open']) {
