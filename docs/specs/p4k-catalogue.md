@@ -957,9 +957,10 @@ P4K-seeded item gains its Wiki UUID instead of a second row.
   name its item takes, as the APPLY does, and reports the same rows.
 - [x] A preview reports the perk list whose reward is an item it would create as changed, as the
   APPLY does.
-- [x] Of two new blueprints or resource groups with one key, a preview adds the first and lists the
-  other as a GUID conflict, and it adds a new blueprint, category or group listed twice once, as the
-  APPLY does. Of two groups naming each other as parent, both link the first only.
+- [x] Of two new blueprints with one key, a preview adds the first and lists the other as a GUID
+  conflict, it adds two new resource groups with one class name both, and it adds a new blueprint,
+  category or group listed twice once, as the APPLY does. Of two groups naming each other as parent,
+  both link the first only.
 - [x] Over a catalogue with a changed manufacturer code, a ship twin, a departed twin, a moved GUID, a
   forced concept override and a pledge entry, a preview reports the rows of its APPLY with the same
   GUIDs, old and new values, and the same counts.

@@ -503,7 +503,7 @@ class P4kPreviewParityImportTest {
   }
 
   @Test
-  void twoNewGroupsOfOneClassName_areAConflict() {
+  void twoNewGroupsOfOneClassName_areBothAdded() {
     ObjectNode root = catalogue();
     P4kCommodityFixtures.resourceGroup(root, FORMER_GROUP, "ParityGroup", "Parity", null, null);
     P4kCommodityFixtures.resourceGroup(root, GROUP, "ParityGroup", "Other", null, FORMER_GROUP);
@@ -511,9 +511,8 @@ class P4kPreviewParityImportTest {
         .put("typeGuid", GROUP.toString());
 
     assertThat(assertPreviewAgrees(root))
-        .filteredOn(row -> row.startsWith("RESOURCE_GROUP") && row.contains("ParityGroup"))
-        .anyMatch(row -> row.startsWith("RESOURCE_GROUP ADDED"))
-        .anyMatch(row -> row.contains(" GUID_CONFLICT"));
+        .filteredOn(row -> row.startsWith("RESOURCE_GROUP ADDED ParityGroup"))
+        .hasSize(2);
   }
 
   @Test
