@@ -26,6 +26,7 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeLoadoutJo
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeLoadoutJournal.Writes;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeLoadoutWrites.FormerMark;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeLoadoutWrites.ShipWrites;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeMarkTrail.Step;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeUndoShips.Recreated;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeUndoShips.SetBack;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeUndoShips.Withdrawn;
@@ -77,6 +78,7 @@ class ExchangeLoadoutUndo {
   private final ExchangeLoadoutMarks loadoutMarks;
   private final LoadoutRestorer restorer;
   private final LoadoutBatch batch;
+  private final ExchangeUndoMarks undoMarks;
 
   /**
    * Reads the client's writes to loadouts and marks, whose ships the undo locks before it restores
@@ -102,7 +104,8 @@ class ExchangeLoadoutUndo {
    */
   @NotNull
   Result restore(@NotNull UndoScope scope, @NotNull ExchangeLoadoutWrites writes) {
-    return new Run(scope).restoreAll(writes);
+    return new Run(scope, undoMarks.of(scope.member(), writes.byShip().keySet()))
+        .restoreAll(writes);
   }
 
   private static @NotNull String key(@NotNull Writes writes) {
@@ -142,12 +145,14 @@ class ExchangeLoadoutUndo {
    * @param held its loadouts by the id the journal knows
    * @param activeVersion the counter of its mark before the undo, or {@code null} when there is
    *     none to compare
+   * @param trail the moves of its mark that are nobody else's
    * @param setBack whether the undo set the ship itself back
    */
   private record Target(
       @NotNull UUID shipId,
       @NotNull Map<UUID, StoredLoadout> held,
       @Nullable Long activeVersion,
+      @NotNull ExchangeMarkTrail trail,
       boolean setBack) {
 
     /**
@@ -157,20 +162,22 @@ class ExchangeLoadoutUndo {
      * @return whether the mark is somebody else's now
      */
     private boolean movedSince(@NotNull ShipWrites writes) {
-      return activeVersion != null && !activeVersion.equals(writes.lastActiveVersion());
+      Long left = writes.lastActiveVersion();
+      return activeVersion != null && (left == null || activeVersion != trail.follow(left));
     }
 
     /**
-     * Tells whether the mark is as the delete of the active loadout left it, one counter further.
+     * Tells whether the mark is as the delete of the active loadout left it.
      *
      * @param deleted the loadout as the client deleted it
      * @return whether nobody moved the mark since
      */
     private boolean isAsLeftBy(@NotNull LoadoutState deleted) {
-      return activeVersion == null || activeVersion == deleted.counters().activeMark() + 1;
+      return activeVersion == null
+          || activeVersion == trail.follow(deleted.counters().activeMark());
     }
 
-    private static @NotNull Target of(@NotNull Recreated ship) {
+    private static @NotNull Target of(@NotNull Recreated ship, @NotNull ExchangeMarkTrail trail) {
       List<RestoredLoadout> loadouts = ship.loadouts().identified();
       return new Target(
           ship.id(),
@@ -185,16 +192,21 @@ class ExchangeLoadoutUndo {
                               loadout.equipmentVersion(),
                               Map.of()))),
           loadouts.isEmpty() ? null : loadouts.getFirst().activeVersion(),
+          trail,
           true);
     }
 
     private static @NotNull Target of(
-        @NotNull UUID shipId, @NotNull StoredShipLoadouts stored, boolean setBack) {
+        @NotNull UUID shipId,
+        @NotNull StoredShipLoadouts stored,
+        @NotNull ExchangeMarkTrail trail,
+        boolean setBack) {
       return new Target(
           shipId,
           stored.loadouts().stream()
               .collect(Collectors.toMap(StoredLoadout::id, Function.identity())),
           stored.activeVersion(),
+          trail,
           setBack);
     }
   }
@@ -205,16 +217,25 @@ class ExchangeLoadoutUndo {
    * @param reasons the reason of every loadout and mark that was left alone, by its journal key;
    *     {@code null} for a restored one
    * @param leftOut the items the loadouts that came back lost, by loadout
+   * @param marksFrom by ship the counter the first write found whose move of the mark was taken
+   *     back
    */
   record Result(
-      @NotNull Map<String, ExchangeUndoSkipReason> reasons, @NotNull @Unmodifiable List<LeftOutPart> leftOut) {}
+      @NotNull Map<String, ExchangeUndoSkipReason> reasons,
+      @NotNull @Unmodifiable List<LeftOutPart> leftOut,
+      @NotNull Map<UUID, Long> marksFrom) {}
 
   /** The loadouts of one undo while they are set back. */
   @RequiredArgsConstructor
   private final class Run {
 
     private final UndoScope scope;
+
+    /** How earlier undos moved the marks, by ship. */
+    private final Map<UUID, List<Step>> undone;
+
     private final Map<String, ExchangeUndoSkipReason> reasons = new HashMap<>();
+    private final Map<UUID, Long> marksFrom = new HashMap<>();
 
     /** What each loadout that came back lost, by its id now. */
     private final Map<UUID, List<LeftOutPart>> leftOut = new HashMap<>();
@@ -229,13 +250,16 @@ class ExchangeLoadoutUndo {
       }
       writes.byShip().forEach(this::restoreShip);
       return new Result(
-          reasons, leftOut.values().stream().flatMap(List::stream).sorted(LISTED).toList());
+          reasons,
+          leftOut.values().stream().flatMap(List::stream).sorted(LISTED).toList(),
+          marksFrom);
     }
 
     private void restoreShip(@NotNull UUID shipId, @NotNull ShipWrites writes) {
       switch (scope.ships().outcomeOf(shipId)) {
         case Withdrawn _ -> withdraw(writes);
-        case Recreated ship when ship.identified() -> restore(Target.of(ship), writes);
+        case Recreated ship when ship.identified() ->
+            restore(Target.of(ship, trailOf(shipId, writes)), writes);
         case Recreated _ -> leave(writes, ExchangeUndoSkipReason.CHANGED_AFTERWARDS);
         case SetBack _ -> restoreStanding(shipId, writes, true);
         case null -> restoreStanding(shipId, writes, false);
@@ -248,8 +272,12 @@ class ExchangeLoadoutUndo {
       if (stored == null) {
         leave(writes, ExchangeUndoSkipReason.GONE);
       } else {
-        restore(Target.of(shipId, stored, setBack), writes);
+        restore(Target.of(shipId, stored, trailOf(shipId, writes), setBack), writes);
       }
+    }
+
+    private @NotNull ExchangeMarkTrail trailOf(@NotNull UUID shipId, @NotNull ShipWrites writes) {
+      return writes.trail(undone.getOrDefault(shipId, List.of()));
     }
 
     /**
@@ -283,6 +311,7 @@ class ExchangeLoadoutUndo {
       target.held().forEach((former, held) -> now.put(former, held.id()));
       Map<UUID, Changed> returning = new HashMap<>();
       List<LoadoutFormer> formers = new ArrayList<>();
+      Map<UUID, Long> returnedActive = new HashMap<>();
       for (Changed changed : writes.loadoutsNewestFirst()) {
         LoadoutState before = changed.before();
         LoadoutState after = changed.after();
@@ -292,11 +321,15 @@ class ExchangeLoadoutUndo {
           decide(changed, ExchangeUndoSkipReason.CHANGED_AFTERWARDS);
         } else if (before != null) {
           returning.put(before.id(), changed);
-          formers.add(
-              deleted == null
-                  ? new LoadoutFormer(held == null ? null : held.id(), before)
-                  : new LoadoutFormer(
-                      null, before.withActiveSince(activeAgain(target, writes, deleted))));
+          if (deleted == null) {
+            formers.add(new LoadoutFormer(held == null ? null : held.id(), before));
+          } else {
+            Instant since = activeAgain(target, writes, deleted);
+            formers.add(new LoadoutFormer(null, before.withActiveSince(since)));
+            if (since != null) {
+              returnedActive.put(before.id(), deleted.counters().activeMark());
+            }
+          }
         } else {
           decide(changed, held == null ? null : takeAway(held.id()));
         }
@@ -308,6 +341,9 @@ class ExchangeLoadoutUndo {
             if (restored.id() != null) {
               now.put(former, restored.id());
               leftOut.put(restored.id(), restored.leftOut());
+              if (returnedActive.containsKey(former)) {
+                marksFrom.merge(target.shipId(), returnedActive.get(former), Math::min);
+              }
             }
           });
       restoreMark(target, writes, now);
@@ -365,6 +401,9 @@ class ExchangeLoadoutUndo {
           target.movedSince(writes)
               ? ExchangeUndoSkipReason.CHANGED_AFTERWARDS
               : markAgain(target.shipId(), former.loadoutId(), now);
+      if (reason == null || reason.changedTheEntry()) {
+        marksFrom.merge(target.shipId(), former.version(), Math::min);
+      }
       writes.marks().forEach(marked -> decide(marked, reason));
     }
 

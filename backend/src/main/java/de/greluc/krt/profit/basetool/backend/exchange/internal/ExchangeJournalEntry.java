@@ -108,4 +108,19 @@ public class ExchangeJournalEntry {
   /** When the member undid the write, or {@code null}. */
   @Column(name = "undone_at")
   private Instant undoneAt;
+
+  /**
+   * The ship whose active mark the undo of this write moved, or {@code null} when it moved none or
+   * another entry of the undo holds it.
+   */
+  @Column(name = "undo_mark_ship_id")
+  private UUID undoMarkShipId;
+
+  /** The counter of that mark before the first move the undo took back. */
+  @Column(name = "undo_mark_found")
+  private Long undoMarkFound;
+
+  /** The counter of that mark after the undo. */
+  @Column(name = "undo_mark_left")
+  private Long undoMarkLeft;
 }

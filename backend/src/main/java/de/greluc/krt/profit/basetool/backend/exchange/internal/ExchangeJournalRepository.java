@@ -135,6 +135,69 @@ public interface ExchangeJournalRepository extends JpaRepository<ExchangeJournal
   int markUndone(@Param("ids") Collection<UUID> ids, @Param("undoneAt") Instant undoneAt);
 
   /**
+   * Keeps on an undone entry how far its undo moved a ship's active mark (REQ-LXCH-008).
+   *
+   * @param id the journal entry
+   * @param shipId the ship
+   * @param found the mark's counter before the first move the undo took back
+   * @param left its counter after the undo
+   * @return how many rows were updated
+   */
+  @Modifying
+  @Query(
+      """
+      UPDATE ExchangeJournalEntry j
+      SET j.undoMarkShipId = :shipId, j.undoMarkFound = :found, j.undoMarkLeft = :left
+      WHERE j.id = :id
+      """)
+  int keepUndoneMark(
+      @Param("id") UUID id,
+      @Param("shipId") UUID shipId,
+      @Param("found") long found,
+      @Param("left") long left);
+
+  /**
+   * Lists how the undos of any client's writes moved the active marks of some of a member's ships.
+   *
+   * @param userId the member
+   * @param shipIds the ships
+   * @return one row per undo and ship
+   */
+  @Query(
+      """
+      SELECT j.undoMarkShipId AS shipId, j.undoMarkFound AS found, j.undoMarkLeft AS left
+      FROM ExchangeJournalEntry j
+      WHERE j.userId = :userId AND j.undoMarkShipId IN :shipIds
+      """)
+  List<UndoneMark> findUndoneMarks(
+      @Param("userId") UUID userId, @Param("shipIds") Collection<UUID> shipIds);
+
+  /** How one undo moved the active mark of a ship. */
+  interface UndoneMark {
+
+    /**
+     * Returns the ship.
+     *
+     * @return the ship's id
+     */
+    UUID getShipId();
+
+    /**
+     * Returns the mark's counter before the first move the undo took back.
+     *
+     * @return the counter
+     */
+    long getFound();
+
+    /**
+     * Returns the mark's counter after the undo.
+     *
+     * @return the counter
+     */
+    long getLeft();
+  }
+
+  /**
    * Deletes every entry recorded before a cutoff.
    *
    * @param cutoff the oldest write still kept

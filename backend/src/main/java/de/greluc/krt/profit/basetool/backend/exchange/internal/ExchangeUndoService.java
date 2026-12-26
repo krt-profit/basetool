@@ -78,6 +78,7 @@ public class ExchangeUndoService {
   private final ExchangeLoadoutUndo loadoutUndo;
   private final ExchangeUndoShipLocks shipLocks;
   private final ExchangeUndoLoaners undoLoaners;
+  private final ExchangeUndoMarks undoMarks;
   private final ExchangeOrgUnitService orgUnitService;
   private final OrgUnitSeatEligibility seatEligibility;
   private final AuditRecorder auditRecorder;
@@ -266,6 +267,7 @@ public class ExchangeUndoService {
       journalRepository.markUndone(
           closed.stream().flatMap(List::stream).map(ExchangeJournalEntry::getId).toList(),
           clock.instant());
+      undoMarks.keep(scope, loadouts, loadoutResult.marksFrom(), closed);
     }
     touched.forEach(entryResource -> refresh(member, entryResource, refineryOrders));
     return new Outcome(

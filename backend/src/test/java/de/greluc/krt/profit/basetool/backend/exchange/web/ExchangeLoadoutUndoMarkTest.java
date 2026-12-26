@@ -153,6 +153,138 @@ class ExchangeLoadoutUndoMarkTest {
     assertThat(events.stream(ExchangeBulkUndoAppliedEvent.class)).isEmpty();
   }
 
+  @Test
+  void twoUndosInARow_bringTheMarkBack() throws Exception {
+    final Instant first = scene.now();
+    scene.clientMarks(escort);
+    final Instant second = scene.now();
+    scene.clientMarks(racing);
+
+    assertReasons(scene.undo(second));
+    assertThat(scene.active()).isEqualTo(escort);
+    assertReasons(scene.undo(first));
+
+    assertThat(scene.active()).isEqualTo(cargo);
+  }
+
+  @Test
+  void threeUndosInARow_bringTheMarkBack() throws Exception {
+    final Instant first = scene.now();
+    scene.clientMarks(escort);
+    final Instant second = scene.now();
+    scene.clientMarks(null);
+    final Instant third = scene.now();
+    scene.clientMarks(racing);
+
+    assertReasons(scene.undo(third));
+    assertReasons(scene.undo(second));
+    assertReasons(scene.undo(first));
+
+    assertThat(scene.active()).isEqualTo(cargo);
+  }
+
+  @Test
+  void twoUndosInARow_bringTheMarkBack_whenTheLaterRunCreatedItsLoadout() throws Exception {
+    final Instant first = scene.now();
+    scene.clientMarks(escort);
+    final Instant second = scene.now();
+    scene.clientMarks(scene.clientCreates("New"));
+
+    assertReasons(scene.undo(second));
+    assertThat(scene.active()).isEqualTo(escort);
+    assertReasons(scene.undo(first));
+
+    assertThat(scene.active()).isEqualTo(cargo);
+    assertThat(scene.loadouts()).containsOnlyKeys("Cargo", "Escort", "Racing");
+  }
+
+  @Test
+  void twoUndosInARow_bringTheMarkBack_whenTheLaterRunDeletedTheActiveLoadout() throws Exception {
+    final Instant first = scene.now();
+    scene.clientMarks(escort);
+    final Instant second = scene.now();
+    scene.clientDeletes(escort);
+
+    assertReasons(scene.undo(second));
+    assertThat(scene.active()).isEqualTo(scene.named("Escort"));
+    assertReasons(scene.undo(first));
+
+    assertThat(scene.active()).isEqualTo(cargo);
+  }
+
+  @Test
+  void aLoadoutTheEarlierRunDeleted_isActiveAgain_afterTheLaterRunWasUndone() throws Exception {
+    final Instant first = scene.now();
+    scene.clientDeletes(cargo);
+    final Instant second = scene.now();
+    scene.clientMarks(racing);
+
+    assertReasons(scene.undo(second));
+    assertThat(scene.active()).isNull();
+    assertReasons(scene.undo(first));
+
+    assertThat(scene.active()).isEqualTo(scene.named("Cargo"));
+  }
+
+  @Test
+  void aMarkTheMemberSetBetweenTheUndos_staysTheirs() throws Exception {
+    final Instant first = scene.now();
+    scene.clientMarks(escort);
+    final Instant second = scene.now();
+    scene.clientMarks(racing);
+    scene.undo(second);
+    scene.memberMarks(null);
+    scene.memberMarks(escort);
+
+    assertReasons(scene.undo(first), CHANGED);
+
+    assertThat(scene.active()).isEqualTo(escort);
+  }
+
+  @Test
+  void aMarkTheMemberSetBetweenTheRuns_staysTheirs() throws Exception {
+    final Instant first = scene.now();
+    scene.clientMarks(escort);
+    scene.memberMarks(racing);
+    final Instant second = scene.now();
+    scene.clientMarks(cargo);
+
+    assertReasons(scene.undo(second));
+    assertThat(scene.active()).isEqualTo(racing);
+    assertReasons(scene.undo(first), CHANGED);
+
+    assertThat(scene.active()).isEqualTo(racing);
+  }
+
+  @Test
+  void theUndoOfAnotherClient_isNoChangeBySomebodyElse() throws Exception {
+    ExchangeLoadoutStage other = new ExchangeLoadoutStage(context, committed);
+    final Instant start = scene.now();
+    scene.clientMarks(escort);
+    scene.clientMarks(other, racing);
+
+    assertReasons(scene.undo(other, start));
+    assertThat(scene.active()).isEqualTo(escort);
+    assertReasons(scene.undo(start));
+
+    assertThat(scene.active()).isEqualTo(cargo);
+  }
+
+  @Test
+  void theUndoOfAnotherClientsRetype_isNoChangeBySomebodyElse() throws Exception {
+    ExchangeLoadoutStage other = new ExchangeLoadoutStage(context, committed);
+    scene.memberMarks(null);
+    final Instant start = scene.now();
+    scene.clientRetypes(other, other.type);
+    scene.clientMarks(escort);
+
+    assertReasons(scene.undo(other, start));
+    assertThat(scene.active()).isEqualTo(escort);
+    assertReasons(scene.undo(start));
+
+    assertThat(scene.active()).isNull();
+  }
+
   /**
    * Leaves a mark of the client's whose predecessor is gone.
    *

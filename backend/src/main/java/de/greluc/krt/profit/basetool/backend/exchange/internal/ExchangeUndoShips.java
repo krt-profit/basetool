@@ -26,6 +26,7 @@ import de.greluc.krt.profit.basetool.backend.loadout.api.StoredShipLoadouts;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Supplier;
 import lombok.RequiredArgsConstructor;
@@ -73,6 +74,16 @@ final class ExchangeUndoShips {
   UUID activeOn(@NotNull UUID shipId) {
     StoredShipLoadouts loadouts = stored.get(shipId);
     return loadouts == null ? null : loadouts.activeLoadoutId();
+  }
+
+  /**
+   * Tells the counter of the active mark when the undo locked the ship.
+   *
+   * @param shipId a ship the member had
+   * @return the counter
+   */
+  long activeVersionOf(@NotNull UUID shipId) {
+    return Objects.requireNonNull(stored.get(shipId)).activeVersion();
   }
 
   /**

@@ -23,10 +23,12 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeLoadoutJo
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeLoadoutJournal.Linked;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeLoadoutJournal.MarkMove;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeLoadoutJournal.Marked;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeMarkTrail.Step;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutState;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -81,6 +83,20 @@ record ExchangeLoadoutWrites(
     return writes;
   }
 
+  /**
+   * Tells which ship each loadout and mark belongs to.
+   *
+   * @return the ships by journal key
+   */
+  @NotNull
+  Map<String, UUID> shipsByKey() {
+    Map<String, UUID> ships = new HashMap<>();
+    byShip.forEach((ship, writes) ->
+        Stream.concat(writes.loadouts.stream(), writes.marks.stream())
+            .forEach(written -> ships.put(written.group().getFirst().getEntityKey(), ship)));
+    return ships;
+  }
+
   private @NotNull ShipWrites of(@NotNull UUID shipId) {
     return byShip.computeIfAbsent(shipId, _ -> new ShipWrites());
   }
@@ -124,7 +140,9 @@ record ExchangeLoadoutWrites(
     @Nullable
     FormerMark formerMark(boolean withRetypes) {
       return Stream.concat(moves(), withRetypes ? retypes.stream() : Stream.empty())
-          .map(move -> new FormerMark(move.first(), move.before().loadoutId()))
+          .map(move ->
+              new FormerMark(
+                  move.first(), move.before().loadoutId(), move.before().activeVersion()))
           .min(FormerMark.EARLIEST)
           .map(moved ->
               Stream.concat(Stream.of(moved), releases()).min(FormerMark.EARLIEST).orElse(moved))
@@ -132,26 +150,35 @@ record ExchangeLoadoutWrites(
     }
 
     /**
-     * Tells the counter the client left the mark at: beside its moves and retypes, a delete of the
-     * active loadout raises it.
+     * Tells the counter after the client's last move of the mark, a delete of the active loadout
+     * aside.
      *
-     * @return the counter after the client's last write, or {@code null} when it never moved the
-     *     mark
+     * @return the counter, or {@code null} when the client never moved the mark
      */
     @Nullable
     Long lastActiveVersion() {
       return Stream.concat(moves(), retypes.stream())
           .max(Comparator.comparingLong(MarkMove::last))
-          .map(move -> move.after().activeVersion() + releasesAfter(move.last()))
+          .map(move -> move.after().activeVersion())
           .orElse(null);
+    }
+
+    /**
+     * Puts the client's deletes of the active loadout and the earlier undos of the ship together.
+     *
+     * @param undone how earlier undos moved the mark
+     * @return the moves of the mark that are nobody else's
+     */
+    @NotNull
+    ExchangeMarkTrail trail(@NotNull List<Step> undone) {
+      return ExchangeMarkTrail.of(
+          Stream.concat(
+              releases().map(release -> new Step(release.version(), release.version() + 1)),
+              undone.stream()));
     }
 
     private @NotNull Stream<MarkMove> moves() {
       return marks.stream().map(Marked::move);
-    }
-
-    private long releasesAfter(long write) {
-      return releases().filter(release -> release.write() > write).count();
     }
 
     private @NotNull Stream<FormerMark> releases() {
@@ -162,7 +189,8 @@ record ExchangeLoadoutWrites(
       LoadoutState deleted = loadout.deleted();
       return deleted == null || deleted.activeSince() == null
           ? Stream.empty()
-          : Stream.of(new FormerMark(loadout.lastWrite(), deleted.id()));
+          : Stream.of(
+              new FormerMark(loadout.lastWrite(), deleted.id(), deleted.counters().activeMark()));
     }
   }
 
@@ -171,8 +199,9 @@ record ExchangeLoadoutWrites(
    *
    * @param write the place of that write in the journal
    * @param loadoutId the active loadout, or {@code null} for none
+   * @param version the counter of the mark
    */
-  record FormerMark(long write, @Nullable UUID loadoutId) {
+  record FormerMark(long write, @Nullable UUID loadoutId, long version) {
 
     private static final Comparator<FormerMark> EARLIEST =
         Comparator.comparingLong(FormerMark::write);

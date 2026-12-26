@@ -81,6 +81,10 @@ class PersonalDataExportColumnCoverageTest {
       "Bookkeeping of the ship's active mark; the section exports since when the loadout is"
           + " active.";
 
+  private static final String UNDONE_MARK =
+      "How far an undo moved the counter of a ship's active mark; no fact beyond the exported"
+          + " undone_at.";
+
   private static final String BANK_ACCOUNT_OF_ATTEMPT =
       "The bank account an aUEC attempt books against; the bank sections export the member's own"
           + " bookings and requests with their accounts.";
@@ -201,6 +205,9 @@ class PersonalDataExportColumnCoverageTest {
               "exchange_journal.batch_id",
               "Groups the writes of one client request; no fact beyond the exported rows."),
           Map.entry("exchange_journal.tx", "See exchange_change.tx."),
+          Map.entry("exchange_journal.undo_mark_found", UNDONE_MARK),
+          Map.entry("exchange_journal.undo_mark_left", UNDONE_MARK),
+          Map.entry("exchange_journal.undo_mark_ship_id", UNDONE_MARK),
           Map.entry(
               "inventory_item.quantity_provenance",
               "Maps the row's quantity to the stock rows it came from, which can be other"
