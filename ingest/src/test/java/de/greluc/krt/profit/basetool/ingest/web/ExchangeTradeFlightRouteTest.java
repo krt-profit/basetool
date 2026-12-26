@@ -24,8 +24,10 @@ import static de.greluc.krt.profit.basetool.ingest.support.ExchangeTestSupport.o
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
@@ -200,6 +202,7 @@ class ExchangeTradeFlightRouteTest {
   @CsvSource({
     "'', start/invalid/own-route.json",
     "/position, position/invalid/no-flight.json",
+    "/position, position/invalid/no-step-counter.json",
     "/loading-jobs/8c2f3d4e-5a6b-4c7d-8e9f-0a1b2c3d4e5f, tick/invalid/negative-quantity.json",
     "/marks, marks/invalid/no-counter.json",
     "/marks, marks/invalid/no-flight.json",
@@ -214,6 +217,41 @@ class ExchangeTradeFlightRouteTest {
         .andExpect(jsonPath("$.code").value("SCHEMA_INVALID"));
 
     verify(relay, never()).forward(any(), anyString(), any(), any(), any());
+  }
+
+  @Test
+  void aStepRepeatedUnderAnotherKeyReachesTheBackendWithItsCounter() throws Exception {
+    ExchangeTestSupport.storeAnswersInMemory(idempotency);
+    when(relay.forward(eq(HttpMethod.POST), eq(BACKEND + "/position"), any(), any(), any()))
+        .thenReturn(ok(example(FLIGHT)))
+        .thenReturn(
+            new ExchangeRelay.Result(409, null, "VERSION_CONFLICT", "Fixed.", RefusalHints.NONE));
+
+    moveUnder("first-tap").andExpect(status().isOk());
+    moveUnder("first-tap").andExpect(status().isOk());
+    moveUnder("second-tap")
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("VERSION_CONFLICT"));
+
+    verify(relay, times(2))
+        .forward(
+            eq(HttpMethod.POST),
+            eq(BACKEND + "/position"),
+            argThat(body -> body.path("stepCounter").isInt()),
+            any(),
+            any());
+  }
+
+  private @NotNull ResultActions moveUnder(@NotNull String idempotencyKey) throws Exception {
+    return ExchangeTestSupport.call(
+        mockMvc,
+        key,
+        TOKEN,
+        HttpMethod.POST,
+        ROUTE + "/position",
+        example(WRITE + "position/valid/next-leg.json"),
+        "VerseKit/2.1.0",
+        idempotencyKey);
   }
 
   @ParameterizedTest

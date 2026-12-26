@@ -1203,6 +1203,7 @@ trade-route-flight-write.schema.json#/$defs/marks/properties/flightId IDENTIFIER
 trade-route-flight-write.schema.json#/$defs/marks/properties/routeCounter FACT_VALUE
 trade-route-flight-write.schema.json#/$defs/position/properties/flightId IDENTIFIER
 trade-route-flight-write.schema.json#/$defs/position/properties/fromStep FACT_VALUE
+trade-route-flight-write.schema.json#/$defs/position/properties/stepCounter FACT_VALUE
 trade-route-flight-write.schema.json#/$defs/position/properties/toStep FACT_VALUE
 trade-route-flight-write.schema.json#/$defs/start/properties/jobId IDENTIFIER
 trade-route-flight-write.schema.json#/$defs/start/properties/routeIndex FACT_VALUE
@@ -1238,6 +1239,7 @@ trade-route-flight.schema.json#/properties/routeCounter FACT_VALUE
 trade-route-flight.schema.json#/properties/source FACT_VALUE
 trade-route-flight.schema.json#/properties/startedAt FACT_VALUE
 trade-route-flight.schema.json#/properties/step FACT_VALUE
+trade-route-flight.schema.json#/properties/stepCounter FACT_VALUE
 trade-route-flight.schema.json#/properties/undoSteps FACT_VALUE
 trade-route-job.schema.json#/$defs/alternative/properties/buyStop FACT_VALUE
 trade-route-job.schema.json#/$defs/alternative/properties/profit FACT_VALUE

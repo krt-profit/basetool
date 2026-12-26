@@ -55,9 +55,13 @@ public class ExchangeTradeFlightWriteDto {
    * @param flightId the flight the client sees
    * @param fromStep the step it is at
    * @param toStep the step it takes
+   * @param stepCounter the counter of the steps the client sees
    */
   public record ExchangeTradeFlightPositionDto(
-      @NotNull UUID flightId, @NotNull @Min(0) Integer fromStep, @NotNull @Min(0) Integer toStep) {}
+      @NotNull UUID flightId,
+      @NotNull @Min(0) Integer fromStep,
+      @NotNull @Min(0) Integer toStep,
+      @NotNull @Min(0) Integer stepCounter) {}
 
   /**
    * Ticks or unticks a loading job.

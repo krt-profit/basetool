@@ -432,7 +432,9 @@ class ExchangeTradeRouteHoldingsTest {
     calls.put("POST /flight", bodies(base));
     calls.put(
         "POST /flight/position",
-        bodies("\"flightId\":\"%s\",\"fromStep\":0,\"toStep\":1".formatted(flight.id())));
+        bodies(
+            "\"flightId\":\"%s\",\"fromStep\":0,\"toStep\":1,\"stepCounter\":%d"
+                .formatted(flight.id(), flight.stepCounter())));
     calls.put(
         "POST /flight/loading-jobs/{id}",
         List.of(

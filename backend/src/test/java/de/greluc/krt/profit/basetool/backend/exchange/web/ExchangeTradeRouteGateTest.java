@@ -60,7 +60,7 @@ class ExchangeTradeRouteGateTest {
       {
         "jobId": "%1$s", "routeIndex": 0, "contentVersion": 0, "labelVersion": 0, "name": "Ore run",
         "flightId": "%1$s", "routeCounter": 0, "marks": [], "fromStep": 0, "toStep": 1,
-        "ticked": false, "version": 0,
+        "stepCounter": 0, "ticked": false, "version": 0,
         "base": {"jobId": "%1$s", "routeIndex": 0}, "stop": 0, "position": 0,
         "savedRouteId": "%1$s", "code": "ABC-DEF-GHJ", "ships": [{"hangarShip": "%1$s"}],
         "scale": "DANGER", "terminal": {"bt": "%1$s"}, "value": 1

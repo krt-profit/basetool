@@ -129,9 +129,9 @@ class ExchangeTradeFlightsTest {
     assertThat(bought.path("change").isNull()).as("as planned, nothing is planned anew").isTrue();
     assertThat(bought.path("routeCounter").asLong())
         .isEqualTo(started.path("routeCounter").asLong());
-    flight(send("/position", step(flight, 0, 1)), 200);
-    JsonNode arrived = flight(send("/position", step(flight, 1, 2)), 200);
-    assertThat(flight(send("/position", step(flight, 1, 2)), 200))
+    flight(send("/position", step(flight, 0, 1, 0)), 200);
+    JsonNode arrived = flight(send("/position", step(flight, 1, 2, 1)), 200);
+    assertThat(flight(send("/position", step(flight, 1, 2, 1)), 200))
         .as("a repeated step")
         .isEqualTo(arrived);
     assertThat(arrived.path("step").asInt()).isEqualTo(2);
@@ -187,7 +187,7 @@ class ExchangeTradeFlightsTest {
 
     JsonNode seen = flight(world.read(FLIGHT, FLY), 200);
     assertThat(seen.path("id").asString()).isEqualTo(flown.id().toString());
-    JsonNode moved = flight(send("/position", step(flown.id().toString(), 0, 1)), 200);
+    JsonNode moved = flight(send("/position", step(flown.id().toString(), 0, 1, 0)), 200);
     assertThat(moved.path("step").asInt()).isEqualTo(1);
     assertThat(changes.show(world.member()))
         .returns(1, flight -> flight.step())
@@ -234,7 +234,9 @@ class ExchangeTradeFlightsTest {
     JsonNode second = started();
 
     assertRefused(
-        send("/position", step(first.path("id").asString(), 0, 1)), 404, "TRADE_ROUTE_NO_FLIGHT");
+        send("/position", step(first.path("id").asString(), 0, 1, 0)),
+        404,
+        "TRADE_ROUTE_NO_FLIGHT");
     for (String write : List.of("/undo", "/redo", "/finish", "/abandon")) {
       assertRefused(send(write, counter(first)), 404, "TRADE_ROUTE_NO_FLIGHT");
     }
@@ -242,6 +244,22 @@ class ExchangeTradeFlightsTest {
     assertRefused(tick(first, 0, ""), 404, "TRADE_ROUTE_NO_FLIGHT");
 
     assertThat(flight(world.read(FLIGHT, FLY), 200)).isEqualTo(second);
+  }
+
+  @Test
+  void aStepThatLandsAfterTheConvoyCameBackMovesNothing() throws Exception {
+    String flight = started().path("id").asString();
+    String late = step(flight, 0, 1, 0);
+    JsonNode moved = flight(send("/position", late), 200);
+    assertThat(flight(send("/position", late), 200)).as("repeated at once").isEqualTo(moved);
+    int seen = moved.path("stepCounter").asInt();
+    JsonNode back = flight(send("/position", step(flight, 1, 0, seen)), 200);
+
+    assertRefused(send("/position", late), 409, "OPTIMISTIC_LOCK");
+
+    assertThat(flight(world.read(FLIGHT, FLY), 200)).isEqualTo(back);
+    assertThat(back.path("step").asInt()).isZero();
+    assertThat(back.path("stepCounter").asInt()).isEqualTo(2);
   }
 
   @Test
@@ -351,7 +369,7 @@ class ExchangeTradeFlightsTest {
         "{\"flightId\":\"%s\",\"routeCounter\":%d}".formatted(id, flown.routeCounter());
 
     assertRefused(world.read(FLIGHT, FLY), 403, "SCOPE_MISSING");
-    assertRefused(send("/position", step(id, 0, 1)), 403, "SCOPE_MISSING");
+    assertRefused(send("/position", step(id, 0, 1, 0)), 403, "SCOPE_MISSING");
     assertRefused(
         send(
             "/loading-jobs/" + flown.loadingJobs().getFirst().id(),
@@ -466,7 +484,7 @@ class ExchangeTradeFlightsTest {
 
   @Test
   void theSameStepSentTwiceAtOnceMovesTheConvoyOnce() throws Exception {
-    String step = step(started().path("id").asString(), 0, 1);
+    String step = step(started().path("id").asString(), 0, 1, 0);
 
     assertThat(together(() -> send("/position", step), () -> send("/position", step)))
         .containsExactly(200, 200);
@@ -480,7 +498,7 @@ class ExchangeTradeFlightsTest {
 
     assertThat(
             together(
-                () -> send("/position", step(started.path("id").asString(), 0, 1)),
+                () -> send("/position", step(started.path("id").asString(), 0, 1, 0)),
                 () -> send("/marks", marks(started, 40))))
         .containsExactly(200, 200);
 
@@ -669,8 +687,9 @@ class ExchangeTradeFlightsTest {
   }
 
   @NotNull
-  private static String step(@NotNull String flight, int from, int to) {
-    return "{\"flightId\":\"%s\",\"fromStep\":%d,\"toStep\":%d}".formatted(flight, from, to);
+  private static String step(@NotNull String flight, int from, int to, int counter) {
+    return "{\"flightId\":\"%s\",\"fromStep\":%d,\"toStep\":%d,\"stepCounter\":%d}"
+        .formatted(flight, from, to, counter);
   }
 
   @NotNull

@@ -19559,6 +19559,10 @@
             "type" : "integer",
             "format" : "int32"
           },
+          "stepCounter" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
           "undoSteps" : {
             "type" : "integer",
             "format" : "int32"
@@ -19621,13 +19625,18 @@
             "format" : "int32",
             "minimum" : 0
           },
+          "stepCounter" : {
+            "type" : "integer",
+            "format" : "int32",
+            "minimum" : 0
+          },
           "toStep" : {
             "type" : "integer",
             "format" : "int32",
             "minimum" : 0
           }
         },
-        "required" : [ "flightId", "fromStep", "toStep" ]
+        "required" : [ "flightId", "fromStep", "stepCounter", "toStep" ]
       },
       "ExchangeTradeFlightStartDto" : {
         "type" : "object",

@@ -3222,7 +3222,6 @@ and channel shows the same state. The decision is recorded in
   back, and nothing else. A step whose target is already the position answers as done and changes
   nothing; one from another step or on an older counter answers `409`. So a request that lands late
   moves nobody, also when the convoy is back at the step it names.
-- A step through a client names no counter: the server takes the present one (REQ-TXCH-018).
 
 **Acceptance**
 

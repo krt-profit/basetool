@@ -21,6 +21,8 @@ The retention class is a condition of the approval ([becoming a client](../onboa
 stands, and what was earned. Without a flight it is `404 TRADE_ROUTE_NO_FLIGHT`.
 
 - `step` is twice the index of the stop the convoy is at, and one more on the leg after that stop.
+- `stepCounter` goes up with every step, on or back, and with nothing else. Echo it to move the
+  convoy.
 - `route` holds what is done as it was and the rest as planned. The index of a loading job's `stop`
   and `ship` points into `route.stops` and `ships`.
 - `pricesChanged` says that newer prices wait. Nothing is planned anew by itself. `dataAt` tells when
@@ -58,7 +60,7 @@ Every write takes an `Idempotency-Key` and one unit of the daily write quota
 | Route | Body | Answer |
 | --- | --- | --- |
 | `POST …/flight` | `jobId`, `routeIndex` | `201` with the flight |
-| `POST …/flight/position` | `flightId`, `fromStep`, `toStep` | the flight |
+| `POST …/flight/position` | `flightId`, `fromStep`, `toStep`, `stepCounter` | the flight |
 | `POST …/flight/loading-jobs/{id}` | `ticked`, optional `actualScu`, `actualPrice`, and `version` | the flight |
 | `POST …/flight/marks` | `flightId`, `marks`, `routeCounter` | the flight |
 | `POST …/flight/undo` and `…/redo` | `flightId`, `routeCounter` | the flight |
@@ -70,8 +72,9 @@ Every write takes an `Idempotency-Key` and one unit of the daily write quota
 - `flightId` is the flight the client shows. When the member has started another one since, the
   write is `404 TRADE_ROUTE_NO_FLIGHT` and changes nothing.
 - The convoy moves one step at a time, back and forth between a stop and the leg after it. Sending a
-  step that was taken already changes nothing; one from another place than the convoy's is
-  `409 VERSION_CONFLICT`. A loading job is ticked while the convoy stands at its stop; a tick
+  step that was taken already changes nothing; one from another place than the convoy's or with a
+  stale `stepCounter` is `409 VERSION_CONFLICT`. So a request that arrives late never moves a convoy
+  that went on and came back. A loading job is ticked while the convoy stands at its stop; a tick
   elsewhere, a jump over a step and `finish` before the last stop are
   `400 TRADE_ROUTE_POSITION_INVALID`.
 - A tick without `actualScu` and `actualPrice` takes the plan. A price equal to the shown
@@ -86,8 +89,9 @@ Every write takes an `Idempotency-Key` and one unit of the daily write quota
 - Undo reaches back to the last tick, or to the last unticking that planned the rest anew. With
   `undoSteps` or `redoSteps` at 0 the write changes nothing.
 - `finish` works at the last stop, `abandon` at any step.
-- `version` and `routeCounter` are separate: a tick on one device never conflicts with an edit on
-  another. A stale one is `409 VERSION_CONFLICT`; read the flight again and let the member decide.
+- `version`, `stepCounter` and `routeCounter` are separate: a tick on one device never conflicts
+  with a step or an edit on another. A stale one is `409 VERSION_CONFLICT`; read the flight again and
+  let the member decide.
 
 ## Editing the route in flight
 

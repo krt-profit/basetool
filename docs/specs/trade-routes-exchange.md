@@ -509,7 +509,7 @@ Under `exchange.traderoutes.fly`, for the member's personal flight
 | `GET …/flight` | the active flight with a strong `ETag` over the whole answer, so its three counters (position, loading-job rows, route) move it, and so do `pricesChanged` and a changed ship; `If-None-Match` answers `304`; no flight answers `404 TRADE_ROUTE_NO_FLIGHT` |
 | `GET …/flight/history` | the ended flights, newest first, at most 100 |
 | `POST …/flight` | start: `jobId`, `routeIndex` |
-| `POST …/flight/position` | `flightId`, `fromStep`, `toStep` |
+| `POST …/flight/position` | `flightId`, `fromStep`, `toStep`, `stepCounter` |
 | `POST …/flight/loading-jobs/{rowId}` | `ticked`, optional `actualScu` and `actualPrice`, row `version` |
 | `POST …/flight/marks` | `flightId`, the complete mark list, `routeCounter` |
 | `POST …/flight/undo`, `…/flight/redo` | `flightId`, `routeCounter` |
@@ -526,8 +526,9 @@ Under `exchange.traderoutes.fly`, for the member's personal flight
   The history lists either kind with its ships by type and without figures.
 - **Writes.** Each carries an `Idempotency-Key` and counts one unit of the daily write quota (a
   five-stop flight takes about 30 to 60); no exchange journal and no undo in „Verbundene
-  Anwendungen". Versions travel in the body: a stale row version or route counter is
-  `409 VERSION_CONFLICT`; a position step already taken answers `200` as done.
+  Anwendungen". Versions travel in the body: a stale row version, step counter or
+  route counter is `409 VERSION_CONFLICT`, the step counter also when the convoy is back at the step
+  the request names (REQ-TRADE-138); a position step already taken answers `200` as done.
 - **A write names the flight it means.** A `flightId` or loading-job row that is not the running
   flight's answers `404 TRADE_ROUTE_NO_FLIGHT`, so a client that still shows an ended flight never
   changes the next one, whose counters start anew.
@@ -551,6 +552,9 @@ Under `exchange.traderoutes.fly`, for the member's personal flight
   `409 TRADE_ROUTE_FLIGHT_RUNNING`. *`ExchangeTradeFlightsTest`.*
 - [x] Two clients ticking different rows both succeed; the same row twice gives one
   `409 VERSION_CONFLICT`; a repeated position step is `200`. *`ExchangeTradeFlightsTest`.*
+- [x] A position step that lands after the convoy went on and back is `409 VERSION_CONFLICT` and
+  moves nothing, also under a new `Idempotency-Key`; one without `stepCounter` is refused.
+  *`ExchangeTradeFlightsTest`, `ExchangeTradeFlightRouteTest`.*
 - [x] Two starts at the same time leave one flight and one `409 TRADE_ROUTE_FLIGHT_RUNNING`.
   *`ExchangeTradeFlightsTest`.*
 - [x] An edit job on a flight changed meanwhile ends `FLIGHT_CHANGED` and leaves the flight as it is.

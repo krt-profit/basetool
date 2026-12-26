@@ -6655,7 +6655,7 @@
       "post": {
         "operationId": "trade_flight_position_move",
         "summary": "Move the convoy one step.",
-        "description": "One step forward or back between the current stop and the leg after it. A step already taken answers the flight unchanged; any other is 409 VERSION_CONFLICT.",
+        "description": "One step forward or back between the current stop and the leg after it. A step already taken answers the flight unchanged; one from another step or with a stale stepCounter is 409 VERSION_CONFLICT.",
         "tags": [
           "trade-routes"
         ],

@@ -37,6 +37,7 @@ import org.jetbrains.annotations.Nullable;
  * @param startedAt when it started
  * @param lastWriteAt when it was changed last, on any channel
  * @param step twice the index of the stop the convoy is at, one more on the leg after it
+ * @param stepCounter the counter of its steps on and back
  * @param routeCounter the counter of stops, plan, marks and edits
  * @param request the request of the route, every reference by its Basetool id
  * @param frozenShipValues whether some ship counts with the values it was shared with
@@ -60,6 +61,7 @@ public record ExchangeTradeFlightDto(
     @NotNull Instant startedAt,
     @NotNull Instant lastWriteAt,
     int step,
+    int stepCounter,
     long routeCounter,
     @NotNull ExchangeTradeRouteRequestDto request,
     boolean frozenShipValues,

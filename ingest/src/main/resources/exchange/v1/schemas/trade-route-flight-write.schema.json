@@ -44,12 +44,18 @@
           "type": "integer",
           "minimum": 0,
           "description": "The step it takes, one more or one less."
+        },
+        "stepCounter": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "The flight's stepCounter the client shows; a stale one is 409 VERSION_CONFLICT."
         }
       },
       "required": [
         "flightId",
         "fromStep",
-        "toStep"
+        "toStep",
+        "stepCounter"
       ],
       "additionalProperties": false
     },
