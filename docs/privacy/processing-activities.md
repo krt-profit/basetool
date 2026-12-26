@@ -64,8 +64,14 @@ requires it and duplicating it into further files spreads personal data for no g
 - **Where:** the operational tables — `inventory_item*`, `ship`, `hangar_loaner_hidden`, `mission*`, `operation*`,
   `job_order*`, `refinery_order`, `personal_inventory_item`, `personal_blueprint`,
   `ship_loadout` (the loadouts a member keeps for a ship: the name the member gave, free text, and an
-  optional link to a build on erkul.games, which the Basetool never calls; read by the member alone and
-  found by the admin name search; exported, erased with the ship or the account, except the copy the write
+  optional link to a build on erkul.games, which the Basetool never calls; read by the member and by
+  admins in full but for the notes, found by the admin name search; without name, link and acquisition
+  read by the managers and registered participants of an open mission the ship is assigned to and by
+  officer reach in the ship's unit, REQ-LOADOUT-033, REQ-LOADOUT-034; without link, acquisition,
+  qualities and owner read by everyone with its share code, REQ-LOADOUT-038; Art. 6(1)(b) for the
+  member's own use and shares, Art. 6(1)(f) for the view of the mission and the unit, the interest in
+  planning with the ships as they are fitted, weighed by leaving out what is private and by the member
+  deciding which loadout is active; exported, erased with the ship or the account, except the copy the write
   journal of A11 keeps for the undo of a ship a connected application deleted,
   REQ-LOADOUT-019, REQ-LOADOUT-050),
   `ship_loadout_entry` (the parts the member set on the ship's slots, how the member got each and the
