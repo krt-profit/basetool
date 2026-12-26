@@ -1005,10 +1005,10 @@ scripts/check-grafana-dashboards.test.sh
 
 ### What a rule test costs
 
-promtool evaluates every rule a test file's `rule_files` load once per `evaluation_interval`, from 0
-up to the latest `eval_time` of each test group. A group that runs to 170 hours at the default
-`1m` evaluates `business.yml` 10,201 times. `scripts/check-promtool-test-cost.py` sums these rule
-evaluations over all files and fails `Container checks` above its budget, listing the costliest
+promtool evaluates every rule a test file's `rule_files` load once per `evaluation_interval`, from
+the start of each test group up to its latest `eval_time`. A group that runs to 170 hours at the
+default `1m` evaluates `business.yml` 10,201 times. `scripts/check-promtool-test-cost.py` sums these
+rule evaluations over all files and fails `Container checks` above its budget, listing the costliest
 files (REQ-OPS-069, ADR-0434).
 
 A long test gets cheaper with a coarser `evaluation_interval`, and its result stays exact when:
@@ -1021,6 +1021,12 @@ A long test gets cheaper with a coarser `evaluation_interval`, and its result st
   would thin out the input series.
 
 The surge tests, for example, evaluate at `5m` or `15m`, the length of their alerts' `for:`.
+
+Exact holds in one direction: what is silent on the coarse grid is silent on the fine one. An alert
+that fires on the coarse grid need not fire on the fine one, because a gap between two grid points
+that resets `for:` is not seen. A silent check pins `for:` only to within one grid step, so a check
+that is there to hold `for:` in place needs a step well below it. A file that moves to a coarser
+grid also has to pass at `30s`, production's interval; run it once with that value.
 
 A grid finer than a group's input `interval:` also evaluates between two input samples. There an
 instant selector (a gauge, `up`, a timestamp) finds no sample once the samples lie more than 5

@@ -132,7 +132,20 @@ stays at 12 million; the tests evaluate less:
 - **The backend-down case of `AuditDomainSilenceAnomaly` runs four hours.** The increase of a counter
   that never moved is zero over any window, so the case needs a quiet domain, not a quiet month. A
   second group shows that the same series fires while the backend is up.
-- Ten files that still evaluated at one minute take their coarsest exact interval.
+- **Ten files that still evaluated at one minute take a coarser exact interval**, nine of them the
+  coarsest. `exchange_catalog_alerts_test.yml` evaluates at 10 minutes, not 30: its silent check at
+  90 minutes holds the two hours of `ExchangeCatalogLimitSustained` in place, and at 30 minutes it
+  no longer notices a `for:` of 61 to 80 minutes.
 
-The total moves from 11.0 to 4.4 million rule evaluations. Each touched test was run against broken
-variants of its rules, before and after: every variant that failed the old tests fails the new ones.
+Two limits of a coarser grid belong to the decision above. An alert that fires on the coarse grid
+need not fire on the fine one, because a gap between two grid points that resets `for:` is not seen.
+A silent check pins `for:` only to within one grid step. A file that moves to a coarser grid
+therefore also passes at 30 seconds, production's interval.
+
+The total moves from 11.0 to 4.4 million rule evaluations. The old and the new tests were compared on
+1,065 generated broken variants of the touched rules, one spot broken in each; all 516 that failed
+the old tests fail the new ones. That holds for the variants that were run, not for every possible
+one. A review found others that only the old tests noticed, among them `ScWikiOrphanSweepStandingDown`
+with `== 3` for `>= 3` and a condition on `minute()` in the certificate alerts, which no rule uses.
+Both tests stay at one hour. The orphan-sweep test still notices a higher threshold and a missing
+alert there.

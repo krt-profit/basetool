@@ -122,7 +122,7 @@ expect_status "the repository's alert rule tests stay inside the budget" 0 "(ins
 
 FIXTURE="$(new_fixture)"
 run_checker --tests-dir "${FIXTURE}/tests"
-expect_status "steps run from 0 to each group's latest eval_time, promql cases included" 0 \
+expect_status "steps run from each group's start to its latest eval_time, promql cases included" 0 \
   "1 files cost 216 rule evaluations"
 rm -rf "$FIXTURE"
 
@@ -137,7 +137,7 @@ FIXTURE="$(new_fixture)"
 rewrite_or_die "${FIXTURE}/tests/cost_test.yml" 's|^  - interval: 1m$|&\n    start_timestamp: 777600|' \
   "a late start"
 run_checker --tests-dir "${FIXTURE}/tests"
-expect_status "a start_timestamp adds no steps" 0 "1 files cost 216 rule evaluations"
+expect_status "a start_timestamp is never counted as elapsed time" 0 "1 files cost 216 rule evaluations"
 rm -rf "$FIXTURE"
 
 FIXTURE="$(new_fixture)"
