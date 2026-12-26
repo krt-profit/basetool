@@ -124,6 +124,8 @@ export class RouteView {
         /** Settles once the job that was asked for last ended: whether it found a route. */
         this.ended = /** @type {PromiseWithResolvers<boolean>} */ (Promise.withResolvers());
         this.renewal = /** @type {Renewal | null} */ (null);
+        /** The request for a job that takes the place of the routes, while it has no answer. */
+        this.asking = /** @type {symbol | null} */ (null);
         /**
          * Draws the result, after a press on it ended: a control that is replaced under the pointer
          * hears no click (REQ-FE-038).
@@ -227,10 +229,36 @@ export class RouteView {
         this.again = () => this.ask(kind, payload, onStarted);
         this.showStarting();
         this.expectEnd();
-        return this.jobs.startAt(jobsUrl(kind), payload, (job) => {
+        return this.start(jobsUrl(kind), payload, (job) => {
             onStarted?.();
             return job;
         });
+    }
+
+    /**
+     * Starts a job that takes the place of the routes, which nobody can edit meanwhile.
+     *
+     * @param {string} url the address
+     * @param {unknown} payload the body of the request
+     * @param {(body: any) => RouteJob} read takes the answer and returns its job
+     * @returns {Promise<boolean>} whether it runs
+     */
+    async start(url, payload, read) {
+        const asking = Symbol(url);
+        this.asking = asking;
+        this.renderResult();
+        const isRunning = await this.jobs.startAt(url, payload, read);
+        if (this.asking === asking) {
+            this.asking = null;
+            this.renderResult();
+        }
+        return isRunning;
+    }
+
+    /** Follows no job any more. */
+    leave() {
+        this.asking = null;
+        this.jobs.leave();
     }
 
     /**
@@ -246,7 +274,7 @@ export class RouteView {
         this.again = () => this.open(url, payload, read);
         this.showStarting();
         const { promise } = this.expectEnd();
-        await this.jobs.startAt(url, payload, read);
+        await this.start(url, payload, read);
         return promise;
     }
 
@@ -396,7 +424,8 @@ export class RouteView {
     takeJob(job) {
         const { work } = this;
         if (work.job?.id !== job.id) {
-            this.ports.editor?.leave();
+            const isDropped = this.ports.editor?.leave() === true;
+            if (isDropped && !this.renewal) showFrontendErrorToast(routeText('route.changed'));
             work.saved = [];
             work.edits = {};
             work.built = null;

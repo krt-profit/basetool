@@ -321,7 +321,7 @@ class MissionRoutesTab {
     /** Takes the search and its result off the page, and with them what waits for its route. */
     closeSearch() {
         dropWish((of) => of === SEARCH);
-        this.search?.view.jobs.leave();
+        this.search?.view.leave();
         tabPart('result').replaceChildren();
         tabPart('found').hidden = true;
     }

@@ -251,7 +251,7 @@ export class MissionRoutePanel {
     leave() {
         this.left = true;
         dropWish((of) => of === this.routeId);
-        this.view.jobs.leave();
+        this.view.leave();
     }
 
     /** Reads the stored plan and lets a job plan its cargo on today's data. */

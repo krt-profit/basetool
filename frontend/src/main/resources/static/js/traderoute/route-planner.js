@@ -153,6 +153,7 @@ export class RoutePlanner {
             later: (run, delay) => window.setTimeout(run, delay),
             cancel: (handle) => window.clearTimeout(handle),
             changeDraft: (change) => this.changeDraft(change),
+            isSearching: () => Boolean(this.view?.asking),
             onInsert: (position) => ports.insertStop(this.editor, position),
             onMark: (trade) => ports.markTrade(this.editor, trade),
             onAlternatives: (trade) => ports.otherWay(this.editor, trade),
@@ -479,7 +480,7 @@ export class RoutePlanner {
         if (built.endTerminalId) {
             return this.connect(built);
         }
-        this.view.jobs.leave();
+        this.view.leave();
         this.editor.leave();
         startBuilding(work, built);
         this.showBuilt();

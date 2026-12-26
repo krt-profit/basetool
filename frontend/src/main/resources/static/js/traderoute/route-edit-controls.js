@@ -50,18 +50,32 @@ import { countText, routeText } from '/js/traderoute/route-text.js';
  */
 
 /**
+ * Locks a button while a search runs.
+ *
+ * @param {boolean} locked whether one does
+ * @returns {KrtHtml | string} the attributes that lock it and say why, none while none runs
+ */
+const lockOf = (locked) => (locked ? krtHtml` disabled title="${routeText('edit.locked')}"` : '');
+
+/**
  * Renders a button that edits.
  *
  * @param {string} action what it does
  * @param {string} text its text
- * @param {{ disabled?: boolean, reason?: string, kind?: string }} [look] whether it can be pressed,
- *     why not and how it looks
+ * @param {{ locked?: boolean, disabled?: boolean, reason?: string, kind?: string }} [look] whether a
+ *     search locks it, whether it can be pressed, why not and how it looks
  * @returns {KrtHtml} the button
  */
-function button(action, text, { disabled = false, reason, kind = 'btn-ghost' } = {}) {
+function button(
+    action,
+    text,
+    { locked = false, disabled = false, reason, kind = 'btn-ghost' } = {},
+) {
+    const isOff = disabled ? krtHtml` disabled` : '';
+    const why = reason ? krtHtml` title="${reason}"` : '';
     return krtHtml`<button type="button" class="btn ${kind} btn-xs" data-route-edit="${action}"${
-        disabled ? krtHtml` disabled` : ''
-    }${reason ? krtHtml` title="${reason}"` : ''}>${text}</button>`;
+        locked ? lockOf(locked) : krtHtml`${isOff}${why}`
+    }>${text}</button>`;
 }
 
 /**
@@ -141,7 +155,8 @@ function pinBar(route, { locked, searchStops }) {
         fixed,
         stops.length,
     )}</span>${button('optimise', routeText('optimise'), {
-        disabled: locked || reason !== undefined,
+        locked,
+        disabled: reason !== undefined,
         reason,
         kind: 'btn-outline',
     })}${long ? krtHtml`<span class="form-hint">${reason}</span>` : ''}</div>`;
@@ -167,13 +182,15 @@ function stopButtons(route, index, locked) {
         krtHtml`<button type="button" class="btn btn-ghost btn-icon" data-route-edit="${action}" data-stop="${index}" data-terminal="${terminalId}" aria-label="${routeText(
             `edit.${action}`,
             name,
-        )}" title="${routeText(`edit.${action}`, name)}"${
-            locked || !possible ? krtHtml` disabled` : ''
+        )}"${
+            locked
+                ? lockOf(locked)
+                : krtHtml` title="${routeText(`edit.${action}`, name)}"${possible ? '' : krtHtml` disabled`}`
         }><svg class="krt-icon" aria-hidden="true"><use href="${icon}"/></svg></button>`;
     return krtHtml`<div class="route-bar trade-stop__tools"><button type="button" class="krt-toggle" data-route-edit="pin" data-stop="${index}" data-terminal="${terminalId}" aria-pressed="${pinned}" aria-label="${routeText(
         'edit.pin',
         name,
-    )}"${locked ? krtHtml` disabled` : ''}>${routeText('pin')}</button>${tool(
+    )}"${lockOf(locked)}>${routeText('pin')}</button>${tool(
         'up',
         '#krt-icon-chevron-up',
         index > 0,
@@ -200,8 +217,8 @@ function gapButton(route, position, { locked, routeStops, endTerminalId }) {
         'insert.after',
         route.stops?.[position - 1]?.terminalName ?? '',
     )}"${
-        locked || full ? krtHtml` disabled` : ''
-    }${full ? krtHtml` title="${routeText('insert.full', routeStops)}"` : ''}>+ ${text}</button>`;
+        full ? krtHtml` disabled title="${routeText('insert.full', routeStops)}"` : lockOf(locked)
+    }>+ ${text}</button>`;
 }
 
 /**
@@ -216,7 +233,7 @@ function markButton({ stops = [] }, { stop, commodityId, side }, { locked, nameO
     const text = routeText(`mark.set.${side}`);
     return krtHtml`<button type="button" class="btn btn-ghost btn-xs" data-route-edit="mark" data-stop="${stop}" data-commodity="${commodityId}" data-side="${side}" aria-label="${text}: ${nameOf(
         commodityId,
-    )}, ${stops[stop]?.terminalName}"${locked ? krtHtml` disabled` : ''}>${text}</button>`;
+    )}, ${stops[stop]?.terminalName}"${lockOf(locked)}>${text}</button>`;
 }
 
 /**
@@ -237,9 +254,9 @@ function markRows({ stops = [], marks = [] }, stop, sides, { locked, nameOf }) {
         .map(({ commodityId, side, remainingScu = 0 }) => {
             const name = nameOf(commodityId ?? '');
             const act = (/** @type {string} */ action, /** @type {string} */ key) =>
-                krtHtml`<button type="button" class="btn btn-ghost btn-xs" data-route-edit="${action}" data-stop="${stop}" data-commodity="${commodityId}" data-side="${side}" aria-label="${routeText(key)}: ${name}, ${stops[stop]?.terminalName}"${
-                    locked ? krtHtml` disabled` : ''
-                }>${routeText(key)}</button>`;
+                krtHtml`<button type="button" class="btn btn-ghost btn-xs" data-route-edit="${action}" data-stop="${stop}" data-commodity="${commodityId}" data-side="${side}" aria-label="${routeText(key)}: ${name}, ${stops[stop]?.terminalName}"${lockOf(
+                    locked,
+                )}>${routeText(key)}</button>`;
             return krtHtml`<li class="route-bar route-marked" data-mark="${side}"><strong>${name}</strong><span>${routeText(`marked.${side}`, decimal(remainingScu))}</span>${act(
                 'alternatives',
                 'mark.alternatives',
@@ -274,16 +291,18 @@ export function editMarkup(route, state) {
         bar: krtHtml`<div class="route-bar" role="group" aria-label="${routeText('edit')}" data-testid="route-edit-bar">${button(
             'undo',
             routeText('edit.undo'),
-            { disabled: locked || !history.canUndo() },
+            { locked, disabled: !history.canUndo() },
         )}${button('redo', routeText('edit.redo'), {
-            disabled: locked || !history.canRedo(),
+            locked,
+            disabled: !history.canRedo(),
         })}${
             built
                 ? ''
                 : button('restore', routeText('edit.restore'), {
-                      disabled: locked || !history.isEdited(),
+                      locked,
+                      disabled: !history.isEdited(),
                   })
-        }${button('replan', routeText('edit.replan'), { disabled: locked })}${
+        }${button('replan', routeText('edit.replan'), { locked })}${
             history.length > 0
                 ? krtHtml`<span class="text-muted">${countText(built ? 'edit.sinceStart' : 'edit.steps', history.length)}</span>`
                 : ''

@@ -107,6 +107,7 @@ const HOW_OF_MODE = /** @type {const} */ ({
  * @property {JobPorts['cancel']} cancel takes that back
  * @property {(work: (draft: RouteDraft) => RouteDraft) => void} changeDraft changes the working
  *     request of the form
+ * @property {() => boolean} [isSearching] whether a job is asked for that takes the place of the routes
  * @property {(position: number) => void} onInsert hears that a stop is wanted at a position
  * @property {(trade: TradeAtStop) => void} onMark hears that a trade is to be marked
  * @property {(trade: TradeAtStop) => void} onAlternatives hears that a marked trade needs another
@@ -184,7 +185,10 @@ export class RouteEditor {
     /** @returns {boolean} whether a search runs, which every edit has to wait for */
     isLocked() {
         const { job } = this.work;
-        return this.pending?.kind === 'optimise' || (job !== null && !isEnded(job));
+        const isRunning = job !== null && !isEnded(job);
+        return (
+            isRunning || this.pending?.kind === 'optimise' || this.ports.isSearching?.() === true
+        );
     }
 
     /** @returns {EditMarkup} the controls of the shown route */
@@ -221,11 +225,16 @@ export class RouteEditor {
         return { ...editedStatus(history, state), running: false };
     }
 
-    /** Gives up the running edit. */
+    /**
+     * Gives up the running edit.
+     *
+     * @returns {boolean} whether one ran
+     */
     leave() {
-        if (this.pending) this.jobs.stop();
+        const isRunning = this.stop();
         this.jobs.leave();
         this.settle(false);
+        return isRunning;
     }
 
     /**

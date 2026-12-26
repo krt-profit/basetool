@@ -1206,7 +1206,8 @@ of a saved, unit or mission route is in the sections of those routes.
 - A new search, "Route berechnen" or "Neu suchen", discards every edit of every tab after the
   confirmation "Alle Bearbeitungen verwerfen".
 - A newer edit of a tab cancels an older edit job of that tab still running.
-- While a search or "Rest optimieren" runs, every edit control is disabled; "Suche stoppen" ends it
+- From the press on "Suchen" or "Rest optimieren" until the result is there, every edit control is
+  disabled with the reason in its title; "Suche stoppen" ends it
   first.
 
 **Acceptance**
