@@ -46,6 +46,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.cache.concurrent.ConcurrentMapCacheManager;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
@@ -73,13 +74,15 @@ class CatalogueVisibilityLiveSyncTest {
 
   @BeforeEach
   void setUp() {
-    CatalogueLiveSync liveSync =
-        new CatalogueLiveSync(new LiveSyncPublisher(fanout, new SimpleMeterRegistry()));
+    CatalogueChange catalogueChange =
+        new CatalogueChange(
+            new ConcurrentMapCacheManager(),
+            new CatalogueLiveSync(new LiveSyncPublisher(fanout, new SimpleMeterRegistry())));
     shipTypeService =
-        new ShipTypeService(shipTypeRepository, shipTypeMapper, auditRecorder, liveSync);
+        new ShipTypeService(shipTypeRepository, shipTypeMapper, auditRecorder, catalogueChange);
     manufacturerService =
         new ManufacturerService(
-            manufacturerRepository, manufacturerMapper, auditRecorder, liveSync);
+            manufacturerRepository, manufacturerMapper, auditRecorder, catalogueChange);
     TransactionSynchronizationManager.initSynchronization();
   }
 

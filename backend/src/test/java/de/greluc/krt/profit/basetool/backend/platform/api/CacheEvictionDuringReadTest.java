@@ -27,15 +27,17 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import org.junit.jupiter.api.AutoClose;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cache.Cache;
+import org.springframework.cache.CacheManager;
 import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.CachePut;
 import org.springframework.cache.annotation.Cacheable;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
-import org.springframework.test.annotation.DirtiesContext;
-import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.AbstractPlatformTransactionManager;
 import org.springframework.transaction.support.DefaultTransactionStatus;
@@ -43,14 +45,16 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import org.springframework.transaction.support.TransactionTemplate;
 
 /** An eviction leaves no value in a cache that was read before the change was committed. */
-@SpringJUnitConfig(CacheEvictionDuringReadTest.Caches.class)
-@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
 class CacheEvictionDuringReadTest {
 
-  private static final Duration LIMIT = Duration.ofSeconds(5);
+  private static final Duration LIMIT = Duration.ofSeconds(30);
 
-  @Autowired private Catalogue catalogue;
-  @Autowired private OneRow row;
+  @AutoClose
+  private final AnnotationConfigApplicationContext context =
+      new AnnotationConfigApplicationContext(Caches.class);
+
+  private final Catalogue catalogue = context.getBean(Catalogue.class);
+  private final OneRow row = context.getBean(OneRow.class);
 
   @Test
   void aValueReadBeforeTheEvictionIsNotKept() throws Exception {
@@ -91,6 +95,35 @@ class CacheEvictionDuringReadTest {
   }
 
   @Test
+  void aValueReadByTheWriterIsNotSharedBeforeTheCommit() {
+    new TransactionTemplate(row)
+        .executeWithoutResult(status -> {
+          catalogue.change("new");
+          assertThat(catalogue.read()).isEqualTo("new");
+          assertThat(CompletableFuture.supplyAsync(catalogue::read))
+              .succeedsWithin(LIMIT)
+              .isEqualTo("old");
+        });
+
+    assertThat(catalogue.read()).isEqualTo("new");
+  }
+
+  @Test
+  void aValueReadBeforeTheEvictionIsNotPutIfAbsentEither() {
+    EvictionGuardedCache cache =
+        (EvictionGuardedCache)
+            context.getBean(CacheManager.class).getCache(CacheConfig.CITIES_CACHE);
+    Cache early = cache.forOneRead();
+    cache.clear();
+
+    assertThat(early.putIfAbsent("key", "old")).isNull();
+    assertThat(cache.get("key")).isNull();
+
+    assertThat(cache.forOneRead().putIfAbsent("key", "new")).isNull();
+    assertThat(cache.get("key", String.class)).isEqualTo("new");
+  }
+
+  @Test
   void aValueIsReadOnceBetweenTwoEvictions() {
     catalogue.read();
     catalogue.read();
@@ -109,6 +142,13 @@ class CacheEvictionDuringReadTest {
         .withMessageContaining("readSynchronized");
   }
 
+  @Test
+  void aCachePutIsRefused() {
+    assertThatIllegalStateException()
+        .isThrownBy(catalogue::readAndPut)
+        .withMessageContaining("readAndPut");
+  }
+
   /** A cached read and an evicting write of the row. */
   static class Catalogue {
 
@@ -125,6 +165,11 @@ class CacheEvictionDuringReadTest {
 
     @Cacheable(cacheNames = CacheConfig.CITIES_CACHE, key = "'sync'", sync = true)
     public String readSynchronized() {
+      return row.read();
+    }
+
+    @CachePut(cacheNames = CacheConfig.CITIES_CACHE, key = "'put'")
+    public String readAndPut() {
       return row.read();
     }
 

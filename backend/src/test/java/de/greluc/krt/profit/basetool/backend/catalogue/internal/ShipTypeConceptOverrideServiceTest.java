@@ -58,6 +58,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.cache.concurrent.ConcurrentMapCacheManager;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 
 /**
@@ -99,7 +100,8 @@ class ShipTypeConceptOverrideServiceTest {
                 grantsLock,
                 adminLiveSync,
                 new CatalogueLoanersLiveSync(liveSyncPublisher)),
-            new CatalogueLiveSync(liveSyncPublisher));
+            new CatalogueChange(
+                new ConcurrentMapCacheManager(), new CatalogueLiveSync(liveSyncPublisher)));
     lenient()
         .when(loanerObserver.loanerGrantsChanged(any(), any(), any()))
         .thenReturn(LoanerGrantOutcome.NONE);

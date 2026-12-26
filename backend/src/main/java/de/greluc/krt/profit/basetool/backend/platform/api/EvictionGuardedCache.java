@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.platform.api;
 
 import com.github.benmanes.caffeine.cache.Cache;
+import java.util.concurrent.atomic.AtomicLong;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.cache.caffeine.CaffeineCache;
@@ -29,14 +30,17 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 
 /**
  * A Caffeine cache that keeps no value read before an eviction, and none read between an eviction
- * and the end of the transaction it ran in (REQ-DATA-011).
+ * and the end of the transaction it ran in (REQ-DATA-011). It guards the reads opened with {@link
+ * #forOneRead()}, not a store on the cache itself.
  */
 class EvictionGuardedCache extends CaffeineCache {
 
   private final Object lock = new Object();
 
-  /** The number of evictions, guarded by {@link #lock}. */
-  private long evictions;
+  private final TransactionSynchronization clearAtTheEnd = new ClearAtTheEnd();
+
+  /** The number of evictions; raised under {@link #lock}, which a store holds as well. */
+  private final AtomicLong evictions = new AtomicLong();
 
   /**
    * Wraps a native cache that never holds {@code null}.
@@ -51,13 +55,12 @@ class EvictionGuardedCache extends CaffeineCache {
   /**
    * Opens the cache for one read; call before the value is read from its source.
    *
-   * @return the same cache, which stores a value only until the next eviction
+   * @return the same cache, which stores a value only until the next eviction, and none for a
+   *     transaction that has evicted
    */
   @NotNull
   CaffeineCache forOneRead() {
-    synchronized (lock) {
-      return new OneRead(evictions);
-    }
+    return new OneRead(evictions.get());
   }
 
   @Override
@@ -86,14 +89,24 @@ class EvictionGuardedCache extends CaffeineCache {
 
   private void retire() {
     refuseRunningReads();
-    if (TransactionSynchronizationManager.isSynchronizationActive()) {
-      TransactionSynchronizationManager.registerSynchronization(new ClearAtTheEnd());
+    if (TransactionSynchronizationManager.isSynchronizationActive() && !clearsAtTheEnd()) {
+      TransactionSynchronizationManager.registerSynchronization(clearAtTheEnd);
     }
+  }
+
+  /**
+   * Answers whether the current transaction has evicted from this cache.
+   *
+   * @return {@code true} until the transaction has ended
+   */
+  private boolean clearsAtTheEnd() {
+    return TransactionSynchronizationManager.isSynchronizationActive()
+        && TransactionSynchronizationManager.getSynchronizations().contains(clearAtTheEnd);
   }
 
   private void refuseRunningReads() {
     synchronized (lock) {
-      evictions++;
+      evictions.incrementAndGet();
     }
   }
 
@@ -118,10 +131,22 @@ class EvictionGuardedCache extends CaffeineCache {
     @Override
     public void put(@NotNull Object key, @Nullable Object value) {
       synchronized (lock) {
-        if (evictions == evictionsBefore) {
+        if (mayStore()) {
           super.put(key, value);
         }
       }
+    }
+
+    @Nullable
+    @Override
+    public ValueWrapper putIfAbsent(@NotNull Object key, @Nullable Object value) {
+      synchronized (lock) {
+        return mayStore() ? super.putIfAbsent(key, value) : get(key);
+      }
+    }
+
+    private boolean mayStore() {
+      return evictions.get() == evictionsBefore && !clearsAtTheEnd();
     }
   }
 

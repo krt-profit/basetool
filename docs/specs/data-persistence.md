@@ -523,7 +523,7 @@ Invariants that must hold:
   a concurrent read could re-cache pre-apply data is bounded by the domain TTL and the action is rare and
   admin-only. The ship-type and manufacturer visibility toggles of `/ship-data` (classic **and** AJAX)
   evict through the backend instead: `ShipTypeService` and `ManufacturerService` announce the global
-  `catalogue` room after the commit (`CatalogueLiveSync`), and the Redis consumer of every frontend
+  `catalogue` room after the commit (`CatalogueChange`), and the Redis consumer of every frontend
   instance evicts `SHIP_TYPE` and `MANUFACTURER` with the other source catalogues below.
 - **The starmap's objects are a catalogue of their own** (REQ-MAP-013; specified, not built). One
   entry holds all systems and is handed out per system. A P4K APPLY, a UEX sync that changes places,
@@ -870,11 +870,18 @@ Each writer therefore evicts the caches it can make stale **on completion**, thr
   global `CATALOGUE` live-sync event, on which the frontend evicts its catalogue caches and open
   views refresh; a keep and a rolled-back write announce nothing. An administrator's concept-ship
   override (REQ-P4K-081) evicts the ship-type cache and publishes the same event after its commit.
-- **An eviction also covers the reads that are under way.** This holds for every backend cache and
-  every writer, the admin services included. A value read before an eviction is not stored after it. An
-  eviction inside a transaction clears again when the transaction ends, before the change is announced,
-  so a value read before the commit is not kept either. `@Cacheable(sync = true)` is refused, because it
-  bypasses this guard (`CacheEvictionDuringReadTest`).
+- **An eviction also covers the reads that are under way.** This holds for what `@Cacheable` methods
+  store, whoever evicts. A value read before an eviction is not stored after it. A transaction that has
+  evicted stores nothing in that cache, and its eviction clears again when it ends, before the change is
+  announced. `@Cacheable(sync = true)` and `@CachePut` are refused, because they store past this guard.
+  Three cases stay open: a read in a transaction or persistence context that still sees the rows from
+  before the change, a write that reads its own change through the cache and fails before it evicts, and
+  a value stored on the cache itself, such as by `Cache.get` with a loader
+  (`CacheEvictionDuringReadTest`, `CacheGuardRulesTest`).
+- **A write evicts before it announces.** The ship-type and manufacturer toggles and the concept-ship
+  override do both through `CatalogueChange`, inside their transaction. `@CacheEvict` evicts only after
+  the transaction, when the announcement is out, so a method that carries it must not announce the
+  catalogue (`CatalogueAnnouncementOrderTest`, `CacheGuardRulesTest`).
 - The three per-writer cache-name sets (`UEX_SYNCED_CACHES`, `SCWIKI_SYNCED_CACHES`, `P4K_SYNCED_CACHES`)
   are the **single source of truth** for "this writer can make these stale". **A new cache added over a
   written table MUST be added to the matching set(s)**, or it silently lags the TTL again after a

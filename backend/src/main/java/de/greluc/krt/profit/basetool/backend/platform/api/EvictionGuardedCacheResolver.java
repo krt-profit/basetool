@@ -23,7 +23,9 @@ import java.util.Collection;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
+import org.springframework.cache.interceptor.BasicOperation;
 import org.springframework.cache.interceptor.CacheOperationInvocationContext;
+import org.springframework.cache.interceptor.CachePutOperation;
 import org.springframework.cache.interceptor.CacheableOperation;
 import org.springframework.cache.interceptor.SimpleCacheResolver;
 
@@ -47,22 +49,28 @@ class EvictionGuardedCacheResolver extends SimpleCacheResolver {
    *
    * @param context the cache operation
    * @return its caches, opened for one read when the operation is a {@code @Cacheable}
-   * @throws IllegalStateException for {@code sync = true}, whose value is stored without {@code
-   *     put} and would escape the guard
+   * @throws IllegalStateException for {@code sync = true} and for a {@code @CachePut}, whose values
+   *     are stored past the guard
    */
   @NotNull
   @Override
   public Collection<? extends Cache> resolveCaches(
       @NotNull CacheOperationInvocationContext<?> context) {
-    Collection<? extends Cache> caches = super.resolveCaches(context);
-    if (!(context.getOperation() instanceof CacheableOperation cacheable)) {
-      return caches;
-    }
-    if (cacheable.isSync()) {
+    BasicOperation operation = context.getOperation();
+    if (storesPastTheGuard(operation)) {
       throw new IllegalStateException(
-          "@Cacheable(sync = true) escapes the eviction guard: " + context.getMethod());
+          "@Cacheable(sync = true) and @CachePut escape the eviction guard: "
+              + context.getMethod());
     }
-    return caches.stream().map(EvictionGuardedCacheResolver::openForOneRead).toList();
+    Collection<? extends Cache> caches = super.resolveCaches(context);
+    return operation instanceof CacheableOperation
+        ? caches.stream().map(EvictionGuardedCacheResolver::openForOneRead).toList()
+        : caches;
+  }
+
+  private static boolean storesPastTheGuard(@NotNull BasicOperation operation) {
+    return operation instanceof CachePutOperation
+        || (operation instanceof CacheableOperation cacheable && cacheable.isSync());
   }
 
   @NotNull
