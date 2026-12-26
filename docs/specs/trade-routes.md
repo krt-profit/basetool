@@ -2448,8 +2448,9 @@ Recorded in
   admins, managers and registered participants alone, who see the equipment of every planned ship;
   everybody else gets the route as with a concealed drive.
 - **The mark of an estimate gives no concealed drive away.** For a reader who does not get the
-  drive, the route is marked estimated (REQ-TRADE-016) only for a reason the same answer tells: a
-  hold, a stop, a leg or the drive of another ship.
+  drive, the route is marked estimated (REQ-TRADE-016) only for another reason: a hold, a stop, a
+  leg or the drive of another ship. The answer tells that reason, except that the stored mission
+  route does not say when a hold is an estimate.
 - **Accepted limit: the times are for every reader.** The participants need them. From the time and
   the length of a few legs a reader outside the circle can work out how fast the slowest ship flies
   and, compared with the catalogue, probably which drive it has and whether that is a crafted one.
