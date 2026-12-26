@@ -4,7 +4,7 @@
 # Copyright (C) 2026 Lucas Greuloch
 #
 # SPDX-License-Identifier: GPL-3.0-only
-"""Fail when the promtool alert-rule unit tests outgrow their time budget in CI.
+"""Fail when the promtool alert-rule unit tests outgrow their CI budget or miss their grid.
 
 ``promtool test rules`` evaluates every rule its ``rule_files`` load once per
 ``evaluation_interval``, from the start of each test group up to its latest ``eval_time``, which
@@ -15,10 +15,15 @@ counts from the group's ``start_timestamp``. A test file therefore costs
 rule evaluations, and the run time of the unit-test step follows their sum over all files
 (REQ-OPS-069, ADR-0434). The check fails above ``BUDGET`` and names the costliest files.
 
+It also fails when a file's ``evaluation_interval`` does not divide an ``eval_time`` in it or the
+``for:`` or ``keep_firing_for:`` of an alert it tests: on such a grid the test cannot tell the
+alert's hold from a longer or a shorter one.
+
 Usage:
     python scripts/check-promtool-test-cost.py [--tests-dir DIR] [--top N]
 
-Exits 0 inside the budget, 1 over it and 2 when a test or rule file cannot be read.
+Exits 0 when both hold, 1 when one does not and 2 when a test or rule file cannot be read or a
+tested alert is not in the rule files.
 """
 
 from __future__ import annotations
@@ -60,9 +65,29 @@ HINT = (
     "interval:, or shorten their timelines (monitoring/README.md, 'What a rule test costs')."
 )
 
+# The keys of an alerting rule that hold its state for a time.
+HOLD_KEYS = ("for", "keep_firing_for")
+
 
 class CostError(Exception):
     """A test or rule file the cost cannot be computed from."""
+
+
+@dataclass(frozen=True)
+class TestFile:
+    """One promtool test file with the rules it loads.
+
+    Attributes:
+        path: The test file.
+        interval_ms: Its ``evaluation_interval`` in milliseconds.
+        rules: The rules its ``rule_files`` load.
+        groups: Its test groups.
+    """
+
+    path: Path
+    interval_ms: int
+    rules: list[dict]
+    groups: list[dict]
 
 
 @dataclass(frozen=True)
@@ -134,10 +159,10 @@ def load_yaml(path: Path) -> dict:
 
 
 @cache
-def count_rules(rule_file: Path) -> int:
-    """Count the alerting and recording rules of every group in one rule file."""
+def load_rules(rule_file: Path) -> tuple[dict, ...]:
+    """Read the alerting and recording rules of every group in one rule file."""
     groups = load_yaml(rule_file).get("groups") or []
-    return sum(len(group.get("rules") or []) for group in groups)
+    return tuple(rule for group in groups for rule in group.get("rules") or [])
 
 
 def rule_paths(test_file: Path, patterns: list[str]) -> list[Path]:
@@ -155,29 +180,81 @@ def rule_paths(test_file: Path, patterns: list[str]) -> list[Path]:
     return paths
 
 
-def group_steps(test_file: Path, index: int, group: dict, interval_ms: int) -> int:
-    """Count the evaluation steps of one test group, from its start to its latest ``eval_time``."""
-    where = f"{test_file} tests[{index}]"
-    cases = (group.get("alert_rule_test") or []) + (group.get("promql_expr_test") or [])
-    latest = max((parse_duration_ms(c.get("eval_time"), where) for c in cases), default=0)
-    return latest // interval_ms + 1
-
-
-def file_cost(test_file: Path) -> FileCost:
-    """Compute what one promtool test file costs.
+def read_test_file(test_file: Path) -> TestFile:
+    """Read one promtool test file and the rules it loads.
 
     Raises:
-        CostError: The file, a rule file or a duration in it cannot be read.
+        CostError: The file, a rule file or its ``evaluation_interval`` cannot be read.
     """
     doc = load_yaml(test_file)
     interval_value = doc.get("evaluation_interval", DEFAULT_INTERVAL)
     interval_ms = parse_duration_ms(interval_value, f"{test_file} evaluation_interval")
     if interval_ms <= 0:
         raise CostError(f"{test_file}: evaluation_interval must be positive")
-    rules = sum(count_rules(p) for p in rule_paths(test_file, doc.get("rule_files") or []))
-    groups = doc.get("tests") or []
-    steps = sum(group_steps(test_file, i, g, interval_ms) for i, g in enumerate(groups))
-    return FileCost(test_file, steps, rules, interval_ms)
+    paths = rule_paths(test_file, doc.get("rule_files") or [])
+    rules = [rule for path in paths for rule in load_rules(path)]
+    return TestFile(test_file, interval_ms, rules, doc.get("tests") or [])
+
+
+def eval_times_ms(test_file: TestFile, index: int) -> list[int]:
+    """List every ``eval_time`` of one test group, ``promql_expr_test`` cases included."""
+    group = test_file.groups[index]
+    where = f"{test_file.path} tests[{index}]"
+    cases = (group.get("alert_rule_test") or []) + (group.get("promql_expr_test") or [])
+    return [parse_duration_ms(c.get("eval_time"), where) for c in cases]
+
+
+def file_cost(test_file: TestFile) -> FileCost:
+    """Compute what one promtool test file costs, each group up to its latest ``eval_time``.
+
+    Raises:
+        CostError: A duration in the file cannot be read.
+    """
+    steps = sum(
+        max(eval_times_ms(test_file, i), default=0) // test_file.interval_ms + 1
+        for i in range(len(test_file.groups))
+    )
+    return FileCost(test_file.path, steps, len(test_file.rules), test_file.interval_ms)
+
+
+def tested_holds(test_file: TestFile) -> list[tuple[str, int]]:
+    """List what each tested alert holds for, as a label for the report and milliseconds.
+
+    Raises:
+        CostError: A tested alert is in none of the rule files, or its hold cannot be read.
+    """
+    tested = {
+        case.get("alertname")
+        for group in test_file.groups
+        for case in group.get("alert_rule_test") or []
+    }
+    holds = []
+    for name in sorted(tested, key=str):
+        rules = [rule for rule in test_file.rules if rule.get("alert") == name]
+        if not rules:
+            raise CostError(f"{test_file.path}: rule_files define no alert {name!r}")
+        for rule in rules:
+            for key in HOLD_KEYS:
+                hold_ms = parse_duration_ms(rule.get(key, 0), f"{name} {key}")
+                holds.append((f"{key}: {format_duration(hold_ms)} of {name}", hold_ms))
+    return holds
+
+
+def grid_misfits(test_file: TestFile) -> list[str]:
+    """Name every ``eval_time`` and hold the file's ``evaluation_interval`` does not divide.
+
+    Raises:
+        CostError: A duration cannot be read or a tested alert is in none of the rule files.
+    """
+    times = {ms for i in range(len(test_file.groups)) for ms in eval_times_ms(test_file, i)}
+    spans = [(f"eval_time: {format_duration(ms)}", ms) for ms in sorted(times)]
+    spans += tested_holds(test_file)
+    interval = format_duration(test_file.interval_ms)
+    return [
+        f"{test_file.path.name}: evaluation_interval {interval} does not divide {label}"
+        for label, ms in spans
+        if ms % test_file.interval_ms
+    ]
 
 
 def describe(cost: FileCost, total: int) -> str:
@@ -190,7 +267,7 @@ def describe(cost: FileCost, total: int) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Sum the cost of every test file, print it and compare it with the budget."""
+    """Compare the cost of all test files with the budget and check the grid of each."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--tests-dir", type=Path, default=DEFAULT_TESTS_DIR)
     parser.add_argument("--top", type=int, default=10, help="costliest files to list")
@@ -201,7 +278,9 @@ def main(argv: list[str] | None = None) -> int:
         print(f"ERROR: no {TEST_FILE_GLOB} under {args.tests_dir}; this check checked nothing")
         return 2
     try:
-        costs = sorted((file_cost(f) for f in test_files), key=lambda c: -c.evaluations)
+        loaded = [read_test_file(f) for f in test_files]
+        costs = sorted((file_cost(f) for f in loaded), key=lambda c: -c.evaluations)
+        misfits = [misfit for f in loaded for misfit in grid_misfits(f)]
     except CostError as e:
         print(f"ERROR: {e}")
         return 2
@@ -217,8 +296,11 @@ def main(argv: list[str] | None = None) -> int:
         print(describe(cost, total))
     if total > BUDGET:
         print(f"FAIL: the alert rule unit tests are over the budget. {HINT}")
-        return 1
-    return 0
+    if misfits:
+        print("FAIL: an evaluation grid does not fit what its file tests:")
+        for misfit in misfits:
+            print(f"  {misfit}")
+    return 1 if total > BUDGET or misfits else 0
 
 
 if __name__ == "__main__":

@@ -1,7 +1,7 @@
 rule_files:
   - ../alerts/business.yml
 
-evaluation_interval: 30m
+evaluation_interval: 10m
 
 tests:
   - name: fires - one client is refused at a steady rate for three hours
@@ -15,6 +15,9 @@ tests:
         values: "0+50x240"
     alert_rule_test:
       - eval_time: 90m
+        alertname: ExchangeCatalogLimitSustained
+        exp_alerts: []
+      - eval_time: 2h
         alertname: ExchangeCatalogLimitSustained
         exp_alerts: []
       - eval_time: 3h

@@ -122,7 +122,7 @@ expect_status "the repository's alert rule tests stay inside the budget" 0 "(ins
 
 FIXTURE="$(new_fixture)"
 run_checker --tests-dir "${FIXTURE}/tests"
-expect_status "steps run from 0 to each group's latest eval_time, promql cases included" 0 \
+expect_status "steps run from each group's start to its latest eval_time, promql cases included" 0 \
   "1 files cost 216 rule evaluations"
 rm -rf "$FIXTURE"
 
@@ -137,7 +137,7 @@ FIXTURE="$(new_fixture)"
 rewrite_or_die "${FIXTURE}/tests/cost_test.yml" 's|^  - interval: 1m$|&\n    start_timestamp: 777600|' \
   "a late start"
 run_checker --tests-dir "${FIXTURE}/tests"
-expect_status "a start_timestamp adds no steps" 0 "1 files cost 216 rule evaluations"
+expect_status "a start_timestamp is never counted as elapsed time" 0 "1 files cost 216 rule evaluations"
 rm -rf "$FIXTURE"
 
 FIXTURE="$(new_fixture)"
@@ -166,6 +166,63 @@ rewrite_or_die "${FIXTURE}/tests/cost_test.yml" 's|eval_time: 1h$|eval_time: 100
 run_checker --tests-dir "${FIXTURE}/tests"
 expect_status "a total over the budget fails and names the file" 1 "cost_test.yml"
 expect_status "the failure says how to bring the cost down" 1 "Raise evaluation_interval"
+rm -rf "$FIXTURE"
+
+FIXTURE="$(new_fixture)"
+rewrite_or_die "${FIXTURE}/tests/cost_test.yml" '1i\
+evaluation_interval: 5m' "a five-minute grid"
+rewrite_or_die "${FIXTURE}/alerts/three.yml" 's|- alert: First$|&\n        for: 12m|' \
+  "a hold the grid does not divide"
+run_checker --tests-dir "${FIXTURE}/tests"
+expect_status "a grid that does not divide the for: of a tested alert fails" 1 \
+  "cost_test.yml: evaluation_interval 5m does not divide for: 12m of First"
+rm -rf "$FIXTURE"
+
+FIXTURE="$(new_fixture)"
+rewrite_or_die "${FIXTURE}/tests/cost_test.yml" '1i\
+evaluation_interval: 5m' "a five-minute grid"
+rewrite_or_die "${FIXTURE}/alerts/three.yml" 's|- alert: First$|&\n        keep_firing_for: 12m|' \
+  "a keep_firing_for the grid does not divide"
+run_checker --tests-dir "${FIXTURE}/tests"
+expect_status "a grid that does not divide the keep_firing_for: of a tested alert fails" 1 \
+  "evaluation_interval 5m does not divide keep_firing_for: 12m of First"
+rm -rf "$FIXTURE"
+
+FIXTURE="$(new_fixture)"
+rewrite_or_die "${FIXTURE}/tests/cost_test.yml" '1i\
+evaluation_interval: 5m' "a five-minute grid"
+rewrite_or_die "${FIXTURE}/tests/cost_test.yml" 's|eval_time: 30m$|eval_time: 32m|' \
+  "an eval_time the grid does not divide"
+run_checker --tests-dir "${FIXTURE}/tests"
+expect_status "a grid that does not divide an eval_time fails" 1 \
+  "evaluation_interval 5m does not divide eval_time: 32m"
+rm -rf "$FIXTURE"
+
+FIXTURE="$(new_fixture)"
+rewrite_or_die "${FIXTURE}/tests/cost_test.yml" '1i\
+evaluation_interval: 5m' "a five-minute grid"
+rewrite_or_die "${FIXTURE}/alerts/three.yml" 's|- alert: Third$|&\n        for: 12m|' \
+  "a hold of an alert the file does not test"
+run_checker --tests-dir "${FIXTURE}/tests"
+expect_status "the for: of an alert the file does not test is left alone" 0 "(inside)"
+rm -rf "$FIXTURE"
+
+FIXTURE="$(new_fixture)"
+rewrite_or_die "${FIXTURE}/tests/cost_test.yml" '1i\
+evaluation_interval: 5m' "a five-minute grid"
+rewrite_or_die "${FIXTURE}/alerts/three.yml" 's|- alert: First$|&\n        for: 10m|' "a hold that fits"
+rewrite_or_die "${FIXTURE}/alerts/three.yml" 's|- alert: Third$|- alert: First\n        for: 12m|' \
+  "a second rule of the same name with a hold that does not"
+run_checker --tests-dir "${FIXTURE}/tests"
+expect_status "every rule of a tested name is checked, not only the first" 1 \
+  "evaluation_interval 5m does not divide for: 12m of First"
+rm -rf "$FIXTURE"
+
+FIXTURE="$(new_fixture)"
+rewrite_or_die "${FIXTURE}/alerts/three.yml" 's|- alert: First$|- alert: Renamed|' "a renamed alert"
+run_checker --tests-dir "${FIXTURE}/tests"
+expect_status "a tested alert no rule file defines fails instead of being skipped" 2 \
+  "rule_files define no alert 'First'"
 rm -rf "$FIXTURE"
 
 FIXTURE="$(new_fixture)"
