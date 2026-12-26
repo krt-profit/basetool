@@ -193,12 +193,12 @@ so does an entry that a migration claims after all or that lies above the tip.
 - **V557** — kept free and given up with V556.
 - **V558** — kept free and given up with V556.
 - **V559** — kept free and given up with V556.
-- **V565** — kept free for the storage-place migrations of #4375, which ended below it; the
-  starmap migrations already started at V570.
-- **V566** — kept free and given up with V565.
-- **V567** — kept free and given up with V565.
-- **V568** — kept free and given up with V565.
-- **V569** — kept free and given up with V565.
+- **V566** — reserved for a migration of the P4K import preview; the starmap migrations of #4376
+  already start at V570.
+- **V567** — reserved for a migration of the P4K cargo roles; the starmap migrations of #4376
+  already start at V570.
+- **V568** — kept free below the starmap migrations of #4376, which start at V570, and not used.
+- **V569** — kept free below the starmap migrations of #4376, which start at V570, and not used.
 
 A pull request that gives up a number after a higher one has merged adds the number here,
 with its reason, in the same change.

@@ -4821,7 +4821,7 @@ alerts never carry `source="P4K"`.
   `changed` rows count the starmap objects, its `unmatched` rows the UEX location rows the run left
   unlinked, and `basetool_p4k_review_cases_open` its open link reviews
   ([ADR-0345](../adr/0345-the-p4k-starmap-tree-leads-and-uex-locations-link-to-it.md)) and its
-  storage places whose player storage the game no longer offers (REQ-P4K-088). The shop
+  storage places whose object left the game or no longer offers player storage (REQ-P4K-088). The shop
   kind is `kind="SHOP"`: its `matched`, `added` and `changed` rows count the shops, its `unmatched`
   rows the shops the run left without a UEX terminal, and `basetool_p4k_review_cases_open` their
   open link reviews
@@ -4856,7 +4856,7 @@ alerts never carry `source="P4K"`.
 - **UEX places without a storage place.**
   `basetool_catalogue_uex_places_unconfirmed{state}` (`UnconfirmedUexPlaceGauges`) counts the live UEX cities and space stations
   without a storage place whose proposal was not dismissed, `state` being `proposed` or `waiting`
-  (no starmap object yet), and
+  (no starmap object, or one that left the game or was hidden), and
   `basetool_catalogue_uex_place_unconfirmed_oldest_age_seconds` the age of the oldest (REQ-P4K-086),
   counted from when its row was stored, went live or lost its storage place, whichever came last, and
   `0` while there is none. Both are read on every sample; the dashboard below shows them under the
