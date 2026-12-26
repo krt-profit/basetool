@@ -2564,7 +2564,10 @@ A filter, a search or a pager is not unsaved data, and the guard must not treat 
   read; a clear removes either mark.
 - **A page can watch work of its own.** `watchUnsavedWork(holds)` keeps the guard armed while `holds()`
   says that something would be lost, such as a write under way; neither a submit nor
-  `resetUnsavedChanges()` ends that. `leaveUnasked()` lets a member who chose to leave go.
+  `resetUnsavedChanges()` ends that. `leaveUnasked()` lets a member who chose to leave go once: when the
+  page stays, as after a link that starts a download, the guard asks again. It keeps the forms' drafts.
+  The reload after an org-unit switch says that input is lost, so it clears the marks first, which drops
+  the drafts.
 
 **Acceptance**
 

@@ -86,6 +86,34 @@ test('leaving asks while a save waits for an edit', async () => {
     assert.equal(it.dialogs()[0]?.id, 'unsaved-changes-modal');
 });
 
+test('a member who chose to leave goes without a second question', async () => {
+    const it = openLoadoutPage({ net: slow('PUT', '/equipment') });
+    await it.type(it.quality('nose'), '700');
+    await it.page.tabTo(it.tab('l2'));
+    await it.idle();
+    await it.page.click(it.save());
+    await it.page.click(it.find('#elsewhere'));
+    await it.page.click(it.find('#unsaved-leave-btn'));
+    assert.equal(it.page.left, 'http://localhost/dashboard');
+    assert.equal(it.page.asked, 0);
+});
+
+test('leaving asks again when the page stayed after the choice to leave', async () => {
+    const it = openLoadoutPage();
+    await it.type(it.quality('nose'), '700');
+    await it.page.tabTo(it.tab('l2'));
+    await it.idle();
+    for (const leaves of [true, false]) {
+        const { navigate } = it.page;
+        if (!leaves) it.page.navigate = () => {};
+        await it.page.click(it.find('#elsewhere'));
+        await it.page.click(it.find('#unsaved-leave-btn'));
+        it.page.navigate = navigate;
+        await it.page.click(it.find('#unsaved-stay-btn'));
+        assert.equal(it.asksToLeave(), true);
+    }
+});
+
 test('leaving asks while a save is under way and after it got lost', async () => {
     const it = openLoadoutPage({
         net: ({ method }) => ({ delay: method === 'PUT' ? 1000 : 20, lost: method === 'PUT' }),

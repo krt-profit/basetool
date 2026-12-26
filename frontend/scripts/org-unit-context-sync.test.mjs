@@ -25,7 +25,8 @@
 
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import { flattenModule } from './flatten-module.mjs';
+import { BrowserPage } from './browser-page.mjs';
+import { flattenModule, linkModules } from './flatten-module.mjs';
 
 const STUBS = {
     '/js/kernel/krt-modal.js': [
@@ -37,7 +38,8 @@ const STUBS = {
     ].join('\n'),
     '/js/kernel/unsaved-changes.js': [
         'function hasUnsavedChanges() { return __page.dirty; }',
-        'function leaveUnasked() { __page.dirty = false; }',
+        'function resetUnsavedChanges() { __page.dirty = false; }',
+        'function leaveUnasked() {}',
     ].join('\n'),
 };
 
@@ -181,11 +183,11 @@ let failures = 0;
  * Runs one named case, recording rather than throwing so every case reports.
  *
  * @param {string} name the case's name
- * @param {() => void} fn the case
+ * @param {() => void | Promise<void>} fn the case
  */
-function test(name, fn) {
+async function test(name, fn) {
     try {
-        fn();
+        await fn();
         console.log(`ok - ${name}`);
     } catch (e) {
         failures += 1;
@@ -193,7 +195,7 @@ function test(name, fn) {
     }
 }
 
-test('a page announces its context on the channel, a navigation as no followed reload', () => {
+await test('a page announces its context on the channel, a navigation as no followed reload', () => {
     const tab = openTab();
     const page = tab.load(HEL);
     assert.equal(page.channels.length, 1);
@@ -201,20 +203,20 @@ test('a page announces its context on the channel, a navigation as no followed r
     assert.deepEqual(page.posted(), [{ context: HEL, followed: false }]);
 });
 
-test('a page without a context takes no part', () => {
+await test('a page without a context takes no part', () => {
     const tab = openTab();
     const page = tab.load('');
     assert.equal(page.channels.length, 0);
 });
 
-test('a clean tab that shows another context reloads for the announced one', () => {
+await test('a clean tab that shows another context reloads for the announced one', () => {
     const tab = openTab();
     tab.load(HEL).receive(announced(ARGON));
     assert.equal(tab.reloads, 1);
     assert.deepEqual(tab.load(ARGON).posted(), [{ context: ARGON, followed: true }]);
 });
 
-test('an announcement of the own context, or of none, changes nothing', () => {
+await test('an announcement of the own context, or of none, changes nothing', () => {
     const tab = openTab();
     const page = tab.load(HEL);
     page.receive(announced(HEL));
@@ -226,7 +228,7 @@ test('an announcement of the own context, or of none, changes nothing', () => {
     assert.equal(page.state.modalOpen, false);
 });
 
-test('a tab with unsaved input asks through the KRT dialog instead of reloading', () => {
+await test('a tab with unsaved input asks through the KRT dialog instead of reloading', () => {
     const tab = openTab();
     const page = tab.load(HEL, { dirty: true });
     page.receive(announced(ARGON));
@@ -237,7 +239,7 @@ test('a tab with unsaved input asks through the KRT dialog instead of reloading'
     assert.equal(tab.reloads, 0);
 });
 
-test('the dialog reloads for the latest announcement and drops the unsaved input first', () => {
+await test('the dialog reloads for the latest announcement and drops the unsaved input first', () => {
     const tab = openTab();
     const page = tab.load(HEL, { dirty: true });
     page.receive(announced(ARGON));
@@ -252,7 +254,7 @@ test('the dialog reloads for the latest announcement and drops the unsaved input
     assert.equal(tab.reloads, 2);
 });
 
-test('the dialog closes and keeps the input when the other tab returns to this context', () => {
+await test('the dialog closes and keeps the input when the other tab returns to this context', () => {
     const tab = openTab();
     const page = tab.load(HEL, { dirty: true });
     page.receive(announced(ARGON));
@@ -266,7 +268,7 @@ test('the dialog closes and keeps the input when the other tab returns to this c
     assert.deepEqual(tab.load(HEL).posted(), [{ context: HEL, followed: true }]);
 });
 
-test('a reload that missed the context ignores the followed announcements of it', () => {
+await test('a reload that missed the context ignores the followed announcements of it', () => {
     const tab = openTab();
     tab.load(HEL).receive(announced(ARGON));
     const page = tab.load(HEL);
@@ -275,7 +277,7 @@ test('a reload that missed the context ignores the followed announcements of it'
     assert.equal(tab.reloads, 1, 'two tabs that disagree stop after one round');
 });
 
-test('a later switch to the context a reload once missed still reloads the tab', () => {
+await test('a later switch to the context a reload once missed still reloads the tab', () => {
     const tab = openTab();
     tab.load(HEL).receive(announced(ARGON));
     const page = tab.load(HEL);
@@ -283,7 +285,7 @@ test('a later switch to the context a reload once missed still reloads the tab',
     assert.equal(tab.reloads, 2);
 });
 
-test('the reload-loop guard lives only for the page that reload rendered', () => {
+await test('the reload-loop guard lives only for the page that reload rendered', () => {
     const tab = openTab();
     tab.load(HEL).receive(announced(ARGON));
     tab.load(HEL);
@@ -291,6 +293,70 @@ test('the reload-loop guard lives only for the page that reload rendered', () =>
     assert.deepEqual(later.posted(), [{ context: HEL, followed: false }]);
     later.receive(announced(ARGON, true));
     assert.equal(tab.reloads, 2);
+});
+
+/**
+ * Opens a page with a form that keeps drafts, with the real guard, drafts and dialog.
+ *
+ * @returns {{ page: BrowserPage, drafts: Map<string, string>, announce: (data: object) => void }} the
+ *     page, the drafts of its tab and what another tab announces
+ */
+function openDraftedPage() {
+    const drafts = new Map();
+    const channels = [];
+    const page = new BrowserPage({
+        url: 'http://localhost/refinery-orders/create',
+        markup: `<main data-active-org-unit-context="${HEL}" data-krt-draft-scope="member">
+            <form data-krt-draft="order"><input type="text" name="note" id="note"></form></main>
+            <dialog class="krt-modal-overlay is-hidden" id="org-unit-changed-modal"><div class="krt-modal">
+            <button type="button" id="org-unit-changed-reload-btn">Neu laden</button></div></dialog>`,
+        fetch: () => Promise.reject(new TypeError('offline')),
+        globals: {
+            localStorage: { length: 0 },
+            sessionStorage: {
+                get length() {
+                    return drafts.size;
+                },
+                key: (at) => [...drafts.keys()][at] ?? null,
+                getItem: (key) => drafts.get(key) ?? null,
+                setItem: (key, value) => drafts.set(key, value),
+                removeItem: (key) => drafts.delete(key),
+            },
+            BroadcastChannel: class {
+                addEventListener(_type, handler) {
+                    channels.push(handler);
+                }
+
+                postMessage() {}
+            },
+        },
+    });
+    page.run(
+        linkModules([
+            'kernel/unsaved-changes.js',
+            'kernel/krt-drafts.js',
+            'kernel/org-unit-context-sync.js',
+        ]),
+    );
+    return { page, drafts, announce: (data) => channels.forEach((hear) => hear({ data })) };
+}
+
+/** The drafts of forms a tab keeps. */
+const formsIn = (drafts) => [...drafts.keys()].filter((key) => key.startsWith('krt-draft:'));
+
+await test('the reload of the dialog drops the draft of the typed text', async () => {
+    const { page, drafts, announce } = openDraftedPage();
+    await page.click(page.document.getElementById('note'));
+    await page.key('x');
+    await page.clock.pass(1000);
+    assert.equal(formsIn(drafts).length, 1);
+    await page.key('y');
+    announce(announced(ARGON));
+    await page.click(page.document.getElementById('org-unit-changed-reload-btn'));
+    assert.equal(page.asked, 0);
+    assert.equal(page.left, 'http://localhost/refinery-orders/create');
+    assert.deepEqual(formsIn(drafts), []);
+    assert.deepEqual(page.failures, []);
 });
 
 if (failures) {

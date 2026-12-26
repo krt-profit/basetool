@@ -2290,9 +2290,8 @@ val testOrgUnitContextSyncJs =
     "npmSetup",
   ) {
     inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
-    inputs.file(
-      layout.projectDirectory.file("src/main/resources/static/js/kernel/org-unit-context-sync.js"),
-    )
+    inputs.file(layout.projectDirectory.file("scripts/browser-page.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
   }
 
 val vendorThreeScript = layout.projectDirectory.file("scripts/vendor-three.mjs")

@@ -116,7 +116,9 @@ function harness(forms) {
                 return forms.filter((form) => marks.some((mark) => form.hasAttribute(mark)));
             },
         },
-        addEventListener() {},
+        addEventListener(type, handler) {
+            (listeners[type] ||= []).push(handler);
+        },
     });
     context.window = context;
     vm.runInContext(SOURCE, context);
@@ -133,6 +135,13 @@ function harness(forms) {
         release: (form) => context.releaseUnsavedChanges(form),
         watch: (holds) => context.watchUnsavedWork(holds),
         leave: () => context.leaveUnasked(),
+        /** Leaves the page; answers whether the browser asks first. */
+        asks() {
+            let asked = false;
+            const event = { preventDefault: () => (asked = true) };
+            listeners.beforeunload.forEach((handler) => handler(event));
+            return asked;
+        },
     };
 }
 
@@ -238,13 +247,18 @@ test('work the page watches keeps the guard armed through a submit and a reset',
     assert.equal(h.isDirty(), false);
 });
 
-test('a member who chose to leave is not asked for the watched work', () => {
+test('a member who chose to leave is not asked, and is asked again on a page that stayed', () => {
     const form = new FakeForm();
     const h = harness([form]);
-    h.watch(() => true);
+    let holds = true;
+    h.watch(() => holds);
     h.fire('input', new FakeElement(form));
+    assert.equal(h.asks(), true);
     h.leave();
-    assert.equal(h.isDirty(), false);
+    assert.equal(h.asks(), false);
+    assert.equal(h.asks(), true);
+    holds = false;
+    assert.equal(h.asks(), true, 'the edited form is still there');
 });
 
 if (failures > 0) {
