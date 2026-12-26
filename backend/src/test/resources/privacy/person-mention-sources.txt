@@ -49,6 +49,7 @@ target|JOB_ORDER|job_order|comment|id|JOB_ORDER
 target|JOB_ORDER|job_order|handle|id|JOB_ORDER
 target|LOADOUT|loadout_share_report|report_text|id|null
 target|LOADOUT|loadout_share_report|reported_name|id|null
+target|LOADOUT|loadout_value_report|report_text|id|null
 target|LOADOUT|ship_loadout_note|note|id|null|withheld
 target|LOADOUT|ship_loadout|erkul_url|id|null
 target|LOADOUT|ship_loadout|name|id|null

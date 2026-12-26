@@ -18,6 +18,12 @@ GAUGE|basetool.job.order.invalid.responsibility|{}|null
 GAUGE|basetool.job.order.open.count|{status=IN_PROGRESS}|null
 GAUGE|basetool.job.order.open.count|{status=OPEN}|null
 GAUGE|basetool.job.order.open.oldest.age|{}|seconds
+GAUGE|basetool.loadout.disputed.values|{}|null
+GAUGE|basetool.loadout.report.oldest.open|{}|seconds
+GAUGE|basetool.loadout.reports|{kind=share, state=closed}|null
+GAUGE|basetool.loadout.reports|{kind=share, state=open}|null
+GAUGE|basetool.loadout.reports|{kind=value, state=closed}|null
+GAUGE|basetool.loadout.reports|{kind=value, state=open}|null
 GAUGE|basetool.loadouts|{state=active}|null
 GAUGE|basetool.loadouts|{state=dormant}|null
 GAUGE|basetool.loadouts|{state=shared}|null
