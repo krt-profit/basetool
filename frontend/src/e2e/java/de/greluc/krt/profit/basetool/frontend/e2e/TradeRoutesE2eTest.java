@@ -20,7 +20,6 @@
 package de.greluc.krt.profit.basetool.frontend.e2e;
 
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
-import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.JsonArray;
@@ -36,7 +35,6 @@ import com.microsoft.playwright.Playwright;
 import com.microsoft.playwright.Route;
 import com.microsoft.playwright.options.BoundingBox;
 import java.nio.file.Path;
-import java.time.Duration;
 import java.util.UUID;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.AfterAll;
@@ -82,9 +80,6 @@ class TradeRoutesE2eTest {
   /** Below how many pixels under the bar a tile counts as brought to it. */
   private static final int NEAR = 48;
 
-  private static final Duration SWITCH_POLL = Duration.ofSeconds(2);
-  private static final Duration SWITCH_WAIT = Duration.ofSeconds(60);
-
   /** A phone, a tablet and two desktops, the last width being the one the tests go on with. */
   private static final int[] WINDOW_WIDTHS = {PHONE_WIDTH, TABLET_WIDTH, 1024, 1600};
 
@@ -101,20 +96,7 @@ class TradeRoutesE2eTest {
     seeder.ensureIridiumMembership(USERNAME, PASSWORD);
     seeder.seedSql("/trade-routes-e2e-seed.sql");
     seeder.showSeededMapObject(USERNAME, PASSWORD, MINE);
-    seeder.switchTradeRoutesOn(USERNAME, PASSWORD);
-    awaitTheTool();
-  }
-
-  /** Waits until the pages know the switch, whose last answer they keep for half a minute. */
-  private static void awaitTheTool() {
-    try (BrowserContext context = signedIn(new Browser.NewContextOptions())) {
-      Page page = context.newPage();
-      await("the route tool opens")
-          .pollInSameThread()
-          .pollInterval(SWITCH_POLL)
-          .atMost(SWITCH_WAIT)
-          .until(() -> E2eSupport.navigate(page, STACK.baseUrl() + "/trade-routes").ok());
-    }
+    RouteTool.switchOn(browser, STACK.baseUrl(), USERNAME, PASSWORD);
   }
 
   /** Releases the browser and the Playwright driver process. */

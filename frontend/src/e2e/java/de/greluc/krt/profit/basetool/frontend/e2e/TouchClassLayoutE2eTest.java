@@ -296,7 +296,10 @@ class TouchClassLayoutE2eTest {
             SELECTED_DEVICES.isEmpty() || SELECTED_DEVICES.contains(viewport.toString()));
   }
 
-  /** Seeds a starmap object for the managed stack and captures a reusable authenticated session. */
+  /**
+   * Seeds a starmap object and switches the route tool on for the managed stack, and captures a
+   * reusable authenticated session.
+   */
   @BeforeAll
   void setUp() {
     if (STACK.managesStack()) {
@@ -304,6 +307,9 @@ class TouchClassLayoutE2eTest {
     }
     playwright = Playwright.create();
     browser = E2eSupport.launchBrowser(playwright, STACK.managesStack());
+    if (STACK.managesStack()) {
+      RouteTool.switchOn(browser, STACK.baseUrl(), USERNAME, PASSWORD);
+    }
     storageState =
         E2eSupport.authenticatedStorageState(browser, STACK.baseUrl(), USERNAME, PASSWORD);
   }
