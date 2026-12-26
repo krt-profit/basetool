@@ -122,8 +122,7 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
   elsewhere (owner decision 2026-12-26):
   - The name of a celestial body and its line may pass over markers, signs and other bodies, but not
     over another name, a name's line, a button, a filter chip or the edge of the map. Only in the
-    first 300 ms after its return a name may still lie over a line, a button, a chip
-    or the edge.
+    first 300 ms after its return a name may still lie over a line, a button, a chip or the edge.
   - A name with a line that stands within 10 px of another body is left out, as at rest.
   - The name of a place is left out as soon as something is in its way, and comes back at rest.
   - The name of a body that was left out comes back at its own place, after 300 ms at the earliest, and

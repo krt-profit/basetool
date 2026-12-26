@@ -250,7 +250,7 @@ for (const [name, View] of [
         const names = { kept: before.kept, moving: true, now: 0 };
         return placeLabels([one], { ...SIZE, chips: [chip] }, chosenState, nothing, names).labels;
     };
-    assert.deepEqual(underChip(station, null), [], 'the name of a place goes under a chip');
+    assert.deepEqual(underChip(station, null), [], 'the name of a place is left out under a chip');
     const [clear] = underChip(station, 'hurston');
     assert.ok(clear && !covers(clear.box, chip), 'the chosen name moves clear of a chip');
 
