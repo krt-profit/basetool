@@ -124579,6 +124579,10 @@
       "MissionRouteDetail" : {
         "type" : "object",
         "properties" : {
+          "maxStops" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
           "plan" : {
             "$ref" : "#/components/schemas/TradeRoute"
           },

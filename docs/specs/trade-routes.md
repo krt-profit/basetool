@@ -1090,7 +1090,8 @@ engine. The web calls are `POST /api/v1/trade-routes/jobs/{replan,optimise,candi
    Without a base it runs from a request and a stop sequence. Fast lane.
 2. **Optimise with pinned stops:** stops held at given positions; free positions and forced
    terminals are searched up to the greater of n and the current stop count. An n above today's
-   search limit is lowered to it. Search lane; a route longer than that limit is refused.
+   search limit is lowered to it, and the result keeps the lowered n as the number it was searched
+  with. Search lane; a route longer than that limit is refused.
 3. **Candidates for a position:** the 10 best terminals for a stop inserted at position i,
    optionally for one commodity. Without a base it runs from a request and a start terminal (the
    build start). For the last position it adds the **onward estimate**: the best single hop from the
@@ -2422,6 +2423,8 @@ Recorded in
   or for a new one. The stops of the stored route can be fixed beside the fleet; with a fixed stop
   the search works as in REQ-TRADE-058, without one the whole route is searched anew. The search
   counts with the stored stop times, which the form says beside them.
+- A stored request for more stops than a search plans today is lowered to today's limit, with and
+  without a fixed stop. The tile then names that limit beside the fixed stops.
 - The result replaces the stored plan only when the manager adopts it ("In den Einsatz
   übernehmen"); the notice of REQ-TRADE-100 follows.
 
@@ -2429,6 +2432,8 @@ Recorded in
 
 - [x] A fleet search changes nothing stored until it is adopted.
 - [x] A fleet search keeps the fixed stops of the stored route at their positions.
+- [x] A fleet search for a route whose request lies above today's limit starts, and the tile names the
+  limit.
 
 **Enforced by:** `MissionRoutesControllerTest`, `MissionRouteJobsTest`, `RouteChoicesTest`,
 `:frontend:testMissionRoutesPageJs`

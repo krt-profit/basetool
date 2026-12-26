@@ -160,7 +160,7 @@ export class MissionRoutePanel {
             {
                 route: () => this.route(),
                 mission: () => ports.routes(),
-                plan: () => this.detail?.plan,
+                detail: () => this.detail,
                 drives: this.drives,
                 searchStops: ports.choices.limits.searchStops,
             },

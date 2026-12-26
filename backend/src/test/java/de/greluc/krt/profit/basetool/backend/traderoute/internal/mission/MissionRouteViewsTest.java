@@ -142,13 +142,15 @@ class MissionRouteViewsTest {
     RouteData data = new RouteWorld().bugs(before.stops().getFirst().terminalId(), 4).data();
     when(source.current()).thenReturn(data);
 
-    TradeRoute plan = views.read(MISSION, route.getId()).plan();
+    MissionRouteDetail read = views.read(MISSION, route.getId());
+    TradeRoute plan = read.plan();
 
     assertThat(plan.stops().getFirst().bugs())
         .isNotNull()
         .returns(BigDecimal.valueOf(4), RatingAggregate::value);
     assertThat(plan.stops()).extracting(TradeRouteStop::danger).containsOnlyNulls();
     assertThat(plan.title()).isEqualTo(before.title());
+    assertThat(read.maxStops()).isEqualTo(3);
     assertThat(route.getContent().getRoute()).isEqualTo(before);
   }
 

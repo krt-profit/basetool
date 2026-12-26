@@ -363,6 +363,7 @@ public final class RouteWorld implements TradeCatalogueLabels {
     MemberStopOverheadsService overheads = mock(MemberStopOverheadsService.class);
     when(overheads.effective(any()))
         .thenReturn(new RouteStopTimes(new KindMinutes(5, 5, 5, 5), new KindMinutes(1, 1, 1, 1)));
+    lenient().when(overheads.withDefaults(any())).thenAnswer(call -> call.getArgument(0));
     TradeCatalogueReader catalogue = mock(TradeCatalogueReader.class);
     return new RouteRequestResolver(
         () -> data,
