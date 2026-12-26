@@ -61,10 +61,9 @@ public class PatchChangeBackendClient {
 
   /**
    * How long the preview and the trigger may take: both run every effect for every org unit in one
-   * backend transaction (REQ-PATCH-005), so they get more than the ordinary call budget but stay
-   * inside the edge's 90-second proxy read timeout.
+   * backend transaction (REQ-PATCH-005).
    */
-  static final Duration EFFECTS_RESPONSE_BUDGET = Duration.ofSeconds(80);
+  static final Duration EFFECTS_RESPONSE_BUDGET = BackendApiClient.EDGE_RESPONSE_BUDGET;
 
   private static final ParameterizedTypeReference<List<PatchChangeDto>> HISTORY =
       new ParameterizedTypeReference<>() {};

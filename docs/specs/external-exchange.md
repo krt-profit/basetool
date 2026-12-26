@@ -174,9 +174,11 @@ umlaut, sharp s or German low quotation mark appears in the site's sources, the 
 the schemas outside those fixtures (`check_exchange_docs_links.py`), lints the Markdown, renders the OpenAPI document into a
 static reference from the committed schemas (`prepare_exchange_reference.py` and the Redoc bundle of
 a pinned `redoc` release, checked against its npm integrity), copies the document and the schemas
-beside it and builds the site with Jekyll, whose edit links point at `docs/exchange/` on `main`; a pull request builds, only
+beside it, builds the site with Jekyll, whose edit links point at `docs/exchange/` on `main`, and
+opens the built reference in headless Chrome, failing unless the document's title and a menu entry
+for each of its tags are drawn (`check_exchange_reference_render.py`); a pull request builds, only
 `main` deploys, and only the deploy job holds `pages: write` and `id-token: write`. The same
-checks, the Jekyll build aside, run locally in `./gradlew check` as `:frontend:checkExchangeDocs`
+checks, the Jekyll build and the browser check aside, run locally in `./gradlew check` as `:frontend:checkExchangeDocs`
 (the link and German-text check and its self-test, markdownlint from the same lockfile through the
 frontend's Node, the DPoP reference's tests and the reference preparation with its self-test; Python
 on `PATH` as `python3`, `python` on Windows, or `-PpythonExecutable`), so a page that would fail the
@@ -190,14 +192,19 @@ the reference and the repository, a section navigation from `docs/exchange/_data
 tables, and a footer with „Improve this page" (hidden on generated pages), the licence, the security
 policy and the issue tracker. It is dark-only and loads nothing from another origin: the Lato WOFF2
 files and the `basetool-*` marks are copied from the frontend at build time, so the repository holds
-one copy of each. The reference is a Jekyll page (`layout: reference`) whose Redoc theme is built at
-runtime from the stylesheet's design tokens (`docs/exchange/assets/js/reference.js`).
+one copy of each. The reference is a Jekyll page (`layout: reference`) that loads Redoc 3 as an ES
+module (`docs/exchange/assets/js/reference.js`), with its telemetry off and only the copy action of
+its page actions, and sets Redoc's CSS variables from the stylesheet's design tokens
+(`docs/exchange/assets/css/reference.css`). Its Content Security Policy admits the site's own origin
+only, so the bundle cannot fetch from Redocly's hosts either; when the bundle does not load, the
+page says so and links the OpenAPI document and the schemas.
 **One owner-approved deviation from REQ-UI-004** (@greluc, 2026-09-27): code blocks (`pre`) and
 Redoc's JSON and code samples use the generic system `monospace` (the `--font-code` token), because
 column-aligned code does not read in a proportional face; inline code and everything else stay
 Lato. `check_exchange_docs_links.py` also fails a navigation entry whose page does not exist, and the
 preparation script's self-test fails when the reference layout stops loading the bundle or the theme
-reads a token the stylesheet does not define.
+reads a token no stylesheet defines; the browser check fails when the theme sets a variable the
+bundle does not use.
 
 **Status:** the list, the onboarding page, the application template and the documentation site with
 its overview, formats, errors, versioning, changelog and authentication pages, and the MIT-licensed

@@ -606,6 +606,20 @@ do next:
   APPLY without an answer is waited for beside the first, and a job ends the wait of the oldest
   one it can answer. An answer refused as redirected counts as a
   failed read; only a gate that sends the browser to its page ends the poll.
+- **An upload has 80 seconds.** The backend reads and checks the whole catalogue before it creates
+  the preview job, so the frontend waits up to 80 seconds for its answer instead of the ordinary
+  call budget, inside the edge's 90-second proxy read timeout.
+- **An upload without an answer** (504, 502 or none) may have created its preview job, too. The page
+  says so and waits like for an APPLY, here for a preview of a file of the same size that no list
+  received before the upload held; choosing a file reads the list for that. Until the job is listed
+  or the two minutes are over, the upload button stays off and the name of the sent file stays
+  visible. The file is dropped once its job is listed, and can be sent again once the time is over.
+  While an upload is under way, neither the button nor the file picker can be used.
+- **A lost answer is told in the page, not as a toast.** These answers turn the maintenance mode on,
+  which silences every error toast (REQ-FE-040). A note beside the upload or above the list says
+  that the import may exist, and stays until the job is listed or the end of the wait is told. It
+  says not to repeat the request although the Basetool answers again, since the maintenance banner
+  then announces that saving works.
 - **The page follows a job to its end.** It reads the list every three seconds while a job waits or
   runs, and from the moment the server created one. Up to 19 failed reads in a row change nothing;
   with the 20th it stops. The same holds before the first list has arrived, when the page cannot
@@ -628,6 +642,16 @@ do next:
   has ended.
 - [x] After a 504, a 502 or no answer the page reloads the job list and keeps reading it; after any
   other error it reloads the list and keeps the dialog.
+- [x] An upload the backend answers after the ordinary call budget succeeds, and another call to the
+  import still ends at that budget.
+- [x] After a 504, a 502 or no answer to an upload or an APPLY the page says that the import may
+  exist, with the real transport, maintenance mode and toasts, until the job is listed or the time
+  is over.
+- [x] The upload button stays off for the whole wait, also for a newly chosen file; the sent file is
+  dropped when its job is listed and can be sent again when the time is over. A refused upload keeps
+  its file and can be sent again at once.
+- [x] Only a preview of a file of the same size that no list received before the upload held ends the
+  wait; a list asked for before the upload but received after it can hold that preview.
 - [x] The page keeps waiting for its APPLY when the first read of the list fails and when the APPLY of
   another preview starts or finishes meanwhile.
 - [x] An APPLY without an answer that finishes between two reads of the list refreshes the page once;
@@ -645,9 +669,9 @@ do next:
 **Enforced by:** `P4kImportJobServiceTest`, `P4kImportJobRunnerTest`, `P4kImportJobMapperTest`,
 `P4kApplyJobClaimIntegrationTest`, `P4kImportServiceBuildOrderTest`, `P4kEnumCheckConstraintTest`,
 `P4kImportFailureTextTest`, `catalogue-admin.test.mjs`, `p4k-job-poll.test.mjs`,
-`BackgroundReadGateContractTest` · **Code:** `P4kImportFailure`,
+`p4k-lost-answer.test.mjs`, `BackgroundReadGateContractTest`, `CatalogueBackendClientTest` · **Code:** `P4kImportFailure`,
 `P4kImportRefusedException`, `P4kImportJobService`, `P4kImportJobMapper`, `p4k-import.js`,
-`p4k-job-poll.js`, V555
+`p4k-job-poll.js`, `CatalogueBackendClient#UPLOAD_RESPONSE_BUDGET`, V555
 
 ### REQ-P4K-005 — every successful APPLY is recorded as a run, and every matched row names it
 

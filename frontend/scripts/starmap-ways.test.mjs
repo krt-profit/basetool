@@ -119,7 +119,12 @@ function twoSystems() {
 const way = (points, extra = {}) => ({ points, state: 'planned', look: 'route', ...extra });
 
 /** Draws a level with the given data of one layer. */
-function draw(model, focus, data, { view = new TopView(), size = SIZE, names } = {}) {
+function draw(
+    model,
+    focus,
+    data,
+    { view = new TopView(), size = SIZE, names, chosen = { selected: null, cursor: null } } = {},
+) {
     const layers = new LayerRegistry();
     layers.register({ id: 'test', name: 'Test', order: 1, on: true, supply: () => data });
     const over = layers.collect(model);
@@ -127,7 +132,7 @@ function draw(model, focus, data, { view = new TopView(), size = SIZE, names } =
     const scene = composeScene(
         view.frame(model, focus, size),
         size,
-        { selected: null, cursor: null },
+        chosen,
         { layers: over, model },
         names,
     );
@@ -590,6 +595,108 @@ function badgesAreFree({ scene, markup }, holders, about) {
             assert.ok(!covers(badge, box), `${about}: badge ${index} lies on ${what}`);
         }
     });
+}
+
+/** The box around the ring that shows the cursor or the choice at a place, as it is drawn. */
+function ringBox({ scene, markup }, { selected, cursor }) {
+    const [state, part] =
+        cursor === null ? ['is-selected', 'map-marker__disc'] : ['is-cursor', 'map-marker__cursor'];
+    const ring = new RegExp(`class="map-marker[^"]*${state}.*?${part}"[^>]* r="([\\d.]+)"`, 's');
+    const reach = Number(ring.exec(markup)[1]) + 1;
+    const [x, y] = spotOf(scene, cursor ?? selected);
+    return [x - reach, y - reach, x + reach, y + reach];
+}
+
+/** The map area of a phone held sideways, beside the list. */
+const LOW = { width: 464, height: 269, touch: true };
+
+/** An object with both the cursor and the choice, and with the choice alone. */
+const marksAt = (id) => [
+    { selected: id, cursor: id },
+    { selected: id, cursor: null },
+];
+
+for (const [name, View] of Object.entries(VIEWS)) {
+    for (const [focus, from, to] of [
+        ['stanton', 'west', 'to-pyro'],
+        ['hurston', 'lorville', 'everus'],
+        ['hurston', 'edmond', 'lorville'],
+    ]) {
+        for (const chosen of [from, to].flatMap(marksAt)) {
+            for (const [size, text] of [
+                [PHONE, '21,8 Gm · 2:22 min'],
+                [LOW, '21,8 Gm'],
+            ]) {
+                const data = { paths: [way([from, to], { label: text })] };
+                const drawn = draw(twoSystems(), focus, data, { view: new View(), size, chosen });
+                const { label } = drawn.overlay.paths[0];
+                const about = `${name}, ${size.width}: ${from} to ${to}, ${JSON.stringify(chosen)}`;
+                assert.ok(label, `${about}: the way has its text`);
+                assert.ok(
+                    !covers(label.box, ringBox(drawn, chosen)),
+                    `${about}: the text is off the ring`,
+                );
+            }
+        }
+    }
+    for (const from of ['lorville', 'rear']) {
+        for (const chosen of marksAt('edmond')) {
+            const data = { paths: [way([from, 'west'])] };
+            const drawn = draw(twoSystems(), 'hurston', data, {
+                view: new View(),
+                size: LOW,
+                chosen,
+            });
+            const [{ at, width }] = drawn.overlay.exits;
+            const box = [at[0] - width / 2, at[1] - 11, at[0] + width / 2, at[1] + 11];
+            assert.ok(
+                !covers(box, ringBox(drawn, chosen)),
+                `${name}: the exit mark of ${from} is off the ring, ${JSON.stringify(chosen)}`,
+            );
+        }
+    }
+}
+
+/** The boxes of the name and the number under each system of the overview, as they are drawn. */
+function systemTexts(markup) {
+    const pattern =
+        /translate\(([\d.]+) ([\d.]+)\)"><text class="map-label map-label--body" y="([\d.]+)"[^>]*>([^<]*)<\/text><text class="map-label" y="([\d.]+)"[^>]*><tspan[^>]*>([^<]*)</g;
+    return [...markup.matchAll(pattern)].flatMap(([, x, y, nameLine, name, countLine, count]) =>
+        [
+            { text: name, line: Number(y) + Number(nameLine), half: name.length * 3.5, tall: 9 },
+            { text: count, line: Number(y) + Number(countLine), half: count.length * 3, tall: 8 },
+        ].map(({ text, line, half, tall }) => ({
+            text,
+            box: [x - half, line - tall, Number(x) + half, line],
+        })),
+    );
+}
+
+for (const [name, View] of Object.entries(VIEWS)) {
+    for (const [width, height] of [
+        [320, 200],
+        [375, 301],
+        [464, 269],
+        [844, 390],
+        [1000, 800],
+    ]) {
+        const data = { paths: [way(['ruin', 'west'], { label: '95,7 Gm · 8:32 min' })] };
+        const { overlay, markup } = draw(twoSystems(), null, data, {
+            view: new View(),
+            size: { width, height, touch: true },
+        });
+        const about = `${name}, overview at ${width} x ${height}`;
+        const { label } = overlay.paths[0];
+        assert.ok(label, `${about}: the way has its text`);
+        const texts = systemTexts(markup);
+        assert.equal(texts.length, 4, `${about}: two systems with name and number`);
+        const struck = texts.filter(({ box }) => covers(label.box, box));
+        assert.deepEqual(
+            struck.map(({ text }) => text),
+            [],
+            `${about}: the text of the way lies on no text of a system`,
+        );
+    }
 }
 
 const badge = (on, text, look = 'measure') => ({ on, text, state: 'planned', look });

@@ -39,7 +39,7 @@ The map is built in two steps and ships in one version. The **base map** (every 
 - A hidden object with a position and a storage place is drawn too, marked „im Spiel ausgeblendet",
   unless an admin set it to `HIDDEN`.
 - **In the place list and the search only**, with a mark that says why, stand: an object without a
-  position that has a UEX link or a storage place („Position unbekannt"), a storage place an admin set
+  position that has a UEX place or a storage place („Position unbekannt"), a storage place an admin set
   to `HIDDEN`, and a storage place whose object the last import no longer has („nicht mehr im Spiel").
   They are listed for every member, whether anything lies there or not, storage places taken out of
   the pickers (`location.hidden`) included.
@@ -52,11 +52,12 @@ The map is built in two steps and ships in one version. The **base map** (every 
 
 - [x] A hidden object is drawn once it carries a storage place, and is not drawn when an admin set it
   to `HIDDEN`; the list names it in both cases.
-- [x] An object without a position, link or storage place appears nowhere.
+- [x] An object without a position, UEX place or storage place appears nowhere.
 
 #### REQ-MAP-010 — Nine kinds tell the objects apart, and three start switched off
 
-The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX link:
+The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX place: the
+planet, moon, city, station, outpost or point of interest of UEX linked to it. A terminal is none:
 
 | Kind | Rule | At first |
 | --- | --- | --- |
@@ -71,14 +72,14 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
 | Special site | `PointOfInterest`, `NavPoint` | off |
 
 - The first matching rule from the top decides.
-- In the **starting state** a single object of a kind that is off still shows when it has a UEX link
+- In the **starting state** a single object of a kind that is off still shows when it has a UEX place
   or a storage place. Once a member switches a kind, off means off for all its objects.
   *Alle zurücksetzen* restores the starting state.
 
 **Acceptance**
 
 - [x] Each rule gives its kind on a fixture object, and a gateway is never a station.
-- [x] An asteroid base with a UEX link shows in the starting state and disappears when the member
+- [x] An asteroid base with a UEX place shows in the starting state and disappears when the member
   switches its kind off.
 
 #### REQ-MAP-011 — Places belong to the nearest body, and the map has four levels
@@ -164,12 +165,13 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
   signs and under the badges. In *Schema* the badges stand left of the marker, or right of it where
   the left is cut, and the signs between marker and name. Only where nothing is free do they take the
   spot that covers least.
-- The text of a way stands beside its line and on no name, line of a name, marker, badge, sign, button
-  or other text: above or below a point of the line, or left or right of it, at most 30 px away, in
-  all three views. On a steep line a text above or below a point may lie across the line. No other way
-  may lie nearer to a text than its own, so a number never seems to belong to the wrong way. Without
-  such a spot it is left out; the panel has the number. The mark where a way leaves the level stands
-  whole on the map, at the nearest free spot around its place, on no line of a name either.
+- The text of a way stands beside its line and on no name, line of a name, marker or its ring, badge,
+  sign, button or other text, the number of places under a system included: above or below a point of
+  the line, or left or right of it, at most 30 px away, in all three views. On a steep line a text
+  above or below a point may lie across the line. No other way may lie nearer to a text than its own,
+  so a number never seems to belong to the wrong way. Without such a spot it is left out; the panel has
+  the number. The mark where a way leaves the level stands whole on the map, at the nearest free spot
+  around its place, on no line of a name either.
 
 **Acceptance**
 
@@ -221,7 +223,10 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
 - [x] In all three views, a badge beside signs, beside another badge or near a neighbour lies on no
   name, sign, badge or foreign marker (`starmap-ways.test.mjs`).
 - [x] In all three views, on a phone and a desktop, the text of a way and the mark where it leaves the
-  level lie on no name, marker, badge or button (`starmap-ways.test.mjs`).
+  level lie on no name, marker, badge or button, and on no ring of the keyboard cursor or the choice
+  (`starmap-ways.test.mjs`).
+- [x] In the overview, in all three views and on small maps too, the text of a way lies on neither the
+  name of a system nor its number of places (`starmap-ways.test.mjs`).
 - [x] In all three views no other way lies nearer to the text of a way than its own
   (`starmap-ways.test.mjs`).
 - [x] In all three views a way runs through no name that has another free spot, and a name lies over the
@@ -308,8 +313,8 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
   row or the new content.
 - **Überblick:** the equipment, the refinery yields with their 7- and 30-day averages
   (REQ-REFINERY-026) and, at the very bottom, the game's description, marked with its language.
-- A place without a UEX link says „Keine Handelsdaten verknüpft". One no longer in the game shows head
-  and stock only.
+- A place with neither a UEX place nor a shown terminal says „Keine Handelsdaten verknüpft". One no
+  longer in the game shows head and stock only.
 
 **Acceptance**
 

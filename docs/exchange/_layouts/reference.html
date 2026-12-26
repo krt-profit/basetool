@@ -1,17 +1,21 @@
 <!DOCTYPE html>
-<html lang="{{ site.lang }}">
+<html lang="{{ site.lang }}" class="dark">
 <head>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'">
 {% include head.html preload=false %}
+<link rel="stylesheet" href="{{ '/assets/css/reference.css' | relative_url }}?v={{ site.github.build_revision }}">
+<link rel="modulepreload" href="{{ page.bundle }}">
 </head>
 <body class="reference-page">
 {% include icons.html %}
 {% include header.html area="reference" %}
+{%- capture raw_documents %}The <a href="{{ page.spec }}">OpenAPI document</a> and the <a href="{{ '/schemas/' | relative_url }}">schemas</a> can be read without it.{% endcapture %}
 <main id="content" class="reference-main">
-  <noscript><p class="reference-noscript">The interactive reference needs JavaScript. The <a href="{{ page.spec }}">OpenAPI document</a> and the <a href="{{ '/schemas/' | relative_url }}">schemas</a> can be read without it.</p></noscript>
+  <noscript><p class="reference-notice">The interactive reference needs JavaScript. {{ raw_documents }}</p></noscript>
+  <p id="reference-failed" class="reference-notice" role="alert" hidden>The interactive reference could not be loaded. {{ raw_documents }}</p>
   {{ content }}
 </main>
 {% include footer.html %}
-<script src="{{ page.bundle }}"></script>
-<script src="{{ '/assets/js/reference.js' | relative_url }}?v={{ site.github.build_revision }}"></script>
+<script type="module" src="{{ '/assets/js/reference.js' | relative_url }}?v={{ site.github.build_revision }}"></script>
 </body>
 </html>

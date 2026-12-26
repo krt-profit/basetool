@@ -26,7 +26,6 @@ import java.io.OutputStream;
 import java.time.Duration;
 import java.util.Arrays;
 import java.util.List;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -64,6 +63,12 @@ import reactor.netty.http.client.HttpClientRequest;
 @Service
 @Slf4j
 public class BackendApiClient {
+
+  /**
+   * The response budget of a slow call whose answer a page waits for: ten seconds below the edge's
+   * 90-second proxy read timeout, so the browser gets the frontend's answer and not the edge's.
+   */
+  public static final Duration EDGE_RESPONSE_BUDGET = Duration.ofSeconds(80);
 
   /** The path the wording lives at; the one URI {@link #termsDocumentClient} ever sees. */
   private static final String TERMS_DOCUMENT_URI = "/api/v1/terms/document";
@@ -367,20 +372,12 @@ public class BackendApiClient {
       @NotNull T body,
       @NotNull Class<R> responseType,
       @NotNull Duration responseBudget) {
-    return exchange(
+    return execute(
         HttpMethod.POST,
         uri,
-        () ->
-            webClient
-                .post()
-                .uri(uri)
-                .attribute(BackendCallPolicy.RESPONSE_BUDGET, responseBudget)
-                .httpRequest(request -> {
-                  HttpClientRequest nativeRequest = request.getNativeRequest();
-                  nativeRequest.responseTimeout(responseBudget);
-                })
-                .bodyValue(body),
-        spec -> spec.bodyToMono(responseType));
+        client -> client.post().uri(uri).bodyValue(body),
+        spec -> spec.bodyToMono(responseType),
+        responseBudget);
   }
 
   /**
@@ -534,12 +531,8 @@ public class BackendApiClient {
   }
 
   /**
-   * The single backend exchange every verb goes through: builds the request, retrieves, decodes and
-   * blocks, mapping every failure the same way.
-   *
-   * <p>Every failure, including a Resilience4j refusal and a malformed URI template, goes through
-   * {@link BackendErrorMapper#map}, so the call returns the body or throws {@link
-   * BackendServiceException} or {@link ReauthenticationRequiredException}.
+   * Runs {@link #exchange(HttpMethod, String, Supplier, Function, Duration)} within the ordinary
+   * call budget.
    *
    * @param method the HTTP verb, used only as the log field and the {@code method} metric label
    * @param uri the path or URI template, used only in log lines and exception messages
@@ -553,21 +546,41 @@ public class BackendApiClient {
       @NotNull String uri,
       @NotNull Supplier<WebClient.RequestHeadersSpec<?>> request,
       @NotNull Function<WebClient.ResponseSpec, Mono<R>> decode) {
+    return exchange(method, uri, request, decode, null);
+  }
+
+  /**
+   * The single backend exchange every verb goes through: builds the request, retrieves, decodes and
+   * blocks, mapping every failure the same way.
+   *
+   * <p>Every failure, including a Resilience4j refusal and a malformed URI template, goes through
+   * {@link BackendErrorMapper#map}, so the call returns the body or throws {@link
+   * BackendServiceException} or {@link ReauthenticationRequiredException}.
+   *
+   * @param method the HTTP verb, used only as the log field and the {@code method} metric label
+   * @param uri the path or URI template, used only in log lines and exception messages
+   * @param request builds the request up to (not including) {@code retrieve()}
+   * @param decode turns the {@code retrieve()} spec into the body {@link Mono}
+   * @param responseBudget how long the exchange may take, or {@code null} for the {@code
+   *     backendApi} time limiter
+   * @param <R> the response body type
+   * @return the decoded response body, or {@code null} when the backend returned none
+   */
+  private <R> R exchange(
+      @NotNull HttpMethod method,
+      @NotNull String uri,
+      @NotNull Supplier<WebClient.RequestHeadersSpec<?>> request,
+      @NotNull Function<WebClient.ResponseSpec, Mono<R>> decode,
+      @Nullable Duration responseBudget) {
     try {
       WebClient.RequestHeadersSpec<?> spec = request.get();
       BackendResponseStatus responseStatus = new BackendResponseStatus();
       spec.attribute(BackendResponseStatus.ATTRIBUTE, responseStatus);
-      AtomicReference<Duration> budget = new AtomicReference<>();
-      spec.attributes(attributes -> {
-        if (attributes.get(BackendCallPolicy.RESPONSE_BUDGET) instanceof Duration duration) {
-          budget.set(duration);
-        }
-      });
       return callPolicy
           .protect(
               method,
               Mono.defer(() -> decode.apply(spec.retrieve())),
-              budget.get(),
+              responseBudget,
               true,
               responseStatus)
           .block();
@@ -578,9 +591,9 @@ public class BackendApiClient {
 
   /**
    * Runs a backend call whose shape the typed verbs do not cover — a multipart upload, a binary or
-   * bodiless response, a collected {@code Flux}, a per-request timeout — through the authenticated
-   * client and the same error mapping, logging and {@code basetool_backend_client_errors_total}
-   * accounting as every other call.
+   * bodiless response, a collected {@code Flux} — through the authenticated client and the same
+   * error mapping, logging and {@code basetool_backend_client_errors_total} accounting as every
+   * other call.
    *
    * <p>The caller builds the request on the supplied authenticated {@link WebClient} and chooses
    * how the response is decoded; every failure surfaces as {@link BackendServiceException} or
@@ -600,6 +613,40 @@ public class BackendApiClient {
       @NotNull Function<WebClient, WebClient.RequestHeadersSpec<?>> request,
       @NotNull Function<WebClient.ResponseSpec, Mono<R>> decode) {
     return exchange(method, uri, () -> request.apply(webClient), decode);
+  }
+
+  /**
+   * Runs a call like {@link #execute(HttpMethod, String, Function, Function)} within an explicit
+   * response budget, which replaces both the client's response timeout and the {@code backendApi}
+   * time limiter for this request, for an operation known to outlast them.
+   *
+   * @param method the HTTP verb, used only as the log field and the {@code method} metric label
+   * @param uri the backend path, used only in log lines and exception messages
+   * @param request builds the request on the authenticated client, up to (not including) {@code
+   *     retrieve()}
+   * @param decode turns the {@code retrieve()} spec into the body {@link Mono}
+   * @param responseBudget how long the response, its body included, may take
+   * @param <R> the decoded body type
+   * @return the decoded body, or {@code null} when the backend returned none
+   */
+  public <R> R execute(
+      @NotNull HttpMethod method,
+      @NotNull String uri,
+      @NotNull Function<WebClient, WebClient.RequestHeadersSpec<?>> request,
+      @NotNull Function<WebClient.ResponseSpec, Mono<R>> decode,
+      @NotNull Duration responseBudget) {
+    return exchange(
+        method,
+        uri,
+        () ->
+            request
+                .apply(webClient)
+                .httpRequest(outgoing -> {
+                  HttpClientRequest nativeRequest = outgoing.getNativeRequest();
+                  nativeRequest.responseTimeout(responseBudget);
+                }),
+        decode,
+        responseBudget);
   }
 
   /**
