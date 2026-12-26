@@ -138,6 +138,8 @@ export class FlightStore {
     constructor(ports) {
         this.ports = ports;
         this.flight = /** @type {Flight | null} */ (null);
+        /** Why the last read was refused, null for one that was not or got no answer in time. */
+        this.failure = /** @type {KrtReadError | null} */ (null);
         /** Whether the flight was read once. */
         this.known = false;
         /** @type {Set<FlightListener>} */
@@ -351,8 +353,11 @@ export class FlightStore {
     /** @returns {Promise<Flight | null | undefined>} the flight, undefined when nobody answers */
     async ask() {
         try {
-            return await this.within(this.ports.fetch.getJson(FLIGHT), undefined);
-        } catch (_ignored) {
+            const flight = await this.within(this.ports.fetch.getJson(FLIGHT), undefined);
+            this.failure = null;
+            return flight;
+        } catch (error) {
+            this.failure = /** @type {KrtReadError} */ (error);
             return undefined;
         }
     }

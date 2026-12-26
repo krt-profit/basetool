@@ -19,6 +19,7 @@
 
 /** Reads a running flight: where the convoy is and what there is to load (REQ-TRADE-133). */
 
+import { placeAt } from '/js/traderoute/flight-steps.js';
 import { canInsert } from '/js/traderoute/route-stops.js';
 
 /** @import { RouteChoices } from '/js/traderoute/route-choices.js' */
@@ -46,9 +47,6 @@ import { canInsert } from '/js/traderoute/route-stops.js';
  * @property {number} stops how many stops the route has
  */
 
-/** A stop and the leg after it are a step each. */
-const STEPS_PER_STOP = 2;
-
 /**
  * Finds out where a convoy is.
  *
@@ -56,8 +54,7 @@ const STEPS_PER_STOP = 2;
  * @returns {FlightPlace} the place
  */
 export function placeOf({ step = 0, route }) {
-    const stop = Math.floor(step / STEPS_PER_STOP);
-    const onLeg = step % STEPS_PER_STOP === 1;
+    const { stop, onLeg } = placeAt(step);
     const stops = route?.stops?.length ?? 0;
     return {
         stop,

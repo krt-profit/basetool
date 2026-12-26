@@ -23,6 +23,7 @@
  */
 
 import { krtHtml } from '/js/kernel/krt-html.js';
+import { nextDraft } from '/js/traderoute/flight-next.js';
 import { missionPageUrl, PLANNER_PAGE } from '/js/traderoute/route-address.js';
 import { placeBeside } from '/js/traderoute/route-beside.js';
 import { RouteEditor } from '/js/traderoute/route-editor.js';
@@ -39,7 +40,6 @@ import {
     updateSource,
 } from '/js/traderoute/route-source.js';
 import { StartScreen } from '/js/traderoute/route-start.js';
-import { accepting } from '/js/traderoute/route-stops.js';
 import { RouteView } from '/js/traderoute/route-view.js';
 import { startBuilding, stateOf } from '/js/traderoute/route-work.js';
 
@@ -502,12 +502,7 @@ export class RoutePlanner {
      */
     async buildOn(request, terminalId) {
         if (!(await this.mayDiscard(true))) return false;
-        const draft = {
-            ...accepting(draftOf(request), terminalId),
-            startTerminalId: terminalId,
-            endTerminalId: null,
-            forcedTerminalIds: [],
-        };
+        const draft = nextDraft(request, terminalId);
         this.work.draft = draft;
         this.form.show(draft);
         this.startAt(structuredClone(draft));
