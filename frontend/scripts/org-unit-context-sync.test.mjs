@@ -37,7 +37,7 @@ const STUBS = {
     ].join('\n'),
     '/js/kernel/unsaved-changes.js': [
         'function hasUnsavedChanges() { return __page.dirty; }',
-        'function resetUnsavedChanges() { __page.dirty = false; }',
+        'function leaveUnasked() { __page.dirty = false; }',
     ].join('\n'),
 };
 
