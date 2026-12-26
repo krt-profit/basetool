@@ -666,6 +666,8 @@ accepted this.
 - Where a path leaves the level, a mark names the next level and leads there by tap, click or key.
   Where it enters the level, a mark names the level it comes from in the same way. The mark stands at
   the gateway; in *Schema*, when the gateway is not shown, at the nearest object of the way that is.
+- Several signs on one way stand side by side in its middle, each kind once. Those of the way back give
+  way to them, the ship standing first.
 - A layer can keep objects shown whose kind is off, and say which places keep their names.
 - The layers are the two of REQ-MAP-021, the measurement (REQ-MAP-008) and the trade route
   (REQ-TRADE-189).
@@ -677,6 +679,8 @@ accepted this.
 
 - [x] A test layer with a path, a badge and a sign appears in all three views without a change in
   them.
+- [x] In all three views the signs of a way there and back cover none of each other
+  (`starmap-ways.test.mjs`).
 - [x] A path between two systems carries a mark at the gateway of either system
   (`starmap-ways.test.mjs`), also with the gateways switched off.
 

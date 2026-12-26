@@ -334,6 +334,39 @@ for (const [name, View] of Object.entries(VIEWS)) {
     }
 }
 
+for (const [name, View] of Object.entries(VIEWS)) {
+    const there = { from: 'lorville', to: 'everus' };
+    const back = { from: 'everus', to: 'lorville' };
+    const placed = (signs) => {
+        const data = { paths: [there, back].map(({ from, to }) => way([from, to])), signs };
+        return draw(twoSystems(), 'hurston', data, { view: new View() }).overlay.signs;
+    };
+    const apart = (signs) =>
+        signs.every(({ at: [x, y] }, index) =>
+            signs.slice(index + 1).every(({ at }) => Math.hypot(at[0] - x, at[1] - y) >= 20),
+        );
+    const both = placed([
+        { on: there, sign: 'warning' },
+        { on: there, sign: 'ship' },
+    ]);
+    assert.equal(both.length, 2);
+    assert.ok(apart(both), `${name}: the signs of one way stand side by side`);
+
+    const shipped = placed([
+        { on: there, sign: 'warning' },
+        { on: back, sign: 'warning' },
+        { on: there, sign: 'ship' },
+    ]);
+    assert.equal(shipped.length, 3);
+    assert.ok(apart(shipped), `${name}: also beside those of the way back`);
+
+    const twice = placed([
+        { on: there, sign: 'warning' },
+        { on: there, sign: 'warning' },
+    ]);
+    assert.equal(twice.length, 1, `${name}: a way flown twice warns once`);
+}
+
 {
     const data = { paths: [way(['west', 'point', 'everus'], { label: '9 min' })] };
     const { scene, overlay, markup } = draw(twoSystems(), 'stanton', data);

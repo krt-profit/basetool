@@ -50,6 +50,19 @@ export function overlap(a, b) {
     );
 }
 
+/**
+ * Builds a box around its middle.
+ *
+ * @param {number} x its middle from the left
+ * @param {number} y its middle from the top
+ * @param {number} width its width
+ * @param {number} height its height
+ * @returns {ScreenBox} the box
+ */
+export function boxAround(x, y, width, height) {
+    return [x - width / 2, y - height / 2, x + width / 2, y + height / 2];
+}
+
 /** The gap between what is drawn and the edge of the map area, in pixels. */
 export const EDGE = 2;
 

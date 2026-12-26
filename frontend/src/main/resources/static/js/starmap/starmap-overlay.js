@@ -36,7 +36,8 @@ import { leadWays, placeWays } from '/js/starmap/starmap-ways.js';
 /** @import { StarmapModel } from '/js/starmap/starmap-model.js' */
 /** @import { ScreenBox } from '/js/starmap/starmap-room.js' */
 /** @import { SceneState } from '/js/starmap/starmap-scene.js' */
-/** @import { LedWays, MapAnchor, PlacedSign, PlacedWays } from '/js/starmap/starmap-ways.js' */
+/** @import { PlacedSign } from '/js/starmap/starmap-way-signs.js' */
+/** @import { LedWays, MapAnchor, PlacedWays } from '/js/starmap/starmap-ways.js' */
 
 /**
  * What a level shows of the layers besides their ways.

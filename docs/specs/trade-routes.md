@@ -4342,7 +4342,8 @@ backend's registry where the backend publishes, under the section-map parity of 
 #### REQ-TRADE-194 — A running flight moves on the map and can be stepped there
 
 - Done legs are muted, the current stop or leg is highlighted, and a ship sign stands at the stop or in
-  the middle of the leg. It marks the step, not the ship's real position.
+  the middle of the leg, beside the warning sign of a detour. It marks the step, not the ship's real
+  position.
 - The view changes in place through the rooms of REQ-TRADE-144. An open unit or mission route shows the
   hint "Route geändert" instead.
 - Whoever may fly the flight (REQ-TRADE-137) gets "Angekommen", "Zurück" and "Stopp erledigt" on the map.

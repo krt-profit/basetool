@@ -31,9 +31,16 @@ import {
     pointAlong,
 } from '/js/starmap/starmap-courses.js';
 import { runsThrough } from '/js/starmap/starmap-lines.js';
-import { SIGN_SIZE } from '/js/starmap/starmap-node-signs.js';
-import { EDGE, leastCovered, LINE_OVER, overlap, roomCost } from '/js/starmap/starmap-room.js';
+import {
+    boxAround,
+    EDGE,
+    leastCovered,
+    LINE_OVER,
+    overlap,
+    roomCost,
+} from '/js/starmap/starmap-room.js';
 import { mapText } from '/js/starmap/starmap-text.js';
+import { placeWaySigns } from '/js/starmap/starmap-way-signs.js';
 
 /** @import { WayKind } from '/js/kernel/krt-way-course.js' */
 /** @import { WayRun } from '/js/starmap/starmap-courses.js' */
@@ -42,6 +49,7 @@ import { mapText } from '/js/starmap/starmap-text.js';
 /** @import { MapLeader } from '/js/starmap/starmap-leaders.js' */
 /** @import { StarmapModel } from '/js/starmap/starmap-model.js' */
 /** @import { ScreenBox } from '/js/starmap/starmap-room.js' */
+/** @import { PlacedSign } from '/js/starmap/starmap-way-signs.js' */
 
 /**
  * What stands for an object on a level.
@@ -82,22 +90,13 @@ import { mapText } from '/js/starmap/starmap-text.js';
  */
 
 /**
- * A sign on the level.
- *
- * @typedef {object} PlacedSign
- * @property {ScreenPoint} at its middle
- * @property {LayerSign['sign']} sign what it shows
- * @property {number} angle how far it is turned, in degrees
- */
-
-/**
  * The placed ways.
  *
  * @typedef {object} PlacedWays
  * @property {PlacedWay[]} paths the ways
  * @property {{ at: ScreenPoint, look: LayerPath['look'], through: boolean }[]} points the waypoints
  * @property {WayExit[]} exits where ways leave or enter the level
- * @property {PlacedSign[]} signs the signs in the middle of ways
+ * @property {PlacedSign[]} signs the signs on the ways
  */
 
 /**
@@ -339,45 +338,6 @@ function placeText({ runs, longest }, text, others, { size, taken, leaders }) {
     if (!free) return null;
     taken.push(free.box);
     return free;
-}
-
-/**
- * Builds a box around its middle.
- *
- * @param {number} x its middle from the left
- * @param {number} y its middle from the top
- * @param {number} width its width
- * @param {number} height its height
- * @returns {ScreenBox} the box
- */
-function boxAround(x, y, width, height) {
-    return [x - width / 2, y - height / 2, x + width / 2, y + height / 2];
-}
-
-/**
- * Places the signs that stand in the middle of a way. A ship turns with it.
- *
- * @param {{ path: LayerPath, middle: PlacedWay['middle'] }[]} ways the drawn ways
- * @param {Pick<WayGround, 'signs' | 'taken'>} ground the level
- * @returns {PlacedSign[]} the signs
- */
-function placeWaySigns(ways, { signs, taken }) {
-    return signs.flatMap(({ on, sign }) => {
-        if (typeof on === 'string') return [];
-        const way = ways.find(
-            ({ path }) => path.points[0] === on.from && path.points.at(-1) === on.to,
-        );
-        if (!way) return [];
-        const { at } = way.middle;
-        const angle = sign === 'ship' ? way.middle.angle : 0;
-        const [width, height] = SIGN_SIZE[sign];
-        const turn = (angle * Math.PI) / 180;
-        const [along, across] = [Math.abs(Math.cos(turn)), Math.abs(Math.sin(turn))];
-        taken.push(
-            boxAround(...at, width * along + height * across, width * across + height * along),
-        );
-        return [{ at, sign, angle }];
-    });
 }
 
 /**
