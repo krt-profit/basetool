@@ -82,7 +82,13 @@ class MapObjectStandingTest {
     assertThat(standing(unplaced.withStoragePlace("Lager"))).isEqualTo(listed);
   }
 
+  @Test
+  @DisplayName("an object in no known star system appears nowhere, a storage place included")
+  void anObjectWithoutASystemAppearsNowhere() {
+    assertThat(standing(PLACE.withSystemId(null).withStoragePlace("Lager"))).isNull();
+  }
+
   private static MapObjectStanding standing(MapObjectFixture object) {
-    return MapObjectStanding.of(object.facts());
+    return MapObjectStanding.of(object.facts().presence());
   }
 }

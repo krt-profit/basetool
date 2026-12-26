@@ -51,58 +51,78 @@ export function overlap(a, b) {
 }
 
 /** The gap between what is drawn and the edge of the map area, in pixels. */
-const EDGE = 2;
-
-/** What a box outside the map area or under a button costs; more than any overlap. */
-const OUTSIDE = 5000;
+export const EDGE = 2;
 
 /**
- * Whether a box leaves the map area or lies under a button.
+ * The least room a level needs, in pixels: the root of the *Schema* and two rows. Chips that leave
+ * less lie over the map.
+ */
+const LEAST_ROOM = { width: 200, height: 120 };
+
+/** What a box outside the map area or under what lies over it costs; more than any overlap. */
+const OUTSIDE = 5000;
+
+/** What a line over something costs, as covered square pixels. */
+export const LINE_OVER = 60;
+
+/**
+ * Lists what lies over the map area.
+ *
+ * @param {MapSize} size the map area
+ * @returns {ScreenBox[]} the boxes of the buttons and the filter chips
+ */
+export function hiddenParts({ covered = [], chips = [] }) {
+    return [...covered, ...chips];
+}
+
+/**
+ * Whether a box leaves the map area or lies under a button or the filter chips.
  *
  * @param {MapSize} size the map area
  * @param {ScreenBox} box the box
  * @returns {boolean} true when a part of it is out of sight
  */
-export function isCut({ width, height, covered = [] }, box) {
+export function isCut(size, box) {
     return (
         box[0] < EDGE ||
         box[1] < EDGE ||
-        box[2] > width - EDGE ||
-        box[3] > height - EDGE ||
-        covered.some((button) => overlap(box, button) > 0)
+        box[2] > size.width - EDGE ||
+        box[3] > size.height - EDGE ||
+        hiddenParts(size).some((other) => overlap(box, other) > 0)
     );
 }
 
 /**
- * Measures how much of a box is off the map area or under a button.
+ * Measures how much of a box is off the map area or under a button or the filter chips.
  *
  * @param {MapSize} size the map area
  * @param {ScreenBox} box the box
  * @returns {number} the hidden area in square pixels
  */
-export function hiddenArea({ width, height, covered = [] }, box) {
-    const onMap = overlap(box, [0, 0, width, height]);
-    const underButtons = covered.reduce((sum, button) => sum + overlap(box, button), 0);
-    return overlap(box, box) - onMap + underButtons;
+export function hiddenArea(size, box) {
+    const onMap = overlap(box, [0, 0, size.width, size.height]);
+    const covered = hiddenParts(size).reduce((sum, part) => sum + overlap(box, part), 0);
+    return overlap(box, box) - onMap + covered;
 }
 
 /**
- * Measures how far a box can move in any direction before it leaves the map area or meets a button.
+ * Measures how far a box can move in any direction before it leaves the map area or meets a button
+ * or the filter chips.
  *
  * @param {MapSize} size the map area
  * @param {ScreenBox} box the box
  * @returns {number} the distance in pixels, negative for a box that is there already
  */
-export function clearance({ width, height, covered = [] }, [left, top, right, bottom]) {
-    const toButtons = covered.map((button) =>
-        Math.max(button[0] - right, left - button[2], button[1] - bottom, top - button[3]),
+export function clearance(size, [left, top, right, bottom]) {
+    const toHidden = hiddenParts(size).map((other) =>
+        Math.max(other[0] - right, left - other[2], other[1] - bottom, top - other[3]),
     );
-    return Math.min(left, top, width - right, height - bottom, ...toButtons);
+    return Math.min(left, top, size.width - right, size.height - bottom, ...toHidden);
 }
 
 /**
  * Makes a measure for how badly a box fits: what it shares with taken boxes, and a high price for one
- * that leaves the map area or lies under a button.
+ * that leaves the map area or lies under a button or the filter chips.
  *
  * @param {MapSize} size the map area
  * @param {ScreenBox[]} taken the taken boxes, to which more can be added
@@ -112,6 +132,20 @@ export function roomCost(size, taken) {
     return (box) =>
         taken.reduce((sum, other) => sum + overlap(box, other), 0) +
         (isCut(size, box) ? OUTSIDE : 0);
+}
+
+/**
+ * Finds the spot that covers the least.
+ *
+ * @template {{ box: ScreenBox }} T
+ * @param {T[]} spots the spots, the best place first
+ * @param {(box: ScreenBox) => number} cost measures how badly a box fits
+ * @returns {T} the first of the cheapest spots
+ */
+export function leastCovered(spots, cost) {
+    return spots
+        .map((spot) => ({ spot, cost: cost(spot.box) }))
+        .reduce((a, b) => (b.cost < a.cost ? b : a)).spot;
 }
 
 /**
@@ -135,16 +169,25 @@ function without(free, covered) {
 }
 
 /**
- * Finds the free part of the map area.
+ * Whether a box has room for a level.
+ *
+ * @param {ScreenBox} box the box
+ * @returns {boolean} true from the least room on
+ */
+function isRoomy([left, top, right, bottom]) {
+    return right - left >= LEAST_ROOM.width && bottom - top >= LEAST_ROOM.height;
+}
+
+/**
+ * Finds the free part of the map area. The filter chips are cut off only while enough room stays.
  *
  * @param {MapSize} size the map area
  * @returns {FreeRoom} the largest part that no button covers, cut from the sides
  */
-export function freeRoom({ width, height, covered = [] }) {
-    const [left, top, right, bottom] = covered.reduce(
-        without,
-        /** @type {ScreenBox} */ ([0, 0, width, height]),
-    );
+export function freeRoom({ width, height, covered = [], chips = [] }) {
+    const besideButtons = covered.reduce(without, /** @type {ScreenBox} */ ([0, 0, width, height]));
+    const besideChips = chips.reduce(without, besideButtons);
+    const [left, top, right, bottom] = isRoomy(besideChips) ? besideChips : besideButtons;
     return {
         x: (left + right) / 2,
         y: (top + bottom) / 2,

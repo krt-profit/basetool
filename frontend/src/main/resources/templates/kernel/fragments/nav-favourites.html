@@ -97,12 +97,12 @@
         th:classappend="${edit} ? 'nav-edit-control'"
         data-favourite-toggle data-trigger="nav-favourite-toggle"
         th:data-testid="${edit} ? 'nav-edit-star' : 'nav-star'"
-        th:with="label=#{__${entry.labelKey()}__}, pressed=${navigationFavourites.isFavourite(entry.key())}"
+        th:with="label=#{__${entry.labelKey()}__}, name=#{nav.favourites.star(${label})}, pressed=${navigationFavourites.isFavourite(entry.key())}"
         th:data-entry-key="${entry.key()}" th:data-label="${label}" th:aria-pressed="${pressed}"
         th:disabled="${!navigationFavourites.loaded() or (!pressed and navigationFavourites.full())}"
         th:data-label-add="#{nav.favourites.add(${label})}" th:data-label-remove="#{nav.favourites.remove(${label})}"
-        th:aria-label="${pressed} ? #{nav.favourites.remove(${label})} : #{nav.favourites.add(${label})}"
-        th:title="${!pressed and navigationFavourites.full()} ? #{nav.favourites.full} : (${pressed} ? #{nav.favourites.remove(${label})} : #{nav.favourites.add(${label})})">
+        th:aria-label="${name}"
+        th:title="${!pressed and navigationFavourites.full()} ? #{nav.favourites.full} : ${name}">
     <svg class="krt-icon nav-star-off" aria-hidden="true"><use href="#krt-icon-star"></use></svg>
     <svg class="krt-icon nav-star-on" aria-hidden="true"><use href="#krt-icon-star-filled"></use></svg>
 </button>

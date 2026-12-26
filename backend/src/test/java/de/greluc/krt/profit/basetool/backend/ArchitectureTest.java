@@ -197,6 +197,7 @@ import de.greluc.krt.profit.basetool.backend.kernel.Permissions;
 import de.greluc.krt.profit.basetool.backend.kernel.ProblemResponseFactory;
 import de.greluc.krt.profit.basetool.backend.kernel.Quality;
 import de.greluc.krt.profit.basetool.backend.kernel.RequestMemo;
+import de.greluc.krt.profit.basetool.backend.kernel.RequestSets;
 import de.greluc.krt.profit.basetool.backend.kernel.Roles;
 import de.greluc.krt.profit.basetool.backend.kernel.ScuAmounts;
 import de.greluc.krt.profit.basetool.backend.kernel.SquadronReferenceDto;
@@ -523,6 +524,7 @@ class ArchitectureTest {
           RejectedRegistrationRetentionProperties.class,
           RequestBodyLimitProperties.class,
           RequestMemo.class,
+          RequestSets.class,
           Roles.class,
           ScuAmounts.class,
           StaffelMembershipResolver.class,

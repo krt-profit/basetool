@@ -1,0 +1,300 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.catalogue.internal;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialCategory;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialType;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.SpaceStation;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.SpaceStationRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.Terminal;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeCatalogueReader;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeCommodityFacts;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TradePlaceKind;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeTerminalFacts;
+import jakarta.persistence.EntityManager;
+import java.time.Instant;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.function.Consumer;
+import org.jetbrains.annotations.Nullable;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Reads terminals, resource groups and commodities for trade routes from the Flyway-built schema
+ * (REQ-TRADE-023, REQ-TRADE-025).
+ */
+@SpringBootTest
+@Transactional
+class StoredTradeCatalogueIntegrationTest {
+
+  private static final String SYSTEM = "Trade-Test-System";
+  private static final String STATION = "Trade-Test-Station";
+  private static final String MOON = "Trade-Test-Moon";
+
+  @Autowired private TradeCatalogueReader reader;
+  @Autowired private TerminalRepository terminals;
+  @Autowired private SpaceStationRepository stations;
+  @Autowired private MoonRepository moons;
+  @Autowired private StarSystemRepository starSystems;
+  @Autowired private MaterialCategoryRepository categories;
+  @Autowired private MaterialRepository materials;
+  @Autowired private EntityManager entityManager;
+  @Autowired private JdbcTemplate jdbc;
+
+  private StarSystem system;
+
+  @BeforeEach
+  void setUp() {
+    system = new StarSystem();
+    system.setIdSystem(992_001);
+    system.setName(SYSTEM);
+    system.setIsAvailableLive(true);
+    starSystems.save(system);
+  }
+
+  @Test
+  @DisplayName("a star system reads with its name, an unknown id is left out")
+  void aStarSystemReadsWithItsName() {
+    assertThat(reader.starSystemNames(Set.of(system.getId(), UUID.randomUUID())))
+        .isEqualTo(Map.of(system.getId(), SYSTEM));
+  }
+
+  @Test
+  @DisplayName("a terminal below a linked station reads as a stop at that station")
+  void aTerminalReadsWithItsPlace() {
+    UUID stationObject = starmapObject(null);
+    UUID roomObject = starmapObject(stationObject);
+    UUID station = station().getId();
+    UUID terminal =
+        terminal(row -> {
+          row.setIsAutoLoad(true);
+          row.setHasFreightElevator(true);
+        });
+    link("space_station", station, stationObject);
+    link("terminal", terminal, roomObject);
+
+    assertThat(facts(terminal))
+        .contains(
+            new TradeTerminalFacts(
+                terminal,
+                system.getId(),
+                TradePlaceKind.SPACE_STATION,
+                true,
+                false,
+                true,
+                true,
+                true,
+                false));
+  }
+
+  @Test
+  @DisplayName("a terminal without a link of its own is at the linked station UEX names")
+  void aTerminalIsAtItsLinkedParent() {
+    link("space_station", station().getId(), starmapObject(null));
+    UUID terminal = terminal(row -> row.setSpaceStationName(STATION));
+
+    assertThat(facts(terminal))
+        .get()
+        .extracting(TradeTerminalFacts::placeKind, TradeTerminalFacts::armistice)
+        .containsExactly(TradePlaceKind.SPACE_STATION, true);
+  }
+
+  @Test
+  @DisplayName("a terminal whose station has no link hangs on the linked moon and is elsewhere")
+  void aTerminalOfAnUnlinkedStationIsElsewhere() {
+    station();
+    Moon moon = new Moon();
+    moon.setName(MOON);
+    moon.setStarSystemName(SYSTEM);
+    link("moon", moons.save(moon).getId(), starmapObject(null));
+    UUID terminal =
+        terminal(row -> {
+          row.setSpaceStationName(STATION);
+          row.setMoonName(MOON);
+        });
+
+    assertThat(facts(terminal))
+        .get()
+        .extracting(TradeTerminalFacts::placeKind, TradeTerminalFacts::armistice)
+        .containsExactly(TradePlaceKind.OTHER, null);
+  }
+
+  @ParameterizedTest
+  @CsvSource(
+      textBlock =
+          """
+          true,  true,  true
+          true,  false, true
+          true,       , true
+          false, true,  true
+               , true,  true
+          false, false, false
+          false,      , false
+               , false, false
+               ,      , false
+          """)
+  @DisplayName("a stop has refuelling when the terminal or its place says so")
+  void theTerminalOrItsPlaceOffersRefuelling(
+      @Nullable Boolean own, @Nullable Boolean place, boolean expected) {
+    station().setHasRefuel(place);
+    UUID terminal =
+        terminal(row -> {
+          row.setSpaceStationName(STATION);
+          row.setIsRefuel(own);
+        });
+
+    assertThat(facts(terminal))
+        .get()
+        .extracting(TradeTerminalFacts::refuelling)
+        .isEqualTo(expected);
+  }
+
+  @Test
+  @DisplayName("only live, visible commodity terminals no admin hid are stops")
+  void onlyOfferedCommodityTerminalsAreStops() {
+    UUID item = terminal(row -> row.setType("item"));
+    UUID hidden = terminal(row -> row.setHidden(true));
+    UUID gone = terminal(row -> row.setIsAvailableLive(false));
+    UUID invisible = terminal(row -> row.setIsVisible(false));
+    UUID offered = terminal(_ -> {});
+
+    assertThat(reader.terminals())
+        .extracting(TradeTerminalFacts::id)
+        .contains(offered)
+        .doesNotContain(item, hidden, gone, invisible);
+    assertThat(reader.liveStarSystemIds()).contains(system.getId());
+  }
+
+  @Test
+  @DisplayName("a terminal or commodity no longer offered is still known, a foreign id is not")
+  void withdrawnRowsAreStillKnown() {
+    UUID hidden = terminal(row -> row.setHidden(true));
+    UUID swept = commodity("Trade-Test-Swept", material -> material.setP4kDeletedAt(Instant.EPOCH));
+    UUID foreign = UUID.randomUUID();
+
+    assertThat(reader.knownTerminalIds(Set.of(hidden, foreign))).containsExactly(hidden);
+    assertThat(reader.knownCommodityIds(Set.of(swept, foreign))).containsExactly(swept);
+  }
+
+  @Test
+  @DisplayName("a commodity reads with its group, every group above it and its flags")
+  void aCommodityReadsWithItsGroupsAndFlags() {
+    MaterialCategory root = group("Trade-Test-Root", null);
+    MaterialCategory leaf = group("Trade-Test-Leaf", root);
+    UUID commodity =
+        commodity(
+            "Trade-Test-Commodity",
+            material -> {
+              material.setCategory(leaf);
+              material.setIsIllegal(1);
+              material.setIsExplosive(1);
+              material.setIsVolatileQt(0);
+            });
+
+    assertThat(reader.commodities())
+        .contains(
+            new TradeCommodityFacts(
+                commodity, Set.of(root.getId(), leaf.getId()), true, false, false, true, false));
+    assertThat(reader.resourceGroupIds()).contains(root.getId(), leaf.getId());
+  }
+
+  @Test
+  @DisplayName("a retired group is no filter value and a hidden commodity is not offered")
+  void retiredRowsAreNotOffered() {
+    MaterialCategory retired = group("Trade-Test-Retired", null);
+    retired.setP4kDeletedAt(Instant.EPOCH);
+    UUID hidden = commodity("Trade-Test-Hidden", material -> material.setIsVisible(false));
+
+    assertThat(reader.resourceGroupIds()).doesNotContain(retired.getId());
+    assertThat(reader.commodities()).extracting(TradeCommodityFacts::id).doesNotContain(hidden);
+  }
+
+  private Optional<TradeTerminalFacts> facts(UUID terminal) {
+    return reader.terminals().stream().filter(facts -> facts.id().equals(terminal)).findFirst();
+  }
+
+  private UUID terminal(Consumer<Terminal> changes) {
+    Terminal terminal = new Terminal();
+    terminal.setName("Trade-Test-Terminal-" + UUID.randomUUID());
+    terminal.setType("commodity");
+    terminal.setIsAvailableLive(true);
+    terminal.setIsVisible(true);
+    terminal.setStarSystemName(SYSTEM);
+    changes.accept(terminal);
+    return terminals.save(terminal).getId();
+  }
+
+  private SpaceStation station() {
+    SpaceStation station = new SpaceStation();
+    station.setName(STATION);
+    station.setStarSystemName(SYSTEM);
+    station.setIsArmistice(true);
+    station.setIsMonitored(false);
+    station.setHasRefuel(true);
+    return stations.save(station);
+  }
+
+  private MaterialCategory group(String name, @Nullable MaterialCategory parent) {
+    MaterialCategory group = new MaterialCategory();
+    group.setName(name);
+    group.setP4kUuid(UUID.randomUUID());
+    group.setParent(parent);
+    return categories.save(group);
+  }
+
+  private UUID commodity(String name, Consumer<Material> changes) {
+    Material material = new Material();
+    material.setName(name);
+    material.setType(MaterialType.REFINED);
+    changes.accept(material);
+    return materials.save(material).getId();
+  }
+
+  private UUID starmapObject(@Nullable UUID parent) {
+    UUID id = UUID.randomUUID();
+    jdbc.update(
+        "INSERT INTO starmap_object (id, p4k_uuid, class_name, parent_id, version)"
+            + " VALUES (?, ?, ?, ?, 0)",
+        id,
+        UUID.randomUUID(),
+        "trade_test_" + id,
+        parent);
+    return id;
+  }
+
+  private void link(String table, UUID row, UUID object) {
+    entityManager.flush();
+    jdbc.update("UPDATE " + table + " SET starmap_object_id = ? WHERE id = ?", object, row);
+  }
+}

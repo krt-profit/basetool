@@ -167,6 +167,17 @@ public final class CommittedRows implements AfterEachCallback {
   }
 
   /**
+   * Records a committed star system.
+   *
+   * @param id the star system's id
+   * @return the same id
+   */
+  @NotNull
+  public UUID starSystem(@NotNull UUID id) {
+    return record(Table.STAR_SYSTEM, id);
+  }
+
+  /**
    * Records a committed bank account that hangs off no recorded unit; its postings, grants and
    * booking requests go with it.
    *
@@ -339,6 +350,7 @@ public final class CommittedRows implements AfterEachCallback {
     MATERIAL("material"),
     GAME_ITEM("game_item"),
     STARMAP_OBJECT("starmap_object"),
+    STAR_SYSTEM("star_system"),
     BANK_ACCOUNT("bank_account"),
     BANK_HOLDER("bank_holder"),
     BLUEPRINT("blueprint"),

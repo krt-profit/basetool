@@ -23,6 +23,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShopKind;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.data.jpa.repository.Query;
@@ -259,6 +260,15 @@ interface MapPlaceRepository extends Repository<StarmapObject, UUID> {
    */
   @Query("SELECT l.id AS id, l.name AS name FROM Location l")
   List<StorageRow> findStoragePlaces();
+
+  /**
+   * Finds the storage places among some objects.
+   *
+   * @param objectIds the starmap objects
+   * @return the ids of those that are a storage place
+   */
+  @Query("SELECT l.id FROM Location l WHERE l.id IN :objectIds")
+  Set<UUID> findStoragePlacesAmong(@Param("objectIds") Collection<UUID> objectIds);
 
   /**
    * Reads the name of an object's storage place.

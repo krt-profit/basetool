@@ -262,6 +262,30 @@ for (const size of [
 }
 
 {
+    const { under, nodes } = navigator([
+        object('wreck', 'INSTALLATION', [0, -20_000_000, 0], { shownAtFirst: false }),
+    ]);
+    const { model } = under;
+    const shown = () => model.shows(model.objects.get('wreck'));
+    const look = () => {
+        under.look('wreck', SIZE);
+        assert.equal(under.place.selected, null);
+        assert.equal(shown(), true, 'what a member looks at shows');
+    };
+    look();
+    under.activate(null, SIZE);
+    assert.equal(shown(), false, 'until they choose the empty map');
+    look();
+    under.view.reset();
+    under.activate(
+        nodes().find(({ id }) => id === 'gate'),
+        SIZE,
+    );
+    under.deselect();
+    assert.equal(shown(), false, 'or something else');
+}
+
+{
     const { under } = navigator();
     under.open('outpost', SIZE);
     assert.deepEqual([under.place.focus, under.place.selected], ['arial', 'outpost']);

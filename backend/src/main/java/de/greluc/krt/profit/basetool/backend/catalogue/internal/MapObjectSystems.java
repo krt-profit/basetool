@@ -19,7 +19,6 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.MapPlaceRepository.LinkedPlaceRow;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -37,29 +36,24 @@ import org.jetbrains.annotations.Nullable;
  */
 final class MapObjectSystems {
 
-  private final Map<String, UUID> systemIds = new HashMap<>();
+  private final StarSystemNames systems;
   private final Map<UUID, StarmapObject> byId = new HashMap<>();
-  private final Map<UUID, List<LinkedPlaceRow>> linked;
+  private final Map<UUID, List<String>> linkedSystemNames;
 
   /**
    * Indexes the systems and the objects.
    *
    * @param systems the UEX star systems
    * @param objects the stored starmap objects
-   * @param linked the UEX places linked to each object
+   * @param linkedSystemNames the star systems UEX names for the places linked to each object
    */
   MapObjectSystems(
-      @NotNull List<StarSystem> systems,
+      @NotNull StarSystemNames systems,
       @NotNull Collection<StarmapObject> objects,
-      @NotNull Map<UUID, List<LinkedPlaceRow>> linked) {
-    for (StarSystem system : systems) {
-      String name = StarmapNames.normalise(system.getName());
-      if (name != null) {
-        systemIds.putIfAbsent(name, system.getId());
-      }
-    }
+      @NotNull Map<UUID, List<String>> linkedSystemNames) {
+    this.systems = systems;
     objects.forEach(object -> byId.put(object.getId(), object));
-    this.linked = linked;
+    this.linkedSystemNames = linkedSystemNames;
   }
 
   /**
@@ -85,20 +79,14 @@ final class MapObjectSystems {
 
   @Nullable
   private UUID ownSystemOf(@NotNull StarmapObject object) {
-    UUID placed = idOf(object.getStarSystem());
+    UUID placed = systems.idOf(object.getStarSystem());
     if (placed != null) {
       return placed;
     }
-    return linked.getOrDefault(object.getId(), List.of()).stream()
-        .map(link -> idOf(link.getStarSystemName()))
+    return linkedSystemNames.getOrDefault(object.getId(), List.of()).stream()
+        .map(systems::idOf)
         .filter(Objects::nonNull)
         .findFirst()
         .orElse(null);
-  }
-
-  @Nullable
-  private UUID idOf(@Nullable String name) {
-    String key = StarmapNames.normalise(name);
-    return key == null ? null : systemIds.get(key);
   }
 }
