@@ -23,6 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStatGap;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStatSource;
 import org.jetbrains.annotations.NotNull;
@@ -121,7 +122,8 @@ class P4kReducedItemStatsTest {
 
   @NotNull
   private P4kItemStats build() {
-    P4kItemStats built = stats.build(OWNER, "WeaponPersonal");
+    P4kItemStats built =
+        stats.build(OWNER, P4kSourced.of("WeaponPersonal", P4kValueOrigin.UNENCRYPTED));
     assertThat(built).isNotNull();
     return built;
   }

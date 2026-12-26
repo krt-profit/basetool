@@ -44,12 +44,16 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * An APPLY retires the leftover materials nothing references: a seeded commodity no rule would
@@ -62,6 +66,9 @@ import org.springframework.transaction.annotation.Transactional;
 class P4kMaterialLeftoversImportTest {
 
   private static final UUID SALVAGE_WIKI = UUID.fromString("0f000000-0000-4000-8000-0000000c2001");
+
+  /** The fixture's light-armour blueprint. */
+  private static final UUID BLUEPRINT = UUID.fromString("0037f308-adfc-4c4e-994f-cd477e895aab");
 
   @Autowired private P4kImportService service;
   @Autowired private P4kImportJobRepository jobRepository;
@@ -139,6 +146,37 @@ class P4kMaterialLeftoversImportTest {
                 && BORASE.equals(change.getGuid())
                 && P4kMaterialRetirement.HIDDEN_COLUMN.equals(change.getFieldName()));
     assertThat(retiredSince(seeded.getId(), before)).isTrue();
+  }
+
+  /** Another commodity's reference may be the one that keeps this one. */
+  @ParameterizedTest
+  @ValueSource(strings = {"ingredients", "refinedSubtypeGuid"})
+  void aSeededCommodityStays_whileNobodyCanReadWhatReferencesIt(@NotNull String field) {
+    Material seeded = seededBorase();
+    Material twin = boraseTwin();
+    ObjectNode root = P4kTestCatalogues.tree();
+    ObjectNode row =
+        "ingredients".equals(field)
+            ? P4kReducedRecords.blueprintPresentation(root, BLUEPRINT)
+            : P4kReducedRecords.commodityPresentation(root, P4kTestCatalogues.ASLARITE);
+    row.put(field, 5);
+
+    List<P4kImportChange> changes =
+        P4kImportRuns.report(
+            changeRepository, runs.apply(P4kTestCatalogues.bytes(root), false).runId());
+
+    assertThat(materialRepository.findById(seeded.getId())).isPresent();
+    assertThat(seeded.getP4kHiddenAt()).isNull();
+    assertThat(seeded.getP4kUuid()).isEqualTo(BORASE);
+    assertThat(twin.getP4kUuid()).isNull();
+    assertThat(openCase(BORASE, P4kReviewReason.SEEDED_NOT_CREATABLE)).isFalse();
+    assertThat(changes)
+        .anyMatch(change ->
+            change.getChangeType() == P4kChangeType.UNKNOWN_VALUE
+                && "unreadable".equals(change.getNewValue())
+                && ("ingredients".equals(field)
+                    ? BLUEPRINT.equals(change.getGuid())
+                    : P4kTestCatalogues.ASLARITE.equals(change.getGuid())));
   }
 
   @Test

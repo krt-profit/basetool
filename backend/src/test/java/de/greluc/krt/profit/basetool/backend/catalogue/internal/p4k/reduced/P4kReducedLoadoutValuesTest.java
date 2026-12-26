@@ -100,9 +100,19 @@ class P4kReducedLoadoutValuesTest {
   void anExplosiveOfAnotherKind_isNoMissile() {
     values.accept(
         P4kReducedLoadoutValues.EXPLOSIVES,
-        component(ITEM, 1, "configuration", cell(object("type", "\"grenade\""))));
+        component(ITEM, 1, "configuration", cell(object("type", "\"bomb\""))));
 
     assertThat(read().missile()).isEqualTo(stated(null));
+  }
+
+  @Test
+  void anExplosiveOfAnUnknownKind_isReported() {
+    values.accept(
+        P4kReducedLoadoutValues.EXPLOSIVES,
+        component(ITEM, 1, "configuration", cell(object("type", "\"grenade\""))));
+
+    assertThat(read().missile().value()).isNull();
+    assertThat(read().missile().unreadable()).containsExactly("configuration.type");
   }
 
   @Test

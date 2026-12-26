@@ -19,6 +19,8 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import tools.jackson.databind.JsonNode;
 
@@ -38,6 +40,9 @@ final class P4kReducedCargoUnits {
   /** The unit kind of an amount in millionths of an SCU. */
   private static final String MICRO = "microCargoUnit";
 
+  /** The unit kind of an amount the source leaves open. */
+  private static final String BASE = "base";
+
   /** Hundredths of an SCU per SCU. */
   private static final double CENTI_PER_SCU = 100.0;
 
@@ -51,7 +56,7 @@ final class P4kReducedCargoUnits {
    * Reads an amount cell into SCU.
    *
    * @param cell the amount's cell, e.g. a container's {@code capacity}, or {@code null}
-   * @return the amount in SCU, or {@code null} for a unit without an amount ({@code base}), an
+   * @return the amount in SCU, or {@code null} for a unit without an amount ({@value #BASE}), an
    *     unknown unit and an amount that is no number of its unit
    */
   @Nullable
@@ -67,6 +72,19 @@ final class P4kReducedCargoUnits {
       case MICRO -> scaled(value.get("microSCU"), MICRO_PER_SCU);
       default -> null;
     };
+  }
+
+  /**
+   * Tells why a cell states no amount.
+   *
+   * @param cell the cell {@link #scu} reads nothing from, or {@code null}
+   * @return the gap; a unit without an amount states none
+   */
+  @NotNull
+  static P4kGap gap(@Nullable JsonNode cell) {
+    return BASE.equals(P4kReducedCells.text(P4kReducedCells.value(cell).get("kind")))
+        ? P4kGap.UNSTATED
+        : P4kReducedCells.gap(cell);
   }
 
   /**

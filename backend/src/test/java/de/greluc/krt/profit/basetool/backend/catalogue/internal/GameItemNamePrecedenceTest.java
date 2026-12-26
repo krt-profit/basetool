@@ -27,6 +27,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import java.time.Instant;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /** Covers the P4K → Wiki → UEX precedence of a game item's canonical name (REQ-P4K-017). */
 class GameItemNamePrecedenceTest {
@@ -87,6 +89,25 @@ class GameItemNamePrecedenceTest {
     GameItemNamePrecedence.applyWikiName(gatling, null);
 
     assertEquals("AD6B Ballistic Gatling", gatling.getName());
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"PLACEHOLDER", "PH", " TBD ", "$%/3.0_N/A"})
+  void aGameMarkerIsNoWikiName(String marker) {
+    GameItem unnamed = item("UEX Name");
+    unnamed.setScwikiName(marker);
+
+    GameItemNamePrecedence.applyWikiName(unnamed, marker);
+
+    assertEquals("UEX Name", unnamed.getName());
+    GameItemNamePrecedence.applyUexName(unnamed, "New UEX Name");
+    assertEquals("New UEX Name", unnamed.getName());
+  }
+
+  @Test
+  void aNameThatHoldsMoreThanAMarkerIsUsable() {
+    assertTrue(GameItemNamePrecedence.isUsableWikiName("PH - Navy Surplus"));
+    assertTrue(GameItemNamePrecedence.isUsableWikiName("Placeholder"));
   }
 
   @Test

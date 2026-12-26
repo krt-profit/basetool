@@ -25,6 +25,7 @@ import java.util.List;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 /** Spring Data repository for {@link GameItemFactValue}, the stored item facts (REQ-P4K-111). */
@@ -40,12 +41,15 @@ public interface GameItemFactValueRepository extends JpaRepository<GameItemFactV
   List<GameItemFactValue> findByGameItemIdIn(Collection<UUID> gameItemIds);
 
   /**
-   * Counts the stored values of some facts.
+   * Counts the stored values of some facts, those of an item the P4K sweep stamped left out.
    *
    * @param facts the facts
    * @return the number of {@code game_item_fact} rows
    */
-  long countByFactIn(Collection<GameItemFact> facts);
+  @Query(
+      "SELECT COUNT(f) FROM GameItemFactValue f"
+          + " WHERE f.fact IN :facts AND f.gameItem.p4kDeletedAt IS NULL")
+  long countLiveByFactIn(@Param("facts") Collection<GameItemFact> facts);
 
   /**
    * Counts the game items that carry at least one stored fact.

@@ -61,7 +61,8 @@ import org.jetbrains.annotations.Unmodifiable;
  *     P4kStatSource#DAMAGE_RESISTANCE} (REQ-P4K-085); {@code null} or a missing source reads {@link
  *     P4kValueOrigin#ENCRYPTED}
  * @param unreadable the dataset and path of each cell of the item's rows the catalogue cannot read,
- *     by stat source; the import keeps every stored value a source with one feeds (REQ-P4K-003)
+ *     by stat source, none for a source one of whose rows lacks a field; the import keeps every
+ *     stored value one of these sources feeds (REQ-P4K-003)
  */
 public record P4kItemStats(
     @Nullable Double health,
@@ -80,10 +81,10 @@ public record P4kItemStats(
     @NotNull @Unmodifiable Map<P4kStatSource, Set<String>> unreadable) {
 
   /**
-   * Whether the catalogue cannot read a cell of one of some datasets.
+   * Whether one of some datasets does not tell every value.
    *
    * @param sources the datasets
-   * @return {@code true} when one of them holds such a cell
+   * @return {@code true} when a cell of one of them cannot be read or a row of it lacks a field
    */
   public boolean isUnreadable(@NotNull Set<P4kStatSource> sources) {
     return !Collections.disjoint(unreadable.keySet(), sources);

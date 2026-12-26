@@ -26,13 +26,41 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * One entry of {@code paints} (contract, "Paints"): a paint item and the ships it fits, each GUID
- * with the origin the row's {@code fieldOrigins} state for it (REQ-P4K-085).
+ * with the origin the row's {@code fieldOrigins} state for it (REQ-P4K-085). As a record it stands
+ * for its item.
  *
  * @param itemGuid the GUID of the paint's entry in {@code items}
  * @param itemOrigin the origin of {@code itemGuid}
- * @param shipGuids the GUIDs of the ships the paint fits; empty or {@code null} when it fits none
+ * @param shipGuids the GUIDs of the ships the paint fits, a list read whole or not at all
+ *     (REQ-P4K-003); empty or left out when it fits none
  */
 public record P4kPaintDto(
     @Nullable String itemGuid,
     @NotNull P4kValueOrigin itemOrigin,
-    @Nullable List<P4kSourced<String>> shipGuids) {}
+    @NotNull P4kSourced<List<P4kSourced<String>>> shipGuids)
+    implements P4kRecord {
+
+  @Override
+  @Nullable
+  public String guid() {
+    return itemGuid;
+  }
+
+  @Override
+  @Nullable
+  public String className() {
+    return null;
+  }
+
+  @Override
+  @Nullable
+  public String recordPath() {
+    return null;
+  }
+
+  @Override
+  @Nullable
+  public P4kLocalisedText name() {
+    return null;
+  }
+}

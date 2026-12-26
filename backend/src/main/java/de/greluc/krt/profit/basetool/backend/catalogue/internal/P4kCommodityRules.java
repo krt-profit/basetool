@@ -21,7 +21,6 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCommodityDto;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGuids;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -110,9 +109,8 @@ final class P4kCommodityRules implements P4kMatchRules<Material> {
    */
   @Nullable
   static UUID subtypeKey(@NotNull P4kCommodityJoin join, @NotNull P4kCommodityDto commodity) {
-    return commodity.equals(join.single(commodity.subtypeGuid().value()))
-        ? P4kGuids.parse(commodity.subtypeGuid().value())
-        : null;
+    UUID subtype = join.subtype(commodity);
+    return commodity.equals(join.single(subtype)) ? subtype : null;
   }
 
   /**

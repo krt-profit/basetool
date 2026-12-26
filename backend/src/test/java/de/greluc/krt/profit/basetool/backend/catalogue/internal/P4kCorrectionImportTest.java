@@ -43,6 +43,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
@@ -77,6 +78,7 @@ class P4kCorrectionImportTest {
   @Autowired private P4kImportChangeRepository changeRepository;
   @Autowired private ShopRepository shopRepository;
   @Autowired private ShopItemRepository shopItemRepository;
+  @Autowired private ShipTypeP4kVariantRepository variantRepository;
   @Autowired private GameItemRepository gameItemRepository;
   @Autowired private ReputationStandingRepository standingRepository;
   @Autowired private EntityManager entityManager;
@@ -372,9 +374,78 @@ class P4kCorrectionImportTest {
     P4kCorrection removal = reload(replace);
     removal.setCorrectedValue("null");
     correctionRepository.saveAndFlush(removal);
-    apply(root);
+    runs.apply(P4kTestCatalogues.bytes(root), false, true);
+    entityManager.flush();
+    entityManager.clear();
 
     assertThat(itemsOf(dumpers)).doesNotContain(shield.getId(), armour.getId());
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  void anItemACorrectionTakesOffAShopsList_goesWithoutTheOverride(boolean replaced) {
+    GameItem shield = item(P4kTestCatalogues.SHIELD, "Krt AllStop");
+    item(P4kShopFixtures.HEAVY_ARMOUR, "Krt Heavy Arms");
+    ObjectNode root = P4kTestCatalogues.tree();
+    UUID dumpers = P4kShopFixtures.guid(root, P4kShopFixtures.DUMPERS_DEPOT);
+    apply(root);
+    assertThat(itemsOf(dumpers)).contains(shield.getId());
+    correction(
+        P4kKind.SHOP,
+        dumpers,
+        "itemGuids",
+        indexOf(P4kShopFixtures.itemGuids(root, P4kShopFixtures.DUMPERS_DEPOT), shield),
+        replaced ? "\"" + P4kShopFixtures.HEAVY_ARMOUR + "\"" : "null",
+        P4kCorrectionSource.CURATOR);
+
+    apply(root);
+
+    assertThat(itemsOf(dumpers)).doesNotContain(shield.getId());
+  }
+
+  @Test
+  void aCorrectedEntryOfAShopsList_opensTargetMissing_whileAnotherEntryCannotBeRead() {
+    GameItem shield = item(P4kTestCatalogues.SHIELD, "Krt AllStop");
+    GameItem armour = item(P4kShopFixtures.HEAVY_ARMOUR, "Krt Heavy Arms");
+    ObjectNode root = P4kTestCatalogues.tree();
+    UUID dumpers = P4kShopFixtures.guid(root, P4kShopFixtures.DUMPERS_DEPOT);
+    apply(root);
+    ArrayNode guids = P4kShopFixtures.itemGuids(root, P4kShopFixtures.DUMPERS_DEPOT);
+    int shieldAt = indexOf(guids, shield);
+    guids.set(shieldAt, P4kCells.withState("unreadable"));
+    guids.add(P4kCells.withState("unreadable"));
+    P4kCorrection correction =
+        correction(
+            P4kKind.SHOP,
+            dumpers,
+            "itemGuids",
+            shieldAt,
+            "\"" + P4kShopFixtures.HEAVY_ARMOUR + "\"",
+            P4kCorrectionSource.CURATOR);
+
+    apply(root);
+
+    assertThat(itemsOf(dumpers)).contains(shield.getId()).doesNotContain(armour.getId());
+    assertThat(casesOf(correction))
+        .extracting(P4kReviewCase::getReason)
+        .containsExactly(P4kReviewReason.CORRECTION_TARGET_MISSING);
+  }
+
+  @Test
+  void aShipACorrectionStatesIsNoVariant_losesItsRowWithoutTheOverride() {
+    apply();
+    assertThat(variantRepository.existsById(P4kTestCatalogues.AI_SHIP)).isTrue();
+    correction(
+        P4kKind.SHIP,
+        P4kTestCatalogues.AI_SHIP,
+        "variantOf",
+        null,
+        "null",
+        P4kCorrectionSource.CURATOR);
+
+    apply();
+
+    assertThat(variantRepository.existsById(P4kTestCatalogues.AI_SHIP)).isFalse();
   }
 
   @Test

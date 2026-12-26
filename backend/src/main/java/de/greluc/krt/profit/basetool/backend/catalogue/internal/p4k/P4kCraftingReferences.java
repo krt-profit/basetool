@@ -19,10 +19,9 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k;
 
-import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
@@ -38,28 +37,24 @@ import org.jetbrains.annotations.Unmodifiable;
  *
  * @param gameplayProperties the stats by GUID
  * @param dismantleProcesses the dismantle processes by GUID
- * @param dismantleExcludedResources the {@code ResourceType} GUIDs a dismantle never returns
- * @param dismantleExclusionOrigin the origin of {@code dismantleExcludedResources} (REQ-P4K-085);
- *     {@link P4kValueOrigin#ENCRYPTED} without crafting globals
+ * @param dismantleExcludedResources the {@code ResourceType} GUIDs a dismantle never returns;
+ *     {@link P4kGap#UNKNOWN} without crafting globals
  */
 public record P4kCraftingReferences(
     @NotNull @Unmodifiable Map<UUID, P4kGameplayPropertyDto> gameplayProperties,
     @NotNull @Unmodifiable Map<UUID, P4kDismantleProcessDto> dismantleProcesses,
-    @NotNull @Unmodifiable Set<UUID> dismantleExcludedResources,
-    @NotNull P4kValueOrigin dismantleExclusionOrigin) {
+    @NotNull P4kSourced<Set<UUID>> dismantleExcludedResources) {
 
   /**
-   * Copies every collection.
+   * Copies the indexes.
    *
    * @param gameplayProperties the stats by GUID
    * @param dismantleProcesses the dismantle processes by GUID
    * @param dismantleExcludedResources the resources a dismantle never returns
-   * @param dismantleExclusionOrigin the origin of the excluded resources
    */
   public P4kCraftingReferences {
     gameplayProperties = Map.copyOf(gameplayProperties);
     dismantleProcesses = Map.copyOf(dismantleProcesses);
-    dismantleExcludedResources = Set.copyOf(dismantleExcludedResources);
   }
 
   /**
@@ -75,20 +70,21 @@ public record P4kCraftingReferences(
       @NotNull List<P4kGameplayPropertyDto> properties,
       @NotNull List<P4kDismantleProcessDto> processes,
       @Nullable P4kCraftingGlobalDto global) {
-    Set<UUID> excluded = new HashSet<>();
-    if (global != null && global.dismantleExcludedResourceGuids() != null) {
-      for (String guid : global.dismantleExcludedResourceGuids()) {
-        UUID parsed = P4kGuids.parse(guid);
-        if (parsed != null) {
-          excluded.add(parsed);
-        }
-      }
-    }
     return new P4kCraftingReferences(
         byGuid(properties, P4kGameplayPropertyDto::guid),
         byGuid(processes, P4kDismantleProcessDto::guid),
-        excluded,
-        global == null ? P4kValueOrigin.ENCRYPTED : global.origin());
+        global == null
+            ? P4kSourced.missing(P4kGap.UNKNOWN)
+            : global.dismantleExcludedResourceGuids().map(P4kCraftingReferences::parsed));
+  }
+
+  @NotNull
+  @Unmodifiable
+  private static Set<UUID> parsed(@NotNull List<String> guids) {
+    return guids.stream()
+        .map(P4kGuids::parse)
+        .filter(Objects::nonNull)
+        .collect(Collectors.toUnmodifiableSet());
   }
 
   /**

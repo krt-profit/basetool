@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Test;
@@ -77,7 +78,6 @@ class P4kReducedFuelTanksTest {
   @ParameterizedTest
   @ValueSource(
       strings = {
-        "{'kind':'base'}",
         "{'kind':'unknownUnit'}",
         "{'kind':'standardCargoUnit','standardCargoUnits':0}",
         "{'kind':'standardCargoUnit','standardCargoUnits':-2}",
@@ -89,7 +89,16 @@ class P4kReducedFuelTanksTest {
     tanks.accept(row(TANK, standard("5", false), false));
     tanks.accept(row(TANK, capacity, false));
 
+    assertThat(tanks.capacity(TANK)).isEqualTo(P4kSourced.missing(P4kGap.UNREADABLE));
+  }
+
+  @Test
+  void aUnitWithoutAnAmount_statesNoCapacity_andARowWithoutOneDoesNotTellIt() {
+    tanks.accept(row(TANK, "{'kind':'base'}", false));
     assertThat(tanks.capacity(TANK)).isEqualTo(P4kSourced.absent());
+
+    tanks.accept(json("{'ownerGuid':'" + TANK + "'}"));
+    assertThat(tanks.capacity(TANK)).isEqualTo(P4kSourced.missing(P4kGap.UNKNOWN));
   }
 
   @Test
@@ -101,7 +110,7 @@ class P4kReducedFuelTanksTest {
                 + "','capacity':{'state':'unreadable','value':null,"
                 + "'containsEncryptedSource':false}}"));
 
-    assertThat(tanks.capacity(TANK)).isEqualTo(P4kSourced.absent());
+    assertThat(tanks.capacity(TANK)).isEqualTo(P4kSourced.missing(P4kGap.UNREADABLE));
   }
 
   @Test

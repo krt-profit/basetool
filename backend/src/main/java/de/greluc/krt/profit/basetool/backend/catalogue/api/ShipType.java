@@ -169,7 +169,7 @@ public class ShipType extends AbstractEntity<UUID> implements P4kKeyedRow {
   /**
    * Landing pad size class ({@code "XS"} / {@code "S"} / {@code "M"} / {@code "L"} / {@code "XL"}).
    */
-  @Column(name = "pad_type")
+  @Column(name = "pad_type", length = 8)
   private String padType;
 
   /** The quantum fuel capacity of the default loadout's quantum fuel tanks, in SCU. */
@@ -181,7 +181,7 @@ public class ShipType extends AbstractEntity<UUID> implements P4kKeyedRow {
   private Double fuelHydrogen;
 
   /** Wiki game build that supplied the vehicle enrichment. */
-  @Column(name = "scwiki_game_version_seen")
+  @Column(name = "scwiki_game_version_seen", length = 100)
   private String scwikiGameVersionSeen;
 
   /** Vehicle internal inventory in SCU. */
@@ -193,7 +193,7 @@ public class ShipType extends AbstractEntity<UUID> implements P4kKeyedRow {
   private Double oreCapacity;
 
   /** Comma-separated SCU container sizes the vehicle can carry (e.g. {@code "1,2"}). */
-  @Column(name = "container_sizes")
+  @Column(name = "container_sizes", length = 64)
   private String containerSizes;
 
   /** Highest medical service tier this vehicle can provide. */

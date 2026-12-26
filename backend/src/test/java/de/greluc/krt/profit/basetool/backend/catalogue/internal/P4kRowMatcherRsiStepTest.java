@@ -30,6 +30,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipStore
 import java.io.ByteArrayInputStream;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
@@ -155,7 +156,7 @@ class P4kRowMatcherRsiStepTest {
         P4kShipRsiBinding.of(
             bound
                 ? List.of(
-                    new P4kShipStoreSlug(RSI_ID, SLUG, NAME, CLASS_NAME, GUID.toString(), false))
+                    new P4kShipStoreSlug(RSI_ID, SLUG, NAME, GUID.toString(), false, Map.of()))
                 : List.of(),
             List.of(ShipTypeRsiIdentityFixtures.identity(pledged.getId(), RSI_ID, SLUG, NAME)),
             stored);

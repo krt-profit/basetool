@@ -19,10 +19,12 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kClosedSet;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemPlayability;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kRecord;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipPlayability;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -61,6 +63,20 @@ enum P4kSeeding {
       case MISSION -> COUNT_ONLY;
       case SPECIAL -> unclear;
     };
+  }
+
+  /**
+   * Whether the catalogue tells who gets a record: a playability it leaves out tells that nobody is
+   * known to, one nobody can read and one the Basetool does not know tell nothing (REQ-P4K-003).
+   *
+   * @param known the playabilities the Basetool knows
+   * @param playability the record's playability
+   * @param <E> the type of the known playabilities
+   * @return {@code false} when the rule for the record rests on a value nobody knows
+   */
+  static <E extends Enum<E> & P4kClosedSet> boolean isTold(
+      @NotNull Class<E> known, @NotNull P4kSourced<String> playability) {
+    return !playability.keepsStored() && !P4kClosedSet.isUnknown(known, playability.value());
   }
 
   /**

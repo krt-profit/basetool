@@ -24,14 +24,23 @@ import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kBlueprintDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalisedText;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kManufacturerDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kReputationPerk;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kReputationPerkListDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShopDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import java.util.List;
+import java.util.Objects;
+import java.util.Set;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.NullSource;
 
 /**
  * Walks, reads and rebuilds parsed P4K records along a correction path (REQ-P4K-091): a replaced
@@ -68,20 +77,24 @@ class P4kRecordPathsTest {
         P4kSourced.absent(),
         P4kSourced.absent(),
         new P4kSourced<>(60, P4kValueOrigin.UNENCRYPTED),
-        List.of(new P4kBlueprintDto.Ingredient("r1"), new P4kBlueprintDto.Ingredient("r2")),
+        new P4kSourced<>(
+            List.of(new P4kBlueprintDto.Ingredient("r1"), new P4kBlueprintDto.Ingredient("r2")),
+            P4kValueOrigin.UNENCRYPTED),
         List.of(
             new P4kBlueprintDto.Tier(
                 new P4kSourced<>(10, P4kValueOrigin.UNENCRYPTED),
                 first,
                 null,
-                P4kValueOrigin.UNENCRYPTED),
+                P4kValueOrigin.UNENCRYPTED,
+                Set.of()),
             new P4kBlueprintDto.Tier(
                 new P4kSourced<>(20, P4kValueOrigin.UNENCRYPTED),
                 null,
                 List.of(first, second),
-                P4kValueOrigin.UNENCRYPTED)),
+                P4kValueOrigin.UNENCRYPTED,
+                Set.of())),
         new P4kSourced<>(true, P4kValueOrigin.UNENCRYPTED),
-        null);
+        P4kSourced.absent());
   }
 
   /**
@@ -93,7 +106,19 @@ class P4kRecordPathsTest {
    */
   private static P4kBlueprintDto.CostLine line(String slot, int count) {
     return new P4kBlueprintDto.CostLine(
-        "item", count, slot, null, null, null, null, null, null, null, null, null);
+        "item",
+        count,
+        slot,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        Set.of("itemGuid", "minQuality"));
   }
 
   @Test
@@ -112,9 +137,11 @@ class P4kRecordPathsTest {
             P4kSourced.absent(),
             P4kSourced.absent(),
             P4kSourced.absent(),
-            List.of(
-                new P4kSourced<>("i1", P4kValueOrigin.UNENCRYPTED),
-                new P4kSourced<>("i2", P4kValueOrigin.ENCRYPTED)),
+            new P4kSourced<>(
+                List.of(
+                    new P4kSourced<>("i1", P4kValueOrigin.UNENCRYPTED),
+                    new P4kSourced<>("i2", P4kValueOrigin.ENCRYPTED)),
+                P4kValueOrigin.ENCRYPTED),
             null);
     P4kCorrectionPath path = P4kCorrectionPath.parse("itemGuids");
 
@@ -122,7 +149,7 @@ class P4kRecordPathsTest {
 
     assertThat(P4kRecordPaths.target(P4kShopDto.class, path, 1).type()).isEqualTo(String.class);
     assertThat(P4kRecordPaths.read(shop, path, 1)).isEqualTo(new P4kRecordPaths.Located("i2"));
-    assertThat(corrected.itemGuids())
+    assertThat(corrected.itemGuids().value())
         .containsExactly(
             new P4kSourced<>("i1", P4kValueOrigin.UNENCRYPTED),
             new P4kSourced<>("i9", P4kValueOrigin.ENCRYPTED));
@@ -162,6 +189,18 @@ class P4kRecordPathsTest {
   }
 
   @Test
+  void aReplacedValue_isNoLongerUnread_andTheOthersOfItsPartStayUnread() {
+    P4kCorrectionPath path = P4kCorrectionPath.parse("tiers[0].mandatory.itemGuid");
+
+    P4kBlueprintDto corrected =
+        (P4kBlueprintDto) P4kRecordPaths.replace(blueprint(), path, null, null);
+
+    P4kBlueprintDto.Tier tier = Objects.requireNonNull(corrected.tiers()).getFirst();
+    assertThat(Objects.requireNonNull(tier.mandatory()).unread()).containsExactly("minQuality");
+    assertThat(tier.whole()).isFalse();
+  }
+
+  @Test
   void aListEntry_isReplaced_orRemoved_andAPositionPastTheEnd_readsNothing() {
     P4kBlueprintDto blueprint = blueprint();
     P4kCorrectionPath ingredients = P4kCorrectionPath.parse("ingredients");
@@ -171,10 +210,10 @@ class P4kRecordPathsTest {
             P4kRecordPaths.replace(blueprint, ingredients, 1, new P4kBlueprintDto.Ingredient("r9"));
     P4kBlueprintDto removed = (P4kBlueprintDto) P4kRecordPaths.remove(blueprint, ingredients, 0);
 
-    assertThat(replaced.ingredients())
+    assertThat(replaced.ingredients().value())
         .extracting(P4kBlueprintDto.Ingredient::resourceGuid)
         .containsExactly("r1", "r9");
-    assertThat(removed.ingredients())
+    assertThat(removed.ingredients().value())
         .extracting(P4kBlueprintDto.Ingredient::resourceGuid)
         .containsExactly("r2");
     assertThat(P4kRecordPaths.read(blueprint, ingredients, 2)).isNull();
@@ -260,11 +299,81 @@ class P4kRecordPathsTest {
   }
 
   @Test
+  void theJoinedValuesOfAnItemAndAShip_areRefused() {
+    for (String path :
+        List.of("facts", "facts.values", "loadoutValues", "loadoutValues.cargoGrid")) {
+      assertThatIllegalArgumentException()
+          .as(path)
+          .isThrownBy(
+              () -> P4kRecordPaths.target(P4kItemDto.class, P4kCorrectionPath.parse(path), null));
+    }
+    assertThatIllegalArgumentException()
+        .isThrownBy(() ->
+            P4kRecordPaths.target(P4kShipDto.class, P4kCorrectionPath.parse("powerPools"), null));
+  }
+
+  @Test
   void aMalformedPath_isRefused() {
     for (String path : List.of("", ".code", "code.", "tiers[", "tiers[]", "tiers[-1]", "1code")) {
       assertThatIllegalArgumentException().as(path).isThrownBy(() -> P4kCorrectionPath.parse(path));
     }
     assertThatIllegalArgumentException()
         .isThrownBy(() -> P4kCorrectionPath.parse("a".repeat(P4kCorrectionPath.MAX_LENGTH + 1)));
+  }
+
+  private static final P4kReputationPerk PERK = perk("item", P4kValueOrigin.UNENCRYPTED);
+
+  @NotNull
+  private static P4kReputationPerk perk(
+      @Nullable String perkType, @Nullable P4kValueOrigin origin) {
+    return new P4kReputationPerk("scope", "standing", perkType, null, null, null, null, origin);
+  }
+
+  @NotNull
+  private static P4kReputationPerkListDto perkList(@NotNull P4kReputationPerk perk) {
+    return new P4kReputationPerkListDto(
+        "bb3f0e47-3d55-4a2f-9a59-0c7f1b5c4a10",
+        "Perks",
+        "perks",
+        P4kValueOrigin.UNENCRYPTED,
+        new P4kSourced<>(List.of(perk), P4kValueOrigin.UNENCRYPTED));
+  }
+
+  @NotNull
+  private static P4kSourced<List<P4kReputationPerk>> withPerk(
+      @NotNull P4kReputationPerk raw, @NotNull P4kReputationPerk corrected) {
+    return ((P4kReputationPerkListDto)
+            P4kRecordPaths.replace(perkList(raw), P4kCorrectionPath.parse("perks"), 0, corrected))
+        .perks();
+  }
+
+  @ParameterizedTest
+  @NullSource
+  @EnumSource(P4kValueOrigin.class)
+  void aReplacedPart_keepsTheOriginOfTheOneItReplaces_andNotTheOneItStates(
+      @Nullable P4kValueOrigin stated) {
+    P4kSourced<List<P4kReputationPerk>> kept = withPerk(PERK, perk("badge", stated));
+    P4kSourced<List<P4kReputationPerk>> hidden =
+        withPerk(perk("item", P4kValueOrigin.ENCRYPTED), perk("badge", stated));
+
+    assertThat(kept.value()).containsExactly(perk("badge", P4kValueOrigin.UNENCRYPTED));
+    assertThat(kept.origin()).isEqualTo(P4kValueOrigin.UNENCRYPTED);
+    assertThat(hidden.value()).containsExactly(perk("badge", P4kValueOrigin.ENCRYPTED));
+  }
+
+  @Test
+  void aPartThatStatesAValueTheExportLacks_isEncrypted() {
+    P4kReputationPerk raw = perk(null, P4kValueOrigin.UNENCRYPTED);
+
+    P4kSourced<List<P4kReputationPerk>> replaced =
+        withPerk(raw, perk("badge", P4kValueOrigin.UNENCRYPTED));
+    P4kReputationPerkListDto filled =
+        (P4kReputationPerkListDto)
+            P4kRecordPaths.replace(
+                perkList(raw), P4kCorrectionPath.parse("perks[0].perkType"), null, "badge");
+
+    assertThat(replaced.value()).containsExactly(perk("badge", P4kValueOrigin.ENCRYPTED));
+    assertThat(replaced.origin()).isEqualTo(P4kValueOrigin.ENCRYPTED);
+    assertThat(filled.perks()).isEqualTo(replaced);
   }
 }

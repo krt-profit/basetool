@@ -104,7 +104,7 @@ final class P4kShipGoldStandard {
    */
   private static boolean isPlayerBase(@NotNull P4kShipDto record) {
     return record.headsGroup()
-        && P4kClosedSet.parse(P4kShipPlayability.class, record.playability())
+        && P4kClosedSet.parse(P4kShipPlayability.class, record.playability().value())
             == P4kShipPlayability.PLAYER;
   }
 }

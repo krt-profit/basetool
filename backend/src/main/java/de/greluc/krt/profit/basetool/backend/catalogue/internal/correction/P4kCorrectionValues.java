@@ -25,8 +25,10 @@ import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validator;
 import java.lang.reflect.Type;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -153,14 +155,31 @@ public class P4kCorrectionValues {
    * @param json the JSON text
    * @param type the type
    * @return the value, {@code null} for JSON {@code null}
-   * @throws IllegalArgumentException when the text is no JSON value of the type
+   * @throws IllegalArgumentException when the text is no JSON value of the type or holds a number
+   *     that is not finite, which no column stores
    */
   @Nullable
   Object read(@NotNull String json, @NotNull Type type) {
+    Object value;
     try {
-      return objectMapper.readValue(json, objectMapper.getTypeFactory().constructType(type));
+      value = objectMapper.readValue(json, objectMapper.getTypeFactory().constructType(type));
     } catch (JacksonException e) {
       throw new IllegalArgumentException("The value is no JSON value of the field's type.", e);
     }
+    if (!isFinite(value)) {
+      throw new IllegalArgumentException("The value holds a number that is not finite.");
+    }
+    return value;
+  }
+
+  private static boolean isFinite(@Nullable Object value) {
+    return switch (value) {
+      case Double number -> Double.isFinite(number);
+      case List<?> list -> list.stream().allMatch(P4kCorrectionValues::isFinite);
+      case Record part ->
+          Stream.of(part.getClass().getRecordComponents())
+              .allMatch(component -> isFinite(P4kRecordPaths.get(part, component)));
+      case null, default -> true;
+    };
   }
 }

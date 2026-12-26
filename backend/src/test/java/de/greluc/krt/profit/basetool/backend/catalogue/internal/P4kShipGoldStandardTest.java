@@ -100,7 +100,10 @@ class P4kShipGoldStandardTest {
 
   private static P4kShipDto ship(UUID guid, String className, String playability, String base) {
     ObjectNode node = MAPPER.createObjectNode();
-    node.put("guid", guid.toString()).put("className", className).put("playability", playability);
+    node.put("guid", guid.toString()).put("className", className);
+    node.putObject("playability")
+        .put("value", playability)
+        .put("origin", P4kValueOrigin.UNENCRYPTED.name());
     node.putObject("variantOf")
         .put("value", base)
         .put(

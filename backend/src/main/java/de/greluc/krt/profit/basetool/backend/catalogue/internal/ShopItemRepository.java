@@ -61,7 +61,7 @@ public interface ShopItemRepository extends JpaRepository<ShopItem, ShopItem.Key
    * Sets the origin of some of one shop's links in one statement (REQ-P4K-085).
    *
    * @param shopId the shop
-   * @param origin the origin the links take
+   * @param origin the origin the links take, {@code null} to withdraw their attestation
    * @param gameItemIds the items whose links take it; never empty
    * @return the number of updated links
    */
@@ -71,7 +71,7 @@ public interface ShopItemRepository extends JpaRepository<ShopItem, ShopItem.Key
           + " WHERE si.shopId = :shopId AND si.gameItemId IN :gameItemIds")
   int setOrigin(
       @Param("shopId") @NotNull UUID shopId,
-      @Param("origin") @NotNull P4kValueOrigin origin,
+      @Param("origin") @Nullable P4kValueOrigin origin,
       @Param("gameItemIds") @NotNull Collection<UUID> gameItemIds);
 
   /** One stored link of a shop to an item. */

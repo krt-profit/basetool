@@ -26,6 +26,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintStatProperty;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.P4kRecordCorrections;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kManufacturerDto;
@@ -156,7 +157,7 @@ class P4kValueOriginReaderTest {
     assertThat(titan.hullHealth().origin()).isEqualTo(ENCRYPTED);
     assertThat(titan.vehicleKind()).isEqualTo(new P4kSourced<>("spaceship", ENCRYPTED));
     assertThat(titan.cargoScu()).isEqualTo(new P4kSourced<>(8.0, ENCRYPTED));
-    assertThat(Objects.requireNonNull(titan.insurance()).origin()).isEqualTo(UNENCRYPTED);
+    assertThat(titan.insurance().restoreOnClaim()).isEqualTo(new P4kSourced<>(true, UNENCRYPTED));
   }
 
   @Test
@@ -167,10 +168,22 @@ class P4kValueOriginReaderTest {
     JsonNode params = insurance.path("value").path("shipInsuranceParams").path("value");
     ((ObjectNode) params.get("expediteFee")).put(MARKER, true);
 
-    P4kShipInsurance read = Objects.requireNonNull(titan(read(root)).insurance());
+    P4kShipInsurance read = titan(read(root)).insurance();
 
-    assertThat(read.origin()).isEqualTo(ENCRYPTED);
-    assertThat(read.expediteFee()).isEqualTo(2343L);
+    assertThat(read.expediteFee()).isEqualTo(new P4kSourced<>(2343L, ENCRYPTED));
+    assertThat(read.restoreOnClaim()).isEqualTo(new P4kSourced<>(true, ENCRYPTED));
+  }
+
+  @Test
+  void anInsuranceNobodyCanRead_makesEachOfItsFactsUnreadable() {
+    ObjectNode root = P4kTestCatalogues.tree();
+    P4kReducedRecords.ship(root, P4kTestCatalogues.PLAYER_SHIP).put("insurance", 5);
+
+    P4kShipInsurance read = titan(read(root)).insurance();
+
+    assertThat(read.restoreOnClaim().gap()).isEqualTo(P4kGap.UNREADABLE);
+    assertThat(read.shipEntityClassName().gap()).isEqualTo(P4kGap.UNREADABLE);
+    assertThat(read.expediteFee().gap()).isEqualTo(P4kGap.UNREADABLE);
   }
 
   @NotNull

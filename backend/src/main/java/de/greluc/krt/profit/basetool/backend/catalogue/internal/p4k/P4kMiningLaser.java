@@ -60,6 +60,11 @@ public record P4kMiningLaser(
     @NotNull P4kValueOrigin origin,
     @NotNull @Unmodifiable Set<String> unreadable) {
 
+  /** Copies the unreadable fields. */
+  public P4kMiningLaser {
+    unreadable = Set.copyOf(unreadable);
+  }
+
   /**
    * Whether the laser states at least one value.
    *
