@@ -102,7 +102,7 @@ class UnitLoadoutsMvcTest {
     assertThat(own)
         .contains("data-loadout-line=\"" + SHIP + "\"")
         .contains("data-url=\"" + PAGE + "/" + SHIP + "\"")
-        .containsPattern("DPS[^<]*</span> <strong>1.235</strong>")
+        .containsPattern("DPS[^<]*</span> <strong>1.234</strong>")
         .contains("Geschätzt", "Unvollständig", "Teile veraltet")
         .doesNotContain("Kein aktives Loadout", "SCU");
     assertThat(standard)

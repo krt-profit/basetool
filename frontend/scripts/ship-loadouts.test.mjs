@@ -31,7 +31,7 @@ const STUBS = {
     '/js/kernel/event-delegation.js':
         'const krtEvents = { on(type, name, handler) { __page.handlers[name] = handler; } };',
     '/js/kernel/krt-fetch.js':
-        'const krtFetch = { swap() { return Promise.resolve(__page.swapAnswer); } };',
+        'const krtFetch = { swap() { return Promise.resolve(__page.swapAnswer); }, serialize(_key, task) { return task(); } };',
     '/js/kernel/krt-modal.js':
         'const krtModal = { open(id) { __page.modals.push(`open ${id}`); }, close(id) { __page.modals.push(`close ${id}`); } };',
     '/js/kernel/krt-page-sections.js': [

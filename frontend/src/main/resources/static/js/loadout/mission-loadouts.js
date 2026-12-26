@@ -120,7 +120,7 @@ function initMissionLoadouts(pane) {
             payload: () => ({ loadoutId, choiceVersion: own.version }),
             successMessage: pane.dataset.chosen,
             onSuccess: (/** @type {ApiDto<'MissionUnitLoadoutDto'>} */ body) => {
-                own.version = body.choiceVersion;
+                own.version = body.choiceVersion ?? own.version;
             },
             onError: (/** @type {number} */ status, /** @type {any} */ body) => {
                 if (status !== 409) return false;

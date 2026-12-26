@@ -27,10 +27,10 @@ import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
 
 /** Reads which of the member's ships have loadouts (REQ-LOADOUT-026). */
-@Component
+@Service
 @RequiredArgsConstructor
 public class LoadoutMarksBackendClient {
 

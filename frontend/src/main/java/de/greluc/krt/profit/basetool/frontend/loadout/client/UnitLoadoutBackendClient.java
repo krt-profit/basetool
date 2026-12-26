@@ -28,10 +28,10 @@ import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.core.ParameterizedTypeReference;
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
 
 /** Reads the active loadouts behind the owner rows of the unit overview (REQ-LOADOUT-033). */
-@Component
+@Service
 @RequiredArgsConstructor
 public class UnitLoadoutBackendClient {
 

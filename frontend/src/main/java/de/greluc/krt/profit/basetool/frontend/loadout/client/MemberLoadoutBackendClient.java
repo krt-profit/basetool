@@ -29,10 +29,10 @@ import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
 
 /** Reads and deletes the loadouts of a member for an administrator (REQ-LOADOUT-036). */
-@Component
+@Service
 @RequiredArgsConstructor
 public class MemberLoadoutBackendClient {
 
