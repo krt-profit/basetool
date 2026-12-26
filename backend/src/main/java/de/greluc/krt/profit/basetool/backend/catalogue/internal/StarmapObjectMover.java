@@ -49,13 +49,18 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 class StarmapObjectMover {
 
-  /** The columns of {@code starmap_object} the P4K import writes. */
+  /**
+   * The columns of {@code starmap_object} that describe the object of the game: those the P4K
+   * import writes, and the surface type, which the database allows on the type of the same object
+   * only.
+   */
   static final List<String> GAME_COLUMNS =
       List.of(
           "p4k_uuid",
           "class_name",
           "record_path",
           "type",
+          "surface_type",
           "parent_id",
           "star_system",
           "position_x",
@@ -71,9 +76,12 @@ class StarmapObjectMover {
           "ignored_as_obstacle",
           "block_travel",
           "largest_ship_size",
+          "nav_icon",
           "amenities",
           "affiliation",
           "jurisdiction",
+          "jurisdiction_name",
+          "jurisdiction_name_de",
           "body_radius",
           "description",
           "description_de",
@@ -87,7 +95,7 @@ class StarmapObjectMover {
           "p4k_seen_run_id",
           "p4k_deleted_at");
 
-  /** The columns of {@code starmap_object} an administrator writes. */
+  /** The columns of {@code starmap_object} an administrator sets on the row. */
   static final List<String> ADMIN_COLUMNS = List.of("visibility_override", "p4k_hidden_at");
 
   /** The column that says when the catalogue first listed the object. */

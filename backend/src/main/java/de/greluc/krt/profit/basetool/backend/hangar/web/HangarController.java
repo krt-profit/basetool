@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.hangar.web;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationReferenceDto;
 import de.greluc.krt.profit.basetool.backend.hangar.api.LoanerVisibility;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipDto;
@@ -39,6 +40,7 @@ import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarService;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarShipOrgUnitService;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarShipOriginService;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarUnitOverviewService;
+import de.greluc.krt.profit.basetool.backend.hangar.internal.OwnShipFilter;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.SetHomeLocationRequestDto;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.SetHomeLocationResponseDto;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.ShipBulkOrgUnitRequestDto;
@@ -142,6 +144,8 @@ public class HangarController {
    *     and the loaners
    * @param visibility which entries the hide marks let through (REQ-HANGAR-044); absent means the
    *     own ships and the shown loaners
+   * @param locationId optional filter on the storage place an entry lies at (REQ-HANGAR-045); an
+   *     unknown id lists nothing
    * @return one ordered, optionally filtered page of the caller's ships
    */
   @GetMapping("/my-ships")
@@ -154,12 +158,29 @@ public class HangarController {
       @RequestParam(required = false) Boolean fitted,
       @RequestParam(required = false) ShipOrigin origin,
       @RequestParam(required = false) ShipKind kind,
-      @RequestParam(required = false) LoanerVisibility visibility) {
+      @RequestParam(required = false) LoanerVisibility visibility,
+      @RequestParam(required = false) UUID locationId) {
     Pageable pageable = PaginationUtil.createUnsortedPageRequest(page, size);
     UUID owner = userService.getUserIdFromJwt(jwt);
-    Page<Ship> p =
-        hangarService.getMyShipsFiltered(owner, search, fitted, origin, kind, visibility, pageable);
-    return hangarPage(owner, p, Set.of());
+    OwnShipFilter filter = new OwnShipFilter(search, fitted, origin, kind, visibility, locationId);
+    return hangarPage(owner, hangarService.getMyShipsFiltered(owner, filter, pageable), Set.of());
+  }
+
+  /**
+   * Returns the storage places the calling user's ships and loaners lie at, the choice of the
+   * page's location filter (REQ-HANGAR-045).
+   *
+   * @param jwt caller's JWT — its {@code sub} claim derives the owner; never read from the URL
+   * @param visibility which entries the hide marks let through (REQ-HANGAR-044); absent means the
+   *     own ships and the shown loaners
+   * @return each place once, by name
+   */
+  @GetMapping("/my-ships/locations")
+  @Transactional(readOnly = true)
+  public List<LocationReferenceDto> getMyShipLocations(
+      @AuthenticationPrincipal Jwt jwt,
+      @RequestParam(required = false) LoanerVisibility visibility) {
+    return hangarService.getMyShipLocations(userService.getUserIdFromJwt(jwt), visibility);
   }
 
   /**
@@ -190,12 +211,14 @@ public class HangarController {
    * dashboard's hangar-readiness widget shows (REQ-HANGAR-016).
    *
    * @param jwt caller's JWT — its {@code sub} claim derives the owner; never read from the URL
+   * @param locationId optional storage place the counted ships lie at (REQ-HANGAR-045)
    * @return the caller's ship and fitted-ship counts
    */
   @GetMapping("/my-ships/readiness")
   @Transactional(readOnly = true)
-  public ShipReadinessDto getMyReadiness(@AuthenticationPrincipal Jwt jwt) {
-    return hangarService.getMyReadiness(userService.getUserIdFromJwt(jwt));
+  public ShipReadinessDto getMyReadiness(
+      @AuthenticationPrincipal Jwt jwt, @RequestParam(required = false) UUID locationId) {
+    return hangarService.getMyReadiness(userService.getUserIdFromJwt(jwt), locationId);
   }
 
   /**
@@ -455,7 +478,8 @@ public class HangarController {
       @RequestParam(required = false) LoanerVisibility visibility) {
     Pageable pageable = PaginationUtil.createUnsortedPageRequest(page, size);
     Page<Ship> p =
-        hangarService.getMyShipsFiltered(userId, search, null, null, kind, visibility, pageable);
+        hangarService.getMyShipsFiltered(
+            userId, new OwnShipFilter(search, null, null, kind, visibility, null), pageable);
     return hangarPage(userId, p, hangarService.relocationPendingShips(p.getContent()));
   }
 

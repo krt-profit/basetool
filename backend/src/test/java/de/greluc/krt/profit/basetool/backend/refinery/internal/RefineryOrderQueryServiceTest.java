@@ -31,6 +31,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.backend.blueprint.api.CraftabilitySlice;
@@ -85,6 +86,7 @@ class RefineryOrderQueryServiceTest {
   private static final UUID ORDER_ID = UUID.randomUUID();
   private static final UUID OWNER_ID = UUID.randomUUID();
   private static final UUID MISSION_ID = UUID.randomUUID();
+  private static final UUID PLACE_ID = UUID.randomUUID();
 
   @Nested
   class GetRefineryOrderTests {
@@ -112,6 +114,50 @@ class RefineryOrderQueryServiceTest {
     private final Pageable pageable = PageRequest.of(0, 10);
 
     @Test
+    void countsAndPlacesOfTheOwnOrders_reachNoOrgUnit() {
+      service.countSegments(OWNER_ID, true, PLACE_ID);
+      service.getListLocations(OWNER_ID, true);
+
+      verify(refineryOrderRepository)
+          .countSegments(
+              eq(true),
+              eq(OWNER_ID),
+              any(),
+              eq(RefineryOrderStatus.COMPLETED),
+              any(Instant.class),
+              eq(PLACE_ID),
+              eq(false),
+              isNull(),
+              eq(Set.of()));
+      verify(refineryOrderRepository).findListLocations(true, OWNER_ID, false, null, Set.of());
+      verifyNoInteractions(requestScopeResolver);
+    }
+
+    @Test
+    void countsAndPlacesOfTheUnits_useTheListScope() {
+      UUID callerStaffel = UUID.randomUUID();
+      when(requestScopeResolver.currentScopePredicateGranting(Roles.LOGISTICIAN))
+          .thenReturn(new ScopePredicate(false, null, Set.of(callerStaffel)));
+
+      service.countSegments(OWNER_ID, false, null);
+      service.getListLocations(OWNER_ID, false);
+
+      verify(refineryOrderRepository)
+          .countSegments(
+              eq(false),
+              eq(OWNER_ID),
+              any(),
+              eq(RefineryOrderStatus.COMPLETED),
+              any(Instant.class),
+              isNull(),
+              eq(false),
+              isNull(),
+              eq(Set.of(callerStaffel)));
+      verify(refineryOrderRepository)
+          .findListLocations(false, OWNER_ID, false, null, Set.of(callerStaffel));
+    }
+
+    @Test
     void getMyRefineryOrders_withEmptyStatusList_filtersOnEveryStatus() {
       Page<RefineryOrder> page = new PageImpl<>(List.of(new RefineryOrder()));
       when(refineryOrderRepository.findOwnedFiltered(
@@ -120,13 +166,15 @@ class RefineryOrderQueryServiceTest {
               eq(false),
               any(Instant.class),
               isNull(),
+              isNull(),
               eq(pageable)))
           .thenReturn(page);
 
       assertEquals(
           1,
           service
-              .getMyRefineryOrders(OWNER_ID, List.of(), false, null, pageable)
+              .getMyRefineryOrders(
+                  OWNER_ID, new RefineryOrderFilter(List.of(), false, null, null), pageable)
               .getTotalElements());
     }
 
@@ -139,12 +187,16 @@ class RefineryOrderQueryServiceTest {
               eq(false),
               any(Instant.class),
               isNull(),
+              isNull(),
               eq(pageable)))
           .thenReturn(page);
 
       assertEquals(
           1,
-          service.getMyRefineryOrders(OWNER_ID, null, false, "   ", pageable).getTotalElements());
+          service
+              .getMyRefineryOrders(
+                  OWNER_ID, new RefineryOrderFilter(null, false, "   ", null), pageable)
+              .getTotalElements());
     }
 
     @Test
@@ -157,6 +209,7 @@ class RefineryOrderQueryServiceTest {
               eq(true),
               any(Instant.class),
               eq("%laranite%"),
+              eq(PLACE_ID),
               eq(pageable)))
           .thenReturn(page);
 
@@ -164,11 +217,14 @@ class RefineryOrderQueryServiceTest {
           1,
           service
               .getMyRefineryOrders(
-                  OWNER_ID, List.of(RefineryOrderStatus.OPEN), true, " Laranite ", pageable)
+                  OWNER_ID,
+                  new RefineryOrderFilter(
+                      List.of(RefineryOrderStatus.OPEN), true, " Laranite ", PLACE_ID),
+                  pageable)
               .getTotalElements());
       ArgumentCaptor<Instant> now = ArgumentCaptor.forClass(Instant.class);
       verify(refineryOrderRepository)
-          .findOwnedFiltered(any(), any(), anyBoolean(), now.capture(), any(), any());
+          .findOwnedFiltered(any(), any(), anyBoolean(), now.capture(), any(), any(), any());
       assertFalse(now.getValue().isBefore(before));
     }
 
@@ -189,7 +245,7 @@ class RefineryOrderQueryServiceTest {
 
       assertEquals(1, service.getUserRefineryOrdersScoped(OWNER_ID, pageable).getTotalElements());
       verify(refineryOrderRepository, never())
-          .findOwnedFiltered(any(), any(), anyBoolean(), any(), any(), any());
+          .findOwnedFiltered(any(), any(), anyBoolean(), any(), any(), any(), any());
     }
 
     @Test
@@ -204,7 +260,7 @@ class RefineryOrderQueryServiceTest {
 
       assertEquals(1, service.getUserRefineryOrdersScoped(OWNER_ID, pageable).getTotalElements());
       verify(refineryOrderRepository, never())
-          .findOwnedFiltered(any(), any(), anyBoolean(), any(), any(), any());
+          .findOwnedFiltered(any(), any(), anyBoolean(), any(), any(), any(), any());
     }
 
     @Test
@@ -218,7 +274,7 @@ class RefineryOrderQueryServiceTest {
 
       assertEquals(1, service.getUserRefineryOrdersScoped(OWNER_ID, pageable).getTotalElements());
       verify(refineryOrderRepository, never())
-          .findOwnedFiltered(any(), any(), anyBoolean(), any(), any(), any());
+          .findOwnedFiltered(any(), any(), anyBoolean(), any(), any(), any(), any());
     }
 
     @Test
@@ -231,6 +287,7 @@ class RefineryOrderQueryServiceTest {
               eq(false),
               any(Instant.class),
               isNull(),
+              isNull(),
               eq(true),
               isNull(),
               eq(Set.of()),
@@ -238,7 +295,10 @@ class RefineryOrderQueryServiceTest {
           .thenReturn(page);
 
       assertEquals(
-          1, service.getAllRefineryOrders(List.of(), false, null, pageable).getTotalElements());
+          1,
+          service
+              .getAllRefineryOrders(new RefineryOrderFilter(List.of(), false, null, null), pageable)
+              .getTotalElements());
     }
 
     @Test
@@ -252,6 +312,7 @@ class RefineryOrderQueryServiceTest {
               eq(true),
               any(Instant.class),
               eq("%arc-l1%"),
+              eq(PLACE_ID),
               eq(false),
               isNull(),
               eq(Set.of(callerStaffel)),
@@ -262,9 +323,11 @@ class RefineryOrderQueryServiceTest {
           1,
           service
               .getAllRefineryOrders(
-                  List.of(RefineryOrderStatus.OPEN, RefineryOrderStatus.IN_PROGRESS),
-                  true,
-                  "ARC-L1",
+                  new RefineryOrderFilter(
+                      List.of(RefineryOrderStatus.OPEN, RefineryOrderStatus.IN_PROGRESS),
+                      true,
+                      "ARC-L1",
+                      PLACE_ID),
                   pageable)
               .getTotalElements());
     }

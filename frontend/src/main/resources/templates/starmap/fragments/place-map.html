@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--/* A place name with the symbol that opens the starmap there on the given tab (REQ-MAP-034). */-->
+<span th:fragment="name(id, name, tab)" class="place-name"><span th:text="${name}">Lorville</span><th:block
+      th:replace="~{starmap/fragments/place-map :: symbol(${id}, ${name}, ${tab})}"></th:block></span>
+
+<!--/* The symbol alone, for a name with markup of its own; nothing for a place the starmap does not show. */-->
+<a th:fragment="symbol(id, name, tab)" th:if="${@starmapLinks.shows(id)}" class="place-map" data-testid="place-map"
+   th:href="@{/starmap(object=${id},tab=${tab})}" th:with="label=#{starmap.link.place(${name})}"
+   th:aria-label="${label}" th:title="${label}"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-starmap"/></svg></a>
+</body>
+</html>

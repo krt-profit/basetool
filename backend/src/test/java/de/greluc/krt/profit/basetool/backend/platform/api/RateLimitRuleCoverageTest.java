@@ -46,6 +46,8 @@ class RateLimitRuleCoverageTest {
 
   @Autowired private RateLimitProperties rateLimitProperties;
 
+  @Autowired private List<SubjectBudget> subjectBudgets;
+
   @Test
   @DisplayName("every path of every rule matches an operation answering one of its verbs")
   void everyRulePathMatchesAnOperation() {
@@ -81,6 +83,24 @@ class RateLimitRuleCoverageTest {
                 List.of(HttpMethod.GET),
                 PathControlInventory.dispatcher(context)))
         .isEmpty();
+  }
+
+  @Test
+  @DisplayName("every budget of a single operation names a real one and a metric label of its own")
+  void everyOwnBudgetNamesARealOperation() {
+    assertThat(subjectBudgets)
+        .isNotEmpty()
+        .allSatisfy(budget ->
+            assertThat(
+                    PathControlInventory.deadPatterns(
+                        List.of(budget.path().getPatternString()),
+                        List.of(budget.method()),
+                        PathControlInventory.dispatcher(context)))
+                .isEmpty());
+    assertThat(subjectBudgets)
+        .extracting(SubjectBudget::bucket)
+        .doesNotHaveDuplicates()
+        .doesNotContain(MetricNames.BUCKET_SUBJECT, MetricNames.BUCKET_SUBJECT_EXPORT);
   }
 
   @Test

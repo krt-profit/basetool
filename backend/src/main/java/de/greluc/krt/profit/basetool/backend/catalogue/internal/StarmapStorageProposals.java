@@ -162,7 +162,7 @@ public class StarmapStorageProposals {
         object.getClassName(),
         null,
         AuditDetails.of("guid", object.getP4kUuid()));
-    adminLiveSync.starmapChanged();
+    adminLiveSync.storageProposalsChanged();
   }
 
   /**

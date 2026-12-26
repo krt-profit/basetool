@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.personalinventory.internal;
 import static org.junit.jupiter.api.Assertions.*;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationReferenceDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
@@ -77,13 +78,13 @@ class PersonalInventoryItemRepositoryTest {
   }
 
   @Test
-  void findAllByOwnerUserIdShouldReturnOnlyMatchingItems() {
+  void findOwnedFilteredShouldReturnOnlyTheOwnersItems() {
     repository.save(item(OWNER_A, "Medkit"));
     repository.save(item(OWNER_A, "Ammo"));
     repository.save(item(OWNER_B, "Helmet"));
 
     Page<PersonalInventoryItem> page =
-        repository.findAllByOwnerUserId(OWNER_A, PageRequest.of(0, 10, Sort.by("name")));
+        repository.findOwnedFiltered(OWNER_A, null, null, PageRequest.of(0, 10, Sort.by("name")));
 
     assertEquals(2, page.getTotalElements());
     assertTrue(page.getContent().stream().allMatch(i -> OWNER_A.equals(i.getOwnerUserId())));
@@ -110,13 +111,62 @@ class PersonalInventoryItemRepositoryTest {
     repository.save(item(OWNER_B, "Medkit Foreign"));
 
     Page<PersonalInventoryItem> page =
-        repository.findAllByOwnerUserIdAndNameContainingIgnoreCase(
-            OWNER_A, "medkit", PageRequest.of(0, 10, Sort.by("name")));
+        repository.findOwnedFiltered(
+            OWNER_A, "medkit", null, PageRequest.of(0, 10, Sort.by("name")));
 
     assertEquals(
         2,
         page.getTotalElements(),
         "Search must be case-insensitive AND must not return foreign owner's items.");
+  }
+
+  /** The location filter combines with the search as AND and never reaches a foreign item. */
+  @Test
+  void theLocationFilterKeepsTheOwnersItemsAtThePlace() {
+    Location orison = location("PI-Loc Orison", false);
+    Location area18 = location("PI-Loc Area18", false);
+    saveAt(OWNER_A, "Medkit", orison);
+    saveAt(OWNER_A, "Helmet", orison);
+    saveAt(OWNER_A, "Medpen", area18);
+    saveAt(OWNER_B, "Medkit", orison);
+    repository.save(item(OWNER_A, "Medkit without a place"));
+
+    assertEquals(List.of("Helmet", "Medkit"), namesAt(null, orison.getId()));
+    assertEquals(List.of("Medkit"), namesAt("med", orison.getId()));
+    assertEquals(List.of(), namesAt(null, UUID.randomUUID()));
+    assertEquals(4, namesAt(null, null).size(), "an item without a place stays in the list");
+  }
+
+  /** The filter offers each place the owner's items name once, by name. */
+  @Test
+  void theItemLocationsAreThePlacesOfTheOwnersItems() {
+    Location orison = location("PI-Loc Orison", false);
+    Location area18 = location("PI-Loc Area18", true);
+    Location foreign = location("PI-Loc Foreign", false);
+    saveAt(OWNER_A, "Medkit", orison);
+    saveAt(OWNER_A, "Helmet", orison);
+    saveAt(OWNER_A, "Medpen", area18);
+    saveAt(OWNER_B, "Medkit", foreign);
+    repository.save(item(OWNER_A, "Medkit without a place"));
+
+    assertEquals(
+        List.of(
+            new LocationReferenceDto(area18.getId(), "PI-Loc Area18"),
+            new LocationReferenceDto(orison.getId(), "PI-Loc Orison")),
+        repository.findItemLocations(OWNER_A));
+  }
+
+  private void saveAt(UUID owner, String name, Location place) {
+    PersonalInventoryItem item = item(owner, name);
+    item.setLocation(place);
+    repository.save(item);
+  }
+
+  private List<String> namesAt(String q, UUID locationId) {
+    return repository
+        .findOwnedFiltered(OWNER_A, q, locationId, PageRequest.of(0, 10, Sort.by("name")))
+        .map(PersonalInventoryItem::getName)
+        .getContent();
   }
 
   @Test

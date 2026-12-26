@@ -515,18 +515,20 @@ Invariants that must hold:
   so a stale list never survives the mutation: `AdminMaterialsPageController`'s create and field-edit AJAX
   writers evict `MATERIAL` **unconditionally on every `updateType`** — a former `updateType` guard skipped
   `CATEGORY` / `REFINED` / `QUANTITY_TYPE` edits and stranded those lists until the TTL;
-  `AdminLocationsPageController`'s visibility / home-location toggles (classic **and** AJAX) evict
-  `LOCATION`; `AdminUexPageController`'s terminal-visibility toggle (classic **and** AJAX) evicts
-  `TERMINAL`. The async P4K import (`AdminP4kImportPageController.applyJob`) evicts the four domains its
-  apply rewrites — `evict(MATERIAL, MANUFACTURER, SHIP_TYPE, ITEM_CATALOG)` — at **apply-enqueue** time:
+  `AdminLocationsPageController`'s visibility / home-location toggles (classic **and** AJAX) and
+  `AdminStarmapController`'s writes evict `LOCATION` and `STARMAP`; `AdminUexPageController`'s
+  terminal-visibility toggle (classic **and** AJAX) evicts `TERMINAL` and `STARMAP`, a shop's terminal
+  link (`AdminShopsController`) `STARMAP`. The async P4K import
+  (`AdminP4kImportPageController.applyJob`) evicts the five domains its apply rewrites —
+  `evict(MATERIAL, MANUFACTURER, SHIP_TYPE, ITEM_CATALOG, STARMAP)` — at **apply-enqueue** time:
   the apply runs as an async backend job, so the eviction is deliberately eager; the brief window in which
   a concurrent read could re-cache pre-apply data is bounded by the domain TTL and the action is rare and
   admin-only. The ship-type and manufacturer visibility toggles of `/ship-data` (classic **and** AJAX)
   evict through the backend instead: `ShipTypeService` and `ManufacturerService` announce the global
   `catalogue` room after the commit (`CatalogueChange`), and the Redis consumer of every frontend
   instance evicts `SHIP_TYPE` and `MANUFACTURER` with the other source catalogues below.
-- **The starmap's objects are a catalogue of their own** (REQ-MAP-013; specified, not built). One
-  entry holds all systems and is handed out per system. A P4K APPLY, a UEX sync that changes places,
+- **The starmap's objects are a catalogue of their own** (`STARMAP`, `starmapCatalogue`, REQ-MAP-013).
+  One entry holds all systems and is handed out per system. A P4K APPLY, a UEX sync that changes places,
   terminals or jump connections, and an admin's change to a map object, link, storage place, shop or
   terminal evict it. It holds no price and no stock.
 - **Per-principal calls are never URI-cached.** `/api/v1/users/me`, `/api/v1/me/capabilities`,
@@ -554,14 +556,15 @@ and AJAX, including a partial save where a later PUT throws — clears the catal
 (`AdminMaterialsPageControllerTest`): a material create and a field-edit AJAX write — including a
 `QUANTITY_TYPE` edit that the former `updateType` guard skipped — evict `MATERIAL`, while a rejected
 create does not. (`AdminLocationsPageControllerTest`): the visibility / home-location toggles evict
-`LOCATION`. (`AdminUexPageControllerTest`): the terminal-visibility toggle (classic and AJAX) evicts
-`TERMINAL`. (`AdminP4kImportPageControllerTest`): an apply evicts
-`MATERIAL, MANUFACTURER, SHIP_TYPE, ITEM_CATALOG`. (`CatalogueVisibilityLiveSyncTest`): a committed
+`LOCATION` and `STARMAP`. (`AdminUexPageControllerTest`): the terminal-visibility toggle (classic and
+AJAX) evicts `TERMINAL` and `STARMAP`. (`AdminShopsControllerMvcTest`): a changed shop link evicts
+`STARMAP`, a refused one does not. (`AdminP4kImportPageControllerTest`): an apply evicts
+`MATERIAL, MANUFACTURER, SHIP_TYPE, ITEM_CATALOG, STARMAP`. (`CatalogueVisibilityLiveSyncTest`): a committed
 ship-type or manufacturer visibility change announces the `catalogue` room, a rolled-back one does
 not. (`RedisLiveSyncFanoutTest`): that frame evicts `SHIP_TYPE` and `MANUFACTURER`.
 
 A committed source catalogue change invalidates `MATERIAL`, `LOCATION`, `SHIP_TYPE`,
-`REFINING_METHOD`, `TERMINAL`, `MANUFACTURER` and `ITEM_CATALOG` in the frontend Redis consumer
+`REFINING_METHOD`, `TERMINAL`, `MANUFACTURER`, `ITEM_CATALOG` and `STARMAP` in the frontend Redis consumer
 before browser rooms receive the notification. Org-structure and unrelated settings caches stay
 intact. The same ordering applies after a changed P4K APPLY and after a ship-type or manufacturer
 visibility change; preview and no-op runs emit no data change. `FrontendCacheSplitTest` and Redis
@@ -1330,7 +1333,7 @@ once the transitional `privacy` module dissolves (plan §7.6).
 | `identity` | 9 | `app_user`, `deletion_request`, `erased_account`, `member_home_location`, `role`, `role_permissions`, `terms_acceptance`, `user_approval_event`, `user_roles` |
 | `audit` | 1 | `audit_event` |
 | `notification` | 5 | `notification`, `notification_cause_receipt`, `notification_mute`, `notification_rule`, `notification_rule_selector` |
-| `catalogue` | 121 | `blueprint`, `blueprint_category`, `blueprint_dismantle_return`, `blueprint_former_name`, `blueprint_ingredient`, `blueprint_modifier_segment`, `blueprint_pool`, `blueprint_pool_reward_source`, `blueprint_pool_slot`, `blueprint_requirement_group`, `blueprint_requirement_modifier`, `blueprint_summary_property`, `cargo_loading_rule`, `city`, `external_sync_report`, `external_sync_run`, `faction`, `faction_reputation`, `faction_reputation_ally`, `faction_reputation_earned_scope`, `faction_reputation_enemy`, `faction_reputation_perk_list`, `frequency_type`, `game_contract`, `game_contract_blueprint_reward`, `game_contract_fixed_reward`, `game_contract_offer_place`, `game_contract_pickup_place`, `game_contract_reputation_gain`, `game_contract_scenario`, `game_contract_scenario_tier`, `game_contract_standing_requirement`, `game_faction`, `game_faction_ally`, `game_faction_enemy`, `game_faction_friendly_fire`, `game_item`, `game_item_cargo_grid`, `game_item_default_mount`, `game_item_fact`, `game_item_flight_controller`, `game_item_fuel_capacity`, `game_item_loadout_digest`, `game_item_loadout_port`, `game_item_mining_laser`, `game_item_missile`, `game_item_pilot_control`, `game_item_port`, `game_item_price`, `game_item_redirect`, `game_item_resource_output`, `game_item_signature`, `game_item_stat`, `game_item_tags`, `game_item_weapon_mode`, `job_type`, `jurisdiction`, `loaner_matrix_application`, `loaner_matrix_revision`, `loaner_matrix_row`, `loaner_matrix_row_loaner`, `loaner_matrix_text`, `loaner_matrix_text_ship_type`, `loaner_pair_override`, `location`, `manufacturer`, `manufacturer_p4k_alias`, `manufacturer_redirect`, `manufacturer_scwiki_identity`, `manufacturer_uex_company`, `material`, `material_category`, `material_external_alias`, `material_occurrence`, `material_price`, `material_redirect`, `moon`, `orbit`, `outpost`, `p4k_concept_mark_pending`, `p4k_correction`, `p4k_correction_reason_history`, `p4k_import_change`, `p4k_import_job`, `p4k_import_job_payload`, `p4k_import_run`, `p4k_import_run_kind`, `p4k_review_case`, `p4k_scmdb_disable`, `p4k_scmdb_state`, `planet`, `poi`, `quality_tier`, `refinery_yield`, `refining_method`, `reputation_context`, `reputation_context_scope`, `reputation_perk`, `reputation_perk_list`, `reputation_scope`, `reputation_scope_standing`, `reputation_standing`, `resource_type`, `resource_type_cargo_container`, `ship_type`, `ship_type_loadout_digest`, `ship_type_loadout_port`, `ship_type_p4k_variant`, `ship_type_paint`, `ship_type_redirect`, `ship_type_rsi_identity`, `ship_type_uex_alias`, `shop`, `shop_item`, `space_station`, `star_system`, `starmap_object`, `starmap_object_redirect`, `starmap_storage_proposal_dismissal`, `terminal`, `uex_category` |
+| `catalogue` | 122 | `blueprint`, `blueprint_category`, `blueprint_dismantle_return`, `blueprint_former_name`, `blueprint_ingredient`, `blueprint_modifier_segment`, `blueprint_pool`, `blueprint_pool_reward_source`, `blueprint_pool_slot`, `blueprint_requirement_group`, `blueprint_requirement_modifier`, `blueprint_summary_property`, `cargo_loading_rule`, `city`, `external_sync_report`, `external_sync_run`, `faction`, `faction_reputation`, `faction_reputation_ally`, `faction_reputation_earned_scope`, `faction_reputation_enemy`, `faction_reputation_perk_list`, `frequency_type`, `game_contract`, `game_contract_blueprint_reward`, `game_contract_fixed_reward`, `game_contract_offer_place`, `game_contract_pickup_place`, `game_contract_reputation_gain`, `game_contract_scenario`, `game_contract_scenario_tier`, `game_contract_standing_requirement`, `game_faction`, `game_faction_ally`, `game_faction_enemy`, `game_faction_friendly_fire`, `game_item`, `game_item_cargo_grid`, `game_item_default_mount`, `game_item_fact`, `game_item_flight_controller`, `game_item_fuel_capacity`, `game_item_loadout_digest`, `game_item_loadout_port`, `game_item_mining_laser`, `game_item_missile`, `game_item_pilot_control`, `game_item_port`, `game_item_price`, `game_item_redirect`, `game_item_resource_output`, `game_item_signature`, `game_item_stat`, `game_item_tags`, `game_item_weapon_mode`, `job_type`, `jump_point_edge`, `jurisdiction`, `loaner_matrix_application`, `loaner_matrix_revision`, `loaner_matrix_row`, `loaner_matrix_row_loaner`, `loaner_matrix_text`, `loaner_matrix_text_ship_type`, `loaner_pair_override`, `location`, `manufacturer`, `manufacturer_p4k_alias`, `manufacturer_redirect`, `manufacturer_scwiki_identity`, `manufacturer_uex_company`, `material`, `material_category`, `material_external_alias`, `material_occurrence`, `material_price`, `material_redirect`, `moon`, `orbit`, `outpost`, `p4k_concept_mark_pending`, `p4k_correction`, `p4k_correction_reason_history`, `p4k_import_change`, `p4k_import_job`, `p4k_import_job_payload`, `p4k_import_run`, `p4k_import_run_kind`, `p4k_review_case`, `p4k_scmdb_disable`, `p4k_scmdb_state`, `planet`, `poi`, `quality_tier`, `refinery_yield`, `refining_method`, `reputation_context`, `reputation_context_scope`, `reputation_perk`, `reputation_perk_list`, `reputation_scope`, `reputation_scope_standing`, `reputation_standing`, `resource_type`, `resource_type_cargo_container`, `ship_type`, `ship_type_loadout_digest`, `ship_type_loadout_port`, `ship_type_p4k_variant`, `ship_type_paint`, `ship_type_redirect`, `ship_type_rsi_identity`, `ship_type_uex_alias`, `shop`, `shop_item`, `space_station`, `star_system`, `starmap_object`, `starmap_object_redirect`, `starmap_storage_proposal_dismissal`, `terminal`, `uex_category` |
 | `orgunit` | 3 | `kommando_group`, `org_unit`, `org_unit_membership` |
 | `scope` | 1 | `member_active_org_unit` |
 | `admin` | 1 | `system_setting` |

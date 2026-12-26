@@ -28,6 +28,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.uex.UexCompanyDt
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.uex.UexFactionDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.uex.UexItemDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.uex.UexItemPriceDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.uex.UexJumpPointDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.uex.UexJurisdictionDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.uex.UexMoonDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.uex.UexOrbitDto;
@@ -256,6 +257,16 @@ public class UexClient {
   }
 
   /**
+   * Returns all jump points, one row per directed tunnel between two gateway orbits.
+   *
+   * @return the jump points; {@code data} is empty on error or an empty 200
+   */
+  public FetchResult<UexJumpPointDto> getJumpPoints() {
+    return fetchListWithOutcome(
+        uexProperties.jumpPointsEndpoint(), new ParameterizedTypeReference<>() {}, "jump points");
+  }
+
+  /**
    * Returns all outposts.
    *
    * @return the outposts; {@code data} is empty on error or an empty 200
@@ -423,6 +434,7 @@ public class UexClient {
       case UexFactionDto dto -> dto.id() != null;
       case UexItemDto dto -> dto.id() != null;
       case UexItemPriceDto dto -> dto.idItem() != null && dto.idTerminal() != null;
+      case UexJumpPointDto dto -> dto.id() != null;
       case UexJurisdictionDto dto -> dto.id() != null;
       case UexMoonDto dto -> dto.id() != null;
       case UexOrbitDto dto -> dto.id() != null;

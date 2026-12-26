@@ -324,7 +324,7 @@ shape change there can break a login while both artifacts look healthy. That one
 only genuine cross-artifact contract the backend has, and the machinery never covered it: the tiers
 were keyed to the OpenAPI document, which does not describe `/internal/**`.
 
-Every operation of the document carries one domain tag (`x-domain`, 23 domains) and every schema
+Every operation of the document carries one domain tag (`x-domain`, 25 domains) and every schema
 name belongs to one Java type (REQ-API-018); `CommittedOpenApi` and the committed `openapi.json`
 stay, because they are the input the frontend's generated DTO types and the DTO mirror tests read
 (REQ-API-007) — drift between our own two modules, not a promise to a third party.
@@ -372,9 +372,10 @@ Two binding rules shape every UI change:
   check and ESLint run at ES2025 (ADR-0239, REQ-FE-018).
 - **An ETag only where it pays** (FE-PERF-03, 2026-09-22; assets out 2026-09-23). The frontend's
   `ShallowEtagHeaderFilter` covers only the web app manifest — publicly cacheable and not
-  content-hashed. The static assets are hashed, `immutable` and revalidate by
+  content-hashed — and the star systems of the starmap (`/starmap/systems/*`), which a browser keeps
+  privately and revalidates; its ETags are weak, so Tomcat still compresses. The static assets are hashed, `immutable` and revalidate by
   `Last-Modified`; everything else is `no-store`, where no ETag can be issued. So assets, pages,
-  fragments and the SSE relay all leave unbuffered. A new publicly cacheable, non-hashed route
+  fragments and the SSE relay all leave unbuffered. A new cacheable, non-hashed route
   joins `EtagConfig.ETAG_URL_PATTERNS` (ADR-0161).
 - **The layout model costs one backend read, and only where it can be rendered** (FE-PERF-01,
   2026-09-23). The three layout advices share one `GET /api/v1/me/layout` per request through
@@ -748,7 +749,7 @@ third-party view is published from `docs/exchange/`.
 
 The backend is cut into domain modules inside its one Gradle module (plan
 [`DOMAIN_MODULARISATION_PLAN.md`](../archive/DOMAIN_MODULARISATION_PLAN.md)); every domain class lies
-in a module package, and the domain map declares 30 modules
+in a module package, and the domain map declares 31 modules
 ([`module-boundaries.md`](../specs/module-boundaries.md)). Five rules hold for every module:
 
 - **One package per domain, with a rank.** A module depends only on lower ranks or on what its

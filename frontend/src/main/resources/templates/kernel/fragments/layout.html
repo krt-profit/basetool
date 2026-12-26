@@ -3,6 +3,9 @@
 <head th:replace="~{kernel/fragments/head :: head(titleContent=${pageTitle}, additionalLinks=${pageLinks})}"></head>
 <body th:data-show-modal="${pageShowModal}" th:data-nav-mode="${navigationAppearance != null} ? ${navigationAppearance.modeAttribute()} : null"
       th:data-session-gate-page="${sessionGatePage == true} ? 'true' : null">
+<th:block th:if="${pageStarmap == true}">
+    <th:block th:replace="~{kernel/fragments/map-symbols :: sprite}" />
+</th:block>
 <th:block th:unless="${pageBare}">
     <th:block th:replace="~{kernel/fragments/sidebar :: sidebar}" />
 

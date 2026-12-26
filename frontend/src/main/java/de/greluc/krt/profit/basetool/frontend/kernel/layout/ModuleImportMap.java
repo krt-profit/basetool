@@ -49,7 +49,8 @@ import org.springframework.web.servlet.resource.ResourceUrlProvider;
  * specifier to the hashed URL the template links would produce, so a changed module is a new URL
  * and a stale cached copy can never be loaded. The modules a page needs are found by scanning its
  * template (and the fragments it includes) for {@code type="module"} scripts, then following the
- * static {@code import} and {@code export ... from} statements of each.
+ * static {@code import} and {@code export ... from} statements of each, and the one {@code
+ * import()} a module may hold (ADR-0484).
  */
 @Slf4j
 @Component("moduleImportMap")
@@ -77,6 +78,10 @@ public class ModuleImportMap {
   private static final Pattern FROM_IMPORT =
       Pattern.compile("(?m)^(?:import|export)\\b[^;'\"()]*?\\bfrom\\s*(['\"])([^'\"]+)\\1");
 
+  /** A module loaded on demand: {@code import('/js/x.js')}. */
+  private static final Pattern DYNAMIC_IMPORT =
+      Pattern.compile("(?m)^(?!\\s*(?:/?\\*|//)).*?\\bimport\\(\\s*(['\"])([^'\"]+)\\1\\s*\\)");
+
   /** The only shape of path the map ever names. */
   private static final Pattern ASSET_PATH = Pattern.compile("/js/[A-Za-z0-9._/\\-]+\\.js");
 
@@ -86,7 +91,7 @@ public class ModuleImportMap {
   /** The rendered map of each view, computed once. */
   private final Map<String, String> byView = new ConcurrentHashMap<>();
 
-  /** The static imports of each module, parsed once. */
+  /** The imports of each module, parsed once. */
   private final Map<String, Set<String>> importsByModule = new ConcurrentHashMap<>();
 
   /**
@@ -152,8 +157,8 @@ public class ModuleImportMap {
   }
 
   /**
-   * The static imports of a module, as the asset paths its {@code import} and {@code export ...
-   * from} statements name.
+   * The imports of a module, as the asset paths its {@code import} and {@code export ... from}
+   * statements and its {@code import()} expressions name.
    *
    * @param module the module's asset path, such as {@code /js/bank/bank.js}
    * @return the imported paths, in source order; empty when the file is missing or imports nothing
@@ -163,8 +168,8 @@ public class ModuleImportMap {
   }
 
   /**
-   * Every module reachable from the entries through static imports, the entries excluded unless
-   * another module imports them.
+   * Every module reachable from the entries through imports, the entries excluded unless another
+   * module imports them.
    *
    * @param entries the entry module paths
    * @return the imported module paths in discovery order
@@ -220,7 +225,7 @@ public class ModuleImportMap {
       return Set.of();
     }
     Map<Integer, String> byOffset = new TreeMap<>();
-    for (Pattern pattern : new Pattern[] {BARE_IMPORT, FROM_IMPORT}) {
+    for (Pattern pattern : new Pattern[] {BARE_IMPORT, FROM_IMPORT, DYNAMIC_IMPORT}) {
       Matcher matcher = pattern.matcher(source);
       while (matcher.find()) {
         byOffset.put(matcher.start(), matcher.group(2));

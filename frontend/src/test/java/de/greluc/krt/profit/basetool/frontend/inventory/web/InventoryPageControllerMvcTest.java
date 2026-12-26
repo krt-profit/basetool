@@ -193,19 +193,11 @@ class InventoryPageControllerMvcTest {
                     new ItemShopAvailabilityDto(
                         UUID.randomUUID(),
                         "Dumper's Depot - Area 18",
-                        "DumpersDepot_Area18",
-                        "Dumpers_Depot_Area18",
                         "stanton",
                         "Area18",
                         "Area18 DE"),
                     new ItemShopAvailabilityDto(
-                        UUID.randomUUID(),
-                        null,
-                        "CubbyBlast_Area18",
-                        "CubbyBlast_Area18",
-                        "stanton",
-                        null,
-                        null)),
+                        UUID.randomUUID(), "CubbyBlast", "stanton", null, null)),
                 null,
                 List.of()));
     when(backendApiClient.get(
@@ -232,8 +224,7 @@ class InventoryPageControllerMvcTest {
             .getContentAsString();
 
     assertThat(listedHtml)
-        .contains(
-            "item-available-at", "Dumper&#39;s Depot - Area 18", "Area18", "CubbyBlast_Area18")
+        .contains("item-available-at", "Dumper&#39;s Depot - Area 18", "Area18", "CubbyBlast")
         .doesNotContain("item-available-at-unknown", "Area18 DE");
     assertThat(unlistedHtml)
         .contains("item-available-at-unknown", "Unknown")

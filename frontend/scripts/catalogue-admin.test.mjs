@@ -96,12 +96,9 @@ const LINK_ADMIN_AS_IMPORTED = [
     '};',
 ].join('\n');
 
-/**
- * The starmap page's stand-ins: the shared helpers, and the transport their reader calls, which the
- * real link-admin module would bring into the page's graph.
- */
+/** The starmap page's stand-ins: the shared helpers. */
 const STARMAP_STUBS = {
-    '/js/catalogue/catalogue-link-admin.js': `${LINK_ADMIN_AS_IMPORTED}\n${STUBS['/js/kernel/krt-fetch.js']}`,
+    '/js/catalogue/catalogue-link-admin.js': LINK_ADMIN_AS_IMPORTED,
 };
 
 /** A fake element with the properties the page modules read and write. */
@@ -145,6 +142,10 @@ class FakeElement {
 
     querySelectorAll() {
         return [];
+    }
+
+    hasChildNodes() {
+        return this.markup !== null;
     }
 
     reset() {
@@ -278,6 +279,7 @@ await test('the storage-place dialog starts with an empty name, never the game-t
  * @returns {string} the text
  */
 function rendered(markup) {
+    if (Array.isArray(markup)) return markup.map(rendered).join('');
     if (markup && typeof markup === 'object' && 'strings' in markup) {
         const { strings, values } = /** @type {{ strings: string[], values: unknown[] }} */ (
             markup
@@ -339,6 +341,105 @@ await test('the storage cell shows the registration, its noteworthy flags and th
         '',
         'an unregistered object leaves the cell empty',
     );
+});
+
+await test('a name gets the symbol of its place when the map shows it', async () => {
+    const reads = [];
+    const answers = [() => Promise.resolve(['o-1']), () => Promise.reject(new Error('down'))];
+    const page = load(
+        'catalogue/starmap.js',
+        {},
+        (url) => {
+            reads.push(url);
+            return answers.shift()();
+        },
+        STARMAP_STUBS,
+    );
+    page.ui.labels.mapLink = 'Show {0} on the map';
+    const place = (id, name) =>
+        Object.assign(new FakeElement(''), { dataset: { mapObject: id, mapName: name } });
+    const list = new FakeElement('starmap-objects');
+    const [shown, hidden] = [place('o-1', 'Gold $& Co'), place('o-2', 'Yela')];
+    list.querySelectorAll = () => [shown, hidden];
+
+    page.fn('showSymbols')(list);
+    await settled();
+
+    assert.deepEqual(reads, ['/starmap/shown?id=o-1&id=o-2']);
+    assert.match(rendered(shown.markup), /href="\/starmap\?object=o-1&tab=overview"/);
+    assert.match(rendered(shown.markup), /aria-label="Show Gold \$& Co on the map"/);
+    assert.equal(hidden.markup, null, 'an object the map does not show has no symbol');
+
+    shown.markup = null;
+    page.fn('showSymbols')(list);
+    await settled();
+    assert.equal(shown.markup, null, 'without the map the list stands without symbols');
+
+    page.fn('showSymbols')(new FakeElement('empty'));
+    await settled();
+    assert.equal(reads.length, 2, 'a list without places asks for nothing');
+
+    const row = rendered(page.fn('placeRow')({ id: 'c-1', name: 'Area 18' }));
+    assert.doesNotMatch(row, /data-map-object/, 'an unlinked row has no place');
+});
+
+/** A moon as the object list shows it. */
+const MOON = {
+    id: 'o-1',
+    version: 3,
+    className: 'Stanton2b',
+    type: 'Moon',
+    visible: true,
+    visibilityOverride: null,
+    surfaceType: 'DESERT',
+    hasSurface: true,
+};
+
+await test('only a planet or moon offers a surface type, with the current one marked', () => {
+    const page = load('catalogue/starmap.js', {}, undefined, STARMAP_STUBS);
+    const objectRow = page.fn('objectRow');
+
+    const moon = rendered(objectRow(MOON));
+    assert.match(moon, /data-setting="visibility" data-current="" aria-label="overrideLabel"/);
+    assert.match(moon, /data-setting="surface" data-current="DESERT" aria-label="surfaceLabel"/);
+    assert.match(
+        moon,
+        /<span aria-hidden="true">surfaceLabel:<\/span><select data-setting="surface"/,
+    );
+    assert.match(moon, /<option value="VOLCANIC">surface.VOLCANIC</);
+
+    const station = rendered(objectRow({ ...MOON, surfaceType: null, hasSurface: false }));
+    assert.match(station, /data-setting="visibility"/);
+    assert.doesNotMatch(station, /data-setting="surface"/);
+});
+
+await test('a changed setting is sent with the version shown and falls back when refused', async () => {
+    const page = load('catalogue/starmap.js', {}, undefined, STARMAP_STUBS);
+    page.fn('shownObjects').set(MOON.id, MOON);
+    const row = new FakeElement('row');
+    row.dataset.objectId = MOON.id;
+    const change = async (setting, current, value) => {
+        const select = new FakeSelect('select');
+        Object.assign(select.dataset, { setting, current });
+        select.value = value;
+        select.closest = () => row;
+        page.fn('onSettingChange')(select);
+        await settled();
+        return select;
+    };
+
+    const refused = await change('surface', 'DESERT', 'ICE');
+    await change('visibility', '', 'HIDDEN');
+    await change('surface', 'DESERT', '');
+    assert.deepEqual(
+        page.net.writes.map(({ url, payload }) => [url, { ...payload }]),
+        [
+            ['/admin/starmap/objects/o-1/surface-type', { surfaceType: 'ICE', version: 3 }],
+            ['/admin/starmap/objects/o-1/visibility', { override: 'HIDDEN', version: 3 }],
+            ['/admin/starmap/objects/o-1/surface-type', { surfaceType: null, version: 3 }],
+        ],
+    );
+    assert.equal(refused.value, 'DESERT', 'a refused change shows the stored type again');
 });
 
 await test('a link row with a storage place names it and offers no clear', () => {
@@ -1051,7 +1152,7 @@ await test('an object row says what each fact means and keeps the setting beside
     assert.match(row, /<span class="cell-sub">hiddenInGame: unknown<\/span>/);
     assert.match(
         row,
-        /<td class="cell-actions"><button [^>]*data-storage-create>storageCreate<\/button> <span class="starmap-override starmap-phone-label" data-label="overrideLabel"><select data-override/,
+        /<td class="cell-actions"><button [^>]*data-storage-create>storageCreate<\/button> <span class="starmap-override starmap-phone-label" data-label="overrideLabel"><select data-setting="visibility"/,
     );
 
     const systemless = rendered(page.fn('objectRow')({ ...object, starSystem: null }));

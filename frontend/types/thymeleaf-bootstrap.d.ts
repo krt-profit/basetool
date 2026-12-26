@@ -329,6 +329,8 @@ declare const MSG_LOADING_INVENTORY: string;
 /** Injected by the page bootstrap (declared in orders-detail.html). */
 declare const MSG_LOCATION: string;
 /** Injected by the page bootstrap (declared in orders-detail.html). */
+declare const MSG_MAP_LINK: string;
+/** Injected by the page bootstrap (declared in orders-detail.html). */
 declare const MSG_STOLEN: string;
 /** Injected by the page bootstrap (declared in orders-detail.html). */
 declare const MSG_OWNER: string;

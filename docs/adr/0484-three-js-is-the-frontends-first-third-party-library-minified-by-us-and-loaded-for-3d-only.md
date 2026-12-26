@@ -1,6 +1,6 @@
 # ADR-0484 — three.js is the frontend's first third-party library, minified by us and loaded for 3D only
 
-- **Status:** Accepted, not implemented
+- **Status:** Accepted
 - **Date:** 2026-12-22
 - **Deciders:** Repository owner (@greluc)
 - **Related:** spec [`starmap.md`](../specs/starmap.md) (REQ-MAP-028) · #4341 · #4351 ·
@@ -18,10 +18,14 @@ module: 442 KB compressed, against 190 KB for the last release that did.
 
 1. **We use the current three.js** as a `devDependency` of `frontend/package.json`, so Dependabot
    proposes its updates.
-2. **We minify it ourselves.** A script builds the module and its orbit controls from
-   `node_modules` with rewritten import specifiers, and the result is committed. CI builds it again and
-   fails when the two differ.
-3. **It loads only when a member chooses 3D.** The page and the flat views never request it.
+2. **We minify it ourselves.** A script builds the module and its core from `node_modules` with
+   rewritten import specifiers, and the result is committed. CI builds it again and fails when the two
+   differ. Its orbit controls are not part of it: all three views share the gestures of the map.
+3. **It loads only when a member chooses 3D.** The page and the flat views never request it. For that
+   there is one exception to the ban on `import()` (REQ-FE-035): `starmap-globe-loader.js` may load
+   `/js/starmap/starmap-globe.js` and nothing else. The page's import map names the content-hashed URLs
+   of that module and of what it imports, and the content security policy stays as it is. ESLint and
+   `ModuleScriptsTest` refuse a second place. Owner decision.
 4. **Without WebGL 2 the 3D view is not offered**, and the flat views stay complete.
 5. The library is listed on the page „Open-Source-Lizenzen" and is exempt from the import boundaries
    of our own modules.

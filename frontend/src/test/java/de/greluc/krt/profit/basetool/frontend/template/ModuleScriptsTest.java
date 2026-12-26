@@ -27,7 +27,9 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -43,8 +45,9 @@ import org.junit.jupiter.api.Test;
 /**
  * Guards the ES-module step (REQ-FE-035, plan F5): a script is a module unless {@code
  * module-ratchet.json} lists it as classic, a module is linked with {@code type="module"} and a
- * classic script without it, a module imports only absolute {@code /js/} paths of its own domain or
- * of the kernel, imports form no cycle, and the classic list only shrinks.
+ * classic script without it, a module imports only absolute {@code /js/} paths of its own domain,
+ * of the kernel or, outside the kernel, of the vendored library (ADR-0484), imports form no cycle,
+ * and the classic list only shrinks.
  */
 class ModuleScriptsTest {
 
@@ -73,6 +76,11 @@ class ModuleScriptsTest {
       Pattern.compile("(?m)^(?:import|export)\\b[^;'\"()]*?\\bfrom\\s*(['\"])([^'\"]+)\\1");
 
   private static final Pattern DYNAMIC_IMPORT = Pattern.compile("\\bimport\\s*\\(");
+
+  /** The one module that may load another on demand, and the statement it does it with. */
+  private static final String ON_DEMAND_LOADER = "starmap/starmap-globe-loader.js";
+
+  private static final String ON_DEMAND_IMPORT = "return import('/js/starmap/starmap-globe.js');";
 
   private static final Pattern SPECIFIER = Pattern.compile("/js/([a-z]+)/[a-z0-9-]+\\.js");
 
@@ -168,13 +176,11 @@ class ModuleScriptsTest {
         }
         continue;
       }
-      if (DYNAMIC_IMPORT.matcher(source).find()) {
+      if (usesForbiddenImportExpression(script, source)) {
         offenders.add(script + " uses a dynamic import()");
       }
       for (String specifier : specifiers(source)) {
-        Matcher match = SPECIFIER.matcher(specifier);
-        if (!match.matches()
-            || !(match.group(1).equals(domain) || match.group(1).equals("kernel"))) {
+        if (!isInBoundary(domain, specifier)) {
           offenders.add(script + " imports " + specifier);
         } else if (!Files.isRegularFile(SCRIPTS.resolve(specifier.substring("/js/".length())))
             || classic.contains(specifier.substring("/js/".length()))) {
@@ -184,6 +190,49 @@ class ModuleScriptsTest {
     }
 
     assertThat(offenders).as("module imports outside the boundary").isEmpty();
+  }
+
+  @Test
+  void onlyTheLoaderOfTheGlobeMayLoadAModuleOnDemand() throws IOException {
+    String loader = Files.readString(SCRIPTS.resolve(ON_DEMAND_LOADER), StandardCharsets.UTF_8);
+
+    assertThat(loader).contains(ON_DEMAND_IMPORT);
+    assertThat(usesForbiddenImportExpression(ON_DEMAND_LOADER, loader)).isFalse();
+    assertThat(usesForbiddenImportExpression("starmap/starmap.js", ON_DEMAND_IMPORT)).isTrue();
+    assertThat(usesForbiddenImportExpression("bank/bank.js", "import('/js/bank/a.js');")).isTrue();
+    assertThat(
+            usesForbiddenImportExpression(
+                ON_DEMAND_LOADER, loader + "import('/js/starmap/starmap-list.js');"))
+        .as("a second import() in the loader")
+        .isTrue();
+  }
+
+  @Test
+  void theFlatStarmapRequestsNothingOfTheVendoredLibrary() throws IOException {
+    Set<String> loaded = new LinkedHashSet<>();
+    Deque<String> queue = new ArrayDeque<>(List.of("/js/starmap/starmap.js"));
+    while (!queue.isEmpty()) {
+      String module = queue.poll();
+      if (loaded.add(module)) {
+        Path file = SCRIPTS.resolve(module.substring("/js/".length()));
+        queue.addAll(specifiers(Files.readString(file, StandardCharsets.UTF_8)));
+      }
+    }
+
+    assertThat(loaded)
+        .contains("/js/starmap/starmap-view-globe.js")
+        .doesNotContain("/js/starmap/starmap-globe.js")
+        .noneMatch(module -> module.startsWith("/js/vendor/"));
+  }
+
+  @Test
+  void theBoundaryAdmitsTheOwnDomainTheKernelAndForADomainTheVendoredLibrary() {
+    assertThat(isInBoundary("bank", "/js/bank/a.js")).isTrue();
+    assertThat(isInBoundary("bank", "/js/kernel/a.js")).isTrue();
+    assertThat(isInBoundary("bank", "/js/vendor/three.js")).isTrue();
+    assertThat(isInBoundary("kernel", "/js/vendor/three.js")).isFalse();
+    assertThat(isInBoundary("bank", "/js/mission/a.js")).isFalse();
+    assertThat(isInBoundary("bank", "three")).isFalse();
   }
 
   @Test
@@ -228,6 +277,25 @@ class ModuleScriptsTest {
     assertThat(specifiers(source))
         .containsExactlyInAnyOrder(
             "/js/bank/a.js", "/js/bank/c.js", "/js/bank/d.js", "/js/bank/e.js", "/js/bank/f.js");
+  }
+
+  private static boolean usesForbiddenImportExpression(
+      @NotNull String script, @NotNull String source) {
+    String code = source.replaceAll("(?s)/\\*.*?\\*/", "");
+    return DYNAMIC_IMPORT
+        .matcher(
+            script.equals(ON_DEMAND_LOADER)
+                ? code.replaceFirst(Pattern.quote(ON_DEMAND_IMPORT), "")
+                : code)
+        .find();
+  }
+
+  private static boolean isInBoundary(@NotNull String domain, @NotNull String specifier) {
+    Matcher match = SPECIFIER.matcher(specifier);
+    return match.matches()
+        && (match.group(1).equals(domain)
+            || match.group(1).equals("kernel")
+            || (match.group(1).equals("vendor") && !domain.equals("kernel")));
   }
 
   private static @NotNull Set<String> specifiers(@NotNull String source) {

@@ -388,6 +388,7 @@ exempt-table|game_item_signature
 exempt-table|game_item_stat
 exempt-table|game_item_tags
 exempt-table|game_item_weapon_mode
+exempt-table|jump_point_edge
 exempt-table|jurisdiction
 exempt-table|loaner_matrix_application
 exempt-table|loaner_matrix_revision

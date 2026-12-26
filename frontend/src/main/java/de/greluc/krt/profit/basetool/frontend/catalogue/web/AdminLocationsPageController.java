@@ -162,7 +162,7 @@ public class AdminLocationsPageController {
               currentLocation.homeLocation(),
               currentLocation.version());
       catalogueClient.updateLocation(id, body);
-      cacheEviction.evict(CacheDomain.LOCATION);
+      cacheEviction.evict(CacheDomain.LOCATION, CacheDomain.STARMAP);
       redirectAttributes.addFlashAttribute("successToast", "notification.success.save");
     } catch (BackendServiceException e) {
       SectionFallback.rethrowHandOff(e);
@@ -209,7 +209,7 @@ public class AdminLocationsPageController {
               homeLocation,
               currentLocation.version());
       catalogueClient.updateLocation(id, body);
-      cacheEviction.evict(CacheDomain.LOCATION);
+      cacheEviction.evict(CacheDomain.LOCATION, CacheDomain.STARMAP);
       redirectAttributes.addFlashAttribute("successToast", "notification.success.save");
     } catch (BackendServiceException e) {
       SectionFallback.rethrowHandOff(e);
@@ -255,7 +255,7 @@ public class AdminLocationsPageController {
                   current.homeLocation(),
                   current.version());
           catalogueClient.updateLocation(id, body);
-          cacheEviction.evict(CacheDomain.LOCATION);
+          cacheEviction.evict(CacheDomain.LOCATION, CacheDomain.STARMAP);
           return ResponseEntity.ok(catalogueClient.location(id));
         });
   }
@@ -287,7 +287,7 @@ public class AdminLocationsPageController {
                   !current.homeLocation(),
                   current.version());
           catalogueClient.updateLocation(id, body);
-          cacheEviction.evict(CacheDomain.LOCATION);
+          cacheEviction.evict(CacheDomain.LOCATION, CacheDomain.STARMAP);
           return ResponseEntity.ok(catalogueClient.location(id));
         });
   }

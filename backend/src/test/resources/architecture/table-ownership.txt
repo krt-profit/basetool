@@ -120,6 +120,7 @@ job_order_money_target_change joborder
 job_order_participation joborder
 job_order_unit_read_history joborder
 job_type catalogue
+jump_point_edge catalogue
 jurisdiction catalogue
 kommando_group orgunit
 loaner_matrix_application catalogue

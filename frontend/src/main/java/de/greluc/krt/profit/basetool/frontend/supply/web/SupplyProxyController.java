@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.frontend.supply.web;
 
+import de.greluc.krt.profit.basetool.frontend.kernel.livesync.LiveSyncLocalBus;
 import de.greluc.krt.profit.basetool.frontend.supply.client.SupplyBackendClient;
 import de.greluc.krt.profit.basetool.frontend.supply.client.SupplyBackendClient.NeedAction;
 import de.greluc.krt.profit.basetool.frontend.supply.model.CreateNeedRequest;
@@ -65,6 +66,9 @@ public class SupplyProxyController {
 
   /** The supply domain's backend calls. */
   private final SupplyBackendClient supplyClient;
+
+  /** Announces the Lager when a donation booked goods in (REQ-FE-015). */
+  private final LiveSyncLocalBus liveSyncLocalBus;
 
   /**
    * Reads the units that take part in the supply module, for the donation dialog of the Lager.
@@ -185,7 +189,7 @@ public class SupplyProxyController {
   }
 
   /**
-   * Forwards a recorded donation.
+   * Forwards a recorded donation, which books the goods into the unit's Lager.
    *
    * @param request the received donation
    * @return the recorded donation
@@ -193,11 +197,13 @@ public class SupplyProxyController {
   @PostMapping("/donations/recorded")
   @ResponseStatus(HttpStatus.CREATED)
   public DonationDto record(@RequestBody @Valid @NotNull RecordDonationRequest request) {
-    return supplyClient.record(request);
+    DonationDto recorded = supplyClient.record(request);
+    liveSyncLocalBus.publishStockChanged();
+    return recorded;
   }
 
   /**
-   * Forwards the receipt of a pledge.
+   * Forwards the receipt of a pledge, which books the goods into the unit's Lager.
    *
    * @param id the donation
    * @param request the received amount, the location and the echoed version
@@ -206,7 +212,9 @@ public class SupplyProxyController {
   @PostMapping("/donations/{id}/receive")
   public DonationDto receive(
       @PathVariable UUID id, @RequestBody @Valid @NotNull ReceiveDonationRequest request) {
-    return supplyClient.receive(id, request);
+    DonationDto received = supplyClient.receive(id, request);
+    liveSyncLocalBus.publishStockChanged();
+    return received;
   }
 
   /**

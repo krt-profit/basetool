@@ -26,6 +26,7 @@ import de.greluc.krt.profit.basetool.frontend.kernel.layout.UsesLayoutModel;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.CapabilitiesResponse;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.LocationReferenceDto;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.PageResponse;
+import de.greluc.krt.profit.basetool.frontend.kernel.web.ListAddress;
 import de.greluc.krt.profit.basetool.frontend.kernel.web.SectionFallback;
 import de.greluc.krt.profit.basetool.frontend.orgunit.model.OrgUnitMembershipOptionDto;
 import de.greluc.krt.profit.basetool.frontend.purchasing.client.PurchasingBackendClient;
@@ -421,17 +422,10 @@ public class PurchasingPageController {
 
   private static @NotNull String partnersUrl(
       @Nullable String query, @Nullable String kind, @Nullable String status) {
-    org.springframework.web.util.UriComponentsBuilder builder =
-        org.springframework.web.util.UriComponentsBuilder.fromPath("/purchasing/partners");
-    if (query != null) {
-      builder.queryParam("query", query);
-    }
-    if (kind != null) {
-      builder.queryParam("kind", kind);
-    }
-    if (status != null) {
-      builder.queryParam("status", status);
-    }
-    return builder.encode().build().toUriString();
+    return ListAddress.of("/purchasing/partners")
+        .with("query", query)
+        .with("kind", kind)
+        .with("status", status)
+        .toString();
   }
 }
