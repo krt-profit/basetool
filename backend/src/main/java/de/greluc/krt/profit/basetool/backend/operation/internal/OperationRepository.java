@@ -102,6 +102,27 @@ public interface OperationRepository extends JpaRepository<Operation, UUID> {
   List<String> findNamesOfSettled(@Param("ids") Collection<UUID> ids);
 
   /**
+   * Names the missions of an operation in which both accounts checked in and chose different
+   * payouts; no choice is a payout.
+   *
+   * @param source the one account
+   * @param target the other account
+   * @return the names in ascending order, each once
+   */
+  @Query(
+      """
+      SELECT DISTINCT m.name FROM Mission m, MissionParticipant a, MissionParticipant b
+      WHERE m.operationId IS NOT NULL
+        AND a.mission.id = m.id AND a.user.id = :source AND a.startTime IS NOT NULL
+        AND b.mission.id = m.id AND b.user.id = :target AND b.startTime IS NOT NULL
+        AND COALESCE(a.payoutPreference, de.greluc.krt.profit.basetool.backend.identity.api.PayoutPreference.PAYOUT)
+          <> COALESCE(b.payoutPreference, de.greluc.krt.profit.basetool.backend.identity.api.PayoutPreference.PAYOUT)
+      ORDER BY m.name
+      """)
+  List<String> findMissionsWithDifferentChoices(
+      @Param("source") UUID source, @Param("target") UUID target);
+
+  /**
    * Counts operations in the given lifecycle status, backing the {@code basetool_operation_open_*}
    * queue-depth gauge (REQ-OBS-011).
    *

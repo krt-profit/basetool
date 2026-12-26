@@ -28,8 +28,9 @@ import org.springframework.data.repository.query.Param;
 
 /**
  * The statements that leave the kept participation with one attendance where both accounts of a
- * merge take part in a mission (REQ-SEC-046). Two attendances are compared as closed windows, one
- * without a check-out as running until now.
+ * merge take part in a mission (REQ-SEC-046). Two attendances are compared as closed windows; one
+ * without a check-out runs until the mission's actual end, or until now while it has none, as in
+ * the payout.
  */
 public interface SharedMissionAttendanceRepository extends Repository<MissionParticipant, UUID> {
 
@@ -48,12 +49,30 @@ public interface SharedMissionAttendanceRepository extends Repository<MissionPar
   /** The emptied participation's attendance as a closed window. */
   String EMPTIED_WINDOW =
       "tstzrange(emptied.start_time,"
-          + " GREATEST(emptied.start_time, COALESCE(emptied.end_time, now())), '[]')";
+          + " GREATEST(emptied.start_time, COALESCE(emptied.end_time,"
+          + " mission.actual_end_time, now())), '[]')";
 
   /** The kept participation's attendance as a closed window. */
   String KEPT_WINDOW =
       "tstzrange(kept.start_time,"
-          + " GREATEST(kept.start_time, COALESCE(kept.end_time, now())), '[]')";
+          + " GREATEST(kept.start_time, COALESCE(kept.end_time,"
+          + " mission.actual_end_time, now())), '[]')";
+
+  /**
+   * Counts the pairs in which both checked in and chose different payouts; no choice is a payout.
+   *
+   * @param source the account being emptied
+   * @param target the account being kept
+   * @return the choices of the emptied account that give way
+   */
+  @Query(
+      value =
+          "SELECT COUNT(*) FROM mission_participant kept, mission_participant emptied "
+              + BOTH_ATTENDED
+              + " AND COALESCE(emptied.payout_preference, 'PAYOUT')"
+              + " <> COALESCE(kept.payout_preference, 'PAYOUT')",
+      nativeQuery = true)
+  int countDifferentChoices(@Param("source") UUID source, @Param("target") UUID target);
 
   /**
    * Joins two attendances that overlap or touch: earliest check-in to latest check-out, open when
@@ -74,7 +93,7 @@ public interface SharedMissionAttendanceRepository extends Repository<MissionPar
                 THEN GREATEST(kept.end_time, emptied.end_time)
               END,
               version = kept.version + 1
-          FROM mission_participant emptied
+          FROM mission_participant emptied JOIN mission ON mission.id = emptied.mission_id
           """
               + BOTH_ATTENDED
               + " AND "
@@ -93,7 +112,8 @@ public interface SharedMissionAttendanceRepository extends Repository<MissionPar
    */
   @Query(
       value =
-          "SELECT COUNT(*) FROM mission_participant kept, mission_participant emptied "
+          "SELECT COUNT(*) FROM mission_participant kept, mission_participant emptied"
+              + " JOIN mission ON mission.id = emptied.mission_id "
               + BOTH_ATTENDED
               + " AND NOT "
               + KEPT_WINDOW
@@ -118,7 +138,7 @@ public interface SharedMissionAttendanceRepository extends Repository<MissionPar
           SET start_time = emptied.start_time,
               end_time = emptied.end_time,
               version = kept.version + 1
-          FROM mission_participant emptied
+          FROM mission_participant emptied JOIN mission ON mission.id = emptied.mission_id
           """
               + BOTH_ATTENDED
               + " AND NOT "

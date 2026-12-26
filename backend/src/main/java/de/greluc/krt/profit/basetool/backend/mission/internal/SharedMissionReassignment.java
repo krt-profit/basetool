@@ -96,16 +96,20 @@ public class SharedMissionReassignment implements UserReassignmentParticipant {
   }
 
   /**
-   * Leaves one attendance per shared mission. The order matters: a statement must not meet a window
-   * an earlier one already copied from the emptied participation.
+   * Leaves one attendance per shared mission, with the survivor's payout choice where both checked
+   * in. The order matters: a statement must not meet a window or a choice an earlier one already
+   * copied from the emptied participation.
    */
   private @NotNull List<Moved> uniteAttendances(@NotNull UUID source, @NotNull UUID target) {
+    int choices = attendances.countDifferentChoices(source, target);
     int joined = attendances.joinAttendances(source, target);
     int apart = attendances.countAttendancesApart(source, target);
     int longer = attendances.takeLongerAttendances(source, target);
     int carried = attendances.carryAttendances(source, target);
     return List.of(
-        new Moved(ATTENDANCE, longer + carried, apart), new Moved(ATTENDANCE + ".joined", joined));
+        new Moved(ATTENDANCE, longer + carried, apart),
+        new Moved(ATTENDANCE + ".joined", joined),
+        new Moved("mission_participant.payout_preference", 0, choices));
   }
 
   private @NotNull Moved carryPlannedJobs(@NotNull UUID source, @NotNull UUID target) {

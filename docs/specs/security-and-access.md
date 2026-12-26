@@ -3819,9 +3819,11 @@ columns and conflict keys.
 
 **The classification is exhaustive by construction.** `UserAccountMergeCoverageTest` reads every
 foreign key into `app_user` out of the live schema, adds every `uuid` column without a foreign key
-whose name ends in `_by`, `_user_id` or `_member_id` and the four references kept as text (three
-authors in the catalogue and the blueprints, the payout key), and fails the build unless each appears in exactly one of the two classifications — the
-union of the participants' declarations — and unless every declared column still exists. A new
+whose name is `user_id` or `member_id` or ends in `_by`, `_user_id` or `_member_id`, and the
+references kept as text or in a `uuid[]` (three authors in the catalogue and the blueprints, the
+payout key, the members an order was last announced to), and fails the build unless each appears in
+exactly one of the two classifications — the union of the participants' declarations — and unless
+every declared column still exists. A new
 user-referencing column cannot be forgotten here; it can only be classified, by someone who had to
 decide which side it belongs on. The sweep cannot tell a member id kept as text, or in a `uuid[]`,
 from other values: such a column is added to the test's list by hand.
@@ -3854,9 +3856,18 @@ source's participation is dropped, `SharedMissionReassignment` moves
 Two attendances become one. When only the source checked in, the survivor takes over check-in,
 check-out and the payout choice made for them. When both did and the two windows overlap or touch,
 the survivor gets the earliest check-in and the latest check-out. With a gap between them the longer
-window stays, at equal length the survivor's. A window without a check-out counts as running until
-now for this comparison only, and stays open when it stays or is joined. A survivor with an attendance
-of its own keeps its own payout choice in every case.
+window stays, at equal length the survivor's. A window without a check-out is compared as running
+until the mission's actual end, or until now while the mission has none, as in the payout; it stays
+open when it stays or is joined.
+
+**Two payout choices for one mission are never settled by the merge.** Where both accounts checked in
+to a mission of an operation that has no paid mark and chose differently, the merge returns `409`
+(`error.account_merge.payout_choices_differ`) with the mission's name before anything moves, whether
+the windows overlap, touch or lie apart. The way out is to set the same choice for both participations
+on the mission page, which an admin can do in an ended mission as well, and to merge then. In an
+operation with a paid mark the refusal below comes first. In a mission without an operation no payout
+depends on the choice: the survivor's stays, and the audit row counts the other one as
+`mission_participant.payout_preference.dropped`. No choice counts as `PAYOUT`.
 
 The survivor keeps its own org units and job wishes. The audit row names what was moved and what was
 dropped per kind, and the attendances joined as `mission_participant.start_time.joined`.
@@ -3873,13 +3884,14 @@ rows there: both accounts take part in the operation (in the same or in differen
 mark in it, or one does and the other advanced refining costs in it. The refusal does not ask
 whether an amount would change. The way out is the existing reversal: withdraw every paid mark of the
 operation, merge, mark the payouts again. The text is localized
-(`error.account_merge.settled_operation`). The merge takes the payout lock of every operation
-concerned before it locks the account rows, and collects them again until no further one turns up.
+(`error.account_merge.settled_operation`) and names every operation concerned. The merge takes the
+payout lock of every operation concerned before it locks the account rows, and collects them again
+until no further one turns up.
 
-**A donation chosen on either account applies to the whole operation afterwards.** The payout has one
-row per member, and one participation with `DONATE` makes that row a donation. In an open operation
-in which the accounts took part in different missions, the merge can turn a payout into a donation
-this way.
+**A donation in one mission applies to the member's whole operation.** The payout has one row per
+member, and one participation with `DONATE` makes that row a donation. Where the accounts took part in
+different missions of an open operation, the merge brings their choices together in one row, and a
+payout can become a donation this way.
 
 **What it deliberately does not do.** It does not approve the registration — repairing the data must
 not imply admitting the member — and it does not delete the emptied source row, which is the
@@ -3897,7 +3909,9 @@ user-deletion flow's job and carries its own fail-closed Keycloak probe (REQ-DAT
 - [x] Two accounts in one mission: its income and expense sums are the same before and after, every
   entry is on the survivor's participation, and a crew place of either account blocks nothing.
 - [x] Two attendances in one mission become one: joined when they overlap or touch, the longer one
-  with a gap; an attendance taken over brings its payout choice.
+  with a gap. Where only the emptied account checked in, its payout choice comes along.
+- [x] Two different payout choices for one mission of an open operation refuse the merge and name the
+  mission in the caller's language; with one choice set for both, it runs.
 - [x] A mission led by the source keeps its lead when the survivor has no planned job of its own.
 - [x] A paid mark follows the member; a settled operation both accounts have a part in refuses the
   merge and names the operation in the caller's language, and nothing has moved. With the paid marks

@@ -82,8 +82,9 @@ public class AccountConsolidationService {
    * @throws NotFoundException when either account is unknown
    * @throws BusinessConflictException when either account is already being consolidated, the ids
    *     are equal, the duplicate is the admin's own account, the target is inactive or carries a
-   *     different Discord identity, both accounts hold a bank ledger, or both have a part in the
-   *     payout of a settled operation
+   *     different Discord identity, both accounts hold a bank ledger, both have a part in the
+   *     payout of a settled operation, or they chose different payouts for one mission of an open
+   *     one
    * @throws org.springframework.dao.OptimisticLockingFailureException when the version is stale
    */
   @Transactional(readOnly = true, propagation = Propagation.REQUIRES_NEW)

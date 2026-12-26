@@ -76,7 +76,8 @@ public class DiscordRegistrationMergeController {
         responseCode = "409",
         description =
             "The two ids are the same, both accounts hold a bank ledger, both have a part in the"
-                + " payout of a settled operation, or the version is stale.")
+                + " payout of a settled operation, they chose different payouts for one mission of"
+                + " an open one, or the version is stale.")
   })
   public PendingRegistrationDto merge(
       @PathVariable UUID id,
