@@ -167,6 +167,12 @@ const OVERVIEW = {
 /** Waits until every promise that is due has run. */
 const settle = () => new Promise((resolve) => setImmediate(resolve));
 
+/** Names what a read of a place asks for: the place, then the part below it. */
+function placeRead(url) {
+    const { pathname, searchParams } = new URL(url, 'https://map.test');
+    return [searchParams.get('id'), ...pathname.split('/').slice(3)].join('/');
+}
+
 /** Opens the page over one system and hands out its parts and what a member does with them. */
 async function open({
     readSystem = () => Promise.resolve(SYSTEM),
@@ -265,14 +271,12 @@ async function open({
                 asked.push(url);
                 return url.endsWith('/overview')
                     ? Promise.resolve(overview())
-                    : url.includes('/objects/')
-                      ? readObject(url.split('/objects/')[1])
+                    : url.includes('/objects?')
+                      ? readObject(url.split('/objects?id=')[1])
                       : url.includes('/matches/')
                         ? readMatches(url.split('/matches/')[1])
-                        : url.includes('/places/')
-                          ? (url.includes('/stock') ? readStock : readPlace)(
-                                url.split('/').slice(3).join('/'),
-                            )
+                        : url.includes('/places')
+                          ? (url.includes('/stock') ? readStock : readPlace)(placeRead(url))
                           : readSystem(url);
             },
         },
@@ -1151,7 +1155,7 @@ const loadGlobe = () =>
         /data-details-tab="trade"[^]*tab-count">2</,
         'the count stands before the prices are read',
     );
-    assert.ok(!page.asked.some((url) => url.endsWith('/trade')), 'a closed tab reads nothing');
+    assert.ok(!page.asked.some((url) => url.includes('/trade?')), 'a closed tab reads nothing');
     await page.click('starmap-details-tabs', { detailsTab: 'trade' });
     assert.match(
         body.markup,
@@ -1910,7 +1914,10 @@ const loadGlobe = () =>
     });
     assert.match(stock.element('starmap-details-body').markup, /Gold</, 'the tab opens once known');
     assert.equal(stock.visited.at(-1), '?object=lorville&tab=stock');
-    assert.equal(stock.asked.filter((url) => url.endsWith('/stock')).length, 1);
+    assert.equal(
+        stock.asked.filter((url) => url === '/starmap/places/stock?id=lorville').length,
+        1,
+    );
 
     const without = await open({ address: '?object=lorville&tab=stock' });
     assert.equal(without.visited.at(-1), '?object=lorville&tab=overview');
@@ -1925,7 +1932,7 @@ const loadGlobe = () =>
         address: '?object=lost',
         readObject: () => Promise.reject(Object.assign(new Error('slow'), { status: 429 })),
     });
-    const searches = () => limited.asked.filter((url) => url.includes('/objects/')).length;
+    const searches = () => limited.asked.filter((url) => url.includes('/objects?')).length;
     await limited.click('starmap-list', { mapId: 'stanton' });
     await limited.pass(90);
     assert.equal(searches(), 1, 'an object nobody waits for is not searched again');
@@ -1949,7 +1956,8 @@ const loadGlobe = () =>
     let objects = SYSTEM.objects;
     let down = false;
     const systems = () => ({ ...OVERVIEW, systems: [{ ...OVERVIEW.systems[0], checksum }] });
-    const placeReads = () => page.asked.filter((url) => url.endsWith('/places/lorville')).length;
+    const placeReads = () =>
+        page.asked.filter((url) => url === '/starmap/places?id=lorville').length;
     const page = await open({
         overview: systems,
         readSystem: () =>

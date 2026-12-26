@@ -144,6 +144,10 @@ class FakeElement {
         return [];
     }
 
+    hasChildNodes() {
+        return this.markup !== null;
+    }
+
     reset() {
         this.value = '';
     }
@@ -341,13 +345,13 @@ await test('the storage cell shows the registration, its noteworthy flags and th
 
 await test('a name gets the symbol of its place when the map shows it', async () => {
     const reads = [];
-    const answers = [Promise.resolve(['o-1']), Promise.reject(new Error('down'))];
+    const answers = [() => Promise.resolve(['o-1']), () => Promise.reject(new Error('down'))];
     const page = load(
         'catalogue/starmap.js',
         {},
         (url) => {
             reads.push(url);
-            return answers.shift();
+            return answers.shift()();
         },
         STARMAP_STUBS,
     );
@@ -358,7 +362,8 @@ await test('a name gets the symbol of its place when the map shows it', async ()
     const [shown, hidden] = [place('o-1', 'Gold $& Co'), place('o-2', 'Yela')];
     list.querySelectorAll = () => [shown, hidden];
 
-    await page.fn('showMapSymbols')(list);
+    page.fn('showSymbols')(list);
+    await settled();
 
     assert.deepEqual(reads, ['/starmap/shown?id=o-1&id=o-2']);
     assert.match(rendered(shown.markup), /href="\/starmap\?object=o-1&tab=overview"/);
@@ -366,10 +371,12 @@ await test('a name gets the symbol of its place when the map shows it', async ()
     assert.equal(hidden.markup, null, 'an object the map does not show has no symbol');
 
     shown.markup = null;
-    await page.fn('showMapSymbols')(list);
+    page.fn('showSymbols')(list);
+    await settled();
     assert.equal(shown.markup, null, 'without the map the list stands without symbols');
 
-    await page.fn('showMapSymbols')(new FakeElement('empty'));
+    page.fn('showSymbols')(new FakeElement('empty'));
+    await settled();
     assert.equal(reads.length, 2, 'a list without places asks for nothing');
 
     const row = rendered(page.fn('placeRow')({ id: 'c-1', name: 'Area 18' }));
