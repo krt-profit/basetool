@@ -531,6 +531,11 @@ Layout, scene, navigator, views and layers know no DOM and are tested directly i
 (REQ-MAP-001…008) stands beside the map: `starmap-measurement.js` holds the chain and its values and
 knows no page, `starmap-measuring.js` connects it to the map, the list and the details,
 `starmap-measure-layer.js` supplies its line, and `starmap-measure-ports.js` asks the backend.
+A trade route on the map (REQ-TRADE-188…196) belongs to the `traderoute` domain and reaches the map only
+through its layer interface: `starmap-route.js` adds it to the page, `map-route.js` opens a stored route
+(`map-route-stored.js`), the computed ones of the tab (`map-route-tab.js`) or the member's flight
+(`map-flight.js`), `map-route-layer.js` supplies the line, numbers and signs, and `map-route-list.js`
+renders the list beside it. `route-maps.js` draws the small maps on the route pages with the same layer.
 
 The kernel still reaches into three domains in ten places, frozen by `KernelDomainReachTest` in a
 list that may only shrink (§11.9): the layout advices and loader read `orgunit.model`
