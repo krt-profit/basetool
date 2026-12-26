@@ -190,15 +190,20 @@ export function createQualityView(recipe, url, dict, lang, units) {
     }
 
     /**
-     * Writes one fire mode's line with its alpha and nominal damage per second.
+     * Writes one fire-mode entry's line with its alpha and nominal damage per second.
      *
-     * @param {QMode} values the mode's values at the qualities
+     * @param {QMode} values the entry's values at the qualities
+     * @param {number} position the entry's position in the recipe's list
      * @param {boolean} withRole whether the line names the ammunition
-     * @returns {HTMLElement | null} the line, null for a mode without those values
+     * @returns {HTMLElement | null} the line, null for an entry without those values or of another
+     *     fire mode than the recipe's entry
      */
-    function modeLine(values, withRole) {
-        const mode = modes.find((m) => m.modeIndex === values.modeIndex);
-        if (!mode || (values.alpha == null && values.nominalDps == null)) {
+    function modeLine(values, position, withRole) {
+        const mode = modes[position];
+        if (
+            mode?.modeIndex !== values.modeIndex ||
+            (values.alpha == null && values.nominalDps == null)
+        ) {
             return null;
         }
         const line = document.createElement('li');
@@ -248,8 +253,8 @@ export function createQualityView(recipe, url, dict, lang, units) {
         }
         (response.stats || []).forEach((stat) => list.appendChild(statLine(stat)));
         const withRole = namesSeveralAmmunitions(modes);
-        (response.weaponModes || []).forEach((values) => {
-            const line = modeLine(values, withRole);
+        (response.weaponModes || []).forEach((values, position) => {
+            const line = modeLine(values, position, withRole);
             if (line) {
                 list.appendChild(line);
             }

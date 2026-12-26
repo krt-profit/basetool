@@ -33,7 +33,8 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param rejection why the qualities were rejected, {@code null} when they were evaluated
  * @param stats one entry per stat a modifier of the chosen branch affects or an unchosen branch
  *     could affect, empty on a rejection
- * @param weaponModes one entry per fire mode of the crafted weapon, empty on a rejection
+ * @param weaponModes one entry per fire-mode entry of the crafted weapon in the order of the
+ *     recipe's {@code weaponModes}, empty on a rejection
  */
 public record RecipeQualityResponse(
     int formulaVersion,

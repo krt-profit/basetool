@@ -1006,6 +1006,8 @@ recipe, at the view's branch and slider qualities
 - [x] The DPS of a sequence is that of the loadout page, follows a damage quality, stays at a fire-rate
   quality and is estimated; it is absent while the timing is not stored or the damage needs a choice.
   *`WeaponValuesTest`, `RecipeQualitiesTest`, `BlueprintWeaponModeDtoTest`, `blueprint-evidence.test.mjs`.*
+- [x] Each line at the qualities names its own entry, also where one fire mode has two ammunitions.
+  *`blueprint-evidence.test.mjs`.*
 - [x] A choose-n recipe without a choice yields `selectionRequired`; a chosen option counts alone;
   a quality of an unchosen option or a malformed slot path is `unknownSlot`.
   *`RecipeQualitiesTest`.*
