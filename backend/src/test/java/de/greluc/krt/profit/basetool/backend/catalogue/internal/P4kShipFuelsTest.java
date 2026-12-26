@@ -441,7 +441,7 @@ class P4kShipFuelsTest {
         null,
         null,
         capacity,
-        null,
+        P4kSourced.missing(P4kGap.UNKNOWN),
         null,
         null,
         null,
