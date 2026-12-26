@@ -173,6 +173,18 @@ export function keyOf({ jobId, routeIndex }) {
 }
 
 /**
+ * Whether a computed route is the one that shows.
+ *
+ * @param {RouteWork} work the working state
+ * @param {ComputedRoute} route the route
+ * @returns {boolean} false once an edit, another tab or another search shows
+ */
+export function isShown(work, route) {
+    const state = stateOf(work);
+    return state !== null && keyOf(computedRoute(state)) === keyOf(route);
+}
+
+/**
  * Whether the shown route was stored as it is.
  *
  * @param {RouteWork} work the working state

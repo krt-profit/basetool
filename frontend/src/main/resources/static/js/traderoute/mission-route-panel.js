@@ -513,7 +513,7 @@ export class MissionRoutePanel {
     }
 
     /**
-     * Replaces the stored plan.
+     * Replaces the stored plan and shows it, unless another search began meanwhile.
      *
      * @param {ComputedRoute} source the computed route
      * @param {(string | undefined)[] | null} fleet the units it is computed for, null for the stored
@@ -522,14 +522,17 @@ export class MissionRoutePanel {
      * @param {Partial<EditedParts>} held the changes of the form the route holds
      */
     async store(source, fleet, contentVersion, held) {
+        const { searched } = this;
         const { ok, body } = await this.write('PUT', `${this.url}/content`, {
             payload: { source, contentVersion, fleet },
             done: 'mission.stored',
         });
         if (!ok) return;
         this.form.stored(held, contentVersion, body?.summary?.contentVersion);
-        this.shown = 'plan';
-        this.searched = null;
+        if (this.searched === searched) {
+            this.shown = 'plan';
+            this.searched = null;
+        }
         await this.ports.onChanged();
     }
 

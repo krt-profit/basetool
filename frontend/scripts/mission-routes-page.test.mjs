@@ -620,6 +620,47 @@ test('a refusal after the dialog closed says that the route was not added', asyn
     assert.equal(page.did.reloads, 0);
 });
 
+test('a found route added late closes its own search only', async () => {
+    for (const again of [false, true]) {
+        const { page, answers, send } = await addingTab();
+        const answer = later();
+        answers[`POST ${ROUTES}`] = () => answer.answer;
+        answers[`POST ${ROUTES}/search`] = () => ({ body: job([PLAN]) });
+        await page.press('#mission-routes-search');
+        await page.press('[data-route-action="adopt"]');
+        await send();
+        page.dismiss('mission-route-add-modal');
+        const next = later();
+        answers[`POST ${ROUTES}/search`] = () => next.answer;
+        if (again) await page.press('#mission-routes-search');
+        await answer.arrive({ body: { routesVersion: 2, routes: [summary(3)] } });
+        await next.arrive({ body: job([PLAN], { id: 'next' }) });
+
+        assert.equal(page.document.getElementById('mission-routes-found').hidden, !again);
+        assert.equal(
+            page.document.querySelectorAll('#mission-routes-result .trade-stop').length > 0,
+            again,
+        );
+    }
+});
+
+test('a plan stored late leaves a search that began meanwhile on the page', async () => {
+    const { page, answers } = await tab({
+        answers: { [`POST ${ROUTES}/search`]: () => ({ body: job([PLAN], { id: 'next' }) }) },
+    });
+    const store = answers[`PUT ${ONE}/content`];
+    const send = later();
+    answers[`PUT ${ONE}/content`] = () => send.answer;
+    await page.press('[data-mission-open]');
+    await page.press('[data-mission-tab="today"]');
+    await page.press('[data-route-action="adopt"]');
+    await page.press('[data-mission-action="optimise"]');
+    await send.arrive(store({ contentVersion: 3 }));
+
+    const today = page.document.querySelector('[data-mission-tab="today"]');
+    assert.equal(today.getAttribute('aria-selected'), 'true');
+});
+
 test('a redrawn crew card keeps the button in use and takes the new values', async () => {
     const chain = (seconds) => [
         { unitId: 'alpha', links: [{ routeId: 'm1', ship: 0 }], transfers: [], seconds },

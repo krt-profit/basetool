@@ -39,7 +39,7 @@ import {
 } from '/js/traderoute/route-source.js';
 import { StartScreen } from '/js/traderoute/route-start.js';
 import { RouteView } from '/js/traderoute/route-view.js';
-import { startBuilding, stateOf } from '/js/traderoute/route-work.js';
+import { isShown, startBuilding, stateOf } from '/js/traderoute/route-work.js';
 
 /** @import { Beside } from '/js/traderoute/route-beside.js' */
 /** @import { RouteChoices } from '/js/traderoute/route-choices.js' */
@@ -298,11 +298,24 @@ export class RoutePlanner {
     save() {
         this.ports.save(this.view, (route, computed) => {
             if (this.work.source?.kind === 'saved') {
-                this.work.source = savedSource(route, computed);
-                this.renderSource();
+                this.becomeSource(savedSource(route, computed), computed);
             }
             this.view.markSaved(computed);
         });
+    }
+
+    /**
+     * Makes a stored copy the source of the shown route, unless another route shows by now.
+     *
+     * @param {RouteSource} source the stored copy
+     * @param {ComputedRoute} computed the route it was made from
+     */
+    becomeSource(source, computed) {
+        if (!isShown(this.work, computed)) return;
+        this.work.source = source;
+        this.renderSource();
+        this.view.keep();
+        this.view.renderResult();
     }
 
     /**
@@ -310,11 +323,9 @@ export class RoutePlanner {
      */
     toUnit() {
         this.ports.toUnit(this.view, (route, computed) => {
-            if (this.work.source?.kind !== 'unit') return;
-            this.work.source = unitSource(route, computed);
-            this.renderSource();
-            this.view.keep();
-            this.view.renderResult();
+            if (this.work.source?.kind === 'unit') {
+                this.becomeSource(unitSource(route, computed), computed);
+            }
         });
     }
 
@@ -360,12 +371,9 @@ export class RoutePlanner {
         if (beside.kind === 'saved') this.save();
         if (beside.kind === 'unit') this.toUnit();
         if (beside.kind === 'mission') {
-            this.ports.toMission(this.view, beside, (route, computed) => {
-                this.work.source = missionSource(beside.missionId, route, computed);
-                this.renderSource();
-                this.view.keep();
-                this.view.renderResult();
-            });
+            this.ports.toMission(this.view, beside, (route, computed) =>
+                this.becomeSource(missionSource(beside.missionId, route, computed), computed),
+            );
         }
     }
 

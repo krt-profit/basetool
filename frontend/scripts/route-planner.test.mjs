@@ -112,6 +112,7 @@ test('a route with its start alone can be neither saved nor shared', async () =>
 });
 
 const IN_THE_MISSION = '/api/proxy/missions/m1/trade-routes';
+const PLACES = { routesVersion: 4, limit: 10, manageable: true };
 const MISSION_ROUTE = { id: 'r1', name: 'Convoy', contentVersion: 1 };
 
 /** Meets a changed route while updating it and asks for a new one beside it. */
@@ -332,6 +333,88 @@ test('a dialog closed while its route is sent changes nothing of the next one', 
 });
 
 const TARGETS = { body: [{ unit: { id: 'alpha', name: 'Alpha' }, routes: 1, limit: 100 }] };
+
+for (const [kind, action, form, url, body] of [
+    ['saved', 'save', 'route-save', '/api/proxy/trade-routes/saved', { id: 'r2' }],
+    ['unit', 'unit', 'route-unit', '/api/proxy/trade-routes/unit', { id: 'r2' }],
+    ['mission', 'update', 'route-save', IN_THE_MISSION, { routes: [{ id: 'r2' }] }],
+]) {
+    test(`a ${kind} route stored late is no source of the route that shows by then`, async () => {
+        for (const [meanwhile, source] of [
+            [null, 'r2'],
+            ['[data-route-edit="down"]', 'r1'],
+            ['#route-search', undefined],
+        ]) {
+            const send = later();
+            const answers = {
+                'GET /api/proxy/trade-routes/unit/targets': () => TARGETS,
+                [`GET ${JOBS}/new`]: () => ({ body: found('new') }),
+                [`POST ${JOBS}/search`]: () => ({ status: 202, body: found('new') }),
+                [`POST ${JOBS}/replan`]: () => ({
+                    status: 202,
+                    body: found('new', { kind: 'REPLAN' }),
+                }),
+                [`POST ${url}`]: () => send.answer,
+            };
+            const page =
+                kind === 'mission'
+                    ? await savedAnewInMission({ body: { routes: [], ...PLACES } }, answers)
+                    : await planner({
+                          work: kept({ source: { ...SAVED, kind, manageable: true } }),
+                          answers: {
+                              ...answers,
+                              [`GET ${JOBS}/old`]: () => ({ body: found('old') }),
+                          },
+                      });
+            if (kind !== 'mission') await page.press(`[data-route-action="${action}"]`);
+            await submit(page, `${form}-form`);
+            page.dismiss(`${form}-modal`);
+            if (meanwhile) await page.press(meanwhile);
+            await send.arrive({ body });
+
+            assert.equal(page.asked(`POST ${url}`).length, 1);
+            assert.equal(page.kept().source?.id, source);
+        }
+    });
+}
+
+test('a route updated late is no source of the route that shows by then', async () => {
+    const send = later();
+    const page = await planner({
+        work: kept({ source: { ...SAVED, kind: 'saved', stored: 'before' } }),
+        answers: {
+            [`GET ${JOBS}/old`]: () => ({ body: found('old') }),
+            [`GET ${JOBS}/new`]: () => ({ body: found('new') }),
+            [`POST ${JOBS}/search`]: () => ({ status: 202, body: found('new') }),
+            'PUT /api/proxy/trade-routes/saved/r1/content': () => send.answer,
+        },
+    });
+    await page.press('[data-route-action="update"]');
+    await page.press('#route-search');
+    await send.arrive({ body: { ...SAVED, contentVersion: 2 } });
+
+    assert.equal(page.asked('PUT /api/proxy/trade-routes/saved/r1/content').length, 1);
+    assert.equal(page.kept().source, null);
+});
+
+test('an update refused late asks nothing about the route that shows by then', async () => {
+    const send = later();
+    const page = await planner({
+        work: kept({ source: { ...SAVED, kind: 'saved', stored: 'before' } }),
+        answers: {
+            [`GET ${JOBS}/old`]: () => ({ body: found('old') }),
+            [`GET ${JOBS}/new`]: () => ({ body: found('new') }),
+            [`POST ${JOBS}/search`]: () => ({ status: 202, body: found('new') }),
+            'PUT /api/proxy/trade-routes/saved/r1/content': () => send.answer,
+        },
+    });
+    await page.press('[data-route-action="update"]');
+    await page.press('#route-search');
+    await send.arrive({ status: 409, body: { code: 'OPTIMISTIC_LOCK' } });
+
+    assert.deepEqual(page.did.opened, []);
+    assert.deepEqual(page.did.errors, ['update.failed<{0}|{1}>']);
+});
 
 for (const status of [0, 500, 504]) {
     test(`a write without an answer (${status}) does not claim that nothing was stored`, async () => {

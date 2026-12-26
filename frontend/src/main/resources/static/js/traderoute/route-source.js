@@ -22,6 +22,7 @@
  * REQ-TRADE-110).
  */
 
+import { showFrontendErrorToast } from '/js/kernel/toast.js';
 import { tellLost } from '/js/traderoute/lost-answer.js';
 import { isEnded, JOB_EXPIRED } from '/js/traderoute/route-job.js';
 import { storedRouteUrl } from '/js/traderoute/route-address.js';
@@ -282,8 +283,8 @@ export function missionSource(missionId, { id, name = '', note, contentVersion }
 export const SOURCE_OF = /** @type {const} */ ({ saved: savedSource, unit: unitSource });
 
 /**
- * Replaces the content of the stored route the working state was opened from
- * (REQ-TRADE-106).
+ * Replaces the content of the stored route the working state was opened from (REQ-TRADE-106). A
+ * working state that has another source by the time of the answer keeps that one.
  *
  * @param {RouteWork} work the working state
  * @param {ComputedRoute} computed the shown route
@@ -302,6 +303,7 @@ export async function updateSource(work, computed, { fetch, onStored, onConflict
             errorMessage: routeText('update.failed'),
             submitter: false,
             onSuccess: (route) => {
+                if (work.source !== source) return;
                 work.source =
                     kind === 'mission'
                         ? missionSource(missionId, route.summary, computed)
@@ -312,7 +314,8 @@ export async function updateSource(work, computed, { fetch, onStored, onConflict
                 const { code } = /** @type {{ code?: string }} */ (body ?? {});
                 const gone = status === NOT_FOUND && code !== JOB_EXPIRED;
                 if ((status !== CONFLICT || code === FLEET_CHANGED) && !gone) return false;
-                onConflict(gone ? 'deleted' : 'changed');
+                if (work.source === source) onConflict(gone ? 'deleted' : 'changed');
+                else showFrontendErrorToast(routeText('update.failed'));
                 return true;
             },
         }),

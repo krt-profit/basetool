@@ -2600,7 +2600,9 @@ in both message bundles. Phone means up to 768 px.
 - After a lost answer the dialog that adds a route to a mission reads the mission's routes. A new one
   with the name and the note the member sent is theirs, at once or after a later refusal, and the
   dialog closes as after an answer.
-- An answer that comes after its dialog was closed or opened anew changes nothing in the dialog.
+- An answer that comes after its dialog was closed or opened anew changes nothing in the dialog. It
+  makes the stored copy the source of the shown route, or closes the mission's search, only while the
+  route it was made from still shows.
 - Deleting, revoking and removing from a mission use the confirm dialog that names the consequence:
   shares stay; code and link stop at once while recipients' copies stay; the route leaves the
   briefing.
@@ -2611,6 +2613,7 @@ in both message bundles. Phone means up to 768 px.
 - [x] Each confirmation names its consequence.
 - [x] A route sent on an older order of the mission is not stored, and the texts stay.
 - [x] A write without an answer says that its outcome is unknown.
+- [x] A late answer changes no other opening of its dialog and no other route or search.
 
 **Enforced by:** `:frontend:testRoutePlannerJs`, `:frontend:testRouteListPagesJs`,
 `:frontend:testMissionRoutesPageJs`, `:frontend:testRouteStoredPageJs`

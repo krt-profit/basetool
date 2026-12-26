@@ -37,6 +37,7 @@ import { isEnded } from '/js/traderoute/route-job.js';
 import { hearRoutes } from '/js/traderoute/route-live.js';
 import { readRouteChoices } from '/js/traderoute/route-reads.js';
 import { routeText } from '/js/traderoute/route-text.js';
+import { isShown } from '/js/traderoute/route-work.js';
 
 /** @import { RouteChoices } from '/js/traderoute/route-choices.js' */
 /** @import { RouteView } from '/js/traderoute/route-view.js' */
@@ -259,33 +260,38 @@ class MissionRoutesTab {
         if (this.panel) await this.toggle(this.panel.routeId);
         tabPart('found').hidden = false;
         const flying = fleet.map(({ unitId }) => /** @type {string} */ (unitId));
-        this.search ??= {
+        this.search = {
             fleet: flying,
-            view: missionView(tabPart('status'), tabPart('result'), choices, {
-                buttons: ({ job }) => [
-                    {
-                        id: 'adopt',
-                        key: 'mission.action.adoptSearch',
-                        kind: 'btn--cta',
-                        disabled: !job || !isEnded(job),
-                    },
-                ],
-                onAction: () => void this.addFound(),
-                fleet: () =>
-                    (this.search?.fleet ?? []).map((unitId) => {
-                        const unit = this.routes.units?.find(({ id }) => id === unitId);
-                        return { name: unit?.name ?? '', own: unit?.aboard === true };
-                    }),
-            }),
+            view:
+                this.search?.view ??
+                missionView(tabPart('status'), tabPart('result'), choices, {
+                    buttons: ({ job }) => [
+                        {
+                            id: 'adopt',
+                            key: 'mission.action.adoptSearch',
+                            kind: 'btn--cta',
+                            disabled: !job || !isEnded(job),
+                        },
+                    ],
+                    onAction: () => void this.addFound(),
+                    fleet: () =>
+                        (this.search?.fleet ?? []).map((unitId) => {
+                            const unit = this.routes.units?.find(({ id }) => id === unitId);
+                            return { name: unit?.name ?? '', own: unit?.aboard === true };
+                        }),
+                }),
         };
-        this.search.fleet = flying;
         await showComputed(this.search.view, `${this.url}/search`, { fleet, routeId: null });
     }
 
-    /** Asks for a name and adds the found route to the mission. An expired search runs again first. */
+    /**
+     * Asks for a name and adds the found route to the mission. An expired search runs again first. The
+     * search leaves the page with its route, unless another one shows by then.
+     */
     async addFound() {
-        if (!this.search) return;
-        const { view, fleet } = this.search;
+        const { search } = this;
+        if (!search) return;
+        const { view, fleet } = search;
         const storable = await view.storable();
         if (!storable || storable.renewed) return;
         openAddDialog(
@@ -293,7 +299,9 @@ class MissionRoutesTab {
             this.routes,
             { source: storable.route, fleet, title: view.title() },
             (stored) => {
-                this.closeSearch();
+                if (this.search === search && isShown(view.work, storable.route)) {
+                    this.closeSearch();
+                }
                 void this.changed(stored);
             },
         );
