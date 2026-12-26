@@ -1206,9 +1206,9 @@ of a saved, unit or mission route is in the sections of those routes.
 - A new search, "Route berechnen" or "Neu suchen", discards every edit of every tab after the
   confirmation "Alle Bearbeitungen verwerfen".
 - A newer edit of a tab cancels an older edit job of that tab still running.
-- From the press on "Suchen" or "Rest optimieren" until the result is there, every edit control is
-  disabled with the reason in its title; "Suche stoppen" ends it
-  first.
+- From the press on "Suchen" or "Rest optimieren" until the result is there, every edit control and the
+  button about newer prices are disabled with the reason in their title; "Suche stoppen" ends it
+  first. When the hint about another request hides while it holds the focus, the route gets it.
 
 **Acceptance**
 
@@ -2705,8 +2705,8 @@ in both message bundles. Phone means up to 768 px.
   knows. Otherwise a message says why none opens.
 - [x] However edits, searches and answers follow each other, a dialog acts for the route and the terminal
   it was opened for, or a message says that the route is gone.
-- [x] A search locks every edit control from the press on, and an edit whose route its result replaces is
-  not lost without a word.
+- [x] A search and a better order lock every edit control from the press on, each time, and an edit whose
+  route a result replaces is not lost without a word.
 - [x] Storing or computing the plan of a route that was removed meanwhile ends without a message.
 
 **Enforced by:** `:frontend:testMissionRoutesJs`, `:frontend:testMissionRoutesPageJs`,

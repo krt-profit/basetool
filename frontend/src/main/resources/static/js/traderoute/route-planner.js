@@ -146,6 +146,7 @@ export class RoutePlanner {
         this.work = work;
         this.ports = ports;
         this.choices = choices;
+        /** Whether the drawn controls are locked. */
         this.locked = false;
         this.alone = oneAtATime();
         this.editor = new RouteEditor(work, choices, {
@@ -179,6 +180,7 @@ export class RoutePlanner {
             editor: this.editor,
             restart: () => this.restart(),
             onDrawn: () => {
+                this.locked = this.editor.isLocked();
                 this.renderChanged();
                 this.begin?.render();
             },
@@ -211,9 +213,7 @@ export class RoutePlanner {
 
     /** Shows that an edit runs, and the controls it locks. */
     showWaiting() {
-        const locked = this.editor.isLocked();
-        if (locked !== this.locked) this.view.renderResult();
-        this.locked = locked;
+        if (this.editor.isLocked() !== this.locked) this.view.renderResult();
         this.view.renderStatus();
     }
 
@@ -221,7 +221,10 @@ export class RoutePlanner {
     renderChanged() {
         const { asked } = stateOf(this.work) ?? {};
         const shown = this.view?.routes().length > 0 && !this.editor.isLocked();
-        this.parts.changed.hidden = !shown || !asked || sameDraft(this.work.draft, asked);
+        const { changed } = this.parts;
+        const hadFocus = changed.contains(document.activeElement);
+        changed.hidden = !shown || !asked || sameDraft(this.work.draft, asked);
+        if (hadFocus && changed.hidden) document.getElementById('route-card')?.focus();
     }
 
     /**

@@ -587,10 +587,22 @@ export class RouteView {
                 'news.check',
             )}</button>`,
         );
+        this.lockNews();
+    }
+
+    /** Locks the button about newer prices like the controls that edit the route. */
+    lockNews() {
+        const button = this.parts.news.querySelector('button');
+        if (!button) return;
+        const isLocked = this.ports.editor?.isLocked() === true;
+        button.disabled = isLocked;
+        if (isLocked) button.setAttribute('title', routeText('edit.locked'));
+        else button.removeAttribute('title');
     }
 
     /** Draws the shown route with its tabs, or why there is none. */
     drawResult() {
+        this.lockNews();
         const { result } = this.parts;
         const { shown } = this.work;
         const { job } = stateOf(this.work) ?? {};

@@ -1034,6 +1034,45 @@ test('new prices show the hint on an open route and leave the route alone', asyn
     assert.equal(page.did.asked.length, asked);
 });
 
+test('the button about new prices is locked during a search, like the edits', async () => {
+    const search = later();
+    const page = await planner({
+        work: kept(),
+        answers: { [`POST ${JOBS}/search`]: () => search.answer },
+    });
+    const button = () => {
+        const check = page.document.querySelector('[data-route-check]');
+        return [check.disabled, check.getAttribute('title')];
+    };
+    page.did.topics['traderoutes-data'].onChanged();
+    await settle();
+    const before = button();
+    await page.press('#route-search');
+    const during = button();
+    await search.arrive({ status: 429, body: {} });
+
+    assert.deepEqual(
+        [before, during, button()],
+        [
+            [false, null],
+            [true, 'edit.locked<{0}|{1}>'],
+            [false, null],
+        ],
+    );
+});
+
+test('the hint about another request hands its focus to the route when it hides', async () => {
+    const search = later();
+    const page = await planner({
+        work: kept({ draft: { ...REQUEST, maxStops: 2 } }),
+        answers: { [`POST ${JOBS}/search`]: () => search.answer },
+    });
+    page.document.querySelector('[data-route-changed="search"]').focus();
+    await page.press('[data-route-changed="search"]');
+
+    assert.equal(page.document.getElementById('route-changed').hidden, true);
+    assert.equal(page.document.activeElement?.id, 'route-card');
+});
 for (const agrees of [false, true]) {
     test(`a new search discards edits and a longer route only when the member agrees: ${agrees}`, async () => {
         const body = found('old', { result: { routes: [TWO_BUYS] } });
