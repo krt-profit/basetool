@@ -312,6 +312,7 @@ async function start() {
         },
         onResync: () => {
             planner.signalled();
+            planner.view.ratings.refresh();
             showSavedCount();
         },
         onData: () => planner.view.showNews(),

@@ -20,11 +20,11 @@
 /** Finds terminals by name and tells what a request holds against them (REQ-TRADE-053). */
 
 import { krtHtml } from '/js/kernel/krt-html.js';
+import { isAbove } from '/js/traderoute/rating-objects.js';
 import { label } from '/js/traderoute/route-markers.js';
 import { terminalLabel } from '/js/traderoute/route-terminal-label.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
-/** @import { RatingAggregate } from '/js/traderoute/rating-objects.js' */
 /** @import { RouteChoices, TerminalChoice } from '/js/traderoute/route-choices.js' */
 /** @import { RouteDraft } from '/js/traderoute/route-request.js' */
 
@@ -40,10 +40,6 @@ const MOST_FOUND = 8;
  */
 export function violationsOf(terminal, { places, offers, excludedTerminalIds, avoided }) {
     const { id = '', starSystemId = '', locationKind, loadingModes = [], danger, bugs } = terminal;
-    const above = (
-        /** @type {RatingAggregate | null | undefined} */ rating,
-        /** @type {number | null} */ most,
-    ) => most !== null && (rating?.value ?? 0) > most;
     /** @type {[string, boolean][]} */
     const checks = [
         [
@@ -59,8 +55,8 @@ export function violationsOf(terminal, { places, offers, excludedTerminalIds, av
             places.monitoring !== 'ANY' &&
                 terminal.monitored !== (places.monitoring === 'MONITORED'),
         ],
-        ['DANGER', above(danger, offers.maxDanger)],
-        ['BUGS', above(bugs, offers.maxBugs)],
+        ['DANGER', isAbove(danger, offers.maxDanger)],
+        ['BUGS', isAbove(bugs, offers.maxBugs)],
         ['EXCLUDED', excludedTerminalIds.includes(id)],
         ['AVOIDED', avoided.starSystemIds.includes(starSystemId ?? '')],
     ];
