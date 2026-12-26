@@ -228,6 +228,28 @@ public interface MissionRepository
   List<UUID> lockAllLedBy(@Param("memberIds") Collection<UUID> memberIds);
 
   /**
+   * Locks missions a transaction found and is about to write, by their ids, until it ends. A
+   * transaction that writes several missions calls it once for all of them, before the first write.
+   *
+   * @param found the missions, in any order
+   */
+  default void lockToWrite(@NotNull Collection<Mission> found) {
+    if (!found.isEmpty()) {
+      lockAllById(found.stream().map(Mission::getId).toList());
+    }
+  }
+
+  /**
+   * Locks missions by their ids until the transaction ends. Rows that only refer to a mission can
+   * still be written.
+   *
+   * @param ids the missions, at least one
+   * @return the locked missions' ids
+   */
+  @NativeQuery("SELECT id FROM mission WHERE id IN (:ids) ORDER BY id FOR NO KEY UPDATE")
+  List<UUID> lockAllById(@Param("ids") Collection<UUID> ids);
+
+  /**
    * Locks a mission and its sub-missions, by their ids, until the transaction ends.
    *
    * @param id the mission

@@ -3905,7 +3905,9 @@ deletion of the same account queue on its loaner lock and never wait for each ot
 A write to a mission holds the mission's row and ends or changes its routes and flights afterwards.
 So the merge (`MissionUserReassignment`) and the account deletion lock the missions the member owns
 or leads before the routes, and the deletion of a mission locks it with its sub-missions first
-(`MissionEndLocksTest`).
+(`MissionEndLocksTest`). A transaction that writes several missions locks all of them at once before
+the first write, whatever order it found them in: the deletion of an operation, the reminders before
+a mission and the notice of a missing end (`MissionRepository#lockToWrite`, `MissionLockOrderTest`).
 
 #### Amendment (ADR-0298)
 

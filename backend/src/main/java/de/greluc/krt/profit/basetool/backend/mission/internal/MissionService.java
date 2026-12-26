@@ -983,7 +983,9 @@ public class MissionService implements MissionCommands {
   @Override
   @Transactional(propagation = Propagation.MANDATORY)
   public void detachFromOperation(@NotNull UUID operationId) {
-    for (Mission mission : missionRepository.findAllLinkedToOperation(operationId)) {
+    List<Mission> linked = missionRepository.findAllLinkedToOperation(operationId);
+    missionRepository.lockToWrite(linked);
+    for (Mission mission : linked) {
       mission.setOperationId(null);
     }
   }
