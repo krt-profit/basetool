@@ -738,6 +738,24 @@ test('a route a unit took late leaves the dialog of another one open', async () 
     assert.deepEqual(page.did.closed, ['route-unit-modal']);
 });
 
+test('a member who may not share is told why, and the dialog stays open', async () => {
+    const page = await planner({
+        work: kept(),
+        answers: {
+            [`GET ${JOBS}/old`]: () => ({ body: found('old') }),
+            'POST /api/proxy/trade-routes/shared': () => ({
+                status: 409,
+                body: { code: 'SHARING_BANNED', detail: 'no sharing' },
+            }),
+        },
+    });
+    await page.press('[data-route-action="share"]');
+    await submit(page, 'route-share-form');
+
+    assert.deepEqual([page.did.errors, page.did.closed], [['no sharing'], []]);
+    assert.equal(page.document.getElementById('route-share-done').hidden, true);
+});
+
 test('the code of a share never shows in the dialog of another one', async () => {
     const send = later();
     const page = await planner({
