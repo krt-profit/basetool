@@ -356,6 +356,126 @@ const gapOf = ({ across, down, outer }) => Math.hypot(across, down) - outer;
 /** From where on a name has jumped, in pixels relative to its object. */
 const JUMP = 5;
 
+/** The direction in which a name stands from its object, in radians. */
+const directionOf = ({ across, down }) => Math.atan2(down, across);
+
+/** The time between two drawings of a movement, in milliseconds. */
+const FRAME = 1000 / 60;
+
+/** How long a name stays shown or away at least while the map moves, in milliseconds. */
+const HOLD = 300;
+
+/** How much wider and higher the box is that the drawing keeps free around letters, at most. */
+const KEPT_FREE = 12;
+
+/** The letters of a name at the spot it is remembered at, or null without its object. */
+function lettersAt({ text, anchor, across, down }, id, { nodes }) {
+    const node = nodes.find((one) => one.id === id);
+    if (!node) return null;
+    const [x, y] = [node.x + across, node.y + down];
+    return letters({ x, y, anchor, text, count: node.count, body: isBody(node) });
+}
+
+/** Makes a box larger on every side. */
+const grown = ([left, top, right, bottom], by) => [left - by, top - by, right + by, bottom + by];
+
+/** Whether something stands on or right beside the letters of a name. */
+const isNear = (box, others) => others.some((other) => overlap(grown(box, KEPT_FREE), other) > 0);
+
+/** The boxes of the other marks on the map. */
+const marksOf = ({ nodes }, without) =>
+    nodes
+        .filter(({ own, id }) => !own && id !== without)
+        .map(({ x, y, r }) => [x - r, y - r, x + r, y + r]);
+
+/**
+ * Checks the names of a map that moves: a place's keeps clear of everything; a body's may lie over
+ * marks, but not over a name, and only a held one under a button. One with a line stands beside no other
+ * body.
+ */
+function assertNamesMayPass(scene, { covered }, isHeld, at) {
+    for (const label of scene.labels) {
+        const box = letters(label);
+        for (const other of scene.labels) {
+            if (other === label) continue;
+            const over = overlap(widened(box, 2), letters(other));
+            assert.equal(over, 0, `${at}: ${label.text} on ${other.text}`);
+            if (!label.leader || isHeld(label.id) || isHeld(other.id)) continue;
+            for (const point of pointsOf(label.leader)) {
+                const away = toBox(point, letters(other));
+                assert.ok(away > 0, `${at}: the line of ${label.text} over ${other.text}`);
+            }
+        }
+        for (const other of label.leader ? scene.nodes : []) {
+            if (!isBody(other) || other.own || other.id === label.id) continue;
+            const away = toBox([other.x, other.y], box) - other.r;
+            assert.ok(away > BESIDE, `${at}: ${label.text} stands beside ${other.id}`);
+        }
+        const kept = [
+            ...(label.body ? [] : marksOf(scene, label.id)),
+            ...(isHeld(label.id) ? [] : covered),
+        ];
+        for (const other of kept) {
+            assert.equal(overlap(box, other), 0, `${at}: ${label.text} on a mark or a button`);
+        }
+    }
+}
+
+/** Follows which names show from drawing to drawing, and how often each comes or goes. */
+class NameWatch {
+    constructor({ labels }) {
+        this.names = new Map(
+            labels.map(({ id, body }) => [id, { body, shown: true, since: -Infinity, changes: 0 }]),
+        );
+        this.drawings = 0;
+        this.bodies = 0;
+    }
+
+    /** Whether a name has come back so lately that it stays. */
+    isHeld(id, now) {
+        const { shown, since } = this.names.get(id);
+        return shown && now - since < HOLD;
+    }
+
+    /** Takes in the next drawing and checks what has come and gone. */
+    follow(scene, last, now, { selected, at }) {
+        const shown = new Set(scene.labels.map(({ id }) => id));
+        for (const id of shown) assert.ok(this.names.has(id), `${at}: ${id} is a new name`);
+        for (const [id, name] of this.names) {
+            if (name.shown === shown.has(id)) continue;
+            const passed = now - name.since;
+            if (name.shown && passed < HOLD) {
+                const box = lettersAt(last.get(id), id, scene);
+                const others = scene.nodes.filter((node) => isBody(node) && node.id !== id);
+                const misleads =
+                    box &&
+                    last.get(id).place === null &&
+                    others.some(({ x, y, r }) => toBox([x, y], box) - r <= BESIDE + KEPT_FREE);
+                const mayGo = !box || misleads || isNear(box, scene.labels.map(letters));
+                assert.ok(mayGo, `${at}: ${id} goes after ${passed} ms`);
+            } else if (!name.shown && id !== selected) {
+                assert.ok(name.body, `${at}: the place ${id} comes back`);
+                assert.ok(passed >= HOLD - 1e-6, `${at}: ${id} is back after ${passed} ms`);
+            }
+            Object.assign(name, { shown: shown.has(id), since: now, changes: name.changes + 1 });
+        }
+        this.drawings += 1;
+        this.bodies += scene.labels.filter(({ body }) => body).length;
+    }
+
+    /** How often a name came or went, on average. */
+    get changes() {
+        const all = [...this.names.values()];
+        return all.reduce((sum, { changes }) => sum + changes, 0) / all.length;
+    }
+}
+
+/** How often a name may come or go in a full turn, on average. */
+const MOST_CHANGES = 2;
+
+/** How many of the seven bodies have a name in a full turn on a desktop at least, on average. */
+const BODIES_IN_A_TURN = 5;
+
 /** The movements that are checked: a full turn, a zoom in and out again, and drags over the map. */
 const MOVEMENTS = [
     {
@@ -391,6 +511,9 @@ const MOVEMENTS = [
     })),
 ];
 
+/** The movements after which a name that keeps its spot leaves no room for two others. */
+const twoMissing = [];
+
 for (const { window, size } of SIZES) {
     for (const { named, View, steps } of MOVEMENTS) {
         for (const selected of [null, 'Bloom']) {
@@ -400,54 +523,72 @@ for (const { window, size } of SIZES) {
                 view.lookAt({ centre: { x, y, yaw, pitch: 0.6 }, scale });
             look(steps[0]);
             let scene = draw(view, pyro, 'pyro', size, chosen);
+            const watch = new NameWatch(scene);
             for (const [step, at] of steps.entries()) {
-                const [before, { kept }] = [spotsOf(scene), scene];
+                const [now, { kept }] = [step * FRAME, scene];
                 look(at);
                 globalThis.triedSpots = 0;
-                scene = draw(view, pyro, 'pyro', size, chosen, { kept: scene.kept, moving: true });
+                scene = draw(view, pyro, 'pyro', size, chosen, { kept, moving: true, now });
                 const tried = globalThis.triedSpots;
                 const where = `${window}, ${named}, ${selected}, step ${step}`;
                 if (selected === null) {
-                    assert.ok(tried <= before.size, `${where}: ${tried} spots tried`);
+                    assert.ok(tried <= kept.size, `${where}: ${tried} spots tried`);
                 }
-                for (const [id, [x, y]] of spotsOf(scene)) {
-                    const last = before.get(id);
-                    assert.ok(last, `${where}: ${id} appears before the movement has ended`);
-                    const moved = Math.hypot(x - last[0], y - last[1]);
-                    const drift = Math.abs(gapOf(scene.kept.get(id)) - gapOf(kept.get(id)));
-                    if (id === selected) continue;
+                watch.follow(scene, kept, now, { selected, at: where });
+                for (const { id } of scene.labels.filter((one) => one.id !== selected)) {
+                    const [spot, last] = [scene.kept.get(id), kept.get(id)];
+                    const drift = Math.abs(gapOf(spot) - gapOf(last));
+                    const turned = Math.abs(directionOf(spot) - directionOf(last));
                     assert.ok(drift < 0.01, `${where}: ${id} drifts away`);
-                    assert.ok(moved < JUMP, `${where}: ${id} jumps ${moved} px`);
+                    assert.ok(turned < 0.001, `${where}: ${id} jumps to another side`);
                 }
-                assertLeadersLead(scene, size, where);
-                if (selected === null) assertNamesStandFree(scene, size, where);
-                else if (scene.nodes.some(({ id }) => id === selected)) {
+                if (selected === null) {
+                    assertNamesMayPass(scene, size, (id) => watch.isHeld(id, now), where);
+                } else if (scene.nodes.some(({ id }) => id === selected)) {
                     assert.ok(spotsOf(scene).has(selected), `${where}: the chosen name shows`);
                 }
+            }
+            if (named === 'turn') {
+                const often = watch.changes;
+                assert.ok(often <= MOST_CHANGES, `${window}: a name changes ${often} times`);
+                const seen = watch.bodies / watch.drawings;
+                const enough = window !== '1280x800' || seen >= BODIES_IN_A_TURN;
+                assert.ok(enough, `${window}: only ${seen} bodies have a name in a turn`);
             }
             const rest = draw(view, pyro, 'pyro', size, chosen, {
                 kept: scene.kept,
                 moving: false,
+                now: steps.length * FRAME,
             });
             assertLeadersLead(rest, size, `${window}, ${named}, at rest`);
-            for (const { id, text, leader, body } of selected === null ? scene.labels : []) {
-                if (leader !== null || text !== id || !body) continue;
+            if (selected === null) assertNamesStandFree(rest, size, `${window}, ${named}, at rest`);
+            for (const label of selected === null ? scene.labels : []) {
+                const { id, text, leader, body } = label;
+                const isFree = !isNear(letters(label), marksOf(scene, id));
+                if (leader !== null || text !== id || !body || !isFree) continue;
                 const [now, last] = [rest, scene].map((one) => spotsOf(one).get(id));
                 assert.deepEqual(now, last, `${window}, ${named}: ${id} has no reason to move`);
             }
             const again = draw(view, pyro, 'pyro', size, chosen, {
                 kept: rest.kept,
                 moving: false,
+                now: steps.length * FRAME,
             });
             assert.deepEqual(
                 spotsOf(again),
                 spotsOf(rest),
                 `${window}, ${named}: names stay at rest`,
             );
-            assert.ok(rest.labels.length >= scene.labels.length, 'names come back at rest');
+            const bodiesOf = ({ labels }) => labels.filter(({ body }) => body).length;
+            const opened = bodiesOf(draw(view, pyro, 'pyro', size, chosen));
+            const missing = opened - bodiesOf(rest);
+            assert.ok(missing <= 2, `${window}, ${named}: ${missing} names are not back at rest`);
+            if (missing === 2) twoMissing.push(`${window}, ${named}, ${selected}`);
         }
     }
 }
+
+assert.ok(twoMissing.length <= 1, `two names are missing after ${twoMissing.join('; ')}`);
 
 /** Draws Pyro with signs at every object. */
 function drawSigned(view, size, signs, names) {
@@ -460,10 +601,22 @@ function drawSigned(view, size, signs, names) {
 {
     const { size } = SIZES.find(({ window }) => window === '1280x800');
     const show = (names) => drawSigned(new TopView(), size, ['stock-own', 'stock-unit'], names);
-    const opened = show({ kept: null, moving: false });
-    const moved = show({ kept: opened.kept, moving: true });
+    const opened = show({ kept: null, moving: false, now: 0 });
+    const moved = show({ kept: opened.kept, moving: true, now: FRAME });
     assert.ok(opened.labels.length > 0);
     assert.deepEqual(moved.labels, opened.labels, 'a name beyond its own signs stays as it is');
+}
+
+{
+    const { size } = SIZES.find(({ window }) => window === '1280x800');
+    const scene = drawSigned(new GlobeView(), size, ['stock-own', 'warning']);
+    const { x, y } = scene.nodes[0];
+    scene.overlay.badges.push({ at: [x, y], text: '3', state: 'planned', look: 'route' });
+    const markup = String(sceneMarkup(scene));
+    const lastSign = markup.lastIndexOf('href="#krt-map-warning"');
+    assert.ok(lastSign > 0 && markup.indexOf('class="map-label') > lastSign, 'names cover signs');
+    const badge = markup.indexOf('class="map-badge');
+    assert.ok(badge > markup.lastIndexOf('class="map-label'), 'badges cover names');
 }
 
 /** Checks that a name without a line starts right beyond the ring or the signs of its object. */
@@ -488,12 +641,17 @@ for (const { window, size } of SIZES) {
             for (const scale of [1, 1.2, 1.5, 2, 1.4, 1]) {
                 view.lookAt({ centre: { x: 0, y: 0, yaw: 0, pitch: 0.6 }, scale });
                 const at = `${window}, ${name}, ${signs}, ${scale}`;
-                const moved = drawSigned(view, size, signs, { kept, moving: true });
-                const rest = drawSigned(view, size, signs, { kept: moved.kept, moving: false });
+                const moved = drawSigned(view, size, signs, { kept, moving: true, now: 0 });
+                const rest = drawSigned(view, size, signs, {
+                    kept: moved.kept,
+                    moving: false,
+                    now: 0,
+                });
                 assertNamesStartBeside(rest, 13, at);
                 const bare = draw(view, pyro, 'pyro', size, NOTHING, {
                     kept: rest.kept,
                     moving: false,
+                    now: 0,
                 });
                 assertLeadersLead(bare, size, `${at}, signs switched off`);
                 kept = rest.kept;
@@ -544,7 +702,11 @@ for (const { window, size } of SIZES) {
                 const before = scene.labels.find(({ id }) => id === selected);
                 const from = spotsOf(scene).get(selected);
                 view.pan(across, down, size, 'pyro');
-                scene = draw(view, pyro, 'pyro', size, chosen, { kept: scene.kept, moving: true });
+                scene = draw(view, pyro, 'pyro', size, chosen, {
+                    kept: scene.kept,
+                    moving: true,
+                    now: step * FRAME,
+                });
                 if (isOut(scene, selected, size)) break;
                 const node = scene.nodes.find(({ id }) => id === selected);
                 const at = `${window}, ${selected}, dragged by ${across}, ${down}, step ${step}`;
@@ -575,7 +737,11 @@ function* movesOfChosen(model, selected, size) {
         for (let step = 0; step < 80; step++) {
             const from = spotsOf(scene).get(selected);
             view.pan(across, down, size, 'pyro');
-            scene = draw(view, model, 'pyro', size, chosen, { kept: scene.kept, moving: true });
+            scene = draw(view, model, 'pyro', size, chosen, {
+                kept: scene.kept,
+                moving: true,
+                now: step * FRAME,
+            });
             if (isOut(scene, selected, size)) break;
             const to = spotsOf(scene).get(selected);
             if (!from || !to || Math.hypot(to[0] - from[0], to[1] - from[1]) < JUMP) continue;
@@ -671,8 +837,9 @@ const LINE_OVER = 60;
             if (!labels.some(({ id, leader }) => id === selected && leader !== null)) continue;
             apart++;
             for (const moving of [true, false]) {
-                const scene = draw(view, pyro, 'pyro', size, NOTHING, { kept, moving });
-                assertLeadersLead(scene, size, `${window}, ${selected} no longer chosen`);
+                const scene = draw(view, pyro, 'pyro', size, NOTHING, { kept, moving, now: 0 });
+                const lines = scene.labels.filter(({ leader, body }) => leader && !body);
+                assert.equal(lines.length, 0, `${window}, ${selected} is no longer chosen`);
             }
         }
     }

@@ -89,12 +89,12 @@ export function pathsMarkup(paths) {
 }
 
 /**
- * Draws the badges and signs, which lie over the markers.
+ * Draws the signs of the layers.
  *
- * @param {Pick<MapOverlay, 'badges' | 'signs'>} overlay the placed data
+ * @param {Pick<MapOverlay, 'signs'>} overlay the placed data
  * @returns {KrtHtml} the drawing
  */
-export function marksMarkup({ badges, signs }) {
+export function signsMarkup({ signs }) {
     return krtHtml`${signs.map(({ at, sign, angle }) => {
         const [width, height] = SIGN_SIZE[sign];
         const turned = sign === 'ship' ? krtHtml` rotate(${decimal(angle)})` : '';
@@ -103,7 +103,17 @@ export function marksMarkup({ badges, signs }) {
         )} ${decimal(at[1])})${turned}" x="${decimal(-width / 2)}" y="${decimal(
             -height / 2,
         )}" width="${width}" height="${height}"></use>`;
-    })}${badges.map(({ at, text, state, look }) => {
+    })}`;
+}
+
+/**
+ * Draws the badges of the layers.
+ *
+ * @param {Pick<MapOverlay, 'badges'>} overlay the placed data
+ * @returns {KrtHtml} the drawing
+ */
+export function badgesMarkup({ badges }) {
+    return krtHtml`${badges.map(({ at, text, state, look }) => {
         const width = Math.max(20, text.length * BADGE.character + BADGE.padding);
         return krtHtml`<g class="map-badge${look === 'measure' ? ' map-badge--measure' : ''}${
             STATE_CLASS[state]
