@@ -1038,8 +1038,9 @@ is never used again.
 - A report stores the name as it was at that moment, the ship type, the owner and the reporter. A
   member has at most one open report per share. The number per hour is limited, together with the
   reports of REQ-LCALC-009.
-- Admins are told of the first report on a share. They see the reporter; the owner never learns who
-  reported or that a report exists. The reporter is not told the outcome.
+- Admins are told of the first report on a share. They see the reporter; the owner is not notified
+  and never learns who reported. The data export lists the reports about a member's loadouts without
+  the reporter. The reporter is not told the outcome.
 - A report sent while the reporter's account is being deleted is refused and leaves no text.
 - Admins close a report as „bestätigt" or „verworfen"; one click closes every open report of a share.
   Ending the share and banning are actions of their own.
@@ -1052,7 +1053,9 @@ is never used again.
 - [x] A renamed loadout's report still shows the reported name, beside today's.
 - [x] No answer to the owner tells of a report.
 - [x] A report and its closing beside an account's deletion or merge do not deadlock, and keep no name
-  and no text of an account that is gone.
+  and no text of an account that is gone. One case remains: a merge moved the loadout while the report
+  waited, and a second merge joins the new owner and the reporter at that moment. PostgreSQL then ends
+  one of the two, and its caller gets `409`.
 
 **Tests:** `LoadoutShareReportServiceTest`, `LoadoutShareReportControllerTest`,
 `LoadoutShareReportRaceTest`, `LoadoutReportAccountRaceTest`, `SharedLoadoutMvcTest`,
