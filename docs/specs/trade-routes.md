@@ -1740,7 +1740,7 @@ label is in both message bundles. Phone means up to 768 px.
   limit.
 - A stop count or a time limit of an earlier request above today's limit is cut to it, as is a typed
   number above the limit of its field. The field shows the new value, and a line below it names the
-  limit until the member changes the value.
+  limit until the member changes the value; on a phone the collapsed box shows it, too.
 - Switches for round trip, refuelling, armistice, illegal, warning commodities and probably
   available; segmented controls for monitoring and the objective, with the time limit or the
   minimum profit below it; toggle buttons for systems, location kinds, loading modes, categories,

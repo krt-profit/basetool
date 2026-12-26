@@ -408,6 +408,27 @@ const FOLLOWED = {
     ],
 };
 
+test('a cut value stays named while the member edits the route', async () => {
+    const { page } = await planner({ draft: { ...REQUEST, maxStops: 9 } });
+    const cuts = () =>
+        page.document
+            .querySelectorAll('[data-route-cut="maxStops"], [data-route-cuts]')
+            .map((line) => [line.hidden, line.textContent]);
+    const named = [
+        [false, 'cut.maxStops<6|{1}>'],
+        [false, 'cut.maxStops<6|{1}>'],
+    ];
+    assert.deepEqual(cuts(), named);
+
+    await page.press(edit('remove', onStop(1)));
+    assert.deepEqual(cuts(), named);
+    await page.press('#route-reset');
+    assert.deepEqual(cuts(), [
+        [true, ''],
+        [true, ''],
+    ]);
+});
+
 /** What the page says while a job of a kind runs. */
 const RUNNING = {
     search: /phase\./,

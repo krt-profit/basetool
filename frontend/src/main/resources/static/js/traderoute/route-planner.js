@@ -233,7 +233,7 @@ export class RoutePlanner {
      */
     changeDraft(change) {
         const draft = change(this.work.draft);
-        this.form.show(draft);
+        this.form.update(draft);
         this.takeDraft(draft);
     }
 

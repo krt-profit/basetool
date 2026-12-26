@@ -8,6 +8,7 @@
         <button type="button" class="btn btn-ghost btn-xs route-request__open route-request__fold" data-route-box="close" aria-controls="route-request-body" aria-expanded="true" th:text="#{traderoute.form.collapse}">Einklappen</button>
     </div>
     <p class="route-request__line"><span data-route-line></span> <button type="button" class="btn btn-ghost btn-xs" data-route-box="open" aria-controls="route-request-body" aria-expanded="false" data-testid="route-expand" th:text="#{traderoute.form.expand}">Aufklappen</button></p>
+    <p class="form-hint route-request__line" data-route-cuts hidden></p>
     <div class="route-request__body" id="route-request-body">
         <details class="route-group" data-route-group="ships" open>
             <summary><span class="route-group__name" th:text="#{traderoute.page.group.ships}">ships</span> <span class="route-group__summary" data-route-summary="ships"></span></summary>
@@ -20,8 +21,8 @@
         <details class="route-group" data-route-group="route" open>
             <summary><span class="route-group__name" th:text="#{traderoute.page.group.route}">route</span> <span class="route-group__summary" data-route-summary="route"></span></summary>
             <div class="route-group__body">
-                <fieldset class="route-set"><legend class="form-label" th:text="#{traderoute.form.stops}">Stopps</legend><div class="krt-segmented" data-route-stops></div>
-                    <p class="form-hint" data-route-long hidden></p><p class="form-hint" data-route-later></p><p class="form-hint" role="status" data-route-cut="maxStops" hidden></p></fieldset>
+                <fieldset class="route-set" aria-describedby="route-cut-stops"><legend class="form-label" th:text="#{traderoute.form.stops}">Stopps</legend><div class="krt-segmented" data-route-stops></div>
+                    <p class="form-hint" data-route-long hidden></p><p class="form-hint" data-route-later></p><p class="form-hint" role="status" id="route-cut-stops" data-route-cut="maxStops" hidden></p></fieldset>
                 <label class="krt-switch"><input type="checkbox" role="switch" data-route-flag="roundTrip"><span th:text="#{traderoute.form.roundTrip}">traderoute.form.roundTrip</span></label>
                 <div class="form-group"><label class="form-label" for="route-start" th:text="#{traderoute.form.start}">Start</label><select id="route-start" data-route-end="start" disabled></select><p class="field-error" id="route-start-error" data-route-start-error role="alert" hidden></p></div>
                 <div class="form-group" data-route-end-field><label class="form-label" for="route-end" th:text="#{traderoute.form.end}">Ende</label><select id="route-end" data-route-end="end" disabled></select></div>
@@ -36,7 +37,7 @@
                     <button type="button" class="krt-segmented__item" aria-pressed="false" data-route-set="objective" data-value="MAX_PROFIT" th:text="#{traderoute.page.objective.MAX_PROFIT}">MAX_PROFIT</button>
                     <button type="button" class="krt-segmented__item" aria-pressed="false" data-route-set="objective" data-value="FASTEST" th:text="#{traderoute.page.objective.FASTEST}">FASTEST</button></div>
                 <p class="form-hint" data-route-timeless hidden th:text="#{traderoute.form.timeless}">Ohne Antrieb keine Flugzeiten.</p>
-                <div class="form-group" data-route-time-limit><label class="form-label" for="route-time-limit" th:text="#{traderoute.form.timeLimit}">traderoute.form.timeLimit</label><input type="text" data-number-input inputmode="numeric" step="1" id="route-time-limit" data-route-number="timeLimitMinutes" min="1" th:placeholder="#{traderoute.form.optional}"><p class="form-hint" role="status" data-route-cut="timeLimitMinutes" hidden></p></div>
+                <div class="form-group" data-route-time-limit><label class="form-label" for="route-time-limit" th:text="#{traderoute.form.timeLimit}">traderoute.form.timeLimit</label><input type="text" data-number-input inputmode="numeric" step="1" id="route-time-limit" data-route-number="timeLimitMinutes" min="1" aria-describedby="route-cut-time-limit" th:placeholder="#{traderoute.form.optional}"><p class="form-hint" role="status" id="route-cut-time-limit" data-route-cut="timeLimitMinutes" hidden></p></div>
                 <div class="form-group" data-route-minimum-profit><label class="form-label" for="route-minimum-profit" th:text="#{traderoute.form.minimumProfit}">traderoute.form.minimumProfit</label><input type="text" data-number-input inputmode="numeric" step="1" id="route-minimum-profit" data-route-number="minimumProfit" min="1"></div>
             </div>
         </details>
@@ -99,7 +100,7 @@
                 <div class="form-group"><label class="form-label" for="route-max-bugs" th:text="#{traderoute.form.bugs}">traderoute.form.bugs</label><select id="route-max-bugs" data-route-number="offers.maxBugs" data-route-steps="means"></select></div>
                 <div class="form-group"><label class="form-label" for="route-min-availability" th:text="#{traderoute.form.availability}">traderoute.form.availability</label><select id="route-min-availability" data-route-number="offers.minAvailabilityPercent" data-route-steps="availabilities"></select></div>
                 <p class="form-hint" th:text="#{traderoute.form.ratings.hint}">traderoute.form.ratings.hint</p>
-                <div class="form-group"><label class="form-label" for="route-planned-runs" th:text="#{traderoute.form.runs}">traderoute.form.runs</label><input type="text" data-number-input inputmode="numeric" step="1" id="route-planned-runs" data-route-number="plannedRuns" min="1" max="100" data-route-empty="1"><p class="form-hint" role="status" data-route-cut="plannedRuns" hidden></p></div>
+                <div class="form-group"><label class="form-label" for="route-planned-runs" th:text="#{traderoute.form.runs}">traderoute.form.runs</label><input type="text" data-number-input inputmode="numeric" step="1" id="route-planned-runs" data-route-number="plannedRuns" min="1" aria-describedby="route-cut-runs" max="100" data-route-empty="1"><p class="form-hint" role="status" id="route-cut-runs" data-route-cut="plannedRuns" hidden></p></div>
             </div>
         </details>
     </div>

@@ -114,8 +114,18 @@ export class RouteForm {
      * @param {RouteDraft} draft the draft
      */
     show(draft) {
-        this.draft = draft;
         this.cut.clear();
+        this.update(draft);
+    }
+
+    /**
+     * Shows a change of the draft that the member did not make in the form. What was cut before stays
+     * named.
+     *
+     * @param {RouteDraft} draft the changed draft
+     */
+    update(draft) {
+        this.draft = draft;
         const { searchStops, timeLimitMinutes } = this.choices.limits;
         this.cutTo('maxStops', searchStops);
         this.cutTo('timeLimitMinutes', timeLimitMinutes);
@@ -246,13 +256,17 @@ export class RouteForm {
             'stops.later',
             choices.limits.routeStops,
         );
+        const cuts = [];
         for (const line of this.form.querySelectorAll('[data-route-cut]')) {
             const { routeCut = '' } = /** @type {HTMLElement} */ (line).dataset;
             const { holder, name } = at(draft, routeCut);
             const isCut = this.cut.has(routeCut) && holder[name] !== null;
             line.textContent = isCut ? routeText(`cut.${routeCut}`, decimal(holder[name])) : '';
             /** @type {HTMLElement} */ (line).hidden = !isCut;
+            if (isCut) cuts.push(line.textContent);
         }
+        this.part('[data-route-cuts]').textContent = cuts.join(' ');
+        this.part('[data-route-cuts]').hidden = cuts.length === 0;
         for (const group of GROUPS) {
             this.part(`[data-route-summary="${group}"]`).textContent = groupSummary(
                 group,
