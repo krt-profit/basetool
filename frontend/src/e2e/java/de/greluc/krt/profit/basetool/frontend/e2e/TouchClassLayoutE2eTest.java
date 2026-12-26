@@ -389,12 +389,14 @@ class TouchClassLayoutE2eTest {
 
   /**
    * Each starmap list stays busy until its current result renders or its read fails; a read the
-   * network refuses raises the maintenance notice in place of an error toast (REQ-FE-040).
+   * network refuses raises the maintenance notice in place of an error toast (REQ-FE-040). The read
+   * of the map symbols stays open, because any later answer ends the notice.
    */
   @Test
   void starmapListsAnnounceIndependentPendingReads() {
     List<Route> objectReads = new ArrayList<>();
     AtomicReference<Route> placeRead = new AtomicReference<>();
+    List<Route> symbolReads = new ArrayList<>();
     try (BrowserContext context =
         browser.newContext(
             new Browser.NewContextOptions()
@@ -405,6 +407,7 @@ class TouchClassLayoutE2eTest {
                 .setIsMobile(ENGINE_SUPPORTS_IS_MOBILE))) {
       context.route("**/admin/starmap/objects?*", objectReads::add);
       context.route("**/admin/starmap/places/**", placeRead::set);
+      context.route("**/starmap/shown?*", symbolReads::add);
       Page page = context.newPage();
       E2eSupport.navigate(page, STACK.baseUrl() + "/admin/starmap");
       page.waitForCondition(() -> !objectReads.isEmpty() && placeRead.get() != null);
@@ -420,6 +423,7 @@ class TouchClassLayoutE2eTest {
       assertThat(page.locator("#starmap-objects")).hasAttribute("aria-busy", "false");
       assertThat(page.locator("#starmap-links")).hasAttribute("aria-busy", "true");
 
+      page.waitForCondition(() -> !symbolReads.isEmpty());
       placeRead.get().abort();
       assertThat(page.locator("#starmap-links")).hasAttribute("aria-busy", "false");
       assertThat(page.locator("#krt-maintenance-banner")).hasAttribute("data-state", "down");

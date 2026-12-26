@@ -85,13 +85,17 @@ class StoredMapCatalogueIntegrationTest {
   @Test
   @DisplayName("an object carries its names, position and star system")
   void anObjectCarriesItsNamesAndPosition() {
-    StarmapObject object = rows.stored(row -> row.setBodyRadius(1_000_000.5));
+    StarmapObject object =
+        rows.stored(row -> {
+          row.setNavIcon("LandingZone");
+          row.setBodyRadius(1_000_000.5);
+        });
 
     MapObjectFacts facts = read(object);
 
     assertThat(facts.systemId()).isEqualTo(system.getId());
     assertThat(facts.type()).isEqualTo("Manmade");
-    assertThat(facts.navIcon()).isNull();
+    assertThat(facts.navIcon()).isEqualTo("LandingZone");
     assertThat(facts.className()).isEqualTo("MapTest");
     assertThat(facts.name()).isEqualTo("Map Test");
     assertThat(facts.nameDe()).isEqualTo("Kartentest");
@@ -389,6 +393,28 @@ class StoredMapCatalogueIntegrationTest {
         .containsExactly(
             new MapRefineryYield(iron.getId(), "Map Iron", null, 9, 8, null),
             new MapRefineryYield(gold.getId(), "Map Gold", null, 3, 2, null));
+  }
+
+  @Test
+  @DisplayName("the archive's name of the jurisdiction leads, and UEX names it where it has none")
+  void theArchiveNamesTheJurisdictionBeforeUex() {
+    StarmapObject named =
+        rows.stored(row -> {
+          row.setJurisdictionName("People's Alliance");
+          row.setJurisdictionNameDe("Volksbund");
+        });
+    StarmapObject englishOnly = rows.stored(row -> row.setJurisdictionName("Ungoverned"));
+    StarmapObject unnamed = rows.stored(row -> row.setJurisdiction("derived"));
+    for (StarmapObject object : List.of(named, englishOnly, unnamed)) {
+      rows.station(object, station -> station.setJurisdictionName("UEE"));
+    }
+    entities.flush();
+
+    assertThat(List.of(named, englishOnly, unnamed))
+        .extracting(object -> places.details(object.getId()).orElseThrow())
+        .extracting(MapPlaceDetails::jurisdiction, MapPlaceDetails::jurisdictionDe)
+        .containsExactly(
+            tuple("People's Alliance", "Volksbund"), tuple("Ungoverned", null), tuple("UEE", null));
   }
 
   @Test

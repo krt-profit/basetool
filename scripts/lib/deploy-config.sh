@@ -53,14 +53,25 @@ infra_image_pins() {
 KEYCLOAK_LINE_LABEL="de.greluc.krt.profit.basetool.keycloak.line"
 
 # Refuses a keycloak unit file $1 that runs this project's Keycloak image when the target has no
-# resolved digest for it: the unit's own tag would be pulled unverified (REQ-OPS-070).
+# resolved digest for it: the unit's own tag would be pulled unverified (REQ-OPS-070). One failed
+# lookup is no missing image, so the target is waited out first; --install-only and --reapply are
+# refused at once.
 assert_keycloak_image_resolved() {
-  local ref
+  local ref problem waited
   [[ -z "${KEYCLOAK_DIGEST}" && -f "$1" ]] || return 0
   ref="$(sed -n 's/^Image=\([^[:space:]]\{1,\}\)[[:space:]]*$/\1/p' "$1" | tail -n 1)"
-  if [[ "${ref}" == "${KEYCLOAK_IMAGE}:"* || "${ref}" == "${KEYCLOAK_IMAGE}@"* ]]; then
-    fail "PRE-FLIGHT: the keycloak unit runs ${KEYCLOAK_IMAGE}, but ${KEYCLOAK_IMAGE}:${TARGET_TAG} is not resolvable — refusing to start an image whose signature was not verified; nothing was changed"
+  [[ "${ref}" == "${KEYCLOAK_IMAGE}:"* || "${ref}" == "${KEYCLOAK_IMAGE}@"* ]] || return 0
+  problem="the keycloak unit runs ${KEYCLOAK_IMAGE}, but ${KEYCLOAK_IMAGE}:${TARGET_TAG} is not resolvable"
+  if [[ "${INSTALL_ONLY}" != "true" && "${REAPPLY_REQUESTED}" != "true" ]]; then
+    waited="$(target_waited_seconds "${KEYCLOAK_UNRESOLVED_FILE}")" \
+      || refuse_unrecorded_wait "${KEYCLOAK_UNRESOLVED_FILE}"
+    if ((waited < MIXED_RELEASE_GRACE)); then
+      log "${problem} — waiting for it (${waited}s/${MIXED_RELEASE_GRACE}s), nothing applied, the next tick looks it up again"
+      rm -f "${KEYCLOAK_SPI_STAGE_JAR}"
+      exit 0
+    fi
   fi
+  refuse "PRE-FLIGHT: ${problem} — refusing to start an image whose signature was not verified; nothing was changed"
 }
 
 # Prints "<bound line> <target line>" when the Keycloak image pinned on this host and the target
@@ -286,7 +297,7 @@ assert_unit_mount_sources_exist() {
     done < <(sed -n -E 's#^Volume=(/[^:]+):.*#\1#p' "${unit}")
   done
   ((${#missing[@]} == 0)) && return 0
-  fail "PRE-FLIGHT: required mount source missing: $(printf '%s, ' "${missing[@]}" | sed 's/, $//') — podman does not create a bind-mount source, so the unit would not start; nothing was changed. Create it on the host, then: deploy.sh --force"
+  refuse "PRE-FLIGHT: required mount source missing: $(printf '%s, ' "${missing[@]}" | sed 's/, $//') — podman does not create a bind-mount source, so the unit would not start; nothing was changed. Create it on the host, then: $(repeat_command)"
 }
 
 assert_config_tree_writable() {
@@ -296,13 +307,13 @@ assert_config_tree_writable() {
   DEPLOY_STEP="pre-flight: the config tree is writable"
   for d in "${COMPOSE_DIR}" "${RT_UNIT_DIR}"; do
     [[ -w "${d}" ]] \
-      || fail "PRE-FLIGHT: ${d} is not writable by $(id -un) — nothing was changed; fix the owner (docs/deployment.md → Troubleshooting, 'deploy stuck on a config apply')"
+      || refuse "PRE-FLIGHT: ${d} is not writable by $(id -un) — nothing was changed; fix the owner (docs/deployment.md → Troubleshooting, 'deploy stuck on a config apply')"
   done
   if [[ -e "${ENV_D_DIR}" ]]; then
     [[ -w "${ENV_D_DIR}" ]] \
-      || fail "PRE-FLIGHT: ${ENV_D_DIR} is not writable by $(id -un) — nothing was changed; the role's --tags directories restores deploy:basetool 2750"
+      || refuse "PRE-FLIGHT: ${ENV_D_DIR} is not writable by $(id -un) — nothing was changed; the role's --tags directories restores deploy:basetool 2750"
   elif [[ -d "${src}/env.d" && ! -w "${ENV_D_DIR%/*}" ]]; then
-    fail "PRE-FLIGHT: ${ENV_D_DIR} does not exist and ${ENV_D_DIR%/*} is not writable by $(id -un), so it cannot be created — nothing was changed; the role's --tags directories creates it"
+    refuse "PRE-FLIGHT: ${ENV_D_DIR} does not exist and ${ENV_D_DIR%/*} is not writable by $(id -un), so it cannot be created — nothing was changed; the role's --tags directories creates it"
   fi
   for sub in monitoring docker/maintenance docker/edge docker/acme docker/redis docker/keycloak docker/postgres keycloak-theme quadlet; do
     [[ -d "${src}/${sub}" ]] || continue
@@ -311,7 +322,7 @@ assert_config_tree_writable() {
       bad="$(find "${d}" -type d \( ! -user "${me}" -o ! -writable \) -print 2>/dev/null || true)"
       if [[ -n "${bad}" ]]; then
         count="$(printf '%s\n' "${bad}" | wc -l | tr -d '[:space:]')"
-        fail "PRE-FLIGHT: $(printf '%s\n' "${bad}" | head -n 1) is not owned or not writable by $(id -un) (${count} such directories under ${d}) — nothing was changed; fix with 'chown -R $(id -un):$(id -un) ${d}' or the role's --tags directories (docs/deployment.md → Troubleshooting)"
+        refuse "PRE-FLIGHT: $(printf '%s\n' "${bad}" | head -n 1) is not owned or not writable by $(id -un) (${count} such directories under ${d}) — nothing was changed; fix with 'chown -R $(id -un):$(id -un) ${d}' or the role's --tags directories (docs/deployment.md → Troubleshooting)"
       fi
     else
       parent="${d%/*}"
@@ -319,7 +330,7 @@ assert_config_tree_writable() {
         parent="${parent%/*}"
       done
       [[ -w "${parent}" ]] \
-        || fail "PRE-FLIGHT: ${parent} is not writable by $(id -un), so ${d} cannot be created — nothing was changed"
+        || refuse "PRE-FLIGHT: ${parent} is not writable by $(id -un), so ${d} cannot be created — nothing was changed"
     fi
   done
   return 0

@@ -31,6 +31,7 @@ import { leadOverlay, placeMarks, placeOverlay } from '/js/starmap/starmap-overl
 /** @import { MapLabel } from '/js/starmap/starmap-labels.js' */
 /** @import { LayerView } from '/js/starmap/starmap-layers.js' */
 /** @import { StarmapModel } from '/js/starmap/starmap-model.js' */
+/** @import { KeptSpots, NameState } from '/js/starmap/starmap-name-times.js' */
 /** @import { MapOverlay } from '/js/starmap/starmap-overlay.js' */
 
 /**
@@ -49,6 +50,7 @@ import { leadOverlay, placeMarks, placeOverlay } from '/js/starmap/starmap-overl
  * @typedef {object} MapScene
  * @property {MapNode[]} nodes the nodes on screen
  * @property {MapLabel[]} labels their names
+ * @property {KeptSpots} kept where the names stand beside their objects, for the next drawing
  * @property {MapFrame['lines']} lines the lines
  * @property {MapFrame['orbits']} orbits the rings of planets and moons
  * @property {MapFrame['equator']} equator the equator of the own body
@@ -77,9 +79,16 @@ function onScreen({ own, x, y }, size) {
  * @param {Pick<SceneState, 'selected' | 'cursor'>} chosen what the member chose
  * @param {{ layers: LayerView, model: StarmapModel }} over the data of the layers and the loaded
  *     objects
+ * @param {NameState} [names] the names of the drawing before; without it every name looks for a spot
  * @returns {MapScene} the scene
  */
-export function composeScene(frame, size, { selected, cursor }, { layers, model }) {
+export function composeScene(
+    frame,
+    size,
+    { selected, cursor },
+    { layers, model },
+    names = { kept: null, moving: false, now: 0 },
+) {
     const { front, named } = layers;
     const single = new Set([...layers.single, ...(selected === null ? [] : [selected])]);
     const seen = frame.nodes.filter((node) => onScreen(node, size));
@@ -89,20 +98,21 @@ export function composeScene(frame, size, { selected, cursor }, { layers, model 
     const level = { frame, nodes, model, size };
     const { marks, boxes } = placeMarks(layers, level, { selected, cursor });
     const led = leadOverlay(layers, level);
-    const lines = led.drawn.flatMap(({ runs }) => runs.map(({ points }) => points));
-    const labels =
+    const ways = led.drawn.flatMap(({ runs }) => runs.map(({ points }) => points));
+    const { labels, kept } =
         frame.nameWidth === null
-            ? placeLabels(nodes, size, { ...state, single }, { marks: boxes, lines })
-            : placeRowLabels(nodes, frame.nameWidth, state, boxes);
+            ? placeLabels(nodes, size, { ...state, single }, { marks: boxes, ways }, names)
+            : { labels: placeRowLabels(nodes, frame.nameWidth, state, boxes), kept: new Map() };
     return {
         nodes,
         labels,
+        kept,
         lines: frame.lines,
         orbits: frame.orbits,
         equator: frame.equator,
         behind: frame.behind ?? new Set(),
         globe: frame.globe,
-        overlay: placeOverlay(layers, level, { led, labels, marks, boxes }),
+        overlay: placeOverlay(layers, level, { led, labels, marks, boxes }, state),
         state,
     };
 }

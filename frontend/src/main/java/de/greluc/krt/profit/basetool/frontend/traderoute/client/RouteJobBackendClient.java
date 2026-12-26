@@ -43,7 +43,7 @@ public class RouteJobBackendClient {
 
   private static final String CHOICES = "/api/v1/trade-routes/choices";
   private static final String DRIVES =
-      "/api/v1/starmap/measurements/ship-types/{shipTypeId}/drives";
+      "/api/v1/starmap/measurements/drives?shipTypeId={shipTypeId}";
   private static final String JOBS = "/api/v1/trade-routes/jobs";
   private static final String JOB = JOBS + "/{jobId}";
   private static final String OVERHEADS = "/api/v1/trade-routes/stop-overheads";

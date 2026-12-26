@@ -144,6 +144,10 @@ class FakeElement {
         return [];
     }
 
+    hasChildNodes() {
+        return this.markup !== null;
+    }
+
     reset() {
         this.value = '';
     }
@@ -341,13 +345,13 @@ await test('the storage cell shows the registration, its noteworthy flags and th
 
 await test('a name gets the symbol of its place when the map shows it', async () => {
     const reads = [];
-    const answers = [Promise.resolve(['o-1']), Promise.reject(new Error('down'))];
+    const answers = [() => Promise.resolve(['o-1']), () => Promise.reject(new Error('down'))];
     const page = load(
         'catalogue/starmap.js',
         {},
         (url) => {
             reads.push(url);
-            return answers.shift();
+            return answers.shift()();
         },
         STARMAP_STUBS,
     );
@@ -358,7 +362,8 @@ await test('a name gets the symbol of its place when the map shows it', async ()
     const [shown, hidden] = [place('o-1', 'Gold $& Co'), place('o-2', 'Yela')];
     list.querySelectorAll = () => [shown, hidden];
 
-    await page.fn('showMapSymbols')(list);
+    page.fn('showSymbols')(list);
+    await settled();
 
     assert.deepEqual(reads, ['/starmap/shown?id=o-1&id=o-2']);
     assert.match(rendered(shown.markup), /href="\/starmap\?object=o-1&tab=overview"/);
@@ -366,10 +371,12 @@ await test('a name gets the symbol of its place when the map shows it', async ()
     assert.equal(hidden.markup, null, 'an object the map does not show has no symbol');
 
     shown.markup = null;
-    await page.fn('showMapSymbols')(list);
+    page.fn('showSymbols')(list);
+    await settled();
     assert.equal(shown.markup, null, 'without the map the list stands without symbols');
 
-    await page.fn('showMapSymbols')(new FakeElement('empty'));
+    page.fn('showSymbols')(new FakeElement('empty'));
+    await settled();
     assert.equal(reads.length, 2, 'a list without places asks for nothing');
 
     const row = rendered(page.fn('placeRow')({ id: 'c-1', name: 'Area 18' }));
@@ -1437,6 +1444,11 @@ await test('a detail refresh keeps the same preview and clears a stale one', asy
         /reviewStoragePlace.*Everus Lager/,
         'a candidate names the storage place that would take the location',
     );
+    assert.doesNotMatch(
+        JSON.stringify(content.markup),
+        /p4k-review-evidence/,
+        'a candidate without a signal shows no empty list',
+    );
     click('data-review-preview');
     const preview = content.markup;
     assert.match(JSON.stringify(preview), /data-review-confirm/);
@@ -2077,7 +2089,7 @@ await test('a job without a Build has no Build label in the stacked list', () =>
     assert.match(JSON.stringify(rows.markup), /"values":\["Build",/);
 });
 
-/** The lost answers of an APPLY request: a gateway timeout, and none at all. */
+/** The lost answers of a request that creates a job: a gateway error, and none at all. */
 const LOST_ANSWERS = [502, 504, null];
 
 /**
@@ -2086,6 +2098,8 @@ const LOST_ANSWERS = [502, 504, null];
  * @param {object[]} [before] the jobs the page lists when the dialog is confirmed
  */
 async function applyPage(before = []) {
+    const note = new FakeElement('krt-p4k-apply-note');
+    note.hidden = true;
     const page = p4kImport(
         [
             'const krtFetch = {',
@@ -2094,7 +2108,9 @@ async function applyPage(before = []) {
             '  get(url, opts) { __ui.reads = (__ui.reads || 0) + 1; return __net.read(url, opts); },',
             '};',
         ].join('\n'),
+        { [note.id]: note },
     );
+    page.note = note;
     await readList(page, before);
     page.ui.reads = 0;
     page.fn('applyTargetId = "p-1"');
@@ -2124,7 +2140,7 @@ await test('an APPLY without an answer closes the dialog, says so and waits for 
     for (const status of LOST_ANSWERS) {
         const page = await applyPage([older]);
         await fail(page, status);
-        assert.deepEqual(page.ui.errors, ['krtP4kImportI18n.applyUnconfirmed']);
+        assert.equal(page.note.hidden, false);
         assert.equal(page.ui.closed.length, 1);
         assert.equal(page.ui.reads, 1, 'the list is read at once');
         assert.equal(pollState(page), 'awaiting');
@@ -2133,6 +2149,7 @@ await test('an APPLY without an answer closes the dialog, says so and waits for 
         await readList(page, [{ ...older, id: 'a-1' }, older]);
         assert.equal(page.ui.applied, 1);
         assert.equal(pollState(page), 'idle');
+        assert.equal(page.note.hidden, true);
     }
 });
 
@@ -2236,6 +2253,148 @@ await test('an APPLY refused beside a running one says so and reads the list; an
     assert.equal(failed.ui.closed.length, 0);
     assert.equal(failed.ui.reads, 1);
     assert.equal(pollState(failed), 'idle');
+});
+
+/** A file input, whose files go when its value is emptied. */
+class FakeFileInput extends FakeInput {
+    get value() {
+        return this.files.length > 0 ? this.files[0].name : '';
+    }
+
+    set value(value) {
+        assert.equal(value, '', 'a page can only empty a file input');
+        this.files = [];
+    }
+}
+
+/** The upload's elements, without a chosen file. */
+function uploadElements() {
+    const input = new FakeFileInput('krt-p4k-file');
+    const button = new FakeElement('krt-p4k-upload-btn');
+    button.disabled = true;
+    const note = new FakeElement('krt-p4k-upload-note');
+    note.hidden = true;
+    return {
+        input,
+        button,
+        note,
+        pick: new FakeElement('krt-p4k-pick'),
+        name: new FakeElement('krt-p4k-filename'),
+    };
+}
+
+/**
+ * Opens the page, chooses a file and uploads it; the request behaves like `krtFetch.submitForm`,
+ * which turns its submitter on again when it ends.
+ *
+ * @param {object[]} [before] the jobs the page lists when the file is uploaded
+ */
+async function uploadPage(before = []) {
+    const elements = uploadElements();
+    const page = p4kImport(
+        [
+            'const krtFetch = {',
+            '  submitForm(opts) { __net.writes.push(opts); opts.submitter.disabled = true;',
+            '    return new Promise((resolve) => { __net.settle = (result) => {',
+            '      opts.submitter.disabled = false; resolve(result); }; }); },',
+            '  get(url, opts) { __ui.reads = (__ui.reads || 0) + 1; return __net.read(url, opts); },',
+            '};',
+        ].join('\n'),
+        Object.fromEntries(Object.values(elements).map((element) => [element.id, element])),
+    );
+    page.fn('init')();
+    await readList(page, before);
+    page.net.read = () => new Promise(() => {});
+    chooseFile(elements);
+    page.fn('upload')();
+    page.ui.reads = 0;
+    return { page, ...elements };
+}
+
+/**
+ * Chooses a file as the browser does.
+ *
+ * @param {{ input: FakeFileInput }} elements the upload's elements
+ */
+function chooseFile({ input }) {
+    input.files = [{ name: 'catalogue.json.zst' }];
+    input.listeners.change();
+}
+
+await test('an upload without an answer keeps its file and its button off until its job is listed', async () => {
+    const older = { id: 'p-0', kind: 'PREVIEW', status: 'SUCCEEDED' };
+    for (const status of LOST_ANSWERS) {
+        const { page, input, button, note } = await uploadPage([older]);
+        await fail(page, status);
+        assert.equal(note.hidden, false);
+        assert.equal(page.ui.reads, 1, 'the list is read at once');
+        assert.equal(input.value, 'catalogue.json.zst', 'the admin sees what was sent');
+        assert.equal(button.disabled, true);
+
+        page.net.read = () => Promise.resolve({ ok: false });
+        page.fn('jobPoll').refresh();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        await readList(page, [older]);
+        assert.equal(button.disabled, true, 'a list without the job does not turn it on');
+        assert.equal(note.hidden, false);
+
+        await readList(page, [{ ...older, id: 'p-1' }, older]);
+        assert.equal(pollState(page), 'idle');
+        assert.equal(note.hidden, true);
+        assert.equal(input.value, '', 'the file arrived');
+    }
+});
+
+await test('a file chosen while the page looks for the lost upload stays chosen', async () => {
+    const { page, input, button } = await uploadPage();
+    await fail(page, 504);
+    chooseFile({ input });
+    assert.equal(button.disabled, true);
+    await readList(page, [{ id: 'p-1', kind: 'PREVIEW', status: 'SUCCEEDED' }]);
+    assert.equal(input.value, 'catalogue.json.zst');
+    assert.equal(button.disabled, false);
+});
+
+await test('choosing a file or reading the list during an upload does not allow a second one', async () => {
+    const { page, input, button, pick } = await uploadPage();
+    assert.equal(pick.disabled, true, 'the picker is off');
+    chooseFile({ input });
+    assert.equal(button.disabled, true);
+    await readList(page, []);
+    assert.equal(button.disabled, true);
+});
+
+await test('a refused upload keeps its file and can be sent again', async () => {
+    const { page, input, button, pick } = await uploadPage();
+    await fail(page, 500);
+    assert.equal(pick.disabled, false);
+    assert.deepEqual(page.ui.errors, ['krtP4kImportI18n.error']);
+    assert.equal(input.value, 'catalogue.json.zst');
+    assert.equal(button.disabled, false);
+    assert.equal(page.ui.reads, 0);
+});
+
+await test('a confirmed upload clears the file and follows its job', async () => {
+    const { page, input, button } = await uploadPage();
+    page.net.settle({ ok: true, body: { id: 'p-1', kind: 'PREVIEW', status: 'PENDING' } });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.deepEqual(page.ui.successes, ['krtP4kImportI18n.toastUploaded']);
+    assert.equal(input.value, '');
+    assert.equal(button.disabled, true);
+    assert.equal(pollState(page), 'active');
+});
+
+await test('choosing a file reads the list, so that the upload knows the earlier previews', async () => {
+    const elements = uploadElements();
+    const page = p4kImport(undefined, { [elements.input.id]: elements.input });
+    page.fn('init')();
+    const urls = [];
+    page.net.read = (url) => {
+        urls.push(url);
+        return new Promise(() => {});
+    };
+    chooseFile(elements);
+    assert.deepEqual(urls, ['/admin/p4k-import/jobs']);
 });
 
 await test('an upload above the multipart limit names the size limit', async () => {

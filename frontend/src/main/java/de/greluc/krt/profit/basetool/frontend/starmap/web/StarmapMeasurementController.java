@@ -32,13 +32,16 @@ import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Relays the measurements of the starmap page (REQ-MAP-007). */
+/**
+ * Relays the measurements of the starmap page (REQ-MAP-007). A ship type is named in the query
+ * string only, which no log line carries (REQ-MAP-035).
+ */
 @Slf4j
 @RestController
 @RequestMapping(StarmapPageController.PAGE + "/measurements")
@@ -80,9 +83,9 @@ public class StarmapMeasurementController {
    * @param shipTypeId the ship type
    * @return the drives, or the backend's failure
    */
-  @GetMapping("/ship-types/{shipTypeId}/drives")
+  @GetMapping("/drives")
   @NotNull
-  public ResponseEntity<Object> drives(@PathVariable @NotNull UUID shipTypeId) {
+  public ResponseEntity<Object> drives(@RequestParam @NotNull UUID shipTypeId) {
     return relay(
         log,
         "Reading the drives of a measurement",

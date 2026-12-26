@@ -231,7 +231,7 @@
   <module name="FileLength">
     <property name="id" value="fileLengthCatalogueBackendClient"/>
     <property name="fileExtensions" value="java"/>
-    <property name="max" value="1020"/>
+    <property name="max" value="1029"/>
   </module>
   <module name="SuppressionSingleFilter">
     <property name="id" value="fileLength"/>

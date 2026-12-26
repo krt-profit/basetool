@@ -30,13 +30,15 @@ import {
     partedRuns,
     pointAlong,
 } from '/js/starmap/starmap-courses.js';
+import { runsThrough } from '/js/starmap/starmap-lines.js';
 import { SIGN_SIZE } from '/js/starmap/starmap-node-signs.js';
-import { EDGE, leastCovered, overlap, roomCost } from '/js/starmap/starmap-room.js';
+import { EDGE, leastCovered, LINE_OVER, overlap, roomCost } from '/js/starmap/starmap-room.js';
 import { mapText } from '/js/starmap/starmap-text.js';
 
 /** @import { WayRun } from '/js/starmap/starmap-courses.js' */
 /** @import { MapFrame, MapNode, MapSize, ScreenPoint } from '/js/starmap/starmap-frame.js' */
 /** @import { LayerPath, LayerSign, LayerState, WayKind } from '/js/starmap/starmap-layers.js' */
+/** @import { MapLeader } from '/js/starmap/starmap-leaders.js' */
 /** @import { StarmapModel } from '/js/starmap/starmap-model.js' */
 /** @import { ScreenBox } from '/js/starmap/starmap-room.js' */
 
@@ -108,6 +110,7 @@ import { mapText } from '/js/starmap/starmap-text.js';
  * @property {MapSize} size the map area
  * @property {LayerSign[]} signs the signs of the layers, those beside nodes included
  * @property {ScreenBox[]} taken what no text may cover; every placed sign and text is added
+ * @property {MapLeader[]} leaders the lines of the names that stand apart, which no text may cover
  */
 
 /**
@@ -282,6 +285,17 @@ function gapTo(runs, box) {
 }
 
 /**
+ * Makes a measure for how badly a text fits between everything else on the level.
+ *
+ * @param {Pick<WayGround, 'size' | 'taken' | 'leaders'>} ground the level
+ * @returns {(box: ScreenBox) => number} the measure, 0 for a free spot
+ */
+function textCost({ size, taken, leaders }) {
+    const cost = roomCost(size, taken);
+    return (box) => cost(box) + leaders.filter((line) => runsThrough(line, box)).length * LINE_OVER;
+}
+
+/**
  * Places the text of a way beside its longest line, where nothing else lies and no other way is
  * nearer. It may stand beyond a sign or badge, but only so far that it still seems to belong to its
  * line.
@@ -289,11 +303,11 @@ function gapTo(runs, box) {
  * @param {LedWay} way the way
  * @param {string} text the text
  * @param {LedWay[]} others the other ways of the level
- * @param {Pick<WayGround, 'size' | 'taken'>} ground the level
+ * @param {Pick<WayGround, 'size' | 'taken' | 'leaders'>} ground the level
  * @returns {{ at: ScreenPoint, text: string, box: ScreenBox } | null} the placed text, or null
  *     without a free spot
  */
-function placeText({ runs, longest }, text, others, { size, taken }) {
+function placeText({ runs, longest }, text, others, { size, taken, leaders }) {
     const width = text.length * WAY_TEXT.character;
     const [beside, above] = [width / 2 + WAY_TEXT.gap, WAY_TEXT.height / 2 + WAY_TEXT.gap];
     const spot = (/** @type {number} */ x, /** @type {number} */ y) => ({
@@ -315,7 +329,7 @@ function placeText({ runs, longest }, text, others, { size, taken }) {
             .filter((middle) => Math.abs(middle - x) <= most)
             .map((middle) => spot(middle, y)),
     );
-    const cost = roomCost(size, taken);
+    const cost = textCost({ size, taken, leaders });
     const belongs = (/** @type {ScreenBox} */ box) => {
         const own = gapTo(runs, box);
         return others.every((other) => gapTo(other.runs, box) >= own);
@@ -370,10 +384,10 @@ function placeWaySigns(ways, { signs, taken }) {
  * level in the same direction share one.
  *
  * @param {WayCrossing[]} crossings where ways cross the edge
- * @param {Pick<WayGround, 'model' | 'size' | 'taken'>} ground the level
+ * @param {Pick<WayGround, 'model' | 'size' | 'taken' | 'leaders'>} ground the level
  * @returns {WayExit[]} the marks
  */
-function placeExits(crossings, { model, size, taken }) {
+function placeExits(crossings, { model, size, taken, leaders }) {
     /** @type {Map<string, { at: MapAnchor, to: string, entering: boolean, next: string[] }>} */
     const marks = new Map();
     for (const { at, to, entering, path } of crossings) {
@@ -410,7 +424,7 @@ function placeExits(crossings, { model, size, taken }) {
                 box: boxAround(cx, y, width, EXIT.height),
             };
         });
-        const cost = roomCost(size, taken);
+        const cost = textCost({ size, taken, leaders });
         const { at, box } = spots.find((spot) => cost(spot.box) === 0) ?? leastCovered(spots, cost);
         taken.push(box);
         return { at, width, to, text };

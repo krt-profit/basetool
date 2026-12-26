@@ -276,8 +276,9 @@ and "works in the IDE" is not a passing state.
 ### CI
 
 The [CI workflow](.github/workflows/ci.yml) runs `./gradlew build --continue
---configuration-cache` on every PR, merge group and push to `main`: on a PR and in a merge group as two
-parallel jobs, the backend and everything else, whose verdict is the check *Build, Test & Lint*; on
+--configuration-cache` on every PR, merge group and push to `main`: on a PR and in a merge group as
+three parallel jobs (the backend with its tests in two parts, and everything else) and one that checks
+the parts' completeness and coverage, whose verdict is the check *Build, Test & Lint*; on
 `main` in one job that takes over the merge group's build cache and writes the caches every other run
 reads (REQ-OPS-074). That includes Spotless, Checkstyle,
 SpotBugs, the frontend asset linters and JS type check, the full JUnit

@@ -47,7 +47,8 @@ import org.jetbrains.annotations.Nullable;
  * @param travel what the catalogue states about quantum travel to and past the object
  * @param largestShipSizeCode the size code of the largest ship the object's jump gate admits, the
  *     absent value for an object without a joined jump configuration
- * @param profile the object's amenities, faction, jurisdiction, body radius and description
+ * @param profile the object's navigation icon, amenities, faction, jurisdiction, body radius and
+ *     description
  * @param storage the player storage the game registers for the object, the absent value for none;
  *     only the reduced catalogue states it (REQ-P4K-083)
  * @param storageInventoryGuid the GUID of the object whose storage this one uses
@@ -73,7 +74,7 @@ public record P4kStarmapObjectDto(
     implements P4kRecord {
 
   /** The number of coordinates of a position. */
-  private static final int AXES = 3;
+  public static final int AXES = 3;
 
   /**
    * Returns no name: the starmap name is a game text and stays out of every report row.
@@ -92,7 +93,7 @@ public record P4kStarmapObjectDto(
    * @return {@code true} for a name it states and cannot read or whose text it lacks
    */
   public boolean isNameUnread() {
-    return nameGap != null && nameGap.keepsStored();
+    return nameGap != null && nameGap.keepsStored() && P4kLocalisedText.enOf(name) == null;
   }
 
   /**

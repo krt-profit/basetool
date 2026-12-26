@@ -176,6 +176,20 @@ class IdentityBackendClientTest {
   }
 
   @Test
+  void anExportTheBackendAnswersAfterTheOrdinaryCallBudgetStillSucceeds() {
+    try (BackendClientHarness slowBackend = BackendClientHarness.start(Duration.ofMillis(200))) {
+      slowBackend.answerJsonAfter(Duration.ofMillis(800), "{}");
+
+      assertThat(
+              new IdentityBackendClient(slowBackend.backendApiClient())
+                  .myExportJson(TIMEOUT)
+                  .getBody())
+          .asString()
+          .isEqualTo("{}");
+    }
+  }
+
+  @Test
   void memberListsAndSearches() {
     for (int i = 0; i < 6; i++) {
       backend.answerJson(EMPTY_PAGE);

@@ -154,12 +154,12 @@ function initStarmap() {
         readSystem,
         onOverview: (overview) => {
             model.setOverview(overview);
-            measuring.measurement.compare();
+            measuring.compare();
         },
         onSystem: (system) => {
             model.setSystem(system);
             map.stage.forget();
-            measuring.measurement.compare();
+            measuring.compare();
         },
         onState: render,
     });

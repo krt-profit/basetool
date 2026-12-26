@@ -97,7 +97,8 @@ class ReadUriTemplateTest {
               HttpMethod.GET,
               BASE + "/" + id + "/report",
               webClient -> webClient.get().uri(BASE + "/" + id + "/report"),
-              spec -> spec.bodyToMono(byte[].class));
+              spec -> spec.bodyToMono(byte[].class),
+              RESPONSE_BUDGET);
         }
 
         void downloadTemplated(UUID id) {

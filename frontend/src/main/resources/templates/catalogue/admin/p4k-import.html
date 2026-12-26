@@ -33,12 +33,14 @@
             <button type="button" id="krt-p4k-upload-btn" class="btn btn--cta" disabled
                     th:text="#{admin.p4kImport.upload.button}">Hochladen &amp; analysieren</button>
         </div>
+        <p id="krt-p4k-upload-note" class="alert alert-warning mt-2" role="status" data-testid="p4k-upload-note" th:text="#{admin.p4kImport.unconfirmed.upload}" hidden>Der Upload wurde nicht bestätigt.</p>
     </section>
 
     <section class="list-panel p4k-panel" aria-labelledby="krt-p4k-jobs-title">
         <div class="toolbar">
             <h2 id="krt-p4k-jobs-title" class="card-title" th:text="#{admin.p4kImport.jobs.title}">Importe</h2>
         </div>
+        <p id="krt-p4k-apply-note" class="alert alert-warning" role="status" data-testid="p4k-apply-note" th:text="#{admin.p4kImport.unconfirmed.apply}" hidden>Das Anwenden wurde nicht bestätigt.</p>
         <p id="krt-p4k-poll-note" class="alert alert-warning" role="status" data-testid="p4k-poll-note" hidden></p>
         <div class="card card--flush">
             <div class="table-responsive" data-p4k-jobs-table>
@@ -410,7 +412,6 @@
         toastUploaded:    /*[[#{admin.p4kImport.toast.uploaded}]]*/ 'Uploaded.',
         toastApplyStarted:/*[[#{admin.p4kImport.toast.applyStarted}]]*/ 'Apply started.',
         applyActive:      /*[[#{admin.p4kImport.toast.applyActive}]]*/ 'Already being applied.',
-        applyUnconfirmed: /*[[#{admin.p4kImport.toast.applyUnconfirmed}]]*/ 'No answer yet.',
         error:            /*[[#{admin.p4kImport.toast.error}]]*/ 'Import failed.',
         pickFirst:        /*[[#{admin.p4kImport.toast.pickFirst}]]*/ 'Please choose a file first.',
         'actionReport': /*[[#{admin.p4kImport.action.report}]]*/ 'Report',
@@ -595,6 +596,7 @@
         'reason.PLEDGE_PLAYABLE_SHIP': /*[[#{admin.p4kImport.reason.PLEDGE_PLAYABLE_SHIP}]]*/ 'PLEDGE_PLAYABLE_SHIP',
         'reason.PLEDGE_RETIRED_ROW': /*[[#{admin.p4kImport.reason.PLEDGE_RETIRED_ROW}]]*/ 'PLEDGE_RETIRED_ROW',
         'reason.STORAGE_REGISTRATION_GONE': /*[[#{admin.p4kImport.reason.STORAGE_REGISTRATION_GONE}]]*/ 'STORAGE_REGISTRATION_GONE',
+        'reason.STORAGE_PLACE_OBJECT_GONE': /*[[#{admin.p4kImport.reason.STORAGE_PLACE_OBJECT_GONE}]]*/ 'STORAGE_PLACE_OBJECT_GONE',
         'reason.CORRECTION_SOURCE_FIXED': /*[[#{admin.p4kImport.reason.CORRECTION_SOURCE_FIXED}]]*/ 'CORRECTION_SOURCE_FIXED',
         'reason.CORRECTION_RAW_CHANGED': /*[[#{admin.p4kImport.reason.CORRECTION_RAW_CHANGED}]]*/ 'CORRECTION_RAW_CHANGED',
         'reason.CORRECTION_TARGET_MISSING': /*[[#{admin.p4kImport.reason.CORRECTION_TARGET_MISSING}]]*/ 'CORRECTION_TARGET_MISSING',
