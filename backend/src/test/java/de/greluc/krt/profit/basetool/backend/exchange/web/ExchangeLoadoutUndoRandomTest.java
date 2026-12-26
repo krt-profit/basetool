@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.exchange.web;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeUndoResultDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeUndoService;
 import de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeLoadoutUndoModel.Actor;
 import de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeLoadoutUndoModel.Expected;
 import de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeLoadoutUndoModel.Loadout;
@@ -32,6 +33,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Random;
 import java.util.TreeMap;
 import java.util.TreeSet;
@@ -48,9 +50,10 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.web.context.WebApplicationContext;
 
 /**
- * Random writes of a member and a client to one ship's loadouts, then random undos, each compared
- * with {@link ExchangeLoadoutUndoModel} (REQ-LXCH-008). A seed always makes the same writes. Writes
- * commit.
+ * Random writes of a member and two clients to one ship and its loadouts, then random undos of the
+ * member and an administrator, each compared with {@link ExchangeLoadoutUndoModel}; and undos run
+ * by run compared with one undo of all runs, without a model (REQ-LXCH-008). A seed always makes
+ * the same writes. Writes commit.
  */
 @SpringBootTest
 class ExchangeLoadoutUndoRandomTest {
@@ -61,12 +64,24 @@ class ExchangeLoadoutUndoRandomTest {
   private static final int REPORTED = 5;
   private static final List<String> NAMES = List.of("Ada", "Bo", "Cy", "Di", "Ed");
   private static final String RESTORED = "restored";
+  private static final List<Write> MEMBER_WRITES =
+      List.of(Write.CREATE, Write.RENAME, Write.DELETE, Write.MARK, Write.MARK, Write.MARK);
+  private static final List<Write> CLIENT_WRITES =
+      List.of(
+          Write.CREATE,
+          Write.RENAME,
+          Write.DELETE,
+          Write.RETYPE,
+          Write.MARK,
+          Write.MARK,
+          Write.MARK);
 
   @Autowired private WebApplicationContext context;
 
   @RegisterExtension final CommittedRows committed = new CommittedRows();
 
   private ExchangeLoadoutStage stage;
+  private ExchangeLoadoutStage otherStage;
 
   /** How often an undo ended with each reason, or restored something. */
   private final Map<String, Integer> outcomes = new TreeMap<>();
@@ -74,10 +89,12 @@ class ExchangeLoadoutUndoRandomTest {
   @BeforeEach
   void setUp() {
     stage = new ExchangeLoadoutStage(context, committed);
+    otherStage = new ExchangeLoadoutStage(context, committed);
   }
 
   @AfterEach
   void restoreExchangeSwitch() {
+    otherStage.close();
     stage.close();
   }
 
@@ -97,15 +114,54 @@ class ExchangeLoadoutUndoRandomTest {
     assertThat(outcomes).containsOnlyKeys(RESTORED, "CHANGED_AFTERWARDS", "ACTIVE_LOADOUT_GONE");
   }
 
+  @Test
+  void undoneRunByRun_theMarkEndsAsAfterOneUndoOfAllRuns() throws Exception {
+    List<String> wrong = new ArrayList<>();
+    for (int seed = 0; seed < SCENARIOS; seed++) {
+      Scenario runByRun = new Scenario(seed);
+      Scenario atOnce = new Scenario(seed);
+      runByRun.writesOfOneClient();
+      atOnce.writesOfOneClient();
+      runByRun.undoEveryRun();
+      atOnce.undoAtOnce();
+      if (!Objects.equals(runByRun.activeName(), atOnce.activeName())) {
+        wrong.add(
+            "seed %d%n  %s%n  run by run %s%n  at once    %s"
+                .formatted(
+                    seed,
+                    String.join("\n  ", runByRun.trace),
+                    runByRun.activeName(),
+                    atOnce.activeName()));
+      }
+    }
+
+    assertThat(wrong.stream().limit(REPORTED).collect(Collectors.joining("\n\n")))
+        .as("%d of %d scenarios", wrong.size(), SCENARIOS)
+        .isEmpty();
+  }
+
+  /** What a write does. */
+  private enum Write {
+    CREATE,
+    RENAME,
+    DELETE,
+    MARK,
+    RETYPE
+  }
+
   /** One ship with its writes and undos. */
   private final class Scenario {
 
     private final int seed;
     private final Random random;
     private final ExchangeLoadoutUndoScene scene;
-    private final ExchangeLoadoutUndoModel model = new ExchangeLoadoutUndoModel();
+    private final ExchangeLoadoutUndoModel model = new ExchangeLoadoutUndoModel(stage.type);
     private final Map<Loadout, UUID> ids = new HashMap<>();
     private final List<Instant> starts = new ArrayList<>();
+
+    /** The client of each run. */
+    private final List<Actor> clients = new ArrayList<>();
+
     private final List<String> trace = new ArrayList<>();
 
     private Scenario(int seed) {
@@ -135,10 +191,10 @@ class ExchangeLoadoutUndoRandomTest {
         memberWrites(random.nextInt(3));
       }
       if (random.nextInt(3) == 0) {
-        return undo(0);
+        return undo(clients.getFirst(), 0);
       }
       for (int run = starts.size() - 1; run >= 0; run--) {
-        String difference = undo(run);
+        String difference = undo(clients.get(run), run);
         if (difference != null || random.nextInt(5) == 0) {
           return difference;
         }
@@ -149,39 +205,89 @@ class ExchangeLoadoutUndoRandomTest {
           clientRuns();
         }
       }
-      return undo(0);
+      String difference = undo(Actor.CLIENT, 0);
+      return difference == null ? undo(Actor.OTHER_CLIENT, 0) : difference;
     }
 
-    private void memberWrites(int count) throws Exception {
-      for (int i = 0; i < count; i++) {
-        write(Actor.MEMBER, starts.size() - 1);
-      }
-    }
-
-    private void clientRuns() throws Exception {
-      starts.add(scene.now());
-      trace.add("run " + (starts.size() - 1) + ":");
-      int writes = 1 + random.nextInt(MAX_RUN_WRITES);
-      for (int i = 0; i < writes; i++) {
-        write(Actor.CLIENT, starts.size() - 1);
-        if (random.nextInt(5) == 0) {
-          write(Actor.MEMBER, starts.size() - 1);
+    /**
+     * Lets the member and then one client write in a few runs. The client retypes the ship once at
+     * most and deletes nothing, since a second undo knows neither a ship the first one retyped nor
+     * a loadout it brought back.
+     */
+    private void writesOfOneClient() throws Exception {
+      memberWrites(1 + random.nextInt(4));
+      int runs = 2 + random.nextInt(MAX_RUNS);
+      int retypedIn = random.nextInt(2 * runs);
+      for (int run = 0; run < runs; run++) {
+        startRun(Actor.CLIENT);
+        if (run == retypedIn) {
+          retype(Actor.CLIENT, run);
+        }
+        int writes = 1 + random.nextInt(MAX_RUN_WRITES);
+        for (int i = 0; i < writes; i++) {
+          write(Actor.CLIENT, run, List.of(Write.CREATE, Write.RENAME, Write.MARK, Write.MARK));
         }
       }
     }
 
-    private void write(@NotNull Actor by, int run) throws Exception {
+    private void undoEveryRun() {
+      for (int run = starts.size() - 1; run >= 0; run--) {
+        scene.undo(starts.get(run));
+      }
+    }
+
+    private void undoAtOnce() {
+      scene.undo(starts.getFirst());
+    }
+
+    private void memberWrites(int count) throws Exception {
+      for (int i = 0; i < count; i++) {
+        write(Actor.MEMBER, starts.size() - 1, MEMBER_WRITES);
+      }
+    }
+
+    private void startRun(@NotNull Actor client) {
+      starts.add(scene.now());
+      clients.add(client);
+      trace.add("run " + (starts.size() - 1) + ":");
+    }
+
+    private void clientRuns() throws Exception {
+      Actor client = random.nextInt(3) == 0 ? Actor.OTHER_CLIENT : Actor.CLIENT;
+      startRun(client);
+      int writes = 1 + random.nextInt(MAX_RUN_WRITES);
+      for (int i = 0; i < writes; i++) {
+        write(client, starts.size() - 1, CLIENT_WRITES);
+        if (random.nextInt(5) == 0) {
+          write(Actor.MEMBER, starts.size() - 1, MEMBER_WRITES);
+        }
+      }
+    }
+
+    private void write(@NotNull Actor by, int run, @NotNull List<Write> choice) throws Exception {
       List<Loadout> stored = model.stored();
       List<String> free =
           NAMES.stream()
               .filter(name -> stored.stream().noneMatch(loadout -> loadout.name().equals(name)))
               .toList();
-      switch (stored.isEmpty() ? 0 : random.nextInt(6)) {
-        case 0 -> create(by, run, free);
-        case 1 -> rename(by, run, pick(stored), free);
-        case 2 -> delete(by, run, pick(stored));
-        default -> mark(by, run, stored);
+      switch (stored.isEmpty() ? Write.CREATE : pick(choice)) {
+        case CREATE -> create(by, run, free);
+        case RENAME -> rename(by, run, pick(stored), free);
+        case DELETE -> delete(by, run, pick(stored));
+        case MARK -> mark(by, run, stored);
+        case RETYPE -> retype(by, run);
       }
+    }
+
+    private @NotNull ExchangeLoadoutStage stageOf(@NotNull Actor client) {
+      return client == Actor.OTHER_CLIENT ? otherStage : stage;
+    }
+
+    private void retype(@NotNull Actor by, int run) throws Exception {
+      UUID to = model.type().equals(stage.type) ? otherStage.type : stage.type;
+      trace.add(by + " retypes the ship");
+      scene.clientRetypes(stageOf(by), to);
+      model.retype(by, run, to);
     }
 
     private void create(@NotNull Actor by, int run, @NotNull List<String> free) throws Exception {
@@ -192,7 +298,7 @@ class ExchangeLoadoutUndoRandomTest {
       trace.add(by + " creates " + name);
       ids.put(
           model.create(by, run, name),
-          by == Actor.CLIENT ? scene.clientCreates(name) : scene.memberCreates(name));
+          by == Actor.MEMBER ? scene.memberCreates(name) : scene.clientCreates(stageOf(by), name));
     }
 
     private void rename(
@@ -203,20 +309,20 @@ class ExchangeLoadoutUndoRandomTest {
       }
       String name = pick(free);
       trace.add(by + " renames " + loadout.name() + " to " + name);
-      if (by == Actor.CLIENT) {
-        scene.clientRenames(ids.get(loadout), name);
-      } else {
+      if (by == Actor.MEMBER) {
         scene.memberRenames(ids.get(loadout), name);
+      } else {
+        scene.clientRenames(stageOf(by), ids.get(loadout), name);
       }
       model.rename(by, run, loadout, name);
     }
 
     private void delete(@NotNull Actor by, int run, @NotNull Loadout loadout) throws Exception {
       trace.add(by + " deletes " + loadout.name());
-      if (by == Actor.CLIENT) {
-        scene.clientDeletes(ids.get(loadout));
-      } else {
+      if (by == Actor.MEMBER) {
         scene.memberDeletes(ids.get(loadout));
+      } else {
+        scene.clientDeletes(stageOf(by), ids.get(loadout));
       }
       model.delete(by, run, loadout);
     }
@@ -228,30 +334,22 @@ class ExchangeLoadoutUndoRandomTest {
       }
       trace.add(by + " marks " + (wanted == null ? "none" : wanted.name()));
       UUID id = wanted == null ? null : ids.get(wanted);
-      if (by == Actor.CLIENT) {
-        scene.clientMarks(id);
-      } else {
+      if (by == Actor.MEMBER) {
         scene.memberMarks(id);
+      } else {
+        scene.clientMarks(stageOf(by), id);
       }
       model.mark(by, run, wanted);
     }
 
-    private @Nullable String undo(int run) {
-      trace.add("UNDO from run " + run);
-      ExchangeUndoResultDto result = scene.undo(starts.get(run));
-      Expected expected = model.undo(run);
+    private @Nullable String undo(@NotNull Actor client, int run) {
+      boolean administrator = random.nextInt(3) == 0;
+      trace.add((administrator ? "ADMINISTRATOR" : "UNDO") + " of " + client + " from run " + run);
+      Expected result = undone(stageOf(client), starts.get(run), administrator);
+      Expected expected = model.undo(client, run);
       Map<String, UUID> stored = scene.loadouts();
       String wanted = describe(expected, names(model), nameOf(model.active()));
-      String found =
-          describe(
-              new Expected(
-                  result.restored(),
-                  result.skipped().stream()
-                      .map(ExchangeUndoResultDto.Skipped::reason)
-                      .sorted()
-                      .toList()),
-              new TreeSet<>(stored.keySet()),
-              activeName(stored));
+      String found = describe(result, new TreeSet<>(stored.keySet()), activeName());
       if (!wanted.equals(found)) {
         return "seed %d%n  %s%n  expected %s%n  found    %s"
             .formatted(seed, String.join("\n  ", trace), wanted, found);
@@ -264,9 +362,23 @@ class ExchangeLoadoutUndoRandomTest {
       return null;
     }
 
-    private @Nullable String activeName(@NotNull Map<String, UUID> stored) {
+    private @NotNull Expected undone(
+        @NotNull ExchangeLoadoutStage client, @NotNull Instant since, boolean administrator) {
+      if (administrator) {
+        ExchangeUndoService.Outcome outcome = scene.undoAsAdministrator(client, since);
+        return new Expected(
+            outcome.restored(),
+            outcome.skipped().stream().map(skipped -> skipped.reason().name()).sorted().toList());
+      }
+      ExchangeUndoResultDto result = scene.undo(client, since);
+      return new Expected(
+          result.restored(),
+          result.skipped().stream().map(ExchangeUndoResultDto.Skipped::reason).sorted().toList());
+    }
+
+    private @Nullable String activeName() {
       UUID active = scene.active();
-      return stored.entrySet().stream()
+      return scene.loadouts().entrySet().stream()
           .filter(entry -> entry.getValue().equals(active))
           .map(Map.Entry::getKey)
           .findFirst()

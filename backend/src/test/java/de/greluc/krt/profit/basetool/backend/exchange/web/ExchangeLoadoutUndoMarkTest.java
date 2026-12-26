@@ -45,6 +45,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.context.event.ApplicationEvents;
 import org.springframework.test.context.event.RecordApplicationEvents;
@@ -66,6 +67,7 @@ class ExchangeLoadoutUndoMarkTest {
   @Autowired private ExchangeBulkUndoRunRepository runs;
   @Autowired private ExchangeBulkUndoStep bulkUndoStep;
   @Autowired private ApplicationEvents events;
+  @Autowired private JdbcTemplate jdbc;
   @MockitoSpyBean private ExchangeLiveSync liveSync;
 
   /** Spied by the same name as in the other exchange write tests, so they share one context. */
@@ -257,6 +259,22 @@ class ExchangeLoadoutUndoMarkTest {
   }
 
   @Test
+  void aMarkTheMemberSetWithinARun_goesWithTheRunsUndo() throws Exception {
+    final Instant first = scene.now();
+    scene.clientMarks(escort);
+    final Instant second = scene.now();
+    scene.clientMarks(null);
+    scene.memberMarks(cargo);
+    scene.clientMarks(racing);
+
+    assertReasons(scene.undo(second));
+    assertThat(scene.active()).isEqualTo(escort);
+    assertReasons(scene.undo(first));
+
+    assertThat(scene.active()).isEqualTo(cargo);
+  }
+
+  @Test
   void theUndoOfAnotherClient_isNoChangeBySomebodyElse() throws Exception {
     ExchangeLoadoutStage other = new ExchangeLoadoutStage(context, committed);
     final Instant start = scene.now();
@@ -283,6 +301,27 @@ class ExchangeLoadoutUndoMarkTest {
     assertReasons(scene.undo(start));
 
     assertThat(scene.active()).isNull();
+  }
+
+  @Test
+  void anUndosMoveOfTheMark_isRememberedAsLongAsTheClientsNewestWriteToTheShip() throws Exception {
+    ExchangeLoadoutStage other = new ExchangeLoadoutStage(context, committed);
+    boolean racingFirst = racing.toString().compareTo(escort.toString()) < 0;
+    UUID renamed = racingFirst ? racing : escort;
+    UUID marked = racingFirst ? escort : racing;
+    final Instant start = scene.now();
+    scene.clientRenames(stage, renamed, "Renamed");
+    scene.clientMarks(other, marked);
+    scene.clientDeletes(marked);
+    assertReasons(scene.undo(start));
+    jdbc.update(
+        "DELETE FROM exchange_journal WHERE user_id = ? AND entity_key = ?",
+        scene.member,
+        renamed.toString());
+
+    assertReasons(scene.undo(other, start));
+
+    assertThat(scene.active()).isEqualTo(cargo);
   }
 
   /**

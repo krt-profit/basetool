@@ -51,6 +51,9 @@ final class LockOrderProbe {
   /** Locks a refinery order. */
   static final String REFINERY_ORDER = "SELECT id FROM refinery_order WHERE id = ? FOR UPDATE";
 
+  /** Locks a row of the Lager. */
+  static final String STOCK_ROW = "SELECT id FROM inventory_item WHERE id = ? FOR UPDATE";
+
   /** Locks the active mark of a ship. */
   static final String MARK = "SELECT ship_id FROM ship_active_loadout WHERE ship_id = ? FOR UPDATE";
 

@@ -273,8 +273,12 @@ The ports of the catalogue domains `loadouts` (REQ-CATX-025) and `items` (REQ-CA
   and with it the ship the client created for it.
 - **The active mark is the exception:** where an undo put it is nobody else's change. Undone run by run, the
   mark goes back as far as in one undo, whichever client's writes the undo before took back. A mark the
-  member moved between two runs or two undos stays theirs. The journal keeps with each undo how far it moved
-  the mark's counter.
+  member moved between two runs stays theirs when the runs are undone separately, and one the member moved
+  between two undos always does; one undo over both runs sets the mark back to where it was before the first.
+  One the member moved between two writes that an undo takes back goes with them, for a later undo as well.
+  A mark that a retype cleared returns only with the ship's type, so not when a second undo leaves the ship as
+  `CHANGED_AFTERWARDS`. The journal keeps with each undo how far it moved the mark's counter, on the newest
+  entry of the ship that the undo closed, so that the note lasts as long as one of them.
 - An undo is one transaction: when a part of it fails unexpectedly, nothing is taken back.
 - Note writes are journaled as resource `LOADOUT_NOTE` with the note's counter and without its text, since
   the mass-change guard counts from the journal. The undo leaves them alone and does not mention them.
@@ -309,14 +313,16 @@ The ports of the catalogue domains `loadouts` (REQ-CATX-025) and `items` (REQ-CA
   *`ExchangeLoadoutUndoShipsTest`, `ExchangeLoadoutUndoMarkTest`*
 - [x] Undos in a row take the mark back run by run, also when the later run created or deleted the active
   loadout; one the member moved in between stays theirs. *`ExchangeLoadoutUndoMarkTest`*
-- [x] Random writes of a member and a client and random undos end as a model of these rules says.
-  *`ExchangeLoadoutUndoRandomTest`*
+- [x] Random writes of a member and two clients, retypes included, and random undos of the member and an
+  administrator end as a model of these rules says. *`ExchangeLoadoutUndoRandomTest`*
+- [x] Without a write of the member after the first run, a loadout the undo brings back and a second retype,
+  the mark ends the same whether the runs are undone one by one or at once. *`ExchangeLoadoutUndoRandomTest`*
 - [ ] A created loadout stays while the member's own share of it runs or an unfinished mission uses it; one
   only the client shared goes.
 - [x] An undo waits for the lowest ship or loaner before it locks a higher one.
   *`ExchangeLoadoutUndoShipsTest`*
 - [x] An undo locks the marks of its ships in ascending order of the ids, and its refinery orders before its
-  ships. *`ExchangeLoadoutLockOrderTest`*
+  stock rows and its ships. *`ExchangeLoadoutLockOrderTest`*
 - [x] The loadouts of a loaner the undo ends are named to the member who undoes, and announced to the
   member when an administrator does; a loaner that is still granted keeps them. *`ExchangeUndoLoanersTest`*
 - [x] A delete counts whatever counters it sends, and two sets at once do not pass the guard together.

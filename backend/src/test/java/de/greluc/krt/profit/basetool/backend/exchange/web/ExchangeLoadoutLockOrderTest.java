@@ -26,6 +26,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeUndoResultDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeUndoService;
+import de.greluc.krt.profit.basetool.backend.inventory.api.StockLot;
 import de.greluc.krt.profit.basetool.backend.loadout.api.ActiveLoadoutRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCommands;
 import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
@@ -46,6 +47,7 @@ import org.springframework.security.web.FilterChainProxy;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.context.WebApplicationContext;
 
 /**
@@ -62,6 +64,7 @@ class ExchangeLoadoutLockOrderTest {
   @Autowired private LoadoutCommands commands;
   @Autowired private ExchangeUndoService undoService;
   @Autowired private JdbcTemplate jdbc;
+  @Autowired private TransactionTemplate transactions;
 
   @RegisterExtension final CommittedRows committed = new CommittedRows();
 
@@ -126,6 +129,22 @@ class ExchangeLoadoutLockOrderTest {
   }
 
   @Test
+  void anUndo_locksItsRefineryOrdersBeforeItsStock() throws Exception {
+    UUID order = refineryOrder();
+    UUID row = raisedLot();
+
+    ExchangeUndoResultDto undone =
+        probe.inOrder(
+            LockOrderProbe.REFINERY_ORDER, order, LockOrderProbe.STOCK_ROW, row, this::undo);
+
+    assertThat(undone.restored()).isEqualTo(1);
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT SUM(amount) FROM inventory_item WHERE user_id = ?", Double.class, member))
+        .isEqualTo(2.0);
+  }
+
+  @Test
   void aChangeSetThatNamesAForeignShip_leavesItsMarkUnlocked() throws Exception {
     UUID foreign = markedShip(probe.low, member("mark-owner"));
     String op = activate(probe.low, foreign);
@@ -154,21 +173,72 @@ class ExchangeLoadoutLockOrderTest {
         order,
         member,
         place);
+    journaled(
+        "REFINERY_ORDER",
+        order.toString(),
+        "REFINERY_UPDATE",
+        orderState(place, 1),
+        orderState(place, 2));
+    return order;
+  }
+
+  /**
+   * Gives the member a lot whose quantity the client raised from 2 to 3.
+   *
+   * @return the id of its only row
+   */
+  private @NotNull UUID raisedLot() {
+    UUID place = committed.place(UUID.randomUUID());
+    TestPlaces.insertLocation(jdbc, place, "Lock order " + place);
+    UUID material = committed.material(UUID.randomUUID());
+    jdbc.update(
+        "INSERT INTO material (id, name, type, quantity_type, is_manual_raw_material,"
+            + " is_job_order, is_visible, source_systems)"
+            + " VALUES (?, ?, 'REFINED', 'SCU', FALSE, FALSE, TRUE, 'UEX_ONLY')",
+        material,
+        "Lock order " + material);
+    UUID row = UUID.randomUUID();
+    transactions.executeWithoutResult(_ -> {
+      jdbc.update(
+          "INSERT INTO inventory_item (id, user_id, material_id, location_id, quality, amount,"
+              + " personal, stolen, version, created_at, updated_at)"
+              + " VALUES (?, ?, ?, ?, 500, 3, TRUE, FALSE, 0, now(), now())",
+          row,
+          member,
+          material,
+          place);
+      journaled(
+          "STOCK",
+          StockLot.key(material, null, place, 500, false),
+          "STOCK_SET_QUANTITY",
+          "{\"quantity\":2,\"unit\":\"SCU\"}",
+          "{\"quantity\":3,\"unit\":\"SCU\"}");
+    });
+    return row;
+  }
+
+  private void journaled(
+      @NotNull String resource,
+      @NotNull String key,
+      @NotNull String action,
+      @NotNull String before,
+      @NotNull String after) {
     jdbc.update(
         """
         INSERT INTO exchange_journal (id, user_id, client_id, installation_key, batch_id, resource,
           entity_key, action, removal, before_state, after_state, recorded_at)
-        VALUES (?, ?, ?, ?, ?, 'REFINERY_ORDER', ?, 'REFINERY_UPDATE', FALSE, ?, ?, now())
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, FALSE, ?, ?, now())
         """,
         UUID.randomUUID(),
         member,
         stage.client,
         ExchangeLoadoutStage.KEY,
         UUID.randomUUID(),
-        order.toString(),
-        orderState(place, 1),
-        orderState(place, 2));
-    return order;
+        resource,
+        key,
+        action,
+        before,
+        after);
   }
 
   private static @NotNull String orderState(@NotNull UUID place, int gameData) {

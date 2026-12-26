@@ -27,12 +27,14 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * What REQ-LXCH-008 says about one ship whose loadouts a member and a client name and mark in turn,
- * told from who did what when. It knows neither counters nor journal rows.
+ * What REQ-LXCH-008 says about one ship whose loadouts a member and two clients name and mark in
+ * turn, told from who did what when. The clients also give the ship another type. It knows neither
+ * counters nor journal rows.
  */
 final class ExchangeLoadoutUndoModel {
 
@@ -40,7 +42,32 @@ final class ExchangeLoadoutUndoModel {
   enum Actor {
     MEMBER,
     CLIENT,
+    OTHER_CLIENT,
     UNDO
+  }
+
+  /** What moved the mark. */
+  private enum Cause {
+    MARK,
+    DELETE,
+    RETYPE
+  }
+
+  /** One change of the ship's type. */
+  private static final class Retype {
+
+    private final long time;
+    private final int run;
+    private final Actor by;
+    private final UUID before;
+    private boolean undone;
+
+    private Retype(long time, int run, @NotNull Actor by, @NotNull UUID before) {
+      this.time = time;
+      this.run = run;
+      this.by = by;
+      this.before = before;
+    }
   }
 
   /** A loadout; one an undo brings back is another one. */
@@ -91,14 +118,14 @@ final class ExchangeLoadoutUndoModel {
     }
   }
 
-  /** One move of the mark, {@code byDelete} when the active loadout was deleted. */
+  /** One move of the mark. */
   private static final class Move {
 
     private final long time;
     private final int run;
     private final Actor by;
     private final Loadout before;
-    private final boolean byDelete;
+    private final Cause cause;
 
     /** The time of the first move an undo took back with this one; else the time itself. */
     private final long from;
@@ -110,13 +137,13 @@ final class ExchangeLoadoutUndoModel {
         int run,
         @NotNull Actor by,
         @Nullable Loadout before,
-        boolean byDelete,
+        @NotNull Cause cause,
         long from) {
       this.time = time;
       this.run = run;
       this.by = by;
       this.before = before;
-      this.byDelete = byDelete;
+      this.cause = cause;
       this.from = from;
     }
   }
@@ -135,8 +162,29 @@ final class ExchangeLoadoutUndoModel {
   private final List<Loadout> stored = new ArrayList<>();
   private final List<Change> changes = new ArrayList<>();
   private final List<Move> moves = new ArrayList<>();
+  private final List<Retype> retypes = new ArrayList<>();
+  private UUID type;
   private Loadout active;
   private long clock;
+
+  /**
+   * Starts with a ship without loadouts.
+   *
+   * @param type the ship's type
+   */
+  ExchangeLoadoutUndoModel(@NotNull UUID type) {
+    this.type = type;
+  }
+
+  /**
+   * Returns the ship's type.
+   *
+   * @return the type
+   */
+  @NotNull
+  UUID type() {
+    return type;
+  }
 
   /**
    * Lists the ship's loadouts.
@@ -199,7 +247,7 @@ final class ExchangeLoadoutUndoModel {
     loadout.stored = false;
     stored.remove(loadout);
     if (active == loadout) {
-      moves.add(new Move(clock, run, by, loadout, true, clock));
+      moves.add(new Move(clock, run, by, loadout, Cause.DELETE, clock));
       active = null;
     }
   }
@@ -213,29 +261,58 @@ final class ExchangeLoadoutUndoModel {
    */
   void mark(@NotNull Actor by, int run, @Nullable Loadout loadout) {
     clock++;
-    moves.add(new Move(clock, run, by, active, false, clock));
+    moves.add(new Move(clock, run, by, active, Cause.MARK, clock));
     active = loadout;
   }
 
   /**
-   * Undoes the client's writes from one run on.
+   * Gives the ship another type, which leaves no loadout active.
    *
+   * @param by who
+   * @param run the client's run
+   * @param to the type
+   */
+  void retype(@NotNull Actor by, int run, @NotNull UUID to) {
+    retypes.add(new Retype(++clock, run, by, type));
+    type = to;
+    if (active != null) {
+      moves.add(new Move(clock, run, by, active, Cause.RETYPE, clock));
+      active = null;
+    }
+  }
+
+  /**
+   * Undoes a client's writes from one run on.
+   *
+   * @param client the client
    * @param run the first run
    * @return what the undo answers
    */
   @NotNull
-  Expected undo(int run) {
+  Expected undo(@NotNull Actor client, int run) {
+    final List<String> reasons = new ArrayList<>();
+    List<Retype> retyped =
+        retypes.stream()
+            .filter(retype -> retype.by == client && retype.run >= run && !retype.undone)
+            .toList();
+    final boolean typeReturns =
+        !retyped.isEmpty() && retypes.getLast().time == retyped.getLast().time;
+    if (typeReturns) {
+      setType(retyped.getFirst().before);
+      retyped.forEach(retype -> retype.undone = true);
+    } else if (!retyped.isEmpty()) {
+      reasons.add(CHANGED);
+    }
     Map<Loadout, List<Change>> written = new LinkedHashMap<>();
     changes.stream()
-        .filter(change -> change.by == Actor.CLIENT && change.run >= run && !change.undone)
+        .filter(change -> change.by == client && change.run >= run && !change.undone)
         .forEach(
             change -> written.computeIfAbsent(change.loadout, _ -> new ArrayList<>()).add(change));
     List<Move> moved =
         moves.stream()
-            .filter(move -> move.by == Actor.CLIENT && move.run >= run && !move.undone)
+            .filter(move -> move.by == client && move.run >= run && !move.undone)
             .toList();
-    List<String> reasons = new ArrayList<>();
-    int restored = 0;
+    int restored = typeReturns ? 1 : 0;
     List<List<Change>> returning = new ArrayList<>();
     for (List<Change> group :
         written.values().stream()
@@ -262,29 +339,63 @@ final class ExchangeLoadoutUndoModel {
     Map<Loadout, Loadout> again = new HashMap<>();
     back.forEach(group -> setBack(group, again));
     restored += back.size();
-    List<Move> marks = moved.stream().filter(move -> !move.byDelete).toList();
-    boolean theirs = !marks.isEmpty() && memberMovedAfter(marks.getLast().time);
-    if (marks.isEmpty() || theirs) {
+    return new Expected(
+        restored + returnMark(client, moved, typeReturns, again, reasons),
+        reasons.stream().sorted().toList());
+  }
+
+  /**
+   * Sets the mark back, last of all.
+   *
+   * @param client the client
+   * @param moved its moves of the mark
+   * @param typeReturns whether the ship has its earlier type again, and with it the mark a retype
+   *     cleared
+   * @param again the deleted loadouts that came back
+   * @param reasons why something was left alone
+   * @return {@code 1} when the mark counts as set back
+   */
+  private int returnMark(
+      @NotNull Actor client,
+      @NotNull List<Move> moved,
+      boolean typeReturns,
+      @NotNull Map<Loadout, Loadout> again,
+      @NotNull List<String> reasons) {
+    List<Move> back =
+        moved.stream().filter(move -> typeReturns || move.cause != Cause.RETYPE).toList();
+    boolean marked = moved.stream().anyMatch(move -> move.cause == Cause.MARK);
+    boolean decides = back.stream().anyMatch(move -> move.cause != Cause.DELETE);
+    boolean theirs =
+        decides
+            && moved.stream()
+                .filter(move -> move.cause != Cause.DELETE)
+                .reduce((_, later) -> later)
+                .filter(last -> othersMovedAfter(client, last.time))
+                .isPresent();
+    if (!decides || theirs) {
       moved.stream()
-          .filter(move -> move.byDelete && again.containsKey(move.before))
-          .filter(this::stillDecides)
+          .filter(move -> move.cause == Cause.DELETE && again.containsKey(move.before))
+          .filter(move -> !othersMovedAfter(client, move.time))
           .forEach(move -> setMark(again.get(move.before), move.time));
     }
-    if (theirs) {
+    if (theirs && marked) {
       reasons.add(CHANGED);
-    } else if (!marks.isEmpty()) {
-      Loadout former = moved.getFirst().before;
-      Loadout target = former == null || former.stored ? former : again.get(former);
-      setMark(target, moved.getFirst().time);
-      marks.forEach(move -> move.undone = true);
-      if (former != null && target == null) {
-        reasons.add(ACTIVE_GONE);
-      } else {
-        restored++;
-      }
     }
-    reasons.sort(Comparator.naturalOrder());
-    return new Expected(restored, reasons);
+    if (!decides || theirs) {
+      return 0;
+    }
+    Loadout former = back.getFirst().before;
+    Loadout target = former == null || former.stored ? former : again.get(former);
+    setMark(target, back.getFirst().time);
+    back.stream().filter(move -> move.cause != Cause.DELETE).forEach(move -> move.undone = true);
+    if (!marked) {
+      return 0;
+    }
+    if (former != null && target == null) {
+      reasons.add(ACTIVE_GONE);
+      return 0;
+    }
+    return 1;
   }
 
   private boolean changedSince(@NotNull Change last) {
@@ -292,19 +403,27 @@ final class ExchangeLoadoutUndoModel {
         .anyMatch(change -> change.loadout == last.loadout && change.time > last.time);
   }
 
-  private boolean memberMovedAfter(long time) {
-    return moves.stream().anyMatch(move -> move.by == Actor.MEMBER && move.time > time);
+  /**
+   * Tells whether the mark is somebody else's since a move of the client: the member or the other
+   * client moved it later and no undo took that back, or an undo set it back to a time before.
+   */
+  private boolean othersMovedAfter(@NotNull Actor client, long time) {
+    return moves.stream()
+        .filter(move -> move.time > time)
+        .anyMatch(move ->
+            move.by == Actor.UNDO ? move.from < time : move.by != client && !takenBack(move));
   }
 
-  /**
-   * Tells whether the mark a deleted loadout had is still nobody else's: the member has not moved
-   * it since, and no undo has set it back to a time before.
-   */
-  private boolean stillDecides(@NotNull Move release) {
-    return !memberMovedAfter(release.time)
-        && moves.stream()
-            .noneMatch(move ->
-                move.by == Actor.UNDO && move.time > release.time && move.from < release.time);
+  private boolean takenBack(@NotNull Move move) {
+    return moves.stream()
+        .anyMatch(undo -> undo.by == Actor.UNDO && undo.from <= move.time && undo.time > move.time);
+  }
+
+  private void setType(@NotNull UUID to) {
+    if (!type.equals(to)) {
+      retypes.add(new Retype(++clock, 0, Actor.UNDO, type));
+      type = to;
+    }
   }
 
   /** Takes out the first loadout whose earlier name is taken by one that stays or goes first. */
@@ -333,7 +452,7 @@ final class ExchangeLoadoutUndoModel {
   }
 
   private void setMark(@Nullable Loadout loadout, long from) {
-    moves.add(new Move(++clock, 0, Actor.UNDO, active, false, from));
+    moves.add(new Move(++clock, 0, Actor.UNDO, active, Cause.MARK, from));
     active = loadout;
   }
 
@@ -342,7 +461,7 @@ final class ExchangeLoadoutUndoModel {
     group.forEach(change -> {
       change.undone = true;
       moves.stream()
-          .filter(move -> move.byDelete && move.time == change.time)
+          .filter(move -> move.cause == Cause.DELETE && move.time == change.time)
           .forEach(move -> move.undone = true);
     });
   }

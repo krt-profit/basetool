@@ -25,11 +25,13 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeMarkTrail
 import de.greluc.krt.profit.basetool.backend.loadout.api.StoredLoadoutReader;
 import de.greluc.krt.profit.basetool.backend.loadout.api.StoredShipLoadouts;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.TreeMap;
 import java.util.UUID;
+import java.util.function.BinaryOperator;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
@@ -43,6 +45,10 @@ import org.springframework.stereotype.Component;
 @Component
 @RequiredArgsConstructor
 class ExchangeUndoMarks {
+
+  /** Of two entries the one written later. */
+  private static final BinaryOperator<ExchangeJournalEntry> LATER =
+      BinaryOperator.maxBy(Comparator.comparingLong(ExchangeJournalEntry::getSeq));
 
   private final ExchangeJournalRepository journalRepository;
   private final StoredLoadoutReader loadouts;
@@ -67,7 +73,8 @@ class ExchangeUndoMarks {
   }
 
   /**
-   * Keeps how far this undo moved the marks, each on a journal entry it closed.
+   * Keeps how far this undo moved the marks, each on the newest journal entry of the ship it
+   * closed, which the retention removes last.
    *
    * @param scope the member and the ships as the undo locked them
    * @param writes the client's writes to loadouts and marks
@@ -81,12 +88,12 @@ class ExchangeUndoMarks {
       @NotNull Map<UUID, Long> marksFrom,
       @NotNull Collection<List<ExchangeJournalEntry>> closed) {
     Map<String, UUID> ships = writes.shipsByKey();
-    Map<UUID, UUID> entries = new TreeMap<>();
+    Map<UUID, ExchangeJournalEntry> entries = new TreeMap<>();
     for (List<ExchangeJournalEntry> group : closed) {
       ExchangeJournalEntry newest = group.getFirst();
       UUID ship = shipOf(newest, ships);
       if (ship != null && scope.ships().storedOn(ship) != null) {
-        entries.putIfAbsent(ship, newest.getId());
+        entries.merge(ship, newest, LATER);
       }
     }
     if (entries.isEmpty()) {
@@ -98,7 +105,7 @@ class ExchangeUndoMarks {
       long found = Math.min(before, marksFrom.getOrDefault(ship, before));
       long left = Objects.requireNonNull(now.get(ship)).activeVersion();
       if (left > found) {
-        journalRepository.keepUndoneMark(entry, ship, found, left);
+        journalRepository.keepUndoneMark(entry.getId(), ship, found, left);
       }
     });
   }

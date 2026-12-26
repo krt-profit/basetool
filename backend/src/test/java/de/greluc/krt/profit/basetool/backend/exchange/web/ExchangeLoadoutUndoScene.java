@@ -22,6 +22,8 @@ package de.greluc.krt.profit.basetool.backend.exchange.web;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeClient;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeClientRepository;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeUndoResultDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeUndoService;
 import de.greluc.krt.profit.basetool.backend.loadout.api.ActiveLoadoutRequest;
@@ -40,6 +42,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.web.FilterChainProxy;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.context.WebApplicationContext;
 
 /**
@@ -51,6 +54,8 @@ final class ExchangeLoadoutUndoScene {
   private final MockMvc mockMvc;
   private final LoadoutCommands commands;
   private final ExchangeUndoService undoService;
+  private final ExchangeClientRepository clients;
+  private final TransactionTemplate transactions;
   private final JdbcTemplate jdbc;
   private final ExchangeLoadoutStage stage;
 
@@ -77,6 +82,8 @@ final class ExchangeLoadoutUndoScene {
             .build();
     commands = context.getBean(LoadoutCommands.class);
     undoService = context.getBean(ExchangeUndoService.class);
+    clients = context.getBean(ExchangeClientRepository.class);
+    transactions = context.getBean(TransactionTemplate.class);
     jdbc = context.getBean(JdbcTemplate.class);
     this.stage = stage;
     this.member = member;
@@ -144,21 +151,38 @@ final class ExchangeLoadoutUndoScene {
    */
   @NotNull
   UUID clientCreates(@NotNull String name) throws Exception {
+    return clientCreates(stage, name);
+  }
+
+  /**
+   * Lets a client create a loadout.
+   *
+   * @param by the client's stage
+   * @param name its name
+   * @return its id
+   * @throws Exception when the request cannot be performed
+   */
+  @NotNull
+  UUID clientCreates(@NotNull ExchangeLoadoutStage by, @NotNull String name) throws Exception {
     applied(
+        by,
         "{\"op\":\"create\",\"externalId\":\"%s\",\"shipId\":\"%s\",\"name\":\"%s\"}"
             .formatted(UUID.randomUUID(), ship, name));
     return named(name);
   }
 
   /**
-   * Lets the client rename a loadout.
+   * Lets a client rename a loadout.
    *
+   * @param by the client's stage
    * @param loadout the loadout
    * @param name its new name
    * @throws Exception when the request cannot be performed
    */
-  void clientRenames(@NotNull UUID loadout, @NotNull String name) throws Exception {
+  void clientRenames(@NotNull ExchangeLoadoutStage by, @NotNull UUID loadout, @NotNull String name)
+      throws Exception {
     applied(
+        by,
         "{\"op\":\"update\",\"loadoutId\":\"%s\",\"version\":%d,\"name\":\"%s\"}"
             .formatted(loadout, counter(loadout, "label_version"), name));
   }
@@ -170,7 +194,19 @@ final class ExchangeLoadoutUndoScene {
    * @throws Exception when the request cannot be performed
    */
   void clientDeletes(@NotNull UUID loadout) throws Exception {
+    clientDeletes(stage, loadout);
+  }
+
+  /**
+   * Lets a client delete a loadout.
+   *
+   * @param by the client's stage
+   * @param loadout the loadout
+   * @throws Exception when the request cannot be performed
+   */
+  void clientDeletes(@NotNull ExchangeLoadoutStage by, @NotNull UUID loadout) throws Exception {
     applied(
+        by,
         "{\"op\":\"delete\",\"loadoutId\":\"%s\",\"version\":%d,\"slotsVersion\":%d}"
             .formatted(
                 loadout, counter(loadout, "label_version"), counter(loadout, "equipment_version")));
@@ -241,6 +277,22 @@ final class ExchangeLoadoutUndoScene {
   }
 
   /**
+   * Lets an administrator undo what a client wrote to the member's entries since a point in time.
+   *
+   * @param by the client's stage
+   * @param since the point in time
+   * @return what the undo did
+   */
+  @NotNull
+  ExchangeUndoService.Outcome undoAsAdministrator(
+      @NotNull ExchangeLoadoutStage by, @NotNull Instant since) {
+    ExchangeClient client = clients.findWithCapabilitiesByClientId(by.client).orElseThrow();
+    return Objects.requireNonNull(
+        transactions.execute(
+            _ -> undoService.undoWithinRun(member, client, since, null, null, UUID.randomUUID())));
+  }
+
+  /**
    * Reads the active loadout.
    *
    * @return its id, or {@code null} for none
@@ -281,10 +333,6 @@ final class ExchangeLoadoutUndoScene {
   @NotNull
   UUID named(@NotNull String name) {
     return Objects.requireNonNull(loadouts().get(name));
-  }
-
-  private void applied(@NotNull String op) throws Exception {
-    applied(stage, op);
   }
 
   private void applied(@NotNull ExchangeLoadoutStage by, @NotNull String op) throws Exception {
