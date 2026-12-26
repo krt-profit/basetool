@@ -27,6 +27,7 @@ import de.greluc.krt.profit.basetool.backend.sharing.api.ShareCodes;
 import io.micrometer.core.instrument.Meter;
 import io.micrometer.core.instrument.Timer;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import java.lang.ref.Reference;
 import java.time.Clock;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -38,7 +39,8 @@ class LoadoutMetricsTest {
 
   @Test
   void everyGauge_existsAtZero_beforeTheFirstSample() {
-    new LoadoutBusinessGauges(
+    LoadoutBusinessGauges gauges =
+        new LoadoutBusinessGauges(
             mock(LoadoutRepository.class),
             mock(ActiveLoadoutRepository.class),
             mock(LoadoutConditionCounts.class),
@@ -47,8 +49,8 @@ class LoadoutMetricsTest {
             mock(LoadoutValueReportRepository.class),
             mock(DisputedValueRepository.class),
             mock(LoadoutCalculator.class),
-            Clock.systemUTC())
-        .register(registry);
+            Clock.systemUTC());
+    gauges.register(registry);
 
     assertThat(registry.getMeters())
         .extracting(LoadoutMetricsTest::named)
@@ -68,6 +70,8 @@ class LoadoutMetricsTest {
         .allSatisfy(meter ->
             assertThat(registry.get(meter.getId().getName()).tags(meter.getId().getTags()).gauge())
                 .satisfies(gauge -> assertThat(gauge.value()).isZero()));
+    // The registry holds the state of a gauge weakly; a collected one reads as NaN.
+    Reference.reachabilityFence(gauges);
   }
 
   @Test
