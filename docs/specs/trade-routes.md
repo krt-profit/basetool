@@ -3992,7 +3992,8 @@ backend's registry where the backend publishes, under the section-map parity of 
   binding plan. The age counts from the time request and stops were stored; for a saved route from
   before that time was kept, from when it was last opened.
 - A stored route that others change or delete follows on the open map without a reload, and level and
-  selection stay (REQ-FE-010).
+  selection stay (REQ-FE-010). When the open mission route is deleted while the member waits for another
+  one of the mission, that one still takes its place; only without it does the route view close.
 - A computed or shared route lives in the browser tab: it survives a reload and has no link, so a new
   tab opens the starmap without it. A share code never appears in the map's address (REQ-TRADE-089).
 - A route the caller may not read and one that does not exist answer alike: the map opens with „Route

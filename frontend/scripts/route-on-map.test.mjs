@@ -766,6 +766,69 @@ test('choosing the open route again gives the other one up', async () => {
     showsFirst(page);
 });
 
+test('a change while another route is chosen reaches that route too', async () => {
+    const { waiting, read } = answering();
+    const page = await openMission({ list: runs, second: read });
+    await page.click(BODY, { mapRouteChoice: '1' });
+    await page.changed(`mission:${TWO}`, ['routes']);
+    waiting[0].resolve(await stored());
+    await page.rest();
+    assert.equal(waiting.length, 2, 'the answer may be from before the change');
+    waiting[1].resolve(await stored(SECOND, 2));
+    await page.rest();
+    assert.match(listOf(page), /Terminal Second/);
+});
+
+/** Opens the first mission route, chooses the second and loses the first meanwhile. */
+const loseFirst = async (second) => {
+    let first = () => stored();
+    const page = await openMission({ list: runs, second, first: () => first() });
+    await page.click(BODY, { mapRouteChoice: '1' });
+    first = () => refused(404, 'NOT_FOUND');
+    await page.changed(`mission:${TWO}`, ['routes']);
+    assert.equal(page.element(ROUTE).hidden, false);
+    assert.equal(page.element('starmap-message').markup, '');
+    return page;
+};
+
+test('the chosen route takes the place of an open one that is gone', async () => {
+    const { waiting, read } = answering();
+    const page = await loseFirst(read);
+    const answer = await stored(SECOND);
+    for (const { resolve } of waiting) resolve(answer);
+    await page.rest();
+    assert.match(listOf(page), /Terminal Second/);
+    assert.equal(page.element(ROUTE).hidden, false);
+});
+
+test('the open route is reported gone once the chosen one is given up', async () => {
+    const page = await loseFirst(() => refused(500));
+    assert.match(page.element(ALERTS).markup, /data-map-retry="route"/);
+    await page.click(BODY, { mapRouteChoice: '0' });
+    assert.match(page.element('starmap-message').markup, /map\.notFound/);
+    assert.equal(page.element(ROUTE).hidden, true);
+});
+
+test('the open route is reported gone once the chosen one is gone too', async () => {
+    const { waiting, read } = answering();
+    const page = await loseFirst(read);
+    for (const { reject } of waiting) reject(Object.assign(new Error('gone'), { status: 404 }));
+    await page.rest();
+    assert.match(page.element('starmap-message').markup, /map\.notFound/);
+    assert.equal(page.element(ROUTE).hidden, true);
+});
+
+test('a route closed during a choice stays closed without a word', async () => {
+    const { waiting, read } = answering();
+    const page = await openMission({ list: runs, second: read });
+    await page.click(BODY, { mapRouteChoice: '1' });
+    await page.click(BODY, { mapRouteClose: '' });
+    waiting[0].reject(Object.assign(new Error('gone'), { status: 404 }));
+    await page.rest();
+    assert.equal(page.element(ROUTE).hidden, true);
+    assert.equal(page.element('starmap-message').markup, '');
+});
+
 test('the routes of the mission follow its changes', async () => {
     let list = runs();
     const page = await openMission({ list: () => list, second: () => stored(SECOND) });

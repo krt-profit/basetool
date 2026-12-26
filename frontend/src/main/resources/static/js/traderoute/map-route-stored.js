@@ -165,6 +165,12 @@ export class StoredOnMap {
         return this.routes.findIndex(({ id }) => id === this.place.id);
     }
 
+    /** @returns {'map.notFound' | 'map.off' | null} why the open route is gone, or null while it is there */
+    get lost() {
+        const { answer } = this.reading;
+        return answer && 'lost' in answer ? answer.lost : null;
+    }
+
     /**
      * Makes the reading of a route. An answer nobody waits for any more is dropped.
      *
@@ -210,13 +216,14 @@ export class StoredOnMap {
     }
 
     /**
-     * Takes an answer about the open route over.
+     * Takes an answer about the open route over. While another one is chosen, that one decides what
+     * follows the loss of the open one.
      *
      * @param {RouteAnswer} answer the answer
      */
     take(answer) {
         if ('lost' in answer) {
-            this.events.onLost(routeText(answer.lost));
+            if (this.wanted === null) this.events.onLost(routeText(answer.lost));
             return;
         }
         const before = this.stored;
@@ -239,6 +246,7 @@ export class StoredOnMap {
     /** Reads everything again because it may have changed. */
     refresh() {
         this.reading.again();
+        this.wanted?.again();
         this.siblings?.again();
     }
 
@@ -254,11 +262,12 @@ export class StoredOnMap {
         this.wanted?.rest();
         this.wanted = id === this.place.id ? null : this.readingOf({ ...this.place, id });
         if (this.wanted) this.load();
-        else this.events.onState();
+        else if (this.lost) this.events.onLost(routeText(this.lost));
+        this.events.onState();
     }
 
     /**
-     * Lets the chosen route take the place of the open one, which stays when the other is gone.
+     * Lets the chosen route take the place of the open one, which stays when only the other is gone.
      *
      * @param {MapRouteAddress} place the chosen route
      * @param {MapRead<RouteAnswer>} reading its reading
@@ -267,6 +276,10 @@ export class StoredOnMap {
     replace(place, reading, answer) {
         this.wanted = null;
         if ('lost' in answer) {
+            if (this.lost) {
+                this.events.onLost(routeText(this.lost));
+                return;
+            }
             this.map.show(routeText(answer.lost));
             this.siblings?.again();
             return;
