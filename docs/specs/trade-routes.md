@@ -1597,8 +1597,10 @@ Every edit of a convoy route re-plans the per-ship cargo plan with its fairness 
 
 **Acceptance**
 
-- [ ] No edit in a flight changes a done stop or a ticked loading job.
-- [ ] Every re-plan sells the cargo aboard on the remaining stops and does not pay for it again.
+- [x] No edit in a flight changes a done stop or a ticked loading job.
+  *`FlightEditTest`, `FlightsTest`.*
+- [x] Every re-plan sells the cargo aboard on the remaining stops and does not pay for it again.
+  *`FlightEditTest`, `UnderwayRouteTest`.*
 
 #### REQ-TRADE-067 — An edited route writes back to its source by the member's right
 
@@ -3526,7 +3528,8 @@ and mission routes:
 
 - [x] A saved history entry holds a plan and not what was bought.
   *`FlightWriteBackTest`.*
-- [ ] "Nochmal fliegen" starts no flight by itself.
+- [x] "Nochmal fliegen" starts no flight by itself.
+  *`FlightsTest`.*
 
 #### REQ-TRADE-152 — An ended mission flight stays with its mission route
 
@@ -3741,7 +3744,8 @@ golden `authorization-matrix.txt` (REQ-SEC-074).
 **Acceptance**
 
 - [x] An account with bank roles only is refused every route-tool endpoint, web and exchange.
-- [ ] The authorization golden lists every route-tool endpoint with this gate or a narrower one.
+- [x] The authorization golden lists every route-tool endpoint with this gate or a narrower one.
+  *`AuthorizationMatrixTest`; for the exchange family also `ExchangeTradeRouteGateTest`.*
 
 #### REQ-TRADE-166 — Unit routes, mission routes, flights and the rating reset narrow the member gate
 
@@ -3871,8 +3875,12 @@ A new `AuditDomain` `TRADE_ROUTE` ("Handelsrouten"), `ADMIN` only like every are
 
 **Acceptance**
 
-- [ ] Each write of the table records exactly one event of its type, in the transaction of the write.
-- [ ] A saved-route write from a client records its event with the client id.
+- [x] Each write of the table records exactly one event of its type, in the transaction of the write.
+  *`SavedRouteServiceTest`, `SharedRouteServiceTest`, `UnitRoutesControllerTest`,
+  `TradeRouteSettingsServiceTest`, `StopRatingServiceTest`, `AuditReportServiceTest`,
+  `AuditServiceTest`, `AuditQueryIntegrationTest`.*
+- [x] A saved-route write from a client records its event with the client id.
+  *`ExchangeSavedTradeRoutesTest`.*
 - [x] A cleanup run that deleted nothing records no event.
 - [x] Deleting an account with saved routes and shares records one purge summary with both counts.
 - [x] The Handelsrouten tab offers every type of the area with a label in both languages.
