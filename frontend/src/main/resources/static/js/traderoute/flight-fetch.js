@@ -19,7 +19,9 @@
 
 /** The requests of a flight, whose writes name the kind of device they come from (REQ-TRADE-158). */
 
-import { krtFetch } from '/js/kernel/krt-fetch.js';
+import { routeFetch } from '/js/traderoute/route-write.js';
+
+/** @import { RouteFetch } from '/js/traderoute/route-write.js' */
 
 /** The header that names the kind of device. */
 const DEVICE = 'X-Flight-Device';
@@ -27,11 +29,11 @@ const DEVICE = 'X-Flight-Device';
 /** Up to this width a device counts as a phone. */
 const PHONE = '(max-width: 768px)';
 
-/** @type {Pick<KrtFetchApi, 'write' | 'getJson'>} */
+/** @type {RouteFetch} */
 export const flightFetch = {
-    getJson: krtFetch.getJson,
+    getJson: routeFetch.getJson,
     write: (request) =>
-        krtFetch.write({
+        routeFetch.write({
             ...request,
             headers: { [DEVICE]: window.matchMedia(PHONE).matches ? 'PHONE' : 'DESKTOP' },
         }),

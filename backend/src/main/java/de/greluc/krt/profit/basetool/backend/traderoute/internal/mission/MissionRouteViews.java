@@ -26,6 +26,7 @@ import de.greluc.krt.profit.basetool.backend.mission.api.MissionRouteBoard;
 import de.greluc.krt.profit.basetool.backend.mission.api.RouteMission;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.RatedRoutes;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteContent;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteData;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteDataSource;
@@ -92,7 +93,7 @@ public class MissionRouteViews {
   }
 
   /**
-   * Shows one route with its stored plan.
+   * Shows one route with its stored plan, which carries today's ratings (REQ-TRADE-131).
    *
    * @param missionId the mission
    * @param routeId the route
@@ -106,9 +107,11 @@ public class MissionRouteViews {
     MissionRoute route =
         Entities.require(
             routes.findByIdAndMissionId(routeId, missionId), "Mission route not found");
+    RouteData data = source.current();
     return new MissionRouteDetail(
-        summaries(List.of(route), fleets.read(missionId), source.current(), mission).getFirst(),
-        route.getContent().getRoute());
+        summaries(List.of(route), fleets.read(missionId), data, mission).getFirst(),
+        RatedRoutes.of(route.getContent(), data.catalogue().terminals(), data.ratings()),
+        route.getContent().getRequest().maxStops());
   }
 
   @NotNull

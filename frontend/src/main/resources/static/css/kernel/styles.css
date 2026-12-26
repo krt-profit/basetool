@@ -298,7 +298,7 @@
 }
 
 @layer components {
-    /* The footer is fixed only where the tab bar is absent; a sticky form action bar sits on either. */
+    /* A pinned footer and the tab bar never show together; a sticky form action bar sits on either. */
     :root {
         scroll-padding-block: var(--krt-header-height, 0)
             calc(
@@ -1472,6 +1472,12 @@
         .krt-footer {
             flex-direction: column;
             align-items: flex-start;
+        }
+    }
+
+    /* A phone or a low window has no room for a pinned footer: it follows the content. */
+    @media (width <= 768px), (height <= 500px) {
+        .krt-footer {
             position: static;
             order: 999;
         }
@@ -8494,19 +8500,33 @@
         text-align: right;
         font-variant-numeric: tabular-nums;
     }
-    .data-table .cell-title {
+    :is(.data-table, .link-candidates) .cell-title {
         display: block;
         color: var(--color-text-strong);
         font-weight: var(--fw-bold);
     }
-    .data-table .cell-sub {
+    :is(.data-table, .link-candidates) .cell-sub {
         display: block;
         font-size: var(--fs-xs);
         color: var(--color-gray-2-text);
     }
     /* A technical key has no spaces to wrap at. */
-    .data-table .cell-sub.data-value--mono {
+    :is(.data-table, .link-candidates) .cell-sub.data-value--mono {
         overflow-wrap: anywhere;
+    }
+    /* The entries a link picker dialog offers, each with its action. */
+    .link-candidates {
+        display: grid;
+        gap: var(--space-2);
+        margin: var(--space-3) 0 0;
+        padding: 0;
+        list-style: none;
+    }
+    .link-candidates > li {
+        display: flex;
+        gap: var(--space-3);
+        align-items: center;
+        justify-content: space-between;
     }
     .data-table .cell-relation {
         display: flex;

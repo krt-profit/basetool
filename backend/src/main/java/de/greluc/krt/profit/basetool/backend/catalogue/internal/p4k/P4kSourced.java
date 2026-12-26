@@ -124,9 +124,18 @@ public record P4kSourced<T>(
   }
 
   /**
+   * Whether the catalogue settles the fact: it gives the value, or the source leaves it out.
+   *
+   * @return {@code false} for a missing value the source states or may state
+   */
+  public boolean isConfirmed() {
+    return gap == null || gap == P4kGap.UNSTATED;
+  }
+
+  /**
    * Whether a stored value outlives this one.
    *
-   * @return {@code true} for a missing value unless the source leaves it out
+   * @return {@code true} for a missing value the source states or may state
    */
   public boolean keepsStored() {
     return gap != null && gap.keepsStored();

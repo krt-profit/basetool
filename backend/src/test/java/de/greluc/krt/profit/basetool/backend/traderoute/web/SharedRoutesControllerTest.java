@@ -33,6 +33,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.jayway.jsonpath.JsonPath;
 import de.greluc.krt.profit.basetool.backend.admin.api.SystemSettings;
+import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
+import de.greluc.krt.profit.basetool.backend.kernel.RateLimitExceededException;
+import de.greluc.krt.profit.basetool.backend.sharing.api.ShareLookup;
 import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteBase;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJob;
@@ -45,6 +48,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.RouteJobs;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.saved.JobsForSaving;
 import jakarta.persistence.EntityManager;
+import java.time.Instant;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -72,10 +76,12 @@ import org.springframework.web.context.WebApplicationContext;
 class SharedRoutesControllerTest {
 
   private static final String PATH = "/api/v1/trade-routes/shared";
+  private static final String UNKNOWN_CODE = "0000000000";
 
   @Autowired private WebApplicationContext context;
   @Autowired private SystemSettings settings;
   @Autowired private RouteJobs jobs;
+  @Autowired private ShareLookup lookup;
   @Autowired private EntityManager entityManager;
   @Autowired private JdbcTemplate jdbc;
 
@@ -204,7 +210,7 @@ class SharedRoutesControllerTest {
     perform(delete(PATH + "/" + JsonPath.read(shared, "$.id")), "", member);
 
     Set<String> details = new HashSet<>();
-    for (String tried : List.of(code, "0000000000", "no code")) {
+    for (String tried : List.of(code, UNKNOWN_CODE, "no code")) {
       details.add(
           JsonPath.read(
               open(tried, recipient)
@@ -219,13 +225,34 @@ class SharedRoutesControllerTest {
 
   @Test
   void openingSpendsTheOneBudgetForLookups() throws Exception {
-    for (int call = 0; call < 30; call++) {
-      open("0000000000", recipient).andExpect(status().isNotFound());
-    }
+    open(UNKNOWN_CODE, recipient).andExpect(status().isNotFound());
+    ResultActions answer;
+    Instant spentUntil;
+    do {
+      spentUntil = Instant.now().plusSeconds(spendTheLookups());
+      answer = open(UNKNOWN_CODE, recipient);
+    } while (!Instant.now().isBefore(spentUntil));
 
-    open("0000000000", recipient)
+    answer
         .andExpect(status().isTooManyRequests())
         .andExpect(header().exists(HttpHeaders.RETRY_AFTER));
+  }
+
+  /**
+   * Looks codes up until the recipient's budget is spent.
+   *
+   * @return whole seconds that surely pass before it admits another lookup
+   */
+  private long spendTheLookups() {
+    while (true) {
+      try {
+        lookup.open(UNKNOWN_CODE, recipient);
+      } catch (NotFoundException _) {
+        continue;
+      } catch (RateLimitExceededException refused) {
+        return refused.getRetryAfterSeconds() - 1;
+      }
+    }
   }
 
   @Test

@@ -34,7 +34,7 @@ import {
     tickAim,
     walkAim,
 } from '/js/traderoute/flight-aims.js';
-import { isLost, lossOf, NOT_THERE, SWITCHED_OFF } from '/js/traderoute/lost-answer.js';
+import { lossOf, NOT_THERE, SWITCHED_OFF } from '/js/traderoute/lost-answer.js';
 import {
     isAbout,
     noNews,
@@ -49,6 +49,7 @@ import { FLIGHT_URL } from '/js/traderoute/route-address.js';
 /** @import { Aim, Tick } from '/js/traderoute/flight-aims.js' */
 /** @import { Flight, LoadingJob } from '/js/traderoute/flight-state.js' */
 /** @import { OpenWrite, Word, WriteNews } from '/js/traderoute/open-writes.js' */
+/** @import { RouteFetch } from '/js/traderoute/route-write.js' */
 /** @import { StartAttempt } from '/js/traderoute/start-attempt.js' */
 
 /** The problem code of a write to a flight that is over. */
@@ -75,17 +76,17 @@ const REFUSALS = [
 const START_USED = 'TRADE_ROUTE_FLIGHT_START_USED';
 
 /**
- * Whether the server says for certain that a write does not count.
+ * Whether an answer of the server says for certain that a write does not count.
  *
- * @param {number} status the HTTP status, 0 without an answer
+ * @param {number} status the HTTP status
  * @param {string | undefined} code the problem code
- * @returns {boolean} false where only the flight itself tells: without an answer, after a failure of the
- *     server, on an older state and for a flight that is over
+ * @returns {boolean} false where only the flight itself tells: on an older state and for a flight that is
+ *     over
  */
 function isRefused(status, code) {
     return (
         REFUSALS.includes(code ?? '') ||
-        (status >= REFUSED && !isLost(status) && status !== NOT_THERE && status !== CONFLICT)
+        (status >= REFUSED && status !== NOT_THERE && status !== CONFLICT)
     );
 }
 
@@ -110,7 +111,7 @@ function isRefused(status, code) {
  *
  * @typedef {object} FlightPorts
  * @property {string} home where the flight is read and started
- * @property {Pick<KrtFetchApi, 'write' | 'getJson'>} fetch the requests; a read without a body says
+ * @property {RouteFetch} fetch the requests; a read without a body says
  *     that nobody flies
  * @property {() => boolean} online whether the browser has a connection
  * @property {() => boolean} visible whether somebody can see the page
@@ -549,10 +550,10 @@ export class FlightStore {
                     sent.refused = isRefused(status, problem?.code);
                     sent.used = problem?.code === START_USED;
                     sent.isOver = problem?.code === NO_FLIGHT;
-                    sent.told = isLost(status) ? null : false;
+                    sent.told = false;
                     return true;
                 },
-                onNetworkError: () => true,
+                onLost: () => {},
             });
             const none = { ok: false, status: 0, body: null };
             const settled = await this.within(answer, none);

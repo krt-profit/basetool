@@ -19,10 +19,11 @@
 
 /** Runs a route job to its end for an action that needs its result (REQ-TRADE-105). */
 
-import { krtFetch } from '/js/kernel/krt-fetch.js';
-import { showFrontendErrorToast } from '/js/kernel/toast.js';
+import { ReadFailure } from '/js/traderoute/last-wish.js';
+import { sayOnPage, takeBackOnPage } from '/js/traderoute/page-notice.js';
 import { isEnded, RouteJobs } from '/js/traderoute/route-job.js';
 import { routeText } from '/js/traderoute/route-text.js';
+import { routeFetch } from '/js/traderoute/route-write.js';
 
 /** @import { RouteJob } from '/js/traderoute/route-job.js' */
 /** @import { ComputedRoute } from '/js/traderoute/route-work.js' */
@@ -46,17 +47,16 @@ export function firstRoute({ id, status, result }) {
  *
  * @param {string} url where the job starts
  * @param {unknown} [payload] the body of the request
- * @returns {Promise<{ job: RouteJob, route: ComputedRoute } | null>} the ended job with its route,
- *     or null after the member was told why there is none
+ * @returns {Promise<{ job: RouteJob, route: ComputedRoute }>} the ended job with its route
+ * @throws {ReadFailure} when there is none
  */
 export function computeRoute(url, payload) {
-    return new Promise((resolve) => {
+    return new Promise((resolve, reject) => {
         const fail = (/** @type {string | null | undefined} */ reason) => {
-            showFrontendErrorToast(reason ?? routeText('mission.notComputable'));
-            resolve(null);
+            reject(new ReadFailure(reason ?? routeText('mission.notComputable')));
         };
         const jobs = new RouteJobs({
-            fetch: krtFetch,
+            fetch: routeFetch,
             later: (run, delay) => window.setTimeout(run, delay),
             cancel: (handle) => window.clearTimeout(handle),
             onJob: (job) => {
@@ -66,7 +66,12 @@ export function computeRoute(url, payload) {
                 else fail(null);
             },
             onRefused: ({ message }) => fail(message),
-            onLost: () => fail(null),
+            onLost: () => fail(routeText('mission.lost')),
+            onSwitched: (isOff) => {
+                const text = routeText('status.off');
+                if (isOff) sayOnPage(text);
+                else takeBackOnPage(text);
+            },
         });
         void jobs.startAt(url, payload, (body) => body);
     });

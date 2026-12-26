@@ -28,6 +28,10 @@ import { job } from './route-harness.mjs';
 const JOBS = '/api/proxy/trade-routes/jobs';
 const MARKS = `PUT ${FLIGHT}/flight-1/marks`;
 const REPLAN = `POST ${JOBS}/replan`;
+
+/** How long the page waits before it asks for a job again, in milliseconds. */
+const ASK_AFTER = 2_000;
+
 const SOLD_OUT = { terminalId: 'a', commodityId: 'gold', side: 'PURCHASE', remainingScu: 3 };
 const CHANGE = { keptPlan: false, before: { profit: 1000 }, lines: [] };
 
@@ -128,6 +132,33 @@ test('new prices change nothing until the member checks the route', async () => 
     assert.deepEqual(page.did.successes, []);
 });
 
+test('an edit whose job meets the switched-off route tool says so until the tool answers', async () => {
+    const state = flight(['a', 'b'], { pricesChanged: true });
+    let answer = { status: 404, body: { code: 'TRADE_ROUTES_DISABLED', detail: 'off' } };
+    const page = await openFlight(state, {
+        [REPLAN]: () => ({ status: 202, body: job([], { status: 'RUNNING' }) }),
+        [`GET ${JOBS}/job`]: () => answer,
+    });
+    const line = () => page.view().querySelector('#flight-editing');
+    await page.press('[data-route-edit="check"]');
+    assert.match(line().textContent, /^edit\.running/);
+
+    await page.elapse(ASK_AFTER);
+    assert.match(line().textContent, /^status\.off/);
+    assert.match(line().className, /alert-warning/);
+
+    answer = { body: job([], { status: 'RUNNING' }) };
+    await page.elapse(ASK_AFTER * 2);
+    assert.match(line().textContent, /^edit\.running/);
+
+    page.held.state = later(state, { pricesChanged: false, routeCounter: 1 });
+    answer = { body: job([{ ...state.route, change: CHANGE }]) };
+    await page.elapse(ASK_AFTER);
+    assert.ok(line() === null);
+    assert.match(page.view().querySelector('[data-flight-card]').textContent, /step\.checked/);
+    assert.deepEqual(page.did.errors, []);
+});
+
 test('a further edit and storing the route start from the flight, never from the job before', async () => {
     const SAVE = 'POST /api/proxy/trade-routes/saved';
     const state = flight(['a', 'b'], { routeCounter: 4 });
@@ -165,7 +196,7 @@ test('every write to the flight and every edit of it names the kind of device', 
     await page.press('[data-route-edit="check"]');
     assert.equal(device(REPLAN), 'DESKTOP');
 
-    page.resize(true);
+    page.resize(false);
     await page.press('[data-route-edit="mark"]');
     page.document.getElementById('route-mark-left').value = '3';
     page.document.getElementById('route-mark-form').onsubmit({ preventDefault() {} });
@@ -327,6 +358,7 @@ test('the dialogs of a page edit the route they were opened for last', async () 
         choices: { commodity: () => ({ name: 'Gold' }), limits: { routeStops: 10 } },
         route: () => ({ stops: [{ terminalName: name }] }),
         nameOf: () => name,
+        held: () => () => true,
         mark: async () => {
             marked.push(name);
             return false;

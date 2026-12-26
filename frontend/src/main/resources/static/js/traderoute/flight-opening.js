@@ -24,6 +24,7 @@ import { showEnd } from '/js/traderoute/flight-end.js';
 import { flightHeading } from '/js/traderoute/flight-head.js';
 import { openFlight } from '/js/traderoute/flight-layer.js';
 import { flightTools } from '/js/traderoute/flight-tools.js';
+import { askLast } from '/js/traderoute/last-wish.js';
 import { memberFlight } from '/js/traderoute/member-flight.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
@@ -37,13 +38,17 @@ function forgetFlight() {
 }
 
 /**
- * Opens the flight the member flies.
+ * Opens the flight the member flies, unless the page takes another press until it is read.
  *
  * @param {RouteChoices} choices the choices, which know the terminals and commodities
  * @param {BuildOn} buildOn starts a route where the flight ended
  */
 export async function continueFlight(choices, buildOn) {
-    const read = await memberFlight.read();
+    const answer = await askLast({ what: 'flight' }, async () => ({
+        read: await memberFlight.read(),
+    }));
+    if (!answer) return;
+    const { read } = answer;
     if (!read || !memberFlight.flight) {
         showFrontendErrorToast(routeText(read ? 'flight.none' : 'flight.lost'));
         forgetFlight();

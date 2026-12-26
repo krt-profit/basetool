@@ -147,7 +147,7 @@ class DialogA11yE2eTest {
     if (STACK.managesStack()) {
       BackendSeeder seeder = new BackendSeeder();
       seeder.ensureIridiumMembership(USERNAME, PASSWORD);
-      seeder.switchTradeRoutesOn(USERNAME, PASSWORD);
+      RouteTool.switchOn(browser, STACK.baseUrl(), USERNAME, PASSWORD);
       SEEDED_DETAILS.add("/trade-routes/code/0000000000");
       String missionId = seeder.createMission(USERNAME, PASSWORD, "E2E Dialog Mission", false);
       SEEDED_DETAILS.add("/missions/" + missionId);

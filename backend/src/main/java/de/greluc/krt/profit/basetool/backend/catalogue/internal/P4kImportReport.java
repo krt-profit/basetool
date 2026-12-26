@@ -510,22 +510,25 @@ public final class P4kImportReport {
    * @param guid the record's P4K GUID
    * @param reason why the record is on the review list
    * @param rowId the Basetool row, or {@code null}
+   * @return {@code false} when an admin closed the case
    */
-  public void review(
+  public boolean review(
       @NotNull P4kKind kind,
       @NotNull P4kRecord record,
       @NotNull UUID guid,
       @NotNull P4kReviewReason reason,
       @Nullable UUID rowId) {
     P4kReviewKey key = new P4kReviewKey(kind, guid, reason);
-    if (adminClosed.contains(key)
-        || reviews.putIfAbsent(key, new ReviewFinding(kind, guid, reason, rowId)) != null) {
-      return;
+    if (adminClosed.contains(key)) {
+      return false;
     }
-    tally(kind).review++;
-    P4kImportChange change = row(kind, record, P4kChangeType.REVIEW);
-    change.setFieldName(reason.name());
-    add(change);
+    if (reviews.putIfAbsent(key, new ReviewFinding(kind, guid, reason, rowId)) == null) {
+      tally(kind).review++;
+      P4kImportChange change = row(kind, record, P4kChangeType.REVIEW);
+      change.setFieldName(reason.name());
+      add(change);
+    }
+    return true;
   }
 
   /**

@@ -81,7 +81,8 @@ report_host_scripts() {
   for rel in "${HS_MISSING[@]}"; do
     log "host scripts: WARN ${rel} is missing, the manifest of the ${label} lists it"
   done
-  log "host scripts: WARN install the scripts of that release with the role (ansible-playbook site.yml --tags deploy,scripts, run from its tag; docs/deployment.md, Before a promotion: the host scripts)"
+  no_automatic_run_repeats_this \
+    || log "host scripts: WARN install the scripts of that release with the role (ansible-playbook site.yml --tags deploy,scripts, run from its tag; docs/deployment.md, Before a promotion: the host scripts)"
 }
 
 forget_host_scripts_metric() {
@@ -130,6 +131,8 @@ assert_host_scripts_current_or_die() {
   # shellcheck disable=SC2034
   PRE_GATE_GUARD=false
   rm -f "${KEYCLOAK_SPI_STAGE_JAR}"
-  write_deploy_metric failure
-  fail "HOST SCRIPTS: [${apply}] on this host are not the ones this release was built with, and they are what applies it. Nothing was changed. Install that release's scripts first: run the role from its tag with --tags deploy,scripts (docs/deployment.md, Before a promotion: the host scripts); the next tick then applies the release. Break-glass: deploy.sh --force, or BASETOOL_REQUIRE_CURRENT_SCRIPTS=false"
+  if no_automatic_run_repeats_this; then
+    refuse "HOST SCRIPTS: [${apply}] on this host are not the ones this release was built with. Nothing was changed. An older release is applied by this host's newer scripts, since its own may not know --install-only: $(repeat_command --force)"
+  fi
+  refuse "HOST SCRIPTS: [${apply}] on this host are not the ones this release was built with, and they are what applies it. Nothing was changed. Install that release's scripts first: run the role from its tag with --tags deploy,scripts (docs/deployment.md, Before a promotion: the host scripts); the next tick then applies the release. Break-glass: $(repeat_command --force), or BASETOOL_REQUIRE_CURRENT_SCRIPTS=false"
 }

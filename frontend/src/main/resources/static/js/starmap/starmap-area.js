@@ -113,7 +113,7 @@ export class MapArea {
          * @type {string | null}
          */
         this.kept = null;
-        this.glide = new Glide(first, () => this.stage.draw(), {
+        this.glide = new Glide(first, (moving) => this.stage.step(moving), {
             request: (step) => window.requestAnimationFrame(step),
             cancel: (handle) => window.cancelAnimationFrame(handle),
             still: () => window.matchMedia(REDUCED_MOTION).matches,
@@ -305,8 +305,8 @@ export class MapArea {
             now: performance.now(),
         });
         const { focus, listed } = this.place;
-        if (focus === before.focus && listed === before.listed) this.stage.redraw();
-        else this.onStep(before);
+        this.stage.move();
+        if (focus !== before.focus || listed !== before.listed) this.onStep(before);
     }
 
     /** Binds keys, gestures and buttons. */
@@ -340,7 +340,7 @@ export class MapArea {
                 this.kept = null;
                 this.glide.finish();
                 this.navigator.view.pan(dx, dy, this.stage.size(), this.place.focus);
-                this.stage.redraw();
+                this.stage.move();
             },
             onZoom: (factor, about) => this.zoomBy(factor, about),
         });

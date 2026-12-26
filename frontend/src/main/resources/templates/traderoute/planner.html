@@ -21,6 +21,7 @@
         <span th:text="#{traderoute.planner.lost}">Die Auswahl l&auml;sst sich gerade nicht laden.</span>
         <button type="button" class="btn btn-outline" id="route-lost-retry" th:text="#{traderoute.page.retry}">Erneut versuchen</button>
     </div>
+    <p class="alert alert-warning" role="alert" hidden data-page-notice data-testid="route-page-notice"></p>
     <div id="route-planner" th:data-live-sync-topic="${routesLiveSyncTopic}" th:data-saved-route="${savedRoute}" th:data-flown-flight="${flownFlight}">
     <div class="route-columns" id="route-content" hidden>
         <aside class="route-columns__request">
@@ -28,7 +29,7 @@
         </aside>
         <section class="route-columns__result">
             <div class="route-source" id="route-source" hidden data-testid="route-source"></div>
-            <div class="alert alert-info route-status" id="route-status" role="status" hidden data-testid="route-status"></div>
+            <div class="alert alert-info route-status" id="route-status" role="status" tabindex="-1" hidden data-testid="route-status"></div>
             <div class="alert alert-info route-status" id="route-news" role="status" hidden data-testid="route-news"></div>
             <div class="alert alert-warning route-status" id="route-changed" role="status" hidden data-testid="route-changed">
                 <span th:text="#{traderoute.planner.changed}">Die Anfrage passt nicht mehr zur gezeigten Route.</span>

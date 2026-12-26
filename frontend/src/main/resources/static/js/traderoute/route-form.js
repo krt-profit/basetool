@@ -77,6 +77,8 @@ export class RouteForm {
         this.choices = choices;
         this.draft = draft;
         this.ports = ports;
+        /** The numbers that were cut to their limit, which the form says until they change. */
+        this.cut = /** @type {Set<string>} */ (new Set());
         this.picks = new RoutePicks(form, choices);
         this.ships = new RouteShips(
             this.part('[data-route-ships]'),
@@ -106,12 +108,27 @@ export class RouteForm {
     }
 
     /**
-     * Shows another draft. A rating limit nobody can choose is dropped.
+     * Shows another draft. A rating limit nobody can choose is dropped, and a number above today's limit
+     * is cut to it.
      *
      * @param {RouteDraft} draft the draft
      */
     show(draft) {
+        this.cut.clear();
+        this.update(draft);
+    }
+
+    /**
+     * Shows a change of the draft that the member did not make in the form. What was cut before stays
+     * named.
+     *
+     * @param {RouteDraft} draft the changed draft
+     */
+    update(draft) {
         this.draft = draft;
+        const { searchStops, timeLimitMinutes } = this.choices.limits;
+        this.cutTo('maxStops', searchStops);
+        this.cutTo('timeLimitMinutes', timeLimitMinutes);
         for (const select of this.stepFields()) {
             const { holder, name } = at(draft, select.dataset.routeNumber ?? '');
             const listed = [...select.querySelectorAll('option')].some(
@@ -122,6 +139,19 @@ export class RouteForm {
         this.picks.show(draft);
         this.renderShips();
         this.render();
+    }
+
+    /**
+     * Cuts a number of the draft to its limit.
+     *
+     * @param {'maxStops' | 'timeLimitMinutes'} name the name of the number
+     * @param {number} most the limit
+     */
+    cutTo(name, most) {
+        const { draft } = this;
+        if ((draft[name] ?? 0) <= most) return;
+        draft[name] = most;
+        this.cut.add(name);
     }
 
     /** Draws the ship list and what depends on it. */
@@ -192,7 +222,8 @@ export class RouteForm {
         for (const place of this.form.querySelectorAll('.krt-toggles')) {
             /** @type {HTMLElement} */ (place.parentElement).hidden = place.childElementCount === 0;
         }
-        const { searchStops } = this.choices.limits;
+        const { searchStops, timeLimitMinutes } = this.choices.limits;
+        this.part('#route-time-limit').setAttribute('max', String(timeLimitMinutes));
         krtHtml.set(
             this.part('[data-route-stops]'),
             Array.from(
@@ -212,7 +243,6 @@ export class RouteForm {
             draft.timeLimitMinutes = null;
         }
         this.clearStartError();
-        draft.maxStops = Math.min(draft.maxStops, choices.limits.searchStops);
         this.renderControls(timeless);
         this.part('[data-route-end-field]').hidden = draft.roundTrip;
         this.part('[data-route-end-back]').hidden = !draft.roundTrip;
@@ -226,6 +256,17 @@ export class RouteForm {
             'stops.later',
             choices.limits.routeStops,
         );
+        const cuts = [];
+        for (const line of this.form.querySelectorAll('[data-route-cut]')) {
+            const { routeCut = '' } = /** @type {HTMLElement} */ (line).dataset;
+            const { holder, name } = at(draft, routeCut);
+            const isCut = this.cut.has(routeCut) && holder[name] !== null;
+            line.textContent = isCut ? routeText(`cut.${routeCut}`, decimal(holder[name])) : '';
+            /** @type {HTMLElement} */ (line).hidden = !isCut;
+            if (isCut) cuts.push(line.textContent);
+        }
+        this.part('[data-route-cuts]').textContent = cuts.join(' ');
+        this.part('[data-route-cuts]').hidden = cuts.length === 0;
         for (const group of GROUPS) {
             this.part(`[data-route-summary="${group}"]`).textContent = groupSummary(
                 group,
@@ -311,6 +352,7 @@ export class RouteForm {
         if (routeSet === 'objective') {
             chooseObjective(draft, /** @type {Objective} */ (value));
         } else if (routeSet) {
+            this.cut.delete(routeSet);
             const { holder, name } = at(draft, routeSet);
             holder[name] = typeof holder[name] === 'number' ? Number(value) : value;
         } else if (routeToggle) {
@@ -405,6 +447,8 @@ export class RouteForm {
                     : Number(empty)
                 : Math.min(Math.max(Number(text), least), most);
         field.value = holder[name] === null ? '' : String(holder[name]);
+        this.cut.delete(path);
+        if (Number(text) > most) this.cut.add(path);
     }
 
     /** @returns {HTMLElement} the searchable input that chooses the start */

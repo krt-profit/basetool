@@ -62,6 +62,19 @@ public class UnitRouteBackendClient {
   }
 
   /**
+   * Lists the routes of one unit.
+   *
+   * @param unitId the unit
+   * @return the routes by name
+   */
+  @NotNull
+  public List<UnitRouteSummary> list(@NotNull UUID unitId) {
+    List<UnitRouteSummary> routes =
+        backendApiClient.get(ROUTES + "?orgUnitId={unitId}", ROUTE_LIST, unitId);
+    return routes == null ? List.of() : routes;
+  }
+
+  /**
    * Tells whether the member reads the routes of every unit.
    *
    * @return {@code false} as well when the backend gives no answer

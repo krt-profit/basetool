@@ -234,7 +234,7 @@ test('a dialog that got no answer says that saving is unclear', async () => {
     page.document.getElementById('route-save-name').value = 'Tour';
     page.document.getElementById('route-save-form').fire('submit');
     await page.settle();
-    assert.match(page.document.getElementById('route-save-state').textContent, /store\.unknown/);
+    assert.match(page.dialogNotice('route-save-modal'), /^store\.unknown/);
 });
 
 /** Takes the second stop off while nobody answers. */

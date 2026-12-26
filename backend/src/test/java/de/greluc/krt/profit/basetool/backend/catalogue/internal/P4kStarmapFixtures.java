@@ -64,7 +64,13 @@ record P4kStarmapFixtures(
 
   /** The fields of a record a test may add to an object; one it leaves out states none. */
   private static final List<String> STATED_FIELDS =
-      List.of("quantumTravelData", "blockTravel", "amenities", "affiliation", "jurisdiction");
+      List.of(
+          "quantumTravelData",
+          "blockTravel",
+          "navIcon",
+          "amenities",
+          "affiliation",
+          "jurisdiction");
 
   /**
    * Returns a stored object as an admin sees it.

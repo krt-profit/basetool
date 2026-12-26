@@ -24,6 +24,8 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import java.util.List;
 import java.util.function.BiConsumer;
+import java.util.function.BiPredicate;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
@@ -32,7 +34,7 @@ import org.jetbrains.annotations.Unmodifiable;
  * The facts of a kind the import mirrors one to one from a record into a column, each attested with
  * the origin the record states for it (REQ-P4K-085). A fact the source leaves out clears its
  * column; one the catalogue cannot read or does not tell about keeps the stored value without
- * attesting it.
+ * attesting it, unless that value is outdated.
  *
  * @param facts the mirrored columns
  * @param <R> the record type
@@ -57,6 +59,8 @@ record P4kMirroredFacts<R, E>(@NotNull List<Fact<R, E, ?>> facts) {
    * @param setter writes the value
    * @param stated reads the record's value with its origin
    * @param label renders a value for the change report
+   * @param outdated whether the row's stored value no longer belongs to the record, so that it goes
+   *     even when the catalogue gives no other
    * @param <R> the record type
    * @param <E> the row type
    * @param <V> the value type
@@ -66,7 +70,26 @@ record P4kMirroredFacts<R, E>(@NotNull List<Fact<R, E, ?>> facts) {
       @NotNull Function<E, V> stored,
       @NotNull BiConsumer<E, V> setter,
       @NotNull Function<R, P4kSourced<V>> stated,
-      @NotNull Function<V, String> label) {
+      @NotNull Function<V, String> label,
+      @NotNull BiPredicate<R, E> outdated) {
+
+    /**
+     * Creates a column whose stored value is never outdated.
+     *
+     * @param column the column
+     * @param stored reads the stored value
+     * @param setter writes the value
+     * @param stated reads the record's value with its origin
+     * @param label renders a value for the change report
+     */
+    Fact(
+        @NotNull String column,
+        @NotNull Function<E, V> stored,
+        @NotNull BiConsumer<E, V> setter,
+        @NotNull Function<R, P4kSourced<V>> stated,
+        @NotNull Function<V, String> label) {
+      this(column, stored, setter, stated, label, (_, _) -> false);
+    }
 
     /**
      * Creates a column whose values the report shows as they are.
@@ -89,12 +112,12 @@ record P4kMirroredFacts<R, E>(@NotNull List<Fact<R, E, ?>> facts) {
     }
 
     private void mirror(@NotNull R record, @NotNull E row, @NotNull P4kRowWriter writer) {
-      writer.mirrorSourced(
-          column,
-          stored.apply(row),
-          stated.apply(record),
-          value -> setter.accept(row, value),
-          label);
+      P4kSourced<V> value = stated.apply(record);
+      Consumer<V> write = incoming -> setter.accept(row, incoming);
+      if (value.keepsStored() && outdated.test(record, row)) {
+        writer.mirror(column, stored.apply(row), null, write, label);
+      }
+      writer.mirrorSourced(column, stored.apply(row), value, write, label);
     }
 
     @NotNull

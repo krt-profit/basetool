@@ -27,6 +27,33 @@ import { CHOICES, SHIPS, TEXTS } from './route-harness.mjs';
 
 const TEMPLATES = new URL('../src/main/resources/templates/traderoute/', import.meta.url);
 
+/** What the frontend serves, one `address METHOD -> …` a line. */
+const SERVED = readFileSync(
+    new URL('../src/test/resources/security/route-gate-snapshot.txt', import.meta.url),
+    'utf8',
+)
+    .split('\n')
+    .map((line) => /^(\/api\/\S+) ([A-Z]+) ->/.exec(line))
+    .filter(Boolean)
+    .map(([, address, method]) => ({
+        method,
+        address: new RegExp(`^${address.replace(/\{[^}]+\}/g, '[^/]+')}$`),
+    }));
+
+/** Whether the frontend serves an address. */
+const isServed = (method, url) =>
+    SERVED.some((route) => route.method === method && route.address.test(url.split('?')[0]));
+
+/** Whether an answer means that the application did not answer, as the kernel tells it. */
+const isMaintenance = (status, headers) =>
+    status === 0 ||
+    status === 502 ||
+    status === 504 ||
+    (status === 503 && headers['X-Basetool-Maintenance'] === '1');
+
+/** The answer of the edge for an application that does not answer. */
+export const EDGE = { status: 503, headers: { 'X-Basetool-Maintenance': '1' } };
+
 /** What stands in for the modules that need a browser. */
 const STUBS = {
     '/js/kernel/krt-fetch.js': 'export const krtFetch = window.krtFetch;',
@@ -92,6 +119,40 @@ class PageNode {
 /** Names a dialog, which a script hands over as its id or as its element. */
 const idOf = (dialog) => dialog.id ?? dialog;
 
+/** The codes of a refused write whose page can be loaded anew. */
+const STALE = ['OPTIMISTIC_LOCK', 'PESSIMISTIC_LOCK'];
+
+/** Makes an answer that arrives when the test says so. */
+export function later() {
+    let arrive;
+    const answer = new Promise((resolve) => (arrive = resolve));
+    return {
+        answer,
+        arrive: async (value) => {
+            arrive(value);
+            await settle();
+        },
+    };
+}
+
+/**
+ * Makes the answers of one address, each of which arrives when the test says so.
+ *
+ * @returns {{ next: () => Promise<any>, arrive: (nth: number, value: any) => Promise<void>, count: () => number }}
+ *     answers the next request, lets the answer to one arrive, and counts the requests
+ */
+export function laterEach() {
+    const answers = [];
+    return {
+        next: () => {
+            answers.push(later());
+            return answers.at(-1).answer;
+        },
+        arrive: (nth, value) => answers[nth].arrive(value),
+        count: () => answers.length,
+    };
+}
+
 /** Waits until every promise that is due has run. */
 export const settle = async () => {
     for (let round = 0; round < 5; round += 1) {
@@ -137,7 +198,9 @@ function storage() {
  * @param {string | string[]} page.entry the scripts it loads, below `static/js/traderoute`
  * @param {Record<string, (payload: any) => { status?: number, body?: unknown, headers?: object,
  *     after?: Promise<unknown> }>} page.answers the backend, one answer per `METHOD address`, held back
- *     until `after`; anything else is a 404
+ *     until `after`, or a promise of one; the status 0 is a lost connection, and anything else is a 404.
+ *     An address the frontend does not serve fails the test. After a lost connection or an answer of the
+ *     edge, error messages stay silent until the next regular answer
  * @param {Record<string, string>} [page.data] the data of the page's root element
  * @param {string} [page.root] the id of that element
  * @param {string} [page.topic] the member's room, which the bar of a running flight hears
@@ -147,11 +210,11 @@ function storage() {
  * @param {string} [page.around] further markup of the page
  * @param {boolean} [page.narrow] whether the page has the width of a phone
  * @param {Record<string, Promise<any>>} [page.slow] the reads that wait, each with what it answers
- * @param {boolean} [page.real] whether requests and toasts go through the real modules of the kernel;
- *     an answer with the status 0 is a lost connection
+ * @param {boolean} [page.real] whether requests and toasts go through the real modules of the kernel
  * @param {boolean} [page.agrees] what the member answers when the page asks, until `say` changes it to
  *     another answer or to the promise of one
- * @returns {Promise<any>} the document, what was asked and shown, and the exports of the scripts
+ * @returns {Promise<any>} the document, what was asked and shown, the messages the member sees in the
+ *     lines of the page and of a dialog, and the exports of the scripts
  */
 export async function openPage({
     templates,
@@ -177,6 +240,8 @@ export async function openPage({
     const did = {
         asked: [],
         errors: [],
+        muted: [],
+        reloads: 0,
         successes: [],
         opened: [],
         closed: [],
@@ -188,8 +253,16 @@ export async function openPage({
         swapped: [],
         observed: [],
         questions: [],
+        widths: [],
     };
-    const answer = (method, url, payload, sent = {}) => {
+    let isDown = false;
+    const showError = (text) => (isDown ? did.muted : did.errors).push(text);
+    const answer = async (method, url, payload, sent = {}) => {
+        if (!isServed(method, url)) {
+            setImmediate(() => {
+                throw new Error(`the frontend does not serve ${method} ${url}`);
+            });
+        }
         did.asked.push({
             call: `${method} ${url}`,
             payload: structuredClone(payload),
@@ -200,17 +273,23 @@ export async function openPage({
             body = null,
             headers = {},
             after,
-        } = answers[`${method} ${url}`]?.(payload) ?? { status: 404, body: { code: 'NOT_FOUND' } };
-        return {
-            status,
-            body: structuredClone(body),
-            headers,
-            ok: status > 0 && status < 400,
-            after,
+        } = (await answers[`${method} ${url}`]?.(payload)) ?? {
+            status: 404,
+            body: { code: 'NOT_FOUND' },
         };
+        const told = structuredClone(body);
+        await after;
+        isDown = isMaintenance(status, headers);
+        return { status, body: told, headers, ok: status >= 200 && status < 400 };
+    };
+    /** Shows a refusal nobody took care of; one of an older state offers to load the page anew. */
+    const refuse = async (status, body, errorMessage) => {
+        showError(body?.detail ?? errorMessage);
+        if (status === 409 && STALE.includes(body?.code) && (await sure)) did.reloads += 1;
     };
     let sure = agrees;
     const tab = storage();
+    const shown = new Set();
     const browser = storage();
     if (work) tab.setItem('trade_route_work', JSON.stringify(work));
     if (form) browser.setItem('trade_route_request', JSON.stringify(form));
@@ -219,10 +298,18 @@ export async function openPage({
         krtI18nText: (value) => value,
         addEventListener: (type, run) => (did.heard[type] ??= []).push(run),
         navigator: { onLine: true },
-        matchMedia: (query) => ({
-            matches: narrow === query.includes('max-width'),
-            addEventListener() {},
-        }),
+        matchMedia: (text) => {
+            const isMet = () => narrow === text.includes('max-width');
+            const query = {
+                matches: isMet(),
+                addEventListener: (_type, hear) =>
+                    did.widths.push(() => {
+                        query.matches = isMet();
+                        hear();
+                    }),
+            };
+            return query;
+        },
         sessionStorage: tab,
         localStorage: browser,
         location: {
@@ -239,19 +326,23 @@ export async function openPage({
         setTimeout: (run, delay) => did.timers.push({ run, delay }),
         clearTimeout: (handle) => delete did.timers[handle - 1],
         krtFetch: {
-            write: async (request) => {
-                const { method, url, payload, onSuccess, onError, errorMessage } = request;
-                const { ok, status, body, headers, after } = answer(
+            write: async (options) => {
+                const { method, url, payload, onSuccess, errorMessage } = options;
+                const { ok, status, body, headers } = await answer(
                     method,
                     url,
                     payload,
-                    request.headers,
+                    options.headers,
                 );
-                await after;
-                if (status === 0) request.onNetworkError?.();
-                else if (ok) onSuccess?.(body);
-                else if (!(await onError?.(status, body, { headers: new Headers(headers) })))
-                    did.errors.push(body?.detail ?? errorMessage);
+                if (status === 0) {
+                    if (!(await options.onNetworkError?.())) showError(errorMessage);
+                    return { ok: false, status, body: null };
+                }
+                if (ok) onSuccess?.(body);
+                else if (
+                    !(await options.onError?.(status, body, { headers: new Headers(headers) }))
+                )
+                    await refuse(status, body, errorMessage);
                 return { ok, status, body };
             },
             swap: async ({ container }) => {
@@ -260,7 +351,7 @@ export async function openPage({
             },
             getJson: async (url) => {
                 if (slow[url]) return slow[url];
-                const { ok, status, body } = answer('GET', url);
+                const { ok, status, body } = await answer('GET', url);
                 if (ok) return body;
                 throw Object.assign(new Error('read'), { status, problem: body });
             },
@@ -273,12 +364,22 @@ export async function openPage({
             },
         },
         krtModal: {
-            open: (dialog) => did.opened.push(idOf(dialog)),
-            close: (dialog) => did.closed.push(idOf(dialog)),
+            open: (dialog) => {
+                did.opened.push(idOf(dialog));
+                shown.add(idOf(dialog));
+            },
+            close: (dialog) => {
+                const id = idOf(dialog);
+                did.closed.push(id);
+                shown.delete(id);
+                document.getElementById(id)?.fire('close');
+            },
+            isOpen: (dialog) => shown.has(idOf(dialog)),
+            topmost: () => (shown.size > 0 ? [...shown].at(-1) : null),
             layerRoot: () => document.body,
         },
         toasts: {
-            showFrontendErrorToast: (text) => did.errors.push(text),
+            showFrontendErrorToast: showError,
             showFrontendSuccessToast: (text) => did.successes.push(text),
             showKrtConfirm: async (_title, text) => {
                 did.questions.push(text);
@@ -305,7 +406,7 @@ export async function openPage({
         Object.assign(globalThis, {
             setTimeout: window.setTimeout,
             fetch: async (url, { method = 'GET', body, headers } = {}) =>
-                response(answer(method, url, body && JSON.parse(body), headers)),
+                response(await answer(method, url, body && JSON.parse(body), headers)),
         });
     }
     const module = scriptOf([entry].flat(), real).runInThisContext();
@@ -315,6 +416,7 @@ export async function openPage({
         module,
         window,
         document,
+        answers,
         did,
         asked: (call) => did.asked.filter((request) => request.call === call),
         kept: () => JSON.parse(tab.getItem('trade_route_work')),
@@ -322,8 +424,19 @@ export async function openPage({
         say: (answered) => {
             sure = answered;
         },
-        resize: (phone) => {
-            narrow = phone;
+        notice: () => {
+            const line = document.querySelector('[data-page-notice]');
+            return line.hidden ? null : line.textContent;
+        },
+        dialogNotice: (id) => {
+            const line = document.querySelector(`#${id} [data-dialog-notice]`);
+            return line.closest('[hidden]') ? null : line.textContent;
+        },
+        dismiss: (id) => window.krtModal.close(id),
+        dialog: () => window.krtModal.topmost(),
+        resize: (isWide) => {
+            narrow = !isWide;
+            did.widths.forEach((hear) => hear());
         },
         press: async (selector) => {
             const button = document.querySelector(selector);

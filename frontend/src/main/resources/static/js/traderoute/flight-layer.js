@@ -23,6 +23,8 @@ import { krtModal } from '/js/kernel/krt-modal.js';
 import { showFrontendSuccessToast } from '/js/kernel/toast.js';
 import { flightKey } from '/js/traderoute/flight-text.js';
 import { FlightView } from '/js/traderoute/flight-view.js';
+import { dropWish } from '/js/traderoute/last-wish.js';
+import { openDialog } from '/js/traderoute/own-dialog.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
 /** @import { Flight } from '/js/traderoute/flight-state.js' */
@@ -127,6 +129,7 @@ export function openFlight(ports) {
         'close',
         () => {
             open = false;
+            dropWish();
             leave();
             content.replaceChildren();
             onClosed?.();
@@ -134,5 +137,5 @@ export function openFlight(ports) {
         { once: true },
     );
     name();
-    krtModal.open(layer, { focus: host.querySelector('#flight-step') });
+    openDialog(LAYER, { focus: host.querySelector('#flight-step') });
 }

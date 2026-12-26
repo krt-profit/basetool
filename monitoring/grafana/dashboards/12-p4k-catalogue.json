@@ -1013,7 +1013,7 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "description": "Live UEX cities and space stations without a storage place whose proposal was not dismissed: 'proposed' has an open proposal, 'waiting' links to no starmap object yet. REQ-P4K-086, REQ-OBS-022.",
+      "description": "Live UEX cities and space stations without a storage place whose proposal was not dismissed: 'proposed' has an open proposal, 'waiting' links to no starmap object, or to one that left the game or was hidden. REQ-P4K-086, REQ-OBS-022.",
       "id": 37,
       "title": "UEX places without a storage place",
       "type": "stat",

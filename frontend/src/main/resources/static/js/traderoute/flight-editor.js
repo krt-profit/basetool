@@ -116,7 +116,13 @@ export class FlightEditor {
             },
             onRefused: (refusal) => void this.refuse(refusal),
             onLost: (_id, gone) => void this.settle(gone ? false : null),
+            onSwitched: () => ports.draw(),
         });
+    }
+
+    /** @returns {boolean} whether the route tool was switched off when the running edit was last read */
+    get isOff() {
+        return this.jobs.isOff;
     }
 
     /** @returns {boolean} whether something changes the route already, which every other edit waits for */

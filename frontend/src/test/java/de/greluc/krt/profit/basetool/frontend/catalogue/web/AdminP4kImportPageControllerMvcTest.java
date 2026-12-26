@@ -242,7 +242,8 @@ class AdminP4kImportPageControllerMvcTest {
             "'reason.STARMAP_LINK_NOT_FOUND': \"UEX-Ort passt zu keinem Sternenkarten-Objekt\"",
             "'reason.STARMAP_LINK_PROTECTED': \"UEX-Ort mit Lagerort: passt nicht mehr eindeutig zu"
                 + " seinem Sternenkarten-Objekt\"",
-            "'reason.STORAGE_REGISTRATION_GONE': \"Lagerort ohne Spielerlager im Spiel\"");
+            "'reason.STORAGE_REGISTRATION_GONE': \"Lagerort ohne Spielerlager im Spiel\"",
+            "'reason.STORAGE_PLACE_OBJECT_GONE': \"Lagerort, dessen Ort nicht mehr im Spiel ist\"");
   }
 
   @Test

@@ -19,11 +19,13 @@
 
 /** Changes the shown route step by step (REQ-TRADE-048 to REQ-TRADE-064). */
 
+import { showFrontendErrorToast } from '/js/kernel/toast.js';
 import { editedStatus, editMarkup } from '/js/traderoute/route-edit-controls.js';
 import { RouteHistory } from '/js/traderoute/route-history.js';
 import { isEnded, JOB_EXPIRED, RouteJobs } from '/js/traderoute/route-job.js';
-import { jobStatus, workingStatus } from '/js/traderoute/route-status.js';
+import { jobStatus, switchedOffStatus, workingStatus } from '/js/traderoute/route-status.js';
 import { sameDraft } from '/js/traderoute/route-request.js';
+import { dropWish, ReadFailure } from '/js/traderoute/last-wish.js';
 import { withMark, withoutMark } from '/js/traderoute/route-marks.js';
 import { renewalDeviations, withoutBase } from '/js/traderoute/route-renewal.js';
 import {
@@ -36,7 +38,7 @@ import {
     without,
 } from '/js/traderoute/route-stops.js';
 import { refusedText, routeText } from '/js/traderoute/route-text.js';
-import { computedRoute, stateOf } from '/js/traderoute/route-work.js';
+import { computedRoute, holdShown, stateOf } from '/js/traderoute/route-work.js';
 
 /** @import { RouteChoices } from '/js/traderoute/route-choices.js' */
 /** @import { EditStep } from '/js/traderoute/route-history.js' */
@@ -100,6 +102,7 @@ const HOW_OF_MODE = /** @type {const} */ ({
  *     before: Route | null,
  *     again: () => void,
  *     done: (stepped: boolean) => void,
+ *     ended: Promise<boolean>,
  * }} PendingEdit
  */
 
@@ -112,6 +115,7 @@ const HOW_OF_MODE = /** @type {const} */ ({
  * @property {JobPorts['cancel']} cancel takes that back
  * @property {(work: (draft: RouteDraft) => RouteDraft) => void} changeDraft changes the working
  *     request of the form
+ * @property {() => boolean} [isSearching] whether a job is asked for that takes the place of the routes
  * @property {(position: number) => void} onInsert hears that a stop is wanted at a position
  * @property {(trade: TradeAtStop) => void} onMark hears that a trade is to be marked
  * @property {(trade: TradeAtStop) => void} onAlternatives hears that a marked trade needs another
@@ -143,6 +147,7 @@ export class RouteEditor {
             onJob: (job) => this.take(job),
             onRefused: (refusal) => this.refuse(refusal),
             onLost: () => this.fail(routeText('status.ABORTED')),
+            onSwitched: () => ports.onWaiting(),
         });
     }
 
@@ -166,6 +171,11 @@ export class RouteEditor {
     route() {
         const { job, index } = this.state();
         return /** @type {Route} */ (job.result?.routes?.[index]);
+    }
+
+    /** @returns {() => boolean} tells whether the route that shows now still does */
+    held() {
+        return holdShown(this.work);
     }
 
     /** @returns {RouteDraft} the request the shown route answers */
@@ -204,7 +214,10 @@ export class RouteEditor {
     /** @returns {boolean} whether a search runs, which every edit has to wait for */
     isLocked() {
         const { job } = this.work;
-        return this.pending?.kind === 'optimise' || (job !== null && !isEnded(job));
+        const isRunning = job !== null && !isEnded(job);
+        return (
+            isRunning || this.pending?.kind === 'optimise' || this.ports.isSearching?.() === true
+        );
     }
 
     /** @returns {EditMarkup} the controls of the shown route */
@@ -229,6 +242,7 @@ export class RouteEditor {
     status() {
         const { pending } = this;
         if (pending) {
+            if (this.jobs.isOff) return { ...switchedOffStatus(), running: true };
             const line =
                 pending.kind === 'optimise' && pending.job
                     ? jobStatus(pending.job, this.choices.limits.shortSearchStops, Date.now())
@@ -241,11 +255,16 @@ export class RouteEditor {
         return { ...editedStatus(history, state), running: false };
     }
 
-    /** Gives up the running edit. */
+    /**
+     * Gives up the running edit.
+     *
+     * @returns {boolean} whether one ran
+     */
     leave() {
-        if (this.pending) this.jobs.stop();
+        const isRunning = this.stop();
         this.jobs.leave();
         this.settle(false);
+        return isRunning;
     }
 
     /**
@@ -271,13 +290,14 @@ export class RouteEditor {
     }
 
     /**
-     * Does what an edit button asks for.
+     * Does what an edit button asks for, in place of what the page waits to open.
      *
      * @param {string} action the action
      * @param {{ stop?: string, commodity?: string, side?: string }} [about] the position of its stop,
      *     and the commodity and what the route does with it, for an action that is about them
      */
     act(action, { stop, commodity, side } = {}) {
+        dropWish();
         const index = Number(stop);
         /** @type {TradeAtStop} */
         const trade = {
@@ -539,11 +559,16 @@ export class RouteEditor {
 
     /**
      * Plans the cargo of the shown stops anew without the job of the route, which cannot be read any
-     * more (REQ-TRADE-050).
+     * more (REQ-TRADE-050). A running edit of the shown route does that itself, and one of another
+     * route is not given up for it.
      *
      * @returns {Promise<boolean>} settles once it ended: whether it became a step
+     * @throws {ReadFailure} while another route is edited
      */
-    renew() {
+    async renew() {
+        const { pending } = this;
+        if (pending?.tab === this.work.shown) return pending.ended;
+        if (pending) throw new ReadFailure(routeText('edit.otherRoute'));
         return this.run({ what: 'renewed' }, withoutBase(this.state()), {
             before: this.route(),
             again: () => this.renew(),
@@ -563,15 +588,21 @@ export class RouteEditor {
         /** @type {PromiseWithResolvers<boolean>} */
         const ended = Promise.withResolvers();
         const { kind = 'replan', mode = 'REPLAN', taken = [] } = ask;
+        const holds = this.held();
         this.pending = {
             ...ask,
-            ...about,
+            before: about.before,
+            again: () => {
+                if (holds()) about.again();
+                else showFrontendErrorToast(routeText('route.changed'));
+            },
             kind,
             edit,
             tab: this.work.shown,
             asked: edit.request ?? stateOf(this.work)?.asked ?? null,
             job: null,
             done: ended.resolve,
+            ended: ended.promise,
         };
         this.ports.onWaiting();
         this.jobs.start(kind, kind === 'replan' ? { edit, mode, taken } : { edit });

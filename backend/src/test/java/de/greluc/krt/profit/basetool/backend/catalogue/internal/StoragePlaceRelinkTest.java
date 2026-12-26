@@ -43,6 +43,7 @@ import de.greluc.krt.profit.basetool.backend.identity.api.ApprovalStatus;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.kernel.BusinessConflictException;
+import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -191,6 +192,18 @@ class StoragePlaceRelinkTest {
 
     assertThat(dangersOf(targetId)).containsExactly(5, 4);
     assertThat(dangersOf(placeId)).containsExactly(1);
+  }
+
+  @Test
+  void theFirstListingOfAnObject_followsItsGuid() {
+    Instant listed = Instant.parse("2954-01-02T03:04:05Z");
+    jdbc.update(
+        "UPDATE starmap_object SET created_at = ? WHERE id = ?", Timestamp.from(listed), targetId);
+
+    relink();
+
+    assertThat(objectRepository.findById(placeId).orElseThrow().getCreatedAt()).isEqualTo(listed);
+    assertThat(objectRepository.findById(targetId).orElseThrow().getCreatedAt()).isBefore(listed);
   }
 
   @Test

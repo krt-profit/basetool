@@ -23,6 +23,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { flight } from './flight-harness.mjs';
 import { openFlight } from './flight-page.mjs';
+import { laterEach } from './route-page.mjs';
 
 const ROUTES = '/api/proxy/trade-routes';
 const FLOWN = { flightId: 'flight-1', routeCounter: 6 };
@@ -44,9 +45,9 @@ async function adjust(extra, answers = {}) {
         page.document.getElementById('route-save-form').onsubmit({ preventDefault() {} });
         await page.settle();
     };
-    const state = page.document.getElementById('route-save-state');
+    const said = () => page.dialogNotice('route-save-modal');
     const store = (way) => page.press(`[data-flight-store="${way}"]`);
-    return { ...page, ways, submit, state, store };
+    return { ...page, ways, submit, said, store };
 }
 
 /** A flight of a unit route the member may or may not update. */
@@ -137,6 +138,24 @@ test('a new unit route starts with the unit of the source', async () => {
     assert.equal(page.document.getElementById('route-unit-unit').value, 'k');
 });
 
+test('of the dialogs that store the route only the one asked for last opens, once', async () => {
+    const reads = laterEach();
+    const targets = { body: [{ unit: { id: 'k', name: 'K' }, routes: 0, limit: 5 }] };
+    const page = await ofUnit(false, { [`GET ${ROUTES}/unit/targets`]: reads.next });
+    const opened = () => page.did.opened.filter((id) => id !== 'flight-layer');
+    await page.store('unit');
+    await page.store('save');
+    await reads.arrive(0, targets);
+    assert.deepEqual(opened(), ['route-save-modal']);
+
+    page.dismiss('route-save-modal');
+    await page.store('unit');
+    await page.store('unit');
+    await reads.arrive(1, targets);
+    assert.equal(reads.count(), 2);
+    assert.deepEqual(opened(), ['route-save-modal', 'route-unit-modal']);
+});
+
 test('a source that is gone is offered no more', async () => {
     const page = await adjust({ sourceKind: 'SAVED', savedRouteId: 'gone' });
     assert.deepEqual(page.ways(), ['save']);
@@ -168,7 +187,7 @@ test('a source deleted meanwhile says so and is offered no more', async () => {
     assert.deepEqual(page.ways(), ['save']);
 });
 
-test('a route nobody can plan today stays unsaved, and the dialog says why', async () => {
+test('a route nobody can plan today stays unsaved, and the page says why', async () => {
     const answers = [
         { status: 409, body: { code: 'TRADE_ROUTE_FLIGHT_NOT_PLANNABLE', detail: 'no plan' } },
         { status: 201, body: { id: 's2' } },
@@ -176,71 +195,32 @@ test('a route nobody can plan today stays unsaved, and the dialog says why', asy
     const page = await adjust({}, { [`POST ${ROUTES}/saved`]: () => answers.shift() });
     await page.store('save');
     await page.submit('Mein Flug');
-    assert.equal(page.state.hidden, false);
-    assert.equal(page.state.textContent, 'no plan');
-    assert.deepEqual([page.did.closed.length, page.did.errors.length], [0, 0]);
+    assert.deepEqual([page.did.closed, page.did.errors], [[], ['no plan']]);
 
     await page.submit('Mein Flug');
-    assert.equal(page.state.hidden, true);
     assert.deepEqual(page.did.closed, ['route-save-modal']);
 });
 
-test('a used-up budget says when the route can be saved', async () => {
-    const page = await adjust(
-        {},
-        {
-            [`POST ${ROUTES}/saved`]: () => ({
-                status: 429,
-                body: { code: 'TRADE_ROUTE_BUDGET_EXCEEDED', detail: 'too many' },
-                headers: { 'Retry-After': '17' },
-            }),
-        },
-    );
-    await page.store('save');
-    await page.submit('Mein Flug');
-    assert.match(page.state.textContent, /^too many status\.again<17/);
-});
-
 test('a flight that changed while the dialog was open is read again and then saved', async () => {
-    const answers = [
-        { status: 409, body: { code: 'OPTIMISTIC_LOCK', detail: 'stale' } },
-        { status: 201, body: { id: 's2' } },
-    ];
-    const page = await adjust({}, { [`POST ${ROUTES}/saved`]: () => answers.shift() });
-    await page.store('save');
-    page.held.state = { ...page.held.state, routeCounter: 7 };
-    await page.submit('Mein Flug');
-    assert.match(page.state.textContent, /^flight\.store\.changed/);
-    assert.equal(page.did.closed.length, 0);
+    for (const code of ['OPTIMISTIC_LOCK', 'TRADE_ROUTE_FLIGHT_CHANGED']) {
+        const answers = [
+            { status: 409, body: { code, detail: 'stale' } },
+            { status: 201, body: { id: 's2' } },
+        ];
+        const page = await adjust({}, { [`POST ${ROUTES}/saved`]: () => answers.shift() });
+        await page.store('save');
+        page.held.state = { ...page.held.state, routeCounter: 7 };
+        await page.submit('Mein Flug');
+        assert.match(page.said(), /^flight\.store\.changed/);
+        assert.deepEqual([page.did.closed, page.did.errors, page.did.reloads], [[], [], 0]);
 
-    await page.submit('Mein Flug');
-    assert.deepEqual(
-        page.asked(`POST ${ROUTES}/saved`).map(({ payload }) => payload.source.routeCounter),
-        [6, 7],
-    );
-});
-
-test('saving shows that it runs until the answer is there', async () => {
-    const { promise, resolve } = Promise.withResolvers();
-    const page = await adjust(
-        {},
-        { [`POST ${ROUTES}/saved`]: () => ({ status: 201, body: {}, after: promise }) },
-    );
-    await page.store('save');
-    const attributes = [];
-    const submitter = {
-        setAttribute: (name, value) => attributes.push([name, value]),
-        removeAttribute: (name) => attributes.push([name]),
-    };
-    page.document.getElementById('route-save-form').onsubmit({ preventDefault() {}, submitter });
-    await page.settle();
-    assert.match(page.state.textContent, /store\.running/);
-    assert.deepEqual(attributes, [['aria-busy', 'true']]);
-
-    resolve();
-    await page.settle();
-    assert.equal(page.state.hidden, true);
-    assert.deepEqual(attributes.at(-1), ['aria-busy']);
+        await page.submit('Mein Flug');
+        assert.deepEqual(page.did.closed, ['route-save-modal']);
+        assert.deepEqual(
+            page.asked(`POST ${ROUTES}/saved`).map(({ payload }) => payload.source.routeCounter),
+            [6, 7],
+        );
+    }
 });
 
 test('an update nobody can plan today says so and takes the source for unchanged', async () => {

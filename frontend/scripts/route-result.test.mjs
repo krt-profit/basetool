@@ -39,6 +39,7 @@ import {
 const {
     RouteChoices,
     aboard,
+    bindStopIndex,
     commodityMarkers,
     currentStop,
     deviationGroups,
@@ -55,6 +56,7 @@ const {
     [
         'RouteChoices',
         'aboard',
+        'bindStopIndex',
         'commodityMarkers',
         'currentStop',
         'deviationGroups',
@@ -290,6 +292,53 @@ test('the stop index shows from six stops on and names state and signal', () => 
     assert.match(bar, /index\.stop&lt;3\|Terminal t2&gt;, index\.pinned.*?index\.warning/);
 });
 
+test('the chip of a stop near the end of the page stays marked after its tap', (context) => {
+    const { window, document } = globalThis;
+    context.after(() => Object.assign(globalThis, { window, document }));
+    /** Six stops of 100 px each on a page that scrolls down by 300 px at most. */
+    const tiles = Array.from({ length: 6 }, (_unused, index) => ({
+        getBoundingClientRect: () => ({ top: index * 100 - globalThis.window.scrollY }),
+        scrollIntoView: () => (globalThis.window.scrollY = Math.min(index * 100, 300)),
+        focus: () => {},
+    }));
+    const marked = new Set();
+    const chips = tiles.map((_tile, index) => ({
+        setAttribute: () => marked.add(index),
+        removeAttribute: () => marked.delete(index),
+        getAttribute: () => String(index),
+    }));
+    const heard = {};
+    const bar = { offsetParent: {}, querySelectorAll: () => chips };
+    globalThis.document = { documentElement: {} };
+    globalThis.window = {
+        scrollY: 0,
+        getComputedStyle: () => ({ scrollMarginTop: '0px', scrollPaddingTop: '0px' }),
+        requestAnimationFrame: (run) => run(),
+        addEventListener: (_type, hear) => (heard.scroll = hear),
+    };
+    const follow = bindStopIndex({
+        querySelector: () => bar,
+        querySelectorAll: () => tiles,
+        addEventListener: (_type, hear) => (heard.click = hear),
+    });
+    const markedAfter = (act) => {
+        act();
+        return [...marked];
+    };
+    const tap = (index) => () => heard.click({ target: { closest: () => chips[index] } });
+    const scrollTo = (top) => () => {
+        globalThis.window.scrollY = top;
+        heard.scroll();
+    };
+
+    assert.deepEqual(markedAfter(follow), [0]);
+    assert.deepEqual(markedAfter(tap(5)), [5]);
+    assert.deepEqual(markedAfter(heard.scroll), [5]);
+    assert.deepEqual(markedAfter(tap(4)), [4]);
+    assert.deepEqual(markedAfter(scrollTo(210)), [2]);
+    assert.deepEqual(markedAfter(scrollTo(300)), [3]);
+});
+
 test('the strongest signal of a stop wins, and an unchanged line is none', () => {
     const line = (status) => ({
         change: { lines: [{ status, buyTerminalId: 'a' }] },
@@ -308,6 +357,7 @@ test('the stop at the top of the timeline is the current one', () => {
     assert.equal(currentStop([50, 400, 800]), 0);
     assert.equal(currentStop([-300, 0, 400]), 1);
     assert.equal(currentStop([-900, -500, -100]), 2);
+    assert.equal(currentStop([-300, 0.4, 400]), 1);
 });
 
 /** A saved route opened on today's data. */

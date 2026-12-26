@@ -21,10 +21,12 @@
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { lostAnswers } from './lost-answers.mjs';
 import { job, route, stop } from './route-harness.mjs';
-import { openPage, READS, settle } from './route-page.mjs';
+import { laterEach, openPage, READS, settle } from './route-page.mjs';
 
-const ENTRY = '/api/proxy/trade-routes/flight-history/e1';
+const ENTRIES = '/api/proxy/trade-routes/flight-history';
+const ENTRY = `${ENTRIES}/e1`;
 const TITLE = 'Lorville - Area18';
 
 /** Builds a trade of an ended flight. */
@@ -97,19 +99,14 @@ test('an entry that could not be deleted stays', async () => {
     assert.equal(page.did.errors.length, 1);
 });
 
-test('a deletion nobody confirmed is unclear until the lists are read again', async () => {
-    for (const status of [0, 502, 503]) {
-        const page = await openList({ [`DELETE ${ENTRY}`]: () => ({ status }) });
-        const unsure = page.document.getElementById('flight-delete-unsure');
-        assert.equal(unsure.hidden, true);
-        await page.press('[data-route-row="delete-flight"]');
-        assert.equal(unsure.hidden, false);
-        assert.deepEqual(page.did.errors, []);
-        assert.deepEqual(page.did.swapped, ['#route-lists'], 'the lists are read at once');
-
-        page.did.observed.forEach((changed) => changed());
-        assert.equal(unsure.hidden, true);
-    }
+lostAnswers('the deletion of an ended flight', {
+    open: openList,
+    send: (page) => page.press('[data-route-row="delete-flight"]'),
+    call: `DELETE ${ENTRY}`,
+    read: `GET ${ENTRIES}`,
+    before: [{ id: 'e1' }, { id: 'e2' }],
+    after: [{ id: 'e2' }],
+    done: 'entry.delete.done<{0}|{1}>',
 });
 
 test('an entry another device deleted already leaves the list without an error', async () => {
@@ -138,6 +135,17 @@ test('an entry that cannot be read says so', async () => {
     await page.press('[data-testid="row-link"]');
     assert.deepEqual(page.did.opened, []);
     assert.match(page.did.errors[0], /^entry\.lost/);
+});
+
+test('only the entry pressed last opens, once', async () => {
+    const reads = laterEach();
+    const page = await openList({ [`GET ${ENTRY}`]: reads.next });
+    await page.press('[data-testid="row-link"]');
+    await page.press('[data-testid="row-link"]');
+    assert.equal(reads.count(), 1);
+    await page.press('[data-route-row="save-flight"]');
+    await reads.arrive(0, { body: ended() });
+    assert.deepEqual(page.did.opened, ['route-save-modal']);
 });
 
 test('the route of an entry is saved under a name of its own', async () => {

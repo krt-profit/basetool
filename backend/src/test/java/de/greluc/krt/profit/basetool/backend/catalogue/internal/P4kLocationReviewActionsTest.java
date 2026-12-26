@@ -29,11 +29,17 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository.StationStoragePlaceRow;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Terminal;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
+import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.IntStream;
+import org.assertj.core.api.InstanceOfAssertFactories;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 /** Review links use current location context and the existing admin commands. */
 class P4kLocationReviewActionsTest {
@@ -109,7 +115,13 @@ class P4kLocationReviewActionsTest {
     UexStoragePlaceRows storagePlaces = mock(UexStoragePlaceRows.class);
     P4kStarmapReviewActions actions =
         new P4kStarmapReviewActions(
-            placeRows, objects, mock(StarmapLinkChanger.class), relinker, locations, storagePlaces);
+            placeRows,
+            objects,
+            mock(StarmapLinkChanger.class),
+            relinker,
+            locations,
+            storagePlaces,
+            mock(StarmapRunHistory.class));
     StarmapObject planet = object("Hurston", "Planet", null);
     StarmapObject current = object("Everus Harbor", "Manmade", planet.getId());
     current.setVersion(7L);
@@ -168,6 +180,149 @@ class P4kLocationReviewActionsTest {
   }
 
   @Test
+  void aProtectedLinkOfAVanishedObject_asksForACheck_andOffersTheNamesakesAfterTheMatch() {
+    StarmapPlaceRows placeRows = mock(StarmapPlaceRows.class);
+    StarmapObjectRepository objects = mock(StarmapObjectRepository.class);
+    LocationRepository locations = mock(LocationRepository.class);
+    UexStoragePlaceRows storagePlaces = mock(UexStoragePlaceRows.class);
+    P4kStarmapReviewActions actions =
+        new P4kStarmapReviewActions(
+            placeRows,
+            objects,
+            mock(StarmapLinkChanger.class),
+            mock(StoragePlaceRelinker.class),
+            locations,
+            storagePlaces,
+            mock(StarmapRunHistory.class));
+    StarmapObject system = object("Stanton", "SolarSystem", null);
+    StarmapObject planet = object("Hurston", "Planet", system.getId());
+    StarmapObject vanished = object("Everus Harbor", "Manmade", planet.getId());
+    vanished.setP4kDeletedAt(Instant.EPOCH);
+    StarmapObject match = object("Everus Harbor", "Manmade", planet.getId());
+    StarmapObject elsewhere = object("EverusHarbor", "Manmade", system.getId());
+    StarmapObject dangling = object("Everus Harbor", "Manmade", null);
+    StarmapObject untyped = object("Everus Harbor", null, system.getId());
+    StarmapObject moon = object("Everus Harbor", "Moon", system.getId());
+    StarmapObject pyro = object("Pyro", "SolarSystem", null);
+    StarmapObject farAway = object("Everus Harbor", "Manmade", pyro.getId());
+    StarmapPlaceRow station =
+        place(
+            StarmapPlaceKind.SPACE_STATION,
+            UUID.randomUUID(),
+            "Everus Harbor",
+            "Hurston",
+            vanished.getId());
+    when(placeRows.rows(StarmapPlaceKind.SPACE_STATION)).thenReturn(List.of(station));
+    when(placeRows.rows(StarmapPlaceKind.PLANET))
+        .thenReturn(
+            List.of(
+                place(
+                    StarmapPlaceKind.PLANET, UUID.randomUUID(), "Hurston", null, planet.getId())));
+    when(placeRows.rows(StarmapPlaceKind.STAR_SYSTEM))
+        .thenReturn(
+            List.of(
+                StarmapPlaceRowBuilder.row(StarmapPlaceKind.STAR_SYSTEM, "Stanton")
+                    .linkedTo(system.getId())
+                    .build(),
+                StarmapPlaceRowBuilder.row(StarmapPlaceKind.STAR_SYSTEM, "Pyro")
+                    .starSystem("Pyro")
+                    .linkedTo(pyro.getId())
+                    .build()));
+    when(objects.findAll())
+        .thenReturn(
+            List.of(
+                system, planet, vanished, match, elsewhere, dangling, untyped, moon, pyro,
+                farAway));
+    when(objects.findById(vanished.getId())).thenReturn(Optional.of(vanished));
+    StationStoragePlaceRow depot = storagePlace(vanished, "Everus Lager");
+    when(locations.findStationStoragePlaces()).thenReturn(List.of(depot));
+    when(storagePlaces.storagePlacesByStation()).thenReturn(Map.of(station.id(), depot));
+    P4kReviewCaseDto review =
+        review(
+            P4kKind.STARMAP_OBJECT,
+            P4kStarmapLinker.caseGuid(station.kind(), station.id()),
+            P4kReviewReason.STARMAP_LINK_PROTECTED,
+            "space_station",
+            "Everus Harbor",
+            null);
+
+    P4kReviewOptions options = actions.options(review, null);
+
+    assertThat(options.readiness()).isEqualTo(P4kReviewReadiness.CHECK_REQUIRED);
+    assertThat(options.candidates())
+        .extracting(P4kReviewCandidate::targetId)
+        .startsWith(match.getId())
+        .containsExactlyInAnyOrder(
+            match.getId(), elsewhere.getId(), dangling.getId(), untyped.getId(), moon.getId());
+    assertThat(options.candidates())
+        .filteredOn(candidate -> elsewhere.getId().equals(candidate.targetId()))
+        .singleElement()
+        .extracting(P4kReviewCandidate::evidence, InstanceOfAssertFactories.LIST)
+        .containsExactly(P4kReviewEvidence.SAME_TYPE, P4kReviewEvidence.SAME_NAME);
+    assertThat(actions.summarize(List.of(new P4kReviewCaseSource(review, null))))
+        .containsExactly(Map.entry(review.id(), P4kReviewReadiness.CHECK_REQUIRED));
+  }
+
+  @ParameterizedTest
+  @CsvSource({"Everus Harbor Port, Manmade", "Everus Harbor, Moon"})
+  void aProtectedLink_offersTheObjectOfAnotherSpellingOrType_first(String name, String type) {
+    StarmapPlaceRows placeRows = mock(StarmapPlaceRows.class);
+    StarmapObjectRepository objects = mock(StarmapObjectRepository.class);
+    P4kStarmapReviewActions actions =
+        withoutStoragePlaces(placeRows, objects, mock(StarmapLinkChanger.class));
+    StarmapObject system = object("Stanton", "SolarSystem", null);
+    StarmapObject planet = object("Hurston", "Planet", system.getId());
+    StarmapObject vanished = object("Everus Harbor", "Manmade", planet.getId());
+    vanished.setP4kDeletedAt(Instant.EPOCH);
+    StarmapObject weak = object(name, type, planet.getId());
+    List<StarmapObject> all = new ArrayList<>(List.of(system, planet, vanished, weak));
+    IntStream.range(0, 30)
+        .forEach(i -> all.add(object("Another Station " + i, "Manmade", planet.getId())));
+    StarmapPlaceRow station =
+        place(
+            StarmapPlaceKind.SPACE_STATION,
+            UUID.randomUUID(),
+            "Everus Harbor",
+            "Hurston",
+            vanished.getId());
+    when(placeRows.rows(StarmapPlaceKind.SPACE_STATION)).thenReturn(List.of(station));
+    when(placeRows.rows(StarmapPlaceKind.PLANET))
+        .thenReturn(
+            List.of(
+                place(
+                    StarmapPlaceKind.PLANET, UUID.randomUUID(), "Hurston", null, planet.getId())));
+    when(placeRows.rows(StarmapPlaceKind.STAR_SYSTEM))
+        .thenReturn(
+            List.of(
+                place(
+                    StarmapPlaceKind.STAR_SYSTEM,
+                    UUID.randomUUID(),
+                    "Stanton",
+                    null,
+                    system.getId())));
+    when(objects.findAll()).thenReturn(all);
+
+    P4kReviewOptions options =
+        actions.options(
+            review(
+                P4kKind.STARMAP_OBJECT,
+                P4kStarmapLinker.caseGuid(station.kind(), station.id()),
+                P4kReviewReason.STARMAP_LINK_PROTECTED,
+                "space_station",
+                "Everus Harbor",
+                null),
+            null);
+
+    assertThat(options.readiness()).isEqualTo(P4kReviewReadiness.CHECK_REQUIRED);
+    assertThat(options.candidates()).hasSize(20);
+    assertThat(options.candidates().getFirst().targetId()).isEqualTo(weak.getId());
+    assertThat(options.candidates().getFirst().evidence())
+        .containsExactly(
+            P4kReviewEvidence.PARENT_LINK,
+            "Moon".equals(type) ? P4kReviewEvidence.SAME_NAME : P4kReviewEvidence.SAME_TYPE);
+  }
+
+  @Test
   void aStationWithoutAPlace_namesTheStoragePlaceThatCanTakeIt() {
     StarmapPlaceRows placeRows = mock(StarmapPlaceRows.class);
     StarmapObjectRepository objects = mock(StarmapObjectRepository.class);
@@ -180,7 +335,8 @@ class P4kLocationReviewActionsTest {
             changer,
             mock(StoragePlaceRelinker.class),
             locations,
-            mock(UexStoragePlaceRows.class));
+            mock(UexStoragePlaceRows.class),
+            mock(StarmapRunHistory.class));
     StarmapObject planet = object("Hurston", "Planet", null);
     StarmapObject harbor = object("Everus Harbor", "Manmade", planet.getId());
     StarmapPlaceRow station =
@@ -380,7 +536,8 @@ class P4kLocationReviewActionsTest {
         changer,
         mock(StoragePlaceRelinker.class),
         mock(LocationRepository.class),
-        mock(UexStoragePlaceRows.class));
+        mock(UexStoragePlaceRows.class),
+        mock(StarmapRunHistory.class));
   }
 
   private static StationStoragePlaceRow storagePlace(StarmapObject object, String name) {

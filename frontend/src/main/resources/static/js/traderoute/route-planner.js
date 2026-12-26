@@ -25,6 +25,7 @@
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { placeBeside } from '/js/traderoute/route-beside.js';
 import { RouteEditor } from '/js/traderoute/route-editor.js';
+import { askLast, dropWish, ReadFailure } from '/js/traderoute/last-wish.js';
 import { oneAtATime } from '/js/traderoute/one-at-a-time.js';
 import { RouteForm } from '/js/traderoute/route-form.js';
 import { draftOf, firstGap, freshDraft, sameDraft } from '/js/traderoute/route-request.js';
@@ -40,7 +41,7 @@ import {
 import { StartScreen } from '/js/traderoute/route-start.js';
 import { accepting } from '/js/traderoute/route-stops.js';
 import { RouteView } from '/js/traderoute/route-view.js';
-import { startBuilding, stateOf } from '/js/traderoute/route-work.js';
+import { holdShown, isShown, startBuilding, stateOf } from '/js/traderoute/route-work.js';
 
 /** @import { Beside } from '/js/traderoute/route-beside.js' */
 /** @import { RouteChoices } from '/js/traderoute/route-choices.js' */
@@ -51,6 +52,7 @@ import { startBuilding, stateOf } from '/js/traderoute/route-work.js';
 /** @import { ViewParts } from '/js/traderoute/route-view.js' */
 /** @import { Conflict } from '/js/traderoute/route-source.js' */
 /** @import { ComputedRoute, RouteSource, RouteWork } from '/js/traderoute/route-work.js' */
+/** @import { RouteFetch } from '/js/traderoute/route-write.js' */
 
 /** The group of the form each gap of a request belongs to. */
 const GROUP_OF_GAP = /** @type {const} */ ({
@@ -103,7 +105,7 @@ function pageOf(source) {
  * What the planner works with.
  *
  * @typedef {object} PlannerPorts
- * @property {Pick<KrtFetchApi, 'write' | 'getJson'>} fetch the requests
+ * @property {RouteFetch} fetch the requests
  * @property {(shipTypeId: string) => Promise<ApiDto<'MeasuringDrivesDto'>>} readDrives reads the
  *     drives that fit a ship type
  * @property {() => void} openRequest shows the request where the page collapsed it
@@ -112,7 +114,7 @@ function pageOf(source) {
  * @property {(work: RouteWork) => void} keepWork remembers the working state of the tab
  * @property {() => Storage} storage opens the storage of the tab
  * @property {(view: RouteView, onSaved: SavedAs) => Promise<void>} save saves the shown route
- * @property {(conflict: Conflict) => Promise<'reload' | 'save' | null>} conflicted asks what becomes
+ * @property {(conflict: Conflict, holds: () => boolean) => Promise<'reload' | 'save' | null>} conflicted asks what becomes
  *     of an update whose route changed or is gone
  * @property {(view: RouteView) => Promise<void>} share shares the shown route
  * @property {(view: RouteView) => Promise<void>} fly flies the shown route
@@ -146,6 +148,7 @@ export class RoutePlanner {
         this.work = work;
         this.ports = ports;
         this.choices = choices;
+        /** Whether the drawn controls are locked. */
         this.locked = false;
         this.alone = oneAtATime();
         this.editor = new RouteEditor(work, choices, {
@@ -153,15 +156,15 @@ export class RoutePlanner {
             later: (run, delay) => window.setTimeout(run, delay),
             cancel: (handle) => window.clearTimeout(handle),
             changeDraft: (change) => this.changeDraft(change),
+            isSearching: () => Boolean(this.view?.asking),
             onInsert: (position) => ports.insertStop(this.editor, position),
             onMark: (trade) => ports.markTrade(this.editor, trade),
             onAlternatives: (trade) => ports.otherWay(this.editor, trade),
             onStep: () => this.view.showStep(),
             onWaiting: () => this.showWaiting(),
             onRefused: (refusal, again) => {
-                this.view.again = again;
                 this.view.renderResult();
-                this.view.showRefusal(refusal);
+                this.view.showRefusal(refusal, again);
             },
             onFailed: (text) => {
                 this.view.renderResult();
@@ -178,6 +181,7 @@ export class RoutePlanner {
             editor: this.editor,
             restart: () => this.restart(),
             onDrawn: () => {
+                this.locked = this.editor.isLocked();
                 this.renderChanged();
                 this.begin?.render();
             },
@@ -210,9 +214,7 @@ export class RoutePlanner {
 
     /** Shows that an edit runs, and the controls it locks. */
     showWaiting() {
-        const locked = this.editor.isLocked();
-        if (locked !== this.locked) this.view.renderResult();
-        this.locked = locked;
+        if (this.editor.isLocked() !== this.locked) this.view.renderResult();
         this.view.renderStatus();
     }
 
@@ -220,7 +222,10 @@ export class RoutePlanner {
     renderChanged() {
         const { asked } = stateOf(this.work) ?? {};
         const shown = this.view?.routes().length > 0 && !this.editor.isLocked();
-        this.parts.changed.hidden = !shown || !asked || sameDraft(this.work.draft, asked);
+        const { changed } = this.parts;
+        const hadFocus = changed.contains(document.activeElement);
+        changed.hidden = !shown || !asked || sameDraft(this.work.draft, asked);
+        if (hadFocus && changed.hidden) this.parts.status.focus();
     }
 
     /**
@@ -230,12 +235,13 @@ export class RoutePlanner {
      */
     changeDraft(change) {
         const draft = change(this.work.draft);
-        this.form.show(draft);
+        this.form.update(draft);
         this.takeDraft(draft);
     }
 
     /** Plans the cargo of the shown stops anew for the request of the form (REQ-TRADE-062). */
     replanRequest() {
+        dropWish();
         if (this.showGap()) return;
         this.editor.ask({
             request: structuredClone(this.work.draft),
@@ -301,11 +307,24 @@ export class RoutePlanner {
     save() {
         this.ports.save(this.view, (route, computed) => {
             if (this.work.source?.kind === 'saved') {
-                this.work.source = savedSource(route, computed);
-                this.renderSource();
+                this.becomeSource(savedSource(route, computed), computed);
             }
             this.view.markSaved(computed);
         });
+    }
+
+    /**
+     * Makes a stored copy the source of the shown route, unless another route shows by now.
+     *
+     * @param {RouteSource} source the stored copy
+     * @param {ComputedRoute} computed the route it was made from
+     */
+    becomeSource(source, computed) {
+        if (!isShown(this.work, computed)) return;
+        this.work.source = source;
+        this.renderSource();
+        this.view.keep();
+        this.view.renderResult();
     }
 
     /**
@@ -313,11 +332,9 @@ export class RoutePlanner {
      */
     toUnit() {
         this.ports.toUnit(this.view, (route, computed) => {
-            if (this.work.source?.kind !== 'unit') return;
-            this.work.source = unitSource(route, computed);
-            this.renderSource();
-            this.view.keep();
-            this.view.renderResult();
+            if (this.work.source?.kind === 'unit') {
+                this.becomeSource(unitSource(route, computed), computed);
+            }
         });
     }
 
@@ -326,16 +343,18 @@ export class RoutePlanner {
      * planned anew only shows, so that the member sees its deviations before they replace the source.
      */
     async update() {
-        const storable = await this.view.storable();
-        if (!storable || storable.renewed) return;
-        await updateSource(this.work, storable.route, {
+        const { source } = this.work;
+        const holds = holdShown(this.work);
+        const storable = await this.view.writable();
+        if (!storable || !source) return;
+        await updateSource(this.work, source, storable, {
             fetch: this.ports.fetch,
             onStored: () => {
                 this.renderSource();
                 this.view.keep();
                 this.view.renderResult();
             },
-            onConflict: (conflict) => this.settle(conflict),
+            onConflict: (conflict) => this.settle(conflict, source, holds),
         });
     }
 
@@ -343,12 +362,20 @@ export class RoutePlanner {
      * Lets the member choose what becomes of an update that met another content or none.
      *
      * @param {Conflict} conflict what the update met
+     * @param {RouteSource} source the stored route it was for
+     * @param {() => boolean} holds whether the updated route still shows
      */
-    async settle(conflict) {
-        const { source } = this.work;
-        const way = await this.ports.conflicted(conflict);
-        if (way === 'save') this.saveBeside(await placeBeside(source, this.ports.fetch));
-        if (way === 'reload' && source && source.kind !== 'shared') {
+    async settle(conflict, source, holds) {
+        const way = await this.ports.conflicted(conflict, holds);
+        if (way === 'save') {
+            const beside = await askLast({ what: 'beside' }, async () => {
+                const place = await placeBeside(source, this.ports.fetch);
+                if (!holds()) throw new ReadFailure(routeText('route.changed'));
+                return place;
+            });
+            if (beside) this.saveBeside(beside);
+        }
+        if (way === 'reload' && source.kind !== 'shared') {
             if (source.kind === 'mission') window.location.assign(missionPage(source));
             else if (source.id) await this.openStored(source.kind, source.id);
         }
@@ -363,12 +390,9 @@ export class RoutePlanner {
         if (beside.kind === 'saved') this.save();
         if (beside.kind === 'unit') this.toUnit();
         if (beside.kind === 'mission') {
-            this.ports.toMission(this.view, beside, (route, computed) => {
-                this.work.source = missionSource(beside.missionId, route, computed);
-                this.renderSource();
-                this.view.keep();
-                this.view.renderResult();
-            });
+            this.ports.toMission(this.view, beside, (route, computed) =>
+                this.becomeSource(missionSource(beside.missionId, route, computed), computed),
+            );
         }
     }
 
@@ -436,6 +460,7 @@ export class RoutePlanner {
      * @returns {Promise<boolean>} whether the search runs
      */
     async search() {
+        dropWish();
         if (this.showGap() || !(await this.mayDiscard())) return false;
         return this.find(structuredClone(this.work.draft));
     }
@@ -454,13 +479,20 @@ export class RoutePlanner {
         });
     }
 
-    /** Asks once more for the job of the kept working state, which came to nothing. */
+    /**
+     * Asks once more for the job of the kept working state, which came to nothing. A request for more
+     * stops than a search plans today is lowered to them (REQ-TRADE-058).
+     */
     async restart() {
         const { source, built, asked, job } = this.work;
         if ((source?.kind === 'saved' || source?.kind === 'unit') && source.id) {
             await this.openStored(source.kind, source.id);
         } else if (built) await this.connect(built);
-        else await this.find(asked ?? draftOf(job?.request));
+        else {
+            const request = asked ?? draftOf(job?.request);
+            const maxStops = Math.min(request.maxStops, this.choices.limits.searchStops);
+            await this.find({ ...request, maxStops });
+        }
     }
 
     /**
@@ -470,6 +502,7 @@ export class RoutePlanner {
      * @returns {Promise<boolean>} whether the route is started
      */
     async build() {
+        dropWish();
         const { work } = this;
         const { startTerminalId } = work.draft;
         if (!startTerminalId) {
@@ -491,7 +524,7 @@ export class RoutePlanner {
      * @param {RouteDraft} built the request with its start terminal
      */
     startAt(built) {
-        this.view.jobs.leave();
+        this.view.leave();
         this.editor.leave();
         startBuilding(this.work, built);
         this.showBuilt();
@@ -533,10 +566,10 @@ export class RoutePlanner {
             pinned: true,
         }));
         const edit = { request: built, stops };
-        if (!(await this.view.ask('replan', { edit, mode: 'REPLAN', taken: [] }))) return false;
-        Object.assign(this.work, { asked: built, built, source: null });
-        this.showBuilt();
-        return true;
+        return this.view.ask('replan', { edit, mode: 'REPLAN', taken: [] }, () => {
+            Object.assign(this.work, { asked: built, built, source: null });
+            this.renderSource();
+        });
     }
 
     /** Shows the working state of a route the member builds. */

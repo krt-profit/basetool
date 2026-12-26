@@ -19,14 +19,15 @@
 
 /** The page of a unit route or of a route opened by its share code (REQ-TRADE-091, REQ-TRADE-108). */
 
-import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtHtml } from '/js/kernel/krt-html.js';
 import {
     bindCodeForm,
     openSaveDialog,
     openShareDialog,
     openUnitDialog,
+    readUnits,
 } from '/js/traderoute/route-dialogs.js';
+import { dropWish } from '/js/traderoute/last-wish.js';
 import { NOT_FOUND } from '/js/kernel/krt-share-code.js';
 import { FLIGHT_PAGE } from '/js/traderoute/route-address.js';
 import { fly } from '/js/traderoute/flight-start.js';
@@ -43,9 +44,10 @@ import { GROUPS, groupSummary } from '/js/traderoute/route-summary.js';
 import { routeText } from '/js/traderoute/route-text.js';
 import { RouteView } from '/js/traderoute/route-view.js';
 import { storeWork, workOf } from '/js/traderoute/route-work.js';
+import { routeFetch } from '/js/traderoute/route-write.js';
 
 /** @import { RouteJob } from '/js/traderoute/route-job.js' */
-/** @import { ComputedRoute, RouteSource } from '/js/traderoute/route-work.js' */
+/** @import { RouteSource } from '/js/traderoute/route-work.js' */
 
 /**
  * What the backend answers when the page opens its route.
@@ -144,29 +146,33 @@ async function start() {
     const work = workOf(draftOf(null));
     const result = part('route-result');
     const toPlanner = (/** @type {string} */ address) => {
+        dropWish();
         storeWork(() => window.sessionStorage, work);
         window.location.assign(address);
     };
     const name = () => work.source?.name ?? '';
-    const withRoute = async (/** @type {(route: ComputedRoute) => void} */ use) => {
-        const { route } = (await view.storable()) ?? {};
-        if (route) use(route);
-    };
     /** @type {Record<string, () => void>} */
     const actions = {
-        save: () =>
-            withRoute((route) =>
-                openSaveDialog(route, name(), choices.limits.savedRoutes, () =>
-                    view.markSaved(route),
-                ),
-            ),
+        save: async () => {
+            const storable = await view.storable({ what: 'save' });
+            if (!storable) return;
+            openSaveDialog(storable, name(), choices.limits.savedRoutes, () =>
+                view.markSaved(storable.route),
+            );
+        },
         fly: async () => {
             if (await fly(view)) window.location.assign(FLIGHT_PAGE);
         },
         edit: () => toPlanner(PLANNER),
         ship: () => toPlanner(`${PLANNER}#ships`),
-        share: () => withRoute((source) => openShareDialog({ source }, name())),
-        unit: () => withRoute((route) => openUnitDialog(route, name(), null, () => {})),
+        share: async () => {
+            const storable = await view.storable({ what: 'share' });
+            if (storable) openShareDialog({ source: storable.route }, name(), storable.content);
+        },
+        unit: async () => {
+            const storable = await view.storable({ what: 'unit' }, readUnits);
+            if (storable) openUnitDialog(storable, name(), { targets: storable.more }, () => {});
+        },
     };
     let opened = false;
     let asked = window.location.hash.slice(1);
@@ -175,7 +181,7 @@ async function start() {
         choices,
         work,
         {
-            fetch: krtFetch,
+            fetch: routeFetch,
             keepWork: () => {},
             buttons: pageButtons,
             onAction: (action) => actions[action]?.(),

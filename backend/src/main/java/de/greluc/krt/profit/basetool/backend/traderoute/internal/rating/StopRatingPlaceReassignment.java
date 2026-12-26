@@ -22,10 +22,8 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal.rating;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.StarmapObjectReassignmentParticipant;
 import java.time.Clock;
 import java.time.Instant;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
@@ -34,8 +32,8 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Lets the reports about a place follow the object of the game they rate (REQ-P4K-116,
- * REQ-P4K-117). Where two reports of one member and day meet on one object, the newer one stays.
+ * Lets the reports about a place follow the object of the game they rate (REQ-P4K-117). An import
+ * moves a place only to an object it adds itself, which nobody has rated (REQ-P4K-116).
  */
 @Component
 @RequiredArgsConstructor
@@ -46,25 +44,22 @@ public class StopRatingPlaceReassignment implements StarmapObjectReassignmentPar
   private final Clock clock;
 
   /**
-   * Deletes the reports about every named object and stores them again in the order they were made,
-   * because the unique constraint would refuse two objects that trade their reports row by row.
+   * Deletes the reports about every object that gets a new id and stores them again, because the
+   * unique constraint would refuse two objects that trade their reports row by row.
    *
    * @param targets the new id of each id
    */
   @Override
   public void reassignStarmapObjects(@NotNull Map<UUID, UUID> targets) {
-    Set<UUID> places = new HashSet<>(targets.keySet());
-    places.addAll(targets.values());
     Instant lastFullHour = RatingLife.lastFullHour(clock.instant());
-    List<StopRating> affected = reports.findByPlaceIdInOrderByReportedAtAscIdAsc(places);
+    List<StopRating> affected = reports.findByPlaceIdIn(targets.keySet());
     reports.deleteAllByIdInBatch(affected.stream().map(StopRating::getId).toList());
     for (StopRating report : affected) {
-      UUID place = report.getPlaceId();
       reports.report(
           UUID.randomUUID(),
           report.getUserId(),
           report.getScale().name(),
-          targets.getOrDefault(place, place),
+          targets.get(report.getPlaceId()),
           null,
           null,
           null,

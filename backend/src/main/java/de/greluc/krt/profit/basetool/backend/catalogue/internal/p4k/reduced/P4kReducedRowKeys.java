@@ -208,7 +208,8 @@ final class P4kReducedRowKeys {
                 Set.of(
                     P4kReducedStarmap.OBJECTS,
                     P4kReducedStarmap.TYPES,
-                    P4kReducedStarmapAmenities.AMENITIES),
+                    P4kReducedStarmapAmenities.AMENITIES,
+                    P4kReducedJurisdictions.JURISDICTIONS),
                 guid),
             Keys.of(
                 P4kKind.STARMAP_OBJECT,

@@ -22,34 +22,49 @@
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { patchHtml } from '/js/kernel/krt-patch.js';
-import { showFrontendErrorToast, showKrtConfirm } from '/js/kernel/toast.js';
+import {
+    showFrontendErrorToast,
+    showFrontendSuccessToast,
+    showKrtConfirm,
+} from '/js/kernel/toast.js';
 import { heldDraw } from '/js/traderoute/held-draw.js';
+import { askLast, dropWish, tellFailure } from '/js/traderoute/last-wish.js';
+import { isLost } from '/js/traderoute/lost-answer.js';
 import { flightActions, flightButton } from '/js/traderoute/mission-flight-part.js';
 import { MissionRouteForm } from '/js/traderoute/mission-route-form.js';
 import { computeRoute } from '/js/traderoute/mission-route-jobs.js';
 import { plannedShips } from '/js/traderoute/mission-route-tile.js';
 import { missionView, showComputed } from '/js/traderoute/mission-route-view.js';
 import { oneAtATime } from '/js/traderoute/one-at-a-time.js';
+import { sayOnPage } from '/js/traderoute/page-notice.js';
+import { openReportDialog } from '/js/traderoute/rating-report.js';
 import { missionRoutesUrl, storedRouteUrl } from '/js/traderoute/route-address.js';
 import {
     openRenameDialog,
     openSaveDialog,
     openShareDialog,
     openUnitDialog,
+    readUnits,
 } from '/js/traderoute/route-dialogs.js';
-import { readDrives } from '/js/traderoute/route-reads.js';
+import { RouteRatings } from '/js/traderoute/route-ratings.js';
+import { unitsOf } from '/js/traderoute/mission-plan.js';
+import { replacedRoute } from '/js/traderoute/route-outcomes.js';
+import { readDrives, readMissionRoutes, readRatings } from '/js/traderoute/route-reads.js';
 import { draftOf } from '/js/traderoute/route-request.js';
 import { routeCard } from '/js/traderoute/route-result.js';
+import { contentOf } from '/js/traderoute/route-content.js';
 import { missionSource } from '/js/traderoute/route-source.js';
+import { refusalText } from '/js/traderoute/route-status.js';
 import { bindStopIndex, stopIndex } from '/js/traderoute/route-stop-index.js';
 import { routeText } from '/js/traderoute/route-text.js';
+import { routeFetch } from '/js/traderoute/route-write.js';
 import { stateOf, storeWork, workOf } from '/js/traderoute/route-work.js';
 
 /** @import { EditedParts } from '/js/traderoute/mission-form-edits.js' */
 /** @import { MissionFlight } from '/js/traderoute/mission-flight.js' */
 /** @import { RouteChoices } from '/js/traderoute/route-choices.js' */
-/** @import { RouteView } from '/js/traderoute/route-view.js' */
-/** @import { ComputedRoute } from '/js/traderoute/route-work.js' */
+/** @import { StorableRoute } from '/js/traderoute/route-content.js' */
+/** @import { ComputedRoute, FleetSearch } from '/js/traderoute/route-work.js' */
 
 /** @typedef {ApiDto<'MissionRoutesResponse'>} MissionRoutes */
 /** @typedef {ApiDto<'MissionRouteSummary'>} MissionRoute */
@@ -69,11 +84,21 @@ import { stateOf, storeWork, workOf } from '/js/traderoute/route-work.js';
  */
 
 /**
- * A search for the fleet.
+ * What a computed route replaces the stored plan with, besides its content.
  *
- * @typedef {object} FleetSearch
- * @property {string[]} units the units it was asked for
- * @property {Partial<EditedParts>} held the changes of the form its route holds
+ * @typedef {object} NewPlan
+ * @property {(string | undefined)[] | null} fleet the units it is computed for, null for the stored
+ *     fleet
+ * @property {number | undefined} contentVersion the version of the plan it was computed from
+ * @property {Partial<EditedParts>} held the changes of the form it holds
+ */
+
+/**
+ * What the tile did when a button was pressed.
+ *
+ * @typedef {object} Moment
+ * @property {symbol | null} asking the last press that computes a route for the second tab
+ * @property {FleetSearch | null} search the search whose route is stored, null for another route
  */
 
 /** The answer to a write that is based on an older state. */
@@ -104,14 +129,25 @@ export class MissionRoutePanel {
         /** @type {'plan' | 'today'} */
         this.shown = 'plan';
         this.detail = /** @type {MissionRouteDetail | null} */ (null);
-        /** The content version of the plan that was read. */
-        this.readVersion = /** @type {number | undefined} */ (undefined);
-        this.searched = /** @type {FleetSearch | null} */ (null);
+        /** How many reads of the plan began. */
+        this.reads = 0;
+        /** The read the shown plan came from, and the content version of that plan. */
+        this.shownRead = { number: 0, version: 0 };
         /** @type {Map<string, Drives>} */
         this.drives = new Map();
-        /** The content version the route computed on today's data started from. */
-        this.based = /** @type {number | undefined} */ (undefined);
+        /** The last press that computes today's route or a search. */
+        this.asking = /** @type {symbol | null} */ (null);
+        /** Settles once the last search ended or was refused. */
+        this.searching = /** @type {Promise<boolean> | null} */ (null);
+        /** Whether the plan is read, after which today's route is asked for. */
+        this.isOpening = false;
         this.alone = oneAtATime();
+        /** Removing does not wait for a running write: its question comes at once. */
+        this.aloneRemoving = oneAtATime();
+        /** Whether the manager took the route out of the mission, once that is known. */
+        this.removal = Promise.resolve(false);
+        /** Whether the tile was closed, after which it starts no job. */
+        this.left = false;
         this.box = document.createElement('div');
         this.box.className = 'mission-route__plan';
         krtHtml.set(
@@ -128,7 +164,7 @@ export class MissionRoutePanel {
             {
                 route: () => this.route(),
                 mission: () => ports.routes(),
-                plan: () => this.detail?.plan,
+                detail: () => this.detail,
                 drives: this.drives,
                 searchStops: ports.choices.limits.searchStops,
             },
@@ -137,6 +173,13 @@ export class MissionRoutePanel {
         this.draw = heldDraw(this.box, () => this.render());
         this.plan = document.createElement('div');
         this.plan.className = 'route-result';
+        /** The ratings at the stops of the stored plan (REQ-TRADE-131). */
+        this.ratings = new RouteRatings(
+            this.plan,
+            ports.choices,
+            { read: readRatings, report: openReportDialog, placePages: false },
+            () => this.draw(),
+        );
         this.today = document.createElement('div');
         this.today.className = 'route-result';
         this.follow = bindStopIndex(this.plan);
@@ -150,7 +193,15 @@ export class MissionRoutePanel {
                     if (action === 'again') void this.recompute();
                     else void this.alone(() => this.adopt());
                 },
-                fleet: () => (this.searched ? this.fleetNames(this.searched.units) : this.ships()),
+                fleet: () => this.computedShips(),
+                onRefused: (refusal) => {
+                    const { shortSearchStops } = ports.choices.limits;
+                    if (this.isOpening) {
+                        showFrontendErrorToast(refusalText(refusal, shortSearchStops));
+                    }
+                    return false;
+                },
+                onDrawn: () => this.drawTabs(),
             },
         );
         this.bind();
@@ -205,9 +256,16 @@ export class MissionRoutePanel {
         });
     }
 
+    /** @returns {ReturnType<typeof plannedShips>} the ships the route on the second tab is computed for */
+    computedShips() {
+        const { search, ships } = this.view.work;
+        if (search) return this.fleetNames(search.units);
+        return (this.outdated() && ships) || this.ships();
+    }
+
     /** @returns {boolean} whether the stored plan changed since today's route was asked for */
     outdated() {
-        return this.based !== this.route().contentVersion;
+        return this.view.work.source?.contentVersion !== this.route().contentVersion;
     }
 
     /**
@@ -220,49 +278,84 @@ export class MissionRoutePanel {
         if (this.outdated()) {
             return { id: 'again', key: 'mission.action.again', kind: 'btn--cta', disabled: false };
         }
-        const { job } = stateOf(this.view.work) ?? {};
-        const { status, result } = job ?? {};
+        const { work } = this.view;
+        const { status, result } = stateOf(work)?.job ?? {};
         return {
             id: 'adopt',
-            key: this.searched ? 'mission.action.adoptSearch' : 'mission.action.adopt',
+            key: work.search ? 'mission.action.adoptSearch' : 'mission.action.adopt',
             kind: 'btn--cta',
             disabled: status !== 'COMPLETED' || result?.deviations?.computable === false,
         };
     }
 
-    /** Reads the stored plan and lets a job plan its cargo on today's data. */
+    /** Closes the tile, which follows its job and goes on with an action no more. */
+    leave() {
+        this.left = true;
+        dropWish((of) => of === this.routeId);
+        this.view.leave();
+    }
+
+    /**
+     * Reads the stored plan and lets a job plan its cargo on today's data, unless a search that is asked
+     * for before it was read finds something else to show.
+     */
     async open() {
-        this.searched = null;
         void this.ports.flight.read();
-        if (!(await this.read())) return;
-        this.based = this.route().contentVersion;
-        await showComputed(this.view, `${this.url}/open`, undefined, this.source(null));
+        const asking = Symbol('open');
+        this.asking = asking;
+        this.isOpening = true;
+        const isNeeded =
+            (await this.read()) && (this.asking === asking || !(await this.showsSearch()));
+        this.isOpening = false;
+        if (!isNeeded || this.left) return;
+        await showComputed(this.view, `${this.url}/open`, undefined, {
+            source: this.source(null),
+            ships: this.ships(),
+        });
+    }
+
+    /**
+     * Waits for the searches that are asked for.
+     *
+     * @returns {Promise<boolean>} whether the second tab shows a job, false when all were refused
+     */
+    async showsSearch() {
+        /** @type {Promise<boolean> | null} */
+        let last;
+        do {
+            last = this.searching;
+            await last;
+        } while (last !== this.searching);
+        return this.view.work.job !== null;
     }
 
     /** Computes today's route or the search once more, on the plan as it is stored now. */
     async recompute() {
-        await (this.searched ? this.optimise() : this.open());
+        await (this.view.work.search ? this.optimise() : this.open());
     }
 
     /**
-     * Reads the stored plan and draws the tile. An answer that is older than the plan it would replace
-     * is left out.
+     * Reads the stored plan and draws the tile. An answer that is older than the shown one, by the
+     * version of the plan or for the same plan by the order of the reads, is left out.
      *
      * @returns {Promise<boolean>} whether the plan was read
      */
     async read() {
         /** @type {MissionRouteDetail} */
         let detail;
+        this.reads += 1;
+        const number = this.reads;
         try {
             detail = await krtFetch.getJson(this.url);
         } catch (_ignored) {
-            showFrontendErrorToast(routeText('mission.failed'));
+            if (!this.left) showFrontendErrorToast(routeText('mission.failed'));
             return false;
         }
-        const { contentVersion = 0 } = detail.summary ?? {};
-        if (contentVersion >= (this.readVersion ?? 0)) {
+        const { contentVersion: version = 0 } = detail.summary ?? {};
+        const shown = this.shownRead;
+        if (version > shown.version || (version === shown.version && number > shown.number)) {
             this.detail = detail;
-            this.readVersion = contentVersion;
+            this.shownRead = { number, version };
         }
         this.draw();
         if (this.manages()) await this.readDrives();
@@ -328,12 +421,13 @@ export class MissionRoutePanel {
                     route,
                     job: { ships },
                     choices: this.ports.choices,
-                    ratings: { at: () => krtHtml`` },
+                    ratings: this.ratings,
                     fleet: this.ships(),
                 },
                 [],
             )}`,
         );
+        this.ratings.follow(route.stops ?? []);
     }
 
     /**
@@ -344,6 +438,16 @@ export class MissionRoutePanel {
      */
     show(shown) {
         this.shown = shown;
+        this.drawTabs();
+        const place = /** @type {HTMLElement} */ (this.box.querySelector('[data-panel-shown]'));
+        const part = shown === 'plan' ? this.plan : this.today;
+        if (!place.contains(part)) place.replaceChildren(part);
+        if (shown === 'plan') this.follow();
+    }
+
+    /** Draws the two tabs, of which the second names what its route was computed for. */
+    drawTabs() {
+        const { shown } = this;
         const tabs = /** @type {HTMLElement} */ (this.box.querySelector('[data-panel-tabs]'));
         patchHtml(
             tabs,
@@ -352,22 +456,18 @@ export class MissionRoutePanel {
                     krtHtml`<button type="button" role="tab" class="tab${tab === shown ? ' active' : ''}" aria-selected="${
                         tab === shown
                     }" data-mission-tab="${tab}">${routeText(
-                        tab === 'today' && this.searched
+                        tab === 'today' && this.view?.work.search
                             ? 'mission.tab.search'
                             : `mission.tab.${tab}`,
                     )}</button>`,
             )}`,
         );
-        const place = /** @type {HTMLElement} */ (this.box.querySelector('[data-panel-shown]'));
-        const part = shown === 'plan' ? this.plan : this.today;
-        if (!place.contains(part)) place.replaceChildren(part);
-        if (shown === 'plan') this.follow();
     }
 
-    /** Takes another state of the mission's routes and reads the plan anew unless it is the read one. */
+    /** Takes another state of the mission's routes and reads the plan anew with today's ratings. */
     async refresh() {
-        if (this.route().contentVersion === this.readVersion) this.draw();
-        else await this.read();
+        this.draw();
+        await this.read();
     }
 
     /**
@@ -390,22 +490,57 @@ export class MissionRoutePanel {
         const name = this.route().name ?? '';
         if (action === 'optimise') return this.optimise();
         if (action === 'rename') return this.rename();
-        if (action === 'remove') return this.alone(() => this.remove());
+        if (action === 'remove') return this.aloneRemoving(() => this.remove());
         if (action === 'edit') return this.edit();
-        const found = await computeRoute(`${this.url}/copy`);
-        if (!found) return;
-        const { route } = found;
-        if (action === 'share') openShareDialog({ source: route }, name);
-        if (action === 'unit') await openUnitDialog(route, name, null, () => {});
-        if (action === 'save') {
-            await openSaveDialog(route, name, this.ports.choices.limits.savedRoutes, () => {});
+        if (action === 'unit') return this.toUnit(name);
+        const storable = await askLast(this.wish(action), () => this.copy());
+        if (!storable) return;
+        if (action === 'share') {
+            openShareDialog({ source: storable.route }, name, storable.content);
         }
+        if (action === 'save') {
+            openSaveDialog(storable, name, this.ports.choices.limits.savedRoutes, () => {});
+        }
+    }
+
+    /**
+     * Names what an action of this tile waits for.
+     *
+     * @param {string} what the action
+     * @returns {import('/js/traderoute/last-wish.js').Wish} the wish
+     */
+    wish(what) {
+        return { what, of: this.routeId };
+    }
+
+    /**
+     * Computes a copy of the stored plan that can be stored elsewhere.
+     *
+     * @returns {Promise<StorableRoute>} the copy
+     */
+    async copy() {
+        const { job, route } = await computeRoute(`${this.url}/copy`);
+        return { route, content: contentOf(job, route.routeIndex) };
+    }
+
+    /**
+     * Asks for the unit that gets a copy of the route.
+     *
+     * @param {string} name the name of the route
+     */
+    async toUnit(name) {
+        const found = await askLast(this.wish('unit'), () =>
+            Promise.all([this.copy(), readUnits()]),
+        );
+        if (!found) return;
+        const [storable, targets] = found;
+        openUnitDialog(storable, name, { targets }, () => {});
     }
 
     /** Opens the route in the planner, which writes it back to the mission. */
     async edit() {
         const before = this.route();
-        const found = await computeRoute(`${this.url}/open`);
+        const found = await askLast(this.wish('edit'), () => computeRoute(`${this.url}/open`));
         if (!found) return;
         const { job, route } = found;
         const draft = draftOf(job.request);
@@ -432,6 +567,7 @@ export class MissionRoutePanel {
 
     /** Asks whether to take the route out of the mission and does so. */
     async remove() {
+        dropWish();
         const { routesVersion } = this.ports.routes();
         const sure = await showKrtConfirm(
             routeText('mission.remove.title'),
@@ -439,29 +575,38 @@ export class MissionRoutePanel {
             routeText('mission.action.remove'),
         );
         if (!sure) return;
-        const left = await this.write('DELETE', `${this.url}?routesVersion=${routesVersion}`, {
+        const removing = this.write('DELETE', `${this.url}?routesVersion=${routesVersion}`, {
             done: 'mission.remove.done',
+            reread: async () => {
+                const today = await readMissionRoutes(this.ports.missionId);
+                return today.routes?.some(({ id }) => id === this.routeId) ? null : today;
+            },
         });
+        this.removal = removing.then(({ ok }) => ok);
+        const left = await removing;
         if (left.ok) await this.ports.onChanged(left.body ?? undefined);
     }
 
     /** Searches the best routes for the chosen fleet around the fixed stops. */
     async optimise() {
+        dropWish();
         if (this.form.refuseOutdated()) return;
         const fleet = this.chosenFleet();
         if (!fleet) return;
         const { fleet: chosen, pins } = this.form.edits.upToNow();
-        this.searched = {
+        const search = {
             units: fleet.map(({ unitId }) => /** @type {string} */ (unitId)),
             held: { fleet: chosen, pins },
         };
-        this.based = this.route().contentVersion;
+        this.asking = Symbol('search');
         this.show('today');
-        await showComputed(this.view, `${missionRoutesUrl(this.ports.missionId)}/search`, {
-            fleet,
-            routeId: this.routeId,
-            pinnedTerminalIds: this.form.pins(),
-        });
+        this.searching = showComputed(
+            this.view,
+            `${missionRoutesUrl(this.ports.missionId)}/search`,
+            { fleet, routeId: this.routeId, pinnedTerminalIds: this.form.pins() },
+            { source: this.source(null), search },
+        );
+        await this.searching;
     }
 
     /**
@@ -484,7 +629,8 @@ export class MissionRoutePanel {
     async applyFleet(submitter) {
         if (this.form.refuseOutdated()) return;
         const { form } = this;
-        const { version } = form;
+        const { version: contentVersion } = form;
+        const moment = { asking: this.asking, search: null };
         const { fleet: chosen, times } = form.edits.upToNow();
         const none = !this.route().fleetSelected && form.fleet().length === 0;
         const fleet = none ? null : this.chosenFleet();
@@ -493,65 +639,96 @@ export class MissionRoutePanel {
         const found = await computeRoute(`${this.url}/plan`, {
             fleet,
             stopTimes: form.stopTimes(),
-        });
+        }).catch(async (error) => ((await this.removal) ? null : tellFailure(error)));
         submitter.disabled = false;
-        if (!found) return;
-        await this.store(found.route, fleet?.map(({ unitId }) => unitId) ?? null, version, {
-            fleet: chosen,
-            times,
-        });
+        if (!found || (await this.removal)) return;
+        const { job, route } = found;
+        const planned = { route, content: contentOf(job, route.routeIndex) };
+        const units = fleet?.map(({ unitId }) => unitId) ?? null;
+        const held = { fleet: chosen, times };
+        await this.store(planned, { fleet: units, contentVersion, held }, moment);
     }
 
     /**
-     * Stores the shown route as the mission's plan. A route that had to be computed anew only shows,
-     * so that the manager sees it before it replaces the plan.
+     * Stores the shown route as the mission's plan, unless the tile was closed before it could be. A
+     * route that had to be computed anew only shows, so that the manager sees it before it replaces
+     * the plan.
      */
     async adopt() {
-        const { based, searched } = this;
-        const storable = await this.view.storable();
-        if (!storable || storable.renewed) return;
-        await this.store(storable.route, searched?.units ?? null, based, searched?.held ?? {});
+        const { source, search = null } = this.view.work;
+        const moment = { asking: this.asking, search };
+        const storable = await this.view.writable(() => !this.left);
+        if (!storable) return;
+        const plan = {
+            fleet: search?.units ?? null,
+            contentVersion: source?.contentVersion ?? undefined,
+            held: search?.held ?? {},
+        };
+        await this.store(storable, plan, moment);
     }
 
     /**
-     * Replaces the stored plan.
+     * Replaces the stored plan and shows it, unless another route was asked for since the press. A
+     * stored route of a search counts as today's from then on.
      *
-     * @param {ComputedRoute} source the computed route
-     * @param {(string | undefined)[] | null} fleet the units it is computed for, null for the stored
-     *     fleet
-     * @param {number | undefined} contentVersion the version of the plan the route was computed from
-     * @param {Partial<EditedParts>} held the changes of the form the route holds
+     * @param {StorableRoute} storable the computed route
+     * @param {NewPlan} plan what else it says
+     * @param {Moment} pressed what the tile did at the press
      */
-    async store(source, fleet, contentVersion, held) {
+    async store({ route: source, content }, { fleet, contentVersion, held }, pressed) {
+        const { missionId } = this.ports;
+        const stored = this.route();
+        const isBase = stored.contentVersion === contentVersion;
+        const units = fleet ?? (isBase ? unitsOf(stored) : null);
+        const replaced = { id: this.routeId, missionId, contentVersion, units };
         const { ok, body } = await this.write('PUT', `${this.url}/content`, {
             payload: { source, contentVersion, fleet },
             done: 'mission.stored',
+            reread: () => replacedRoute('mission', replaced, content),
+            isMoot: () => this.removal,
         });
         if (!ok) return;
         this.form.stored(held, contentVersion, body?.summary?.contentVersion);
-        this.shown = 'plan';
-        this.searched = null;
+        if (this.asking === pressed.asking) this.shown = 'plan';
+        const { work } = this.view;
+        if (pressed.search && work.search === pressed.search) {
+            work.ships = this.fleetNames(pressed.search.units);
+            work.search = null;
+        }
         await this.ports.onChanged();
     }
 
     /**
-     * Writes a change. One that was based on an older state lets the tab read the routes anew.
+     * Writes a change. One that was based on an older state, or whose outcome nobody knows, lets the tab
+     * read the routes anew.
      *
      * @param {'PUT' | 'DELETE'} method how
      * @param {string} url where
-     * @param {{ payload?: unknown, done: string }} change the body and the text that confirms it
+     * @param {{ payload?: unknown, done: string, reread: () => Promise<unknown>,
+     *     isMoot?: () => Promise<boolean> }} change the body, the text that confirms it, the read that
+     *     tells whether it holds, and whether the manager removed the route meanwhile, about which the
+     *     page then says nothing
      * @returns {Promise<{ ok: boolean, body?: any }>} whether it was stored, and the answer
      */
-    async write(method, url, { payload, done }) {
-        const answer = await krtFetch.write({
+    async write(method, url, { payload, done, reread, isMoot = async () => false }) {
+        const answer = await routeFetch.write({
             method,
             url,
             payload,
-            successMessage: routeText(done),
+            toast: false,
             errorMessage: routeText('mission.failed'),
             submitter: false,
+            reread,
+            onError: isMoot,
+            dialog: {
+                say: async (message) => {
+                    if (!(await isMoot())) sayOnPage(message);
+                },
+            },
         });
-        if (answer.status === OUT_OF_DATE) await this.ports.onChanged();
+        if (answer.ok && !(await isMoot())) showFrontendSuccessToast(routeText(done));
+        const isOpen = answer.status === OUT_OF_DATE || isLost(answer.status);
+        if (!answer.ok && isOpen) await this.ports.onChanged();
         return answer;
     }
 }

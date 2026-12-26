@@ -258,6 +258,21 @@ class RouteChoicesTest {
   }
 
   @Test
+  void anEarlierRequestForMoreStopsThanASearchPlansTodayIsLoweredToThem() {
+    EditDesk today = new EditDesk(world, TradeRouteSettings.withLimits(3, 10));
+    RouteRequest five = RouteWorld.request(5, false);
+    RouteJob base = today.plan(five, "A", "B");
+
+    RouteJob better = today.optimise(EditDesk.onto(base));
+    RouteJob stored = today.optimise(five, routeOf(base));
+
+    assertThat(terminals(routeOf(better))).hasSize(3);
+    assertThat(better.request().maxStops()).isEqualTo(3);
+    assertThat(terminals(routeOf(stored))).hasSize(3);
+    assertThat(routeOf(today.replan(base, "A", "D")).stops()).isNotEmpty();
+  }
+
+  @Test
   void pinnedStopsKeepTheirPlacesWhileTheRestIsSearched() {
     RouteJob base = desk.plan(three, "A", "B", "C");
     RouteEdit pinned =

@@ -20,9 +20,11 @@
 /** Tests of the pages "Routen" and "Stoppbewertungen" (REQ-TRADE-107, REQ-TRADE-129). */
 
 import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 import { CHOICES } from './route-harness.mjs';
-import { openPage, settle } from './route-page.mjs';
+import { lostAnswers } from './lost-answers.mjs';
+import { later, openPage, READS, settle } from './route-page.mjs';
 
 const RATINGS = '/api/proxy/trade-routes/ratings';
 const TERMINALS = CHOICES.terminals.map((terminal) => ({
@@ -36,13 +38,16 @@ const TERMINALS = CHOICES.terminals.map((terminal) => ({
 const good = (side) => ({ scale: 'AVAILABILITY', terminalId: 'a', commodityId: 'gold', side });
 
 /** Opens the page of a place whose first terminal buys and sells gold. */
-function place(answers = {}, slow = {}) {
+const place = (answers = {}, slow = {}) => openPlace({ answers, slow });
+
+/** Opens the page of that place with further data. */
+function openPlace({ answers = {}, slow = {}, data = {} }) {
     return openPage({
         templates: ['rating-place', 'fragments/rating-dialog'],
         around: '<h2 id="rating-report-modal-title"></h2>',
         entry: 'trade-rating-place',
         root: 'rating-page',
-        data: { place: 'lorville', liveSyncTopic: 'own', admin: 'false' },
+        data: { place: 'lorville', liveSyncTopic: 'own', admin: 'false', ...data },
         slow,
         answers: {
             'GET /api/proxy/trade-routes/choices': () => ({
@@ -193,14 +198,36 @@ test('a report whose refresh failed does not pull the focus later', async () => 
     assert.ok(page.document.activeElement === elsewhere);
 });
 
+test('a report refused late leaves the answers of the dialog that is open by then', async () => {
+    const send = later();
+    const page = await place({
+        [RATED]: () => ({ body: { reportable: [good('PURCHASE'), good('SALE')] } }),
+        [`POST ${RATINGS}`]: () => send.answer,
+    });
+    const form = page.document.getElementById('rating-report-modal-form');
+    await page.press(`[data-rating-report="${keyOf('SALE')}"]`);
+    await page.press('[data-rating-ask]');
+    form.fire('submit', { submitter: form.querySelector('[type="submit"]') });
+    page.dismiss('rating-report-modal');
+    await page.press(`[data-rating-report="${keyOf('PURCHASE')}"]`);
+    await page.press('[data-rating-ask][data-rating-value="0"]');
+    await send.arrive({ status: 422, body: { detail: 'refused' } });
+
+    const pressed = page.document.querySelectorAll('[data-rating-ask][aria-pressed="true"]');
+    assert.deepEqual(
+        pressed.map(({ dataset }) => dataset.ratingValue),
+        ['0'],
+    );
+});
+
 /** Opens the page with the stored routes of a member of two units. */
-const lists = () =>
+const lists = (answers = {}) =>
     openPage({
         templates: ['routes', 'fragments/route-dialogs'],
         entry: 'trade-routes-list',
         root: 'route-lists',
         data: { liveSyncTopic: 'own', unitTopics: 'traderoutes-unit:u traderoutes-unit:v' },
-        answers: {},
+        answers,
     });
 
 test('a changed mission draws the routes of an operation around the link in use', async () => {
@@ -242,9 +269,216 @@ test('a flight that ended or was deleted on another device draws the open list a
     assert.deepEqual(did.swapped, ['#route-lists']);
 });
 
+test('a route renamed late leaves the dialog of another one open', async () => {
+    const send = later();
+    const page = await lists({
+        'PUT /api/proxy/trade-routes/saved/r1/label': () => send.answer,
+    });
+    const rename = page.document.querySelector('[data-route-row="rename"][data-kind="saved"]');
+    rename.setAttribute('data-id', 'r1');
+    rename.click();
+    const form = page.document.getElementById('route-rename-form');
+    form.fire('submit', { submitter: form.querySelector('[type="submit"]') });
+    page.dismiss('route-rename-modal');
+    rename.setAttribute('data-id', 'r2');
+    rename.click();
+    await send.arrive({ body: { id: 'r1', labelVersion: 1 } });
+
+    assert.equal(page.asked('PUT /api/proxy/trade-routes/saved/r1/label').length, 1);
+    assert.deepEqual(page.did.closed, ['route-rename-modal']);
+    assert.deepEqual(page.did.swapped, ['#route-lists']);
+});
+
+const STORED = '/api/proxy/trade-routes';
+
+/** Presses a button of a row, which belongs to a route of the test. */
+async function pressRow(page, action, kind, data) {
+    const selector = `[data-route-row="${action}"]${kind ? `[data-kind="${kind}"]` : ''}`;
+    const button = page.document.querySelector(selector);
+    for (const [key, value] of Object.entries(data)) button.setAttribute(`data-${key}`, value);
+    await page.press(selector);
+}
+
+for (const [kind, read] of [
+    ['saved', `GET ${STORED}/saved`],
+    ['unit', `GET ${STORED}/unit?orgUnitId=alpha`],
+]) {
+    const row = { id: 'r1', 'unit-id': 'alpha', 'content-version': '1', name: 'Gold' };
+
+    lostAnswers(`the deletion of a ${kind} route`, {
+        open: lists,
+        send: (page) => pressRow(page, 'delete', kind, row),
+        call: `DELETE ${STORED}/${kind}/r1?contentVersion=1`,
+        read,
+        before: [{ id: 'r1' }, { id: 'r2' }],
+        after: [{ id: 'r2' }],
+        done: 'delete.done<{0}|{1}>',
+    });
+
+    lostAnswers(`the new name of a ${kind} route`, {
+        open: lists,
+        send: async (page) => {
+            await pressRow(page, 'rename', kind, { ...row, note: '', 'label-version': '1' });
+            page.document.getElementById('route-rename-name').value = 'Silver';
+            page.document.getElementById('route-rename-form').fire('submit', { submitter: null });
+            await settle();
+        },
+        call: `PUT ${STORED}/${kind}/r1/label`,
+        read,
+        before: [{ id: 'r1', name: 'Gold' }],
+        after: [{ id: 'r1', name: 'Silver', note: null }],
+        done: 'rename.done<{0}|{1}>',
+        line: (page) => page.dialogNotice('route-rename-modal'),
+    });
+}
+
+lostAnswers('a revoked share', {
+    open: lists,
+    send: (page) => pressRow(page, 'revoke', null, { id: 's1' }),
+    call: `DELETE ${STORED}/shared/s1`,
+    read: `GET ${STORED}/shared`,
+    before: [{ id: 's1' }],
+    after: [],
+    done: 'revoke.done<{0}|{1}>',
+});
+
+lostAnswers('a report', {
+    open: place,
+    send: async (page) => {
+        await page.press(`[data-rating-report="${keyOf('SALE')}"]`);
+        await page.press('[data-rating-ask]');
+        page.document
+            .getElementById('rating-report-modal-form')
+            .fire('submit', { submitter: null });
+        await settle();
+    },
+    call: `POST ${RATINGS}`,
+    read: `GET ${RATINGS}/mine`,
+    before: [{ object: good('SALE'), value: 100, reportedAt: '2026-05-09T07:00:00Z' }],
+    after: [{ object: good('SALE'), value: 100, reportedAt: '2026-05-10T07:00:00Z' }],
+    done: 'report.done.one<1|{1}>',
+    line: (page) => page.dialogNotice('rating-report-modal'),
+});
+
+/** Opens the page of the ratings with one report of the member. */
+const ratings = (answers) =>
+    openPage({
+        templates: ['ratings', 'fragments/rating-dialog'],
+        entry: 'trade-ratings',
+        root: 'rating-page',
+        data: { liveSyncTopic: 'own' },
+        answers: { ...READS, [`GET ${RATINGS}`]: () => ({ body: {} }), ...answers },
+    });
+
+lostAnswers('the deletion of a report', {
+    open: ratings,
+    send: (page) => page.press('[data-rating-delete="o1"]'),
+    call: `DELETE ${RATINGS}/mine/o1`,
+    read: `GET ${RATINGS}/mine`,
+    before: [{ id: 'o1', object: good('SALE'), value: 100, reportedAt: '2026-05-09T07:00:00Z' }],
+    after: [],
+    done: 'mine.deleted<{0}|{1}>',
+});
+
+test('a reset without an answer draws the place of today beside its message', async () => {
+    const rated = { object: good('SALE'), value: 100, members: 4, conclusive: true, shares: [] };
+    const body = { reportable: [good('SALE')], own: [], ratings: [rated] };
+    const page = await openPlace({
+        data: { admin: 'true' },
+        answers: {
+            [RATED]: () => ({ body: { ...body } }),
+            [`POST ${RATINGS}/reset`]: () => {
+                body.ratings = [];
+                return { status: 504 };
+            },
+        },
+    });
+    await page.press(`[data-rating-reset="${keyOf('SALE')}"]`);
+
+    assert.equal(page.notice(), 'lost<{0}|{1}>');
+    assert.ok(page.document.querySelector('[data-rating-reset]') === null);
+    assert.deepEqual([page.did.successes, page.did.errors, page.did.muted], [[], [], []]);
+});
+
+/** Whether a module sends a write itself, by any name it may give the transport. */
+function sendsItself(source) {
+    const code = source.replace(/\/\*[\s\S]*?\*\//g, '');
+    const imports = code.match(/^import [^;]*;$/gm) ?? [];
+    const isRenamed = imports.some(
+        (line) =>
+            /\b(?:krtFetch|submitForm) as\b/.test(line) || /\* as\b.*\/js\/kernel\//s.test(line),
+    );
+    const used = code
+        .replace(/^import [^;]*;$/gm, '')
+        .replace(/\bkrtFetch\.(?:getJson|swap)\(/g, '');
+    return (
+        isRenamed ||
+        /\bkrtFetch\b|(?<![\w.])fetch\(|window\.fetch|submitForm|XMLHttpRequest|sendBeacon/.test(
+            used,
+        )
+    );
+}
+
+test('one module of the route tool sends its writes', () => {
+    const scripts = new URL('../src/main/resources/static/js/traderoute/', import.meta.url);
+    const past = readdirSync(scripts)
+        .filter((name) => name !== 'route-write.js')
+        .filter((name) => sendsItself(readFileSync(new URL(name, scripts), 'utf8')));
+    assert.deepEqual(past, []);
+
+    const kernel = "from '/js/kernel/krt-fetch.js';";
+    for (const source of [
+        `import { krtFetch } ${kernel}\nkrtFetch.write({});`,
+        `import { krtFetch as x } ${kernel}\nx.write({});`,
+        `import {\n    krtFetch as x,\n} ${kernel}\nx.write({});`,
+        `import * as x ${kernel}\nx.krtFetch.write({});`,
+        `import { submitForm as x } from '/js/kernel/forms.js';\nx();`,
+    ]) {
+        assert.equal(sendsItself(source), true, source);
+    }
+    assert.equal(sendsItself(`import { krtFetch } ${kernel}\nkrtFetch.getJson('/');`), false);
+});
+
+test('every page that sends something has one line for what became of it', () => {
+    const templates = new URL('../src/main/resources/templates/traderoute/', import.meta.url);
+    for (const name of [
+        'planner',
+        'routes',
+        'stored-route',
+        'ratings',
+        'rating-place',
+        'admin/trade-route-settings',
+        'fragments/mission-routes',
+    ]) {
+        const markup = readFileSync(new URL(`${name}.html`, templates), 'utf8');
+        assert.equal(markup.match(/data-page-notice/g)?.length, 1, name);
+    }
+});
+
+test('every dialog that sends something has a line for what became of it', () => {
+    const templates = new URL('../src/main/resources/templates/traderoute/', import.meta.url);
+    const markup = ['route-dialogs', 'rating-dialog', 'mission-routes']
+        .map((name) => readFileSync(new URL(`fragments/${name}.html`, templates), 'utf8'))
+        .join('');
+    const lines = [...markup.matchAll(/data-dialog-notice data-testid="([^"]+)-notice"/g)];
+    assert.deepEqual(lines.map(([, dialog]) => dialog).toSorted(), [
+        'mission-route-add',
+        'rating-report',
+        'route-other-way',
+        'route-rename',
+        'route-save',
+        'route-share',
+        'route-times',
+        'route-unit',
+    ]);
+});
+
 test('a deletion and a revoked share name what stays before they are sent', async () => {
     const page = await lists();
     for (const action of ['delete', 'revoke']) {
+        const button = page.document.querySelector(`[data-route-row="${action}"]`);
+        button.setAttribute('data-id', 'r1');
+        button.setAttribute('data-content-version', '1');
         await page.press(`[data-route-row="${action}"]`);
     }
 

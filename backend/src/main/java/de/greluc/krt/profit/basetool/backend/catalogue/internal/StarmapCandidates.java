@@ -19,16 +19,12 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.StarmapMatchFacts.Fact;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import java.util.function.Function;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
@@ -51,9 +47,6 @@ final class StarmapCandidates {
   private final Map<String, List<StarmapMatchFacts>> byCompact = new HashMap<>();
   private final Map<String, List<StarmapMatchFacts>> byFolded = new HashMap<>();
 
-  /** The objects whose name the catalogue may state but does not give. */
-  private final List<StarmapMatchFacts> unnamed = new ArrayList<>();
-
   /**
    * Indexes the objects of a tree a row can link to by their name forms.
    *
@@ -62,15 +55,10 @@ final class StarmapCandidates {
    */
   StarmapCandidates(@NotNull P4kStarmapTree tree, @NotNull Set<UUID> gone) {
     this.tree = tree;
-    for (StarmapMatchFacts object : tree.facts().values()) {
-      if (!object.retired() && !gone.contains(object.guid())) {
-        index(byName, StarmapNames.normalise(object.name()), object);
-        index(byCompact, StarmapNames.compact(object.name()), object);
-        index(byFolded, StarmapNameKeys.folded(object.name()), object);
-        if (object.lacks(Fact.NAME)) {
-          unnamed.add(object);
-        }
-      }
+    for (StarmapMatchFacts object : tree.linkable(gone)) {
+      index(byName, StarmapNames.normalise(object.name()), object);
+      index(byCompact, StarmapNames.compact(object.name()), object);
+      index(byFolded, StarmapNameKeys.folded(object.name()), object);
     }
   }
 
@@ -90,44 +78,6 @@ final class StarmapCandidates {
         !found.isEmpty() || scopes.isEmpty()
             ? found
             : spelledApart(row, scopes.getFirst(), scopes.getLast()));
-  }
-
-  /**
-   * Finds the objects that may be further candidates of a row, or the row's real one, but lack a
-   * fact the catalogue may state: those of the row's names, those of another spelling of its name
-   * when only such a spelling can match, and those without a name of the row's type families.
-   *
-   * @param row the row
-   * @param scopes the GUIDs of the row's linked parents, nearest first and its star system last
-   * @return the GUIDs of the objects, none for a row without a scope
-   */
-  @NotNull
-  @Unmodifiable
-  Set<UUID> doubtful(@NotNull StarmapPlaceRow row, @NotNull List<UUID> scopes) {
-    if (scopes.isEmpty()) {
-      return Set.of();
-    }
-    UUID system = scopes.getLast();
-    List<StarmapMatchFacts> found = byNames(row, scopes);
-    boolean typed = !found.isEmpty() && typed(row, found).size() == found.size();
-    Stream<StarmapMatchFacts> named =
-        StarmapNameKeys.names(row).stream()
-            .flatMap(name -> named(name).stream())
-            .filter(object -> !typed || mayBeOfType(row, object));
-    Stream<StarmapMatchFacts> spelled =
-        found.isEmpty()
-            ? Stream.concat(
-                    folded(row).stream(),
-                    extensions(row.name()).stream()
-                        .filter(object -> mayLieBelow(object, scopes.getFirst(), system)))
-                .filter(object -> mayBeOfType(row, object))
-            : Stream.empty();
-    return Stream.of(named, spelled, unnamed.stream().filter(object -> mayBeOfType(row, object)))
-        .flatMap(Function.identity())
-        .filter(object -> !object.unread().isEmpty() || tree.isDetached(object.guid()))
-        .filter(object -> mayLieBelow(object, system, system))
-        .map(StarmapMatchFacts::guid)
-        .collect(Collectors.toUnmodifiableSet());
   }
 
   /**
@@ -258,33 +208,6 @@ final class StarmapCandidates {
   private static List<StarmapMatchFacts> typed(
       @NotNull StarmapPlaceRow row, @NotNull List<StarmapMatchFacts> objects) {
     return objects.stream().filter(o -> row.kind().accepts(o.type())).toList();
-  }
-
-  /**
-   * Whether a row's table accepts an object's type, or would accept the type the object lacks.
-   *
-   * @param row the row
-   * @param object the object
-   * @return {@code false} for a known type of another table
-   */
-  private static boolean mayBeOfType(
-      @NotNull StarmapPlaceRow row, @NotNull StarmapMatchFacts object) {
-    return object.lacks(Fact.TYPE) || row.kind().accepts(object.type());
-  }
-
-  /**
-   * Whether an object lies below a scope, or may because its parent chain has an open end that is
-   * not known to lie within the star system.
-   *
-   * @param object the object
-   * @param scope the scope's GUID
-   * @param system the GUID of the star system the scope lies in
-   * @return {@code false} for an object known to lie elsewhere
-   */
-  private boolean mayLieBelow(
-      @NotNull StarmapMatchFacts object, @NotNull UUID scope, @NotNull UUID system) {
-    return tree.isBelow(object.guid(), scope)
-        || (tree.isDetached(object.guid()) && !tree.isBelow(object.guid(), system));
   }
 
   /**

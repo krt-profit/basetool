@@ -23,7 +23,7 @@
  */
 
 import assert from 'node:assert/strict';
-import { flight } from './flight-harness.mjs';
+import { endWrite, flight } from './flight-harness.mjs';
 import { job } from './route-harness.mjs';
 
 export const SECOND = 1_000;
@@ -290,16 +290,14 @@ export function net({ luck, time, server, owner, applied, changed, told }) {
             if (status === 200) return body;
             throw Object.assign(new Error('read'), { status, problem: body });
         },
-        write: async ({ url, payload, onError, onNetworkError }) => {
+        write: async ({ url, payload, ...heard }) => {
             const isEdit = url.startsWith(JOBS);
             const mine = owner(isEdit);
             const reach = () =>
                 isEdit ? plan(mine, payload.edit) : work(mine, () => server.write(url, payload));
             const { status, body } = await send(() => REFUSALS[server.access] ?? reach());
             if (!isEdit) told(status, body);
-            if (status === 0) onNetworkError();
-            else if (status >= 400) onError(status, body, { headers: new Headers() });
-            return { ok: status < 300 && status > 0, status, body };
+            return endWrite(heard, status, body);
         },
     };
     return { fetch, state };

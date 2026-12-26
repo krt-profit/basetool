@@ -103,11 +103,13 @@ class FlightUserReassignmentTest {
     ending.abandon(surviving.owner, running.id(), running.routeCounter());
     assertThat(history.list(surviving.member())).hasSize(5);
     assertThat(history.list(emptied.member())).isEmpty();
-    assertThatExceptionOfType(TradeRouteProblemException.class)
-        .isThrownBy(() -> surviving.launch(crossed, job(surviving), null))
-        .returns(
-            TradeRouteProblemCode.TRADE_ROUTE_FLIGHT_START_USED,
-            TradeRouteProblemException::getProblemCode);
+    for (UUID used : List.of(both, crossed)) {
+      assertThatExceptionOfType(TradeRouteProblemException.class)
+          .isThrownBy(() -> surviving.launch(used, job(surviving), null))
+          .returns(
+              TradeRouteProblemCode.TRADE_ROUTE_FLIGHT_START_USED,
+              TradeRouteProblemException::getProblemCode);
+    }
   }
 
   private void flownBy(FlightWorld world, UUID startId) {

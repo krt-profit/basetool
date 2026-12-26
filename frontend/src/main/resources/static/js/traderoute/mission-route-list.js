@@ -16,6 +16,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
+
 /** The list of a mission's routes, in which the opened plan never leaves the page (REQ-TRADE-112). */
 
 import { patchHtml } from '/js/kernel/krt-patch.js';

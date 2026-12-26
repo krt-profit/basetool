@@ -19,18 +19,19 @@
 
 /** Shows the routes a job computes for a mission (REQ-TRADE-101, REQ-TRADE-112). */
 
-import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { openReportDialog } from '/js/traderoute/rating-report.js';
 import { readRatings } from '/js/traderoute/route-reads.js';
 import { draftOf } from '/js/traderoute/route-request.js';
 import { bindStopIndex } from '/js/traderoute/route-stop-index.js';
 import { RouteView } from '/js/traderoute/route-view.js';
 import { workOf } from '/js/traderoute/route-work.js';
+import { routeFetch } from '/js/traderoute/route-write.js';
 
 /** @import { RouteChoices } from '/js/traderoute/route-choices.js' */
+/** @import { JobRefusal } from '/js/traderoute/route-job.js' */
 /** @import { RouteButton } from '/js/traderoute/route-result.js' */
 /** @import { PlannedShip } from '/js/traderoute/route-timeline.js' */
-/** @import { RouteSource, RouteWork } from '/js/traderoute/route-work.js' */
+/** @import { FleetSearch, RouteSource, RouteWork } from '/js/traderoute/route-work.js' */
 
 /**
  * What the shown routes offer.
@@ -39,6 +40,9 @@ import { workOf } from '/js/traderoute/route-work.js';
  * @property {(work: RouteWork) => RouteButton[]} buttons names the actions of the shown route
  * @property {(action: string) => void} onAction hears a pressed action
  * @property {() => PlannedShip[]} fleet names the ships of the routes
+ * @property {() => void} [onDrawn] hears that the routes were drawn
+ * @property {(refusal: JobRefusal) => boolean} [onRefused] hears why a job did not start; true when
+ *     the page says so itself
  */
 
 /**
@@ -57,7 +61,7 @@ export function missionView(status, result, choices, ports) {
         workOf(draftOf(null)),
         {
             ...ports,
-            fetch: krtFetch,
+            fetch: routeFetch,
             keepWork: () => {},
             follow: bindStopIndex(result),
             ratings: { read: readRatings, report: openReportDialog },
@@ -66,17 +70,21 @@ export function missionView(status, result, choices, ports) {
 }
 
 /**
- * Starts a job and shows its routes.
+ * Starts a job and shows its routes. What the job is about becomes part of the working state together
+ * with the job, so a refused one leaves the shown routes with what they were computed for.
  *
  * @param {RouteView} view the view
  * @param {string} url where the job starts
  * @param {unknown} payload the body of the request
- * @param {RouteSource | null} [source] the mission route the job is about
+ * @param {{ source?: RouteSource | null, search?: FleetSearch | null, ships?: PlannedShip[] }} about
+ *     the mission route the job starts from, the search it answers and the ships of a stored plan
  * @returns {Promise<boolean>} settles once the job ended or was refused: whether it found a route
  */
-export function showComputed(view, url, payload, source = null) {
+export function showComputed(view, url, payload, { source = null, search = null, ships }) {
     return view.open(url, payload, (job) => {
         view.work.source = source;
+        view.work.search = search;
+        view.work.ships = ships;
         view.work.draft = draftOf(job.request);
         view.work.asked = draftOf(job.request);
         return job;

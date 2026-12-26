@@ -21,7 +21,7 @@
 
 /** The first pause before another read and the longest one, in milliseconds. Each is twice the one before. */
 const FIRST_PAUSE = 5_000;
-const LONGEST_PAUSE = 60_000;
+const LONGEST_WAIT = 60_000;
 
 /**
  * What the reads work with.
@@ -53,7 +53,7 @@ export class ReadAgain {
                 this.pause = FIRST_PAUSE;
                 return;
             }
-            this.pause = Math.min(2 * this.pause, LONGEST_PAUSE);
+            this.pause = Math.min(2 * this.pause, LONGEST_WAIT);
             this.read();
         }, this.pause);
     }

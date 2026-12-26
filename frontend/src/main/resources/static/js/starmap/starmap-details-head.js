@@ -20,6 +20,7 @@
 /** Renders the head of the details of a place, body or system (REQ-MAP-015, REQ-MAP-019). */
 
 import { krtHtml } from '/js/kernel/krt-html.js';
+import { localisedName } from '/js/kernel/krt-localised-name.js';
 import { isMeasurable } from '/js/starmap/starmap-measurement.js';
 import { objectRow, pathOf, rowSymbol } from '/js/starmap/starmap-rows.js';
 import { mapText } from '/js/starmap/starmap-text.js';
@@ -88,7 +89,7 @@ export function renderHead(model, object, place) {
         ? [
               place.armistice ? mapText('armistice') : null,
               place.monitored ? mapText('monitored') : null,
-              place.jurisdiction,
+              localisedName(place.jurisdiction, place.jurisdictionDe),
               place.faction,
           ].flatMap((chip) => chip || [])
         : [];

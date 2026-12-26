@@ -103,9 +103,9 @@ public class StarmapDataController {
    * @return where it lies
    * @throws ResponseStatusException {@code 404} when the starmap shows no such object
    */
-  @GetMapping("/objects/{id}")
+  @GetMapping("/objects")
   @NotNull
-  public ResponseEntity<StarmapObjectAddress> object(@PathVariable @NotNull UUID id) {
+  public ResponseEntity<StarmapObjectAddress> object(@RequestParam @NotNull UUID id) {
     StarmapResponse starmap = starmap();
     StarmapObjectAddress address =
         addressIn(starmap, id)

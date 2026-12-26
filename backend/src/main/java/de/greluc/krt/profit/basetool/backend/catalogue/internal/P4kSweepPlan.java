@@ -65,6 +65,6 @@ record P4kSweepPlan(
    * @return {@code true} for a kind the sweep marks or only the mass guard holds back
    */
   boolean isJudged() {
-    return marks() || outcome == P4kSweepOutcome.SKIPPED_MASS_GUARD;
+    return outcome.isJudged();
   }
 }

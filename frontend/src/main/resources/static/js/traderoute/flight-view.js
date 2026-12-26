@@ -42,7 +42,7 @@ import { FlightWriteBack } from '/js/traderoute/flight-write-back.js';
 import { heldDraw } from '/js/traderoute/held-draw.js';
 import { keepFocus } from '/js/traderoute/route-focus.js';
 import { RouteRatings } from '/js/traderoute/route-ratings.js';
-import { workingStatus } from '/js/traderoute/route-status.js';
+import { switchedOffStatus, workingStatus } from '/js/traderoute/route-status.js';
 import { bindStopIndex } from '/js/traderoute/route-stop-index.js';
 import { countText, routeText } from '/js/traderoute/route-text.js';
 
@@ -479,11 +479,11 @@ export class FlightView {
      * Says to a screen reader what changed beside the focus.
      *
      * @param {FlightScene} scene the flight
-     * @returns {string} that an edit runs or a step is being saved, what a new plan of the rest came from,
-     *     or nothing
+     * @returns {string} that an edit runs or waits for the route tool, that a step is being saved, what a
+     *     new plan of the rest came from, or nothing
      */
     saying({ flight, editing }) {
-        if (editing.pending) return routeText('edit.running');
+        if (editing.pending) return routeText(editing.isOff ? 'status.off' : 'edit.running');
         if (this.sending) return routeText('flight.job.saving');
         const replanned = this.news.about(flight);
         return replanned ? `${routeText('flight.card')}: ${replanned.what}` : '';
@@ -510,10 +510,10 @@ export class FlightView {
      * @param {FlightScene} scene the flight
      * @returns {KrtHtml | null} that it runs, why it was not applied, or null without one
      */
-    edit({ flight, rights: { fly: flies }, editing: { pending, refused, busy: locked } }) {
+    edit({ flight, rights: { fly: flies }, editing: { pending, refused, busy: locked, isOff } }) {
         if (pending) {
-            const { markup } = workingStatus('edit.running');
-            return krtHtml`<div class="alert alert-info route-status" id="flight-editing">${markup}</div>`;
+            const { tint, markup } = isOff ? switchedOffStatus() : workingStatus('edit.running');
+            return krtHtml`<div class="alert alert-${tint} route-status" id="flight-editing">${markup}</div>`;
         }
         return refused && conflictBanner(refused, flight, { locked, flies });
     }

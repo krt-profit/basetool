@@ -671,7 +671,7 @@ The coverage list holds the **Katalog** area
     `CATALOGUE_P4K_REVIEW_MATERIAL_ASSIGNED` (REQ-P4K-024), or, for a correction's case, the
     keep above or `CATALOGUE_P4K_REVIEW_LIFTED` (with `correctionId`, REQ-P4K-095); the hide of a
     storage case
-    `STORAGE_REGISTRATION_GONE` carries `placesHidden`, and each place it hides records its own
+    (`STORAGE_REGISTRATION_GONE` or `STORAGE_PLACE_OBJECT_GONE`) carries `placesHidden`, and each place it hides records its own
     `CATALOGUE_LOCATION_UPDATED` naming `hidden` (REQ-P4K-088), and
     `CATALOGUE_P4K_REVIEW_APPLIED` and
     `CATALOGUE_P4K_REVIEW_REPAIR_QUEUED` and `CATALOGUE_P4K_REVIEW_REPAIR_CANCELLED` (REQ-P4K-049), one event per decision; the APPLY event carries `adminCategoriesRetired`. The types exist; the sweep and review flows of REQ-P4K-012 and REQ-P4K-016

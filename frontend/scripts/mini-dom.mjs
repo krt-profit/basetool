@@ -182,6 +182,10 @@ class MiniElement {
         return this.getAttribute('id') ?? '';
     }
 
+    set id(value) {
+        this.setAttribute('id', value);
+    }
+
     get className() {
         return this.getAttribute('class') ?? '';
     }
@@ -341,6 +345,14 @@ class MiniElement {
             SIMPLE.lastIndex = next;
         }
         return true;
+    }
+
+    get tBodies() {
+        return this.querySelectorAll('tbody');
+    }
+
+    get rows() {
+        return this.querySelectorAll('tr');
     }
 
     closest(selector) {

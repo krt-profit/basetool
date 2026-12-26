@@ -3888,8 +3888,8 @@ follow, except where the surviving account reported on the same object on the sa
 Its running flight (`trade_route_flight.user_id`) and its flight history
 (`trade_route_flight_history.user_id`, both `FlightUserReassignment`, position 260) follow. A member
 flies one route, so when both accounts fly one, the source account's flight first ends as abandoned
-and follows as a history entry (REQ-TRADE-135). A start id both accounts used is cleared from the
-history. The merge and the account deletion take the start locks
+and follows as a history entry (REQ-TRADE-135). A start id both accounts used stays with the
+surviving account's entry, or with the flight that runs. The merge and the account deletion take the start locks
 of the accounts and then their flights before the account rows, since starting and ending a flight lock
 the flight first and reference the account afterwards. They lock the accounts' routes before their
 flights, in the order of a write that stores a flight's route in a saved or unit route: the stored
@@ -3910,8 +3910,11 @@ locking it.
 
 A write to a mission holds the mission's row and ends or changes its routes and flights afterwards.
 So the merge (`MissionUserReassignment`) and the account deletion lock the missions the member owns
-or leads before the routes, and the deletion of a mission locks it with its sub-missions first
-(`MissionEndLocksTest`). A transaction that writes several missions locks all of them at once before
+or leads before the routes, and the deletion of a mission locks it with its sub-missions and its
+units first. After the missions the merge and the account deletion lock the units that name the member
+as responsible or carry a ship of theirs (`MissionUnitRepository#lockAllOfMembers`): the merge because
+an edit of a unit holds the unit while it refers to its responsible member, the deletion because it
+releases the ships after it locked the flights (`MissionEndLocksTest`). A transaction that writes several missions locks all of them at once before
 the first write, whatever order it found them in: the deletion of an operation, the reminders before
 a mission and the notice of a missing end (`MissionRepository#lockToWrite`, `MissionLockOrderTest`).
 

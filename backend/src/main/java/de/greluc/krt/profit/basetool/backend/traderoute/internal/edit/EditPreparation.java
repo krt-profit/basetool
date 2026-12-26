@@ -195,10 +195,11 @@ class EditPreparation {
   }
 
   @NotNull
-  private PreparedEdit searchable(@NotNull EditDraft draft, @NotNull JobOwner owner) {
-    requireRoute(draft);
+  private PreparedEdit searchable(@NotNull EditDraft asked, @NotNull JobOwner owner) {
+    requireRoute(asked);
+    resolver.requireSearchable(asked.stops().size());
+    EditDraft draft = asked.on(resolver.withinSearchLimit(asked.request()), asked.stops());
     int maxStops = Math.max(resolver.stopsOf(draft.request()), draft.stops().size());
-    resolver.requireSearchable(maxStops);
     FlightCut cut = cutOf(draft);
     EditDraft searched = cut == null ? draft : cut.searched(draft);
     int mostStops = cut == null ? maxStops : cut.mostStops(maxStops, draft);

@@ -77,7 +77,8 @@ Every write takes an `Idempotency-Key` and one unit of the daily write quota
   flight is in the history.
 - The `Idempotency-Key` replays the answer to one identical request for an hour; the `startId` keeps
   one wish of the member from starting two flights, under any key. So a repeat after a `404` or
-  `409` keeps its `startId` and takes a new key.
+  `409` keeps its `startId` and takes a new key; under the old key a stored `201` comes back for that
+  hour, also when the flight has ended since.
 - `flightId` is the flight the client shows. When the member has started another one since, the
   write is `404 TRADE_ROUTE_NO_FLIGHT` and changes nothing.
 - The convoy moves one step at a time, back and forth between a stop and the leg after it. Sending a

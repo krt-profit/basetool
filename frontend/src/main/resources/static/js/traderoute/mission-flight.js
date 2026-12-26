@@ -29,6 +29,8 @@ import { openFlight } from '/js/traderoute/flight-layer.js';
 import { flyRoute, sayNotStarted } from '/js/traderoute/flight-start.js';
 import { hiddenText, wordText } from '/js/traderoute/flight-text.js';
 import { flightTools } from '/js/traderoute/flight-tools.js';
+import { askLast } from '/js/traderoute/last-wish.js';
+import { memberFlight } from '/js/traderoute/member-flight.js';
 import {
     crewedShips,
     endedLine,
@@ -53,7 +55,7 @@ import { routeText } from '/js/traderoute/route-text.js';
  * @property {string} missionId the mission
  * @property {string} missionName what it is called
  * @property {() => MissionRoutes} routes the mission's routes as last read
- * @property {() => Promise<RouteChoices | null>} choices reads what names terminals, commodities and ships
+ * @property {() => Promise<RouteChoices>} choices reads what names terminals, commodities and ships
  * @property {() => void} draw draws what shows the flight
  * @property {() => void} onChanged hears that the flight started or ended, which the routes do not tell yet
  */
@@ -189,9 +191,11 @@ export class MissionFlight {
      * @param {string} [unitId] the unit whose share shows first
      */
     async start(unitId) {
-        const outcome = await this.store.startShared();
-        if (outcome.ok) await this.open(unitId);
-        else sayNotStarted(this.store, outcome, this.teller(unitId), OF_MISSION);
+        await this.show(unitId, async () => {
+            const outcome = await this.store.startShared();
+            if (!outcome.ok) sayNotStarted(this.store, outcome, this.teller(unitId), OF_MISSION);
+            return outcome.ok;
+        });
     }
 
     /**
@@ -200,25 +204,38 @@ export class MissionFlight {
      * @param {string} [unitId] the unit whose share shows first
      */
     async watch(unitId) {
-        const read = await this.store.read();
-        if (read && this.store.flight) {
-            await this.open(unitId);
-            return;
-        }
-        const over = this.store.hidden ? hiddenText() : routeText('mission.flight.over');
-        this.teller(unitId)(read ? over : routeText('mission.flight.lost'));
-        if (read) this.ports.onChanged();
+        await this.show(unitId, async () => {
+            const read = await this.store.read();
+            if (read && this.store.flight) return true;
+            const over = this.store.hidden ? hiddenText() : routeText('mission.flight.over');
+            this.teller(unitId)(read ? over : routeText('mission.flight.lost'));
+            if (read) this.ports.onChanged();
+            return false;
+        });
+    }
+
+    /**
+     * Opens the layer once the flight runs, unless the page took another press until then.
+     *
+     * @param {string | undefined} unitId the unit whose share shows first
+     * @param {() => Promise<boolean>} isFlying makes sure that the flight runs, or says why it does not
+     */
+    async show(unitId, isFlying) {
+        const choices = await askLast({ what: 'flight', of: this.routeId }, async () =>
+            (await isFlying()) ? this.ports.choices() : null,
+        );
+        if (choices) this.open(choices, unitId);
     }
 
     /**
      * Shows the flight in its layer.
      *
+     * @param {RouteChoices} choices the choices, which know the terminals and commodities
      * @param {string} [unitId] the unit whose share shows first
      */
-    async open(unitId) {
-        const choices = await this.ports.choices();
+    open(choices, unitId) {
         const { flight } = this.store;
-        if (!choices || !flight) return;
+        if (!flight) return;
         const { units = [] } = this.ports.routes();
         openFlight({
             ...flightTools(choices),
@@ -240,13 +257,17 @@ export class MissionFlight {
     }
 
     /**
-     * Flies the stored plan as a flight of the member's own.
+     * Flies the stored plan as a flight of the member's own, unless the page takes another press until it can.
      *
      * @param {string} [unitId] the unit whose card holds the button
      */
     async copy(unitId) {
-        const found = await computeRoute(`${this.url}/copy`);
-        if (found && (await flyRoute(found.route, null, this.teller(unitId)))) {
+        const found = await askLast({ what: 'fly', of: this.routeId }, async () => {
+            const { route } = await computeRoute(`${this.url}/copy`);
+            return { route, isRead: await memberFlight.read() };
+        });
+        if (!found) return;
+        if (await flyRoute(found.route, null, found.isRead, this.teller(unitId))) {
             window.location.assign(FLIGHT_PAGE);
         }
     }

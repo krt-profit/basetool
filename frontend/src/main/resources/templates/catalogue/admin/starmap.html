@@ -189,7 +189,7 @@
 <th:block th:replace="~{kernel/fragments/modal-wrapper :: modal(modalId='starmap-link-modal', titleKey='admin.starmap.dialog.link.title', variant='krt-modal--wide', body=~{::starmap-link-modal-body})}">
     <th:block th:ref="starmap-link-modal-body">
         <div class="krt-modal-body">
-            <p class="m-0">
+            <p class="mt-0 mb-1">
                 <span class="text-muted" th:text="#{admin.starmap.dialog.link.row}">UEX-Zeile</span>:
                 <span id="starmap-link-row" class="data-value"></span>
             </p>
@@ -197,7 +197,7 @@
                 <label for="starmap-link-search" class="form-label" th:text="#{admin.starmap.dialog.link.search}">Objekt suchen</label>
                 <input type="search" id="starmap-link-search" autocomplete="off">
             </div>
-            <ul id="starmap-link-candidates" class="starmap-candidates" data-testid="starmap-link-candidates"></ul>
+            <ul id="starmap-link-candidates" class="link-candidates" data-testid="starmap-link-candidates"></ul>
             <p id="starmap-link-empty" class="text-muted" hidden th:text="#{admin.starmap.dialog.link.empty}">Kein Objekt gefunden.</p>
         </div>
         <div class="krt-modal-foot">

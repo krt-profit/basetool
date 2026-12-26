@@ -29,17 +29,18 @@ import {
     deleteRoute,
     openCodeDialog,
     openRenameDialog,
-    openSaveDialog,
+    openSaveFlownDialog,
     openShareDialog,
     revokeShare,
 } from '/js/traderoute/route-dialogs.js';
+import { listedContent } from '/js/traderoute/route-content.js';
+import { readSavedRoutes } from '/js/traderoute/route-reads.js';
+
+/** @import { SentContent } from '/js/traderoute/route-content.js' */
 
 const LISTS = '#route-lists';
 
 const lists = /** @type {HTMLElement} */ (document.querySelector(LISTS));
-
-/** Says that nobody knows whether the entry of a flight is gone, until the lists are drawn anew. */
-const unsure = /** @type {HTMLElement} */ (document.getElementById('flight-delete-unsure'));
 
 /** Writes the codes of the list in groups and how old each stored state is. */
 function writeRows() {
@@ -94,7 +95,7 @@ const kindOf = ({ kind }) => (kind === 'unit' ? 'unit' : 'saved');
  * @param {string} title its stop sequence
  */
 const saveFlight = (entryId, title) =>
-    openSaveDialog({ entryId }, title, Number(lists.dataset.savedLimit), () => refresh('saved'));
+    openSaveFlownDialog(entryId, title, Number(lists.dataset.savedLimit), () => refresh('saved'));
 
 /**
  * Opens the detail of an ended flight.
@@ -107,17 +108,30 @@ const showFlight = (id) =>
         save: (title) => saveFlight(id, title),
     });
 
+/**
+ * Reads what a saved route holds.
+ *
+ * @param {string} id the route
+ * @returns {Promise<SentContent | null>} the content, null when it cannot be read
+ */
+async function savedContent(id) {
+    const routes = await readSavedRoutes().catch(() => []);
+    const route = routes.find((line) => line.id === id);
+    return route ? listedContent(route) : null;
+}
+
 /** @type {Record<string, (data: DOMStringMap) => void>} */
 const ACTIONS = {
-    share: ({ id = '', name = '' }) => openShareDialog({ savedRouteId: id }, name),
+    share: ({ id = '', name = '' }) =>
+        openShareDialog({ savedRouteId: id }, name, savedContent(id)),
     rename: (data) => {
-        const { id = '', name = '', note = '', labelVersion } = data;
-        const route = { id, name, note, labelVersion: Number(labelVersion) };
+        const { id = '', unitId, name = '', note = '', labelVersion } = data;
+        const route = { id, unitId, name, note, labelVersion: Number(labelVersion) };
         openRenameDialog(kindOf(data), route, () => refresh('saved'));
     },
     delete: (data) => {
-        const { id = '', name = '', contentVersion } = data;
-        const route = { id, name, contentVersion: Number(contentVersion) };
+        const { id = '', unitId, name = '', contentVersion } = data;
+        const route = { id, unitId, name, contentVersion: Number(contentVersion) };
         deleteRoute(kindOf(data), route, () => refresh('saved'));
     },
     'copy-link': ({ code = '' }) => copy(shareLink('ROUTE', code), 'copied.link'),
@@ -125,15 +139,7 @@ const ACTIONS = {
     revoke: ({ id = '' }) => revokeShare(id, () => refresh('shares')),
     'save-flight': ({ id = '', name = '' }) => saveFlight(id, name),
     'delete-flight': ({ id = '', name = '' }) =>
-        deleteEntry(
-            id,
-            name,
-            () => refresh('flight-history'),
-            () => {
-                unsure.hidden = false;
-                refresh('flight-history');
-            },
-        ),
+        deleteEntry(id, name, () => refresh('flight-history')),
 };
 
 lists.addEventListener('click', (event) => {
@@ -162,11 +168,9 @@ for (const topic of (lists.dataset.unitTopics ?? '').split(' ').filter(Boolean))
 }
 const asked = new URLSearchParams(window.location.search).get('entry');
 if (asked) void showFlight(asked);
-new MutationObserver(() => {
-    unsure.hidden = true;
-    writeRows();
-}).observe(lists, { childList: true });
+new MutationObserver(writeRows).observe(lists, { childList: true });
 writeRows();
+
 /** @type {HTMLElement} */ (document.getElementById('route-code')).addEventListener(
     'click',
     openCodeDialog,

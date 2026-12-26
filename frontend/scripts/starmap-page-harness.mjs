@@ -37,6 +37,10 @@ const source = flattenModule('starmap/starmap.js', {
         'const offersGlobe = () => window.loadGlobe !== null; const loadGlobe = () => window.loadGlobe();',
 });
 
+/** The page's script. Its `Math` is a local value: painting a planet looks it up millions of times, and a
+ * look-up in the globals of a context is slow. */
+const PAGE_SCRIPT = `((Math) => { ${source} })(Math)`;
+
 /** The map area of the page, in pixels. */
 export const AREA = { width: 1000, height: 800 };
 
@@ -289,10 +293,16 @@ export const OVERVIEW = {
         },
     ],
     connections: [],
+    maxMeasuringPoints: 10,
 };
 
 /** Waits until every promise that is due has run. */
 const settle = () => new Promise((resolve) => setImmediate(resolve));
+
+/** Names what a read of a place asks for: the place, then the part below it. */
+function placeRead({ pathname, searchParams }) {
+    return [searchParams.get('id'), ...pathname.split('/').slice(3)].join('/');
+}
 
 /** Opens the page over one system and hands out its parts and what a member does with them. */
 export async function open({
@@ -392,6 +402,7 @@ export async function open({
     };
     const rooms = new Map();
     const waiting = { frames: [], timers: new Map(), started: 0 };
+    const motion = { reduced: true };
     /** @type {string[]} */
     const asked = [];
     /** @type {string[][]} */
@@ -418,19 +429,22 @@ export async function open({
             },
             getJson: (url) => {
                 asked.push(url);
-                if (url.endsWith('/measurements/ships')) return readShips();
-                if (url.includes('/ship-types/')) return readDrives(url.split('/')[4]);
-                return url.endsWith('/overview')
-                    ? Promise.resolve(overview())
-                    : url.includes('/objects/')
-                      ? readObject(url.split('/objects/')[1])
-                      : url.includes('/matches/')
-                        ? readMatches(url.split('/matches/')[1])
-                        : url.includes('/places/')
-                          ? (url.includes('/stock') ? readStock : readPlace)(
-                                url.split('/').slice(3).join('/'),
-                            )
-                          : readSystem(url);
+                const address = new URL(url, 'https://map.test');
+                const { pathname, searchParams } = address;
+                const part = pathname.split('/')[2];
+                if (pathname === '/starmap/measurements/ships') return readShips();
+                if (pathname === '/starmap/measurements/drives') {
+                    return readDrives(searchParams.get('shipTypeId'));
+                }
+                if (pathname === '/starmap/overview') return Promise.resolve(overview());
+                if (pathname === '/starmap/objects') return readObject(searchParams.get('id'));
+                if (part === 'matches') return readMatches(url.split('/matches/')[1]);
+                if (part === 'places') {
+                    const isStock = pathname.startsWith('/starmap/places/stock');
+                    return (isStock ? readStock : readPlace)(placeRead(address));
+                }
+                if (part === 'systems') return readSystem(url);
+                throw new Error(`the page asks for an unknown address: ${url}`);
             },
         },
         history: {
@@ -444,7 +458,7 @@ export async function open({
         requestAnimationFrame: (step) => waiting.frames.push(step),
         cancelAnimationFrame: () => {},
         getComputedStyle: () => ({ getPropertyValue: () => '#808080' }),
-        matchMedia: (query) => ({ matches: query.includes('reduced-motion') }),
+        matchMedia: (query) => ({ matches: motion.reduced && query.includes('reduced-motion') }),
         setTimeout: (run, delay = 0) => {
             waiting.started += 1;
             waiting.timers.set(waiting.started, { run, delay });
@@ -497,18 +511,22 @@ export async function open({
             }
         },
     });
-    vm.runInContext(`(() => { ${source} })()`, context);
+    vm.runInContext(PAGE_SCRIPT, context);
     /** Runs the timers whose time comes within some milliseconds. */
     const elapse = (within) => {
         for (const [id, { run, delay }] of [...waiting.timers]) {
             if (delay <= within && waiting.timers.delete(id)) run();
         }
     };
+    /** Draws the frame the page asked for. */
+    const drawFrame = () => {
+        for (const step of waiting.frames.splice(0)) step(clock.now);
+    };
     /** Lets loading, frames and short timers finish. */
     const rest = async () => {
         for (let round = 0; round < 6; round++) {
             await settle();
-            for (const step of waiting.frames.splice(0)) step(clock.now);
+            drawFrame();
             elapse(MOMENT);
         }
     };
@@ -530,6 +548,17 @@ export async function open({
         await rest();
     };
     const click = (id, dataset) => clickOn(element(id), dataset);
+    const pressView = (view) => {
+        const target = new PagePart();
+        target.dataset = { mapView: view };
+        target.closest = () => target;
+        menu['.map-menu__panel'].fire('click', { target });
+    };
+    const spin = (deltaY, [clientX, clientY]) => {
+        clock.now += 1000;
+        canvas.fire('wheel', { deltaY, deltaMode: 0, clientX, clientY });
+        drawFrame();
+    };
     /** Gives the map area another size, as the browser does when a panel opens beside it. */
     const resize = async (width, height) => {
         [canvas.clientWidth, canvas.clientHeight] = [width, height];
@@ -632,11 +661,13 @@ export async function open({
             await rest();
         },
         choose: async (view) => {
-            const target = new PagePart();
-            target.dataset = { mapView: view };
-            target.closest = () => target;
-            menu['.map-menu__panel'].fire('click', { target });
+            pressView(view);
             await rest();
+        },
+        /** Chooses a view and draws one frame, without a rest after it. */
+        showView: (view) => {
+            pressView(view);
+            drawFrame();
         },
         /** What the field for a commodity or item shows, and its two directions. */
         picked,
@@ -700,11 +731,37 @@ export async function open({
             canvas.fire('keydown', { key, repeat: false });
             await rest();
         },
-        wheel: async (deltaY, [clientX, clientY]) => {
-            clock.now += 1000;
-            canvas.fire('wheel', { deltaY, deltaMode: 0, clientX, clientY });
+        /** Moves the map with the pointer held and draws one frame, without a rest after it. */
+        haul: (dx, dy) => {
+            const at = { button: 0, pointerId: 1, pointerType: 'mouse', clientX: 0, clientY: 0 };
+            canvas.fire('pointerdown', at);
+            canvas.fire('pointermove', { ...at, clientX: dx, clientY: dy });
+            drawFrame();
+        },
+        /** Presses a key and draws one frame, without a rest after it. */
+        keyDown: (key) => {
+            canvas.fire('keydown', { key, repeat: false });
+            drawFrame();
+        },
+        /** Moves the clock on while no timer runs out. */
+        moveClock: (milliseconds) => {
+            clock.now += milliseconds;
+        },
+        /** Lets the member have smooth movements. */
+        allowMovement: () => {
+            motion.reduced = false;
+        },
+        /** Lets the timers of a time run out and draws what they ask for. */
+        drawAfter: (milliseconds) => {
+            elapse(milliseconds);
+            drawFrame();
+        },
+        wheel: async (deltaY, at) => {
+            spin(deltaY, at);
             await rest();
         },
+        /** Turns the wheel and draws one frame, without a rest after it. */
+        spin,
     };
 }
 

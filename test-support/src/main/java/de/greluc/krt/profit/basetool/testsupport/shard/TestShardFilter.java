@@ -32,7 +32,7 @@ import org.junit.platform.launcher.PostDiscoveryFilter;
 /**
  * Keeps only the tests of one {@link TestShard}: a test stays when its top-level class belongs to
  * the shard the {@value #PROPERTY} system property names, and every test stays when the property is
- * unset (REQ-OPS-066).
+ * unset (REQ-OPS-066, REQ-OPS-074).
  *
  * <p>A source set turns it on by listing this class in its {@code
  * META-INF/services/org.junit.platform.launcher.PostDiscoveryFilter}. A nested class goes with its

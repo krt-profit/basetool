@@ -21,7 +21,7 @@
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { flight, later, load as job } from './flight-harness.mjs';
+import { endWrite, flight, later, load as job } from './flight-harness.mjs';
 import { load } from './route-harness.mjs';
 
 const { FlightStore, StartAttempt, editAim, editStops } = load(
@@ -67,11 +67,9 @@ function server() {
                 if (status === 200 || status === 204) return body;
                 throw Object.assign(new Error('read'), { status, problem: body });
             },
-            write: async ({ method, url, payload, onError, onNetworkError }) => {
+            write: async ({ method, url, payload, ...heard }) => {
                 const { status, body } = await wait(`${method} ${url}`, payload);
-                if (status === 0) onNetworkError();
-                else if (status >= 400) onError(status, body);
-                return { ok: status >= 200 && status < 300, status, body };
+                return endWrite(heard, status, body);
             },
         },
     };

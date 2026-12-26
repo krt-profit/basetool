@@ -28,10 +28,11 @@ import { routeText } from '/js/traderoute/route-text.js';
 /** @import { FlightNotices } from '/js/traderoute/flight-notices.js' */
 /** @import { Flight } from '/js/traderoute/flight-state.js' */
 /** @import { FlightStore } from '/js/traderoute/flight-store.js' */
+/** @import { LiveRoute } from '/js/traderoute/live-route.js' */
 /** @import { LabelledKind } from '/js/traderoute/route-address.js' */
 /** @import { Conflict } from '/js/traderoute/route-source.js' */
-/** @import { LiveRoute } from '/js/traderoute/route-storing.js' */
 /** @import { FlownRoute } from '/js/traderoute/route-work.js' */
+/** @import { RouteFetch } from '/js/traderoute/route-write.js' */
 
 /**
  * A stored route a flight was started from.
@@ -50,7 +51,7 @@ import { routeText } from '/js/traderoute/route-text.js';
  * What storing works with.
  *
  * @typedef {object} FlightWriteBackPorts
- * @property {Pick<KrtFetchApi, 'write' | 'getJson'>} fetch the requests
+ * @property {RouteFetch} fetch the requests
  * @property {(route: LiveRoute, title: string) => unknown} save asks for a name and saves the route as
  *     the member's own
  * @property {(route: LiveRoute, title: string, unitId: string | null) => unknown} toUnit asks for a
@@ -194,9 +195,10 @@ export class FlightWriteBack {
         /** @type {LiveRoute} */
         const live = {
             current: () => flown(seen),
-            refresh: async () => {
+            renew: async () => {
                 await this.store.read();
                 seen = this.store.flight ?? seen;
+                return routeText(flightKey(seen, 'flight.store.changed'));
             },
         };
         const source = this.sourceOf(flight);
@@ -234,8 +236,8 @@ export class FlightWriteBack {
                     this.source = from.kind === 'mission' ? route.summary : route;
                 },
                 onConflict: (conflict) => void this.settle(flight, conflict),
-                onLost: () => this.notices.tell('store', routeText('store.unknown')),
             },
+            { onLost: () => this.notices.tell('store', routeText('store.unknown')) },
         );
         this.storing = false;
         this.draw();

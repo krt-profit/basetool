@@ -44,7 +44,7 @@ const DURATION = 240;
 export class Glide {
     /**
      * @param {{ look: () => ViewPoint, lookAt: (point: ViewPoint) => void }} view the view
-     * @param {() => void} draw draws the view
+     * @param {(moving: boolean) => void} draw draws the view, during a movement or after a cut
      * @param {GlideClock} clock the browser's frames
      */
     constructor(view, draw, clock) {
@@ -78,7 +78,7 @@ export class Glide {
             from.scale !== to.scale ||
             Object.keys(to.centre).some((axis) => from.centre[axis] !== to.centre[axis]);
         if (!same || !moved || this.clock.still()) {
-            this.draw();
+            this.draw(false);
             return;
         }
         /** @type {number | null} */
@@ -89,7 +89,7 @@ export class Glide {
             const eased = 1 - (1 - time) ** 3;
             this.view.lookAt(time < 1 ? between(from, to, eased) : to);
             this.running = time < 1 ? { handle: this.clock.request(step), to } : null;
-            this.draw();
+            this.draw(true);
         };
         this.view.lookAt(from);
         this.running = { handle: this.clock.request(step), to };

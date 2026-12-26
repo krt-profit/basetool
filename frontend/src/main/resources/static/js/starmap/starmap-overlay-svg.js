@@ -144,12 +144,12 @@ function exitMarkup({ at, width, to, text }) {
 }
 
 /**
- * Draws the badges, signs and exit marks, which lie over the markers.
+ * Draws the signs of the layers.
  *
- * @param {Pick<MapOverlay, 'badges' | 'signs' | 'exits'>} overlay the placed data
+ * @param {Pick<MapOverlay, 'signs'>} overlay the placed data
  * @returns {KrtHtml} the drawing
  */
-export function marksMarkup({ badges, signs, exits }) {
+export function signsMarkup({ signs }) {
     return krtHtml`${signs.map(({ at, sign, angle }) => {
         const [width, height] = SIGN_SIZE[sign];
         const turned = angle !== 0 ? krtHtml` rotate(${decimal(angle)})` : '';
@@ -158,7 +158,17 @@ export function marksMarkup({ badges, signs, exits }) {
         )} ${decimal(at[1])})${turned}" x="${decimal(-width / 2)}" y="${decimal(
             -height / 2,
         )}" width="${width}" height="${height}"></use>`;
-    })}${badges.map(({ box: [left, top, right, bottom], text, state, look }) => {
+    })}`;
+}
+
+/**
+ * Draws the badges of the layers and the marks where ways leave the level.
+ *
+ * @param {Pick<MapOverlay, 'badges' | 'exits'>} overlay the placed data
+ * @returns {KrtHtml} the drawing
+ */
+export function badgesMarkup({ badges, exits }) {
+    return krtHtml`${badges.map(({ box: [left, top, right, bottom], text, state, look }) => {
         const [width, height] = [right - left, bottom - top];
         return krtHtml`<g class="map-badge${look === 'measure' ? ' map-badge--measure' : ''}${
             STATE_CLASS[state]

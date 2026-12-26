@@ -154,6 +154,20 @@ class P4kReducedRowKeysTest {
             new P4kUnreadKey(P4kKind.CONTRACT, P4kReducedContracts.CONTRACTS, "guid", 2));
   }
 
+  @ParameterizedTest
+  @ValueSource(strings = {"definitions.starmapAmenities", "definitions.jurisdictions"})
+  void aNamedRowWithoutAGuid_isCounted_andLeavesTheObjectsThatLinkToItComplete(
+      @NotNull String path) {
+    String objects = P4kKind.STARMAP_OBJECT.getCatalogueField();
+    keys.accept(path, row());
+
+    P4kCatalogueHead narrowed = keys.narrow(head(objects));
+
+    assertThat(narrowed.isComplete(objects)).isTrue();
+    assertThat(narrowed.unreadKeys())
+        .containsExactly(new P4kUnreadKey(P4kKind.STARMAP_OBJECT, path, "guid", 1));
+  }
+
   @Test
   void whatIsBuiltFromOtherDatasets_staysComplete() {
     keys.accept(P4kReducedMiningLasers.LASERS, row());

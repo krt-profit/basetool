@@ -193,31 +193,27 @@ so does an entry that a migration claims after all or that lies above the tip.
 - **V557** — kept free and given up with V556.
 - **V558** — kept free and given up with V556.
 - **V559** — kept free and given up with V556.
-- **V565** — kept free for the storage-place migrations of #4375, which ended below it; the
-  starmap migrations already started at V570.
-- **V566** — kept free and given up with V565.
-- **V567** — kept free and given up with V565.
-- **V568** — kept free and given up with V565.
-- **V569** — kept free and given up with V565.
-- **V572** — kept free for the starmap migrations of #4376, which ended below it; the measuring
+- **V566** — kept free below the starmap migrations of #4376, which start at V570, and not used.
+- **V567** — kept free below the starmap migrations of #4376, which start at V570, and not used.
+- **V568** — kept free below the starmap migrations of #4376, which start at V570, and not used.
+- **V569** — kept free below the starmap migrations of #4376, which start at V570, and not used.
+- **V574** — kept free for the starmap migrations of #4376, which ended below it; the measuring
   migrations already started at V590.
-- **V573** — kept free and given up with V572.
-- **V574** — kept free and given up with V572.
-- **V575** — kept free and given up with V572.
-- **V576** — kept free and given up with V572.
-- **V577** — kept free and given up with V572.
-- **V578** — kept free and given up with V572.
-- **V579** — kept free and given up with V572.
-- **V580** — kept free and given up with V572.
-- **V581** — kept free and given up with V572.
-- **V582** — kept free and given up with V572.
-- **V583** — kept free and given up with V572.
-- **V584** — kept free and given up with V572.
-- **V585** — kept free and given up with V572.
-- **V586** — kept free and given up with V572.
-- **V587** — kept free and given up with V572.
-- **V588** — kept free and given up with V572.
-- **V589** — kept free and given up with V572.
+- **V575** — kept free and given up with V574.
+- **V576** — kept free and given up with V574.
+- **V577** — kept free and given up with V574.
+- **V578** — kept free and given up with V574.
+- **V579** — kept free and given up with V574.
+- **V580** — kept free and given up with V574.
+- **V581** — kept free and given up with V574.
+- **V582** — kept free and given up with V574.
+- **V583** — kept free and given up with V574.
+- **V584** — kept free and given up with V574.
+- **V585** — kept free and given up with V574.
+- **V586** — kept free and given up with V574.
+- **V587** — kept free and given up with V574.
+- **V588** — kept free and given up with V574.
+- **V589** — kept free and given up with V574.
 - **V591** — kept free for the measuring migrations of #4377, which ended below it; the loadout
   migrations already started at V600.
 - **V592** — kept free and given up with V591.
@@ -267,6 +263,43 @@ so does an entry that a migration claims after all or that lies above the tip.
 - **V649** — kept free and given up with V614.
 - **V661** — kept free for the stop ratings of #4175, which needed only V660; the unit routes
   already took V662.
+- **V664** — kept free for the trade-route migrations of #4175, which ended below it; the flight
+  migrations of #4298 already started at V700.
+- **V665** — kept free and given up with V664.
+- **V666** — kept free and given up with V664.
+- **V667** — kept free and given up with V664.
+- **V668** — kept free and given up with V664.
+- **V669** — kept free and given up with V664.
+- **V670** — kept free and given up with V664.
+- **V671** — kept free and given up with V664.
+- **V672** — kept free and given up with V664.
+- **V673** — kept free and given up with V664.
+- **V674** — kept free and given up with V664.
+- **V675** — kept free and given up with V664.
+- **V676** — kept free and given up with V664.
+- **V677** — kept free and given up with V664.
+- **V678** — kept free and given up with V664.
+- **V679** — kept free and given up with V664.
+- **V680** — kept free and given up with V664.
+- **V681** — kept free and given up with V664.
+- **V682** — kept free and given up with V664.
+- **V683** — kept free and given up with V664.
+- **V684** — kept free and given up with V664.
+- **V685** — kept free and given up with V664.
+- **V686** — kept free and given up with V664.
+- **V687** — kept free and given up with V664.
+- **V688** — kept free and given up with V664.
+- **V689** — kept free and given up with V664.
+- **V690** — kept free and given up with V664.
+- **V691** — kept free and given up with V664.
+- **V692** — kept free and given up with V664.
+- **V693** — kept free and given up with V664.
+- **V694** — kept free and given up with V664.
+- **V695** — kept free and given up with V664.
+- **V696** — kept free and given up with V664.
+- **V697** — kept free and given up with V664.
+- **V698** — kept free and given up with V664.
+- **V699** — kept free and given up with V664.
 
 A pull request that gives up a number after a higher one has merged adds the number here,
 with its reason, in the same change.

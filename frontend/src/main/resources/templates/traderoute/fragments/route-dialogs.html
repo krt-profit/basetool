@@ -16,7 +16,7 @@
                         <p class="form-hint" id="route-save-note-hint" th:text="#{traderoute.note.hint}">Nur f&uuml;r dich sichtbar.</p>
                     </div>
                     <p id="route-save-count" class="form-hint" data-testid="route-save-count"></p>
-                    <div class="alert alert-info route-status" id="route-save-state" role="status" hidden></div>
+                    <p class="alert alert-warning" role="alert" hidden data-dialog-notice data-testid="route-save-notice"></p>
                 </div>
                 <div class="krt-modal-foot">
                     <button type="button" class="btn btn-ghost" data-trigger="close-modal-display" data-modal-id="route-save-modal" th:text="#{general.cancel}">Abbrechen</button>
@@ -46,7 +46,7 @@
                         <textarea id="route-unit-note" maxlength="500" rows="3" aria-describedby="route-unit-note-hint"></textarea>
                         <p class="form-hint" id="route-unit-note-hint" th:text="#{traderoute.page.note.unit}">Die Einheit liest die Notiz.</p>
                     </div>
-                    <div class="alert alert-info route-status" id="route-unit-state" role="status" hidden></div>
+                    <p class="alert alert-warning" role="alert" hidden data-dialog-notice data-testid="route-unit-notice"></p>
                 </div>
                 <div class="krt-modal-foot">
                     <button type="button" class="btn btn-ghost" data-trigger="close-modal-display" data-modal-id="route-unit-modal" th:text="#{general.cancel}">Abbrechen</button>
@@ -111,6 +111,7 @@
                 <p id="route-other-way-what"></p>
                 <p id="route-other-way-free" class="form-hint" aria-live="polite"></p>
                 <div id="route-other-way-list" data-testid="route-other-way-list"></div>
+                <p class="alert alert-warning" role="alert" hidden data-dialog-notice data-testid="route-other-way-notice"></p>
                 <div class="route-actions" id="route-other-way-report" data-testid="route-other-way-report">
                     <span th:text="#{traderoute.page.mark.report}">Den anderen melden</span>
                     <button type="button" class="btn btn-ghost btn-xs" data-rating-value="0" th:text="#{traderoute.page.scale.AVAILABILITY.0}">nichts da</button>
@@ -140,6 +141,7 @@
                         <p class="form-hint" id="route-rename-note-hint" th:text="#{traderoute.note.hint}">Nur f&uuml;r dich sichtbar.</p>
                     </div>
                     <p class="form-hint" th:text="#{traderoute.rename.hint}">Ge&auml;ndert werden nur Name und Notiz.</p>
+                    <p class="alert alert-warning" role="alert" hidden data-dialog-notice data-testid="route-rename-notice"></p>
                 </div>
                 <div class="krt-modal-foot">
                     <button type="button" class="btn btn-ghost" data-trigger="close-modal-display" data-modal-id="route-rename-modal" th:text="#{general.cancel}">Abbrechen</button>
@@ -159,13 +161,14 @@
                         <label class="form-label" for="route-share-name" th:text="#{traderoute.name}">Name</label>
                         <input type="text" id="route-share-name" maxlength="80" required autocomplete="off">
                     </div>
+                    <p class="alert alert-warning" role="alert" hidden data-dialog-notice data-testid="route-share-notice"></p>
                 </div>
                 <div class="krt-modal-foot">
                     <button type="button" class="btn btn-ghost" data-trigger="close-modal-display" data-modal-id="route-share-modal" th:text="#{general.cancel}">Abbrechen</button>
                     <button type="submit" class="btn btn--cta" data-testid="route-share-modal-submit" th:text="#{traderoute.share.submit}">OK</button>
                 </div>
             </form>
-            <div id="route-share-done" hidden data-testid="route-share-done">
+            <div class="krt-modal-flow" id="route-share-done" hidden data-testid="route-share-done">
                 <div class="krt-modal-body">
                     <p class="form-label" th:text="#{traderoute.share.code}">Code</p>
                     <p class="route-code" id="route-share-code" data-testid="route-share-code"></p>
@@ -235,6 +238,7 @@
                             </tr>
                         </tbody>
                     </table>
+                    <p class="alert alert-warning" role="alert" hidden data-dialog-notice data-testid="route-times-notice"></p>
                 </div>
                 <div class="krt-modal-foot">
                     <button type="button" class="btn btn-ghost" id="route-times-defaults" th:text="#{traderoute.times.defaults}">Standard</button>

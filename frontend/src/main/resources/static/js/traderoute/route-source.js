@@ -22,16 +22,21 @@
  * REQ-TRADE-110).
  */
 
-import { isLost } from '/js/traderoute/lost-answer.js';
+import { showFrontendErrorToast } from '/js/kernel/toast.js';
 import { isEnded, JOB_EXPIRED } from '/js/traderoute/route-job.js';
+import { lossOf } from '/js/traderoute/lost-answer.js';
 import { storedRouteUrl } from '/js/traderoute/route-address.js';
+import { unitsOf } from '/js/traderoute/mission-plan.js';
+import { replacedRoute } from '/js/traderoute/route-outcomes.js';
 import { searchObstacle } from '/js/traderoute/route-edit-controls.js';
 import { LEAST_STOPS } from '/js/traderoute/route-request.js';
 import { routeText } from '/js/traderoute/route-text.js';
 import { computedRoute, isStored, keyOf, stateOf } from '/js/traderoute/route-work.js';
 
 /** @import { RouteButton } from '/js/traderoute/route-result.js' */
+/** @import { StorableRoute } from '/js/traderoute/route-content.js' */
 /** @import { ComputedRoute, FlownRoute, RouteSource, RouteWork } from '/js/traderoute/route-work.js' */
+/** @import { OutcomeReader, OutcomeTeller, RouteFetch } from '/js/traderoute/route-write.js' */
 
 /**
  * How a stored route differs from the one the working state was opened from.
@@ -44,12 +49,10 @@ import { computedRoute, isStored, keyOf, stateOf } from '/js/traderoute/route-wo
  *
  * @template {any[]} Heard
  * @typedef {object} WriteBackPorts
- * @property {Pick<KrtFetchApi, 'write'>} fetch the requests
+ * @property {Pick<RouteFetch, 'write'>} fetch the requests
  * @property {(...heard: Heard) => void} onStored hears that the route was updated
  * @property {(conflict: Conflict) => void} onConflict hears that the update found another route or
  *     none
- * @property {() => void} [onLost] hears that nobody knows whether the route was updated, left out
- *     where a toast says that it failed
  */
 
 /** The answer to an update whose route changed meanwhile. */
@@ -60,9 +63,6 @@ const CONFLICT = 409;
  * other ships, or today's data cannot plan the route of the flight.
  */
 const NO_CONFLICT = ['TRADE_ROUTE_FLEET_CHANGED', 'TRADE_ROUTE_FLIGHT_NOT_PLANNABLE'];
-
-/** The answer to an update whose route or computation is gone. */
-const NOT_FOUND = 404;
 
 /**
  * Finds the shown route.
@@ -303,7 +303,8 @@ export function sharedSource({ name, code }, computed) {
  * @param {ComputedRoute | null} computed the route it holds, null before it is computed
  * @returns {RouteSource} the source
  */
-export function missionSource(missionId, { id, name = '', note, contentVersion }, computed) {
+export function missionSource(missionId, route, computed) {
+    const { id, name = '', note, contentVersion } = route;
     return {
         kind: 'mission',
         id: id ?? null,
@@ -313,6 +314,7 @@ export function missionSource(missionId, { id, name = '', note, contentVersion }
         contentVersion: contentVersion ?? null,
         stored: computed && keyOf(computed),
         missionId,
+        units: unitsOf(route),
     };
 }
 
@@ -326,54 +328,64 @@ export const SOURCE_OF = /** @type {const} */ ({ saved: savedSource, unit: unitS
  * @param {{ source: ComputedRoute | FlownRoute, contentVersion: number | null | undefined }} payload
  *     the new content and the version it replaces
  * @param {WriteBackPorts<[any]>} ports what writing back works with; `onStored` hears the answer
+ * @param {OutcomeReader | OutcomeTeller} outcome finds out what became of an update whose answer is lost
  */
-export async function writeBack(url, payload, { fetch, onStored, onConflict, onLost }) {
-    const lost = () => {
-        onLost?.();
-        return onLost !== undefined;
-    };
+export async function writeBack(url, payload, { fetch, onStored, onConflict }, outcome) {
     await fetch.write({
         method: 'PUT',
         url: `${url}/content`,
         payload,
         successMessage: routeText('update.done'),
         errorMessage: routeText('update.failed'),
+        lostMessage: routeText('store.unknown'),
         submitter: false,
         onSuccess: onStored,
-        onNetworkError: lost,
         onError: (status, body) => {
-            if (isLost(status)) return lost();
             const { code = '' } = /** @type {{ code?: string }} */ (body ?? {});
-            const gone = status === NOT_FOUND && code !== JOB_EXPIRED;
+            const gone = lossOf({ status, problem: body }) === 'gone' && code !== JOB_EXPIRED;
             if ((status !== CONFLICT || NO_CONFLICT.includes(code)) && !gone) return false;
             onConflict(gone ? 'deleted' : 'changed');
             return true;
         },
+        ...outcome,
     });
 }
 
 /**
- * Replaces the content of the stored route the working state was opened from
- * (REQ-TRADE-106).
+ * Replaces the content of the stored route the working state was opened from (REQ-TRADE-106). A
+ * working state that has another source by the time of the answer keeps that one.
  *
  * @param {RouteWork} work the working state
- * @param {ComputedRoute} computed the shown route
+ * @param {RouteSource} source the stored route
+ * @param {StorableRoute} storable the route that replaces its content
  * @param {WriteBackPorts<[]>} ports what writing back works with
  */
-export async function updateSource(work, computed, { fetch, onStored, onConflict }) {
-    const { source } = work;
-    if (!source || source.kind === 'shared') return;
+export async function updateSource(
+    work,
+    source,
+    { route: computed, content },
+    { fetch, onStored, onConflict },
+) {
+    if (source.kind === 'shared') return;
     const { kind, missionId = '' } = source;
-    const payload = { source: computed, contentVersion: source.contentVersion };
-    await writeBack(storedRouteUrl(kind, source), payload, {
-        fetch,
-        onStored: (route) => {
-            work.source =
-                kind === 'mission'
-                    ? missionSource(missionId, route.summary, computed)
-                    : SOURCE_OF[kind](route, computed);
-            onStored();
+    await writeBack(
+        storedRouteUrl(kind, source),
+        { source: computed, contentVersion: source.contentVersion },
+        {
+            fetch,
+            onStored: (route) => {
+                if (work.source !== source) return;
+                work.source =
+                    kind === 'mission'
+                        ? missionSource(missionId, route.summary, computed)
+                        : SOURCE_OF[kind](route, computed);
+                onStored();
+            },
+            onConflict: (conflict) => {
+                if (work.source === source) onConflict(conflict);
+                else showFrontendErrorToast(routeText('update.failed'));
+            },
         },
-        onConflict,
-    });
+        { reread: () => replacedRoute(kind, source, content) },
+    );
 }

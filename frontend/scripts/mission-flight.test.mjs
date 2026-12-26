@@ -197,6 +197,26 @@ test('"Losfliegen (mein Teil)" starts the flight of the whole fleet and opens th
     assert.ok(page.view().querySelector('[data-flight-act="abandon"]') === null);
 });
 
+test('a flight whose start is answered after another press runs without opening', async () => {
+    const { promise, resolve } = Promise.withResolvers();
+    const page = await opened({
+        answers: {
+            [`POST ${ONE}/copy`]: () => ({ body: job([PLAN]) }),
+            [START]: () => {
+                page.held.flown = shared();
+                return { body: page.held.flown, after: promise };
+            },
+        },
+    });
+    await page.act('start');
+    await page.page.press('[data-mission-action="save"]');
+    assert.deepEqual(page.did.opened, ['route-save-modal']);
+    resolve();
+    await page.refresh();
+    assert.deepEqual(page.did.opened, ['route-save-modal']);
+    assert.deepEqual(page.actions(), ['join']);
+});
+
 test('a search for the fleet that is still under way is no part of a start', async () => {
     const page = await opened({
         state: { manageable: true },

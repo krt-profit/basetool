@@ -9,3 +9,5 @@
   findet „Area18“.
 - **Sternenkarte (Admin):** Fehlt einem Objekt im Verknüpfungsdialog der Typ oder das System, steht dort
   kein loses Trennzeichen mehr.
+- **Verknüpfungsdialoge (Admin):** Bei Sternenkarte, Shops und Fraktionen stehen Name und technischer Name
+  jetzt in getrennten Zeilen.

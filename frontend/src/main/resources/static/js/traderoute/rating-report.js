@@ -19,15 +19,17 @@
 
 /** The dialog that reports what a member observed, one report per filled scale (REQ-TRADE-130). */
 
-import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtHtml } from '/js/kernel/krt-html.js';
-import { krtModal } from '/js/kernel/krt-modal.js';
 import { showFrontendSuccessToast } from '/js/kernel/toast.js';
+import { openOwnDialog } from '/js/traderoute/own-dialog.js';
 import { availabilityOf, bugsOf, dangerOf, STEPS } from '/js/traderoute/rating-objects.js';
 import { stepName } from '/js/traderoute/rating-markup.js';
+import { countedReport } from '/js/traderoute/route-outcomes.js';
 import { countText, routeText } from '/js/traderoute/route-text.js';
+import { routeFetch } from '/js/traderoute/route-write.js';
 
 /** @import { RatingObject, TerminalChoice } from '/js/traderoute/rating-objects.js' */
+/** @import { RouteFetch, RouteWriteOpts } from '/js/traderoute/route-write.js' */
 
 /**
  * One question of the dialog.
@@ -78,7 +80,7 @@ export function asksOfStop({ terminalId = '', trades = [] }, terminal) {
 /**
  * Sends reports one after the other and stops at the first refused one.
  *
- * @param {KrtFetchApi['write']} write sends a request
+ * @param {RouteFetch['write']} write sends a request
  * @param {StopReport[]} reports the reports
  * @param {HTMLButtonElement | false} submitter the button to lock meanwhile
  * @returns {Promise<number>} how many were stored
@@ -92,6 +94,7 @@ export async function sendReports(write, reports, submitter) {
             errorMessage: routeText('report.failed'),
             toast: false,
             submitter,
+            reread: () => countedReport(payload),
         });
         if (!ok) return index;
     }
@@ -136,13 +139,18 @@ export class RatingAnswers {
     }
 
     /**
-     * Forgets the first answers, which were sent.
+     * Forgets the answers that were stored. One that was changed since it was sent stays.
      *
-     * @param {number} count how many
+     * @param {StopReport[]} stored their reports
      */
-    forget(count) {
-        let left = count;
-        this.values = this.values.map((value) => (value !== null && left-- > 0 ? null : value));
+    forget(stored) {
+        this.asks.forEach(({ objects }, index) => {
+            const isStored = stored.some(
+                ({ object, value }) =>
+                    object === objects[this.picked[index]] && value === this.values[index],
+            );
+            if (isStored) this.values[index] = null;
+        });
     }
 }
 
@@ -218,17 +226,19 @@ export function openReportDialog(title, asks, onSent) {
         missing.hidden = reports.length > 0;
         if (reports.length === 0) return;
         const submitter = /** @type {HTMLButtonElement} */ (event.submitter);
-        const sent = await sendReports(krtFetch.write, reports, submitter);
+        const write = (/** @type {RouteWriteOpts} */ options) =>
+            routeFetch.write({ ...options, dialog });
+        const sent = await sendReports(write, reports, submitter);
         if (sent > 0) onSent();
         if (sent < reports.length) {
-            answers.forget(sent);
-            showAnswers(list, answers);
+            answers.forget(reports.slice(0, sent));
+            if (dialog.isShown()) showAnswers(list, answers);
             return;
         }
-        krtModal.close(REPORT);
+        dialog.close();
         showFrontendSuccessToast(countText('report.done', sent));
     };
-    krtModal.open(REPORT, { focus: list.querySelector('button, select') });
+    const dialog = openOwnDialog(REPORT, { focus: list.querySelector('button, select') });
 }
 
 /**

@@ -37,6 +37,9 @@ import { amountText, dueText } from '/js/starmap/starmap-values.js';
 /** How many decimals an amount of cargo shows. */
 const CARGO_DECIMALS = 3;
 
+/** The address of a place's stock. */
+const STOCK_URL = '/starmap/places/stock';
+
 /**
  * The page each section comes from, filtered to a place by its id.
  *
@@ -175,18 +178,19 @@ export class StockTab {
      */
     async read(place) {
         const question = ++this.asked;
-        const url = `/starmap/places/${encodeURIComponent(place)}/stock`;
+        const about = `id=${encodeURIComponent(place)}`;
         /** @type {Map<string, PagedRows<StockRow>>} */
         const shown = place === this.place ? this.lists : new Map();
         /** @type {ApiDto<'StarmapStockDto'>} */
-        const stock = await krtFetch.getJson(url);
+        const stock = await krtFetch.getJson(`${STOCK_URL}?${about}`);
         /** @type {Map<string, PagedRows<StockRow>>} */
         const lists = new Map();
         for (const section of stock.sections ?? []) {
             const id = section.section ?? '';
             /** @type {PagedRows<StockRow>} */
             const list = new PagedRows(
-                async (_query, page) => pageOf(await krtFetch.getJson(`${url}/${id}?page=${page}`)),
+                async (_query, page) =>
+                    pageOf(await krtFetch.getJson(`${STOCK_URL}/${id}?${about}&page=${page}`)),
                 () => {
                     if (this.lists.get(id) === list) this.again();
                 },

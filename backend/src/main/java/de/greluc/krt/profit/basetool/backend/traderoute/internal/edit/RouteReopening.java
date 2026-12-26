@@ -32,6 +32,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCod
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteResult;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.UnknownRouteReference;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.RatedRoutes;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteContent;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteData;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteDataSource;
@@ -230,7 +231,7 @@ public class RouteReopening {
         new RouteWork.Outcome(
             TradeRouteResult.notComputable(
                 content.getDataVersion(),
-                content.getRoute(),
+                RatedRoutes.of(content, data.catalogue().terminals(), data.ratings()),
                 refusal,
                 refused.getUnknownReference(),
                 found),

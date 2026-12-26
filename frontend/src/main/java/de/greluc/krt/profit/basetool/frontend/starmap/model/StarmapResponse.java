@@ -28,7 +28,10 @@ import java.util.List;
  *
  * @param systems the star systems, by name
  * @param connections one entry per jump connection between two of these systems
+ * @param maxMeasuringPoints how many points a measurement holds at most
  */
 @DtoMirror
 public record StarmapResponse(
-    List<StarmapSystemDto> systems, List<StarmapConnectionDto> connections) {}
+    List<StarmapSystemDto> systems,
+    List<StarmapConnectionDto> connections,
+    int maxMeasuringPoints) {}
