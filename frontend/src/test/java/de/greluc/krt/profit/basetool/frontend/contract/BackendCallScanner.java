@@ -96,6 +96,9 @@ final class BackendCallScanner {
   /** The {@code BackendApiClient} methods that send the request their name says. */
   private static final Set<String> VERB_METHODS = Set.of("get", "post", "put", "patch", "delete");
 
+  /** The argument counts of {@code execute(…)}, without and with a response budget. */
+  private static final Set<Integer> EXECUTE_ARITIES = Set.of(4, 5);
+
   /** The HTTP methods that write. */
   private static final Set<String> WRITE_VERBS = Set.of("POST", "PUT", "PATCH", "DELETE");
 
@@ -577,7 +580,7 @@ final class BackendCallScanner {
         ExpressionTree uri = node.getArguments().get(0);
         return new Site(verb, uri, scope, location(unit, node), key(type, method, verb, uri), null);
       }
-      if (("execute".equals(name) && node.getArguments().size() == 4)
+      if (("execute".equals(name) && EXECUTE_ARITIES.contains(node.getArguments().size()))
           || ("download".equals(name) && node.getArguments().size() == 2)) {
         return executeSite(unit, node, type, method, scope);
       }
