@@ -108,8 +108,7 @@ final class ExchangeLoadoutStage {
     gun = item("WeaponGun", 2);
     otherGun = item("WeaponGun", 2);
     paint = item("Paints", 1);
-    type = shipType();
-    slots(List.of(NOSE, TAIL));
+    type = shipType(List.of(NOSE, TAIL));
     jdbc.update(
         "INSERT INTO ship_type_paint (game_item_id, ship_type_id) VALUES (?, ?)", paint, type);
   }
@@ -127,7 +126,14 @@ final class ExchangeLoadoutStage {
     return before;
   }
 
-  private @NotNull UUID shipType() {
+  /**
+   * Stores a ship type with slots for guns of size 2.
+   *
+   * @param slots the slots' names; a type without any carries no loadouts
+   * @return its id
+   */
+  @NotNull
+  UUID shipType(@NotNull List<String> slots) {
     UUID id = UUID.randomUUID();
     jdbc.update(
         "INSERT INTO ship_type (id, name, p4k_uuid, item_port_tags, required_item_tags)"
@@ -135,7 +141,9 @@ final class ExchangeLoadoutStage {
         id,
         "Exchange loadout " + id,
         UUID.randomUUID());
-    return committed.shipType(id);
+    committed.shipType(id);
+    slots.forEach(slot -> port(id, slot, "WeaponGun"));
+    return id;
   }
 
   /**
@@ -145,6 +153,10 @@ final class ExchangeLoadoutStage {
    * @param portType what it takes, as the game files spell it
    */
   void port(@NotNull String name, @NotNull String portType) {
+    port(type, name, portType);
+  }
+
+  private void port(@NotNull UUID shipType, @NotNull String name, @NotNull String portType) {
     jdbc.update(
         """
         INSERT INTO ship_type_loadout_port (id, ship_type_id, parent_id, position, name, min_size,
@@ -153,8 +165,8 @@ final class ExchangeLoadoutStage {
           2, 2, ARRAY[?], '{}', '{}', '{}', NULL)
         """,
         UUID.randomUUID(),
-        type,
-        type,
+        shipType,
+        shipType,
         name,
         portType);
   }
@@ -201,6 +213,18 @@ final class ExchangeLoadoutStage {
   @NotNull
   UUID ship(@NotNull UUID owner, boolean loaner) {
     UUID id = UUID.randomUUID();
+    ship(id, owner, loaner);
+    return id;
+  }
+
+  /**
+   * Adds a ship or a loaner of the seeded type under an id of the test's choice.
+   *
+   * @param id its id
+   * @param owner the member
+   * @param loaner whether it is a loaner
+   */
+  void ship(@NotNull UUID id, @NotNull UUID owner, boolean loaner) {
     jdbc.update(
         "INSERT INTO ship (id, version, ship_type_id, insurance, fitted, owner_id, origin)"
             + " VALUES (?, 0, ?, ?, FALSE, ?, ?)",
@@ -209,7 +233,6 @@ final class ExchangeLoadoutStage {
         loaner ? null : "LTI",
         owner,
         loaner ? "LOANER" : "PLEDGE");
-    return id;
   }
 
   /**
@@ -337,14 +360,26 @@ final class ExchangeLoadoutStage {
    */
   void removeShip(@NotNull MockMvc mockMvc, @NotNull UUID member, @NotNull UUID ship)
       throws Exception {
+    changeShip(
+        mockMvc, member, "{\"op\":\"remove\",\"shipId\":\"%s\",\"version\":0}".formatted(ship));
+  }
+
+  /**
+   * Applies one op to the member's ships through the client.
+   *
+   * @param mockMvc the running backend
+   * @param member the member the client acts for
+   * @param op the op, a JSON object
+   * @throws Exception when the request cannot be performed
+   */
+  void changeShip(@NotNull MockMvc mockMvc, @NotNull UUID member, @NotNull String op)
+      throws Exception {
     mockMvc
         .perform(
             relayed(
                 post("/api/v1/exchange/me/ships/changes")
                     .contentType(MediaType.APPLICATION_JSON)
-                    .content(
-                        "{\"ops\":[{\"op\":\"remove\",\"shipId\":\"%s\",\"version\":0}]}"
-                            .formatted(ship)),
+                    .content("{\"ops\":[" + op + "]}"),
                 member))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.applied").value(1));

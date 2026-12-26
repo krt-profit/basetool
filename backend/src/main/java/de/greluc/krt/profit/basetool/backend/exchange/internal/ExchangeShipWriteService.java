@@ -25,6 +25,7 @@ import static de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeOp
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.exchange.api.ExchangeProblemException;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeLoadoutJournal.Mark;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeShipJournal.State;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeChangeResultDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeItemRef;
@@ -38,6 +39,8 @@ import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRequestDto;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipUpdate;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
+import de.greluc.krt.profit.basetool.backend.loadout.api.ActiveLoadoutDto;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutStateReader;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitSeatEligibility;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -95,6 +98,7 @@ public class ExchangeShipWriteService
   private final ExchangeShipTypeResolution shipTypeResolution;
   private final ExchangeShipLinks shipLinks;
   private final ShipCommands shipCommands;
+  private final LoadoutStateReader states;
   private final ExchangeChangeRepository changeRepository;
   private final ExchangePatchRemovals patchRemovals;
   private final ExchangeJournalService journalService;
@@ -579,6 +583,7 @@ public class ExchangeShipWriteService
         yield 0;
       }
       case Update update -> {
+        final Mark active = update.retypes() ? activeMark(caller, update.shipId()) : null;
         State after = update.before();
         int detached = 0;
         if (update.changes()) {
@@ -603,8 +608,12 @@ public class ExchangeShipWriteService
             ExchangeJournalAction.SHIP_UPSERT,
             update.shipId().toString(),
             update.removal(),
-            update.before().toJournal(),
-            after.toJournal());
+            ExchangeShipJournal.writtenState(update.before(), active),
+            ExchangeShipJournal.writtenState(
+                after,
+                active == null
+                    ? null
+                    : Mark.of(states.activeOf(caller.member(), update.shipId()))));
         yield detached;
       }
       case Remove remove -> {
@@ -623,6 +632,18 @@ public class ExchangeShipWriteService
         yield detached;
       }
     };
+  }
+
+  /**
+   * Reads the active mark a retype is about to clear.
+   *
+   * @param caller the caller
+   * @param shipId the ship
+   * @return the mark, or {@code null} while no loadout is active
+   */
+  private @Nullable Mark activeMark(@NotNull ExchangeCaller caller, @NotNull UUID shipId) {
+    ActiveLoadoutDto active = states.activeOf(caller.member(), shipId);
+    return active.loadoutId() == null ? null : Mark.of(active);
   }
 
   /**
@@ -779,7 +800,12 @@ public class ExchangeShipWriteService
       boolean changes,
       boolean removal,
       @Nullable UnitMove move)
-      implements Change {}
+      implements Change {
+
+    private boolean retypes() {
+      return !Objects.equals(before.shipType(), dto.shipTypeId());
+    }
+  }
 
   /**
    * A change of a ship's org unit behind its unit counter.

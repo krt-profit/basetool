@@ -174,6 +174,21 @@ class ExchangeJournalServiceIntegrationTest {
   }
 
   @Test
+  void anUndoWalksTheWritesInTheOrderTheyWereMade_whateverTheirTransactionIds() {
+    inTransaction(() -> add("first"));
+    inTransaction(() -> add("second"));
+    jdbc.update(
+        "UPDATE exchange_journal SET tx = 1 WHERE user_id = ? AND entity_key = 'second'",
+        caller.member());
+
+    assertThat(
+            journalRepository.findUndoable(
+                caller.member(), caller.clientId(), Instant.now().minus(Duration.ofHours(1))))
+        .extracting(ExchangeJournalEntry::getEntityKey)
+        .containsExactly("second", "first");
+  }
+
+  @Test
   void theWritesOfOneSet_keepTheirOrder_onTheMembersPageAndInTheExport() {
     inTransaction(() -> {
       add("first");

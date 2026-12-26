@@ -23,6 +23,10 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptShips;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.OfferedShipTypes;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeLoadoutJournal.Mark;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeUndoShips.Recreated;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeUndoShips.SetBack;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeUndoShips.Withdrawn;
 import de.greluc.krt.profit.basetool.backend.hangar.api.RestoredLoadouts;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipCommands;
@@ -61,6 +65,7 @@ public class ExchangeShipJournal implements ExchangeEntryRestorer {
   private final ShipTypeRepository shipTypeRepository;
   private final ExchangeRestorablePlaces places;
   private final ShipCommands shipCommands;
+  private final ExchangeLoadoutMarks loadoutMarks;
   private final ExchangeShipLinkRepository linkRepository;
   private final ExchangeChangeRepository changeRepository;
   private final ObjectMapper objectMapper;
@@ -78,7 +83,8 @@ public class ExchangeShipJournal implements ExchangeEntryRestorer {
    * @param scope the member, the client and the member's memberships
    * @param group the client's writes to the ship and its links, newest first
    * @return {@code null} when restored, {@code CHANGED_AFTERWARDS} when something else changed the
-   *     ship, {@code GONE} when it cannot be set back or its earlier state cannot be read
+   *     ship or a ship the client created holds a loadout or note of somebody else, {@code GONE} when
+   *     it cannot be set back or its earlier state cannot be read
    */
   @Override
   public @Nullable String restore(
@@ -94,9 +100,12 @@ public class ExchangeShipJournal implements ExchangeEntryRestorer {
         return ExchangeUndoService.CHANGED_AFTERWARDS;
       }
       String before = data.getLast().getBeforeState();
-      if ((before != null && State.unreadable(objectMapper.readTree(before)))
-          || !restoreShip(scope, newest.getEntityKey(), read(before), loadoutsOf(newest))) {
+      if (before != null && State.unreadable(objectMapper.readTree(before))) {
         return ExchangeUndoService.GONE;
+      }
+      String reason = restoreShip(scope, newest.getEntityKey(), read(before), loadoutsOf(newest));
+      if (reason != null) {
+        return reason;
       }
     }
     unlink(scope, links);
@@ -126,6 +135,21 @@ public class ExchangeShipJournal implements ExchangeEntryRestorer {
     Map<String, Object> state = ship.toJournal();
     if (loadouts != null) {
       state.put(LOADOUTS, loadouts);
+    }
+    return state;
+  }
+
+  /**
+   * Builds the journal state of a ship a client writes.
+   *
+   * @param ship the ship's state
+   * @param active the active mark when the write clears it, or {@code null} when it clears none
+   * @return the state as the journal stores it
+   */
+  static @NotNull Map<String, Object> writtenState(@NotNull State ship, @Nullable Mark active) {
+    Map<String, Object> state = ship.toJournal();
+    if (active != null) {
+      state.put(ExchangeLoadoutJournal.ACTIVE, active);
     }
     return state;
   }
@@ -170,27 +194,28 @@ public class ExchangeShipJournal implements ExchangeEntryRestorer {
    * loadouts the deletion took along, does not rejoin mission units, and one whose unit is not
    * restored is stamped like a client's create. The earlier origin is restored unless an import has
    * since locked the ship; a ship restored with a concept type reads {@code PLEDGE} whatever its
-   * earlier origin was (REQ-P4K-080). The undo takes the member's loaner locks first and brings the
-   * loaners in line after a restore (REQ-HANGAR-036).
+   * earlier origin was (REQ-P4K-080). The active mark stays when only the type goes back. The undo
+   * takes the member's loaner locks first and brings the loaners in line after a restore
+   * (REQ-HANGAR-036).
    *
    * @param scope the member and the member's stampable units
    * @param rawId the ship's id
    * @param before the state before the client's first write, or {@code null} when it was absent
    * @param loadouts the loadouts the client's deletion took along, or {@code null} for none
-   * @return whether the ship could be restored
+   * @return {@code null} when restored, else why not
    */
-  private boolean restoreShip(
+  private @Nullable String restoreShip(
       @NotNull UndoScope scope,
       @NotNull String rawId,
       @Nullable State before,
       @Nullable JsonNode loadouts) {
     UUID member = scope.member();
     shipCommands.lockLoaners(member);
-    boolean restored = restoreShipOf(scope, rawId, before, loadouts);
-    if (restored) {
+    String reason = restoreShipOf(scope, rawId, before, loadouts);
+    if (reason == null) {
       shipCommands.settleLoaners(member);
     }
-    return restored;
+    return reason;
   }
 
   /**
@@ -200,9 +225,9 @@ public class ExchangeShipJournal implements ExchangeEntryRestorer {
    * @param rawId the ship's id
    * @param before the state before the client's first write, or {@code null} when it was absent
    * @param loadouts the loadouts the client's deletion took along, or {@code null} for none
-   * @return whether the ship could be restored
+   * @return {@code null} when restored, else why not
    */
-  private boolean restoreShipOf(
+  private @Nullable String restoreShipOf(
       @NotNull UndoScope scope,
       @NotNull String rawId,
       @Nullable State before,
@@ -211,13 +236,17 @@ public class ExchangeShipJournal implements ExchangeEntryRestorer {
     UUID shipId = UUID.fromString(rawId);
     Optional<Ship> ship = shipRepository.lockOwnedById(shipId, member);
     if (ship.isEmpty() && shipRepository.existsById(shipId)) {
-      return false;
+      return ExchangeUndoService.GONE;
     }
     if (before == null) {
+      if (scope.ships().holdOthersWork(shipId)) {
+        return ExchangeUndoService.CHANGED_AFTERWARDS;
+      }
       if (ship.isPresent()) {
         shipCommands.deleteShip(member, shipId);
       }
-      return true;
+      scope.ships().note(shipId, new Withdrawn());
+      return null;
     }
     UUID shipTypeId = before.shipType();
     UUID locationId = before.location();
@@ -226,7 +255,7 @@ public class ExchangeShipJournal implements ExchangeEntryRestorer {
     if (shipType.isEmpty()
         || before.insurance() == null
         || (locationId != null && !places.allows(locationId, ship.orElse(null)))) {
-      return false;
+      return ExchangeUndoService.GONE;
     }
     ShipRequestDto dto =
         new ShipRequestDto(
@@ -252,23 +281,29 @@ public class ExchangeShipJournal implements ExchangeEntryRestorer {
               ? RestoredLoadouts.NONE
               : shipCommands.restoreLoadouts(member, added.getId(), loadouts);
       scope
-          .recreatedShips()
-          .accept(
-              new RecreatedShip(
-                  shipId,
+          .ships()
+          .note(
+              shipId,
+              new Recreated(
                   added.getId(),
                   restored,
                   loadouts == null || !restored.identified().isEmpty()));
-      return true;
+      return null;
     }
     Ship current = ship.get();
+    final boolean retyped = !shipType.get().getId().equals(current.getShipType().getId());
     UUID currentUnit = current.owningOrgUnitId();
     long unitVersion = current.getOwningOrgUnitVersion();
     shipCommands.updateShip(member, shipId, dto);
     if (unit != null && !Objects.equals(unit.id(), currentUnit)) {
       shipCommands.changeShipOrgUnit(member, shipId, unit.id(), unitVersion);
     }
-    return true;
+    UUID active = scope.ships().activeOn(shipId);
+    if (retyped && active != null) {
+      loadoutMarks.set(member, shipId, active);
+    }
+    scope.ships().note(shipId, new SetBack());
+    return null;
   }
 
   /**

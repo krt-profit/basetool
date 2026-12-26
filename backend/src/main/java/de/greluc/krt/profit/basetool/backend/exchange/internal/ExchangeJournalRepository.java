@@ -96,12 +96,30 @@ public interface ExchangeJournalRepository extends JpaRepository<ExchangeJournal
       WHERE j.userId = :userId AND j.clientId = :clientId AND j.undoneAt IS NULL
         AND j.recordedAt >= :since
         AND j.resource <> ExchangeResource.LOADOUT_NOTE
-      ORDER BY j.tx DESC, j.seq DESC
+      ORDER BY j.seq DESC
       """)
   List<ExchangeJournalEntry> findUndoable(
       @Param("userId") UUID userId,
       @Param("clientId") String clientId,
       @Param("since") Instant since);
+
+  /**
+   * Lists a client's writes to a member's loadouts, active marks and loadout notes that are not
+   * undone.
+   *
+   * @param userId the member
+   * @param clientId the client
+   * @return the writes, newest first
+   */
+  @Query(
+      """
+      SELECT j FROM ExchangeJournalEntry j
+      WHERE j.userId = :userId AND j.clientId = :clientId AND j.undoneAt IS NULL
+        AND j.resource IN (ExchangeResource.LOADOUT, ExchangeResource.LOADOUT_NOTE)
+      ORDER BY j.seq DESC
+      """)
+  List<ExchangeJournalEntry> findLoadoutWrites(
+      @Param("userId") UUID userId, @Param("clientId") String clientId);
 
   /**
    * Sets {@code undoneAt} on the listed entries in one statement, so an undo can mark them even

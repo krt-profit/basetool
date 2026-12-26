@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.exchange.internal;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeChangeSetAdapter.Effects;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeChangeSetAdapter.Execution;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeChangeSetAdapter.Outcome;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeLoadoutJournal.Note;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeLoadoutNoteRun.NoteWrite;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeLoadoutNoteChangeSet.Op;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutAttempt;
@@ -59,14 +60,6 @@ final class ExchangeLoadoutNoteRun implements Execution<NoteWrite> {
    */
   record NoteWrite(@NotNull UUID loadoutId, @NotNull String name, @NotNull Op op) {}
 
-  /**
-   * What the journal keeps of a note.
-   *
-   * @param loadoutId the loadout
-   * @param name the loadout's name
-   */
-  private record Journaled(@NotNull UUID loadoutId, @NotNull String name) {}
-
   @Override
   public @NotNull Outcome run(@NotNull NoteWrite write) {
     if (write.op().deletes()) {
@@ -98,7 +91,7 @@ final class ExchangeLoadoutNoteRun implements Execution<NoteWrite> {
         ExchangeJournalAction.LOADOUT_NOTE_SET,
         Objects.requireNonNull(created).id(),
         null,
-        journaled(write));
+        journaled(write, created.version()));
     return Outcome.APPLIED;
   }
 
@@ -116,7 +109,11 @@ final class ExchangeLoadoutNoteRun implements Execution<NoteWrite> {
     if (Objects.requireNonNull(changed).version() == seen) {
       return Outcome.UNCHANGED;
     }
-    record(ExchangeJournalAction.LOADOUT_NOTE_SET, noteId, journaled(write), journaled(write));
+    record(
+        ExchangeJournalAction.LOADOUT_NOTE_SET,
+        noteId,
+        journaled(write, seen),
+        journaled(write, changed.version()));
     return Outcome.APPLIED;
   }
 
@@ -131,7 +128,7 @@ final class ExchangeLoadoutNoteRun implements Execution<NoteWrite> {
     if (!(attempt instanceof Stored<UUID>)) {
       return refused(attempt);
     }
-    record(ExchangeJournalAction.LOADOUT_NOTE_DELETE, noteId, journaled(write), null);
+    record(ExchangeJournalAction.LOADOUT_NOTE_DELETE, noteId, journaled(write, seen), null);
     return Outcome.APPLIED;
   }
 
@@ -146,15 +143,15 @@ final class ExchangeLoadoutNoteRun implements Execution<NoteWrite> {
     };
   }
 
-  private static @NotNull Journaled journaled(@NotNull NoteWrite write) {
-    return new Journaled(write.loadoutId(), write.name());
+  private static @NotNull Note journaled(@NotNull NoteWrite write, long version) {
+    return new Note(write.loadoutId(), write.name(), version);
   }
 
   private void record(
       @NotNull ExchangeJournalAction action,
       @NotNull UUID noteId,
-      @Nullable Journaled before,
-      @Nullable Journaled after) {
+      @Nullable Note before,
+      @Nullable Note after) {
     if (!dryRun) {
       journal.record(caller, batchId, action, noteId.toString(), after == null, before, after);
     }

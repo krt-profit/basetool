@@ -99,7 +99,8 @@ class ExchangeJournalStateTest {
   }
 
   private ExchangeEntryRestorer.UndoScope scope(Set<UUID> memberships) {
-    return new ExchangeEntryRestorer.UndoScope(MEMBER, CLIENT, () -> memberships, _ -> {});
+    return new ExchangeEntryRestorer.UndoScope(
+        MEMBER, CLIENT, () -> memberships, ExchangeUndoShips.none());
   }
 
   @Nested
@@ -221,6 +222,7 @@ class ExchangeJournalStateTest {
             types,
             new ExchangeRestorablePlaces(locations),
             commands,
+            mock(ExchangeLoadoutMarks.class),
             links,
             changeRepository,
             mapper);

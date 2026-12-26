@@ -97,7 +97,7 @@ public class ExchangeJournalEntry {
   @Column(name = "tx", nullable = false, updatable = false, insertable = false)
   private long tx;
 
-  /** The place of the write among all writes, which orders those of one transaction. */
+  /** The place of the write among all writes; of two writes to one entry the later is higher. */
   @Column(name = "seq", nullable = false, updatable = false, insertable = false)
   private long seq;
 

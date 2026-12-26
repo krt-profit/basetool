@@ -19,12 +19,10 @@
 
 package de.greluc.krt.profit.basetool.backend.exchange.internal;
 
-import de.greluc.krt.profit.basetool.backend.hangar.api.RestoredLoadouts;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import java.util.function.Consumer;
 import java.util.function.Supplier;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -82,26 +80,11 @@ interface ExchangeEntryRestorer {
    * @param clientId the client whose writes are undone
    * @param stampableUnits the member's active direct units while they hold KRT Member, loaded on
    *     first use
-   * @param recreatedShips takes every deleted ship the undo stores again
+   * @param ships the ships the undo locked, which also takes what it does with them
    */
   record UndoScope(
       @NotNull UUID member,
       @NotNull String clientId,
       @NotNull Supplier<Set<UUID>> stampableUnits,
-      @NotNull Consumer<RecreatedShip> recreatedShips) {}
-
-  /**
-   * A deleted ship an undo stored again.
-   *
-   * @param formerId the id it had
-   * @param id its id now
-   * @param loadouts what came back with it
-   * @param identified whether {@code loadouts} knows the former id of all of them; not so when the
-   *     journal kept none
-   */
-  record RecreatedShip(
-      @NotNull UUID formerId,
-      @NotNull UUID id,
-      @NotNull RestoredLoadouts loadouts,
-      boolean identified) {}
+      @NotNull ExchangeUndoShips ships) {}
 }

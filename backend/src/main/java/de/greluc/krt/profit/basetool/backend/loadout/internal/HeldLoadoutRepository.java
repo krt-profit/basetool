@@ -68,6 +68,17 @@ public interface HeldLoadoutRepository extends Repository<Loadout, UUID> {
   List<HeldLoadout> findByIds(@Param("ownerId") UUID ownerId, @Param("ids") Collection<UUID> ids);
 
   /**
+   * Reads the loadouts of some of a member's ships.
+   *
+   * @param ownerId the member's {@code app_user.id}
+   * @param shipIds the ships
+   * @return the loadouts of those the member has, by id
+   */
+  @Query(HELD + " s.id IN :shipIds" + BY_ID)
+  List<HeldLoadout> findOnShips(
+      @Param("ownerId") UUID ownerId, @Param("shipIds") Collection<UUID> shipIds);
+
+  /**
    * Counts a member's loadouts.
    *
    * @param ownerId the member's {@code app_user.id}
@@ -104,4 +115,17 @@ public interface HeldLoadoutRepository extends Repository<Loadout, UUID> {
       "SELECT a FROM ActiveLoadout a JOIN Ship s ON s.id = a.id"
           + " WHERE s.owner.id = :ownerId AND s.id = :shipId")
   Optional<ActiveLoadout> findMark(@Param("ownerId") UUID ownerId, @Param("shipId") UUID shipId);
+
+  /**
+   * Reads the marks of some of a member's ships.
+   *
+   * @param ownerId the member's {@code app_user.id}
+   * @param shipIds the ships
+   * @return the marks of those the member has that ever had one
+   */
+  @Query(
+      "SELECT a FROM ActiveLoadout a JOIN Ship s ON s.id = a.id"
+          + " WHERE s.owner.id = :ownerId AND s.id IN :shipIds")
+  List<ActiveLoadout> findMarks(
+      @Param("ownerId") UUID ownerId, @Param("shipIds") Collection<UUID> shipIds);
 }

@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.exchange.internal;
 
 import de.greluc.krt.profit.basetool.backend.loadout.api.ActiveLoadoutDto;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutState;
+import de.greluc.krt.profit.basetool.backend.loadout.api.StoredLoadout;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -32,8 +33,8 @@ import tools.jackson.databind.ObjectMapper;
 
 /**
  * Owns the journal states of the member's loadouts, of their ships' active marks and of the
- * installations' links, which an {@link ExchangeLoadoutUndo} sets back (REQ-LXCH-008). The private
- * notes and a share are in no state, so an undo brings neither back.
+ * installations' links, which an {@link ExchangeLoadoutUndo} sets back (REQ-LXCH-008). The text of
+ * a private note and a share are in no state, so an undo brings neither back.
  */
 @Component
 @RequiredArgsConstructor
@@ -41,6 +42,9 @@ class ExchangeLoadoutJournal {
 
   /** The field of a loadout's and a link's state that holds the loadout's name. */
   static final String NAME = "name";
+
+  /** The field of a ship's state that holds the {@link Mark} its retype cleared. */
+  static final String ACTIVE = "active";
 
   private static final String MARK_KEY = "/ship/";
 
@@ -97,6 +101,56 @@ class ExchangeLoadoutJournal {
     return known == null || (first != null && before == null)
         ? null
         : new Changed(group, known.shipId(), before, after, deleted);
+  }
+
+  /**
+   * Reads the active mark a retype of a ship cleared.
+   *
+   * @param entry a journal entry of a ship
+   * @return the move of the mark, or {@code null} for a write that cleared none
+   */
+  @Nullable
+  MarkMove clearedBy(@NotNull ExchangeJournalEntry entry) {
+    if (entry.getAction() != ExchangeJournalAction.SHIP_UPSERT) {
+      return null;
+    }
+    ShipMark before = state(entry.getBeforeState(), ShipMark.class);
+    ShipMark after = state(entry.getAfterState(), ShipMark.class);
+    return before == null || before.active() == null || after == null || after.active() == null
+        ? null
+        : new MarkMove(entry.getSeq(), entry.getSeq(), before.active(), after.active());
+  }
+
+  /**
+   * Tells whether a loadout is the client's own: it created the loadout, and nobody else changed it
+   * since.
+   *
+   * @param group the client's journal entries of the loadout, newest first; none for no write
+   * @param stored the loadout as it is now
+   * @return whether it is; its notes are not looked at
+   */
+  boolean isOwnLoadout(@NotNull List<ExchangeJournalEntry> group, @NotNull StoredLoadout stored) {
+    return !group.isEmpty()
+        && read(group) instanceof Changed changed
+        && changed.before() == null
+        && changed.after() != null
+        && stored.isAt(changed.after().counters());
+  }
+
+  /**
+   * Tells whether a note is the client's own: it wrote the note first, and nobody else changed it
+   * since.
+   *
+   * @param group the client's journal entries of the note, newest first; none for no write
+   * @param version the note's counter now
+   * @return whether it is
+   */
+  boolean isOwnNote(@NotNull List<ExchangeJournalEntry> group, long version) {
+    if (group.isEmpty() || group.getLast().getBeforeState() != null) {
+      return false;
+    }
+    Note last = state(group.getFirst().getAfterState(), Note.class);
+    return last != null && last.version() == version;
   }
 
   /**
@@ -165,7 +219,21 @@ class ExchangeLoadoutJournal {
       @Nullable LoadoutState before,
       @Nullable LoadoutState after,
       @Nullable LoadoutState deleted)
-      implements Writes {}
+      implements Writes {
+
+    /**
+     * Tells the place of the client's last write, a link aside.
+     *
+     * @return the place in the journal
+     */
+    long lastWrite() {
+      return group.stream()
+          .filter(entry -> entry.getAction() != ExchangeJournalAction.LOADOUT_LINK)
+          .findFirst()
+          .orElseThrow()
+          .getSeq();
+    }
+  }
 
   /**
    * An active mark the client moved.
@@ -180,7 +248,28 @@ class ExchangeLoadoutJournal {
       @NotNull UUID shipId,
       @NotNull Mark before,
       @NotNull Mark after)
-      implements Writes {}
+      implements Writes {
+
+    /**
+     * Returns the move of the mark without its entries.
+     *
+     * @return the move
+     */
+    @NotNull
+    MarkMove move() {
+      return new MarkMove(group.getLast().getSeq(), group.getFirst().getSeq(), before, after);
+    }
+  }
+
+  /**
+   * A move of a ship's active mark by the client.
+   *
+   * @param first the place of its first write in the journal
+   * @param last the place of its last write
+   * @param before the mark before the first write
+   * @param after the mark after the last write
+   */
+  record MarkMove(long first, long last, @NotNull Mark before, @NotNull Mark after) {}
 
   /**
    * The journal state of an installation's link to a loadout.
@@ -189,6 +278,22 @@ class ExchangeLoadoutJournal {
    * @param name the loadout's name, which names the entry on the member's pages
    */
   record Link(@NotNull String externalId, @NotNull String name) {}
+
+  /**
+   * The journal state of a private note, which does not hold its text.
+   *
+   * @param loadoutId the loadout
+   * @param name the loadout's name, which names the entry on the member's pages
+   * @param version the note's counter
+   */
+  record Note(@NotNull UUID loadoutId, @NotNull String name, long version) {}
+
+  /**
+   * The part of a ship's journal state that tells its active mark.
+   *
+   * @param active the mark, or {@code null} for a write that cleared none
+   */
+  record ShipMark(@Nullable Mark active) {}
 
   /**
    * The journal state of a ship's active mark.

@@ -3,6 +3,7 @@
 - **Datenaustausch: Loadouts rückgängig machen.** Machst du die Änderungen einer verbundenen Anwendung
   rückgängig, kommen auch ersetzte und umbenannte Loadouts und die Aktiv-Markierung zurück. Ein gelöschtes
   Schiff kehrt mit seinen Loadouts so zurück, wie sie vor der ersten Änderung der Anwendung waren. Teile
-  und Lackierungen, die es im Katalog nicht mehr gibt, nennt die Seite je Loadout.
+  und Lackierungen, die es im Katalog nicht mehr gibt, nennt die Seite je Loadout. Ein Schiff, das die
+  Anwendung angelegt hat, bleibt stehen, wenn du daran eigene Loadouts oder Notizen hast.
 - **Datenaustausch: Massenänderungen.** Kürzt eine verbundene Anwendung einen Lagerposten in mehreren
   Schritten derselben Übertragung, zählt der Schutz vor Massenänderungen das wie eine einzige Kürzung.

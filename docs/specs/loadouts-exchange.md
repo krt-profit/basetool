@@ -229,17 +229,27 @@ The ports of the catalogue domains `loadouts` (REQ-CATX-025) and `items` (REQ-CA
   which the member's answer names (REQ-LOADOUT-019). It skips as `CHANGED_AFTERWARDS` a loadout whose name,
   link, slots, paint or assignment changed since, whose name or place on the ship is taken, and a mark set
   since; as `GONE` one whose ship is gone or whose state the journal cannot read.
+- **Ships are set back first, then their loadouts, then the active marks.** An undo locks every ship it
+  touches at its start, in the ascending order of REQ-LXCH-006.
 - **The loadouts of a ship are set back together:** first the client's own go, then the others return in the
   reverse order of its writes. Names that went from one loadout to another go back, swapped ones included.
   A loadout that finds its name or place taken stays as it is, and so does each one that waits for it.
 - **The active mark is journaled on its own and set back last,** to the recreated loadout when the marked
-  one was deleted. The client's own delete of the active loadout is no change by someone else.
+  one was deleted. The client's own delete of the active loadout and its own retype of the ship are no change
+  by someone else. A retype journals the mark it clears, so the mark returns with the ship's type; one the
+  member set since stays.
+- **An undo never deletes the member's own work.** A ship the client created stays as `CHANGED_AFTERWARDS`
+  while it holds a loadout or note the client did not create, or that someone else changed since. A loadout
+  the client created stays the same way while it has such a note. The loadouts of a loaner still go with the
+  loaner when the ship that grants it is set back (REQ-LOADOUT-019).
+- A loadout or mark on a ship the client both created and deleted counts as set back.
 - **A ship the client deleted returns with its loadouts as they were before the client's first write.** The
   ship's journal state keeps the id and the counters of each loadout. A row without them brings the
-  loadouts back as they were when the ship went, and skips each other write to them.
+  loadouts back as they were when the ship went, and skips each other write to them. The ship has a new id,
+  so a second undo that reaches further back does not find it and skips its earlier loadout writes as `GONE`.
 - An undo is one transaction: when a part of it fails unexpectedly, nothing is taken back.
-- Note writes are journaled as resource `LOADOUT_NOTE` without their text, since the mass-change guard
-  counts from the journal. The undo leaves them alone and does not mention them.
+- Note writes are journaled as resource `LOADOUT_NOTE` with the note's counter and without its text, since
+  the mass-change guard counts from the journal. The undo leaves them alone and does not mention them.
 - **The guard counts deletes only** (REQ-XCH-021), of loadouts and of notes, each against its own number.
   Every stored loadout or note of the member that a delete names counts once, whatever counters the delete
   sends, since an earlier op of the set can make them right. The locks of REQ-LXCH-006 let two sets at once
@@ -258,6 +268,11 @@ The ports of the catalogue domains `loadouts` (REQ-CATX-025) and `items` (REQ-CA
   full ship as well; a name the member took since stays. *`ExchangeLoadoutUndoTogetherTest`*
 - [x] A deleted ship returns with its loadouts as they were before the client's first write; a journal row
   without their ids brings them back as they were when the ship went. *`ExchangeLoadoutUndoTogetherTest`*
+- [x] The mark returns after the client retyped the ship, whether it moved the mark, deleted the marked
+  loadout or did neither; one the member set since stays. *`ExchangeLoadoutUndoShipsTest`*
+- [x] A ship or loadout the client created stays while it holds the member's loadout, change or note, and
+  goes with the client's own. *`ExchangeLoadoutUndoShipsTest`*
+- [x] An undo waits for the lowest ship before it locks a higher one. *`ExchangeLoadoutUndoShipsTest`*
 - [x] A delete counts whatever counters it sends, and two sets at once do not pass the guard together.
   *`ExchangeLoadoutGuardTest`*
 - [x] A client whose only writes were notes does not appear in the admin's preview or picker.

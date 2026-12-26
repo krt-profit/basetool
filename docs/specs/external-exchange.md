@@ -1941,8 +1941,8 @@ action and preserves the existing public skip reasons.
 
 The journal is `exchange_journal`: one row per written entry with the client, installation, change
 set, resource, key, action, whether it counts as a removal, the entry before and after as JSON, the
-writing transaction's id, the time and a sequence number. An undo walks the entries of one change
-set in the order they were written, which the sequence number holds. Each resource's state is a typed
+writing transaction's id, the time and a sequence number. An undo walks the entries in the order
+they were written, which the sequence number alone holds. Each resource's state is a typed
 record that one class per resource writes, reads back and restores (`ExchangeBlueprintJournal`, `ExchangeStockJournal`,
 `ExchangeShipJournal`, `ExchangeOrgStockJournal`, `ExchangeRefineryOrderJournal`,
 `ExchangeLoanerJournal`, `ExchangeLoadoutJournal`; ADR-0285), in the same JSON keys for every version

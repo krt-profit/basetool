@@ -23,7 +23,6 @@ import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
 import de.greluc.krt.profit.basetool.backend.audit.api.ConnectedAppsAuditEventType;
 import de.greluc.krt.profit.basetool.backend.exchange.api.ExchangeMetricNames;
-import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeEntryRestorer.RecreatedShip;
 import de.greluc.krt.profit.basetool.backend.hangar.api.LeftOutPart;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
@@ -36,10 +35,12 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
@@ -87,6 +88,7 @@ public class ExchangeUndoService {
   private final ExchangeRefineryOrderJournal refineryOrderJournal;
   private final ExchangeLoanerJournal loanerJournal;
   private final ExchangeLoadoutUndo loadoutUndo;
+  private final ExchangeUndoShipLocks shipLocks;
   private final ExchangeOrgUnitService orgUnitService;
   private final OrgUnitSeatEligibility seatEligibility;
   private final AuditRecorder auditRecorder;
@@ -213,23 +215,23 @@ public class ExchangeUndoService {
     }
     ExchangeStockRestoration.Action stock =
         stockRestoration.prepare(member, groups.values(), pools);
-    List<RecreatedShip> recreatedShips = new ArrayList<>();
+    ExchangeLoadoutWrites loadouts =
+        loadoutUndo.read(
+            of(groups, EnumSet.of(ExchangeResource.LOADOUT)),
+            of(groups, EnumSet.of(ExchangeResource.SHIP)));
     ExchangeEntryRestorer.UndoScope scope =
         new ExchangeEntryRestorer.UndoScope(
             member,
             clientId,
             SingletonSupplier.of(() -> seatEligibility.findStampableOrgUnitIds(member)),
-            recreatedShips::add);
-    ExchangeLoadoutUndo.Run loadouts =
-        loadoutUndo.start(
-            scope, groups.values().stream().filter(ExchangeUndoService::concernsLoadouts).toList());
+            shipLocks.lock(member, clientId, shipsOf(groups, loadouts)));
     Map<String, String> reasons = new HashMap<>();
     groups.forEach((key, group) -> {
       if (!concernsLoadouts(group)) {
         reasons.put(key, restore(scope, stock, group));
       }
     });
-    ExchangeLoadoutUndo.Result loadoutResult = loadouts.finish(recreatedShips);
+    ExchangeLoadoutUndo.Result loadoutResult = loadoutUndo.restore(scope, loadouts);
     int restored = 0;
     List<ExchangeJournalEntry> skippedEntries = new ArrayList<>();
     List<Skipped> skipped = new ArrayList<>();
@@ -267,6 +269,32 @@ public class ExchangeUndoService {
         List.copyOf(skipped),
         List.copyOf(skippedEntries),
         loadoutResult.leftOut());
+  }
+
+  private static @NotNull List<List<ExchangeJournalEntry>> of(
+      @NotNull Map<String, List<ExchangeJournalEntry>> groups,
+      @NotNull Set<ExchangeResource> resources) {
+    return groups.values().stream()
+        .filter(group -> resources.contains(group.getFirst().getResource()))
+        .toList();
+  }
+
+  /**
+   * Lists every ship and loaner the undo touches.
+   *
+   * @param groups the client's writes by entry
+   * @param loadouts its writes to loadouts and marks
+   * @return the ids
+   */
+  private static @NotNull Set<UUID> shipsOf(
+      @NotNull Map<String, List<ExchangeJournalEntry>> groups,
+      @NotNull ExchangeLoadoutWrites loadouts) {
+    Set<UUID> ids = new HashSet<>(loadouts.byShip().keySet());
+    of(groups, EnumSet.of(ExchangeResource.SHIP, ExchangeResource.LOANER)).stream()
+        .map(group -> ExchangeIds.parse(group.getFirst().getEntityKey()))
+        .filter(Objects::nonNull)
+        .forEach(ids::add);
+    return ids;
   }
 
   private static boolean concernsLoadouts(@NotNull List<ExchangeJournalEntry> group) {
