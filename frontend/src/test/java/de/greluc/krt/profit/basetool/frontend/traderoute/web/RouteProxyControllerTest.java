@@ -206,12 +206,14 @@ class RouteProxyControllerTest {
   }
 
   @Test
-  void aResetSaysHowManyReportsItRemoved() throws Exception {
+  void aResetSaysHowManyReportsItRemoved_asFarAsThatMayBeTold() throws Exception {
     server.enqueue(json(200, "{\"removed\":3}"));
+    server.enqueue(json(200, "{\"removed\":null}"));
+    RatingObject place = new RatingObject("DANGER", ID, null, null, null);
 
-    assertThat(ratings.reset(new RatingObject("DANGER", ID, null, null, null)).getBody())
-        .isEqualTo(new StopRatingResetResult(3));
+    assertThat(ratings.reset(place).getBody()).isEqualTo(new StopRatingResetResult(3));
     assertThat(asked()).isEqualTo("POST /api/v1/trade-routes/ratings/reset");
+    assertThat(ratings.reset(place).getBody()).isEqualTo(new StopRatingResetResult(null));
   }
 
   @Test

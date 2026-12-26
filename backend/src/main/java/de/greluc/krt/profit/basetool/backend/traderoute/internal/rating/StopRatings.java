@@ -37,10 +37,15 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param reportable the commodity sides the asked terminals trade, whose availability can be
  *     reported
  * @param rules how the reports of each scale count
+ * @param minimumMembers from how many members on there is an aggregate, shown or used by a
+ *     threshold
+ * @param distributionMembers from how many members on an aggregate has a distribution
  */
 public record StopRatings(
     @NotNull String dataVersion,
     @NotNull @Unmodifiable List<@NotNull OwnLatestRating> own,
     @With @NotNull @Unmodifiable List<@NotNull RatingAggregate> ratings,
     @NotNull @Unmodifiable List<@NotNull RatingObject> reportable,
-    @NotNull @Unmodifiable List<@NotNull RatingRule> rules) {}
+    @NotNull @Unmodifiable List<@NotNull RatingRule> rules,
+    int minimumMembers,
+    int distributionMembers) {}

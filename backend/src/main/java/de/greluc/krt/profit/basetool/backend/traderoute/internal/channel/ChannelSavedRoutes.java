@@ -152,9 +152,9 @@ class ChannelSavedRoutes implements MemberSavedRoutes {
   private List<SavedRouteView> shown(@NotNull List<SavedRouteView> views) {
     return disclosure.of(
         views,
-        (routes, shown) ->
+        (routes, cut) ->
             routes.stream()
-                .map(view -> view.withRoute(RatedAnswers.route(view.route(), shown)))
+                .map(view -> view.withRoute(RatedAnswers.route(view.route(), cut)))
                 .toList());
   }
 

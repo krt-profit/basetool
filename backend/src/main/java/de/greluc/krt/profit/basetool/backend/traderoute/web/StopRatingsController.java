@@ -163,15 +163,17 @@ public class StopRatingsController {
    * Removes every report about one object.
    *
    * @param object the object
-   * @return how many were removed
+   * @return how many were removed, as far as that may be told
    */
   @PostMapping("/reset")
   @PreAuthorize(Roles.HAS_ROLE_ADMIN)
   @Operation(
       summary = "Remove every report about one object.",
-      description = "Admins only. The aggregate is gone with the next read.")
+      description =
+          "Admins only. The aggregate is gone with the next read. The answer names the number of"
+              + " reports only when enough members for an aggregate had made them.")
   @ApiResponses({
-    @ApiResponse(responseCode = "200", description = "How many reports were removed."),
+    @ApiResponse(responseCode = "200", description = "The reports are removed."),
     @ApiResponse(responseCode = "400", description = "Validation failed."),
     @ApiResponse(responseCode = "401", description = "Authentication required."),
     @ApiResponse(responseCode = "403", description = "The caller is no admin."),

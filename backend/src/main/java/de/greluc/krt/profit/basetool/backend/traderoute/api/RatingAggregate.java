@@ -22,7 +22,9 @@ package de.greluc.krt.profit.basetool.backend.traderoute.api;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.math.BigDecimal;
 import java.util.List;
+import lombok.With;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
 /**
@@ -34,7 +36,8 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param value the mean of danger or bugs with one decimal, or the reliability in whole percent
  * @param members how many members' reports count
  * @param ageDays how many calendar days in UTC ago the newest report was made
- * @param distribution the share of each value in the order of the scale
+ * @param distribution the share of each value in the order of the scale, or {@code null} while
+ *     fewer members report than it takes to show one
  */
 public record RatingAggregate(
     @NotNull RatingObject object,
@@ -43,10 +46,16 @@ public record RatingAggregate(
         BigDecimal value,
     int members,
     int ageDays,
-    @NotNull @Unmodifiable List<@NotNull RatingShare> distribution) {
+    @Schema(
+            description =
+                "The share of each value, or null while too few members report to show it.")
+        @With
+        @Nullable
+        @Unmodifiable
+        List<@NotNull RatingShare> distribution) {
 
   /** Copies the shares. */
   public RatingAggregate {
-    distribution = List.copyOf(distribution);
+    distribution = distribution == null ? null : List.copyOf(distribution);
   }
 }

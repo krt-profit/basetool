@@ -33,7 +33,6 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteQue
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteQuery;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteRatings;
 import java.math.BigDecimal;
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
@@ -117,7 +116,7 @@ class RouteMarketTest {
     RatingObject stock = RatingObject.availability(id(1), id(ORE), TradeSide.PURCHASE);
     RouteRatings ratings =
         new RouteRatings(
-            Map.of(stock, new RatingAggregate(stock, new BigDecimal("40"), 2, 0, List.of())));
+            Map.of(stock, new RatingAggregate(stock, new BigDecimal("40"), 3, 0, null)));
     RouteQuery query = DOCKS_ONLY.withOffers(new RouteOfferFilters(false, null, null, 50));
 
     RouteMarket rated = RouteMarket.of(query, market.snapshot().withRatings(ratings));

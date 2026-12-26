@@ -1,6 +1,6 @@
 # ADR-0478 — Stop ratings are anonymous per-visit reports, one member one vote, decayed by half-life, organisation-wide
 
-- **Status:** Accepted (amended 2026-12-26)
+- **Status:** Accepted (amended twice on 2026-12-26)
 - **Date:** 2026-12-21
 - **Deciders:** Repository owner (@greluc)
 - **Related:** spec [`trade-routes.md`](../specs/trade-routes.md) (REQ-TRADE-115…132) ·
@@ -93,3 +93,23 @@ whether an aggregate exists at all, not only whether a threshold applies to it.
 The price: a rating needs more members before it helps anyone, each answer with a route costs one
 more grouped count over the reports of its stops, and with a minimum of two a member who reported an
 availability can work out the other member's value from the aggregate and their own.
+
+## Amendment 2 (2026-12-26) — One minimum for every scale, a higher one for the distribution
+
+Decided by @greluc on 2026-12-26. It replaces the member counts of decision 5 and of Amendment 1.
+
+With two members, one who reported an availability works out the other's value from the aggregate and
+their own. With three, the distribution still lists the reported values side by side.
+
+1. **An aggregate exists from three members on, on every scale.** Availability loses its lower
+   minimum of two.
+2. **Its distribution is shown from five members on, on every scale.** With three or four the answers
+   hold the value, the number of members and the age, and `null` as the distribution. Stored copies
+   follow the live count as they do for the value.
+3. **Neither number can be configured lower**, because the privacy policy names both.
+4. **An admin reset names the number of removed reports only when at least three members had made
+   them**, in its answer and in the activity log. A smaller number would tell the admin that one or
+   two members had reported. The reset itself stays in the log.
+
+The price: a commodity's reliability needs one more member before anybody sees it, and a value at the
+very end of a scale still tells that everybody reported the same.

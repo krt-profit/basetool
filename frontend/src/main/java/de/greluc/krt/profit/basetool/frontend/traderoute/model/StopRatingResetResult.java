@@ -20,11 +20,13 @@
 package de.greluc.krt.profit.basetool.frontend.traderoute.model;
 
 import de.greluc.krt.profit.basetool.frontend.kernel.model.DtoMirror;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * Frontend mirror of the backend {@code StopRatingResetResult}: what an admin's reset did.
  *
- * @param removed how many reports were removed
+ * @param removed how many reports were removed, or {@code null} when fewer members had reported
+ *     than an aggregate takes, or none
  */
 @DtoMirror
-public record StopRatingResetResult(int removed) {}
+public record StopRatingResetResult(@Nullable Integer removed) {}

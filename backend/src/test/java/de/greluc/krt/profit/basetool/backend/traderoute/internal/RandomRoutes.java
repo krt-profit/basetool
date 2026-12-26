@@ -129,7 +129,7 @@ public final class RandomRoutes {
     return new RatingAggregate(
         object,
         new BigDecimal("2.5"),
-        4,
+        5,
         3,
         object.scale().steps().stream()
             .map(step -> new RatingShare(step, new BigDecimal("20")))

@@ -150,9 +150,9 @@ const render = heldDraw(ratingPart('rating-content'), () => {
     krtHtml.set(
         ratingPart('rating-rules'),
         krtHtml`${data.ratings.rules.map(
-            ({ scale, halfLifeHours = 0, minimumMembers = 0 }) =>
-                krtHtml`<li>${routeText('rating.rule', routeText(`scale.${scale}`), decimal(halfLifeHours / HOURS_PER_DAY, 1), minimumMembers)}</li>`,
-        )}`,
+            ({ scale, halfLifeHours = 0 }) =>
+                krtHtml`<li>${routeText('rating.rule', routeText(`scale.${scale}`), decimal(halfLifeHours / HOURS_PER_DAY, 1))}</li>`,
+        )}<li>${routeText('rating.minimum', data.ratings.minimumMembers, data.ratings.distributionMembers)}</li>`,
     );
     if (table) renderSystems();
     renderPlaces();

@@ -19,22 +19,20 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal;
 
-import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingAggregate;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingObject;
 import java.util.Set;
-import java.util.function.Predicate;
 import org.jetbrains.annotations.NotNull;
 
-/** Knows for which objects enough members report at present (REQ-TRADE-125). */
+/** Knows how many members report on an object at present (REQ-TRADE-125). */
 @FunctionalInterface
 public interface RatingReporters {
 
   /**
-   * Judges the aggregates of some objects.
+   * Reads what may be shown of the aggregates of some objects.
    *
    * @param objects the objects
-   * @return whether an aggregate about one of them may be shown
+   * @return what to leave of an aggregate about one of them
    */
   @NotNull
-  Predicate<RatingAggregate> enoughFor(@NotNull Set<RatingObject> objects);
+  RatingCut cutFor(@NotNull Set<RatingObject> objects);
 }
