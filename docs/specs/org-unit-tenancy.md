@@ -506,15 +506,15 @@ Hard invariants:
   both short-circuit ahead of or alongside the `memberOrgUnitIds` membership check, which the cascade
   only ever enlarges.
 
-> **Amended by [ADR-0048](../adr/0048-ol-sees-every-ship-in-the-unit-overview.md) (REQ-HANGAR-003):**
-> the hangar **unit overview** (`/hangar/squadron`, the hangar tab „Org-Einheit", until 2026-10-03 the page "Org-Einheitsübersicht") is the single, deliberate
-> exception to the first hard invariant above. A non-pinned **OL member** is upgraded to
-> `adminAllScope=true` **for that one aggregation read alone** (`RequestScopeResolver.currentUnitOverviewScope()`),
-> so the OL's fleet view also includes ownerless personal ships (`owningOrgUnit == null`) of
-> membership-less members — which a concrete id union can never reach. The exception is read-only and
-> confined to that method: it grants **no** `isAdmin()` and leaves every other `can*` gate, scoped list
-> and the `hasRole('ADMIN')` carve-outs ADMIN-only, and it does not apply when a single unit is pinned
-> (a pin still narrows the overview). A plain or Bereichsleitung member is unaffected — they keep their
+> **Amended by [ADR-0048](../adr/0048-ol-sees-every-ship-in-the-unit-overview.md) (REQ-HANGAR-003,
+> REQ-REP-007):** two reads are the only, deliberate exception to the first hard invariant above: the
+> hangar **unit overview** (`/hangar/squadron`, the hangar tab „Org-Einheit“) and the reputation tab
+> „Org-Einheit“ (`/reputation/unit`). A non-pinned **OL member** is upgraded to `adminAllScope=true`
+> **for these two alone** (`RequestScopeResolver.currentUnitOverviewScope()`), so the OL also sees the
+> ownerless personal ships (`owningOrgUnit == null`) and the standings of membership-less members —
+> which a concrete id union can never reach. The exception is read-only: it grants **no** `isAdmin()`
+> and leaves every other `can*` gate, scoped list and the `hasRole('ADMIN')` carve-outs ADMIN-only,
+> and it does not apply when a single unit is pinned (a pin still narrows both). A plain or Bereichsleitung member is unaffected — they keep their
 > exact membership/cascade reach.
 
 **Acceptance**
