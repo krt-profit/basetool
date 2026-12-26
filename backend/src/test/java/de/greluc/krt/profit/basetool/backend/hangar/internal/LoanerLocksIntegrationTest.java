@@ -30,6 +30,7 @@ import de.greluc.krt.profit.basetool.backend.platform.api.MetricNames;
 import de.greluc.krt.profit.basetool.backend.support.LockRace;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Duration;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
@@ -39,6 +40,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -47,7 +49,8 @@ import org.springframework.transaction.support.TransactionTemplate;
  * The two loaner lock levels under concurrency (REQ-HANGAR-036): a member-side write waits a
  * bounded time while a catalogue trigger holds the loaner-grants lock and is refused once the bound
  * runs out, two writes of different members do not wait for each other, two writes of one member
- * do, and the repair run waits as long as the trigger runs.
+ * do, the repair run waits as long as the trigger runs, and a further member's lock is taken
+ * without waiting or not at all.
  */
 @SpringBootTest
 class LoanerLocksIntegrationTest {
@@ -55,6 +58,7 @@ class LoanerLocksIntegrationTest {
   @Autowired private PlatformTransactionManager transactionManager;
   @Autowired private ShipTypeRepository shipTypes;
   @Autowired private MemberLoaners memberLoaners;
+  @Autowired private LoanerLocks loanerLocks;
   @Autowired private MeterRegistry meterRegistry;
   @Autowired private JdbcTemplate jdbc;
 
@@ -146,6 +150,23 @@ class LoanerLocksIntegrationTest {
 
     write.commit();
     LockRace.finish(sameMember);
+  }
+
+  @Test
+  void aFurtherMembersLock_isTakenWhenItIsFreeOrHeldAlready_andNeverWaitedFor() throws Exception {
+    UUID own = UUID.randomUUID();
+    UUID busy = UUID.randomUUID();
+    LockRace.Held<Void> write = race.hold(null, () -> lockMemberHere(busy));
+
+    transactions.executeWithoutResult(_ -> {
+      loanerLocks.forMembers(List.of(own));
+      loanerLocks.forFurtherMembers(List.of(own, UUID.randomUUID()));
+    });
+    assertThatThrownBy(() ->
+            transactions.executeWithoutResult(
+                _ -> loanerLocks.forFurtherMembers(List.of(own, busy))))
+        .isInstanceOf(CannotAcquireLockException.class);
+    write.commit();
   }
 
   /**

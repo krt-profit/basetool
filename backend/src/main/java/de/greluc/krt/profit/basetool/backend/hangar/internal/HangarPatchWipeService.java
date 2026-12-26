@@ -28,6 +28,7 @@ import de.greluc.krt.profit.basetool.backend.hangar.api.ShipPatchWipe;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipWipeCount;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -80,12 +81,30 @@ public class HangarPatchWipeService implements ShipPatchWipe {
   }
 
   @Override
+  @Transactional(readOnly = true)
+  public @NotNull @Unmodifiable Set<UUID> ownersToWipe(@NotNull Instant liveAt) {
+    return Set.copyOf(shipRepository.findPatchWipeableOwnerIds(liveAt));
+  }
+
+  @Override
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void lockMembers(@NotNull Collection<UUID> members) {
+    loanerLocks.forMembers(members);
+  }
+
+  @Override
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void lockFurtherMembers(@NotNull Collection<UUID> members) {
+    loanerLocks.forFurtherMembers(members);
+  }
+
+  @Override
   @Transactional(propagation = Propagation.MANDATORY)
   public @NotNull ShipWipeCount wipe(
       @NotNull Instant liveAt, @NotNull UUID patchChangeId, @NotNull String patchLabel) {
-    Set<UUID> lockedOwners = Set.copyOf(shipRepository.findPatchWipeableOwnerIds(liveAt));
+    Set<UUID> lockedOwners = ownersToWipe(liveAt);
     if (!lockedOwners.isEmpty()) {
-      loanerLocks.forMembers(lockedOwners);
+      loanerLocks.forFurtherMembers(lockedOwners);
     }
     List<Ship> ships = shipRepository.lockPatchWipeable(liveAt);
     Set<UUID> owners = new LinkedHashSet<>();

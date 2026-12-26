@@ -23,6 +23,7 @@ import de.greluc.krt.profit.basetool.backend.hangar.api.ShipPatchWipe;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutPatchReset;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutResetCount;
 import de.greluc.krt.profit.basetool.backend.patchchange.api.WipeGroup;
+import java.time.Instant;
 import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -32,7 +33,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * The loadout effect of a patch change (REQ-LOADOUT-023): when its option is on, every active mark
- * set before the live time is cleared.
+ * set before the live time is cleared. It reads the members again, since one of them can have got
+ * such a mark back after {@link MemberLockEffect} took the locks.
  */
 @Component
 @Order(PatchEffectOrder.LOADOUTS)
@@ -60,7 +62,12 @@ class LoadoutResetEffect implements PatchEffect {
     if (!run.plan().options().resetActiveLoadouts()) {
       return PatchCounts.none();
     }
-    return counts(loadouts.reset(run.plan().liveAt(), run.patchChangeId(), run.label()));
+    Instant liveAt = run.plan().liveAt();
+    Set<UUID> members = loadouts.membersToReset(liveAt);
+    if (!members.isEmpty()) {
+      ships.lockFurtherMembers(members);
+    }
+    return counts(loadouts.reset(liveAt, run.patchChangeId(), run.label()));
   }
 
   /**

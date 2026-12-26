@@ -29,7 +29,9 @@ import java.time.Duration;
 import java.util.Collection;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.IntStream;
 import org.jetbrains.annotations.NotNull;
+import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.stereotype.Component;
 
@@ -95,6 +97,23 @@ class LoanerLocks {
   }
 
   /**
+   * Takes the locks of {@link #forMembers} for a transaction that already holds other members'
+   * locks or ships. It never waits for a member's lock, since its key can lie below one the
+   * transaction holds.
+   *
+   * @param members the members, those whose locks the transaction holds included
+   * @throws LoanerGrantsBusyException when a catalogue trigger held the grants lock past the bound
+   * @throws CannotAcquireLockException when another write holds the lock of one of the members; the
+   *     transaction can only roll back
+   */
+  void forFurtherMembers(@NotNull Collection<UUID> members) {
+    shareGrantsWithinBound();
+    if (!keysOf(members).allMatch(rows::tryLockMemberLoaners)) {
+      throw new CannotAcquireLockException("Another write holds a member's loaner lock");
+    }
+  }
+
+  /**
    * Takes the shared loaner-grants lock and the given members' loaner locks for the transaction,
    * waiting for a catalogue trigger as long as it runs.
    *
@@ -141,7 +160,17 @@ class LoanerLocks {
    * @param members the members
    */
   private void lockMembers(@NotNull Collection<UUID> members) {
-    members.stream().map(UUID::hashCode).distinct().sorted().forEach(rows::lockMemberLoaners);
+    keysOf(members).forEach(rows::lockMemberLoaners);
+  }
+
+  /**
+   * Turns members into the keys of their loaner locks.
+   *
+   * @param members the members
+   * @return the distinct keys in ascending order
+   */
+  private static @NotNull IntStream keysOf(@NotNull Collection<UUID> members) {
+    return members.stream().mapToInt(UUID::hashCode).distinct().sorted();
   }
 
   /**

@@ -170,7 +170,8 @@ and applies the difference to their loaner rows, synchronously in the transactio
   aktualisiert …" after an in-place write and, as `error.hangar.loanersBusy`, in the form
   fallbacks of „Meine Schiffe" (`HangarFailureToasts`), and an Exchange client gets the same code;
   it waits for another write of the same member without a bound. The daily repair run waits for
-  the grants lock as long as a trigger runs.
+  the grants lock as long as a trigger runs. A patch change takes both for all members whose ships it
+  wipes or whose active loadouts it clears, before its first ship (REQ-PATCH-065).
   An edit of a loaner's location, fitted mark or unit takes neither. A catalogue trigger takes no
   member lock and holds the grants lock exclusively for its own transaction: a revision, a mapping
   edit, a pair or concept-ship override, a ship-type merge and a P4K review attaching a GUID from

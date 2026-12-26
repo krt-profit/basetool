@@ -61,6 +61,17 @@ interface LoanerRowRepository extends Repository<Ship, UUID> {
   int lockMemberLoaners(@Param("key") int key);
 
   /**
+   * Takes a member's loaner lock for the transaction if no other transaction holds it.
+   *
+   * @param key the member's key, as {@link #lockMemberLoaners(int)} takes it
+   * @return whether the transaction holds the lock now
+   */
+  @Query(
+      value = "SELECT pg_try_advisory_xact_lock(" + MEMBER_LOANERS_LOCK_SPACE + ", :key)",
+      nativeQuery = true)
+  boolean tryLockMemberLoaners(@Param("key") int key);
+
+  /**
    * Reads the transaction's {@code lock_timeout}, so a bounded lock wait can put it back.
    *
    * @return the setting as PostgreSQL prints it, {@code 0} when lock waits are unbounded

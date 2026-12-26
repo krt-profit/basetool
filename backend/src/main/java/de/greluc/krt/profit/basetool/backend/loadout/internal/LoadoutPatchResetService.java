@@ -29,8 +29,10 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Unmodifiable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -39,9 +41,9 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Clears the active marks a game patch outdated (REQ-LOADOUT-023).
  *
- * <p>The reset locks the marks and no ship: a member's write holds its ship and then waits for the
- * mark, so a reset that took the ships as well could deadlock with it. Such a write meets the
- * raised counter and is refused as stale.
+ * <p>The reset locks the marks in ascending order of their ships and no ship: a member's write
+ * holds its ship and then waits for the mark, so a reset that took the ships as well could deadlock
+ * with it. Such a write meets the raised counter and is refused as stale.
  */
 @Service
 @RequiredArgsConstructor
@@ -62,6 +64,14 @@ public class LoadoutPatchResetService implements LoadoutPatchReset {
             .toList();
     long members = resettable.stream().map(MarkedShip::ownerId).distinct().count();
     return new LoadoutResetCount(resettable.size(), members);
+  }
+
+  @Override
+  @Transactional(readOnly = true)
+  public @NotNull @Unmodifiable Set<UUID> membersToReset(@NotNull Instant liveAt) {
+    return marks.findMarkedBefore(liveAt).stream()
+        .map(MarkedShip::ownerId)
+        .collect(Collectors.toUnmodifiableSet());
   }
 
   @Override
