@@ -106,8 +106,8 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
   that would overlap is pushed aside with a thin line to its true spot.
 - No name lies on another name, a marker, a body or a button. Only the name of the chosen object always
   shows; where nothing is free, it stands where it covers least, with its line over something else
-  only when the letters would cover more. Where no place is clear of the edge and the buttons either, it
-  stands where least of it is covered or hidden.
+  only when the letters would cover more. Where no place is clear of the edge, the buttons and the filter
+  chips either, it stands where least of it is covered or hidden.
 - In the top view and in 3D the name of a celestial body or of the chosen object may stand up to 48 px
   from its outermost ring when nothing beside it is free (owner decision 2026-12-25). A thin line with
   a dot at the object then joins them; a name within 10 px has none.
