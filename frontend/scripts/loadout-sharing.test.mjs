@@ -31,8 +31,16 @@ import { flattenModule } from './flatten-module.mjs';
 const STUBS = {
     '/js/kernel/event-delegation.js':
         'const krtEvents = { on(type, name, handler) { __page.handlers[name] = handler; } };',
-    '/js/kernel/krt-fetch.js':
-        'const krtFetch = { swap(opts) { __page.swaps.push(opts); return Promise.resolve(true); } };',
+    '/js/kernel/krt-fetch.js': [
+        'const krtFetch = {',
+        '  swap(opts) { __page.swaps.push(opts); return Promise.resolve(true); },',
+        '  async write(opts) {',
+        '    __page.writes.push(opts);',
+        '    if (__page.refusal) __page.handled = await opts.onError(__page.refusal, {});',
+        '    return { ok: !__page.refusal };',
+        '  },',
+        '};',
+    ].join('\n'),
     '/js/kernel/krt-modal.js':
         'const krtModal = { open(id) { __page.modals.push(id); }, close() {} };',
     '/js/kernel/krt-page-sections.js': [
@@ -196,14 +204,22 @@ const cases = {
             '{"reported":{"shipTypeId":"type","value":"ALPHA","buildVersion":"4.8.0","formulaVersion":2},"outcome":"CONFIRMED","openReports":4}',
         );
     },
-    async 'a conflict names itself and loads the list anew'() {
+    async 'a conflict and a target that is gone name themselves and load the list anew'() {
+        for (const status of [404, 409]) {
+            const { page } = open('loadout/admin-loadout-reports.js');
+            page.refusal = status;
+            await page.handlers['loadout-sharing-lift'](new HTMLElement({ memberId: 'moth' }));
+            assert.equal(page.handled, true);
+            assert.deepEqual(page.errors, ['load failed']);
+            assert.deepEqual(page.refreshes, ['reports false']);
+        }
+    },
+    async 'another failure is left to the transport and keeps the list'() {
         const { page } = open('loadout/admin-loadout-reports.js');
-        page.writeAnswer = { ok: false };
+        page.refusal = 500;
         await page.handlers['loadout-sharing-lift'](new HTMLElement({ memberId: 'moth' }));
+        assert.equal(page.handled, false);
         assert.deepEqual(page.refreshes, []);
-        assert.equal(await page.writes[0].onConflict({}), true);
-        assert.deepEqual(page.errors, ['load failed']);
-        assert.deepEqual(page.refreshes, ['reports false']);
     },
     async 'a ban and an ended share need the confirmation, and the ban names the member'() {
         const { page } = open('loadout/admin-loadout-reports.js');

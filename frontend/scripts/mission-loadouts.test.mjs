@@ -20,26 +20,25 @@
 /**
  * Regression tests for the loadouts of a mission's ships (REQ-MISSION-039, REQ-MISSION-040): one
  * request fills the tab and the units, a refusal leaves nothing behind, an older answer never
- * replaces a newer one, and the owner's choice echoes its counter. The transport, the room, the
- * window and the toast are recording stand-ins.
+ * replaces a newer one, and the owner's choices are stored one after the other. The transport is the
+ * real one over a scripted fetch; the room, the window and the toasts are recording stand-ins.
  */
 
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import { flattenModule } from './flatten-module.mjs';
+import { flattenModule, UI_STUBS } from './flatten-module.mjs';
 
 const STUBS = {
+    ...UI_STUBS,
+    '/js/kernel/krt-i18n.js': 'function krtI18nText(value, key) { return value || key; }',
     '/js/kernel/krt-live-sync.js': '',
     '/js/kernel/event-delegation.js':
         'const krtEvents = { on(type, name, handler) { __page.handlers[name] = handler; } };',
-    '/js/kernel/krt-fetch.js': [
-        'const krtFetch = {',
-        '  get(url) { __page.reads.push(url); return __page.answers.shift()(); },',
-        '  write(request) { __page.writes.push(request); return Promise.resolve({ ok: true }); },',
-        '  parseTrustedDocument(html) { return __page.parse(html); },',
-        '};',
+    '/js/kernel/toast.js': [
+        'function showFrontendErrorToast(m) { __page.errors.push(m); }',
+        'function showFrontendSuccessToast(m) { __page.successes.push(m); }',
+        'function showKrtConfirm(...texts) { __page.questions.push(texts); return Promise.resolve(false); }',
     ].join('\n'),
-    '/js/kernel/toast.js': 'function showFrontendErrorToast(m) { __page.errors.push(m); }',
     '/js/loadout/loadout-window.js': [
         'function initLoadoutWindow() {',
         '  return {',
@@ -52,17 +51,28 @@ const STUBS = {
 };
 
 const settle = () => new Promise((resolve) => setImmediate(resolve));
-const lines = (html) => () =>
-    Promise.resolve({ ok: true, status: 200, text: () => Promise.resolve(html) });
-const refused = (status) => () => Promise.resolve({ ok: false, status });
+const lines = (html) => () => Promise.resolve(new Response(html));
+const refused = (status) => () => Promise.resolve(new Response('', { status }));
+const stored = (choiceVersion) => () => Promise.resolve(Response.json({ choiceVersion }));
+const stale = () =>
+    Promise.resolve(
+        Response.json({ code: 'OPTIMISTIC_LOCK', detail: 'changed elsewhere' }, { status: 409 }),
+    );
 
-/** Opens a mission page with the table and the units alpha and bravo. */
-async function open({ readable = 'true', answers }) {
+/**
+ * Opens a mission page with the table and the units alpha and bravo.
+ *
+ * @param {{ readable?: string, answers: Function[], outcomes?: Function[] }} page what the page
+ *     tells, what the readings are answered with, and what the choices are
+ */
+async function open({ readable = 'true', answers, outcomes = [] }) {
     const page = {
         handlers: {},
         reads: [],
         writes: [],
         errors: [],
+        successes: [],
+        questions: [],
         opened: [],
         refreshed: 0,
         closed: 0,
@@ -95,6 +105,25 @@ async function open({ readable = 'true', answers }) {
     };
     const context = vm.createContext({
         __page: page,
+        AbortController,
+        AbortSignal,
+        URL,
+        addEventListener() {},
+        setTimeout,
+        console,
+        DOMParser: class {
+            parseFromString(html) {
+                return page.parse(html);
+            }
+        },
+        fetch(url, init) {
+            if (init.method === 'GET') {
+                page.reads.push(url);
+                return page.answers.shift()();
+            }
+            page.writes.push({ method: init.method, url, payload: JSON.parse(init.body) });
+            return outcomes.shift()();
+        },
         CSS: { escape: (text) => text },
         HTMLElement: class {},
         CustomEvent: class {
@@ -116,8 +145,10 @@ async function open({ readable = 'true', answers }) {
             dispatchEvent: (event) => (page.withheld += event.type === 'krt:loadouts-withheld'),
             querySelectorAll: () => places,
             querySelector: (selector) => places.find((p) => selector.includes(`"${p.name}"`)),
+            body: { dataset: {} },
         },
     });
+    context.window = context;
     vm.runInContext(flattenModule('loadout/mission-loadouts.js', STUBS), context);
     await settle();
     const tell = async (value) => {
@@ -127,6 +158,9 @@ async function open({ readable = 'true', answers }) {
     const shown = () => places.map((place) => place.children.join());
     return { page, tell, shown };
 }
+
+/** The select of the unit, as its choice of a loadout finds it. */
+const field = (value, version) => ({ value, dataset: { url: '/choice', version } });
 
 const cases = {
     async 'one request fills the table and the units'() {
@@ -198,25 +232,53 @@ const cases = {
         assert.deepEqual(shown(), ['table=2', '', '']);
     },
     async 'the choice echoes its counter, and the empty one takes it back'() {
-        const { page } = await open({ answers: [lines(''), lines(''), lines('')] });
-        const field = { value: 'x', dataset: { url: '/choice', version: '3' } };
-        await page.handlers['mission-loadout-choose'](field);
-        await page.handlers['mission-loadout-choose']({ ...field, value: '' });
+        const { page } = await open({
+            answers: [lines(''), lines(''), lines('')],
+            outcomes: [stored(4), stored(5)],
+        });
+        await page.handlers['mission-loadout-choose'](field('x', 3));
+        await page.handlers['mission-loadout-choose'](field('', 4));
+        assert.deepEqual(page.writes, [
+            { method: 'PUT', url: '/choice', payload: { loadoutId: 'x', choiceVersion: 3 } },
+            { method: 'PUT', url: '/choice', payload: { loadoutId: null, choiceVersion: 4 } },
+        ]);
+        assert.equal(page.reads.length, 3);
+        assert.deepEqual(page.errors, []);
+    },
+    async 'quick choices are stored one after the other, and the page shows the last one'() {
+        let answerFirst = () => {};
+        const { page, shown } = await open({
+            answers: [lines('table=1'), lines('table=3')],
+            outcomes: [() => new Promise((resolve) => (answerFirst = resolve)), stored(2)],
+        });
+        const first = page.handlers['mission-loadout-choose'](field('x', 0));
+        const second = page.handlers['mission-loadout-choose'](field('y', 0));
+        await settle();
+        assert.equal(page.writes.length, 1);
+
+        page.rooms[0].callbacks.onChanged();
+        answerFirst(await stored(1)());
+        await Promise.all([first, second]);
         assert.deepEqual(
-            page.writes.map(({ method, url, payload }) => [method, url, { ...payload }]),
+            page.writes.map(({ payload }) => payload),
             [
-                ['PUT', '/choice', { loadoutId: 'x', choiceVersion: 3 }],
-                ['PUT', '/choice', { loadoutId: null, choiceVersion: 3 }],
+                { loadoutId: 'x', choiceVersion: 0 },
+                { loadoutId: 'y', choiceVersion: 1 },
             ],
         );
-        assert.equal(page.reads.length, 3);
-    },
-    async 'a refused choice names the reason and shows the state of the server'() {
-        const { page } = await open({ answers: [lines(''), lines('table=2')] });
-        await page.handlers['mission-loadout-choose']({ value: 'x', dataset: { version: '0' } });
-        page.writes[0].onConflict({ detail: 'finished' });
-        assert.deepEqual(page.errors, ['finished']);
+        assert.deepEqual(shown(), ['table=3', '', '']);
         assert.equal(page.reads.length, 2);
+        assert.deepEqual(page.questions, []);
+    },
+    async 'a stale choice names the reason and shows the state of the server without a question'() {
+        const { page, shown } = await open({
+            answers: [lines('table=1'), lines('table=2')],
+            outcomes: [stale],
+        });
+        await page.handlers['mission-loadout-choose'](field('x', 0));
+        assert.deepEqual(page.errors, ['changed elsewhere']);
+        assert.deepEqual(page.questions, []);
+        assert.deepEqual(shown(), ['table=2', '', '']);
     },
 };
 let failures = 0;

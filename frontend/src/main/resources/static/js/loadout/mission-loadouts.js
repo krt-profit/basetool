@@ -43,6 +43,12 @@ function initMissionLoadouts(pane) {
     /** @type {{ unsubscribe(): void } | null} */
     let room = null;
     let latest = 0;
+    /**
+     * The choices under way by their address: how many are queued, and the counter of the last answer.
+     *
+     * @type {Map<string, { queued: number, version: number }>}
+     */
+    const choosing = new Map();
 
     /**
      * Empties the units whose line the answer no longer holds.
@@ -68,13 +74,17 @@ function initMissionLoadouts(pane) {
         document.dispatchEvent(new CustomEvent('krt:loadouts-withheld'));
     }
 
-    /** Reads the loadouts and shows them, unless a later reading was started meanwhile. */
+    /**
+     * Reads the loadouts and shows them, unless a later reading was started meanwhile. While a
+     * choice is under way nothing is read, since its end reads the state of the server.
+     */
     async function load() {
+        if (choosing.size) return;
         latest += 1;
         const turn = latest;
         const response = await krtFetch.get(pane.dataset.url || '').catch(() => null);
         const html = response?.ok ? await response.text() : '';
-        if (turn !== latest) return;
+        if (turn !== latest || choosing.size) return;
         if (response?.ok) clearOthers(placeLoadoutLines(document, html));
         else if (response && REFUSED.includes(response.status)) close();
         else showFrontendErrorToast(pane.dataset.loadError || '');
@@ -98,19 +108,29 @@ function initMissionLoadouts(pane) {
     krtEvents.on('click', 'loadout-window-open', (button) => view?.open(button.dataset.url || ''));
     krtEvents.on('change', 'mission-loadout-choose', async (field) => {
         const select = /** @type {HTMLSelectElement} */ (field);
+        const url = select.dataset.url || '';
+        const loadoutId = select.value || null;
+        const own = choosing.get(url) || { queued: 0, version: Number(select.dataset.version) };
+        own.queued += 1;
+        choosing.set(url, own);
         await krtFetch.write({
             method: 'PUT',
-            url: select.dataset.url || '',
-            payload: {
-                loadoutId: select.value || null,
-                choiceVersion: Number(select.dataset.version),
-            },
+            url,
+            serialize: `mission-loadout:${url}`,
+            payload: () => ({ loadoutId, choiceVersion: own.version }),
             successMessage: pane.dataset.chosen,
-            onConflict: (/** @type {any} */ body) => {
+            onSuccess: (/** @type {ApiDto<'MissionUnitLoadoutDto'>} */ body) => {
+                own.version = body.choiceVersion;
+            },
+            onError: (/** @type {number} */ status, /** @type {any} */ body) => {
+                if (status !== 409) return false;
                 showFrontendErrorToast(body?.detail || pane.dataset.loadError || '');
                 return true;
             },
         });
+        own.queued -= 1;
+        if (own.queued) return;
+        choosing.delete(url);
         await load();
     });
     document.addEventListener('krt:mission-loadouts', (event) => {

@@ -34,7 +34,11 @@ const STUBS = {
     '/js/kernel/krt-fetch.js': [
         'const krtFetch = {',
         '  swap(opts) { __page.swaps.push(opts); return __page.answer(opts); },',
-        '  write(opts) { __page.writes.push(opts); return Promise.resolve(__page.writeAnswer); },',
+        '  async write(opts) {',
+        '    __page.writes.push(opts);',
+        '    if (__page.refusal) await opts.onError(__page.refusal, { detail: "refused" });',
+        '    return __page.writeAnswer;',
+        '  },',
         '};',
     ].join('\n'),
     '/js/kernel/krt-modal.js': [
@@ -240,6 +244,14 @@ const cases = {
             `${page.writes[0].method} ${page.writes[0].url}`,
             'PUT /admin/loadout-reports/bans/m1',
         );
+        assert.deepEqual(page.announced, ['krt:loadouts-written']);
+    },
+    async 'a share that somebody else ended is named, and the list is shown anew'() {
+        const { page, press } = open();
+        page.refusal = 404;
+        page.writeAnswer = { ok: false };
+        await press('loadout-member-share-end', { loadoutId: 'one' });
+        assert.deepEqual(page.errors, ['refused']);
         assert.deepEqual(page.announced, ['krt:loadouts-written']);
     },
     async 'an ended share is announced and the open window shows the loadout anew'() {

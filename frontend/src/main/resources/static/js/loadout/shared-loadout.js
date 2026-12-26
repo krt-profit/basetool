@@ -95,7 +95,13 @@ function showRefusal(body) {
     return true;
 }
 
-initModeration(createModerator({ sections, section: 'share', text: pageText }), pageText);
+initModeration(
+    createModerator({
+        refresh: () => sections.refresh('share', { broadcast: false }),
+        text: pageText,
+    }),
+    pageText,
+);
 initValuesBar();
 if (container) initReading(container);
 

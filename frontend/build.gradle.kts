@@ -1476,6 +1476,7 @@ val testMissionLoadoutsJs =
   ) {
     inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
     inputs.files(
+      layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-fetch.js"),
       layout.projectDirectory.file("src/main/resources/static/js/loadout/mission-loadouts.js"),
       layout.projectDirectory.file("src/main/resources/static/js/loadout/loadout-places.js"),
     )

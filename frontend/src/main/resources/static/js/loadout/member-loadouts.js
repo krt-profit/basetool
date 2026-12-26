@@ -43,17 +43,13 @@ function pageText(name) {
 
 const view = initLoadoutWindow();
 
-/** The member hangar as the writes of this script see it. */
-const page = {
-    write: krtFetch.write,
-    async refresh() {
-        document.dispatchEvent(new CustomEvent('krt:loadouts-written'));
-        await view?.refresh();
-        return [];
-    },
-};
+/** Lets the page render its list anew and shows the open window anew. */
+async function refresh() {
+    document.dispatchEvent(new CustomEvent('krt:loadouts-written'));
+    await view?.refresh();
+}
 
-initModeration(createModerator({ sections: page, section: 'ships', text: pageText }), pageText);
+initModeration(createModerator({ refresh, text: pageText }), pageText);
 
 document.addEventListener('krt:loadouts-changed', () => view?.refresh());
 
@@ -62,12 +58,12 @@ krtEvents.on('click', 'member-loadout-delete', async (button) => {
     const title = `${pageText('loadoutDeleteTitle')}: ${button.dataset.name || ''}`;
     const question = pageText('loadoutDeleteQuestion');
     if (!(await showKrtConfirm(title, question, pageText('loadoutDeleteTitle')))) return;
-    const result = await page.write({
+    const result = await krtFetch.write({
         method: 'DELETE',
         url: button.dataset.url || '',
         successMessage: pageText('loadoutDeleted'),
     });
     if (!result.ok) return;
     view?.close();
-    await page.refresh();
+    await refresh();
 });

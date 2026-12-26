@@ -54,7 +54,10 @@ const sections = krtPageSections.create({
     receiver: { coalesceMs: 1500 },
 });
 
-const send = createModerator({ sections, section: 'reports', text: pageText });
+const send = createModerator({
+    refresh: () => sections.refresh('reports', { broadcast: false }),
+    text: pageText,
+});
 initModeration(send, pageText);
 
 krtEvents.on('click', 'loadout-reports-close', (button) => {

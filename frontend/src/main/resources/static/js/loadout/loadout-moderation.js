@@ -20,28 +20,33 @@
 /** What an administrator does about a share: end it, ban its owner and lift the ban. */
 
 import { krtEvents } from '/js/kernel/event-delegation.js';
+import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { showFrontendErrorToast, showKrtConfirm } from '/js/kernel/toast.js';
 
 /** The page whose relay endpoints take the writes. */
 export const REPORTS_URL = '/admin/loadout-reports';
 
+/** The answers that say the page shows an old state: the target is gone, or it changed. */
+const OUTDATED = [404, 409];
+
 /**
- * Builds the writer of a page that renders its section anew after each write.
+ * Builds the writer of a page that shows its state anew after each write, and after a refusal
+ * because the state on view is old.
  *
- * @param {{ sections: Pick<KrtPageSections, 'write' | 'refresh'>, section: string,
- *     text: (name: string) => string }} page the page's sections, the one to render and its texts
+ * @param {{ refresh: () => Promise<unknown>, text: (name: string) => string }} page shows the
+ *     state of the server, and reads the page's texts
  * @returns {(method: string, path: string, success: string, payload?: object) => Promise<boolean>}
  *     sends a write below {@link REPORTS_URL} and tells whether it was accepted
  */
-export function createModerator({ sections, section, text }) {
-    const refresh = () => sections.refresh(section, { broadcast: false });
+export function createModerator({ refresh, text }) {
     return async (method, path, success, payload) => {
-        const result = await sections.write({
+        const result = await krtFetch.write({
             method,
             url: REPORTS_URL + path,
             payload,
             successMessage: text(success),
-            onConflict: async (/** @type {any} */ body) => {
+            onError: async (/** @type {number} */ status, /** @type {any} */ body) => {
+                if (!OUTDATED.includes(status)) return false;
                 showFrontendErrorToast(body?.detail || text('loadError'));
                 await refresh();
                 return true;

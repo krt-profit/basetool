@@ -29,6 +29,7 @@ import { flattenModule } from './flatten-module.mjs';
 
 const STUBS = {
     '/js/kernel/event-delegation.js': 'const krtEvents = { on() {} };',
+    '/js/kernel/krt-fetch.js': 'const krtFetch = {};',
     '/js/kernel/krt-modal.js': 'const krtModal = { open() {}, close() {} };',
     '/js/kernel/krt-page-sections.js': [
         'const krtPageSections = { create(config) { return {',
