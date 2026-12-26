@@ -1,0 +1,43 @@
+rule_files:
+  - ../alerts/business.yml
+
+evaluation_interval: 1m
+
+tests:
+  - name: fires - an import brings two guns with a second fire mode
+    interval: 1m
+    input_series:
+      - series: 'basetool_catalogue_weapons_several_fire_modes{job="basetool-backend"}'
+        values: "0x20 2x40"
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: WeaponWithSeveralFireModes
+        exp_alerts: []
+      - eval_time: 40m
+        alertname: WeaponWithSeveralFireModes
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: "Ship guns with several fire modes (2)"
+              description: "The catalogue holds ship guns with more than one fire mode (REQ-LOADOUT-054). The loadout calculator counts the first mode only and names the gun, so its sums leave the other modes out (REQ-LCALC-004). Check the guns' entries in game_item_weapon_mode after the last P4K import, and decide whether the calculator needs a choice of the fire mode."
+
+  - name: silent - every gun has one fire mode
+    interval: 1m
+    input_series:
+      - series: 'basetool_catalogue_weapons_several_fire_modes{job="basetool-backend"}'
+        values: "0x60"
+    alert_rule_test:
+      - eval_time: 60m
+        alertname: WeaponWithSeveralFireModes
+        exp_alerts: []
+
+  - name: silent - the next import settled it
+    interval: 1m
+    input_series:
+      - series: 'basetool_catalogue_weapons_several_fire_modes{job="basetool-backend"}'
+        values: "0x5 2x5 0x50"
+    alert_rule_test:
+      - eval_time: 40m
+        alertname: WeaponWithSeveralFireModes
+        exp_alerts: []

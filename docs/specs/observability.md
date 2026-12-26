@@ -5498,8 +5498,9 @@ split by length and channel, the refusals, the snapshot and price age, the switc
 > `basetool_loadout_calculation_seconds` is timed by `LoadoutCalculationMetrics`, and
 > `basetool_share_code_lookups_total` is counted by `ShareLookupMetrics`, and `basetool_sharing_bans` is
 > sampled by `SharingBusinessGauges`. The operations dashboard shows the loadouts, the lookups and the
-> bans. The other states and metrics, the alerts and the dashboard of their
-> own are specified, not implemented. The rules are in
+> bans. The gauges of the catalogue, the dashboard and every alert but `LoadoutReportWaiting` are
+> implemented. The report metrics, that alert and the cleanup are specified, not implemented; their
+> panels stay empty until then. The rules are in
 > [`hangar-loadouts.md`](hangar-loadouts.md)
 > (REQ-LOADOUT-053, REQ-LOADOUT-054); this entry is the map the monitoring plane reads them from.
 
@@ -5512,15 +5513,21 @@ Every label is a fixed enumeration (REQ-OBS-006).
   `basetool_loadout_disputed_values`.
 - `basetool_share_code_lookups_total{outcome}` with `loadout`, `route`, `unknown`, `limited`, and
   `basetool_sharing_bans`.
-- `basetool_catalogue_weapons_several_fire_modes`.
+- `basetool_catalogue_weapons_several_fire_modes` (`CatalogueStatBusinessGauges`): the items of the
+  type `WeaponGun` with entries of more than one fire mode in `game_item_weapon_mode`, the guns the
+  calculator counts with their first mode. Several entries of one mode count as one, and mining
+  lasers and salvage heads, which do have two modes, are no guns.
 - `basetool_catalogue_port_types_unknown` (implemented, `P4kCatalogueBusinessGauges`): the distinct
-  port types of the last APPLY run's `UNKNOWN_VALUE` rows with `field_name` `types`. Its alert
-  `PortTypeUnknown` and its panel come with #4479.
+  port types of the last APPLY run's `UNKNOWN_VALUE` rows with `field_name` `types`.
 - `loadout_report_cleanup` (daily) reports through `TaskMetrics` and joins `ScheduledJobStale`.
 
 Alerts, all `warning`: **`LoadoutCalculatorSlow`**, **`LoadoutCalculatorFailures`**,
 **`WeaponWithSeveralFireModes`**, **`LoadoutReportWaiting`** and **`PortTypeUnknown`**, with the
-conditions of REQ-LOADOUT-054. The dashboard „Loadouts" shows every metric listed here.
+conditions of REQ-LOADOUT-054; all in `monitoring/prometheus/alerts/business.yml`.
+`LoadoutCalculatorSlow` judges the calculations that succeeded, from 20 of them in 15 minutes on, and
+`LoadoutCalculatorFailures` counts `failed` alone against all outcomes, since a refusal is the right
+answer to a wrong request. The dashboard „Loadouts" (`monitoring/grafana/dashboards/18-loadouts.json`)
+shows every metric listed here.
 
 **Acceptance**
 

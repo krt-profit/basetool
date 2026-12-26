@@ -308,6 +308,10 @@ The SC-Wiki page walk came back INCOMPLETE on three consecutive daily runs. Sinc
 
 `max(basetool_catalogue_weapons_with_fire_modes) == 0` for 48h while P4K stat base values exist: no weapon has a row in `game_item_weapon_mode`, so the recipe view falls back to one damage and one fire rate per weapon. Re-apply the current Build (REQ-P4K-004 allows it); if the rows stay missing, check that the export's `projections.weaponCombatBases` rows of model `nominalBullet` carry values and that `P4kReducedWeaponModes` reads them (REQ-P4K-030, REQ-OBS-023, ADR-0449).
 
+### WeaponWithSeveralFireModes
+
+`basetool_catalogue_weapons_several_fire_modes` is above 0: guns of the type `WeaponGun` have entries of more than one fire mode in `game_item_weapon_mode`, which the loadout calculator does not expect (REQ-LOADOUT-054). It counts the first mode and names the gun, so the sums are right for that mode only (REQ-LCALC-004). Several entries of one mode, such as one per ammunition, do not count, and neither do mining lasers and salvage heads. Compare the guns with the export of the last APPLY. If the modes are real, the calculator needs a choice of the fire mode: open an issue; the alert stays until then, so silence it in Alertmanager with the issue's number.
+
 ### P4kItemFactsMissing
 
 `max(basetool_catalogue_items_with_facts) == 0` for 48h while P4K stat base values exist: no item has a row in `game_item_fact`, so the exchange catalogue's items carry no shield, quantum drive, armour or resource flow values. Re-apply the current Build (REQ-P4K-004 allows it); if the rows stay missing, check that the export's `configurations.shieldGenerators`, `configurations.quantumDrives`, `configurations.resourceComponents`, `configurations.vehicleArmor` and `definitions.damageResistanceMacros` rows still carry their fields and that `P4kReducedItemFacts` reads them (REQ-P4K-111, REQ-OBS-023).
@@ -691,6 +695,18 @@ The backend could not map or remove the Keycloak realm role `Admin` (the admin-O
 ### P4kImportDue / P4kImportChannelRejected / P4kImportIncompleteExportRejected
 
 Check the last successful APPLY, the upstream game version and the due signal. For a channel rejection check the uploaded file and select a LIVE export. For an incomplete-export rejection export the catalogue again with the archive key; the refused file's `source.archiveKey` or `source.encryptedEntriesUnread` shows why.
+
+### PortTypeUnknown
+
+`basetool_catalogue_port_types_unknown` is above 0: ship loadouts of the last APPLY name port types on neither list of REQ-LOADOUT-029, so members cannot fill these ports on the loadout page. The run's change report lists them as `UNKNOWN_VALUE` rows with the field `types`. Add each type to `LoadoutSlotKind` (a slot) or to the types left out in `LoadoutPortTypes`; the gauge falls to 0 with the next APPLY after that release.
+
+### LoadoutCalculatorSlow
+
+95 % of the calculations of a loadout should take at most 300 ms on the server (REQ-LCALC-007); for 15 minutes they took longer, with at least 20 of them in 15 minutes. The dashboard „Loadouts" shows the percentiles and the number of calculations. If only the number rose, look at the CPU of the backend and at `HikariCP` waits. If the duration rose at a steady number, compare with the last P4K import: more ports or parts per ship make every calculation larger.
+
+### LoadoutCalculatorFailures
+
+More than 5 % of the calculations of the last 30 minutes ended as `failed`, an unexpected error; a request that names a ship, item or slot it may not ends as `refused` and does not count (REQ-OBS-030). With few calculations a single failure is enough, so read their number on the dashboard „Loadouts" first. The backend log has the exception. If it began with a P4K import, a part or ship of that Build breaks the calculation: note its id for the issue. Nothing is lost, since a calculation stores nothing.
 
 ### P4kImportUnknownValues / P4kImportItemClassNullShareRose
 
