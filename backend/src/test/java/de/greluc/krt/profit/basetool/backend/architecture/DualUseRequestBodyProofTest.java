@@ -26,7 +26,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import de.greluc.krt.profit.basetool.backend.catalogue.api.CityRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.FrequencyTypeRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.JobTypeRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
@@ -89,8 +88,6 @@ import tools.jackson.databind.json.JsonMapper;
 class DualUseRequestBodyProofTest {
 
   @Autowired private WebApplicationContext context;
-
-  @Autowired private CityRepository cityRepository;
 
   @Autowired private JdbcTemplate jdbc;
 
@@ -228,6 +225,8 @@ class DualUseRequestBodyProofTest {
 
   @Test
   void locationDtoForgedIdNeitherOverwritesNorRetargetsAnotherRow() throws Exception {
+    UUID victimNode = TestPlaces.visibleNode(jdbc);
+    UUID forgedNode = TestPlaces.visibleNode(jdbc);
     UUID victimId =
         id(
             adminPost(
@@ -240,7 +239,9 @@ class DualUseRequestBodyProofTest {
                     "homeLocation",
                     false,
                     "starmapObjectId",
-                    TestPlaces.visibleNode(jdbc))));
+                    victimNode,
+                    "starmapObjectGuid",
+                    TestPlaces.guidOf(jdbc, victimNode))));
 
     JsonNode created =
         adminPost(
@@ -257,7 +258,9 @@ class DualUseRequestBodyProofTest {
                 "version",
                 7,
                 "starmapObjectId",
-                TestPlaces.visibleNode(jdbc)));
+                forgedNode,
+                "starmapObjectGuid",
+                TestPlaces.guidOf(jdbc, forgedNode)));
     UUID createdId = id(created);
     assertThat(createdId).isNotEqualTo(victimId);
 
@@ -649,7 +652,7 @@ class DualUseRequestBodyProofTest {
     Location location = new Location();
     location.setName("Dual-Use Refinery");
     location.setSpaceStation(spaceStation);
-    return locationRepository.save(TestPlaces.onOwnCity(location, cityRepository));
+    return locationRepository.save(TestPlaces.onOwnObject(location, jdbc));
   }
 
   private List<Map<String, Object>> goods() {

@@ -253,6 +253,7 @@ shop_item catalogue
 space_station catalogue
 star_system catalogue
 starmap_object catalogue
+starmap_object_redirect catalogue
 starmap_storage_proposal_dismissal catalogue
 supply_donation supply
 supply_need supply

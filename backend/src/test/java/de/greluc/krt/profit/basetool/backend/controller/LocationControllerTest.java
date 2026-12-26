@@ -28,6 +28,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationMapper;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationReferenceDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.StoragePlaceCreateRequest;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.LocationService;
 import de.greluc.krt.profit.basetool.backend.catalogue.web.LocationController;
 import de.greluc.krt.profit.basetool.backend.kernel.PageResponse;
@@ -35,7 +36,6 @@ import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -46,8 +46,7 @@ import org.springframework.data.domain.Pageable;
  * Unit tests for {@link LocationController}.
  *
  * <ul>
- *   <li>Create passes through {@link LocationMapper#stripServerManaged(Location)}, so {@code id} /
- *       {@code version} cannot be mass-assigned.
+ *   <li>Create hands the request to the service, which has no component for a server-managed field.
  *   <li>The lookup endpoint returns the service's reference DTOs unmapped.
  *   <li>{@link PageResponse} wrapping honours the {@code includeHidden} flag.
  * </ul>
@@ -83,7 +82,8 @@ class LocationControllerTest {
   @Test
   void getAll_wrapsServicePageIntoPageResponseAndMapsContent() {
     LocationDto dto =
-        new LocationDto(UUID.randomUUID(), "Lorville", null, false, false, 1L, null, null, null);
+        new LocationDto(
+            UUID.randomUUID(), "Lorville", null, false, false, 1L, null, null, null, null);
     when(service.getAllLocations(any(Pageable.class), eq(false)))
         .thenReturn(new PageImpl<>(List.of(dto)));
 
@@ -131,7 +131,7 @@ class LocationControllerTest {
   @Test
   void getById_returnsTheServicesReadModel() {
     UUID id = UUID.randomUUID();
-    LocationDto dto = new LocationDto(id, "x", null, false, false, 1L, null, null, null);
+    LocationDto dto = new LocationDto(id, "x", null, false, false, 1L, null, null, null, null);
     when(service.getLocation(id)).thenReturn(dto);
 
     LocationDto result = controller.getLocation(id);
@@ -142,9 +142,11 @@ class LocationControllerTest {
   @Test
   void getRefineryLocations_mapsEachEntityToDto() {
     LocationDto dto1 =
-        new LocationDto(UUID.randomUUID(), "ARC-L1", null, false, false, 1L, null, null, null);
+        new LocationDto(
+            UUID.randomUUID(), "ARC-L1", null, false, false, 1L, null, null, null, null);
     LocationDto dto2 =
-        new LocationDto(UUID.randomUUID(), "CRU-L4", null, false, false, 1L, null, null, null);
+        new LocationDto(
+            UUID.randomUUID(), "CRU-L4", null, false, false, 1L, null, null, null, null);
     when(service.getRefineryLocations()).thenReturn(List.of(dto1, dto2));
 
     List<LocationDto> result = controller.getRefineryLocations();
@@ -155,9 +157,10 @@ class LocationControllerTest {
   @Test
   void getHomeLocations_mapsEachEntityToDto() {
     LocationDto dto1 =
-        new LocationDto(UUID.randomUUID(), "Orison", null, false, true, 1L, null, null, null);
+        new LocationDto(UUID.randomUUID(), "Orison", null, false, true, 1L, null, null, null, null);
     LocationDto dto2 =
-        new LocationDto(UUID.randomUUID(), "Lorville", null, false, true, 1L, null, null, null);
+        new LocationDto(
+            UUID.randomUUID(), "Lorville", null, false, true, 1L, null, null, null, null);
     when(service.getHomeLocations()).thenReturn(List.of(dto1, dto2));
 
     List<LocationDto> result = controller.getHomeLocations();
@@ -166,43 +169,33 @@ class LocationControllerTest {
   }
 
   @Test
-  void create_stripsServerManagedFields_andDelegatesToService() {
-    LocationDto request =
-        new LocationDto(UUID.randomUUID(), "New Loc", "desc", false, false, 99L, null, null, null);
-    Location mappedEntity = new Location();
-    mappedEntity.setId(request.id());
-    mappedEntity.setVersion(request.version());
-
-    when(mapper.toEntity(request)).thenReturn(mappedEntity);
-
+  void create_delegatesTheRequestToService() {
+    StoragePlaceCreateRequest request =
+        new StoragePlaceCreateRequest(
+            "New Loc", "desc", false, false, UUID.randomUUID(), UUID.randomUUID());
     Location persisted = new Location();
     persisted.setId(UUID.randomUUID());
     persisted.setVersion(1L);
     LocationDto response =
-        new LocationDto(persisted.getId(), "New Loc", "desc", false, false, 1L, null, null, null);
+        new LocationDto(
+            persisted.getId(), "New Loc", "desc", false, false, 1L, null, null, null, null);
 
-    when(service.createLocation(any())).thenReturn(persisted);
+    when(service.createLocation(request)).thenReturn(persisted);
     when(mapper.toDto(persisted)).thenReturn(response);
 
     LocationDto result = controller.createLocation(request);
 
     assertSame(response, result);
-
-    ArgumentCaptor<Location> entityCap = ArgumentCaptor.forClass(Location.class);
-    verify(service).createLocation(entityCap.capture());
-    Location forwarded = entityCap.getValue();
-    assertNull(forwarded.getId(), "id must be stripped to force an INSERT");
-    assertNull(forwarded.getVersion(), "version must be stripped so JPA initialises it");
   }
 
   @Test
   void update_forwardsIdAndDtoToService_withoutEntityMapping() {
     UUID id = UUID.randomUUID();
     LocationDto request =
-        new LocationDto(id, "Renamed", "desc", false, false, 4L, null, null, null);
+        new LocationDto(id, "Renamed", "desc", false, false, 4L, null, null, null, null);
     Location updated = new Location();
     LocationDto response =
-        new LocationDto(id, "Renamed", "desc", false, false, 5L, null, null, null);
+        new LocationDto(id, "Renamed", "desc", false, false, 5L, null, null, null, null);
 
     when(service.updateLocation(id, request)).thenReturn(updated);
     when(mapper.toDto(updated)).thenReturn(response);

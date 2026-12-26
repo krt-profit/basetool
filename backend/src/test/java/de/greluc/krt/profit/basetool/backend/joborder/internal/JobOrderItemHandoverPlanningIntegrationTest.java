@@ -211,7 +211,7 @@ class JobOrderItemHandoverPlanningIntegrationTest extends MaterialContributionTe
         holder.setUsername("handover-" + UUID.randomUUID());
         holder = users.saveAndFlush(holder);
         UUID locationId = UUID.randomUUID();
-        committed.city(
+        committed.place(
             de.greluc.krt.profit.basetool.backend.support.TestPlaces.insertLocation(
                 jdbc, locationId, "Handover " + locationId));
         jdbc.update("UPDATE location SET version = 0 WHERE id = ?", locationId);

@@ -188,6 +188,11 @@ so does an entry that a migration claims after all or that lies above the tip.
 - **V268** — second number of #2370; given up when #2439 took V269.
 - **V270** — third number of #2370; given up when V271–V281 had landed and the PR merged
   as V282.
+- **V556** — kept free for the import of the P4K catalogue 0.5.6, which ended below it; the
+  storage-place migrations of #4375 already started at V560.
+- **V557** — kept free and given up with V556.
+- **V558** — kept free and given up with V556.
+- **V559** — kept free and given up with V556.
 
 A pull request that gives up a number after a higher one has merged adds the number here,
 with its reason, in the same change.
@@ -281,7 +286,8 @@ Rules:
     A rollback to a version that maps the column meets a missing column; the forward fix is a
     migration that re-adds it nullable with its check, and a member's next Hangar Extension JSON
     import on that version fills it again.
-  - **Owner-approved single-phase exception, not yet built** (ADR-0480 decision 5, #4361).
+  - **Owner-approved single-phase exception: V562**
+    (`give_a_storage_place_and_its_starmap_object_one_id`, ADR-0480 decision 5, #4361).
     `location.starmap_object_id` and `location.reference_only` are dropped in the migration that
     gives a storage place and its starmap object one id (REQ-P4K-115). Going back needs the backup
     taken before the release; the alternative is a forward migration.

@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import static de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kStarmapFixtures.seen;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -33,7 +34,7 @@ import static org.mockito.Mockito.when;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
 import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
 import de.greluc.krt.profit.basetool.backend.kernel.BusinessConflictException;
-import java.util.Optional;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -48,6 +49,7 @@ class StarmapStorageProposalDismissalTest {
 
   private final StarmapObjectRepository objectRepository = mock(StarmapObjectRepository.class);
   private final StarmapVisibility visibility = mock(StarmapVisibility.class);
+  private final UexStoragePlaceRows uexPlaceRows = mock(UexStoragePlaceRows.class);
   private final AuditRecorder auditRecorder = mock(AuditRecorder.class);
   private final CatalogueAdminLiveSync adminLiveSync = mock(CatalogueAdminLiveSync.class);
 
@@ -57,7 +59,13 @@ class StarmapStorageProposalDismissalTest {
   @BeforeEach
   void setUp() {
     proposals =
-        new StarmapStorageProposals(objectRepository, visibility, auditRecorder, adminLiveSync);
+        new StarmapStorageProposals(
+            objectRepository,
+            new StarmapObjectLocks(objectRepository),
+            visibility,
+            uexPlaceRows,
+            auditRecorder,
+            adminLiveSync);
     object = new StarmapObject();
     object.setId(UUID.randomUUID());
     object.setP4kUuid(UUID.randomUUID());
@@ -68,7 +76,7 @@ class StarmapStorageProposalDismissalTest {
     object.setPositionY(2.0);
     object.setPositionZ(3.0);
     object.setStorageSlots(1);
-    when(objectRepository.findById(object.getId())).thenReturn(Optional.of(object));
+    when(objectRepository.lockByIdIn(List.of(object.getId()))).thenReturn(List.of(object));
     when(visibility.liveSystems()).thenReturn(Set.of("krtsystem"));
   }
 
@@ -77,7 +85,7 @@ class StarmapStorageProposalDismissalTest {
     when(objectRepository.isStorageProposalCandidate(object.getId())).thenReturn(true);
     when(objectRepository.dismissStorageProposal(object.getId())).thenReturn(1);
 
-    proposals.dismiss(object.getId());
+    proposals.dismiss(seen(object));
 
     InOrder order = inOrder(objectRepository, auditRecorder, adminLiveSync);
     order.verify(objectRepository).dismissStorageProposal(object.getId());
@@ -97,9 +105,21 @@ class StarmapStorageProposalDismissalTest {
     when(objectRepository.isStorageProposalCandidate(object.getId())).thenReturn(true);
     when(objectRepository.dismissStorageProposal(object.getId())).thenReturn(0);
 
-    assertThatThrownBy(() -> proposals.dismiss(object.getId()))
+    assertThatThrownBy(() -> proposals.dismiss(seen(object)))
         .isInstanceOf(BusinessConflictException.class);
 
+    verifyNoInteractions(auditRecorder, adminLiveSync);
+  }
+
+  @Test
+  void anObjectWhoseIdStandsForAnotherOneByNow_isRefused_withoutWritingIt() {
+    when(objectRepository.isStorageProposalCandidate(object.getId())).thenReturn(true);
+
+    assertThatThrownBy(
+            () -> proposals.dismiss(new SeenStarmapObject(object.getId(), UUID.randomUUID())))
+        .isInstanceOf(BusinessConflictException.class);
+
+    verify(objectRepository, never()).dismissStorageProposal(any());
     verifyNoInteractions(auditRecorder, adminLiveSync);
   }
 
@@ -107,7 +127,7 @@ class StarmapStorageProposalDismissalTest {
   void anObjectWithoutAnOpenProposal_isRefused_withoutWritingIt() {
     when(objectRepository.isStorageProposalCandidate(object.getId())).thenReturn(false);
 
-    assertThatThrownBy(() -> proposals.dismiss(object.getId()))
+    assertThatThrownBy(() -> proposals.dismiss(seen(object)))
         .isInstanceOf(BusinessConflictException.class);
 
     verify(objectRepository, never()).dismissStorageProposal(any());

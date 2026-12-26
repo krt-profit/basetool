@@ -23,7 +23,6 @@ import static de.greluc.krt.profit.basetool.backend.orgunit.api.ProfitHierarchyF
 import static de.greluc.krt.profit.basetool.backend.orgunit.api.ProfitHierarchyFixtures.withinProfit;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import de.greluc.krt.profit.basetool.backend.catalogue.api.CityRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
@@ -52,6 +51,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
 /** Verifies published stock facts, immutable lot snapshots and held live row identity. */
@@ -61,7 +61,7 @@ class StockRowViewCharacterisationTest {
 
   @Autowired private StockCommands stockCommands;
 
-  @Autowired private CityRepository cityRepository;
+  @Autowired private JdbcTemplate jdbc;
   @Autowired private StockReads stockReads;
   @Autowired private InventoryItemRepository inventoryItemRepository;
   @Autowired private MaterialRepository materialRepository;
@@ -95,7 +95,7 @@ class StockRowViewCharacterisationTest {
     materialRepository.saveAndFlush(material);
     location = new Location();
     location.setName("row-view-" + UUID.randomUUID());
-    locationRepository.saveAndFlush(TestPlaces.onOwnCity(location, cityRepository));
+    locationRepository.saveAndFlush(TestPlaces.onOwnObject(location, jdbc));
     JobOrder order = new JobOrder();
     order.setResponsibleOrgUnit(unit);
     order.setRequestingOrgUnit(unit);

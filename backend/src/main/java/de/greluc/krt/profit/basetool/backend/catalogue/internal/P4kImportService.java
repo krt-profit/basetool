@@ -543,32 +543,39 @@ public class P4kImportService {
   private void auditOverrides(
       @NotNull P4kImportRun run, @NotNull List<P4kKind> kinds, @NotNull P4kImportContext context) {
     P4kImportReport report = context.getReport();
-    kinds.forEach(kind -> auditOverride(run, report.sweepResult(kind)));
+    kinds.forEach(kind -> auditOverride(run, report.sweepResult(kind), context.movedRows(kind)));
     report.tableSweeps().stream()
         .filter(sweep ->
             sweep.outcome() == P4kSweepOutcome.SWEPT
                 && P4kMassGuard.exceeds(sweep.known(), sweep.toStamp()))
-        .forEach(sweep -> auditOverride(run, sweep));
+        .forEach(sweep -> auditOverride(run, sweep, 0));
     context.getMassGuard().ended().forEach(hold -> auditEndedHold(run, hold));
   }
 
   /**
    * Records the audit event of a kind or table swept on the admin's mass-guard override
-   * (REQ-P4K-012).
+   * (REQ-P4K-012). It counts the rows the admin confirmed, those included that took another record
+   * over instead of being marked.
    *
    * @param run the run
    * @param sweep the sweep result
+   * @param moved the rows of the kind that took another record over instead of being marked
    */
-  private void auditOverride(@NotNull P4kImportRun run, @NotNull P4kImportResultDto.Sweep sweep) {
-    double share = sweep.known() == 0 ? 0 : 100.0 * sweep.toStamp() / sweep.known();
+  private void auditOverride(
+      @NotNull P4kImportRun run, @NotNull P4kImportResultDto.Sweep sweep, int moved) {
+    int confirmed = sweep.toStamp() + moved;
+    double share = sweep.known() == 0 ? 0 : 100.0 * confirmed / sweep.known();
+    UnaryOperator<AuditDetails> beside =
+        moved == 0 ? UnaryOperator.identity() : details -> details.with("moved", moved);
     auditMassGuard(
         run,
         sweep.kind(),
         sweep.dataset(),
         details ->
-            details
-                .with("count", sweep.toStamp())
-                .with("sharePercent", String.format(Locale.ROOT, "%.1f", share)));
+            beside.apply(
+                details
+                    .with("count", confirmed)
+                    .with("sharePercent", String.format(Locale.ROOT, "%.1f", share))));
   }
 
   /**

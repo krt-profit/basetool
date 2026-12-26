@@ -22,7 +22,6 @@ package de.greluc.krt.profit.basetool.backend.inventory.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
-import de.greluc.krt.profit.basetool.backend.catalogue.api.CityRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
@@ -45,6 +44,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -59,7 +59,7 @@ class JobOrderMaterialStockRowQueryDataTest {
 
   @Autowired private InventoryItemRepository inventoryItemRepository;
 
-  @Autowired private CityRepository cityRepository;
+  @Autowired private JdbcTemplate jdbc;
   @Autowired private JobOrderRepository jobOrderRepository;
   @Autowired private UserRepository userRepository;
   @Autowired private MaterialRepository materialRepository;
@@ -94,7 +94,7 @@ class JobOrderMaterialStockRowQueryDataTest {
 
     Location location = new Location();
     location.setName("Hub-" + UUID.randomUUID());
-    locationRepository.save(TestPlaces.onOwnCity(location, cityRepository));
+    locationRepository.save(TestPlaces.onOwnObject(location, jdbc));
 
     Material material = new Material();
     material.setName("Quantanium-" + UUID.randomUUID());

@@ -45,6 +45,10 @@ at `--env-file .env.test`, and tear the stack down with `down --volumes` after t
 The dev-profile Postgres/Redis data lives in project-prefixed **named volumes**, so choose a distinct Compose project name per worktree (`-p`) and use it again for `down --volumes`. A stack that fails with
 `password authentication failed` is running against a data directory some earlier run initialised
 with different credentials — tear it down with `--volumes` rather than editing `.env.test` to match.
+A kept backend database whose storage places came from the UEX sync and that never saw a P4K catalogue
+stops at migration `V562`, because its places have no starmap object: recreate it with
+`down --volumes`, or see the
+[1.31.0 runbook](../../../docs/RELEASE_1.31.0_PRODUCTION_RUNBOOK.md#5-a-development-or-sandbox-database).
 The `*-dev` services also run the **`dev`** Spring profile, which is load-bearing: under `prod` they
 would serve Actuator on an internal-only management port while the image's `HEALTHCHECK` keeps
 probing the app port, so the container answers 404 to its own probe and stays `unhealthy` forever

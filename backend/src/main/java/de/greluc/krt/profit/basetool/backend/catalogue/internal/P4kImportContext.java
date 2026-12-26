@@ -129,6 +129,12 @@ public final class P4kImportContext {
   /** The rows the run matched or created, per kind and P4K GUID. */
   private final Map<P4kKind, Map<UUID, P4kKeyedRow>> stamped = new EnumMap<>(P4kKind.class);
 
+  /** The rows whose record left the game and that took another record over, per kind. */
+  private final Map<P4kKind, Set<UUID>> moved = new EnumMap<>(P4kKind.class);
+
+  /** What the sweep does with each kind, decided once per run. */
+  private final Map<P4kKind, P4kSweepPlan> sweepPlans = new EnumMap<>(P4kKind.class);
+
   /**
    * The GUID, class name and name a preview gave each row; an APPLY writes them onto the row
    * instead.
@@ -334,6 +340,53 @@ public final class P4kImportContext {
     }
     row.setP4kSyncedAt(now);
     row.setP4kSeenRunId(runId);
+  }
+
+  /**
+   * Records that a row whose own record left the game took another record over (REQ-P4K-116): the
+   * run finds that record's GUID on the row from here on, and the sweep leaves the row alone.
+   *
+   * @param kind the kind
+   * @param guid the GUID of the record the row took over
+   * @param row the row
+   */
+  void moved(@NotNull P4kKind kind, @NotNull UUID guid, @NotNull P4kKeyedRow row) {
+    stamped.computeIfAbsent(kind, _ -> new HashMap<>()).put(guid, row);
+    moved.computeIfAbsent(kind, _ -> new HashSet<>()).add(row.getId());
+  }
+
+  /**
+   * Whether a row took another record over in this run.
+   *
+   * @param kind the kind
+   * @param rowId the row
+   * @return {@code true} when {@link #moved(P4kKind, UUID, P4kKeyedRow)} recorded it
+   */
+  boolean hasMoved(@NotNull P4kKind kind, @NotNull UUID rowId) {
+    return moved.getOrDefault(kind, Set.of()).contains(rowId);
+  }
+
+  /**
+   * Counts the rows that took another record over in this run, each instead of being marked as
+   * gone.
+   *
+   * @param kind the kind
+   * @return their number
+   */
+  int movedRows(@NotNull P4kKind kind) {
+    return moved.getOrDefault(kind, Set.of()).size();
+  }
+
+  /**
+   * Returns what the sweep does with a kind, decided on first use and kept for the rest of the run.
+   *
+   * @param kind the kind
+   * @param planner decides it
+   * @return the plan
+   */
+  @NotNull
+  P4kSweepPlan sweepPlan(@NotNull P4kKind kind, @NotNull Function<P4kKind, P4kSweepPlan> planner) {
+    return sweepPlans.computeIfAbsent(kind, planner);
   }
 
   /**

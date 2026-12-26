@@ -36,6 +36,9 @@ import java.util.UUID;
  * @param starmapObjectGuid the linked object's P4K GUID, or {@code null}
  * @param starmapObjectClassName the linked object's P4K class name, or {@code null}
  * @param manual whether an admin set the link by hand, so the import keeps it
+ * @param storagePlaceId the storage place of a city or space station, or {@code null}
+ * @param storagePlaceName that place's curated name, or {@code null}
+ * @param storagePlaceObject the starmap object that place stands for, or {@code null}
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 @DtoMirror
@@ -47,4 +50,7 @@ public record StarmapPlaceLinkDto(
     UUID starmapObjectId,
     UUID starmapObjectGuid,
     String starmapObjectClassName,
-    boolean manual) {}
+    boolean manual,
+    UUID storagePlaceId,
+    String storagePlaceName,
+    StarmapObjectRefDto storagePlaceObject) {}

@@ -23,6 +23,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -37,28 +38,27 @@ import org.jetbrains.annotations.Unmodifiable;
  * type families in the star system whose name equals its own with {@code o} read as {@code 0}, else
  * the one below its nearest linked parent whose name is its own plus whole trailing words, or the
  * other way round. Of several candidates the only placed one wins. A stamped or hidden object is
- * never a candidate.
+ * never a candidate. The objects are read as they are after the run ({@link StarmapMatchFacts}).
  */
 final class StarmapCandidates {
 
   private final P4kStarmapTree tree;
-  private final Map<String, List<StarmapObject>> byName = new HashMap<>();
-  private final Map<String, List<StarmapObject>> byCompact = new HashMap<>();
-  private final Map<String, List<StarmapObject>> byFolded = new HashMap<>();
+  private final Map<String, List<StarmapMatchFacts>> byName = new HashMap<>();
+  private final Map<String, List<StarmapMatchFacts>> byCompact = new HashMap<>();
+  private final Map<String, List<StarmapMatchFacts>> byFolded = new HashMap<>();
 
   /**
    * Indexes the objects of a tree a row can link to by their name forms.
    *
    * @param tree the starmap tree after the run's reconciliation
+   * @param gone the GUIDs of the objects the run marks as gone, which nothing links to
    */
-  StarmapCandidates(@NotNull P4kStarmapTree tree) {
+  StarmapCandidates(@NotNull P4kStarmapTree tree, @NotNull Set<UUID> gone) {
     this.tree = tree;
-    for (StarmapObject object : tree.all()) {
-      if (!object.isP4kRetired()) {
-        index(byName, StarmapNames.normalise(object.getName()), object);
-        index(byCompact, StarmapNames.compact(object.getName()), object);
-        index(byFolded, StarmapNameKeys.folded(object.getName()), object);
-      }
+    for (StarmapMatchFacts object : tree.linkable(gone)) {
+      index(byName, StarmapNames.normalise(object.name()), object);
+      index(byCompact, StarmapNames.compact(object.name()), object);
+      index(byFolded, StarmapNameKeys.folded(object.name()), object);
     }
   }
 
@@ -73,20 +73,37 @@ final class StarmapCandidates {
   @NotNull
   @Unmodifiable
   List<UUID> find(@NotNull StarmapPlaceRow row, @NotNull List<UUID> scopes) {
+    List<StarmapMatchFacts> found = byNames(row, scopes);
+    return guids(
+        !found.isEmpty() || scopes.isEmpty()
+            ? found
+            : spelledApart(row, scopes.getFirst(), scopes.getLast()));
+  }
+
+  /**
+   * Finds the candidates of a row by its names.
+   *
+   * @param row the row
+   * @param scopes the GUIDs of the row's linked parents, empty for a star system row
+   * @return the candidates of the first name that has any
+   */
+  @NotNull
+  private List<StarmapMatchFacts> byNames(
+      @NotNull StarmapPlaceRow row, @NotNull List<UUID> scopes) {
     UUID system = scopes.isEmpty() ? null : scopes.getLast();
     for (String name : StarmapNameKeys.names(row)) {
-      List<StarmapObject> named = named(name);
-      List<StarmapObject> typed = typed(row, named);
-      List<StarmapObject> found = system == null ? placed(typed) : nearestScope(typed, scopes);
+      List<StarmapMatchFacts> named = named(name);
+      List<StarmapMatchFacts> typed = typed(row, named);
+      List<StarmapMatchFacts> found = system == null ? placed(typed) : nearestScope(typed, scopes);
       if (!found.isEmpty()) {
-        return guids(found);
+        return found;
       }
-      List<StarmapObject> anyType = system == null ? List.of() : placed(below(named, system));
+      List<StarmapMatchFacts> anyType = system == null ? List.of() : placed(below(named, system));
       if (anyType.size() == 1) {
-        return guids(anyType);
+        return anyType;
       }
     }
-    return system == null ? List.of() : spelledApart(row, scopes.getFirst(), system);
+    return List.of();
   }
 
   /**
@@ -96,22 +113,29 @@ final class StarmapCandidates {
    * @param row the row
    * @param nearest the GUID of the row's nearest linked parent
    * @param system the GUID of the row's star system
-   * @return the GUID of the one candidate, or nothing
+   * @return the one candidate, or nothing
    */
   @NotNull
-  @Unmodifiable
-  private List<UUID> spelledApart(
+  private List<StarmapMatchFacts> spelledApart(
       @NotNull StarmapPlaceRow row, @NotNull UUID nearest, @NotNull UUID system) {
-    String folded = StarmapNameKeys.folded(row.name());
-    List<StarmapObject> byDigits =
-        folded == null
-            ? List.of()
-            : placed(below(typed(row, byFolded.getOrDefault(folded, List.of())), system));
+    List<StarmapMatchFacts> byDigits = placed(below(typed(row, folded(row)), system));
     if (byDigits.size() == 1) {
-      return guids(byDigits);
+      return byDigits;
     }
-    List<StarmapObject> byWords = placed(below(typed(row, extensions(row.name())), nearest));
-    return byWords.size() == 1 ? guids(byWords) : List.of();
+    List<StarmapMatchFacts> byWords = placed(below(typed(row, extensions(row.name())), nearest));
+    return byWords.size() == 1 ? byWords : List.of();
+  }
+
+  /**
+   * Returns the objects whose name is a row's with {@code o} read as {@code 0}.
+   *
+   * @param row the row
+   * @return the objects, empty for a name without a digit
+   */
+  @NotNull
+  private List<StarmapMatchFacts> folded(@NotNull StarmapPlaceRow row) {
+    String folded = StarmapNameKeys.folded(row.name());
+    return folded == null ? List.of() : byFolded.getOrDefault(folded, List.of());
   }
 
   /**
@@ -121,9 +145,9 @@ final class StarmapCandidates {
    * @return the objects, empty when neither form names one
    */
   @NotNull
-  private List<StarmapObject> named(@NotNull String name) {
+  private List<StarmapMatchFacts> named(@NotNull String name) {
     String normalised = StarmapNames.normalise(name);
-    List<StarmapObject> exact =
+    List<StarmapMatchFacts> exact =
         normalised == null ? List.of() : byName.getOrDefault(normalised, List.of());
     if (!exact.isEmpty()) {
       return exact;
@@ -140,12 +164,12 @@ final class StarmapCandidates {
    * @return the objects
    */
   @NotNull
-  private List<StarmapObject> extensions(@Nullable String name) {
+  private List<StarmapMatchFacts> extensions(@Nullable String name) {
     String normalised = StarmapNames.normalise(name);
     if (normalised == null) {
       return new ArrayList<>();
     }
-    List<StarmapObject> objects = new ArrayList<>();
+    List<StarmapMatchFacts> objects = new ArrayList<>();
     byName.forEach((other, named) -> {
       if (StarmapNameKeys.extendsByWords(normalised, other)) {
         objects.addAll(named);
@@ -162,10 +186,10 @@ final class StarmapCandidates {
    * @return the placed-first objects below the first scope holding one, or nothing
    */
   @NotNull
-  private List<StarmapObject> nearestScope(
-      @NotNull List<StarmapObject> objects, @NotNull List<UUID> scopes) {
+  private List<StarmapMatchFacts> nearestScope(
+      @NotNull List<StarmapMatchFacts> objects, @NotNull List<UUID> scopes) {
     for (UUID scope : scopes) {
-      List<StarmapObject> found = placed(below(objects, scope));
+      List<StarmapMatchFacts> found = placed(below(objects, scope));
       if (!found.isEmpty()) {
         return found;
       }
@@ -181,9 +205,9 @@ final class StarmapCandidates {
    * @return the objects the row's table accepts
    */
   @NotNull
-  private static List<StarmapObject> typed(
-      @NotNull StarmapPlaceRow row, @NotNull List<StarmapObject> objects) {
-    return objects.stream().filter(o -> row.kind().accepts(o.getType())).toList();
+  private static List<StarmapMatchFacts> typed(
+      @NotNull StarmapPlaceRow row, @NotNull List<StarmapMatchFacts> objects) {
+    return objects.stream().filter(o -> row.kind().accepts(o.type())).toList();
   }
 
   /**
@@ -194,8 +218,9 @@ final class StarmapCandidates {
    * @return the objects below it
    */
   @NotNull
-  private List<StarmapObject> below(@NotNull List<StarmapObject> objects, @NotNull UUID scope) {
-    return objects.stream().filter(o -> tree.isBelow(o.getP4kUuid(), scope)).toList();
+  private List<StarmapMatchFacts> below(
+      @NotNull List<StarmapMatchFacts> objects, @NotNull UUID scope) {
+    return objects.stream().filter(o -> tree.isBelow(o.guid(), scope)).toList();
   }
 
   /**
@@ -206,11 +231,11 @@ final class StarmapCandidates {
    * @return the one placed object when exactly one of several is placed, else the objects
    */
   @NotNull
-  private static List<StarmapObject> placed(@NotNull List<StarmapObject> objects) {
+  private static List<StarmapMatchFacts> placed(@NotNull List<StarmapMatchFacts> objects) {
     if (objects.size() < 2) {
       return objects;
     }
-    List<StarmapObject> placed = objects.stream().filter(StarmapObject::hasPosition).toList();
+    List<StarmapMatchFacts> placed = objects.stream().filter(StarmapMatchFacts::placed).toList();
     return placed.size() == 1 ? placed : objects;
   }
 
@@ -222,8 +247,8 @@ final class StarmapCandidates {
    */
   @NotNull
   @Unmodifiable
-  private static List<UUID> guids(@NotNull List<StarmapObject> objects) {
-    return objects.stream().map(StarmapObject::getP4kUuid).toList();
+  private static List<UUID> guids(@NotNull List<StarmapMatchFacts> objects) {
+    return objects.stream().map(StarmapMatchFacts::guid).toList();
   }
 
   /**
@@ -234,9 +259,9 @@ final class StarmapCandidates {
    * @param object the object
    */
   private static void index(
-      @NotNull Map<String, List<StarmapObject>> index,
+      @NotNull Map<String, List<StarmapMatchFacts>> index,
       @Nullable String key,
-      @NotNull StarmapObject object) {
+      @NotNull StarmapMatchFacts object) {
     if (key != null) {
       index.computeIfAbsent(key, _ -> new ArrayList<>()).add(object);
     }

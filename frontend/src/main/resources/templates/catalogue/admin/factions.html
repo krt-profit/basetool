@@ -50,7 +50,7 @@
 <th:block th:replace="~{kernel/fragments/modal-wrapper :: modal(modalId='factions-link-modal', titleKey='admin.factions.dialog.title', variant='krt-modal--wide', body=~{::factions-link-modal-body})}">
     <th:block th:ref="factions-link-modal-body">
         <div class="krt-modal-body">
-            <p class="m-0">
+            <p class="mt-0 mb-1">
                 <span class="text-muted" th:text="#{admin.factions.dialog.faction}">Fraktion</span>:
                 <span id="factions-link-faction" class="data-value"></span>
             </p>
@@ -58,7 +58,7 @@
                 <label for="factions-link-search" class="form-label" th:text="#{admin.factions.dialog.search}">UEX-Fraktion suchen</label>
                 <input type="search" id="factions-link-search" autocomplete="off">
             </div>
-            <ul id="factions-link-candidates" class="factions-candidates" data-testid="factions-link-candidates"></ul>
+            <ul id="factions-link-candidates" class="link-candidates" data-testid="factions-link-candidates"></ul>
             <p id="factions-link-empty" class="text-muted" hidden th:text="#{admin.factions.dialog.empty}">Keine UEX-Fraktion gefunden.</p>
         </div>
         <div class="krt-modal-foot">

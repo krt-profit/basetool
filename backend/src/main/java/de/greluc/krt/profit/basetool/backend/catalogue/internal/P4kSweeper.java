@@ -72,7 +72,69 @@ public class P4kSweeper {
   }
 
   /**
-   * Sweeps one kind and records the outcome in the report.
+   * Decides what the sweep does with one kind, once per run. It leaves out the rows the run itself
+   * adds (REQ-P4K-012), so it holds before the sweep as well.
+   *
+   * @param catalogue the catalogue
+   * @param kind a kind the sweep covers
+   * @param context the run, whose reconciler of the kind is done
+   * @return the plan
+   */
+  @NotNull
+  P4kSweepPlan plan(
+      @NotNull P4kCatalogue catalogue, @NotNull P4kKind kind, @NotNull P4kImportContext context) {
+    return context.sweepPlan(kind, _ -> decide(catalogue, kind, context.getMassGuard()));
+  }
+
+  /**
+   * Compares the live rows of one kind with the catalogue.
+   *
+   * @param catalogue the catalogue
+   * @param kind the kind
+   * @param guard the run's mass guard, which learns that the run judged every row of the kind
+   * @return the plan
+   */
+  @NotNull
+  private P4kSweepPlan decide(
+      @NotNull P4kCatalogue catalogue, @NotNull P4kKind kind, @NotNull P4kMassGuard guard) {
+    List<? extends P4kRecord> records = catalogue.records(kind);
+    P4kMassGuard.Base live = P4kMassGuard.Base.of(guard.live(kind));
+    if (records.isEmpty()) {
+      return P4kSweepPlan.skipped(P4kSweepOutcome.SKIPPED_EMPTY, live);
+    }
+    if (!catalogue.head().isComplete(kind)) {
+      return P4kSweepPlan.skipped(P4kSweepOutcome.SKIPPED_PARTIAL, live);
+    }
+    Set<UUID> listed = new HashSet<>();
+    for (P4kRecord record : records) {
+      UUID guid = record.parsedGuid();
+      if (guid == null) {
+        log.warn("P4K sweep of {} skipped: a record has no readable GUID.", kind);
+        return P4kSweepPlan.skipped(P4kSweepOutcome.SKIPPED_PARTIAL, live);
+      }
+      if (!listed.add(guid)) {
+        log.warn("P4K sweep of {} skipped: GUID {} occurs twice in the catalogue.", kind, guid);
+        return P4kSweepPlan.skipped(P4kSweepOutcome.SKIPPED_DUPLICATE_GUID, live);
+      }
+    }
+    List<P4kKnownRow> vanished =
+        liveRows(P4kSweepTarget.of(kind)).stream()
+            .filter(row -> !listed.contains(row.guid()))
+            .toList();
+    P4kMassGuard.Base base = guard.base(kind);
+    boolean guarded = base.isExceededBy(vanished.size());
+    guard.settle(kind, null);
+    boolean held = guarded && !guard.releases(kind, null, vanished.size());
+    return new P4kSweepPlan(
+        held ? P4kSweepOutcome.SKIPPED_MASS_GUARD : P4kSweepOutcome.SWEPT,
+        base,
+        vanished,
+        guarded && !held);
+  }
+
+  /**
+   * Sweeps one kind and records the outcome in the report. A row that took another record over in
+   * this run (REQ-P4K-116) has not vanished.
    *
    * @param catalogue the catalogue
    * @param kind the kind
@@ -82,46 +144,17 @@ public class P4kSweeper {
   private boolean sweepKind(
       @NotNull P4kCatalogue catalogue, @NotNull P4kKind kind, @NotNull P4kImportContext context) {
     P4kImportReport report = context.getReport();
-    List<? extends P4kRecord> records = catalogue.records(kind);
-    P4kMassGuard.Base live = P4kMassGuard.Base.of(context.getMassGuard().live(kind));
-    if (records.isEmpty()) {
-      report.sweep(kind, P4kSweepOutcome.SKIPPED_EMPTY, live, 0);
-      return false;
-    }
-    if (!catalogue.head().isComplete(kind)) {
-      report.sweep(kind, P4kSweepOutcome.SKIPPED_PARTIAL, live, 0);
-      return false;
-    }
-    Set<UUID> listed = new HashSet<>();
-    for (P4kRecord record : records) {
-      UUID guid = record.parsedGuid();
-      if (guid == null) {
-        log.warn("P4K sweep of {} skipped: a record has no readable GUID.", kind);
-        report.sweep(kind, P4kSweepOutcome.SKIPPED_PARTIAL, live, 0);
-        return false;
-      }
-      if (!listed.add(guid)) {
-        log.warn("P4K sweep of {} skipped: GUID {} occurs twice in the catalogue.", kind, guid);
-        report.sweep(kind, P4kSweepOutcome.SKIPPED_DUPLICATE_GUID, live, 0);
-        return false;
-      }
-    }
-    P4kSweepTarget target = P4kSweepTarget.of(kind);
+    P4kSweepPlan plan = plan(catalogue, kind, context);
     List<P4kKnownRow> vanished =
-        liveRows(target).stream().filter(row -> !listed.contains(row.guid())).toList();
-    P4kMassGuard.Base base = context.getMassGuard().base(kind);
-    boolean guarded = base.isExceededBy(vanished.size());
-    context.getMassGuard().settle(kind, null);
-    if (guarded && !context.getMassGuard().releases(kind, null, vanished.size())) {
-      report.sweep(kind, P4kSweepOutcome.SKIPPED_MASS_GUARD, base, vanished.size());
-      return false;
+        plan.vanished().stream().filter(row -> !context.hasMoved(kind, row.id())).toList();
+    report.sweep(kind, plan.outcome(), plan.base(), vanished.size());
+    if (plan.marks()) {
+      vanished.forEach(row -> report.vanished(kind, row));
+      if (context.isApply()) {
+        stamp(P4kSweepTarget.of(kind), vanished, context);
+      }
     }
-    report.sweep(kind, P4kSweepOutcome.SWEPT, base, vanished.size());
-    vanished.forEach(row -> report.vanished(kind, row));
-    if (context.isApply()) {
-      stamp(target, vanished, context);
-    }
-    return guarded;
+    return plan.overridden();
   }
 
   /**

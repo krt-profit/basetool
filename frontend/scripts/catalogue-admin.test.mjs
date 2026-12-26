@@ -51,7 +51,7 @@ const STUBS = {
         '}',
     ].join('\n'),
     '/js/kernel/krt-modal.js':
-        'const krtModal = { open(id) { __ui.opened.push(id); }, close(id) { __ui.closed.push(id); } };',
+        'const krtModal = { open(id) { __ui.opened.push(id); __ui.shown = id; }, close(id) { __ui.closed.push(id); __ui.shown = null; }, isOpen(id) { return __ui.shown === id; } };',
     '/js/kernel/krt-fetch.js': [
         'const krtFetch = {',
         '  get(url, opts) { return __net.read(url, opts || {}); },',
@@ -78,7 +78,7 @@ const STUBS = {
  */
 const LINK_ADMIN_AS_IMPORTED = [
     'const $ = (id) => document.getElementById(id);',
-    'const dictionaryLabels = () => (key) => key;',
+    'const dictionaryLabels = () => (key) => __ui.labels[key] ?? key;',
     'const filterValue = (id) => ($(id) ? $(id).value.trim() : "");',
     'const idOf = (entry) => entry.id || "";',
     'const jsonReader = () => (url, target) => krtFetch.getJson(url, { key: target });',
@@ -116,6 +116,11 @@ class FakeElement {
         this.markup = null;
         this.listeners = {};
         this.attributes = {};
+        this.classes = new Set();
+        this.classList = {
+            add: (name) => this.classes.add(name),
+            remove: (name) => this.classes.delete(name),
+        };
     }
 
     addEventListener(type, listener) {
@@ -128,6 +133,14 @@ class FakeElement {
 
     getAttribute(name) {
         return this.attributes[name] ?? null;
+    }
+
+    removeAttribute(name) {
+        delete this.attributes[name];
+    }
+
+    focus() {
+        this.focused = true;
     }
 
     querySelectorAll() {
@@ -169,10 +182,12 @@ function load(entry, elements, read = () => new Promise(() => {}), extraStubs = 
         successes: [],
         opened: [],
         closed: [],
+        shown: null,
         pickers: [],
         linkChanges: [],
         confirms: [],
         confirmAnswer: true,
+        labels: {},
     };
     const net = { read, writes: [] };
     const live = { sections: [], notified: [] };
@@ -243,6 +258,17 @@ await test('the storage-place dialog starts with an empty name, never the game-t
         'the dialog shows the English game name of the object the place goes on',
     );
     assert.deepEqual(page.ui.opened, ['starmap-storage-modal']);
+
+    page.fn('openStorageDialog')({
+        id: 'o-2',
+        name: 'Area18',
+        className: 'Stanton3_Area18',
+        uexPlaces: [
+            { kind: 'CITY', id: 'c-1', name: 'Area 18' },
+            { kind: 'SPACE_STATION', id: 's-1', name: 'Area 18 Port' },
+        ],
+    });
+    assert.equal(name.value, 'Area 18', 'a UEX place gives the curated name its first value');
 });
 
 /**
@@ -315,6 +341,262 @@ await test('the storage cell shows the registration, its noteworthy flags and th
     );
 });
 
+await test('a link row with a storage place names it and offers no clear', () => {
+    const page = load('catalogue/starmap.js', {}, undefined, {
+        '/js/catalogue/catalogue-link-admin.js': LINK_ADMIN_AS_IMPORTED,
+    });
+    const placeRow = page.fn('placeRow');
+    const linked = {
+        id: 'c-1',
+        kind: 'CITY',
+        name: 'Area 18',
+        starmapObjectId: 'o-1',
+        starmapObjectClassName: 'Stanton3_Area18',
+        manual: true,
+    };
+
+    const free = rendered(placeRow({ ...linked, starSystem: 'Stanton' }));
+    assert.match(free, /<td data-label="system">Stanton<\/td><td data-label="linkedObject">/);
+    assert.match(free, /data-link-action="CLEAR"/);
+    assert.doesNotMatch(free, /storagePlace/);
+
+    const placed = rendered(
+        placeRow({ ...linked, storagePlaceId: 'l-1', storagePlaceName: 'Area18 Lager' }),
+    );
+    assert.match(placed, /cell-sub">storagePlace: Area18 Lager</);
+    assert.doesNotMatch(placed, /data-link-action="CLEAR"/);
+    assert.match(placed, /data-link-action="RELEASE"/);
+});
+
+/** A city row whose storage place stands for the object it links to. */
+const PLACED_CITY = {
+    id: 'c-1',
+    kind: 'CITY',
+    name: 'Area 18',
+    starmapObjectId: 'o-1',
+    manual: false,
+    storagePlaceId: 'o-1',
+    storagePlaceName: 'Area18 Lager',
+    storagePlaceObject: { id: 'o-1', guid: 'g-1', name: 'Area18', className: 'Stanton3_Area18' },
+};
+
+/** The dictionary entries of the link's questions, with their placeholders. */
+const LINK_QUESTIONS = {
+    relinkText: '{2} on {1} as {0}, to {3}',
+    leaveText: '{0} stays on {1}.',
+    joinText: '{0} on {1} takes {2}.',
+};
+
+/** A button of the storage-place choice, as a click's target. */
+class ChoiceButton extends FakeElement {
+    /** @param {string} choice what the button decides */
+    constructor(choice) {
+        super('');
+        this.dataset = { relinkChoice: choice };
+    }
+
+    closest(selector) {
+        return selector === '[data-relink-choice]' ? this : null;
+    }
+}
+
+/**
+ * Loads the starmap page with three candidates in its link picker, the last one with a storage
+ * place, and its storage-place choice wired.
+ *
+ * @param {string[]} reads collects the URLs the page reads
+ * @returns {Promise<object>} the loaded page with its choice dialog and that dialog's text
+ */
+async function pickerPage(reads = []) {
+    const dialog = new FakeElement('starmap-relink-modal');
+    const question = new FakeElement('starmap-relink-text');
+    const page = load(
+        'catalogue/starmap.js',
+        { [dialog.id]: dialog, [question.id]: question },
+        (url) => {
+            reads.push(url);
+            return Promise.resolve({
+                content: [
+                    { id: 'o-1', guid: 'g-1', name: 'Area18', className: 'Stanton3_Area18' },
+                    { id: 'o-2', guid: 'g-2', name: 'Area18', className: 'Stanton3_Area18_New' },
+                    {
+                        id: 'o-3',
+                        guid: 'g-3',
+                        name: 'Lorville',
+                        className: 'Stanton1_Lorville',
+                        storagePlaceId: 'o-3',
+                        storagePlaceName: 'Lorville Lager',
+                    },
+                ],
+            });
+        },
+        STARMAP_STUBS,
+    );
+    page.ui.labels = LINK_QUESTIONS;
+    page.fn('bindLinkChoice')();
+    page.fn('loadCandidates')();
+    await settled();
+    return { ...page, dialog, question };
+}
+
+/**
+ * Answers the open storage-place choice.
+ *
+ * @param {object} page the page
+ * @param {string | null} choice the button to click, or null to dismiss the dialog
+ */
+function answerChoice(page, choice) {
+    if (choice) page.dialog.listeners.click({ target: new ChoiceButton(choice) });
+    page.dialog.listeners.close();
+}
+
+/** A city row on no storage place. */
+const FREE_CITY = {
+    ...PLACED_CITY,
+    storagePlaceId: null,
+    storagePlaceName: null,
+    storagePlaceObject: null,
+};
+
+await test('another object for a row with a storage place asks what the place does and names it and both objects', async () => {
+    const page = await pickerPage();
+    const [picker] = page.ui.pickers;
+
+    const dismissed = picker.cfg.link(PLACED_CITY, 'o-2', null);
+    assert.deepEqual(page.ui.opened, ['starmap-relink-modal']);
+    assert.equal(
+        page.question.textContent,
+        'Area 18 on Area18 (Stanton3_Area18) as Area18 Lager, to Area18 (Stanton3_Area18_New)',
+    );
+    answerChoice(page, null);
+    assert.equal(await dismissed, false);
+    assert.equal(page.ui.linkChanges.length, 0, 'a dismissed choice sends nothing');
+
+    const moved = picker.cfg.link(PLACED_CITY, 'o-2', null);
+    answerChoice(page, 'MOVE');
+    await moved;
+    assert.deepEqual(page.ui.closed, ['starmap-relink-modal']);
+    const [change] = page.ui.linkChanges;
+    assert.equal(change.payload.action, 'SET');
+    assert.equal(change.payload.starmapObjectId, 'o-2');
+    assert.equal(change.payload.expectedStarmapObjectId, 'o-1');
+    assert.equal(change.payload.starmapObjectGuid, 'g-2');
+    assert.equal(change.payload.expectedStoragePlaceId, 'o-1');
+    assert.equal(change.payload.expectedStoragePlaceGuid, 'g-1');
+    assert.equal(change.payload.storagePlaceChange, 'MOVE');
+    assert.equal(change.labels.saved, 'toastRelinked');
+    assert.equal(change.labels.conflict, 'relinkConflict');
+});
+
+await test('a row can leave its storage place where it is', async () => {
+    const page = await pickerPage();
+
+    const left = page.ui.pickers[0].cfg.link(PLACED_CITY, 'o-2', null);
+    answerChoice(page, 'LEAVE');
+    await left;
+
+    const [change] = page.ui.linkChanges;
+    assert.equal(change.payload.starmapObjectId, 'o-2');
+    assert.equal(change.payload.expectedStoragePlaceId, 'o-1');
+    assert.equal(change.payload.expectedStoragePlaceGuid, 'g-1');
+    assert.equal(change.payload.storagePlaceChange, 'LEAVE');
+    assert.equal('joinsStoragePlace' in change.payload, false);
+    assert.equal(change.labels.saved, 'toastLeft');
+    assert.equal(change.labels.conflict, 'linkConflict');
+});
+
+await test('a link to an object with a storage place asks first and names the place', async () => {
+    const page = await pickerPage();
+    const [picker] = page.ui.pickers;
+
+    page.ui.confirmAnswer = false;
+    assert.equal(await picker.cfg.link(FREE_CITY, 'o-3', null), false);
+    assert.equal(page.ui.linkChanges.length, 0, 'a declined confirmation sends nothing');
+    assert.equal(
+        page.ui.confirms[0].message,
+        'Lorville Lager on Lorville (Stanton1_Lorville) takes Area 18.',
+    );
+
+    page.ui.confirmAnswer = true;
+    await picker.cfg.link(FREE_CITY, 'o-3', null);
+    const [change] = page.ui.linkChanges;
+    assert.equal(change.payload.joinsStoragePlace, true);
+    assert.equal('storagePlaceChange' in change.payload, false);
+    assert.equal(change.labels.saved, 'toastLinked');
+    assert.equal(change.labels.conflict, 'linkConflict');
+});
+
+await test('a row with a storage place only leaves it for an object that carries another one', async () => {
+    const page = await pickerPage();
+
+    await page.ui.pickers[0].cfg.link(PLACED_CITY, 'o-3', null);
+
+    assert.deepEqual(page.ui.opened, [], 'two storage places on one object are no choice');
+    assert.equal(
+        page.ui.confirms[0].message,
+        'Area18 Lager stays on Area18 (Stanton3_Area18).' +
+            ' Lorville Lager on Lorville (Stanton1_Lorville) takes Area 18.',
+    );
+    const [change] = page.ui.linkChanges;
+    assert.equal(change.payload.storagePlaceChange, 'LEAVE');
+    assert.equal(change.payload.joinsStoragePlace, true);
+    assert.equal(change.labels.saved, 'toastLeft');
+});
+
+await test('a link that changes a storage place reloads every list in place', async () => {
+    const reads = [];
+    const page = await pickerPage(reads);
+    for (const [row, objectId, choice] of [
+        [PLACED_CITY, 'o-2', 'MOVE'],
+        [PLACED_CITY, 'o-2', 'LEAVE'],
+        [FREE_CITY, 'o-3', null],
+    ]) {
+        page.ui.linkChanges.length = 0;
+        const linked = page.ui.pickers[0].cfg.link(row, objectId, null);
+        if (choice) answerChoice(page, choice);
+        await linked;
+        reads.length = 0;
+
+        page.ui.linkChanges[0].show(row);
+
+        for (const list of [
+            '/objects?',
+            '/places/CITY?',
+            '/storage-proposals?',
+            '/waiting-places?',
+        ]) {
+            assert.ok(
+                reads.some((url) => url.includes(list)),
+                `${list} reloads`,
+            );
+        }
+    }
+});
+
+await test('a link that touches no storage place is sent without asking', async () => {
+    const page = await pickerPage();
+    const [picker] = page.ui.pickers;
+
+    await picker.cfg.link(PLACED_CITY, 'o-1', null);
+    await picker.cfg.link(FREE_CITY, 'o-2', null);
+    await picker.cfg.link({ ...FREE_CITY, kind: 'OUTPOST' }, 'o-3', null);
+
+    assert.equal(page.ui.confirms.length, 0);
+    assert.equal(page.ui.opened.length, 0);
+    assert.equal(page.ui.linkChanges.length, 3);
+    assert.deepEqual(
+        page.ui.linkChanges.map((change) => change.payload.starmapObjectGuid),
+        ['g-1', 'g-2', 'g-3'],
+        'a link names the game object the admin saw',
+    );
+    page.ui.linkChanges.forEach((change) => {
+        assert.equal('expectedStoragePlaceId' in change.payload, false);
+        assert.equal('joinsStoragePlace' in change.payload, false);
+        assert.equal(change.labels.conflict, 'linkConflict');
+        assert.equal('saved' in change.labels, false, 'a plain link keeps the toast of its action');
+    });
+});
+
 /**
  * Loads the starmap page with the proposal list wired to a section seam whose writes the test
  * answers, and records every read of the transport.
@@ -359,6 +641,7 @@ function settled() {
 
 const PROPOSAL = {
     id: 'o-7',
+    guid: 'g-7',
     className: 'rest_stop',
     name: 'Rest Stop',
     nameDe: 'Rastplatz',
@@ -377,6 +660,10 @@ await test('a proposal row names its object, its registration, the objects shari
     const row = rendered(page.fn('proposalRow')(PROPOSAL));
     assert.match(row, /data-proposal-id="o-7"/);
     assert.match(row, /cell-title">Rest Stop</);
+    assert.match(
+        row,
+        /<td data-testid="starmap-proposal-storage"><span>type: Outpost · system: stanton<\/span><span class="cell-sub"><span class="chip chip--info">/,
+    );
     assert.match(row, /chip--info">storageRegistered</);
     assert.match(row, /cell-sub">proposalSharedBy: Apron, bay</);
     assert.match(row, /data-proposal-create>storageCreate</);
@@ -395,6 +682,27 @@ await test('a proposal on an object the game hides in the starmap says so', asyn
         row,
         /chip chip--muted" data-testid="starmap-proposal-hidden">proposalHiddenInStarmap</,
     );
+});
+
+await test('a proposal of a UEX place names it and says that the game registers no player storage', async () => {
+    const { page } = proposalPage();
+    const row = rendered(
+        page.fn('proposalRow')({
+            ...PROPOSAL,
+            storage: null,
+            sharedBy: [],
+            uexPlaces: [
+                { kind: 'CITY', id: 'c-1', name: 'Area 18' },
+                { kind: 'SPACE_STATION', id: 's-1', name: 'Area 18 Port' },
+            ],
+        }),
+    );
+    assert.match(row, /data-testid="starmap-proposal-uex">proposalUex: Area 18, Area 18 Port</);
+    assert.match(row, /chip--muted" data-testid="starmap-proposal-no-storage">proposalNoStorage</);
+    assert.doesNotMatch(row, /storageRegistered/);
+
+    const plain = rendered(page.fn('proposalRow')(PROPOSAL));
+    assert.doesNotMatch(plain, /proposalUex|proposalNoStorage/);
 });
 
 await test('the proposal list renders its page and shows the empty state only without proposals', async () => {
@@ -430,19 +738,90 @@ await test('the proposal list renders its page and shows the empty state only wi
     assert.deepEqual(elements['starmap-proposals'].markup, []);
 });
 
+await test('the waiting list names each UEX place without an object and its empty state', async () => {
+    const answers = [
+        {
+            content: [{ kind: 'CITY', id: 'c-1', name: 'Area 18', starSystem: 'Stanton' }],
+            page: 0,
+            totalPages: 1,
+        },
+        { content: [], page: 0, totalPages: 0 },
+    ];
+    const elements = {
+        'starmap-waiting': new FakeElement('starmap-waiting'),
+        'starmap-waiting-empty': new FakeElement('starmap-waiting-empty'),
+    };
+    const reads = [];
+    const page = load(
+        'catalogue/starmap.js',
+        elements,
+        (url) => {
+            reads.push(url);
+            return Promise.resolve(answers.shift());
+        },
+        STARMAP_STUBS,
+    );
+
+    page.fn('loadWaiting')(0);
+    await settled();
+    assert.deepEqual(reads, ['/admin/starmap/waiting-places?page=0']);
+    assert.equal(elements['starmap-waiting-empty'].hidden, true);
+    const row = rendered(elements['starmap-waiting'].markup[0]);
+    assert.match(row, /cell-title">Area 18</);
+    assert.match(
+        row,
+        /<td data-label="type">waitingKind.CITY<\/td><td data-label="system">Stanton<\/td>/,
+    );
+
+    page.fn('reloadWaiting')();
+    await settled();
+    assert.equal(elements['starmap-waiting-empty'].hidden, false);
+});
+
+await test('an own link change and a peer change reload the proposals and the waiting places', async () => {
+    const reads = [];
+    const page = load(
+        'catalogue/starmap.js',
+        {},
+        (url) => {
+            reads.push(url);
+            return new Promise(() => {});
+        },
+        STARMAP_STUBS,
+    );
+    const unconfirmed = [
+        '/admin/starmap/storage-proposals?page=0',
+        '/admin/starmap/waiting-places?page=0',
+    ];
+
+    page.fn('changeLink')({ id: 'c-1', kind: 'CITY' }, 'SET', 'o-1', null);
+    page.ui.linkChanges[0].show({ id: 'c-1', kind: 'CITY', starmapObjectId: 'o-1' });
+    assert.deepEqual(reads, unconfirmed);
+
+    reads.length = 0;
+    page.live.sections[0].receiver.refresh();
+    assert.deepEqual(reads.slice(0, 2), unconfirmed);
+});
+
 await test('a confirmed dismissal posts once, toasts and reloads the proposals', async () => {
     const { page, reads, writes } = proposalPage({ ok: true });
     const button = new FakeElement('dismiss');
 
+    page.ui.labels.proposalDismissText = 'Dismiss {0} for good.';
     page.fn('dismissProposal')(PROPOSAL, button);
     await settled();
 
     assert.equal(page.ui.confirms.length, 1);
-    assert.equal(page.ui.confirms[0].message, 'proposalDismissText', 'the final warning is asked');
+    assert.equal(
+        page.ui.confirms[0].message,
+        'Dismiss Rest Stop (rest_stop) for good.',
+        'the final warning names the object unmistakably',
+    );
     assert.equal(page.ui.confirms[0].confirm, 'proposalDismissConfirm');
     assert.equal(writes.length, 1);
     assert.equal(writes[0].method, 'POST');
     assert.equal(writes[0].url, '/admin/starmap/storage-proposals/o-7/dismissal');
+    assert.equal(writes[0].payload.starmapObjectGuid, 'g-7');
     assert.equal(writes[0].submitter, button);
     assert.deepEqual(page.ui.successes, ['toastDismissed']);
     assert.deepEqual(reads, ['/admin/starmap/storage-proposals?page=0']);
@@ -476,7 +855,7 @@ for (const [list, subject] of [
     ['the proposal list', PROPOSAL],
     [
         'the object list',
-        { id: 'o-7', className: 'rest_stop', name: 'Rest Stop', nameDe: 'Rastplatz' },
+        { id: 'o-7', guid: 'g-7', className: 'rest_stop', name: 'Rest Stop', nameDe: 'Rastplatz' },
     ],
 ]) {
     await test(`a place created from ${list} reloads the proposals, so its proposal leaves`, async () => {
@@ -509,12 +888,195 @@ for (const [list, subject] of [
 
         assert.equal(page.net.writes.length, 1);
         assert.equal(page.net.writes[0].url, '/admin/starmap/objects/o-7/storage-place');
+        assert.equal(page.net.writes[0].payload.starmapObjectGuid, 'g-7');
         assert.equal(page.net.writes[0].payload.name, 'Lager Rastplatz');
         assert.deepEqual(page.ui.successes, ['toastStorage']);
         assert.deepEqual(page.ui.closed, ['starmap-storage-modal']);
         assert.deepEqual(reads, ['/admin/starmap/storage-proposals?page=0']);
     });
 }
+
+/** Loads the page with the storage-place dialog open on the proposal of a shared game name. */
+function storageDialogPage() {
+    const elements = Object.fromEntries(
+        ['starmap-storage-object', 'starmap-storage-object-key', 'starmap-storage-name-error'].map(
+            (id) => [id, new FakeElement(id)],
+        ),
+    );
+    const name = new FakeInput('starmap-storage-name');
+    elements['starmap-storage-name'] = name;
+    elements['starmap-storage-form'] = new FakeForm('starmap-storage-form', [name]);
+    const page = load('catalogue/starmap.js', elements, undefined, STARMAP_STUBS);
+    page.fn('openStorageDialog')({
+        ...PROPOSAL,
+        className: 'Nyx_TSG_QVExtractionStation_022',
+        name: 'QV Extraction Station',
+        starSystem: 'nyx',
+    });
+    return { page, elements, name, error: elements['starmap-storage-name-error'] };
+}
+
+await test('the storage-place dialog tells objects of one name apart by class name and system', async () => {
+    const { elements } = storageDialogPage();
+    assert.equal(elements['starmap-storage-object'].textContent, 'QV Extraction Station');
+    assert.equal(
+        elements['starmap-storage-object-key'].textContent,
+        'Nyx_TSG_QVExtractionStation_022 · nyx',
+    );
+});
+
+await test('a link candidate separates only the facts it has', () => {
+    const candidateRow = load('catalogue/starmap.js', {}, undefined, STARMAP_STUBS).fn(
+        'candidateRow',
+    );
+    const facts = (/** @type {Record<string, string | null>} */ o) =>
+        /data-value--mono">([^<]*)</.exec(
+            rendered(candidateRow({ id: 'o-1', name: 'A', ...o })),
+        )?.[1];
+
+    assert.equal(
+        facts({ className: 'Stanton3', type: 'Planet', starSystem: 'stanton' }),
+        'Stanton3 · Planet · stanton',
+    );
+    assert.equal(
+        facts({ className: 'Stanton3', type: 'Planet', starSystem: null }),
+        'Stanton3 · Planet',
+    );
+    assert.equal(
+        facts({ className: 'Stanton3', type: null, starSystem: 'stanton' }),
+        'Stanton3 · stanton',
+    );
+    assert.equal(facts({ className: null, type: null, starSystem: null }), '');
+});
+
+await test('a taken name is told at the name field and keeps the dialog with its input', async () => {
+    const { page, name, error } = storageDialogPage();
+    name.value = 'QV Extraction Station';
+    page.fn('onStorageSubmit')({ preventDefault() {} });
+
+    assert.equal(page.net.writes[0].onConflict({ code: 'DUPLICATE_ENTITY' }), true);
+    assert.equal(error.textContent, 'nameTaken');
+    assert.equal(name.attributes['aria-invalid'], 'true');
+    assert.equal(name.classes.has('input-error'), true);
+    assert.equal(name.focused, true);
+    assert.equal(name.value, 'QV Extraction Station');
+    assert.deepEqual(page.ui.errors, []);
+    assert.deepEqual(page.ui.closed, []);
+
+    page.fn('initStarmap')();
+    name.listeners.input();
+    assert.equal(error.textContent, '', 'typing another name clears the message');
+    assert.equal(name.attributes['aria-invalid'], undefined);
+    assert.equal(name.classes.has('input-error'), false);
+});
+
+await test('a taken name is told in a toast once its dialog is closed', async () => {
+    const { page, error } = storageDialogPage();
+    page.fn('onStorageSubmit')({ preventDefault() {} });
+    page.fn('krtModal').close('starmap-storage-modal');
+
+    assert.equal(page.net.writes[0].onConflict({ code: 'DUPLICATE_ENTITY' }), true);
+    assert.deepEqual(page.ui.errors, ['nameTaken']);
+    assert.equal(error.textContent, '');
+});
+
+await test('a late answer leaves the dialog opened again on the same object alone', async () => {
+    const { page, name, error } = storageDialogPage();
+    const again = { id: 'o-same', guid: 'g-same', name: 'Same' };
+    page.fn('openStorageDialog')(again);
+    page.net.writeResult = { ok: true, body: { id: 'loc-1' } };
+    page.fn('onStorageSubmit')({ preventDefault() {} });
+    page.fn('krtModal').close('starmap-storage-modal');
+    page.fn('openStorageDialog')(again);
+    name.value = 'Krt Second Name';
+    page.net.writes[0].onConflict({ code: 'DUPLICATE_ENTITY' });
+    page.net.writes[0].onConflict({ code: 'BUSINESS_CONFLICT' });
+    await settled();
+
+    assert.deepEqual(page.ui.errors, ['nameTaken', 'conflict']);
+    assert.equal(error.textContent, '');
+    assert.equal(name.value, 'Krt Second Name');
+    assert.deepEqual(page.ui.closed, ['starmap-storage-modal'], 'only the admin closed it');
+});
+
+await test('an answer for one object leaves the dialog opened for another one alone', async () => {
+    const { page, name, error } = storageDialogPage();
+    page.net.writeResult = { ok: true, body: { id: 'loc-1' } };
+    page.fn('onStorageSubmit')({ preventDefault() {} });
+    page.fn('openStorageDialog')({ id: 'o-other', guid: 'g-other', name: 'Other' });
+    name.value = 'Krt Other Depot';
+    await settled();
+
+    assert.deepEqual(page.ui.successes, ['toastStorage']);
+    page.net.writes[0].onConflict({ code: 'DUPLICATE_ENTITY' });
+    page.net.writes[0].onConflict({ code: 'BUSINESS_CONFLICT' });
+    assert.deepEqual(page.ui.errors, ['nameTaken', 'conflict']);
+    assert.equal(error.textContent, '');
+    assert.deepEqual(page.ui.closed, [], 'the other dialog stays open');
+
+    page.fn('onStorageSubmit')({ preventDefault() {} });
+    assert.equal(page.net.writes[1].payload.name, 'Krt Other Depot');
+    assert.equal(page.net.writes[1].payload.starmapObjectGuid, 'g-other');
+});
+
+await test('an object that changed meanwhile closes the dialog with the conflict toast', async () => {
+    const { page, error } = storageDialogPage();
+    page.fn('onStorageSubmit')({ preventDefault() {} });
+
+    assert.equal(page.net.writes[0].onConflict({ code: 'BUSINESS_CONFLICT' }), true);
+    assert.equal(error.textContent, '');
+    assert.deepEqual(page.ui.errors, ['conflict']);
+    assert.deepEqual(page.ui.closed, ['starmap-storage-modal']);
+});
+
+await test('an object row says what each fact means and keeps the setting beside the actions', async () => {
+    const page = load('catalogue/starmap.js', {}, undefined, STARMAP_STUBS);
+    const object = {
+        id: 'o-1',
+        name: 'Area04',
+        className: 'Area04',
+        type: 'Outpost',
+        starSystem: 'stanton',
+        hasPosition: true,
+        hideInStarmap: null,
+        visible: true,
+    };
+    const row = rendered(page.fn('objectRow')(object));
+    assert.match(
+        row,
+        /<td data-testid="starmap-object-data"><span>type: Outpost · system: stanton<\/span>/,
+    );
+    assert.match(row, /<td class="cell-status starmap-phone-label" data-label="visibility">/);
+    assert.match(row, /<span class="cell-sub">position: yes<\/span>/);
+    assert.match(row, /<span class="cell-sub">hiddenInGame: unknown<\/span>/);
+    assert.match(
+        row,
+        /<td class="cell-actions"><button [^>]*data-storage-create>storageCreate<\/button> <span class="starmap-override starmap-phone-label" data-label="overrideLabel"><select data-override/,
+    );
+
+    const systemless = rendered(page.fn('objectRow')({ ...object, starSystem: null }));
+    assert.match(
+        systemless,
+        /<span>type: Outpost<\/span>/,
+        'a missing system leaves nothing behind',
+    );
+    assert.doesNotMatch(row, /retired|storagePlace/);
+
+    const placed = rendered(
+        page.fn('objectRow')({
+            ...object,
+            storagePlaceId: 'o-1',
+            storagePlaceName: 'Depot Area04',
+            retired: true,
+        }),
+    );
+    assert.match(
+        placed,
+        /<span class="cell-sub">storagePlace: Depot Area04<\/span><span class="cell-sub"><span class="chip chip--warning">retired<\/span><\/span><\/td>/,
+        'the storage place and a retired object show with the name',
+    );
+    assert.doesNotMatch(placed, /data-storage-create/);
+});
 
 /**
  * A read the test settles by hand.
@@ -758,11 +1320,34 @@ await test('a detail refresh keeps the same preview and clears a stale one', asy
     const detail = {
         review: { id: 'c-1', version: 1 },
         options: {
-            candidates: [{ action: 'ATTACH_P4K', targetId: 'target-1', targetVersion: 2 }],
+            candidates: [
+                {
+                    action: 'JOIN_STORAGE_PLACE',
+                    targetId: 'target-1',
+                    targetVersion: 2,
+                    storagePlaceName: 'Everus Lager',
+                },
+            ],
+            storagePlace: { name: 'Area18 Lager', objectPath: 'Stanton / Area18' },
         },
     };
     pane.open('c-1');
     await answer(detail);
+    assert.match(
+        JSON.stringify(content.markup),
+        /Area18 Lager · Stanton \/ Area18/,
+        'the case names the storage place and the object it stands for',
+    );
+    assert.match(
+        JSON.stringify(content.markup),
+        /reviewStoragePlace.*Everus Lager/,
+        'a candidate names the storage place that would take the location',
+    );
+    assert.doesNotMatch(
+        JSON.stringify(content.markup),
+        /p4k-review-evidence/,
+        'a candidate without a signal shows no empty list',
+    );
     click('data-review-preview');
     const preview = content.markup;
     assert.match(JSON.stringify(preview), /data-review-confirm/);
@@ -787,6 +1372,73 @@ await test('a detail refresh keeps the same preview and clears a stale one', asy
     await answer(null, 404);
     assert.equal(panel.hidden, true);
     assert.equal(content.markup, null);
+});
+
+for (const [action, toast] of [
+    ['MOVE_STORAGE_PLACE', 'relinkConflict'],
+    ['LINK_UEX_PLACE', 'conflict'],
+]) {
+    await test(`a refused ${action} tells the reason of that action`, async () => {
+        const panel = new FakeElement('krt-p4k-review-detail');
+        const content = new FakeElement('krt-p4k-review-detail-content');
+        panel.focus = () => {};
+        content.querySelector = () => null;
+        const page = load(
+            'catalogue/p4k-review-detail.js',
+            { [panel.id]: panel, [content.id]: content },
+            () =>
+                Promise.resolve({
+                    status: 200,
+                    ok: true,
+                    json: async () => ({
+                        review: { id: 'c-1', version: 1 },
+                        options: { candidates: [{ action, targetId: 'o-1', targetVersion: 2 }] },
+                    }),
+                }),
+            { '/js/catalogue/catalogue-link-admin.js': LINK_ADMIN_AS_IMPORTED },
+        );
+        let reloads = 0;
+        const pane = page.fn('createReviewDetail')({
+            pageUrl: (path) => path,
+            t: (key) => key,
+            sections: { write: page.fn('krtFetch').write },
+            onConflict: () => {
+                reloads += 1;
+            },
+        });
+        const Button = page.fn('HTMLButtonElement');
+        const click = (attribute) => {
+            const target = new Button(attribute);
+            target.dataset.reviewPreview = '0';
+            target.closest = () => target;
+            target.hasAttribute = (name) => name === attribute;
+            panel.listeners.click({ target });
+        };
+        pane.open('c-1');
+        await settled();
+        click('data-review-preview');
+        click('data-review-confirm');
+
+        assert.equal(page.net.writes[0].onConflict({}), true);
+        assert.deepEqual(page.ui.errors, [toast]);
+        assert.equal(reloads, 1);
+    });
+}
+
+await test('a failed read of the review list has a text of its own', async () => {
+    const report = p4kReport(
+        {},
+        LINK_ADMIN_AS_IMPORTED.replace(
+            /const jsonReader = .*/,
+            'const jsonReader = (label) => (url) => krtFetch.getJson(url).catch(() => { __ui.errors.push(label()); return null; });',
+        ),
+    );
+    report.fn('reviewWorkspace').refresh();
+    await report.answer('/review-workspace?', Promise.reject(new Error('boom')));
+    report.fn('loadRuns')(0);
+    await report.answer('/runs?', Promise.reject(new Error('boom')));
+
+    assert.deepEqual(report.ui.errors, ['reviewLoadError', 'error']);
 });
 
 await test('refreshing a review queue that shrank reloads its last page', async () => {
@@ -897,7 +1549,7 @@ await test("a correction's case offers KEEP and LIFT but never HIDE", async () =
 
 /** The link-admin stand-ins with a dictionary that reads the page's labels. */
 const LINK_ADMIN_WITH_LABELS = LINK_ADMIN_AS_IMPORTED.replace(
-    'const dictionaryLabels = () => (key) => key;',
+    'const dictionaryLabels = () => (key) => __ui.labels[key] ?? key;',
     'const dictionaryLabels = (read) => (key) => (read() || {})[key] ?? key;',
 );
 

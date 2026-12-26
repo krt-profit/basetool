@@ -343,8 +343,8 @@ the German name is not delivered.
 Identify a starmap object by its `guid`. A `bt` names the Basetool's row, and the Basetool may
 move that row to another object, for example when the game gives a station a new GUID: the `bt`
 then carries the new `guid`. Read `bt` and `guid` of a row from the same version, and do not
-keep a pair of them across versions. `redirects` lists starmap rows merged into another; it is
-empty until the first merge.
+keep a pair of them across versions. `redirects` lists the former ids of the objects storage places
+stand for: replace a stored `fromBt` by its `toBt`.
 
 ### `shops`
 

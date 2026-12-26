@@ -186,10 +186,7 @@ class JobOrderStockLockRaceIntegrationTest {
       orgUnitRepository.deleteById(profitRootId);
     }
     materialRepository.deleteById(materialId);
-    UUID cityId =
-        jdbc.queryForObject("SELECT city_id FROM location WHERE id = ?", UUID.class, locationId);
-    jdbc.update("DELETE FROM location WHERE id = ?", locationId);
-    jdbc.update("DELETE FROM city WHERE id = ?", cityId);
+    TestPlaces.deleteLocation(jdbc, locationId);
     userRepository.deleteById(logistician.getId());
   }
 

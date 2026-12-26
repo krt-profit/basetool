@@ -26,7 +26,7 @@ import java.util.UUID;
 
 /**
  * Frontend mirror of the backend {@code StarmapStorageProposalDto}: a storage place the game's
- * player storage proposes on a starmap object (REQ-P4K-086).
+ * player storage or a live UEX city or space station proposes on a starmap object (REQ-P4K-086).
  *
  * @param id the object
  * @param guid the object's P4K GUID
@@ -35,8 +35,9 @@ import java.util.UUID;
  * @param starSystem the folder of its star system, or {@code null}
  * @param name the English P4K name, or {@code null}; a game text
  * @param nameDe the German P4K name, or {@code null}; a game text
- * @param hiddenInStarmap whether the game hides the object in the starmap, so it is not visible
- * @param storage the registration that proposes the place
+ * @param hiddenInStarmap whether the object is not visible (REQ-P4K-038)
+ * @param storage the object's own registration, or {@code null} when the game registers none
+ * @param uexPlaces the live UEX cities and space stations linked to the object, a city first
  * @param sharedBy the objects whose storage this object holds, ordered by name
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
@@ -51,4 +52,5 @@ public record StarmapStorageProposalDto(
     String nameDe,
     boolean hiddenInStarmap,
     StarmapStorageDto storage,
+    List<StarmapUexPlaceDto> uexPlaces,
     List<StarmapObjectRefDto> sharedBy) {}

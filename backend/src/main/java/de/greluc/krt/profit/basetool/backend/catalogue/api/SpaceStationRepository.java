@@ -19,11 +19,14 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.api;
 
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 /** Spring Data repository for Space Station. */
 public interface SpaceStationRepository extends JpaRepository<SpaceStation, UUID> {
@@ -42,4 +45,13 @@ public interface SpaceStationRepository extends JpaRepository<SpaceStation, UUID
    */
   List<SpaceStation> findByIdSpaceStationInOrNameInOrderByIdAsc(
       Collection<Integer> ids, Collection<String> names);
+
+  /**
+   * Reads since when the longest waiting of some rows is without a storage place (REQ-P4K-086).
+   *
+   * @param ids the rows; never empty
+   * @return the earliest time, empty when no row has one of the ids
+   */
+  @Query("SELECT MIN(s.storagePlaceMissingSince) FROM SpaceStation s WHERE s.id IN :ids")
+  Optional<Instant> findEarliestStoragePlaceMissingSince(@Param("ids") Collection<UUID> ids);
 }
