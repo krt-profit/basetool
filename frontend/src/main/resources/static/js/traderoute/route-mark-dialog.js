@@ -20,9 +20,10 @@
 /** The dialogs that mark a trade and find another way for it (REQ-TRADE-059, REQ-TRADE-060). */
 
 import { krtHtml } from '/js/kernel/krt-html.js';
+import { askLast, tellFailure } from '/js/kernel/last-wish.js';
+import { openOwnDialog as openDialog } from '/js/kernel/own-dialog.js';
 import { showFrontendSuccessToast } from '/js/kernel/toast.js';
-import { askLast, tellFailure } from '/js/traderoute/last-wish.js';
-import { openDialog, openedFor, openOwnDialog } from '/js/traderoute/own-dialog.js';
+import { openedFor, openOwnDialog } from '/js/traderoute/own-dialog.js';
 import { availabilityOf } from '/js/traderoute/rating-objects.js';
 import { sendReports } from '/js/traderoute/rating-report.js';
 import { decimal, money } from '/js/traderoute/route-format.js';

@@ -126,9 +126,33 @@ test('a waiting press can be taken back by what it belongs to', async () => {
     const { askLast, dropWish } = load();
     const read = later();
     const waiting = askLast({ what: 'tab', of: 'one' }, () => read.answer);
-    dropWish((of) => of === 'two');
+    dropWish(({ of }) => of === 'two');
     read.resolve('found');
     assert.equal(await waiting, 'found');
+});
+
+test('a waiting press can be taken back by the part of the page it came from', async () => {
+    const { askLast, dropWish } = load();
+    const read = later();
+    const waiting = askLast({ what: 'tab', of: 'one', from: 'list' }, () => read.answer);
+    dropWish(({ from }) => from === 'list');
+    read.resolve('found');
+    assert.equal(await waiting, null);
+});
+
+test('a read can ask whether the page still waits for it', async () => {
+    const { askLast, dropWish } = load();
+    const read = later();
+    const asked = [];
+    const waiting = askLast({ what: 'tab' }, async (isDue) => {
+        asked.push(isDue());
+        await read.answer;
+        asked.push(isDue());
+    });
+    dropWish();
+    read.resolve();
+    await waiting;
+    assert.deepEqual(asked, [true, false]);
 });
 
 test('a failed read is told, unless another press took over', async () => {

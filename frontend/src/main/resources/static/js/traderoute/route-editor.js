@@ -19,15 +19,15 @@
 
 /** Changes the shown route step by step (REQ-TRADE-048 to REQ-TRADE-064). */
 
+import { dropWish, ReadFailure } from '/js/kernel/last-wish.js';
 import { showFrontendErrorToast } from '/js/kernel/toast.js';
 import { editedStatus, editMarkup } from '/js/traderoute/route-edit-controls.js';
 import { RouteHistory } from '/js/traderoute/route-history.js';
 import { isEnded, JOB_EXPIRED, RouteJobs } from '/js/traderoute/route-job.js';
-import { jobStatus, switchedOffStatus, workingStatus } from '/js/traderoute/route-status.js';
-import { sameDraft } from '/js/traderoute/route-request.js';
-import { dropWish, ReadFailure } from '/js/traderoute/last-wish.js';
 import { withMark, withoutMark } from '/js/traderoute/route-marks.js';
 import { renewalDeviations, withoutBase } from '/js/traderoute/route-renewal.js';
+import { sameDraft } from '/js/traderoute/route-request.js';
+import { jobStatus, switchedOffStatus, workingStatus } from '/js/traderoute/route-status.js';
 import {
     accepting,
     editStops,

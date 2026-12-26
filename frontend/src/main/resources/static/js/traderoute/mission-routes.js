@@ -22,9 +22,9 @@
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { patchHtml } from '/js/kernel/krt-patch.js';
+import { askLast, dropWish, ReadFailure } from '/js/kernel/last-wish.js';
 import { showFrontendErrorToast } from '/js/kernel/toast.js';
 import { heldDraw } from '/js/traderoute/held-draw.js';
-import { askLast, dropWish, ReadFailure } from '/js/traderoute/last-wish.js';
 import { crewCards, ownChains } from '/js/traderoute/mission-crew-card.js';
 import { plainFleet, startingFleet } from '/js/traderoute/mission-fleet-form.js';
 import { openAddDialog } from '/js/traderoute/mission-route-add.js';
@@ -138,7 +138,7 @@ class MissionRoutesTab {
         const isGone = (/** @type {string | undefined} */ of) =>
             of !== SEARCH && !routes.routes?.some(({ id }) => id === of);
         if (this.panel && isGone(this.panel.routeId)) this.closePanel();
-        dropWish(isGone);
+        dropWish(({ of }) => isGone(of));
         this.draw();
     }
 
@@ -325,7 +325,7 @@ class MissionRoutesTab {
 
     /** Takes the search and its result off the page, and with them what waits for its route. */
     closeSearch() {
-        dropWish((of) => of === SEARCH);
+        dropWish(({ of }) => of === SEARCH);
         this.search?.view.leave();
         tabPart('result').replaceChildren();
         tabPart('found').hidden = true;

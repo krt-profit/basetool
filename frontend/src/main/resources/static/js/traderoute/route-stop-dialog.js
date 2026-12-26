@@ -20,7 +20,8 @@
 /** The dialog that adds a stop to a route (REQ-TRADE-053, REQ-TRADE-054). */
 
 import { krtHtml } from '/js/kernel/krt-html.js';
-import { openDialog, openedFor } from '/js/traderoute/own-dialog.js';
+import { openOwnDialog } from '/js/kernel/own-dialog.js';
+import { openedFor } from '/js/traderoute/own-dialog.js';
 import { CandidatePanel } from '/js/traderoute/route-candidate-panel.js';
 import { editStops, isAppended } from '/js/traderoute/route-stops.js';
 import { terminalList, terminalsFor } from '/js/traderoute/route-terminal-search.js';
@@ -112,7 +113,7 @@ export class StopDialog {
         const taken = new Set(stops.map(({ terminalId }) => terminalId));
         /** @type {HTMLInputElement} */ (dialogPart('route-stop-search')).value = '';
         this.opening = openedFor(
-            openDialog(DIALOG, { focus: dialogPart('route-stop-panel') }),
+            openOwnDialog(DIALOG, { focus: dialogPart('route-stop-panel') }),
             { position, appended, request, taken },
             holdShown(editor.work),
         );

@@ -17,21 +17,14 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-/** Tells the openings of a dialog apart, for an answer that comes when another use has it open. */
+/** What the route pages add to an opening of a dialog: a line for messages and what it is for. */
 
-import { krtModal } from '/js/kernel/krt-modal.js';
+import { openOwnDialog as openDialog } from '/js/kernel/own-dialog.js';
 import { showFrontendErrorToast } from '/js/kernel/toast.js';
-import { dropWish } from '/js/traderoute/last-wish.js';
 import { fillNotice, sayOnPage } from '/js/traderoute/page-notice.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
-/**
- * One opening of a dialog.
- *
- * @typedef {object} Opening
- * @property {() => boolean} isShown whether the dialog still shows this opening
- * @property {() => void} close closes the dialog unless another opening shows
- */
+/** @import { OwnDialog as Opening } from '/js/kernel/own-dialog.js' */
 
 /**
  * One opening of a dialog with a line for its messages.
@@ -51,30 +44,6 @@ import { routeText } from '/js/traderoute/route-text.js';
  *     shows this opening no more
  * @property {() => T | null} settle does the same and closes the dialog in any case
  */
-
-/** How often each dialog was opened, by its id. */
-const openings = new Map();
-
-/**
- * Opens a dialog in place of whatever the page waits to open.
- *
- * @param {string} id the dialog
- * @param {{ focus?: Element | null }} [options] the element that gets the focus
- * @returns {Opening} this opening
- */
-export function openDialog(id, options) {
-    const opening = (openings.get(id) ?? 0) + 1;
-    openings.set(id, opening);
-    dropWish();
-    krtModal.open(id, options);
-    const isShown = () => openings.get(id) === opening && krtModal.isOpen(id);
-    return {
-        isShown,
-        close: () => {
-            if (isShown()) krtModal.close(id);
-        },
-    };
-}
 
 /**
  * Opens a dialog, which holds an element `data-dialog-notice` for its messages.

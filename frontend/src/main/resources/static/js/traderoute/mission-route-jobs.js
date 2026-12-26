@@ -19,7 +19,7 @@
 
 /** Runs a route job to its end for an action that needs its result (REQ-TRADE-105). */
 
-import { ReadFailure } from '/js/traderoute/last-wish.js';
+import { ReadFailure } from '/js/kernel/last-wish.js';
 import { sayOnPage, takeBackOnPage } from '/js/traderoute/page-notice.js';
 import { isEnded, RouteJobs } from '/js/traderoute/route-job.js';
 import { routeText } from '/js/traderoute/route-text.js';

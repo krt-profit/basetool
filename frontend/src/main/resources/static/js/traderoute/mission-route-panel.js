@@ -22,14 +22,15 @@
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { patchHtml } from '/js/kernel/krt-patch.js';
+import { askLast, dropWish, tellFailure } from '/js/kernel/last-wish.js';
 import {
     showFrontendErrorToast,
     showFrontendSuccessToast,
     showKrtConfirm,
 } from '/js/kernel/toast.js';
 import { heldDraw } from '/js/traderoute/held-draw.js';
-import { askLast, dropWish, tellFailure } from '/js/traderoute/last-wish.js';
 import { isLost } from '/js/traderoute/lost-answer.js';
+import { unitsOf } from '/js/traderoute/mission-plan.js';
 import { MissionRouteForm } from '/js/traderoute/mission-route-form.js';
 import { computeRoute } from '/js/traderoute/mission-route-jobs.js';
 import { plannedShips } from '/js/traderoute/mission-route-tile.js';
@@ -38,6 +39,7 @@ import { oneAtATime } from '/js/traderoute/one-at-a-time.js';
 import { sayOnPage } from '/js/traderoute/page-notice.js';
 import { openReportDialog } from '/js/traderoute/rating-report.js';
 import { missionRoutesUrl, storedRouteUrl } from '/js/traderoute/route-address.js';
+import { contentOf } from '/js/traderoute/route-content.js';
 import {
     openRenameDialog,
     openSaveDialog,
@@ -45,19 +47,17 @@ import {
     openUnitDialog,
     readUnits,
 } from '/js/traderoute/route-dialogs.js';
-import { RouteRatings } from '/js/traderoute/route-ratings.js';
-import { unitsOf } from '/js/traderoute/mission-plan.js';
 import { replacedRoute } from '/js/traderoute/route-outcomes.js';
+import { RouteRatings } from '/js/traderoute/route-ratings.js';
 import { readDrives, readMissionRoutes, readRatings } from '/js/traderoute/route-reads.js';
 import { draftOf } from '/js/traderoute/route-request.js';
 import { routeCard } from '/js/traderoute/route-result.js';
-import { contentOf } from '/js/traderoute/route-content.js';
 import { missionSource } from '/js/traderoute/route-source.js';
 import { refusalText } from '/js/traderoute/route-status.js';
 import { bindStopIndex, stopIndex } from '/js/traderoute/route-stop-index.js';
 import { routeText } from '/js/traderoute/route-text.js';
-import { routeFetch } from '/js/traderoute/route-write.js';
 import { stateOf, storeWork, workOf } from '/js/traderoute/route-work.js';
+import { routeFetch } from '/js/traderoute/route-write.js';
 
 /** @import { EditedParts } from '/js/traderoute/mission-form-edits.js' */
 /** @import { RouteChoices } from '/js/traderoute/route-choices.js' */
@@ -286,7 +286,7 @@ export class MissionRoutePanel {
     /** Closes the tile, which follows its job and goes on with an action no more. */
     leave() {
         this.left = true;
-        dropWish((of) => of === this.routeId);
+        dropWish(({ of }) => of === this.routeId);
         this.view.leave();
     }
 
@@ -490,7 +490,7 @@ export class MissionRoutePanel {
      * Names what an action of this tile waits for.
      *
      * @param {string} what the action
-     * @returns {import('/js/traderoute/last-wish.js').Wish} the wish
+     * @returns {import('/js/kernel/last-wish.js').Wish} the wish
      */
     wish(what) {
         return { what, of: this.routeId };

@@ -23,13 +23,12 @@
  */
 
 import { krtHtml } from '/js/kernel/krt-html.js';
+import { askLast, dropWish, ReadFailure } from '/js/kernel/last-wish.js';
+import { oneAtATime } from '/js/traderoute/one-at-a-time.js';
 import { placeBeside } from '/js/traderoute/route-beside.js';
 import { RouteEditor } from '/js/traderoute/route-editor.js';
-import { askLast, dropWish, ReadFailure } from '/js/traderoute/last-wish.js';
-import { oneAtATime } from '/js/traderoute/one-at-a-time.js';
 import { RouteForm } from '/js/traderoute/route-form.js';
 import { draftOf, firstGap, freshDraft, sameDraft } from '/js/traderoute/route-request.js';
-import { routeText } from '/js/traderoute/route-text.js';
 import {
     missionSource,
     plannerButtons,
@@ -39,6 +38,7 @@ import {
     updateSource,
 } from '/js/traderoute/route-source.js';
 import { StartScreen } from '/js/traderoute/route-start.js';
+import { routeText } from '/js/traderoute/route-text.js';
 import { RouteView } from '/js/traderoute/route-view.js';
 import { holdShown, isShown, startBuilding, stateOf } from '/js/traderoute/route-work.js';
 

@@ -282,7 +282,7 @@ export async function openPage({
             subscribe: (topic, hear) => (did.topics[topic] = hear),
             createReceiver: (receiver) => {
                 did.receivers[receiver.topic] = receiver;
-                return { apply() {}, retarget() {} };
+                return { apply() {}, beginRefresh: () => () => {}, retarget() {} };
             },
         },
         krtModal: {

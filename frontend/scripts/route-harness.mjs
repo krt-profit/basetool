@@ -20,7 +20,7 @@
 /** Loads modules of the route pages into the node tests and builds the data they work on. */
 
 import vm from 'node:vm';
-import { flattenModule } from './flatten-module.mjs';
+import { bundleModule } from './flatten-module.mjs';
 
 /** Texts that name their key and show every value they are filled with. */
 export const TEXTS = new Proxy({}, { get: (_target, key) => `${String(key)}<{0}|{1}>` });
@@ -47,8 +47,8 @@ export function load(modules, names) {
         querySelectorAll: () => [],
         getElementById: () => null,
     };
-    const source = flattenModule(modules.map((name) => `traderoute/${name}.js`));
-    return vm.runInThisContext(`(() => { ${source}\nreturn { ${names.join(', ')} }; })()`);
+    const source = bundleModule(modules.map((name) => `traderoute/${name}.js`));
+    return vm.runInThisContext(`(({ ${names.join(', ')} }) => ({ ${names.join(', ')} }))(${source})`);
 }
 
 /** Ratings of a route's stops that show nothing. */

@@ -21,16 +21,17 @@
 
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { groupedCode, lookUpShareCode, NOT_FOUND, shareLink } from '/js/kernel/krt-share-code.js';
+import { ReadFailure } from '/js/kernel/last-wish.js';
+import { openOwnDialog as openDialog } from '/js/kernel/own-dialog.js';
 import {
     showFrontendErrorToast,
     showFrontendSuccessToast,
     showKrtConfirm,
 } from '/js/kernel/toast.js';
 import { KnownRoutes } from '/js/traderoute/known-routes.js';
-import { ReadFailure } from '/js/traderoute/last-wish.js';
 import { missionList } from '/js/traderoute/mission-list.js';
 import { oneAtATime } from '/js/traderoute/one-at-a-time.js';
-import { openDialog, openOwnDialog } from '/js/traderoute/own-dialog.js';
+import { openOwnDialog } from '/js/traderoute/own-dialog.js';
 import { savedList, sharedList, unitList } from '/js/traderoute/personal-lists.js';
 import { missionRoutesUrl, storedRouteUrl } from '/js/traderoute/route-address.js';
 import { goneRoute, renamedRoute } from '/js/traderoute/route-outcomes.js';
