@@ -113,6 +113,7 @@ class DtoMirrorConsistencyTest {
    */
   private static final Map<String, Set<String>> ALLOWED_BACKEND_ONLY_FIELDS =
       Map.ofEntries(
+          entry("FlightStartRequest", Set.of("unknown")),
           entry("MaterialCreateAjaxRequest", Set.of("isManualEntry")),
           entry("MissionRouteContentRequest", Set.of("unknown")),
           entry("MissionRouteCreateRequest", Set.of("unknown")),

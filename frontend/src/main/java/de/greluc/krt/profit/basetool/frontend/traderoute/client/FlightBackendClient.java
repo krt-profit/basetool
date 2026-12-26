@@ -1,0 +1,217 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.frontend.traderoute.client;
+
+import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
+import de.greluc.krt.profit.basetool.frontend.traderoute.model.FlightHistoryDetail;
+import de.greluc.krt.profit.basetool.frontend.traderoute.model.FlightHistoryLine;
+import de.greluc.krt.profit.basetool.frontend.traderoute.model.FlightMarksRequest;
+import de.greluc.krt.profit.basetool.frontend.traderoute.model.FlightStartRequest;
+import de.greluc.krt.profit.basetool.frontend.traderoute.model.FlightStepRequest;
+import de.greluc.krt.profit.basetool.frontend.traderoute.model.FlightTickRequest;
+import de.greluc.krt.profit.basetool.frontend.traderoute.model.FlightWriteRequest;
+import de.greluc.krt.profit.basetool.frontend.traderoute.model.MemberFlight;
+import de.greluc.krt.profit.basetool.frontend.traderoute.model.RouteJob;
+import de.greluc.krt.profit.basetool.frontend.traderoute.model.SavedRouteLabel;
+import de.greluc.krt.profit.basetool.frontend.traderoute.model.SavedRouteSummary;
+import java.util.List;
+import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.jetbrains.annotations.NotNull;
+import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.stereotype.Service;
+
+/**
+ * Typed backend client of the member's flight and the ended ones, over {@link BackendApiClient}.
+ */
+@Service
+@RequiredArgsConstructor
+public class FlightBackendClient {
+
+  private static final String CURRENT = "/api/v1/trade-routes/flight";
+  private static final String FLIGHT = CURRENT + "/{flightId}";
+  private static final String HISTORY = "/api/v1/trade-routes/flight-history";
+  private static final String ENTRY = HISTORY + "/{entryId}";
+
+  private static final ParameterizedTypeReference<List<FlightHistoryLine>> LINES =
+      new ParameterizedTypeReference<>() {};
+
+  /** Sends every call through the one filter chain and error mapping. */
+  private final BackendApiClient backendApiClient;
+
+  /**
+   * Reads the flight the member flies.
+   *
+   * @return the flight
+   */
+  public MemberFlight current() {
+    return backendApiClient.get(CURRENT, MemberFlight.class);
+  }
+
+  /**
+   * Starts a flight on a computed route.
+   *
+   * @param request the job's route, what it was opened from and the flight it replaces
+   * @return the flight
+   */
+  public MemberFlight start(@NotNull FlightStartRequest request) {
+    return backendApiClient.post(CURRENT, request, MemberFlight.class);
+  }
+
+  /**
+   * Moves the convoy one step.
+   *
+   * @param flightId the flight
+   * @param request the step it is at and the one to take
+   * @return the flight
+   */
+  public MemberFlight move(@NotNull UUID flightId, @NotNull FlightStepRequest request) {
+    return backendApiClient.post(FLIGHT + "/position", request, MemberFlight.class, flightId);
+  }
+
+  /**
+   * Ticks or unticks a loading job.
+   *
+   * @param flightId the flight
+   * @param loadingId the loading job
+   * @param request what was traded and the version the page last saw
+   * @return the flight with what a new plan of the rest changed
+   */
+  public MemberFlight tick(
+      @NotNull UUID flightId, @NotNull UUID loadingId, @NotNull FlightTickRequest request) {
+    return backendApiClient.put(
+        FLIGHT + "/loading-jobs/{loadingId}", request, MemberFlight.class, flightId, loadingId);
+  }
+
+  /**
+   * Replaces the marks of the flight.
+   *
+   * @param flightId the flight
+   * @param request all marks and the route counter the page last saw
+   * @return the flight
+   */
+  public MemberFlight mark(@NotNull UUID flightId, @NotNull FlightMarksRequest request) {
+    return backendApiClient.put(FLIGHT + "/marks", request, MemberFlight.class, flightId);
+  }
+
+  /**
+   * Takes the last edit back.
+   *
+   * @param flightId the flight
+   * @param request the route counter the page last saw
+   * @return the flight
+   */
+  public MemberFlight undo(@NotNull UUID flightId, @NotNull FlightWriteRequest request) {
+    return backendApiClient.post(FLIGHT + "/undo", request, MemberFlight.class, flightId);
+  }
+
+  /**
+   * Repeats the last undone edit.
+   *
+   * @param flightId the flight
+   * @param request the route counter the page last saw
+   * @return the flight
+   */
+  public MemberFlight redo(@NotNull UUID flightId, @NotNull FlightWriteRequest request) {
+    return backendApiClient.post(FLIGHT + "/redo", request, MemberFlight.class, flightId);
+  }
+
+  /**
+   * Takes over what the member's ships can do today.
+   *
+   * @param flightId the flight
+   * @param request the route counter the page last saw
+   * @return the flight with what the new plan of the rest changed
+   */
+  public MemberFlight takeShips(@NotNull UUID flightId, @NotNull FlightWriteRequest request) {
+    return backendApiClient.post(FLIGHT + "/ships", request, MemberFlight.class, flightId);
+  }
+
+  /**
+   * Completes the flight at its last stop.
+   *
+   * @param flightId the flight
+   * @param request the route counter the page last saw
+   */
+  public void finish(@NotNull UUID flightId, @NotNull FlightWriteRequest request) {
+    backendApiClient.post(FLIGHT + "/finish", request, Void.class, flightId);
+  }
+
+  /**
+   * Gives the flight up.
+   *
+   * @param flightId the flight
+   * @param request the route counter the page last saw
+   */
+  public void abandon(@NotNull UUID flightId, @NotNull FlightWriteRequest request) {
+    backendApiClient.post(FLIGHT + "/abandon", request, Void.class, flightId);
+  }
+
+  /**
+   * Lists the member's ended flights.
+   *
+   * @return the entries, the last ended first
+   */
+  @NotNull
+  public List<FlightHistoryLine> ended() {
+    List<FlightHistoryLine> lines = backendApiClient.get(HISTORY, LINES);
+    return lines == null ? List.of() : lines;
+  }
+
+  /**
+   * Reads an ended flight with what was traded.
+   *
+   * @param entryId the entry
+   * @return the ended flight
+   */
+  public FlightHistoryDetail ended(@NotNull UUID entryId) {
+    return backendApiClient.get(ENTRY, FlightHistoryDetail.class, entryId);
+  }
+
+  /**
+   * Deletes an ended flight for good.
+   *
+   * @param entryId the entry
+   */
+  public void delete(@NotNull UUID entryId) {
+    backendApiClient.delete(ENTRY, Void.class, entryId);
+  }
+
+  /**
+   * Plans the cargo of an ended flight's stops on today's data.
+   *
+   * @param entryId the entry
+   * @return the job
+   */
+  public RouteJob replan(@NotNull UUID entryId) {
+    return backendApiClient.post(ENTRY + "/replan", null, RouteJob.class, entryId);
+  }
+
+  /**
+   * Saves the final route of an ended flight.
+   *
+   * @param entryId the entry
+   * @param label what the member calls the route
+   * @return the saved route
+   */
+  public SavedRouteSummary save(@NotNull UUID entryId, @NotNull SavedRouteLabel label) {
+    return backendApiClient.post(ENTRY + "/save", label, SavedRouteSummary.class, entryId);
+  }
+}
