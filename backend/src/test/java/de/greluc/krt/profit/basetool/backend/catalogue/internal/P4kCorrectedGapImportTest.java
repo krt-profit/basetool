@@ -92,11 +92,11 @@ class P4kCorrectedGapImportTest {
         "definitions.factions | 01bcfe41-40d7-48a6-bab2-eac7d902e9b2"
             + " | friendlyFireBehaviorOverrides/0/reactionType"
             + " | GAME_FACTION | friendlyFire[0].reaction | | \"Hostile\""
-            + " | game_faction | game_faction_friendly_fire | game_faction_id | reaction | Hostile",
+            + " | game_faction | game_faction_friendly_fire | game_faction_id | reaction | HOSTILE",
         "definitions.factions | 01bcfe41-40d7-48a6-bab2-eac7d902e9b2"
             + " | friendlyFireBehaviorOverrides/0 | GAME_FACTION | friendlyFire | 0"
             + " | {\"reaction\":\"Hostile\",\"allowFriendlyFire\":true}"
-            + " | game_faction | game_faction_friendly_fire | game_faction_id | reaction | Hostile",
+            + " | game_faction | game_faction_friendly_fire | game_faction_id | reaction | HOSTILE",
         "definitions.reputationPerks | 3d1543be-bfb7-471e-b985-ef34a7a711b0 |"
             + " perks/0/perk/sourceType | REPUTATION_PERK_LIST | perks[0].perkType | | \"KrtPerk\""
             + " | reputation_perk_list | reputation_perk | reputation_perk_list_id | perk_type |"

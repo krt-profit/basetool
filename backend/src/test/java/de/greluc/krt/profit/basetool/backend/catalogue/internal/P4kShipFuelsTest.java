@@ -40,6 +40,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipFuel;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipStorePledges;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -181,6 +182,32 @@ class P4kShipFuelsTest {
   void aTankPortHoldingAnUnlistedItem_leavesTheShipsFuelUnstated() {
     assertThat(fuelOf(complete(), port(HYDROGEN, "FuelTank"), port(UNLISTED, "QuantumFuelTank")))
         .isEqualTo(P4kShipFuel.UNSTATED);
+  }
+
+  @Test
+  void aPortWithoutATypeName_admitsNoTank_andEndsNothing() {
+    P4kLoadoutPortDto port = port(UNLISTED, "WeaponGun");
+    P4kLoadoutPortDto untyped =
+        new P4kLoadoutPortDto(
+            port.name(),
+            null,
+            null,
+            null,
+            Arrays.asList(null, new P4kPortTypeDto(null, null)),
+            null,
+            null,
+            P4kSourced.absent(),
+            null,
+            null,
+            null,
+            port.itemGuid(),
+            null,
+            List.of(),
+            P4kValueOrigin.UNENCRYPTED);
+
+    P4kShipFuel fuel = fuelOf(complete(), port(HYDROGEN, "FuelTank"), untyped);
+
+    assertThat(fuel.hydrogenScu().value()).isEqualTo(0.8);
   }
 
   @Test

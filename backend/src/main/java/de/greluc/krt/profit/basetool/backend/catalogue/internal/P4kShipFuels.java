@@ -37,6 +37,7 @@ import java.math.RoundingMode;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
@@ -248,7 +249,12 @@ final class P4kShipFuels {
      */
     private static boolean admitsTank(@NotNull P4kLoadoutPortDto port) {
       List<P4kPortTypeDto> types = port.types();
-      return types != null && types.stream().anyMatch(type -> TANK_TYPES.contains(type.type()));
+      return types != null
+          && types.stream()
+              .filter(Objects::nonNull)
+              .map(P4kPortTypeDto::type)
+              .filter(Objects::nonNull)
+              .anyMatch(TANK_TYPES::contains);
     }
   }
 
