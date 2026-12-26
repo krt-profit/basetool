@@ -26,6 +26,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionRouteBoard;
@@ -65,6 +66,7 @@ import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.security.access.AccessDeniedException;
 
 /** What a mission route's jobs compute with and tell whom (REQ-TRADE-100 to REQ-TRADE-105). */
 class MissionRouteJobsTest {
@@ -179,6 +181,19 @@ class MissionRouteJobsTest {
     RouteRequest asked = opened().content().getRequest();
     assertThat(asked.ships()).containsExactly(bravo.entry(5L, 1, null));
     assertThat(asked.stopTimes()).isEqualTo(longer);
+  }
+
+  @Test
+  void aCallerWhoMayNotManageTheMissionStartsNoJob() {
+    when(missions.manageable(MISSION)).thenThrow(new AccessDeniedException("refused"));
+
+    assertThatThrownBy(
+            () -> jobs.plan(CALLER, MISSION, ROUTE, new MissionRoutePlanRequest(null, null)))
+        .isInstanceOf(AccessDeniedException.class);
+    assertThatThrownBy(() -> jobs.search(CALLER, MISSION, searchFor(alpha.unit().id())))
+        .isInstanceOf(AccessDeniedException.class);
+
+    verifyNoInteractions(reopening, searches, edits);
   }
 
   @Test

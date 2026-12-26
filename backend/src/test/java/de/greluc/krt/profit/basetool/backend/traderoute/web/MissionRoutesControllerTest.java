@@ -33,6 +33,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import de.greluc.krt.profit.basetool.backend.scope.api.RequestScopeResolver;
 import com.jayway.jsonpath.JsonPath;
 import de.greluc.krt.profit.basetool.backend.admin.api.SystemSettings;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditEvent;
@@ -124,6 +125,12 @@ class MissionRoutesControllerTest {
   private ShipType hauler;
   private Mission mission;
 
+  /** The role every caller of a test has. */
+  private String role = Roles.KRT_MEMBER;
+
+  /** The unit every caller of a test pinned, null without a pin. */
+  @Nullable private UUID pinned;
+
   @BeforeEach
   void setUp() {
     mockMvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
@@ -205,6 +212,26 @@ class MissionRoutesControllerTest {
     entityManager.flush();
 
     list(manager).andExpect(status().isOk()).andExpect(jsonPath("$.manageable").value(true));
+    send(call, id, alpha).andExpect(status().is2xxSuccessful());
+  }
+
+  @ParameterizedTest
+  @EnumSource
+  void anAdminManagesTheRoutesOfAnInternalMissionUnlessPinnedToAnotherUnit(ManagingCall call)
+      throws Exception {
+    String id = added();
+    UUID alpha = unit("Alpha").getId();
+    makeInternal();
+    String before = routesOf(mission);
+    role = Roles.ADMIN;
+
+    pinned = OrgUnitFixtures.persistedSquadron(squadrons, "Other " + UUID.randomUUID(), "OTHR", null).getId();
+    entityManager.flush();
+    send(call, id, alpha).andExpect(status().isForbidden());
+    entityManager.flush();
+    assertThat(routesOf(mission)).isEqualTo(before);
+
+    pinned = null;
     send(call, id, alpha).andExpect(status().is2xxSuccessful());
   }
 
@@ -860,12 +887,15 @@ class MissionRoutesControllerTest {
 
   private ResultActions perform(User caller, MockHttpServletRequestBuilder request, String body)
       throws Exception {
+    if (pinned != null) {
+      request.header(RequestScopeResolver.ACTIVE_ORG_UNIT_HEADER, pinned);
+    }
     return mockMvc.perform(
         request
             .with(
                 jwt()
                     .jwt(token -> token.subject(caller.getId().toString()))
-                    .authorities(new SimpleGrantedAuthority(Roles.authority(Roles.KRT_MEMBER))))
+                    .authorities(new SimpleGrantedAuthority(Roles.authority(role))))
             .with(csrf())
             .contentType(MediaType.APPLICATION_JSON)
             .content(body));
