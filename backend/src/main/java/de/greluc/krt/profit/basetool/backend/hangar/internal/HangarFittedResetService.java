@@ -73,6 +73,12 @@ public class HangarFittedResetService {
     LockedShips locked =
         relocationGuard.lockedFor(
             fittedOwners.stream().map(ShipRepository.OwnerShipCount::getOwnerId).toList());
+    shipRepository.lockFittedScoped(
+        scope.adminAllScope(),
+        scope.activeOrgUnitId(),
+        scope.memberOrgUnitIds(),
+        locked.owners(),
+        locked.before());
     List<ShipRepository.OwnerShipCount> perOwner =
         locked.owners().isEmpty() ? fittedOwners : countFitted(scope, locked);
     List<UUID> units =

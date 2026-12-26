@@ -689,6 +689,7 @@ public class HangarService {
     if (!Boolean.TRUE.equals(location.getHomeLocation())) {
       throw new BadRequestException("Location is not a selectable home location");
     }
+    shipRepository.lockIdsOwnedBy(List.of(userId));
     int updated = shipRepository.setLocationForOwner(userId, location);
     if (updated > 0) {
       auditRecorder.record(

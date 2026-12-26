@@ -19,22 +19,30 @@
 
 package de.greluc.krt.profit.basetool.backend.hangar.internal;
 
+import static de.greluc.krt.profit.basetool.backend.support.HangarFixtures.ownedBy;
+import static de.greluc.krt.profit.basetool.backend.support.OrgUnitFixtures.persistedSquadron;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptMarkShipCounts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeStatus;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeStatusChange;
+import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.kernel.Roles;
+import de.greluc.krt.profit.basetool.backend.orgunit.api.Squadron;
+import de.greluc.krt.profit.basetool.backend.orgunit.api.SquadronRepository;
 import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
 import de.greluc.krt.profit.basetool.backend.support.LockRace;
+import de.greluc.krt.profit.basetool.backend.support.TestPlaces;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -47,8 +55,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Plays writes that take the ships of several types or members, the higher id first, against a
- * writer that locks the same ships in ascending order.
+ * Plays writes that take several ships, the higher id first unless they lock them in order, against
+ * a writer that locks the same ships in ascending order.
  */
 @SpringBootTest
 class ShipLockOrderAcrossTypesAndMembersTest {
@@ -59,6 +67,9 @@ class ShipLockOrderAcrossTypesAndMembersTest {
   @Autowired private HangarConceptMarks conceptMarks;
   @Autowired private LoanerHoldings loanerHoldings;
   @Autowired private HangarShipOriginService origins;
+  @Autowired private HangarService hangarService;
+  @Autowired private HangarFittedResetService fittedReset;
+  @Autowired private SquadronRepository squadrons;
 
   /** Removes the members and the ship types with their ships. */
   @RegisterExtension private final CommittedRows committed = new CommittedRows();
@@ -166,6 +177,73 @@ class ShipLockOrderAcrossTypesAndMembersTest {
     assertThat(grantingTypes(loaners.high())).contains(loaners.granting().toString());
   }
 
+  @Test
+  void theHomeLocationOfTwoShipsAndAWriterOfBoth_doNotDeadlock() throws Exception {
+    User member = hangar.user("owner");
+    ShipType type = hangar.shipType("Mole", true);
+    UUID home =
+        committed.place(TestPlaces.insertHomeLocation(jdbc, "ShipOrder " + UUID.randomUUID()));
+    StoredHighFirst ships =
+        storedHighFirst(hangar.ship(member, type).getId(), hangar.ship(member, type).getId());
+
+    Integer moved =
+        besideAWriterOf(
+            ships,
+            LockRace.Caller.of(member.getId(), Roles.KRT_MEMBER),
+            () -> hangarService.setHomeLocationForMyShips(member.getId(), home));
+
+    assertThat(moved).isEqualTo(2);
+  }
+
+  @Test
+  void theFittedResetOfTwoShipsAndAWriterOfBoth_doNotDeadlock() throws Exception {
+    Squadron unit =
+        persistedSquadron(
+            squadrons, "ShipOrder " + UUID.randomUUID().toString().substring(0, 8), null);
+    committed.orgUnit(unit.getId());
+    ShipType type = hangar.shipType("Mole", true);
+    Consumer<Ship> fitted = ownedBy(unit).andThen(ship -> ship.setFitted(true));
+    StoredHighFirst ships =
+        storedHighFirst(
+            hangar.ship(hangar.user("one"), type, fitted).getId(),
+            hangar.ship(hangar.user("two"), type, fitted).getId());
+
+    besideAWriterOf(
+        ships,
+        new LockRace.Caller(hangar.user("admin").getId(), Roles.ADMIN, unit.getId()),
+        () -> {
+          fittedReset.resetAllFittedStatus();
+          return null;
+        });
+
+    assertThat(
+            jdbc.queryForList(
+                "SELECT fitted FROM ship WHERE id IN (?, ?)",
+                Boolean.class,
+                ships.low(),
+                ships.high()))
+        .containsExactly(false, false);
+  }
+
+  /** Gives two ships new ids so that a scan of the table meets the higher one first. */
+  private StoredHighFirst storedHighFirst(UUID one, UUID other) {
+    UUID low = LockRace.lowId();
+    UUID high = LockRace.highId();
+    renumber(one, high);
+    renumber(other, low);
+    return new StoredHighFirst(low, high);
+  }
+
+  private <T> T besideAWriterOf(StoredHighFirst ships, LockRace.Caller caller, Supplier<T> write)
+      throws Exception {
+    return race.whileShipIsAwaited(
+        ships.low(),
+        null,
+        () -> jdbc.queryForList("SELECT id FROM ship WHERE id = ? FOR UPDATE", ships.high()),
+        caller,
+        write);
+  }
+
   /**
    * Seeds a member with a concept ship and two loaners that store no granting type yet, the ids of
    * which PostgreSQL and Java order the other way round.
@@ -203,6 +281,9 @@ class ShipLockOrderAcrossTypesAndMembersTest {
     return jdbc.queryForObject(
         "SELECT CAST(loaner_granting_types AS text) FROM ship WHERE id = ?", String.class, loaner);
   }
+
+  /** Two ships, the higher id stored before the lower one. */
+  private record StoredHighFirst(UUID low, UUID high) {}
 
   /** A member's concept ship type and two loaners, one id on either side of the sign bit. */
   private record Loaners(
