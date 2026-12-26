@@ -3194,6 +3194,8 @@ spec).
 - A stored route that is shown without being computed anew, a mission's stored plan or one that is
   "nicht berechenbar", carries **today's** ratings, not those it was stored with. What its stops
   break of the request by danger and bugs is judged with them; every other violation stays as stored.
+- A route view reads the ratings again once its connection is back and when the member reports from
+  another page or device.
 - The terminal picker of the request (forced and excluded terminals, REQ-TRADE-073) shows danger and
   bugs per option and links to the place page.
 - The price pages under `/materials/…` stay as they are.
