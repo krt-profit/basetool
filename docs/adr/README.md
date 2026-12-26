@@ -560,5 +560,7 @@ either end.
 | [0496](0496-backups-go-to-an-append-only-store-one-repository-per-month.md) | Backups go to an append-only store, one repository per month | Accepted |
 | [0497](0497-the-fan-kit-band-shows-one-trademark-attribution.md) | The Fan Kit band shows one trademark attribution | Accepted |
 | [0498](0498-pull-requests-run-the-whole-e2e-suite-on-chromium-and-the-browser-sensitive-part-on-the-others.md) | Pull requests run the whole E2E suite on Chromium and only its browser-sensitive part on Firefox and WebKit | Accepted |
-| [0499](0499-the-build-runs-in-two-jobs-and-only-ci-on-main-writes-the-gradle-caches.md) | The build runs in two jobs, and only CI on `main` writes the Gradle caches | Accepted |
+| [0499](0499-the-build-runs-in-two-jobs-and-only-ci-on-main-writes-the-gradle-caches.md) | The build runs in two jobs, and only CI on `main` writes the Gradle caches | Accepted · amended by [ADR-0502](0502-the-backends-tests-run-in-two-parallel-jobs.md) |
+| [0500](0500-a-release-can-be-installed-without-starting-it.md) | A release can be installed without starting it, and the timer waits until it is applied | Accepted |
 | [0501](0501-a-factory-part-without-an-item-keeps-its-values-by-game-guid.md) | A factory part without an item keeps its values by game GUID | Accepted |
+| [0502](0502-the-backends-tests-run-in-two-parallel-jobs.md) | The backend's tests run in two parallel jobs | Accepted |

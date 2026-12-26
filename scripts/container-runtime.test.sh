@@ -1058,6 +1058,35 @@ STUB_PRESENT="repo-${last_month}" run_job restore-drill "$PIN" >/dev/null
 if grep -q "^restic repo-${last_month} :: restore latest" "$LOG"; then ok "...and from the month before while this month has no repository"; else bad "drill calls: $(grep '^restic' "$LOG")"; fi
 
 say ""
+say "== the weekly cleanup leaves an installed, stopped release alone (REQ-OPS-075) =="
+export BASETOOL_CLEANUP_LOCKFILE="${WORK}/cleanup.lock"
+CLEANUP_PROM="${WORK}/textfile/container_cleanup.prom"
+touch "${WORK}/state/install-only.hold"
+got="$(run_job container-cleanup "$PIN")"
+rc=$?
+if [[ $rc -eq 0 && "$got" == *"--install-only has run on this host"* ]] && ! grep -qE ' prune |untag' "$LOG"; then
+  ok "while install-only.hold exists the cleanup removes nothing and says why"
+else bad "a held cleanup: rc=${rc} out='${got}' calls='$(cat "$LOG")'"; fi
+if [[ ! -e "${CLEANUP_PROM}" ]]; then ok "...and counts as no cleanup"; else bad "a held cleanup wrote $(cat "${CLEANUP_PROM}")"; fi
+got="$(run_job container-cleanup "$PIN" --dry-run)"
+if [[ "$got" == *"[dry-run] unused images"* ]]; then ok "...while --dry-run still prints the plan"; else bad "a held dry run: '${got}'"; fi
+rm -f "${WORK}/state/install-only.hold"
+cp "${SCRIPT_BIN}/systemctl" "${WORK}/systemctl.plain"
+printf '[[ "$*" != *is-system-running* ]] || : >"%s"\n' "${WORK}/state/install-only.hold" >>"${SCRIPT_BIN}/systemctl"
+got="$(run_job container-cleanup "$PIN")"
+rc=$?
+if [[ $rc -eq 0 && "$got" == *"--install-only has run on this host"* ]] && ! grep -qE ' prune |untag' "$LOG"; then
+  ok "...also when the hold appears while the cleanup waits for the service user's manager"
+else bad "a hold during the wait: rc=${rc} out='${got}' calls='$(cat "$LOG")'"; fi
+mv "${WORK}/systemctl.plain" "${SCRIPT_BIN}/systemctl"
+rm -f "${WORK}/state/install-only.hold"
+got="$(run_job container-cleanup "$PIN")"
+rc=$?
+if [[ $rc -eq 0 ]] && grep -q 'image prune --all' "$LOG" && grep -q 'network prune' "$LOG" && [[ -s "${CLEANUP_PROM}" ]]; then
+  ok "without the hold it prunes images and networks and stamps its success"
+else bad "a cleanup without the hold: rc=${rc} out='${got}'"; fi
+
+say ""
 say "== on Sundays the metrics follow into their own repository, after the databases =="
 printf '#!%s\n[[ "$*" != "-u +%%u" ]] || { echo 7; exit 0; }\nexec %s "$@"\n' \
   "$(command -v bash)" "$(command -v date)" >"${SCRIPT_BIN}/date"

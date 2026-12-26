@@ -162,8 +162,9 @@ redirect` flash pattern. Handler-specific form re-population and `409`/concurren
 stay in the handler (the helper carries only the generic toast).
 
 **Every backend call of a controller goes through `BackendApiClient`.** A call shape the typed verbs
-do not cover — a multipart upload, a binary download, a bodiless delete, a collected `Flux`, a
-per-request timeout — uses `BackendApiClient#execute(method, uri, request, decode)`, which builds the
+do not cover — a multipart upload, a binary download, a bodiless delete, a collected `Flux` — uses
+`BackendApiClient#execute(method, uri, request, decode)`, with a response budget as fifth argument
+when the operation may outlast the ordinary call budget, which builds the
 request on the same authenticated `webClient` and maps every failure exactly like `get`/`post`: an
 RFC 7807 refusal becomes a `BackendServiceException` (status and `code`), a connection failure a
 `504`, an unusable OAuth2 token the `ReauthenticationRequiredException` that
@@ -3276,6 +3277,8 @@ member knowing that, rather than reading "save failed" and reloading the page aw
   member can close the banner; the next failure shows it again.
 - **Nothing is resent.** A write that met the window is not repeated automatically: a `502` or `504`
   can hit a request the server already processed. The member saves again once the banner says so.
+  A page whose repeated write would do harm says so in the page itself, not as a toast, for as long
+  as that holds (the P4K import, REQ-P4K-122).
 - **The page knows early.** The frontend closes every `/ws/sync` socket with `1012 Service Restart`
   before the web server's graceful shutdown (`LiveSyncRestartNotice`, a `SmartLifecycle` in the
   default phase) and refuses a new socket with the same code until it stops; `krt-live-sync.js`
