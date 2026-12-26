@@ -20,7 +20,6 @@
 package de.greluc.krt.profit.basetool.backend.traderoute.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LandingPadSize;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutSlotKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.OfferedShipTypes;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.QuantumDriveCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.QuantumDriveSupport;
@@ -69,10 +68,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class RouteShipResolver {
 
   /** The slots whose part changes the drive or the hold. */
-  private static final Set<LoadoutSlotKind> ROUTE_SLOTS =
-      Set.of(LoadoutSlotKind.QUANTUM_DRIVE, LoadoutSlotKind.MODULE);
-
   private final ShipTypeRepository shipTypes;
+
   private final ShipRepository hangarShips;
   private final QuantumDriveCatalogue quantumDrives;
   private final ShipDrives shipDrives;
@@ -322,15 +319,7 @@ public class RouteShipResolver {
   @NotNull
   private static RouteJobLoadout described(@NotNull ShipOutfit outfit, boolean driveChosen) {
     return new RouteJobLoadout(
-        outfit.loadoutId(),
-        outfit.chosenGone(),
-        outfit.standIns().stream().filter(part -> matters(part.kind(), driveChosen)).toList());
-  }
-
-  /** Whether a slot changes the route; one that is no equipment any more may have held cargo. */
-  private static boolean matters(@Nullable LoadoutSlotKind kind, boolean driveChosen) {
-    return kind == null
-        || (ROUTE_SLOTS.contains(kind) && !(driveChosen && kind == LoadoutSlotKind.QUANTUM_DRIVE));
+        outfit.loadoutId(), outfit.chosenGone(), RouteStandIns.of(outfit, driveChosen));
   }
 
   /** Finds the type; one with explicit values may have left the pickers since it was copied. */

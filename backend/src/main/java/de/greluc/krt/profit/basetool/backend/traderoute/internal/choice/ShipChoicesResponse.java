@@ -84,7 +84,8 @@ public record ShipChoicesResponse(
    * What a hangar ship flies with.
    *
    * @param scu its whole hold
-   * @param scuEstimated whether the type's hold stands in for the loadout's
+   * @param scuEstimated whether the hold is an estimate, since the type's stands in for the
+   *     loadout's or a factory part stands in for one that may change it
    * @param refusal why it cannot be planned with, or {@code null} when it can
    * @param drive how well its drive is known
    */

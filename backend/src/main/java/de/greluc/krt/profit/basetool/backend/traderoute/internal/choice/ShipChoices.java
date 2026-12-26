@@ -28,6 +28,7 @@ import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutChoice;
 import de.greluc.krt.profit.basetool.backend.loadout.api.ShipOutfit;
 import de.greluc.krt.profit.basetool.backend.loadout.api.StoredLoadout;
 import de.greluc.krt.profit.basetool.backend.loadout.api.StoredLoadouts;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteStandIns;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.ShipHold;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.choice.ShipChoicesResponse.OwnShipChoice;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.choice.ShipChoicesResponse.ShipLoadoutChoice;
@@ -141,7 +142,7 @@ public class ShipChoices {
     ShipHold hold = ShipHold.of(type, outfit.cargo());
     return new ShipOutfitChoice(
         hold.scu(),
-        hold.certainty() == ShipHold.Certainty.ESTIMATED,
+        hold.certainty() == ShipHold.Certainty.ESTIMATED || RouteStandIns.touchHold(outfit),
         hold.reasonOfNoRoom(outfit.cargo()),
         knowledgeOf(outfit.drive()));
   }

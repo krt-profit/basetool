@@ -27,6 +27,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutSlotKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.QuantumDriveCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
@@ -35,6 +36,8 @@ import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutChoice;
 import de.greluc.krt.profit.basetool.backend.loadout.api.OutfitCargo;
 import de.greluc.krt.profit.basetool.backend.loadout.api.ShipOutfit;
 import de.greluc.krt.profit.basetool.backend.loadout.api.ShipOutfitReader;
+import de.greluc.krt.profit.basetool.backend.loadout.api.StandInPart;
+import de.greluc.krt.profit.basetool.backend.loadout.api.StandInReason;
 import de.greluc.krt.profit.basetool.backend.loadout.api.StoredLoadout;
 import de.greluc.krt.profit.basetool.backend.loadout.api.StoredLoadouts;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.NoHoldReason;
@@ -191,6 +194,26 @@ class ShipChoicesTest {
     assertThat(own.get(3).id()).isEqualTo(factoryFit);
     assertThat(own.get(3).outfit().refusal()).isEqualTo(NoHoldReason.NO_CARGO);
     assertThat(own.get(3).outfit().drive()).isEqualTo(DriveKnowledge.ESTIMATED);
+  }
+
+  @Test
+  void onlyAFactoryPartThatMayChangeTheHoldMakesItAnEstimate() {
+    UUID hauler = ship(type("Hull A", "64"), "Hauler", new OutfitCargo.AsType(), KNOWN);
+
+    assertThat(estimatedWith(hauler, LoadoutSlotKind.MODULE)).isTrue();
+    assertThat(estimatedWith(hauler, null)).isTrue();
+    assertThat(estimatedWith(hauler, LoadoutSlotKind.QUANTUM_DRIVE)).isFalse();
+    assertThat(estimatedWith(hauler, LoadoutSlotKind.SHIELD)).isFalse();
+  }
+
+  private boolean estimatedWith(UUID ship, @Nullable LoadoutSlotKind slot) {
+    StandInPart part = new StandInPart("bay", slot, StandInReason.PART_RETIRED);
+    flownWith
+        .get(ship)
+        .put(
+            new LoadoutChoice.Active(),
+            new ShipOutfit(null, false, KNOWN, new OutfitCargo.AsType(), List.of(part)));
+    return choices.list(MEMBER).own().getFirst().outfit().scuEstimated();
   }
 
   @Test

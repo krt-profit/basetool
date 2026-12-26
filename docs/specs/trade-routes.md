@@ -355,7 +355,10 @@ a row cost their loading only, no second overhead.
 - On the page an estimated drive marks the ship, the duration and every leg with a time. A cargo grid
   without a readable capacity and a factory part that may change the hold mark the ship's hold. The
   part is named by its ship, the kind of its slot and the reason: the part is retired, it no longer
-  fits, or the drive slot is empty.
+  fits, or the drive slot is empty. Two slots of a kind with the same reason are named once with their
+  number. The form marks the same; the stored plan of a mission route marks an estimated drive and hold.
+- Whoever may not see a loadout learns that a drive is estimated and only the reason "factory drive
+  assumed" (REQ-TRADE-104).
 
 **Acceptance**
 
@@ -363,8 +366,8 @@ a row cost their loading only, no second overhead.
 
 **Enforced by (the median):** `DriveTableTest`, `QuantumDriveFactsIntegrationTest`; **(the
 loading):** `LoadingTimesTest`, `CatalogueLoadingRulesTest`; **(the ways):** `LegWithinSystemTest`;
-**(the loadout):** `EffectiveShipDrivesTest`, `RouteShipResolverTest`; **(the page):**
-`:frontend:testRouteResultJs`
+**(the loadout):** `EffectiveShipDrivesTest`, `RouteShipResolverTest`, `ShipChoicesTest`; **(the
+page):** `:frontend:testRouteResultJs`, `:frontend:testRouteChangesJs`, `:frontend:testMissionRoutesPageJs`
 
 ### Ships
 
