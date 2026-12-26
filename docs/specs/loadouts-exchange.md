@@ -244,7 +244,7 @@ The ports of the catalogue domains `loadouts` (REQ-CATX-025) and `items` (REQ-CA
   is active then, and the answer names the mark as `ACTIVE_LOADOUT_GONE`.
 - **An undo never deletes the member's own work.** A ship the client created stays as `HOLDS_OWN_LOADOUTS`
   while it holds a loadout or note the client did not create, or that someone else changed since. A loadout
-  the client created stays the same way while it has such a note.
+  the client created stays as `CHANGED_AFTERWARDS` while it has such a note.
 - **The loaners are brought in line once, after the loadouts and marks,** so a loaner another ship of the
   undo grants stays. One the member no longer holds takes its loadouts along (REQ-LOADOUT-019). The answer
   to the member's undo names them with the loaner's type, 100 at most and always the total; an
