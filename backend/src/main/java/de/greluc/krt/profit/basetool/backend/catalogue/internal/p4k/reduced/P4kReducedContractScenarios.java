@@ -26,9 +26,9 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kContractS
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kContractScenarioDto.Tier;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 import tools.jackson.databind.JsonNode;
 
 /**
@@ -85,90 +85,67 @@ final class P4kReducedContractScenarios {
         P4kReducedCells.text(row.get("className")),
         P4kReducedCells.text(row.get("recordPath")),
         P4kReducedCells.identityOrigin(row),
-        P4kReducedCells.sourcedList(
+        P4kReducedEntry.readList(
             row.get("factionRewardTiers"), P4kReducedContractScenarios::factionTiers));
   }
 
   /**
    * Reads the reward tiers of one faction.
    *
-   * @param cell the faction's cell
+   * @param entry the faction's entry
    * @return the faction's tiers
    */
   @NotNull
-  private static FactionTiers factionTiers(@NotNull JsonNode cell) {
-    JsonNode entry = P4kReducedCells.value(cell);
-    JsonNode faction = P4kReducedCells.child(entry.get("faction"), GUID);
-    JsonNode reputation = P4kReducedCells.child(entry.get("factionReputation"), GUID);
-    JsonNode percent = entry.get("pointsAsPercent");
+  private static FactionTiers factionTiers(@NotNull P4kReducedEntry entry) {
+    P4kReducedEntry faction = entry.in("faction");
+    P4kReducedEntry reputation = entry.in("factionReputation");
     return new FactionTiers(
-        P4kReducedCells.text(faction),
-        P4kReducedCells.text(reputation),
-        P4kReducedCells.bool(percent),
-        P4kReducedCells.elements(entry.get("progressions")).stream()
-            .map(P4kReducedContractScenarios::progression)
-            .toList(),
-        own(cell, faction, reputation, percent));
+        faction.text(GUID),
+        reputation.text(GUID),
+        entry.bool("pointsAsPercent"),
+        entry.list("progressions", P4kReducedContractScenarios::progression),
+        entry
+            .originWith("pointsAsPercent")
+            .and(origin(faction, GUID))
+            .and(origin(reputation, GUID)));
   }
 
   /**
    * Reads one progression.
    *
-   * @param cell the progression's cell
+   * @param entry the progression's entry
    * @return the progression
    */
   @NotNull
-  private static Progression progression(@NotNull JsonNode cell) {
-    JsonNode entry = P4kReducedCells.value(cell);
-    JsonNode completion = entry.get("completionType");
-    JsonNode threshold = entry.get("minMultiplierThreshold");
+  private static Progression progression(@NotNull P4kReducedEntry entry) {
     return new Progression(
-        P4kReducedCells.text(completion),
-        P4kReducedCells.number(threshold),
-        P4kReducedCells.elements(entry.get("tiers")).stream()
-            .map(P4kReducedContractScenarios::tier)
-            .toList(),
-        own(cell, completion, threshold));
+        entry.text("completionType"),
+        entry.number("minMultiplierThreshold"),
+        entry.list("tiers", P4kReducedContractScenarios::tier),
+        entry.originWith("completionType", "minMultiplierThreshold"));
   }
 
   /**
    * Reads one tier with the GUIDs of its pools, a link to a pool the catalogue lacks keeping its
    * GUID.
    *
-   * @param cell the tier's cell
+   * @param entry the tier's entry
    * @return the tier
    */
   @NotNull
-  private static Tier tier(@NotNull JsonNode cell) {
-    JsonNode entry = P4kReducedCells.value(cell);
-    List<String> pools = new ArrayList<>();
-    for (JsonNode pool : P4kReducedCells.elements(entry.get("blueprintPools"))) {
-      String guid = P4kReducedCells.text(P4kReducedCells.child(pool, GUID));
-      if (guid != null) {
-        pools.add(guid);
-      }
-    }
+  private static Tier tier(@NotNull P4kReducedEntry entry) {
     return new Tier(
-        P4kReducedCells.whole(entry.get("minPoints")),
-        P4kReducedCells.whole(entry.get("globalPointsMultiplier")),
-        P4kReducedCells.text(entry.get("badgeToAward")),
-        pools,
-        P4kReducedCells.strictest(cell));
+        entry.whole("minPoints"),
+        entry.whole("globalPointsMultiplier"),
+        entry.text("badgeToAward"),
+        entry.list("blueprintPools", pool -> pool.text(GUID)).stream()
+            .filter(Objects::nonNull)
+            .toList(),
+        entry.strictest());
   }
 
-  /**
-   * Combines the origin of an element's cell with the origins of its own value cells.
-   *
-   * @param cell the element's cell
-   * @param values the cells of the element's own values
-   * @return the strictest of these origins
-   */
   @NotNull
-  private static P4kValueOrigin own(@NotNull JsonNode cell, @Nullable JsonNode... values) {
-    P4kValueOrigin origin = P4kReducedCells.origin(cell);
-    for (JsonNode value : values) {
-      origin = origin.and(P4kReducedCells.origin(value));
-    }
-    return origin;
+  private static P4kValueOrigin origin(@NotNull P4kReducedEntry object, @NotNull String name) {
+    return P4kReducedCells.origin(P4kReducedCells.child(object.cell(), name));
   }
 }

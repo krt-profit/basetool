@@ -27,6 +27,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
+import java.util.stream.Collectors;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import tools.jackson.databind.JsonNode;
@@ -49,6 +51,9 @@ final class P4kReducedFlowFacts {
 
   /** The field of a resource component holding its states. */
   static final String STATES = "states";
+
+  /** What the paths of a resource component's unusable values begin with. */
+  private static final String COMPONENT = "resourceComponents.";
 
   /** The paths that tell the states apart. */
   private static final Set<String> STATE_KEYS = Set.of(STATES, STATES + ".name");
@@ -194,10 +199,13 @@ final class P4kReducedFlowFacts {
   @NotNull
   private static Set<String> unread(@NotNull JsonNode row, @NotNull Set<String> keys) {
     JsonNode states = row.get(STATES);
-    Set<String> paths = P4kReducedCells.unreadable(states, STATES);
-    paths.retainAll(keys);
-    if (!P4kReducedCells.value(states).isArray()
-        && P4kReducedCells.gap(states) != P4kGap.UNSTATED) {
+    Set<String> paths =
+        P4kReducedStatForms.unusable(P4kReducedItemStats.Paths.RESOURCE_COMPONENTS, row).stream()
+            .filter(path -> path.startsWith(COMPONENT))
+            .map(path -> path.substring(COMPONENT.length()))
+            .filter(keys::contains)
+            .collect(Collectors.toCollection(TreeSet::new));
+    if (P4kReducedCells.gap(states) == P4kGap.UNKNOWN) {
       paths.add(STATES);
     }
     return paths;

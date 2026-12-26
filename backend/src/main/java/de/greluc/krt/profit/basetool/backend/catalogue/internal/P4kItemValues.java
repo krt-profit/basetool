@@ -23,6 +23,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Manufacturer;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipComponentClass;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalisedText;
 import de.greluc.krt.profit.basetool.backend.kernel.StringNormalization;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -111,7 +112,7 @@ record P4kItemValues(
   @NotNull
   P4kItemValues orStored(@NotNull P4kItemDto item, @NotNull P4kItemValues stored) {
     return new P4kItemValues(
-        name,
+        P4kLocalisedText.isUnreadable(item.name()) ? stored.name : name,
         item.manufacturerGuid().keepsStored() ? stored.manufacturer : manufacturer,
         item.type().keepsStored() ? stored.type : type,
         item.subType().keepsStored() ? stored.subType : subType,

@@ -376,14 +376,13 @@ final class P4kReducedWeaponModes {
    * Lists the ammunition a weapon's modes fire.
    *
    * @param guid the weapon's GUID
-   * @return the record indices of the ammunition whose definition the catalogue lists
+   * @return the record indices of the ammunition, whether or not the catalogue lists it
    */
   @NotNull
   Set<Long> ammunition(@NotNull String guid) {
     return bases.getOrDefault(guid, List.of()).stream()
         .map(Base::ammunition)
         .filter(Objects::nonNull)
-        .filter(ballistics::containsKey)
         .collect(Collectors.toUnmodifiableSet());
   }
 

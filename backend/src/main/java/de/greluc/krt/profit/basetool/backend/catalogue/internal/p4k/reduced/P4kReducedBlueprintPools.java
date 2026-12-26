@@ -132,7 +132,7 @@ final class P4kReducedBlueprintPools {
         P4kReducedCells.text(row.get("className")),
         P4kReducedCells.text(row.get("recordPath")),
         P4kReducedCells.identityOrigin(row),
-        P4kReducedCells.sourcedList(row.get("blueprintRewards"), P4kReducedBlueprintPools::slot),
+        P4kReducedEntry.readList(row.get("blueprintRewards"), P4kReducedBlueprintPools::slot),
         weights.getOrDefault(guid, P4kSourced.missing(complete ? P4kGap.UNSTATED : P4kGap.UNKNOWN)),
         rewardSources(guid, texts, complete));
   }
@@ -170,16 +170,15 @@ final class P4kReducedBlueprintPools {
   /**
    * Reads one slot of a pool, a slot without a blueprint included.
    *
-   * @param cell the slot's cell
+   * @param entry the slot
    * @return the slot
    */
   @NotNull
-  private static P4kBlueprintPoolSlot slot(@NotNull JsonNode cell) {
-    JsonNode entry = P4kReducedCells.value(cell);
+  private static P4kBlueprintPoolSlot slot(@NotNull P4kReducedEntry entry) {
     return new P4kBlueprintPoolSlot(
-        guidOf(entry.get("blueprintRecord")),
-        P4kReducedCells.sourcedNumber(entry.get("weight")),
-        P4kReducedCells.strictest(cell));
+        entry.in("blueprintRecord").sourced("guid", P4kReducedCells::sourcedGuid),
+        entry.sourced("weight", P4kReducedCells::sourcedNumber),
+        entry.strictest());
   }
 
   /**

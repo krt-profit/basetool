@@ -20,8 +20,6 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGuids;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kManufacturerDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kPaintDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipStoreSlug;
@@ -31,6 +29,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.stream.IntStream;
 import org.jetbrains.annotations.NotNull;
 import tools.jackson.databind.JsonNode;
 
@@ -179,20 +178,13 @@ final class P4kReducedListings {
    */
   @NotNull
   private static P4kSourced<List<P4kSourced<String>>> shipGuids(@NotNull JsonNode row) {
-    JsonNode list = row.get("shipGuids");
-    List<String> guids = P4kReducedCells.texts(list);
-    if (guids == null) {
-      return P4kSourced.missing(P4kReducedCells.gap(list));
-    }
-    if (guids.stream().anyMatch(guid -> P4kGuids.parse(guid) == null)) {
-      return P4kSourced.missing(P4kGap.UNREADABLE);
-    }
-    List<P4kSourced<String>> sourced = new ArrayList<>(guids.size());
-    for (String guid : guids) {
-      sourced.add(
-          new P4kSourced<>(guid, P4kReducedCells.fieldOrigin(row, "/shipGuids/" + sourced.size())));
-    }
-    return new P4kSourced<>(sourced, P4kValueOrigin.ENCRYPTED);
+    return P4kReducedLists.guids(row.get("shipGuids"))
+        .map(guids ->
+            IntStream.range(0, guids.size())
+                .mapToObj(index ->
+                    new P4kSourced<>(
+                        guids.get(index), P4kReducedCells.fieldOrigin(row, "/shipGuids/" + index)))
+                .toList());
   }
 
   /**
@@ -216,7 +208,7 @@ final class P4kReducedListings {
         P4kReducedCells.sourcedText(row.get("brand")),
         P4kReducedCells.sourcedBool(row.get("commodityExchange")),
         P4kReducedCells.sourcedText(row.get("inventory")),
-        P4kReducedCells.sourcedGuids(row.get("itemGuids")),
-        P4kReducedCells.texts(row.get("containers")));
+        P4kReducedLists.sourcedGuids(row.get("itemGuids")),
+        P4kReducedLists.texts(row.get("containers")).value());
   }
 }

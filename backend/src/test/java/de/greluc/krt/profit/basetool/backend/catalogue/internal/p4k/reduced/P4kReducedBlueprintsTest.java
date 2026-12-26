@@ -425,6 +425,23 @@ class P4kReducedBlueprintsTest {
     assertThat(firstTier(only).givesRecipe()).isTrue();
   }
 
+  @ParameterizedTest
+  @ValueSource(strings = {"1.5", "\"first\"", "9223372036854775808"})
+  void aDismantleLinkToNoWholeTier_isUnread(@NotNull String place) {
+    P4kReducedBlueprints blueprints = withTier(tier(cost(0)));
+    ObjectNode presentation = MAPPER.createObjectNode();
+    presentation.putObject("blueprint").put("recordIndex", BLUEPRINT);
+    presentation
+        .putObject("dismantle")
+        .put("processGuid", GUID)
+        .set("tier", MAPPER.readTree(place));
+    blueprints.accept(P4kReducedBlueprints.PRESENTATION, presentation);
+
+    P4kBlueprintDto blueprint = blueprints.blueprints(new P4kReducedTexts(), true).getFirst();
+
+    assertThat(blueprint.dismantle().gap()).isEqualTo(P4kGap.UNREADABLE);
+  }
+
   @Test
   void aNumberBeyondTheRangeOfADouble_isUnread() {
     ObjectNode cost = costOf("resource");

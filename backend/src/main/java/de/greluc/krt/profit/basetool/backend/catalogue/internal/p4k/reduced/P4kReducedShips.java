@@ -26,7 +26,6 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipInsur
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
 import org.jetbrains.annotations.NotNull;
@@ -170,13 +169,8 @@ final class P4kReducedShips {
     if (P4kReducedCells.isAbsentCell(node)) {
       return P4kSourced.of(List.of(), P4kReducedCells.origin(node));
     }
-    return P4kReducedCells.sourcedList(node, P4kReducedCells::text)
-        .map(tags ->
-            tags.stream()
-                .filter(Objects::nonNull)
-                .filter(tag -> !tag.isBlank())
-                .distinct()
-                .toList());
+    return P4kReducedLists.texts(node)
+        .map(tags -> tags.stream().filter(tag -> !tag.isBlank()).distinct().toList());
   }
 
   /**

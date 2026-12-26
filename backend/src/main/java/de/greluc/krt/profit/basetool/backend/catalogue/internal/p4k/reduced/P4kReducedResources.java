@@ -128,11 +128,11 @@ final class P4kReducedResources {
       }
       case TYPES -> {
         Identity identity = Identity.of(row);
-        P4kSourced<List<String>> groupGuids = P4kReducedCells.sourcedLinks(row.get("groupGuids"));
+        P4kSourced<List<String>> groupGuids = P4kReducedLists.links(row.get("groupGuids"));
         P4kSourced<Boolean> validateDefaultCargoBox =
             P4kReducedCells.sourcedBool(row.get("validateDefaultCargoBox"));
         P4kSourced<List<P4kResourceTypeCargoContainer>> containers =
-            P4kReducedCells.sourcedList(
+            P4kReducedEntry.readList(
                 row.get("defaultCargoContainers"), P4kReducedResources::cargoContainer);
         types.add(texts ->
             new P4kResourceTypeDto(
@@ -214,15 +214,14 @@ final class P4kReducedResources {
    * Reads a default cargo container of a resource type, keeping a slot without an entity class and
    * the GUID of an entity class the catalogue lacks.
    *
-   * @param cell the container's cell
+   * @param entry the container
    * @return the container
    */
   @NotNull
-  private static P4kResourceTypeCargoContainer cargoContainer(@NotNull JsonNode cell) {
-    JsonNode entry = P4kReducedCells.value(cell);
+  private static P4kResourceTypeCargoContainer cargoContainer(@NotNull P4kReducedEntry entry) {
     return new P4kResourceTypeCargoContainer(
-        P4kReducedCells.sourcedText(entry.get("slot")),
-        P4kReducedCells.sourcedText(P4kReducedCells.child(entry.get("entityClass"), GUID)),
-        P4kReducedCells.strictest(cell));
+        entry.sourced("slot", P4kReducedCells::sourcedText),
+        entry.in("entityClass").sourced(GUID, P4kReducedCells::sourcedText),
+        entry.strictest());
   }
 }

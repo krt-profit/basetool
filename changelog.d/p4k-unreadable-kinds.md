@@ -14,6 +14,11 @@
   Rezept und die Rückgabe beim Zerlegen und meldet beides, statt die Zutat wegzulassen. Liefert eine
   Korrektur den fehlenden Wert, übernimmt der Import das Rezept; fehlt noch ein weiterer, öffnet die
   Korrektur einen Prüffall. Ein so ergänztes Rezept steht nicht im öffentlichen Katalog.
-- **P4K-Import.** Eine einzelne unbrauchbare Zahl im Export oder in einer Korrektur bricht den Import
-  nicht mehr ab. Eine Korrektur mit einer unbekannten Zutaten-Art öffnet einen Prüffall, statt die
+- **P4K-Import.** Kennt der Import eine Zutaten-Art eines Rezepts noch nicht, behält er das
+  gespeicherte Rezept und nennt den Blueprint im Bericht. Ein neuer Blueprint bleibt dann ohne Rezept.
+- **P4K-Import.** Ein unbrauchbarer Wert in einer Liste, einem Loadout oder den Item-Werten, ein zu
+  langer Text oder eine unbrauchbare Zahl bricht den Import nicht mehr ab und ersetzt nichts: Der
+  gespeicherte Wert bleibt, und der Bericht nennt das Feld. Fehlt ein Feld tief in einem Wert ganz,
+  gilt es weiter als leer.
+- **P4K-Import.** Eine Korrektur mit einer unbekannten Zutaten-Art öffnet einen Prüffall, statt die
   Zutat stillschweigend wegzulassen.
