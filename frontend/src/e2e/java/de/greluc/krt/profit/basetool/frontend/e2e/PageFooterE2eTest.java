@@ -29,6 +29,7 @@ import com.microsoft.playwright.Playwright;
 import com.microsoft.playwright.options.ReducedMotion;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
@@ -45,7 +46,8 @@ import org.junit.jupiter.params.provider.CsvSource;
 /**
  * Checks without a stack where the page footer lies (REQ-UI-009): in a low window it follows the
  * content and nothing keeps room for it, in a higher one it is pinned and covers nothing. It
- * measures a list page and the starmap with the shipped stylesheets, scripts and footer markup.
+ * measures a list page, the starmap and a mission with the shipped stylesheets, scripts and footer
+ * markup.
  */
 @Tag("e2e")
 @Tag("browser-sensitive")
@@ -71,7 +73,7 @@ class PageFooterE2eTest {
       """
       () => {
         const footer = document.querySelector('.krt-footer').getBoundingClientRect();
-        const main = document.querySelector('main');
+        const main = document.querySelector('main, .page-wrapper');
         const mainBottom = main.getBoundingClientRect().bottom;
         return {
           window: window.innerHeight,
@@ -109,14 +111,17 @@ class PageFooterE2eTest {
     SHORT,
 
     /** The starmap as its template has it. */
-    MAP;
+    MAP("kernel/starmap", "pages/starmap/starmap-page"),
 
-    /** The styles of the starmap page. */
-    private static final String MAP_STYLES =
-        """
-        <link rel="stylesheet" href="/css/kernel/starmap.css">
-        <link rel="stylesheet" href="/css/pages/starmap/starmap-page.css">
-        """;
+    /** The fields of the list on the page of a mission, which has a wrapper of its own. */
+    MISSION("pages/mission/mission-detail");
+
+    /** The stylesheets of the page beside the shared one, below {@code static/css}. */
+    private final List<String> styles;
+
+    Fixture(@NotNull String... styles) {
+      this.styles = List.of(styles);
+    }
 
     /** The page around its content: the header, a pinned navigation rail and the scripts. */
     private static final String PAGE =
@@ -134,7 +139,7 @@ class PageFooterE2eTest {
         %s%s</body></html>
         """;
 
-    /** The number of fields on the list page. */
+    /** The number of fields on a long page. */
     private static final int FIELDS = 40;
 
     /**
@@ -145,16 +150,19 @@ class PageFooterE2eTest {
      */
     private @NotNull String html() throws IOException {
       return PAGE.formatted(
-          this == MAP ? MAP_STYLES : "",
+          styles.stream()
+              .map("<link rel=\"stylesheet\" href=\"/css/%s.css\">"::formatted)
+              .collect(Collectors.joining()),
           switch (this) {
-            case LIST -> list();
+            case LIST -> "<main>" + form() + "</main>";
             case SHORT -> "<main><h1>Liste</h1></main>";
             case MAP -> cut("templates/starmap/starmap.html", "<main", "</main>");
+            case MISSION -> "<div class=\"page-wrapper mission-page\">" + form() + "</div>";
           },
           cut("templates/kernel/fragments/footer.html", "<footer", "</footer>"));
     }
 
-    private static @NotNull String list() {
+    private static @NotNull String form() {
       return IntStream.range(0, FIELDS)
           .mapToObj(
               """
@@ -164,10 +172,10 @@ class PageFooterE2eTest {
           .collect(
               Collectors.joining(
                   "",
-                  "<main><h1>Liste</h1><form>",
+                  "<h1>Liste</h1><form>",
                   """
                   <div class="form-actions form-actions--sticky">
-                  <button type="button" class="btn">Speichern</button></div></form></main>
+                  <button type="button" class="btn">Speichern</button></div></form>
                   """));
     }
 
@@ -210,7 +218,8 @@ class PageFooterE2eTest {
     "LIST, 1280, 420",
     "LIST, 1280, 500",
     "MAP, 844, 390",
-    "MAP, 1280, 420"
+    "MAP, 1280, 420",
+    "MISSION, 844, 390"
   })
   void theFooterFollowsTheContentInALowWindow(@NotNull Fixture fixture, int width, int height)
       throws IOException {
@@ -249,7 +258,7 @@ class PageFooterE2eTest {
    * @param height the viewport height in CSS pixels
    */
   @ParameterizedTest
-  @CsvSource({"LIST, 1024, 768", "LIST, 1280, 501", "MAP, 1024, 768"})
+  @CsvSource({"LIST, 1024, 768", "LIST, 1280, 501", "MAP, 1024, 768", "MISSION, 1024, 768"})
   void theFooterStaysPinnedInAHigherWindow(@NotNull Fixture fixture, int width, int height)
       throws IOException {
     try (BrowserContext context = contextOf(fixture, width, height)) {
