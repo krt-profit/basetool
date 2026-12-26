@@ -1040,6 +1040,7 @@ is never used again.
   reports of REQ-LCALC-009.
 - Admins are told of the first report on a share. They see the reporter; the owner never learns who
   reported or that a report exists. The reporter is not told the outcome.
+- A report sent while the reporter's account is being deleted is refused and leaves no text.
 - Admins close a report as „bestätigt" or „verworfen"; one click closes every open report of a share.
   Ending the share and banning are actions of their own.
 - An admin who opens a code sees the owner and the number of open reports, and can end the share there
@@ -1050,8 +1051,8 @@ is never used again.
 - [x] A second report by the same member on the same share is refused while the first is open.
 - [x] A renamed loadout's report still shows the reported name, beside today's.
 - [x] No answer to the owner tells of a report.
-- [x] A report and its closing beside an account's deletion or merge neither fail nor keep a name that
-  is gone.
+- [x] A report and its closing beside an account's deletion or merge do not deadlock, and keep no name
+  and no text of an account that is gone.
 
 **Tests:** `LoadoutShareReportServiceTest`, `LoadoutShareReportControllerTest`,
 `LoadoutShareReportRaceTest`, `LoadoutReportAccountRaceTest`, `SharedLoadoutMvcTest`,
