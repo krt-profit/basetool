@@ -282,12 +282,15 @@ const stored = (plan = PLAN, version = 1) =>
 const refused = (status, code = null) =>
     Promise.reject(Object.assign(new Error('refused'), { status, problem: { code } }));
 
+/** Where the map reads the ratings of today. */
+const RATINGS = '/api/proxy/trade-routes/ratings';
+
 /** Opens the page with the route view. */
-const openRoute = (options = {}) =>
+const openRoute = ({ readRoute = () => stored(), ...options } = {}) =>
     open({
         scripts: [ROUTE_TEXTS, VIEW],
         address: `?unitRoute=${ONE}`,
-        readRoute: () => stored(),
+        readRoute: (url) => (url === RATINGS ? Promise.resolve({}) : readRoute(url)),
         ...options,
     });
 
@@ -499,7 +502,7 @@ const tabWith = (extra = {}) =>
     const page = await openRoute({ tab, address: '' });
     assert.deepEqual(
         page.asked.filter((url) => url.startsWith('/api/proxy/')),
-        ['/api/proxy/trade-routes/ratings'],
+        [RATINGS],
         'nothing is computed anew',
     );
     assert.equal(page.element(ROUTE).hidden, false);

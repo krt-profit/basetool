@@ -29,6 +29,7 @@ import { missionFlightOnMap, readFlightsOnReturn } from '/js/traderoute/map-miss
 import { MapRatings } from '/js/traderoute/map-ratings.js';
 import { MapRoute } from '/js/traderoute/map-route.js';
 import { memberFlight } from '/js/traderoute/member-flight.js';
+import { RatingsOfToday } from '/js/traderoute/ratings-of-today.js';
 
 /**
  * Finds a part of the page.
@@ -51,7 +52,8 @@ const OWN_FLIGHT = {
 extendMap((map) => {
     const section = part('starmap-route');
     readOnReturn(readFlightsOnReturn);
-    new MapRatings(map, section.dataset.liveSyncTopic);
+    const ratings = new RatingsOfToday(map, section.dataset.liveSyncTopic, timers);
+    new MapRatings(map, ratings);
     return new MapRoute(
         { section, title: part('starmap-route-title'), body: part('starmap-route-body') },
         map,
@@ -60,5 +62,6 @@ extendMap((map) => {
             cancelView: dropWish,
             closeView: closeFlight,
         },
+        ratings,
     );
 });

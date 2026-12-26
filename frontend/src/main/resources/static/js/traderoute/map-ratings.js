@@ -33,18 +33,14 @@ import {
     placeAddress,
 } from '/js/traderoute/rating-objects.js';
 import { openReportDialog } from '/js/traderoute/rating-report.js';
-import { DATA_TOPIC } from '/js/traderoute/route-live.js';
-import { readRatings } from '/js/traderoute/route-reads.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
 /** @import { DetailsAddition, Offer, Terminal } from '/js/starmap/starmap-additions.js' */
 /** @import { MapPort } from '/js/starmap/starmap-extensions.js' */
 /** @import { MapObject } from '/js/starmap/starmap-model.js' */
 /** @import { RatingObject, StopRatings } from '/js/traderoute/rating-objects.js' */
+/** @import { RatingsOfToday } from '/js/traderoute/ratings-of-today.js' */
 /** @import { RatingAsk } from '/js/traderoute/rating-report.js' */
-
-/** The answers to a member who may not use the route tool and while its switch is off. */
-const REFUSED = [403, 404];
 
 /**
  * Names the sides a terminal trades a commodity on.
@@ -68,24 +64,18 @@ function sidesOf({ id = '' }, { materialId = '', buyPrice, sellPrice }) {
 export class MapRatings {
     /**
      * @param {MapPort} map what the map can do
-     * @param {string | undefined} ownTopic the member's own room
+     * @param {RatingsOfToday} today the ratings of today
      */
-    constructor(map, ownTopic) {
-        this.map = map;
+    constructor(map, today) {
+        this.today = today;
         this.place = /** @type {MapObject | null} */ (null);
         this.terminals = /** @type {Terminal[]} */ ([]);
-        this.ratings = /** @type {StopRatings | null} */ (null);
-        this.refused = false;
-        /** Counts the reads, so that an older answer cannot replace a newer one. */
-        this.turn = 0;
         map.addDetails(this);
-        if (ownTopic) map.join(ownTopic, { reports: () => void this.read() });
-        map.join(DATA_TOPIC, {
-            data: () => {
-                this.refused = false;
-                void this.read();
-            },
-        });
+    }
+
+    /** @returns {StopRatings | null} the ratings, or null before they are read and for a refused member */
+    get ratings() {
+        return this.today.current;
     }
 
     /**
@@ -96,7 +86,7 @@ export class MapRatings {
     onPlace(place) {
         this.place = place;
         this.terminals = [];
-        if (this.ratings === null) void this.read();
+        this.follow();
     }
 
     /**
@@ -106,26 +96,15 @@ export class MapRatings {
      */
     onTrade(terminals) {
         this.terminals = terminals;
-        void this.read();
+        this.follow();
     }
 
-    /** Reads the ratings the place on screen needs. After a failure those from before stay. */
-    async read() {
-        if (this.refused || !this.place?.tradeCount) return;
-        this.turn += 1;
-        const { turn } = this;
-        const ids = this.terminals.map(({ id = '' }) => id);
-        try {
-            const ratings = await readRatings(ids);
-            if (turn !== this.turn) return;
-            this.ratings = ratings;
-        } catch (error) {
-            const { status } = /** @type {KrtReadError} */ (error);
-            if (turn !== this.turn || !REFUSED.includes(status)) return;
-            this.refused = true;
-            this.ratings = null;
-        }
-        this.map.render();
+    /** Shows the ratings of the place on screen, none for a place without a terminal. */
+    follow() {
+        if (this.place?.tradeCount) {
+            const ids = this.terminals.map(({ id = '' }) => id);
+            this.today.show(this, ids);
+        } else this.today.hide(this);
     }
 
     /**
@@ -200,7 +179,7 @@ export class MapRatings {
         const { place } = this;
         if (!terminal || !place) return;
         openReportDialog(routeText('report.title.stop'), this.asksOf(place, terminal), () =>
-            this.read(),
+            this.today.refresh(),
         );
     }
 

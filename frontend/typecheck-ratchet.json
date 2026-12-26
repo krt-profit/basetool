@@ -574,6 +574,7 @@
       "traderoute/rating-objects.js",
       "traderoute/rating-pages.js",
       "traderoute/rating-report.js",
+      "traderoute/ratings-of-today.js",
       "traderoute/read-again.js",
       "traderoute/route-address.js",
       "traderoute/route-beside.js",

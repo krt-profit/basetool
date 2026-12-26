@@ -36,7 +36,8 @@ krtHtml.set = (...parts) => window.krtHtml.set(...parts);`,
     '/js/kernel/toast.js': 'export const showFrontendErrorToast = () => {};',
     '/js/traderoute/flight-layer.js': 'export const closeFlight = () => {};',
     '/js/traderoute/map-flight-view.js': 'export const openFlightView = () => {};',
-    '/js/traderoute/map-mission-flight.js': 'export const missionFlightOnMap = () => {};',
+    '/js/traderoute/map-mission-flight.js':
+        'export const missionFlightOnMap = () => {};\nexport const readFlightsOnReturn = () => {};',
     '/js/traderoute/member-flight.js': 'export const memberFlight = {};',
     '/js/kernel/krt-map-extensions.js':
         'export const extendMap = (start) => window.mapExtensions.push(start);',
@@ -227,12 +228,17 @@ const tabRoute = () => {
     return new Map([['starmap_tab_routes', JSON.stringify(kept)]]);
 };
 
+/** A saved route. */
+const SAVED = '00000000-0000-0000-0000-000000000001';
+
 /** The route the map lists. */
 const listed = (page) => page.element('starmap-route-body').markup;
 
 test('the map keeps the routes of the tab without the combined ratings', async () => {
     const tab = tabRoute();
-    await openMarket({ tab, address: '', readRoute: () => refused(500) });
+    const page = await openMarket({ tab, address: '', readRoute: () => refused(500) });
+    assert.match(listed(page), /Terminal tdd/);
+    assert.doesNotMatch(listed(page), /map\.danger/, 'nor does it show what an older entry holds');
     const text = tab.get('starmap_tab_routes');
     assert.match(text, /Terminal tdd/);
     assert.doesNotMatch(text, /danger|bugs|availability/);
@@ -255,6 +261,90 @@ test('a route of the tab warns of the danger of today, and of none before it is 
         assert.equal(listed(page).match(/map\.danger/g)?.length ?? 0, warned);
         assert.doesNotMatch(tab.get('starmap_tab_routes'), /danger/);
     }
+});
+
+/** What the routes on the map can be: one of the tab, or a stored one the server hands out. */
+const OPENINGS = {
+    tab: () => ({ tab: tabRoute(), address: '' }),
+    stored: () => ({ address: `?savedRoute=${SAVED}` }),
+};
+
+/** Opens the map on a route over the market, whose ratings a test answers. */
+const openRated = (kind, readRated) =>
+    openMarket({
+        ...OPENINGS[kind](),
+        readRoute: (url) =>
+            url.startsWith(RATINGS)
+                ? readRated()
+                : Promise.resolve({
+                      summary: { name: 'Morning', contentVersion: 1 },
+                      plan: route([stop('tdd', [], { placeId: 'market', danger: null })]),
+                  }),
+    });
+
+/** An answer with a high danger at the market. */
+const DANGEROUS = { ...ANSWER, ratings: [aggregate(DANGER, 4)] };
+
+for (const kind of Object.keys(OPENINGS)) {
+    test(`a ${kind} route on the map warns once a later read of the ratings gets an answer`, async () => {
+        for (const later of [
+            (page) => page.pass(5),
+            (page) => page.changed('traderoutes-data', ['data']),
+            async (page) => {
+                page.tabShown(true);
+                await page.rest();
+            },
+            async (page) => {
+                page.online();
+                await page.rest();
+            },
+        ]) {
+            let answer = refused(503);
+            const page = await openRated(kind, () => answer);
+            assert.doesNotMatch(listed(page), /map\.danger/);
+            answer = Promise.resolve(DANGEROUS);
+            await later(page);
+            assert.match(listed(page), /map\.danger/);
+        }
+    });
+
+    test(`a ${kind} route on the map and the place beside it say the same after new data`, async () => {
+        let ratings = [aggregate(DANGER, 4)];
+        const page = await openRated(kind, () => Promise.resolve({ ...ANSWER, ratings }));
+        await page.click('starmap-list', { mapId: 'market' });
+        assert.match(listed(page), /map\.danger/);
+        assert.match(page.element(HEAD).markup, /rating\.danger[^]*<strong>4/);
+        const before = reads(page).length;
+        ratings = [];
+        await page.changed('traderoutes-data', ['data']);
+        assert.doesNotMatch(listed(page), /map\.danger/);
+        assert.match(page.element(HEAD).markup, /rating\.danger[^]*rating\.none/);
+        assert.equal(reads(page).length, before + 1, 'one read serves both');
+    });
+}
+
+test('ratings that nobody answers are read again after a while', async () => {
+    let answer = new Promise(() => {});
+    const page = await openRated('tab', () => answer);
+    answer = Promise.resolve(DANGEROUS);
+    await page.pass(10);
+    await page.pass(5);
+    assert.match(listed(page), /map\.danger/);
+});
+
+test('ratings nobody looks at are not read, and are not shown later as they were', async () => {
+    let answer = Promise.resolve(DANGEROUS);
+    const page = await openRated('tab', () => answer);
+    await page.click('starmap-route-body', { mapRouteClose: '' });
+    const before = reads(page).length;
+    await page.changed('traderoutes-data', ['data']);
+    page.tabShown(true);
+    await page.rest();
+    assert.equal(reads(page).length, before);
+    answer = new Promise(() => {});
+    await page.click('starmap-list', { mapId: 'market' });
+    assert.equal(reads(page).length, before + 1);
+    assert.doesNotMatch(page.element(HEAD).markup, /rating\./);
 });
 
 test('a sent report shows at once as the own one', async () => {

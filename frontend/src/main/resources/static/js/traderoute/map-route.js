@@ -39,6 +39,7 @@ import { routeText } from '/js/traderoute/route-text.js';
 /** @import { StoredRouteEvents } from '/js/traderoute/map-route-stored.js' */
 /** @import { FlightAddress, StoredRouteAddress } from '/js/traderoute/map-route-address.js' */
 /** @import { Route } from '/js/traderoute/map-route-layer.js' */
+/** @import { RatingsOfToday } from '/js/traderoute/ratings-of-today.js' */
 
 /**
  * A route the map has open, wherever it comes from.
@@ -85,11 +86,13 @@ export class MapRoute {
      * @param {{ section: HTMLElement, title: HTMLElement, body: HTMLElement }} parts the elements
      * @param {MapPort} map what the map can do
      * @param {MapFlights} flights the flights it can open
+     * @param {RatingsOfToday} ratings the ratings of today
      */
-    constructor(parts, map, flights) {
+    constructor(parts, map, flights, ratings) {
         this.parts = parts;
         this.map = map;
         this.flights = flights;
+        this.ratings = ratings;
         this.room = new ActionsRoom(parts.section, parts.body);
         /** @type {OpenRoute | null} */
         this.opened = null;
@@ -113,9 +116,10 @@ export class MapRoute {
         parts.body.addEventListener('click', (event) => this.act(event));
     }
 
-    /** @returns {Route | null} the shown route, or null while none is there */
+    /** @returns {Route | null} the shown route with the danger of today, or null while none is there */
     get plan() {
-        return this.opened?.plan ?? null;
+        const plan = this.opened?.plan ?? null;
+        return plan && this.ratings.along(plan);
     }
 
     /** @returns {Record<string, string>} the route in the address */
@@ -192,7 +196,6 @@ export class MapRoute {
         this.drop();
         const fresh = kept.asked === true;
         this.opened = new TabOnMap(kept, () => this.map.render());
-        this.opened.load();
         this.entering = fresh && !placed;
         this.ending = fresh;
         // The page goes on with the measurement of the tab only after it has read its address.
@@ -202,6 +205,7 @@ export class MapRoute {
     /** Begins with a route that is there. */
     begin() {
         markBegun();
+        this.ratings.show(this, []);
         if (this.ending && this.map.measuring()) this.map.endMeasuring();
     }
 
@@ -210,6 +214,7 @@ export class MapRoute {
         this.flights.closeView();
         this.opened?.leave();
         this.opened = null;
+        this.ratings.hide(this);
         this.drawn = null;
         this.entering = false;
         this.ending = false;

@@ -73,7 +73,7 @@ export const openFlight = (ports) => window.views.push(ports);
 window.cancelOpening = () => dropWish();
 `,
     '/js/traderoute/route-reads.js':
-        'export const readRatings = () => window.krtFetch.getJson("/api/proxy/ratings");\nexport const readRouteChoices = () => window.readChoices();',
+        'export const readRatings = () => Promise.reject(new Error("down"));\nexport const readRouteChoices = () => window.readChoices();',
     '/js/traderoute/browser-flight.js': `
 import { FlightStore } from '/js/traderoute/flight-store.js';
 export const timers = {
