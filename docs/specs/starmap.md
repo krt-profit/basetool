@@ -56,8 +56,8 @@ The map is built in two steps and ships in one version. The **base map** (every 
 
 #### REQ-MAP-010 — Nine kinds tell the objects apart, and three start switched off
 
-The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX place, the city,
-station or outpost of UEX linked to it. A terminal alone does not count:
+The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX place: the
+planet, moon, city, station, outpost or point of interest of UEX linked to it. A terminal is none:
 
 | Kind | Rule | At first |
 | --- | --- | --- |
