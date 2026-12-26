@@ -32,6 +32,22 @@ import org.jetbrains.annotations.NotNull;
 @DtoMirror
 public record LoadoutShareDto(@NotNull UUID loadoutId, @NotNull String code) {
 
+  private static final int FIRST_GROUP_END = 4;
+  private static final int SECOND_GROUP_END = 8;
+
+  /**
+   * Writes the code in groups, as a member reads it out.
+   *
+   * @return the grouped code, for example {@code R7KQ-2M9X-PD}
+   */
+  public @NotNull String groupedCode() {
+    return code.substring(0, FIRST_GROUP_END)
+        + '-'
+        + code.substring(FIRST_GROUP_END, SECOND_GROUP_END)
+        + '-'
+        + code.substring(SECOND_GROUP_END);
+  }
+
   /**
    * Names the loadout and not the code.
    *

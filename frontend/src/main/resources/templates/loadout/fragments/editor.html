@@ -54,7 +54,7 @@
     <div th:if="${share != null}" class="alert alert-info lo-share" data-testid="loadout-shared"
          th:with="shareLink=@{/loadouts/code/{code}(code=${share.code()})}">
         <span><strong th:text="#{loadout.share.running}">Geteilt.</strong>
-            <span th:text="#{loadout.share.code}">Code:</span> <code data-testid="loadout-share-code" th:text="${share.code()}">R1KQ-2M9X-0D</code>
+            <span th:text="#{loadout.share.code}">Code:</span> <code data-testid="loadout-share-code" th:text="${share.groupedCode()}">R1KQ-2M9X-0D</code>
             <a th:href="${shareLink}" data-testid="loadout-share-link" th:text="#{loadout.share.open}">Geteilte Ansicht &ouml;ffnen</a></span>
         <span class="lo-actions">
             <button type="button" class="btn btn-outline btn-xs" data-trigger="loadout-share-copy" data-testid="loadout-share-copy"

@@ -96,7 +96,7 @@ class ShipLoadoutPageMvcTest {
 
   private static final UUID MEMBER = UUID.fromString("5e5e5e5e-0000-4000-8000-000000000011");
   private static final String PAGE = "/hangar/ships/" + SHIP + "/loadouts";
-  private static final String CODE = "R1KQ-2M9X-0D";
+  private static final String CODE = "R1KQ2M9X0D";
   private static final String OF_SHIP = "/api/v1/loadouts/ships/{shipId}";
   private static final String OF_LOADOUT = "/api/v1/loadouts/{loadoutId}";
   private static final LoadoutDto STORED =
@@ -412,7 +412,7 @@ class ShipLoadoutPageMvcTest {
 
     assertThat(render(get(PAGE).param("loadout", LOADOUT.toString())))
         .contains("data-testid=\"loadout-share-code\"")
-        .contains(CODE)
+        .contains(">R1KQ-2M9X-0D<")
         .contains("href=\"/loadouts/code/" + CODE + "\"")
         .contains("data-testid=\"loadout-share-end\"")
         .doesNotContain("data-testid=\"loadout-share-open\"");

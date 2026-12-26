@@ -32,7 +32,7 @@
 </th:block>
 
 <div th:fragment="codeField" class="form-group">
-    <label for="share-code" th:text="#{sharing.code.field}">Code</label>
+    <label for="share-code" class="form-label" th:text="#{sharing.code.field}">Code</label>
     <input type="text" id="share-code" name="code" required maxlength="32" autocomplete="off" autocapitalize="characters" spellcheck="false"
            aria-describedby="share-code-hint share-code-problem" data-testid="share-code"
            th:attr="data-unknown=#{sharing.code.unknown},data-too-many=#{sharing.code.tooMany},data-failed=#{sharing.code.failed}">
