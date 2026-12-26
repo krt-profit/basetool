@@ -22,7 +22,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { CHOICES } from './route-harness.mjs';
-import { openPage, settle } from './route-page.mjs';
+import { later, openPage, settle } from './route-page.mjs';
 
 const RATINGS = '/api/proxy/trade-routes/ratings';
 const TERMINALS = CHOICES.terminals.map((terminal) => ({
@@ -194,13 +194,13 @@ test('a report whose refresh failed does not pull the focus later', async () => 
 });
 
 /** Opens the page with the stored routes of a member of two units. */
-const lists = () =>
+const lists = (answers = {}) =>
     openPage({
         templates: ['routes', 'fragments/route-dialogs'],
         entry: 'trade-routes-list',
         root: 'route-lists',
         data: { liveSyncTopic: 'own', unitTopics: 'traderoutes-unit:u traderoutes-unit:v' },
-        answers: {},
+        answers,
     });
 
 test('a changed mission draws the routes of an operation around the link in use', async () => {
@@ -234,6 +234,26 @@ test('a route stored in another tab or by another member draws the open list ane
 
     did.topics['traderoutes-unit:u'].onChanged();
     assert.deepEqual(did.swapped, ['#route-lists', '#route-lists']);
+});
+
+test('a route renamed late leaves the dialog of another one open', async () => {
+    const send = later();
+    const page = await lists({
+        'PUT /api/proxy/trade-routes/saved/r1/label': () => send.answer,
+    });
+    const rename = page.document.querySelector('[data-route-row="rename"][data-kind="saved"]');
+    rename.setAttribute('data-id', 'r1');
+    rename.click();
+    const form = page.document.getElementById('route-rename-form');
+    form.fire('submit', { submitter: form.querySelector('[type="submit"]') });
+    page.dismiss('route-rename-modal');
+    rename.setAttribute('data-id', 'r2');
+    rename.click();
+    await send.arrive({ body: { id: 'r1', labelVersion: 1 } });
+
+    assert.equal(page.asked('PUT /api/proxy/trade-routes/saved/r1/label').length, 1);
+    assert.deepEqual(page.did.closed, ['route-rename-modal']);
+    assert.deepEqual(page.did.swapped, ['#route-lists']);
 });
 
 test('a deletion and a revoked share name what stays before they are sent', async () => {

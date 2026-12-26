@@ -296,6 +296,28 @@ test('a dialog closed while its route is sent changes nothing of the next one', 
     }
 });
 
+test('a route a unit took late leaves the dialog of another one open', async () => {
+    const send = later();
+    const page = await planner({
+        work: kept(),
+        answers: {
+            [`GET ${JOBS}/old`]: () => ({ body: found('old') }),
+            'GET /api/proxy/trade-routes/unit/targets': () => ({
+                body: [{ unit: { id: 'alpha', name: 'Alpha' }, routes: 1, limit: 100 }],
+            }),
+            'POST /api/proxy/trade-routes/unit': () => send.answer,
+        },
+    });
+    await page.press('[data-route-action="unit"]');
+    await submit(page, 'route-unit-form');
+    page.dismiss('route-unit-modal');
+    await page.press('[data-route-action="unit"]');
+    await send.arrive({ body: { id: 'r3', name: 'For Alpha', contentVersion: 0 } });
+
+    assert.equal(page.asked('POST /api/proxy/trade-routes/unit').length, 1);
+    assert.deepEqual(page.did.closed, ['route-unit-modal']);
+});
+
 test('the code of a share never shows in the dialog of another one', async () => {
     const send = later();
     const page = await planner({
