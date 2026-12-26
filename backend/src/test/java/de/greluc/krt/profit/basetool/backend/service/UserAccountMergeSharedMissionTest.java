@@ -244,7 +244,25 @@ class UserAccountMergeSharedMissionTest {
             window(0, 60),
             window(110, null),
             window(0, 60),
-            emptiedWins));
+            emptiedWins),
+        arguments(
+            "check-out after the end",
+            window(110, 400),
+            window(0, 60),
+            window(0, 60),
+            survivorStays),
+        arguments(
+            "survivor's check-out after the end",
+            window(0, 60),
+            window(110, 400),
+            window(0, 60),
+            emptiedWins),
+        arguments(
+            "check-in before the start",
+            window(-300, 10),
+            window(60, 120),
+            window(60, 120),
+            survivorStays));
   }
 
   @Test
@@ -504,6 +522,31 @@ class UserAccountMergeSharedMissionTest {
     UUID shared = mission(operation);
     choose(participant(shared, source, START, END), "DONATE");
     participant(shared, target, START, END);
+    choose(participant(mission(operation), target, START, END), "DONATE");
+
+    merge();
+
+    assertThat(treatmentIn(operation)).isEqualTo("DONATE");
+    assertThat(auditDetails()).doesNotContain("payout_preference");
+  }
+
+  @Test
+  void ofTwoDonationsInOneOperationOneChoiceIsCountedAsDropped() {
+    UUID operation = operation();
+    choose(participant(mission(operation), source, START, END), "DONATE");
+    choose(participant(mission(operation), source, START, END), "DONATE");
+    participant(mission(operation), target, START, END);
+
+    merge();
+
+    assertThat(auditDetails()).contains(ONE_CHOICE_DROPPED);
+  }
+
+  @Test
+  void aPayoutBesideADonationOfTheEmptiedAccountIsNoDifferentChoice() {
+    UUID operation = operation();
+    choose(participant(mission(operation), source, START, END), "DONATE");
+    participant(mission(operation), source, START, END);
     choose(participant(mission(operation), target, START, END), "DONATE");
 
     merge();

@@ -34,9 +34,9 @@ import org.springframework.data.repository.query.Param;
 public interface SharedOperationChoiceRepository extends Repository<MissionParticipant, UUID> {
 
   /**
-   * Counts the emptied account's choices that differ from the kept account's in the same operation,
-   * or in a mission without one that both checked in to. {@code MIN} lets {@code DONATE} win over
-   * {@code PAYOUT}.
+   * Counts the operations in which the emptied account's choice has another effect than the kept
+   * account's, and the missions without an operation that both checked in to with different
+   * choices. {@code MIN} lets {@code DONATE} win over {@code PAYOUT}.
    *
    * @param source the account being emptied
    * @param target the account being kept
@@ -45,18 +45,15 @@ public interface SharedOperationChoiceRepository extends Repository<MissionParti
   @Query(
       value =
           """
-          SELECT COUNT(*)
-          FROM mission_participant emptied JOIN mission ON mission.id = emptied.mission_id
-          WHERE emptied.user_id = :source
-            AND COALESCE(emptied.payout_preference, 'PAYOUT') <> (
-              SELECT MIN(COALESCE(kept.payout_preference, 'PAYOUT'))
-              FROM mission_participant kept JOIN mission other ON other.id = kept.mission_id
-              WHERE kept.user_id = :target
-                AND (other.operation_id = mission.operation_id
-                  OR (mission.operation_id IS NULL
-                    AND kept.mission_id = emptied.mission_id
-                    AND kept.start_time IS NOT NULL
-                    AND emptied.start_time IS NOT NULL)))
+          SELECT COUNT(*) FROM (
+            SELECT 1
+            FROM mission_participant p JOIN mission ON mission.id = p.mission_id
+            WHERE p.user_id IN (:source, :target)
+              AND (mission.operation_id IS NOT NULL OR p.start_time IS NOT NULL)
+            GROUP BY COALESCE(mission.operation_id, mission.id)
+            HAVING MIN(COALESCE(p.payout_preference, 'PAYOUT')) FILTER (WHERE p.user_id = :source)
+              <> MIN(COALESCE(p.payout_preference, 'PAYOUT')) FILTER (WHERE p.user_id = :target)
+          ) differing
           """,
       nativeQuery = true)
   int countChoicesGivingWay(@Param("source") UUID source, @Param("target") UUID target);

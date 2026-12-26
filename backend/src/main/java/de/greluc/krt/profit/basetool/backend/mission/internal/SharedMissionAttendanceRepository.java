@@ -28,9 +28,10 @@ import org.springframework.data.repository.query.Param;
 
 /**
  * The statements that leave the kept participation with one attendance where both accounts of a
- * merge take part in a mission (REQ-SEC-046). Two attendances are compared as closed windows; one
- * without a check-out runs until the mission's actual end, or until now while it has none, as in
- * the payout.
+ * merge take part in a mission (REQ-SEC-046). Two attendances are compared as closed windows,
+ * clipped to the mission's actual start and end as in the payout; one without a check-out runs
+ * until now at most. {@code GREATEST} and {@code LEAST} ignore a start or an end the mission has
+ * not.
  */
 public interface SharedMissionAttendanceRepository extends Repository<MissionParticipant, UUID> {
 
@@ -48,15 +49,15 @@ public interface SharedMissionAttendanceRepository extends Repository<MissionPar
 
   /** The emptied participation's attendance as a closed window. */
   String EMPTIED_WINDOW =
-      "tstzrange(emptied.start_time,"
-          + " GREATEST(emptied.start_time, COALESCE(emptied.end_time,"
-          + " mission.actual_end_time, now())), '[]')";
+      "tstzrange(GREATEST(emptied.start_time, mission.actual_start_time),"
+          + " GREATEST(emptied.start_time, mission.actual_start_time,"
+          + " LEAST(COALESCE(emptied.end_time, now()), mission.actual_end_time)), '[]')";
 
   /** The kept participation's attendance as a closed window. */
   String KEPT_WINDOW =
-      "tstzrange(kept.start_time,"
-          + " GREATEST(kept.start_time, COALESCE(kept.end_time,"
-          + " mission.actual_end_time, now())), '[]')";
+      "tstzrange(GREATEST(kept.start_time, mission.actual_start_time),"
+          + " GREATEST(kept.start_time, mission.actual_start_time,"
+          + " LEAST(COALESCE(kept.end_time, now()), mission.actual_end_time)), '[]')";
 
   /**
    * Joins two attendances that overlap or touch: earliest check-in to latest check-out, open when

@@ -3854,11 +3854,11 @@ source's participation is dropped, `SharedMissionReassignment` moves
   the survivor has none; otherwise the survivor keeps its own.
 
 Two attendances become one. When only the source checked in, the survivor takes over check-in and
-check-out. When both did and the two windows overlap or touch,
-the survivor gets the earliest check-in and the latest check-out. With a gap between them the longer
-window stays, at equal length the survivor's. A window without a check-out is compared as running
-until the mission's actual end, or until now while the mission has none, as in the payout; it stays
-open when it stays or is joined.
+check-out. When both did and the two windows overlap or touch, the survivor gets the earliest check-in
+and the latest check-out. With a gap between them the longer window stays, at equal length the
+survivor's. For this comparison both windows are clipped to the mission's actual start and end, as in
+the payout, and one without a check-out runs until now at most; it stays open when it stays or is
+joined.
 
 **The survivor's payout choice counts for the whole operation.** The payout has one row per member and
 operation, and one participation with `DONATE` makes that row a donation. Where both accounts take
@@ -3874,8 +3874,9 @@ never chose. The choice can be set again on the mission page while the operation
 
 In an operation the survivor takes no part in, the source's choice stays. In a mission without an
 operation no payout depends on the choice: an attendance only the source has brings its choice, of two
-attendances the survivor's choice stays. The audit row counts the choices that gave way as
-`mission_participant.payout_preference.dropped`.
+attendances the survivor's choice stays. The audit row counts as
+`mission_participant.payout_preference.dropped` the operations in which the source's choice would have
+had another effect, and the missions without an operation in which it gave way.
 
 The survivor keeps its own org units and job wishes. The audit row names what was moved and what was
 dropped per kind, and the attendances joined as `mission_participant.start_time.joined`.
