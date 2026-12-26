@@ -71,8 +71,9 @@ class TradeRoutesE2eTest {
   private static final int WINDOW_HEIGHT = 800;
   private static final int WIDE_FROM = 1025;
 
-  /** The read of a job, whose id is a UUID, and none of the addresses that start one. */
-  private static final Pattern JOB = Pattern.compile("/api/proxy/trade-routes/jobs/[0-9a-f-]{36}$");
+  /** What answers with the job of a search: its start and every read, whose address ends in a UUID. */
+  private static final Pattern JOB =
+      Pattern.compile("/api/proxy/trade-routes/jobs/(search|[0-9a-f-]{36})$");
 
   /** The list of the member's saved routes, which also takes a new one. */
   private static final Pattern SAVED = Pattern.compile("/api/proxy/trade-routes/saved$");
@@ -252,7 +253,7 @@ class TradeRoutesE2eTest {
     }
   }
 
-  /** Answers the read of a job with its own state, the stops and legs of its routes repeated. */
+  /** Answers with the real state of a job, the stops and legs of its routes repeated. */
   private static void answerWithLongRoutes(Route route) {
     APIResponse real = route.fetch();
     JsonObject job = JsonParser.parseString(real.text()).getAsJsonObject();
