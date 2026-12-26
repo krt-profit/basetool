@@ -30,4 +30,13 @@ public class ScopeFixture {
   public boolean isAdmin() {
     return true;
   }
+
+  /**
+   * Answers the widened scope.
+   *
+   * @return the name of the scope
+   */
+  public String currentUnitOverviewScope() {
+    return "everything";
+  }
 }

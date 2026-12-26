@@ -1,6 +1,6 @@
 # ADR-0048 — OL sees every ship (incl. ownerless) in the hangar unit overview
 
-- **Status:** Accepted
+- **Status:** Accepted · amended by Amendment 1
 - **Date:** 2026-06-27
 - **Deciders:** @greluc
 - **Related:** spec [REQ-HANGAR-003](../specs/hangar-squadron-overview.md) · narrowly amends the hard invariant of [REQ-ORG-015](../specs/org-unit-tenancy.md) · builds on the cascade of [ADR-0026](0026-cascading-scope-without-admin.md) (epic #692)
@@ -73,3 +73,12 @@ every caller **except** one widening:
 - **Grant OL `adminAllScope` everywhere (drop the REQ-ORG-015 invariant)** — rejected: it would hand OL
   the SK-lifecycle / promotion / system-settings carve-outs too. The exception is deliberately scoped
   to the one read surface the owner asked about.
+
+## Amendment 1 (2026-12-26) — the reputation unit tab is the second read
+
+REQ-REP-007 gives the reputation tab for the org unit the reach of the hangar's: an unpinned OL
+member sees the standings of every member, including those who belong to no unit. It takes
+`currentUnitOverviewScope()` for that. So the exception holds for two reads, the hangar unit
+overview with its live-update rooms and the reputation unit tab. Both stay read-only, a pin narrows
+both, and neither grants `isAdmin()` or anything else. `ArchitectureTest` names the classes that
+take the widened scope and fails on any other.

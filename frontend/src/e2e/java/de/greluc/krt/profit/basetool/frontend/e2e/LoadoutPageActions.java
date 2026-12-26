@@ -104,6 +104,44 @@ class LoadoutPageActions {
   }
 
   /**
+   * Focuses a control and presses Enter.
+   *
+   * @param page the page
+   * @param control the control
+   */
+  static void press(Page page, Locator control) {
+    control.focus();
+    page.keyboard().press("Enter");
+  }
+
+  /**
+   * Opens a slot or a run by keyboard, unless it is open.
+   *
+   * @param page the page
+   * @param place the slot or run, whose row is visible
+   * @return the slot or run
+   */
+  static Locator unfold(Page page, Locator place) {
+    if (place.getAttribute("open") == null) {
+      press(page, place.locator("summary").first());
+    }
+    assertThat(place).hasAttribute("open", "");
+    return place;
+  }
+
+  /**
+   * Chooses an option by the first letter of its text.
+   *
+   * @param page the page
+   * @param select the select, which is closed
+   * @param letter the letter only the wanted option begins with
+   */
+  static void chooseByLetter(Page page, Locator select, String letter) {
+    select.focus();
+    page.keyboard().type(letter);
+  }
+
+  /**
    * Confirms the question the page asks.
    *
    * @param page the page

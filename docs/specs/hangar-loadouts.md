@@ -1008,10 +1008,11 @@ is never used again.
 
 **Acceptance**
 
-- [ ] Each row of the table holds.
+- [x] Each row of the table holds.
 - [ ] An open share page turns into „Signal verloren" when the share ends.
 
-**Tests:** `LoadoutShareServiceTest`
+**Tests:** `LoadoutShareServiceTest`, `ShipLoadoutEffectsTest`, `SharedLoadoutMvcTest`,
+`HangarLoadoutWaysMvcTest`, `hangar-page.test.mjs`
 
 > Built: every row.
 
@@ -1119,9 +1120,14 @@ A new `AuditDomain` `LOADOUT` („Loadouts"), `ADMIN` only like every area, with
 
 **Acceptance**
 
-- [ ] Each write of the table records exactly one event of its type, in the transaction of the write.
-- [ ] A test with a name, a link, a code, a part and a note in the request finds none of them in a row.
+- [x] Each write of the table records exactly one event of its type, in the transaction of the write. The
+  end of a share by an undo has the box below.
+- [ ] A share an undo ends is recorded as `LOADOUT_SHARE_ENDED` with the undo as its cause; the exchange
+  (#2821) brings the undo.
+- [x] A test with a name, a link, a code, a part and a note in the request finds none of them in a row.
 - [x] Deleting a ship with loadouts records the hangar's event with the numbers and no event per loadout.
+
+**Tests:** `LoadoutAuditRollbackTest`, `LoadoutAuditContentTest`, `AuditServiceTest`
 
 #### REQ-LOADOUT-046 — Notes, reports and reads leave no audit row
 
@@ -1140,7 +1146,9 @@ Loadouts that an import makes stale are measured (REQ-LOADOUT-053), not audited.
 
 **Acceptance**
 
-- [ ] Writing and deleting a note and making a report record no row.
+- [x] Writing and deleting a note and making a report record no row.
+
+**Tests:** `LoadoutNoteServiceTest`, `LoadoutShareReportServiceTest`, `LoadoutValueReportServiceTest`
 
 #### REQ-LOADOUT-047 — Seven events tell someone, and an admin's acts cannot be muted
 
@@ -1310,7 +1318,10 @@ metric names and the monitoring's view are in REQ-OBS-030.
 
 **Acceptance**
 
-- [ ] Every metric exists at zero before its first event.
+- [x] Every metric exists at zero before its first event; the last-success time of the daily cleanup
+  exists from its first run on.
+
+**Tests:** `LoadoutMetricsTest`
 
 #### REQ-LOADOUT-054 — Five warnings watch the calculator, the reports and the catalogue
 

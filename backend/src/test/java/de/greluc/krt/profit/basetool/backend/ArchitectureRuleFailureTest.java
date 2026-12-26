@@ -50,8 +50,10 @@ import de.greluc.krt.profit.basetool.architecture.fixtures.modules.orders.servic
 import de.greluc.krt.profit.basetool.architecture.fixtures.profit.MissionLedgerFixture;
 import de.greluc.krt.profit.basetool.architecture.fixtures.scope.OrgScopeFixture;
 import de.greluc.krt.profit.basetool.architecture.fixtures.scwiki.FixtureWikiClient;
+import de.greluc.krt.profit.basetool.architecture.fixtures.security.CallingScopeReader;
 import de.greluc.krt.profit.basetool.architecture.fixtures.security.CascadeFixture;
 import de.greluc.krt.profit.basetool.architecture.fixtures.security.LeakyService;
+import de.greluc.krt.profit.basetool.architecture.fixtures.security.ReferringScopeReader;
 import de.greluc.krt.profit.basetool.architecture.fixtures.security.ScopeFixture;
 import de.greluc.krt.profit.basetool.architecture.fixtures.tenancy.GuardFixture;
 import de.greluc.krt.profit.basetool.architecture.fixtures.tenancy.ScopedFixtureService;
@@ -131,6 +133,13 @@ class ArchitectureRuleFailureTest {
             ArchitectureTest.outsideTheAuthenticationSeam()),
         SECURITY,
         "LeakyService.isJwt");
+  }
+
+  @Test
+  void theWidenedScopeNamesEveryReader_byCallAndByReference() {
+    assertThat(ArchitectureTest.readersOfTheWidenedScope(SECURITY, ScopeFixture.class))
+        .containsExactlyInAnyOrder(
+            CallingScopeReader.class.getName(), ReferringScopeReader.class.getName());
   }
 
   @Test

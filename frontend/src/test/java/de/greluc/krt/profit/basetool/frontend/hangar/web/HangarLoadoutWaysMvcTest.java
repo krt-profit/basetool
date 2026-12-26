@@ -46,7 +46,10 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
@@ -104,6 +107,24 @@ class HangarLoadoutWaysMvcTest {
 
     ships(ship(SHIP, ShipTypeStatus.CONCEPT_SHIP));
     assertThat(render("/hangar")).contains(SHIP.toString()).doesNotContain(BUTTON, LINE);
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "de, 'keines ist mehr aktiv, und Freigaben per Code enden.', "
+        + "'was nicht passt, wird markiert, und Freigaben per Code enden.'",
+    "en, 'none is active any more, and sharing by code ends.', "
+        + "'what does not fit is marked, and sharing by code ends.'"
+  })
+  void theQuestionBeforeAnotherShipType_saysThatSharesEnd(
+      String language, String known, String unknown) throws Exception {
+    when(backendApiClient.get(eq(MARKS), eq(LoadoutMarksDto.class), any()))
+        .thenReturn(new LoadoutMarksDto(0, List.of()));
+    ships(ship(SHIP, ShipTypeStatus.FLIGHT_READY));
+
+    assertThat(render("/hangar?lang=" + language))
+        .containsPattern("typeChangeText: +\"[^\"]*" + Pattern.quote(known))
+        .containsPattern("typeChangeUnknown: +\"[^\"]*" + Pattern.quote(unknown));
   }
 
   @Test

@@ -68,6 +68,9 @@ final class E2eSeedStatementRunner {
   private static final UUID ABSENT_JOB_ORDER_ID =
       UUID.fromString("0e2e0000-0000-4000-8000-00000000f106");
 
+  private static final UUID LOADOUT_PORT_ID =
+      UUID.fromString("0e2e0000-0000-4000-8000-00000000f107");
+
   private static final String GAME_ITEM = "E2E Check Widget";
 
   private static final String ACCOUNT = "test-member";
@@ -156,7 +159,12 @@ final class E2eSeedStatementRunner {
       case ITEM_CLASS -> List.of("MILITARY", GAME_ITEM_ID);
       case LISTED_SHIP_TYPE -> List.of(SHIP_TYPE_ID, "E2E Check Ship", UUID.randomUUID());
       case SHIP_LOADOUT_PORT ->
-          List.of(UUID.randomUUID(), SHIP_TYPE_ID, 0, "hardpoint_nose", "WeaponGun", GAME_ITEM_ID);
+          List.of(LOADOUT_PORT_ID, SHIP_TYPE_ID, 0, "hardpoint_nose", "Turret", GAME_ITEM_ID);
+      case NESTED_SHIP_LOADOUT_PORT ->
+          List.of(UUID.randomUUID(), "hardpoint_gun", "WeaponGun", GAME_ITEM_ID, LOADOUT_PORT_ID);
+      case GAME_FILE_BLUEPRINT ->
+          List.of(UUID.randomUUID(), UUID.randomUUID(), GAME_ITEM_ID, GAME_ITEM);
+      case RECIPE_QUALITY -> List.of(UUID.randomUUID(), BLUEPRINT_ID);
       case SHIP_TYPE_OUT_OF_GAME_FILES, HIDDEN_SHIP_TYPE, CONCEPT_SHIP_TYPE ->
           List.of(SHIP_TYPE_ID);
       case JOB_ORDER_CLIENT_ORIGIN ->

@@ -269,6 +269,9 @@ class SharedLoadoutMvcTest {
 
     assertThat(render(get(PAGE)))
         .contains("Eskorte")
+        .contains("data-testid=\"shared-loadout-dormant\"")
+        .contains("Dieses Loadout ist derzeit nicht verfügbar", "Der Code bleibt gültig.")
+        .doesNotContain("data-testid=\"loadout-take-over-open\"")
         .doesNotContain("Attrition-3 Repeater")
         .doesNotContain("data-testid=\"loadout-values\"");
   }

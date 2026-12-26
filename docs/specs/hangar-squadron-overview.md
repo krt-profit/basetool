@@ -133,8 +133,9 @@ single Staffel:
 - An **OL** member sees **every** ship in the system, including the ownerless personal ships
   (`owningOrgUnit == null`) of members who belong to no unit at all — the owner-approved,
   read-only widening of REQ-ORG-015 recorded in
-  [ADR-0048](../adr/0048-ol-sees-every-ship-in-the-unit-overview.md). The widening is confined to this
-  one read and grants no admin rights elsewhere.
+  [ADR-0048](../adr/0048-ol-sees-every-ship-in-the-unit-overview.md). The widening holds for
+  two reads only, this overview and the reputation tab „Org-Einheit“ (REQ-REP-007), is read-only and
+  grants no admin rights elsewhere.
 - An **admin** keeps the unchanged admin-all / admin-pin behaviour.
 
 An **active unit pin** still narrows the overview to the pinned unit for every caller (owner
@@ -161,13 +162,14 @@ officer-reach check per ship, and need no further permission.
 
 **Acceptance**
 
-- [ ] Without a pin, a multi-unit member's overview counts ships from every Staffel and SK they belong
+- [x] Without a pin, a multi-unit member's overview counts ships from every Staffel and SK they belong
   to; a Bereichsleitung's also from their Bereich's subordinate units.
-- [ ] Without a pin, an OL member's overview includes ships whose `owningOrgUnit` is `null` (members in
+- [x] Without a pin, an OL member's overview includes ships whose `owningOrgUnit` is `null` (members in
   no unit); a plain/BL member's never does.
-- [ ] The OL widening grants no `isAdmin()` and no `hasRole('ADMIN')` carve-out — every other scoped
-  list / `can*` gate still routes OL through `currentScopePredicate()`.
-- [ ] With a single unit pinned, every caller (incl. OL) sees only the pinned unit's ships.
+- [x] The OL widening grants no `isAdmin()` and no `hasRole('ADMIN')` carve-out — every other scoped
+  list / `can*` gate still routes OL through `currentScopePredicate()`. Only this overview, its
+  live-update rooms and the reputation tab of REQ-REP-007 take the widened scope.
+- [x] With a single unit pinned, every caller (incl. OL) sees only the pinned unit's ships.
 - [x] Another member's owner, location and fitted leave the hangar API only through this
   drill-down and the admin member hangar; there is no list of every ship in scope.
 - [x] The box „Nicht flugbereit" follows the same scope (pin, cascade, OL widening) and the same
@@ -177,9 +179,11 @@ officer-reach check per ship, and need no further permission.
 - [x] An active loadout leaves this overview only with the owner row it belongs to
   (`UnitLoadoutReadsTest`).
 
-**Enforced by:** `ScopeKernelTest` (`CurrentUnitOverviewScopeTests`), `HangarUnitOverviewServiceTest`,
-`ShipRepositoryUnitOverviewTest`, `AuthorizationMatrixTest`, `HangarUserEndpointsSecurityTest` ·
-**Code:** `RequestScopeResolver#currentUnitOverviewScope`,
+**Enforced by:** `HangarUnitOverviewReachIntegrationTest`, `ArchitectureTest`
+(`onlyTheUnitOverviewsReadTheWidenedScope`), `ScopeKernelTest` (`CurrentUnitOverviewScopeTests`),
+`HangarUnitOverviewServiceTest`, `ShipRepositoryUnitOverviewTest`,
+`AuthorizationMatrixTest`, `HangarUserEndpointsSecurityTest` · **Code:**
+`RequestScopeResolver#currentUnitOverviewScope`,
 `HangarUnitOverviewService#getSquadronOverview`, `HangarUnitOverviewService#getConceptShips`,
 `ShipRepository#countShipsByType`, `ShipRepository#countConceptShipsByType` · **ADR:**
 [ADR-0048](../adr/0048-ol-sees-every-ship-in-the-unit-overview.md) · amends

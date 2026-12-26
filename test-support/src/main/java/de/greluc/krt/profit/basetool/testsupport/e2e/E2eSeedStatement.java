@@ -105,6 +105,34 @@ public enum E2eSeedStatement {
           + " port_tags, required_tags, game_item_id)"
           + " VALUES (?, ?, ?, ?, ARRAY[?], '{}', '{}', '{}', ?)"),
 
+  /**
+   * Inserts a port below another port of a ship type's default loadout; binds its id, its name, its
+   * port type, the id of the item it holds and the id of the port above.
+   */
+  NESTED_SHIP_LOADOUT_PORT(
+      "INSERT INTO ship_type_loadout_port (id, ship_type_id, parent_id, position, name, types,"
+          + " flags, port_tags, required_tags, game_item_id)"
+          + " SELECT ?, above.ship_type_id, above.id, 0, ?, ARRAY[?], '{}', '{}', '{}', ?"
+          + " FROM ship_type_loadout_port above WHERE above.id = ?"),
+
+  /**
+   * Inserts a blueprint of the game files; binds its id, its P4K GUID, the id of the item it
+   * outputs and its name.
+   */
+  GAME_FILE_BLUEPRINT(
+      "INSERT INTO blueprint (id, p4k_uuid, output_item_id, output_name) VALUES (?, ?, ?, ?)"),
+
+  /**
+   * Inserts the one recipe position of a blueprint that takes a quality; binds its id and the
+   * blueprint's id.
+   */
+  RECIPE_QUALITY(
+      "INSERT INTO blueprint_requirement_modifier (id, blueprint_id, order_index, property_key,"
+          + " value_kind, quality_min, quality_max, modifier_at_min_quality,"
+          + " modifier_at_max_quality, recipe_tier_index, recipe_root, recipe_option_path)"
+          + " VALUES (?, ?, 0, 'weapon_damage', 'MULTIPLIER', 0, 1000, 0.8, 1.2, 0, 'MANDATORY',"
+          + " '{0}')"),
+
   /** Takes a ship type out of the game files by clearing its P4K GUID; binds its id. */
   SHIP_TYPE_OUT_OF_GAME_FILES("UPDATE ship_type SET p4k_uuid = NULL WHERE id = ?"),
 
