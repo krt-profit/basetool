@@ -481,3 +481,47 @@ test('a name the member typed stays when another route is chosen', async () => {
 
     assert.equal(name.value, 'Convoy');
 });
+
+test('a stored value stays in the field that has the focus and is stored again as it is', async () => {
+    const stored = { reservedScu: 0, stopTimes: undefined };
+    const opened = await tab({
+        answers: {
+            [`POST ${ONE}/plan`]: ({ fleet, stopTimes }) => {
+                Object.assign(stored, { reservedScu: fleet[0].reservedScu, stopTimes });
+                return { body: job([PLAN]) };
+            },
+            [`PUT ${ONE}/content`]: ({ contentVersion }) => {
+                const next = summary(contentVersion + 1, 'm1', stored.reservedScu);
+                opened.mission.routes = [{ ...next, stopTimes: stored.stopTimes }];
+                return { body: { summary: opened.mission.routes[0], plan: PLAN } };
+            },
+        },
+    });
+    const { page, submitFleet, field, type, hinted } = opened;
+    await page.press('[data-mission-open]');
+    const planned = () => page.asked(`POST ${ONE}/plan`).map(({ payload }) => payload);
+
+    type('reservedScu', '20');
+    await submitFleet();
+    assert.equal(field('reservedScu').value, '20');
+    await submitFleet();
+    assert.deepEqual(
+        planned().map(({ fleet }) => fleet[0].reservedScu),
+        [20, 20],
+    );
+
+    type('stopOverheads.city', '7');
+    await submitFleet();
+    assert.equal(field('stopOverheads.city').value, '7');
+    await submitFleet();
+    assert.deepEqual(
+        planned()
+            .slice(2)
+            .map(({ fleet, stopTimes }) => [fleet[0].reservedScu, stopTimes.stopOverheads.city]),
+        [
+            [20, 7],
+            [20, 7],
+        ],
+    );
+    assert.equal(hinted(), false);
+});

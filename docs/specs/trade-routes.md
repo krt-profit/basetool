@@ -2642,6 +2642,7 @@ in both message bundles. Phone means up to 768 px.
 - [x] A reader who does not manage the mission sees no write control.
 - [x] A price sync or a peer's reorder takes neither the focus nor a typed value from the opened plan.
 - [x] Storing the route of today or a fleet loses nothing the manager typed and did not store.
+- [x] A value that is stored while its field has the focus stays there and is stored again as it is.
 
 **Enforced by:** `:frontend:testMissionRoutesJs`, `:frontend:testMissionRoutesPageJs`,
 `MissionRoutesTabRenderTest`

@@ -82,6 +82,7 @@ export class MissionRouteForm {
     draw() {
         const moved = this.isOutdated();
         const kept = this.edits.any();
+        const fresh = moved && !kept;
         if (!moved || !kept) this.renew();
         const { fleet, pins, times } = this.shown;
         patchHtml(
@@ -99,8 +100,9 @@ export class MissionRouteForm {
                       )}</button></div>`
                     : ''
             }`,
+            { fresh },
         );
-        if (moved && !kept) this.element.reset();
+        if (fresh) this.element.reset();
     }
 
     /** Takes the stored plan into every part the manager did not change. */

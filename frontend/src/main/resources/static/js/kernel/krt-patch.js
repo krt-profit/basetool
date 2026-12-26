@@ -32,6 +32,25 @@ import { krtHtml } from '/js/kernel/krt-html.js';
 const drawn = new WeakMap();
 
 /**
+ * A value that was held back from a field.
+ *
+ * @typedef {object} HeldValue
+ * @property {Element} last what the field counts as drawn from
+ * @property {string | null} value the value of the markup, null for none
+ * @property {string} typed what the member had typed by then
+ */
+
+/**
+ * The values that were held back from the fields a member types in.
+ *
+ * @type {WeakMap<Element, HeldValue>}
+ */
+const held = new WeakMap();
+
+/** Marks what a field counts as drawn from while its value is held back, so no markup equals it. */
+const HELD = 'data-value-held';
+
+/**
  * Reads the id of a node.
  *
  * @param {Node} node the node
@@ -94,24 +113,78 @@ function patchValue(live, next) {
 }
 
 /**
- * Changes an element into the one of the new markup. The value of a field the member types in stays
- * altogether, since scripts that format a field follow its attribute.
+ * Writes the `value` attribute of an element.
+ *
+ * @param {Element} element the element
+ * @param {string | null} value the value, null for none
+ */
+function writeValue(element, value) {
+    if (value === null) element.removeAttribute('value');
+    else element.setAttribute('value', value);
+}
+
+/**
+ * Gives a field the value that was held back from it, once the member leaves it. What they typed since
+ * stays.
+ *
+ * @param {Event} event the blur event of the field
+ */
+function catchUp(event) {
+    const field = /** @type {HTMLInputElement} */ (event.target);
+    const due = held.get(field);
+    if (!due) return;
+    held.delete(field);
+    const { last, value, typed } = due;
+    const untouched = field.value === typed;
+    writeValue(field, value);
+    writeValue(last, value);
+    last.removeAttribute(HELD);
+    if (untouched) field.value = value ?? '';
+}
+
+/**
+ * Holds the value of the markup back from a field the member types in, since scripts that format a field
+ * follow its attribute. The markup then counts as drawn with the value the field has.
+ *
+ * @param {Element} live the shown field
+ * @param {Element} last the element it was drawn from
+ * @param {Element} next the element of the new markup
+ */
+function holdBack(live, last, next) {
+    const value = next.getAttribute('value');
+    const shown = last.getAttribute('value');
+    if (value === shown) {
+        held.delete(live);
+        return;
+    }
+    writeValue(next, shown);
+    next.setAttribute(HELD, '');
+    const { value: typed } = /** @type {HTMLInputElement} */ (live);
+    held.set(live, { last: next, value, typed });
+    live.addEventListener('blur', catchUp, { once: true });
+}
+
+/**
+ * Changes an element into the one of the new markup.
  *
  * @param {Element} live the shown element
  * @param {Element} last the element it was drawn from
  * @param {Element} next the element of the new markup
+ * @param {boolean} fresh whether a field the member types in changes as well
  */
-function patchElement(live, last, next) {
-    const typedIn = isTypedIn(live, last);
+function patchElement(live, last, next, fresh) {
+    const typedIn = !fresh && isTypedIn(live, last);
+    if (typedIn) holdBack(live, last, next);
+    else held.delete(live);
     for (const name of last.getAttributeNames()) {
         if (!next.hasAttribute(name)) live.removeAttribute(name);
     }
     for (const name of next.getAttributeNames()) {
+        if (name === HELD) continue;
         const value = /** @type {string} */ (next.getAttribute(name));
-        if (last.getAttribute(name) === value || (name === 'value' && typedIn)) continue;
-        live.setAttribute(name, value);
+        if (last.getAttribute(name) !== value) live.setAttribute(name, value);
     }
-    patchChildren(live, last, next);
+    patchChildren(live, last, next, fresh);
     if (!typedIn) patchValue(live, next);
 }
 
@@ -141,14 +214,16 @@ function arrange(parent, nodes) {
  * @param {Node} live the shown node
  * @param {Node} last the node it was drawn from
  * @param {Node} next the node of the new markup
+ * @param {boolean} fresh whether a field the member types in changes as well
  */
-function patchNode(live, last, next) {
+function patchNode(live, last, next, fresh) {
     if (last.isEqualNode(next)) return;
     if (next.nodeType === Node.ELEMENT_NODE) {
         patchElement(
             /** @type {Element} */ (live),
             /** @type {Element} */ (last),
             /** @type {Element} */ (next),
+            fresh,
         );
     } else /** @type {CharacterData} */ (live).data = next.textContent ?? '';
 }
@@ -159,8 +234,9 @@ function patchNode(live, last, next) {
  * @param {Element} live the shown element
  * @param {Element} last the element it was drawn from
  * @param {Element} next the element of the new markup
+ * @param {boolean} fresh whether a field the member types in changes as well
  */
-function patchChildren(live, last, next) {
+function patchChildren(live, last, next, fresh) {
     const shown = [...live.childNodes];
     const before = [...last.childNodes];
     const wanted = [...next.childNodes];
@@ -178,21 +254,24 @@ function patchChildren(live, last, next) {
     for (const node of shown) if (!staying.has(node)) node.remove();
     arrange(live, nodes);
     earlier.forEach((from, index) => {
-        if (from >= 0) patchNode(shown[from], before[from], wanted[index]);
+        if (from >= 0) patchNode(shown[from], before[from], wanted[index], fresh);
     });
 }
 
 /**
- * Draws markup into an element. The first drawing replaces what the element holds.
+ * Draws markup into an element. The first drawing replaces what the element holds. A field the member
+ * types in takes its new value once they leave it, or at once in a fresh drawing, which keeps nothing
+ * they typed.
  *
  * @param {Element} element the element
  * @param {KrtHtml} markup its new content
+ * @param {{ fresh?: boolean }} [how] whether the drawing is a fresh one
  */
-export function patchHtml(element, markup) {
+export function patchHtml(element, markup, { fresh = false } = {}) {
     const next = /** @type {Element} */ (element.cloneNode(false));
     krtHtml.set(next, markup);
     const last = drawn.get(element);
-    if (last) patchChildren(element, last, next);
+    if (last) patchChildren(element, last, next, fresh);
     else element.replaceChildren(...[...next.childNodes].map((node) => node.cloneNode(true)));
     drawn.set(element, next);
 }

@@ -37,6 +37,7 @@ function drawing() {
         document,
         root,
         draw: (...parts) => patchHtml(root, krtHtml`${parts.map((part) => part(krtHtml))}`),
+        fresh: (part) => patchHtml(root, krtHtml`${part(krtHtml)}`, { fresh: true }),
         find: (selector) => root.querySelector(selector),
     };
 }
@@ -124,4 +125,76 @@ test('a field nobody types in takes the new value', () => {
         assert.equal(field.value, '9');
         assert.equal(field.getAttribute('value'), '9');
     }
+});
+
+/** Draws a value into a field while a member types another one in it. */
+function heldBack(typed, value) {
+    const page = drawing();
+    page.draw(row('a', '8'));
+    const field = page.find('#a input');
+    field.focus();
+    field.value = typed;
+    page.draw(row('a', value));
+    assert.equal(field.getAttribute('value'), '8');
+    return { ...page, field };
+}
+
+test('a value held back from a field in use is drawn with the next markup', () => {
+    const { document, draw, field } = heldBack('12', '12');
+    document.body.focus();
+    draw(row('a', '12'));
+    assert.equal(field.getAttribute('value'), '12');
+    assert.equal(field.value, '12');
+});
+
+test('a field takes the value held back from it once the member leaves it', () => {
+    const { draw, field } = heldBack('12', '9');
+    draw(row('a', '10'));
+    field.fire('blur');
+    assert.equal(field.value, '10');
+    assert.equal(field.getAttribute('value'), '10');
+});
+
+test('what a member typed on after the drawing stays when they leave the field', () => {
+    const { draw, field } = heldBack('12', '9');
+    field.value = '123';
+    field.fire('blur');
+    assert.equal(field.value, '123');
+    assert.equal(field.getAttribute('value'), '9');
+    field.fire('blur');
+    draw(row('a', '9'));
+    assert.equal(field.value, '123');
+});
+
+test('a value held back is dropped when the markup states the drawn one again', () => {
+    const { draw, field } = heldBack('12', '9');
+    draw(row('a', '8'));
+    field.fire('blur');
+    assert.equal(field.value, '12');
+    assert.equal(field.getAttribute('value'), '8');
+});
+
+test('a value the markup took away goes once the member leaves the field', () => {
+    const { draw, find } = drawing();
+    draw((krtHtml) => krtHtml`<input id="a" value="8">`);
+    const field = find('#a');
+    field.focus();
+    field.value = '12';
+    draw((krtHtml) => krtHtml`<input id="a">`);
+    assert.equal(field.value, '12');
+    field.fire('blur');
+    assert.equal(field.value, '');
+    assert.equal(field.getAttribute('value'), null);
+});
+
+test('a fresh drawing shows its values also in a field in use', () => {
+    const { root, draw, find, fresh } = drawing();
+    draw(row('a', '8'));
+    const field = find('#a input');
+    field.focus();
+    field.value = '12';
+    fresh(row('a', '9'));
+    assert.equal(field.value, '9');
+    assert.equal(field.getAttribute('value'), '9');
+    assert.equal(root.children.length, 1);
 });
