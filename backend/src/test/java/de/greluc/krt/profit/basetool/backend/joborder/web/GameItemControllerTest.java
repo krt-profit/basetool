@@ -28,7 +28,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import de.greluc.krt.profit.basetool.backend.app.api.SecurityConfig;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintReferenceDto;
 import de.greluc.krt.profit.basetool.backend.inventory.api.InventoryGameItemReferenceDto;
 import de.greluc.krt.profit.basetool.backend.inventory.api.StockItemCatalogue;
@@ -37,11 +36,11 @@ import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrderItemService;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.kernel.PageResponse;
 import de.greluc.krt.profit.basetool.backend.kernel.Roles;
+import de.greluc.krt.profit.basetool.backend.support.RoleGates;
 import java.lang.reflect.Method;
 import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
-import org.aopalliance.intercept.MethodInvocation;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -52,15 +51,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
-import org.springframework.objenesis.ObjenesisStd;
-import org.springframework.security.access.expression.method.DefaultMethodSecurityExpressionHandler;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.security.authentication.TestingAuthenticationToken;
-import org.springframework.security.authorization.DefaultAuthorizationManagerFactory;
-import org.springframework.security.authorization.method.PreAuthorizeAuthorizationManager;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.authority.AuthorityUtils;
-import org.springframework.security.util.SimpleMethodInvocation;
 
 /**
  * Unit tests for {@link GameItemController}, the one game-item catalogue behind the order and Lager
@@ -70,23 +61,9 @@ import org.springframework.security.util.SimpleMethodInvocation;
 @ExtendWith(MockitoExtension.class)
 class GameItemControllerTest {
 
-  private static final ObjenesisStd OBJENESIS = new ObjenesisStd();
-  private static final PreAuthorizeAuthorizationManager MANAGER = manager();
-
   @Mock private StockItemCatalogue stockItemCatalogue;
   @Mock private JobOrderItemService jobOrderItemService;
   @InjectMocks private GameItemController controller;
-
-  private static PreAuthorizeAuthorizationManager manager() {
-    DefaultMethodSecurityExpressionHandler handler = new DefaultMethodSecurityExpressionHandler();
-    DefaultAuthorizationManagerFactory<MethodInvocation> factory =
-        new DefaultAuthorizationManagerFactory<>();
-    factory.setRoleHierarchy(SecurityConfig.roleHierarchy());
-    handler.setAuthorizationManagerFactory(factory);
-    PreAuthorizeAuthorizationManager manager = new PreAuthorizeAuthorizationManager();
-    manager.setExpressionHandler(handler);
-    return manager;
-  }
 
   private static Method getGameItems() {
     return Arrays.stream(GameItemController.class.getDeclaredMethods())
@@ -96,16 +73,8 @@ class GameItemControllerTest {
   }
 
   private static boolean granted(boolean orderable, String... authorities) {
-    Authentication authentication =
-        new TestingAuthenticationToken(
-            "subject", "n/a", AuthorityUtils.createAuthorityList(authorities));
-    Object target = OBJENESIS.newInstance(GameItemController.class);
-    return MANAGER
-        .authorize(
-            () -> authentication,
-            new SimpleMethodInvocation(
-                target, getGameItems(), null, orderable, false, 0, 20, "name"))
-        .isGranted();
+    return RoleGates.granted(
+        getGameItems(), Arrays.asList(null, orderable, false, 0, 20, "name"), authorities);
   }
 
   @Test

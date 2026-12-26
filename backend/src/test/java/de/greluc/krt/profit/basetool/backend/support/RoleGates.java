@@ -21,9 +21,11 @@ package de.greluc.krt.profit.basetool.backend.support;
 
 import de.greluc.krt.profit.basetool.backend.app.api.SecurityConfig;
 import java.lang.reflect.Method;
+import java.util.List;
 import java.util.Objects;
 import org.aopalliance.intercept.MethodInvocation;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.springframework.objenesis.ObjenesisStd;
 import org.springframework.security.access.expression.method.DefaultMethodSecurityExpressionHandler;
 import org.springframework.security.authentication.TestingAuthenticationToken;
@@ -51,12 +53,30 @@ public final class RoleGates {
    * @throws NullPointerException when the method has no gate
    */
   public static boolean granted(@NotNull Method method, @NotNull String... authorities) {
+    return granted(method, List.of(), authorities);
+  }
+
+  /**
+   * Whether the annotation lets an account call a method with these arguments.
+   *
+   * @param method a method with a gate on itself or on its class, which names no bean
+   * @param arguments what the method is called with; {@code null} for one that is left out
+   * @param authorities everything the account holds
+   * @return whether the gate opens
+   * @throws NullPointerException when the method has no gate
+   */
+  public static boolean granted(
+      @NotNull Method method,
+      @NotNull List<@Nullable Object> arguments,
+      @NotNull String... authorities) {
     Object target = OBJENESIS.newInstance(method.getDeclaringClass());
     Authentication authentication =
         new TestingAuthenticationToken(
             "subject", "n/a", AuthorityUtils.createAuthorityList(authorities));
     return Objects.requireNonNull(
-            MANAGER.authorize(() -> authentication, new SimpleMethodInvocation(target, method)),
+            MANAGER.authorize(
+                () -> authentication,
+                new SimpleMethodInvocation(target, method, arguments.toArray())),
             () -> method + " has no gate")
         .isGranted();
   }
