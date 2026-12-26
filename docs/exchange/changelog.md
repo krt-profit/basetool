@@ -5,10 +5,11 @@ the one narrowing on a transition named in [versioning](versioning.md).
 
 ## 2026-12-26
 
-- **Clarified: a change set whose answer was lost.** After a `502` or no answer the set may have been
-  applied. Its retry under the same key runs again and answers its own earlier write with `unchanged`
-  or `VERSION_CONFLICT` ([idempotency keys](sync-guide.md#idempotency-keys)). Nothing behaves
-  differently.
+- **Clarified: a change set whose answer was lost.** After a `502` the set may have been applied, and
+  its retry under the same key runs again. A set with an org-stock `book-in` must not be resent
+  blindly, since the goods would be booked in twice: pull first. The guide lists what every other op
+  answers when it had been applied
+  ([when the answer was lost](sync-guide.md#when-the-answer-was-lost)). Nothing behaves differently.
 
 ## 2026-12-25
 

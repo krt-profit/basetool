@@ -215,7 +215,8 @@ per stored loadout it names, whatever counters it sends; emptying or resetting s
 `dryRun: true` decides every op and writes nothing, without asking the guard.
 
 **Undo.** The member can undo your loadout writes under *Connected applications*. A deleted loadout
-comes back under a new `loadoutId` with its slots and its active mark, without its notes and its share.
+comes back under a new `loadoutId` with its slots, without its notes and its share. It is active again
+when it was active, unless somebody else moved the ship's active mark since.
 Loadouts you created go, and names you gave from one loadout to another go back. A ship you deleted
 returns with its loadouts as they were before your first write to them.
 

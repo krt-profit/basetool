@@ -207,19 +207,22 @@ class ExchangeLoadoutWriteControllerTest {
 
   @Test
   void aSetSentAgainAfterItsAnswerWasLost_writesNothingTwice() throws Exception {
+    UUID gone = loadout(member, ship, "Gone");
     String set =
         String.join(
             ",",
             create("a", "shipId", ship, "One"),
             slots(0, "\"slots\":[{\"slot\":\"nose\",\"itemBt\":\"" + stage.gun + "\"}]"),
-            activate("\"" + escort + "\"", 0));
-    send(set, false).andExpect(status().isOk()).andExpect(jsonPath("$.applied").value(3));
+            activate("\"" + escort + "\"", 0),
+            delete(gone, 0, 0));
+    send(set, false).andExpect(status().isOk()).andExpect(jsonPath("$.applied").value(4));
     UUID created = linkedTo("a");
     Map<String, Object> written = row(escort);
 
     send(set, false)
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.applied").value(0))
+        .andExpect(jsonPath("$.unchanged").value(1))
         .andExpect(jsonPath(FIRST + ".reason").value("VERSION_CONFLICT"));
 
     assertThat(names()).containsExactlyInAnyOrder("Escort", "One");

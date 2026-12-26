@@ -208,7 +208,8 @@ Every change set and draft carries an `Idempotency-Key` of 8 to 128 characters o
 
 - **One key per logical write.** Reuse a key only to retry the identical request after a timeout, a
   dropped connection, a `5xx`, a `429`, `409 IDEMPOTENCY_IN_PROGRESS`, `409 PESSIMISTIC_LOCK` or
-  `409 RELOCATION_PENDING`.
+  `409 RELOCATION_PENDING`. After a `502` or no answer, read
+  [when the answer was lost](#when-the-answer-was-lost) first.
 - For 1 hour the server answers the same request under the same key with its first answer and
   `Idempotency-Replayed: true`. That includes `2xx`, `400`, `404`, `409`, `410` and `422` answers, so
   a request you changed — after a conflict, after a merge — needs a new key. A retry sent later than
@@ -233,9 +234,27 @@ after `PESSIMISTIC_LOCK` or `RELOCATION_PENDING` runs the change set again. An a
 could not store — its store failed, or the answer exceeded 32 KiB — is not replayed either: a retry
 under the key runs the request again.
 
-**After a `502` or no answer a change set may have been applied.** Its answer is lost, so the retry
-runs again. An op that was applied then comes back as `unchanged` or as `VERSION_CONFLICT` on your own
-write: pull before you treat it as somebody else's change.
+### When the answer was lost
+
+After a `502` a change set may have been applied: the gateway stopped waiting, the answer is lost, and
+a retry under the same key runs the set again. When only your own connection broke, the gateway
+normally keeps the answer and the retry gets it. Without any answer you cannot tell which of the two
+happened.
+
+**Never resend a set with an org-stock `book-in` blindly.** A `book-in` carries neither a version nor
+a key of its own, so a second run books the same goods in twice. After a `502` or no answer, pull the
+[org stock](resources/org-stock.md) first and send only what is missing, under a new key.
+
+Every other op of a change set can be retried under the same key. One that was applied then answers:
+
+| Op | Answer to the retry |
+| --- | --- |
+| An org-stock op on an entry it emptied | `NOT_PERMITTED` |
+| A refinery-order `create` | `ALREADY_EXISTS` with the order's `id` |
+| A refinery-order `delete` | `ORDER_UNKNOWN` |
+| Any other | `unchanged`, or `VERSION_CONFLICT` on your own write |
+
+Pull before you treat such an answer as somebody else's change.
 
 ## Batches
 
@@ -358,7 +377,8 @@ retries included.
   all members together hold the gateway's cap of live DPoP proofs. Wait at least that long and
   retry the same request under the same key; read the header rather than these numbers.
 - `502 BACKEND_RELAY_FAILED`, a `503` without `Retry-After` and a network error: back off as below
-  and retry under the same key.
+  and retry under the same key. After a `502` or a network error, pull first when the write creates
+  something: it may have been applied ([when the answer was lost](#when-the-answer-was-lost)).
 
 ### Back-off and sync cadence
 

@@ -1706,7 +1706,11 @@ behind the filter (`ExchangeIdempotencyFilter.cacheable`). An answer above
 `app.exchange.store.max-result-bytes` (32 KiB), one the byte budget cannot take or one whose store
 write fails is not cached, and a retry under its key runs again. The same holds for a write that outlasts
 the relay's read timeout (REQ-XCH-023): it answers `502`, the backend can still commit it, and the repeat
-then meets its own write instead of the lost answer.
+then meets its own write instead of the lost answer. A repeated org-stock op on an entry it emptied is
+`NOT_PERMITTED`, a refinery `create` `ALREADY_EXISTS`, a refinery `delete` `ORDER_UNKNOWN`, and any other op
+`unchanged` or `VERSION_CONFLICT`. **The exception is the org-stock `book-in`:** it carries neither a version
+nor a key, so its repeat books the goods in again, and the client documentation tells the client to pull
+first. A client connection that breaks loses nothing: the answer is stored and the repeat gets it.
 
 The key is 8 to 128 characters of `[A-Za-z0-9._~-]` and is stored only as a hash, under
 `ingest:xch:idem:<client>:<member>:<sha256>`; a request's fingerprint is the SHA-256 of method, path
