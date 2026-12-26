@@ -985,8 +985,8 @@ class HangarPagePatternRenderTest {
         .thenReturn(LayoutResponses.officerReach(true));
     List<SquadronShipDetailDto> owners =
         List.of(
-            new SquadronShipDetailDto("Pilot Eins", AREA18, "Area18", true, false, false),
-            new SquadronShipDetailDto("Pilot Zwei", null, null, false, false, false));
+            new SquadronShipDetailDto(null, "Pilot Eins", AREA18, "Area18", true, false, false),
+            new SquadronShipDetailDto(null, "Pilot Zwei", null, null, false, false, false));
     when(backendApiClient.get(startsWith(OVERVIEW), anyTypeRef()))
         .thenReturn(
             page(
