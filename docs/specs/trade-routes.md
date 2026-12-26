@@ -4015,9 +4015,11 @@ backend's registry where the backend publishes, under the section-map parity of 
 
 **Acceptance**
 
-- [ ] A leg around a planet names its waypoint, a cross-system leg its gateways in order.
-- [ ] Within one system, the distances between the objects of a leg path add up to the distance the
-  leg's duration was computed on; for an arc the leg carries the arc's length instead.
+- [x] A leg around a planet names its waypoint, a cross-system leg its gateways in order (`DetourTest`,
+  `CrossSystemLegTest`).
+- [x] Within one system, the distances between the objects of a leg path add up to the distance the
+  leg's duration was computed on; for an arc the leg carries the arc's length instead (`DetourTest`,
+  `LegWithinSystemTest`).
 - [ ] A stop without a linked starmap object leaves a gap that names its terminal, not a missing leg.
 - [x] A leg to a terminal at a hidden place keeps its distance and leaves such a gap
   (`LegWithinSystemTest`, `CrossSystemLegTest`).
