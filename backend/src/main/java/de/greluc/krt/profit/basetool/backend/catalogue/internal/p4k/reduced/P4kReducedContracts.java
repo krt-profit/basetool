@@ -156,7 +156,8 @@ final class P4kReducedContracts {
         if (key != null) {
           descriptions.putIfAbsent(
               key,
-              P4kReducedCells.sourcedText(P4kReducedCells.child(row.get("description"), "key")));
+              P4kReducedCells.sourcedIn(
+                  row.get("description"), "key", P4kReducedCells::sourcedText));
         }
       }
       default -> throw new IllegalArgumentException("Not a contract dataset: " + path);

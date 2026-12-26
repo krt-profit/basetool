@@ -727,7 +727,7 @@ class P4kShipTwins {
      * @return whether its playability is {@code player}
      */
     private static boolean isPlayer(@NotNull P4kShipDto record) {
-      return P4kClosedSet.parse(P4kShipPlayability.class, record.playability())
+      return P4kClosedSet.parse(P4kShipPlayability.class, record.playability().value())
           == P4kShipPlayability.PLAYER;
     }
 

@@ -218,11 +218,13 @@ and without `noexec`. A host that mounts it `noexec` sets `-DZstdTempFolder=<exe
   read. A text id the text tables do not hold, a GUID that is none, a value of another type and an
   entry that is no object make an entry unreadable too. An entry that only lacks a field leaves the
   stored list as it is, unreported.
+- **A playability nobody can read hides nothing.** The import reports it and does not hide the item
+  (REQ-P4K-056): only a playability it can read tells that no player gets it.
 - **A stat value of another form is unread.** An item's stats, facts and fire modes come from rows whose
   fields each have one form: a number, a whole number, a text, a flag, a list, an object or a link
   (`P4kReducedStatForms`). A value of another form, a plain `null` in place of a list's entry and a
-  linked ammunition or resistance macro the catalogue does not list leave every value of that source as
-  it is stored, and the report names the field. A typed number that says it is not finite states no
+  linked ammunition, resistance macro or node of a weapon's action the catalogue does not list leave
+  every value of that source as it is stored, and the report names the field. A typed number that says it is not finite states no
   value, and an entry whose cell states none is an empty place, as the free slot of a multi-tool.
 - **Not covered** are two cases p4kx rules out: a field missing altogether inside a nested value, which
   can read as a value the source leaves out, and a link to a manufacturer or a commodity whose own GUID
@@ -292,14 +294,19 @@ and without `noexec`. A host that mounts it `noexec` sets `-DZstdTempFolder=<exe
   their cell cannot be read, and preview and APPLY report the column; a value and a list the source
   leaves out are cleared.
 - [x] A contract or a ship the run creates reports the cells it cannot read.
-- [x] From one valid catalogue with a row in every dataset the reader maps, every place outside the
-  head that the reader reads is changed in turn: a field of a row left out, `null`, unreadable, of
-  another type, a fraction, `1e30`, beyond a `long`, `NaN`, negative, an unknown word, a text of 5,000
-  characters, a list with one bad entry. After the import of the valid catalogue each run ends and its
-  preview reports what its APPLY reports. A value the import cannot use replaces no stored value, and
-  a report row names it with its own record and field, except for the places `P4kFaultVerdict` lists.
-  Another usable value may only store itself or nothing, except in the columns listed there, which
-  the import derives; a usable key of another record may change any row. Changes the reader makes the same of count once.
+- [x] From one valid catalogue that states every value the import's model holds, every place outside
+  the head that the reader reads is changed in turn, in every way one of its rows allows: a field of a
+  row left out, `null`, unreadable, of another type, a fraction, `1e30`, beyond a `long`, `NaN`,
+  negative, an unknown word, a text of 5,000 characters, a list with one bad entry. The reader reads
+  each changed catalogue to its end, and the model names every value of it that has the wrong form,
+  except for the places `P4kFaultVerdict` lists with their reason.
+- [x] After the import of that valid catalogue, one change per dataset, part of the model it reaches
+  and what becomes of that part there is imported. Each run ends and its preview reports what its
+  APPLY reports. A value the import cannot use replaces no stored value, and a report row names it
+  with its own record and field, except for the places `P4kFaultVerdict` lists. Another usable value
+  may only store itself or nothing, except in the columns listed there, which the import derives; a
+  usable key of another record may change any row.
+- [x] An item whose `playability` cannot be read is reported and stays visible.
 - [x] A correction of an unreadable entry, or of an unreadable field of one, is stored for the
   reputation gains and places of a contract, the enemies and friendly fire of a faction, a perk list, a
   blueprint pool, the tiers of a contract scenario, a standing rule and the items of a shop; with a
@@ -5250,9 +5257,14 @@ GUID and component ordinal), and the occupancy a cargo item's attachment states 
 - **Ship.** A ship's sizes are those any of its mounted grids takes; a ship without such a grid has
   none (an empty list).
 - **Unknown.** The import states no sizes, so the stored ones stay (REQ-P4K-031), while the
-  catalogue lists one of the three datasets with a restricted selection or states no container,
-  and for a ship that mounts a facility the catalogue does not list, a mount without a readable
-  owner, or a grid whose mining flag, interior or limits it cannot read.
+  catalogue lists one of the three datasets with a restricted selection or states no container, for a
+  ship that mounts a facility the catalogue does not list, and for a mount or a grid that lacks a
+  field. None of these is reported.
+- **Unreadable.** The stored sizes stay and the report names the ship and `cargo_container_scu`
+  (REQ-P4K-003) when the kind or owner of one of its mounts, its list of mounts, or the kind, mining
+  flag, interior or a limit of a grid it mounts has the wrong form. So does the occupancy of a cargo
+  item in the wrong form, which leaves open what a container is: it keeps the sizes of every ship.
+  The unit `base` states no amount and is no wrong form.
 - **Origin.** The sizes take the strictest origin of the mounts, grids and container shapes they
   rest on (REQ-P4K-085); a shape several items state takes the most open of their origins.
 - **Read.** The ship catalogue projection carries the sizes (`ShipCatalogueFacts.cargoContainerScu`,
@@ -5268,9 +5280,10 @@ GUID and component ordinal), and the occupancy a cargo item's attachment states 
   facility take none; a ship without a grid stores an empty list.
 - [x] An occupancy of no whole number of SCU is no container; each size takes the shape most items
   of its volume state, and a tie the shorter box.
-- [x] An unknown mining flag, an unreadable limit, a mount of an unlisted facility or without an
-  owner, a partial dataset and a catalogue without containers state no sizes and keep the stored
-  ones.
+- [x] An absent mining flag, a limit the row lacks, a mount of an unlisted facility, a partial dataset
+  and a catalogue without containers state no sizes and keep the stored ones, unreported.
+- [x] A mining flag, a limit, an interior, a mount or an occupancy in the wrong form keeps the stored
+  sizes and is reported.
 - [x] An encrypted grid cell or container shape marks the sizes encrypted; a volume in hundredths
   of an SCU is converted.
 - [x] The hangar shows the range, a single size, and no chip without sizes.
@@ -5782,7 +5795,9 @@ shows on its own. The import stores each kind in a table of its own, written by 
 - **Unreadable.** Every run, a preview too, reports each value it cannot read as an
   `UNKNOWN_VALUE` row of the item (field `<key>.<path>`, such as `cargoGrids.capacity.scu`,
   REQ-P4K-003) and keeps the item's stored row. This holds for every cell of a cargo grid the import
-  uses, the mining mark and the limits included. The stat sources report `<dataset>.<path>`, such as
+  uses, the mining mark, the interior and the limits included, and an occupancy in the wrong form is
+  reported on every grid as `cargoGrids.containers`. A grid whose row lacks a field keeps its stored
+  row too, unreported. The stat sources report `<dataset>.<path>`, such as
   `weaponActions.actionNodes.kind.value.heatPerShot`; one unreadable cell in a row keeps everything
   that source feeds: the stats (REQ-P4K-030), the facts of its group (REQ-P4K-111) and, for the
   actions, the ammunition and its choice and the charge, all fire modes of the weapon. A state list or
@@ -5832,8 +5847,9 @@ other assignment fits, for example:
 - [x] A mode's heat and spin-up are those of its action, its penetration and falloff those of its
   ammunition; a projectile without a falloff has none, and rows differing in these values alone stay
   one entry in which the differing value is unknown.
-- [x] A charge time, a heat or a grid's mining mark the catalogue cannot read keeps the stored entries
-  or row and is reported, in a preview too.
+- [x] A charge time, a heat or a grid's mining mark, interior or limit the catalogue cannot read keeps
+  the stored entries or row and is reported, in a preview too; a field a grid's row lacks keeps the
+  row unreported.
 - [x] A turret's mark is stored with `true` and `false`; one without a mark has no row.
 - [x] A second APPLY of unchanged values writes none of the six tables.
 - [x] A second APPLY updates a changed value and removes the row of an item without the component; a

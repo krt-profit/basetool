@@ -437,7 +437,7 @@ class P4kShipFuelsTest {
         P4kSourced.absent(),
         P4kSourced.absent(),
         P4kSourced.absent(),
-        "player",
+        new P4kSourced<>("player", P4kValueOrigin.UNENCRYPTED),
         null,
         null,
         capacity,

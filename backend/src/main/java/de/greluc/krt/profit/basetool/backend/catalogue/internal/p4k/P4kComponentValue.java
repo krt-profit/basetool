@@ -32,12 +32,14 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param origin the strictest origin of the cells the values are read from (REQ-P4K-085)
  * @param unreadable the paths of the fields the catalogue states but the import cannot read; the
  *     value is not used while there is one
+ * @param untold whether the component lacks a field, so that the value is not used either
  * @param <V> the values
  */
 public record P4kComponentValue<V>(
     @Nullable V value,
     @NotNull P4kValueOrigin origin,
-    @NotNull @Unmodifiable Set<String> unreadable) {
+    @NotNull @Unmodifiable Set<String> unreadable,
+    boolean untold) {
 
   /**
    * Copies the paths.
@@ -45,8 +47,30 @@ public record P4kComponentValue<V>(
    * @param value the values
    * @param origin the origin
    * @param unreadable the unreadable fields
+   * @param untold whether the component lacks a field
    */
   public P4kComponentValue {
     unreadable = Set.copyOf(unreadable);
+  }
+
+  /**
+   * States a component that lacks no field.
+   *
+   * @param value the values
+   * @param origin the origin
+   * @param unreadable the unreadable fields
+   */
+  public P4kComponentValue(
+      @Nullable V value, @NotNull P4kValueOrigin origin, @NotNull Set<String> unreadable) {
+    this(value, origin, unreadable, false);
+  }
+
+  /**
+   * Whether a stored value outlives this one.
+   *
+   * @return {@code true} while a field cannot be read or is lacking
+   */
+  public boolean keepsStored() {
+    return untold || !unreadable.isEmpty();
   }
 }

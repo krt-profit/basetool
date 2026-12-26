@@ -168,7 +168,8 @@ public class P4kShipReconciler {
         context.getReport().covered(P4kKind.SHIP, ship);
         continue;
       }
-      String rawPlayability = ship.playability();
+      context.getReport().ifUnreadable(P4kKind.SHIP, ship, PLAYABILITY, ship.playability());
+      String rawPlayability = ship.playability().value();
       P4kShipPlayability playability = P4kClosedSet.parse(P4kShipPlayability.class, rawPlayability);
       if (rawPlayability != null && playability == null) {
         context.getReport().unknownValue(P4kKind.SHIP, ship, PLAYABILITY, rawPlayability);

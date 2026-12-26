@@ -25,6 +25,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kContractCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipStorePledges;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -200,7 +201,7 @@ final class P4kReducedParts {
   P4kCatalogue build(@NotNull P4kCatalogueHead stated) {
     P4kCatalogueHead head = rowKeys.narrow(stated);
     P4kShipStorePledges shipStorePledges = pledges.build();
-    Map<P4kCargoShape, P4kValueOrigin> containerShapes = items.containerShapes();
+    P4kSourced<Map<P4kCargoShape, P4kValueOrigin>> containerShapes = items.containerShapes();
     boolean cargoComplete = head.isComplete(P4kCatalogue.CARGO_CONTAINERS);
     return new P4kCatalogue(
         head.withCompleteness(

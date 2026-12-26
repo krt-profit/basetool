@@ -155,7 +155,7 @@ final class ScmdbP4kRecords {
         sourced("Civilian"),
         sourced(12.5),
         sourced(manufacturerGuid),
-        "player",
+        sourced("player"),
         null,
         null,
         null,

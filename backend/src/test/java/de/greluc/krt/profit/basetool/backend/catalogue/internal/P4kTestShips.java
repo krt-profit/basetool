@@ -61,7 +61,7 @@ final class P4kTestShips {
         P4kLocalisedText.unattested(null, name, null),
         null,
         P4kSourced.absent(),
-        playability,
+        P4kSourced.of(playability, P4kValueOrigin.ENCRYPTED),
         variantOf == null
             ? P4kSourced.absent()
             : new P4kSourced<>(variantOf.toString(), P4kValueOrigin.ENCRYPTED),

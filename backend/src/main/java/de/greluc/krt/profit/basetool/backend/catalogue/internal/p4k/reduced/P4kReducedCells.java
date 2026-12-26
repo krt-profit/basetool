@@ -379,6 +379,19 @@ final class P4kReducedCells {
   }
 
   /**
+   * Returns why several values together are missing.
+   *
+   * @param one the gap of one of them
+   * @param other the gap of another one
+   * @return the one that says most: a value that cannot be read before one that is not told of and
+   *     one the source leaves out
+   */
+  @NotNull
+  static P4kGap joined(@NotNull P4kGap one, @NotNull P4kGap other) {
+    return one == P4kGap.UNREADABLE || other == P4kGap.UNSTATED ? one : other;
+  }
+
+  /**
    * Whether a cell holds something the import cannot use: a value the catalogue cannot read, or one
    * its reader refuses, such as a number that is not finite.
    *

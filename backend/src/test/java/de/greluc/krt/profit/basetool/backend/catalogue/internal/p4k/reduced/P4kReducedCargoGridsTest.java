@@ -24,9 +24,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CargoGridValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kComponentValue;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -58,11 +60,17 @@ class P4kReducedCargoGridsTest {
   private static final P4kCargoShape EIGHT = shape(8, 2.5, 2.5, 2.5);
 
   /** The three containers, readable. */
-  private static final Map<P4kCargoShape, P4kValueOrigin> SHAPES =
-      Map.of(
-          ONE, P4kValueOrigin.UNENCRYPTED,
-          TWO, P4kValueOrigin.UNENCRYPTED,
-          EIGHT, P4kValueOrigin.UNENCRYPTED);
+  private static final P4kSourced<Map<P4kCargoShape, P4kValueOrigin>> SHAPES =
+      new P4kSourced<>(
+          Map.of(
+              ONE, P4kValueOrigin.UNENCRYPTED,
+              TWO, P4kValueOrigin.UNENCRYPTED,
+              EIGHT, P4kValueOrigin.UNENCRYPTED),
+          P4kValueOrigin.UNENCRYPTED);
+
+  /** What a value nobody can read is replaced with. */
+  private static final String UNREADABLE =
+      "{'state':'unreadable','value':null,'containsEncryptedSource':null}";
 
   /** A grid with no lower limit beyond the 1 SCU container. */
   private static final String SMALLEST = vector(1.25, 1.25, 1.25, false);
@@ -117,22 +125,60 @@ class P4kReducedCargoGridsTest {
   }
 
   @Test
-  void anUnknownMiningFlag_anUnreadableLimit_orAnUnreadableLowerLimit_leaveTheSizesUnknown() {
-    String unreadable = "{'state':'unreadable','value':null,'containsEncryptedSource':null}";
+  void anAbsentMiningFlag_andAnAbsentLimit_leaveTheSizesUnstated() {
     String largest = vector(2.5, 2.5, 2.5, false);
     String interior = vector(5, 5, 5, false);
-    List<JsonNode> unjudged =
+
+    for (JsonNode grid :
         List.of(
             grid(1, SMALLEST, largest, interior, null),
             grid(1, SMALLEST, "null", interior, "false"),
-            grid(1, unreadable, largest, interior, "false"));
-
-    for (JsonNode grid : unjudged) {
-      P4kReducedCargoGrids single = new P4kReducedCargoGrids();
-      single.accept(P4kReducedCargoGrids.FACILITIES, grid);
-      single.accept(P4kReducedCargoGrids.MOUNTS, mounts(1));
-      assertThat(single.containerSizes(SHIP, SHAPES, true)).isEqualTo(P4kSourced.absent());
+            grid(1, SMALLEST, largest, "null", "false"))) {
+      assertThat(sizes(grid)).isEqualTo(P4kSourced.absent());
     }
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "minPermittedItemSize",
+        "maxPermittedItemSize",
+        "interiorDimensions",
+        "miningOnly",
+        "capacity"
+      })
+  void aValueOfAGridInAnotherForm_isNamed_andOneItsRowLacksIsKept(@NotNull String field) {
+    for (String wrong : List.of(UNREADABLE, "'krt'", "[true]", cell("'krt'", false))) {
+      ObjectNode row = wholeGrid();
+      if ("capacity".equals(field)) {
+        row.putObject(field).set("scu", json(wrong));
+      } else {
+        row.set(field, json(wrong));
+      }
+
+      P4kComponentValue<CargoGridValues> grid = gridOf(row);
+
+      assertThat(grid.unreadable()).as(wrong).isNotEmpty().allMatch(path -> path.startsWith(field));
+      if (!"capacity".equals(field)) {
+        assertThat(sizes(row)).as(wrong).isEqualTo(P4kSourced.missing(P4kGap.UNREADABLE));
+      }
+    }
+    ObjectNode row = wholeGrid();
+    row.remove(field);
+
+    assertThat(gridOf(row).untold()).isTrue();
+    assertThat(gridOf(row).unreadable()).isEmpty();
+  }
+
+  @Test
+  void anAxisOfAnotherForm_isNamed_andKeepsTheSizes() {
+    ObjectNode row = wholeGrid();
+    ((ObjectNode) row.at("/interiorDimensions/value/y/value")).put("finite", "wide");
+
+    assertThat(gridOf(row).unreadable())
+        .isNotEmpty()
+        .allMatch(path -> path.startsWith("interiorDimensions"));
+    assertThat(sizes(row)).isEqualTo(P4kSourced.missing(P4kGap.UNREADABLE));
   }
 
   @Test
@@ -148,7 +194,7 @@ class P4kReducedCargoGridsTest {
   @Test
   void aMountOfAnUnlistedFacility_orWithoutAnOwner_leavesTheSizesUnknown() {
     grids.accept(P4kReducedCargoGrids.MOUNTS, mounts(7));
-    assertThat(sizes()).isEqualTo(P4kSourced.absent());
+    assertThat(sizes()).isEqualTo(P4kSourced.missing(P4kGap.UNKNOWN));
 
     P4kReducedCargoGrids ownerless = new P4kReducedCargoGrids();
     ownerless.accept(
@@ -157,8 +203,10 @@ class P4kReducedCargoGridsTest {
             "{'shipGuid':"
                 + cell("'" + SHIP + "'", false)
                 + ",'configurations':[{'kind':'facility','owner':{'ownerGuid':"
-                + "{'state':'unreadable','value':null,'containsEncryptedSource':null}}}]}"));
-    assertThat(ownerless.containerSizes(SHIP, SHAPES, true)).isEqualTo(P4kSourced.absent());
+                + UNREADABLE
+                + "}}]}"));
+    assertThat(ownerless.containerSizes(SHIP, SHAPES, true))
+        .isEqualTo(P4kSourced.missing(P4kGap.UNREADABLE));
   }
 
   @Test
@@ -168,8 +216,12 @@ class P4kReducedCargoGridsTest {
         grid(1, SMALLEST, vector(2.5, 2.5, 2.5, false), vector(5, 5, 5, false), "false"));
     grids.accept(P4kReducedCargoGrids.MOUNTS, mounts(1));
 
-    assertThat(grids.containerSizes(SHIP, SHAPES, false)).isEqualTo(P4kSourced.absent());
-    assertThat(grids.containerSizes(SHIP, Map.of(), true)).isEqualTo(P4kSourced.absent());
+    assertThat(grids.containerSizes(SHIP, SHAPES, false))
+        .isEqualTo(P4kSourced.missing(P4kGap.UNKNOWN));
+    for (P4kGap gap : P4kGap.values()) {
+      assertThat(grids.containerSizes(SHIP, P4kSourced.missing(gap), true))
+          .isEqualTo(P4kSourced.missing(gap));
+    }
   }
 
   @Test
@@ -185,7 +237,9 @@ class P4kReducedCargoGridsTest {
         P4kReducedCargoGrids.FACILITIES,
         grid(1, SMALLEST, vector(2.5, 2.5, 2.5, false), vector(5, 5, 5, false), "false"));
     readable.accept(P4kReducedCargoGrids.MOUNTS, mounts(1));
-    assertThat(readable.containerSizes(SHIP, Map.of(ONE, P4kValueOrigin.ENCRYPTED), true).origin())
+    P4kSourced<Map<P4kCargoShape, P4kValueOrigin>> encrypted =
+        new P4kSourced<>(Map.of(ONE, P4kValueOrigin.ENCRYPTED), P4kValueOrigin.UNENCRYPTED);
+    assertThat(readable.containerSizes(SHIP, encrypted, true).origin())
         .isEqualTo(P4kValueOrigin.ENCRYPTED);
   }
 
@@ -233,7 +287,7 @@ class P4kReducedCargoGridsTest {
         P4kReducedCargoGrids.FACILITIES,
         withCapacity(
             grid(1, SMALLEST, vector(5, 5, 5, false), vector(5, 5, 5, false), "false"),
-            "{'state':'unreadable','value':null,'containsEncryptedSource':null}"));
+            UNREADABLE));
 
     P4kComponentValue<CargoGridValues> grid = grids.grid(OWNER, SHAPES);
 
@@ -256,7 +310,7 @@ class P4kReducedCargoGridsTest {
 
     assertThat(grid.value()).isNull();
     assertThat(grid.unreadable()).containsExactly("kind");
-    assertThat(sizes()).isEqualTo(P4kSourced.absent());
+    assertThat(sizes()).isEqualTo(P4kSourced.missing(P4kGap.UNREADABLE));
   }
 
   @ParameterizedTest
@@ -266,14 +320,15 @@ class P4kReducedCargoGridsTest {
     setKind((ObjectNode) row.get("configurations").get(0), kind);
     grids.accept(P4kReducedCargoGrids.MOUNTS, row);
 
-    assertThat(sizes()).isEqualTo(P4kSourced.absent());
+    assertThat(sizes())
+        .isEqualTo(P4kSourced.missing(kind.isEmpty() ? P4kGap.UNKNOWN : P4kGap.UNREADABLE));
   }
 
   @Test
   void aListOfMountsThatCannotBeRead_leavesTheSizesUnknown() {
     grids.accept(P4kReducedCargoGrids.MOUNTS, ((ObjectNode) mounts()).put("configurations", 5));
 
-    assertThat(sizes()).isEqualTo(P4kSourced.absent());
+    assertThat(sizes()).isEqualTo(P4kSourced.missing(P4kGap.UNREADABLE));
   }
 
   /** Puts a kind into a row, or takes it away for an empty text. */
@@ -306,6 +361,32 @@ class P4kReducedCargoGridsTest {
   @NotNull
   private P4kSourced<List<Double>> sizes() {
     return grids.containerSizes(SHIP, SHAPES, true);
+  }
+
+  /** The sizes of the ship that mounts one grid. */
+  @NotNull
+  private static P4kSourced<List<Double>> sizes(@NotNull JsonNode grid) {
+    P4kReducedCargoGrids single = new P4kReducedCargoGrids();
+    single.accept(P4kReducedCargoGrids.FACILITIES, grid);
+    single.accept(P4kReducedCargoGrids.MOUNTS, mounts(1));
+    return single.containerSizes(SHIP, SHAPES, true);
+  }
+
+  /** What the item is as a cargo grid. */
+  @NotNull
+  private static P4kComponentValue<CargoGridValues> gridOf(@NotNull JsonNode row) {
+    P4kReducedCargoGrids single = new P4kReducedCargoGrids();
+    single.accept(P4kReducedCargoGrids.FACILITIES, row);
+    return Objects.requireNonNull(single.grid(OWNER, SHAPES));
+  }
+
+  /** A grid that states each of its values. */
+  @NotNull
+  private static ObjectNode wholeGrid() {
+    return (ObjectNode)
+        withCapacity(
+            grid(1, SMALLEST, vector(5, 5, 5, false), vector(5, 5, 5, false), "false"),
+            cell(number(12), false));
   }
 
   /**

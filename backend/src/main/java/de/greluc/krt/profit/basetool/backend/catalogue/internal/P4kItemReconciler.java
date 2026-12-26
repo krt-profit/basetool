@@ -191,7 +191,7 @@ public class P4kItemReconciler {
       @NotNull P4kRowMatcher<GameItem> matcher,
       @NotNull P4kRowIndex<GameItem> rows,
       @NotNull P4kImportContext context) {
-    String rawPlayability = item.playability();
+    String rawPlayability = item.playability().value();
     P4kItemPlayability playability = P4kClosedSet.parse(P4kItemPlayability.class, rawPlayability);
     if (rawPlayability != null && playability == null) {
       context.getReport().unknownValue(P4kKind.ITEM, item, PLAYABILITY, rawPlayability);
@@ -278,6 +278,7 @@ public class P4kItemReconciler {
             Map.entry("type", item.type()),
             Map.entry("subType", item.subType()),
             Map.entry("size", item.size()),
+            Map.entry(PLAYABILITY, item.playability()),
             Map.entry(ITEM_CLASS, item.itemClass()),
             Map.entry("mass", item.mass()))
         .forEach(cell ->
