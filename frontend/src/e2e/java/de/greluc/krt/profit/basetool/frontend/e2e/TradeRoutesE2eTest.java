@@ -71,7 +71,7 @@ class TradeRoutesE2eTest {
   private static final int WINDOW_HEIGHT = 800;
   private static final int WIDE_FROM = 1025;
 
-  /** What answers with the job of a search: its start and every read, whose address ends in a UUID. */
+  /** What answers with the job of a search: its start and every read by its UUID. */
   private static final Pattern JOB =
       Pattern.compile("/api/proxy/trade-routes/jobs/(search|[0-9a-f-]{36})$");
 

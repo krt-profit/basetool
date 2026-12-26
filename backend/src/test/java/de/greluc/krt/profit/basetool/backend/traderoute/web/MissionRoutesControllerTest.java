@@ -33,7 +33,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import de.greluc.krt.profit.basetool.backend.scope.api.RequestScopeResolver;
 import com.jayway.jsonpath.JsonPath;
 import de.greluc.krt.profit.basetool.backend.admin.api.SystemSettings;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditEvent;
@@ -56,6 +55,7 @@ import de.greluc.krt.profit.basetool.backend.orgunit.api.MembershipRole;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnit;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitMembershipRepository;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.SquadronRepository;
+import de.greluc.krt.profit.basetool.backend.scope.api.RequestScopeResolver;
 import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
 import de.greluc.krt.profit.basetool.backend.support.OrgUnitFixtures;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.MissionRouteOverview;
@@ -225,7 +225,9 @@ class MissionRoutesControllerTest {
     String before = routesOf(mission);
     role = Roles.ADMIN;
 
-    pinned = OrgUnitFixtures.persistedSquadron(squadrons, "Other " + UUID.randomUUID(), "OTHR", null).getId();
+    pinned =
+        OrgUnitFixtures.persistedSquadron(squadrons, "Other " + UUID.randomUUID(), "OTHR", null)
+            .getId();
     entityManager.flush();
     send(call, id, alpha).andExpect(status().isForbidden());
     entityManager.flush();
