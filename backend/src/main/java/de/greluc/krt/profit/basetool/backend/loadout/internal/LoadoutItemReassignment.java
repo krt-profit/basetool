@@ -62,7 +62,7 @@ public class LoadoutItemReassignment
   @Override
   public int reassignGameItem(@NotNull UUID retiredId, @NotNull UUID survivorId) {
     List<UUID> loadouts = repository.lockFreeNaming(retiredId);
-    if (loadouts.size() < repository.countNaming(retiredId)) {
+    if (!Set.copyOf(loadouts).containsAll(repository.naming(retiredId))) {
       throw new CatalogueReconciliationBusyException();
     }
     if (loadouts.isEmpty()) {

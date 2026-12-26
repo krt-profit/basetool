@@ -55,13 +55,13 @@ interface LoadoutItemReassignmentRepository extends Repository<Loadout, UUID> {
   List<UUID> lockFreeNaming(@Param("itemId") UUID itemId);
 
   /**
-   * Counts the loadouts that name an item, locked or not.
+   * Lists the loadouts that name an item, locked or not.
    *
    * @param itemId the item
-   * @return the number of loadouts
+   * @return the loadouts
    */
-  @Query(value = "SELECT count(*) " + NAMING, nativeQuery = true)
-  long countNaming(@Param("itemId") UUID itemId);
+  @Query(value = "SELECT l.id " + NAMING, nativeQuery = true)
+  List<UUID> naming(@Param("itemId") UUID itemId);
 
   /**
    * Raises the equipment counter of some loadouts.
