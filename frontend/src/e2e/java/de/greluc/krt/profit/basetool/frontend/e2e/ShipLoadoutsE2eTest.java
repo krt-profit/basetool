@@ -20,6 +20,13 @@
 package de.greluc.krt.profit.basetool.frontend.e2e;
 
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
+import static de.greluc.krt.profit.basetool.frontend.e2e.LoadoutPageActions.assertNoSidewaysScroll;
+import static de.greluc.krt.profit.basetool.frontend.e2e.LoadoutPageActions.create;
+import static de.greluc.krt.profit.basetool.frontend.e2e.LoadoutPageActions.openMore;
+import static de.greluc.krt.profit.basetool.frontend.e2e.LoadoutPageActions.openSlot;
+import static de.greluc.krt.profit.basetool.frontend.e2e.LoadoutPageActions.saveName;
+import static de.greluc.krt.profit.basetool.frontend.e2e.LoadoutPageActions.slot;
+import static de.greluc.krt.profit.basetool.frontend.e2e.LoadoutPageActions.tab;
 import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -355,30 +362,9 @@ class ShipLoadoutsE2eTest {
     assertThat(page.getByTestId("loadout-draft")).isHidden();
   }
 
-  private static Locator slot(Page page, int index) {
-    return page.getByTestId("loadout-slot").nth(index);
-  }
-
-  /** Opens the slot and the run it stands in, unless they are open. */
-  private static Locator openSlot(Page page, int index) {
-    Locator slot = slot(page, index);
-    slot.evaluate(
-        "it => { for (let at = it; at; at = at.parentElement?.closest('details')) at.open = true;"
-            + " }");
-    return slot;
-  }
-
   private static void press(Page page, Locator control) {
     control.focus();
     page.keyboard().press("Enter");
-  }
-
-  private static void assertNoSidewaysScroll(Page page) {
-    assertEquals(
-        Boolean.TRUE,
-        page.evaluate(
-            "document.documentElement.scrollWidth <= document.documentElement.clientWidth"),
-        "the page does not scroll sideways");
   }
 
   private static BrowserContext context(int width, int height) {
@@ -396,32 +382,10 @@ class ShipLoadoutsE2eTest {
     assertThat(page.getByTestId("loadout-tabs")).isVisible();
   }
 
-  private static Locator tab(Page page, String name) {
-    return page.getByTestId("loadout-tab").filter(new Locator.FilterOptions().setHasText(name));
-  }
-
-  private static void create(Page page, String name) {
-    page.getByTestId("loadout-tab-default").click();
-    page.getByTestId("loadout-create").click();
-    saveName(page, name);
-    assertThat(tab(page, name)).hasAttribute("aria-current", "page");
-  }
-
   private static void assertCurrentTabInView(Page page) {
     await()
         .atMost(SETTLED)
         .untilAsserted(
             () -> assertEquals("", page.getByTestId("loadout-tabs").evaluate(TAB_STRIP_FAULT)));
-  }
-
-  private static void openMore(Page page, String item) {
-    page.getByTestId("loadout-editor").getByTestId("overflow-menu-toggle").click();
-    page.getByTestId(item).click();
-  }
-
-  private static void saveName(Page page, String name) {
-    page.getByTestId("loadout-name").fill(name);
-    page.getByTestId("loadout-label-submit").click();
-    assertThat(page.getByTestId("loadout-label-form")).isHidden();
   }
 }
