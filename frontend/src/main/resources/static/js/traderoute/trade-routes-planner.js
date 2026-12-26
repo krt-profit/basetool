@@ -256,15 +256,15 @@ async function start() {
         },
     );
     const openFlight = () =>
-        continueFlight(
+        continueFlight(() => ({
             choices,
-            async (request, terminalId) => {
+            buildOn: async (request, terminalId) => {
                 const built = await planner.buildOn(request, terminalId);
                 if (built) requestBox.close();
                 return built;
             },
-            flightMapUrl,
-        );
+            onMap: flightMapUrl,
+        }));
     part('route-content').hidden = false;
     part('route-search').addEventListener('click', async () => {
         if (await planner.search()) requestBox.close();

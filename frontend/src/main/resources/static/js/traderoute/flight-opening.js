@@ -36,6 +36,18 @@ import { routeText } from '/js/traderoute/route-text.js';
 /** @import { FlightViewPorts } from '/js/traderoute/flight-view.js' */
 /** @import { RouteChoices } from '/js/traderoute/route-choices.js' */
 
+/**
+ * What a page opens the flight with.
+ *
+ * @typedef {object} OpeningTools
+ * @property {RouteChoices} choices the choices, which know the terminals and commodities
+ * @property {BuildOn} buildOn starts a route where the flight ended
+ * @property {FlightViewPorts['onMap']} [onMap] names the starmap with the flight, left out over the map
+ */
+
+/** The opening that is under way, null while none is. */
+let opening = /** @type {Promise<void> | null} */ (null);
+
 /** Takes the flight out of the address, so a reload does not open it again. */
 function forgetFlight() {
     const { pathname, search } = window.location;
@@ -43,13 +55,33 @@ function forgetFlight() {
 }
 
 /**
- * Opens the flight the member flies.
+ * Opens the flight the member flies. Asking again while it is under way waits for the same opening.
  *
- * @param {RouteChoices} choices the choices, which know the terminals and commodities
- * @param {BuildOn} buildOn starts a route where the flight ended
- * @param {FlightViewPorts['onMap']} [onMap] names the starmap with the flight, left out over the map
+ * @param {() => OpeningTools | Promise<OpeningTools>} prepare gets what the page opens it with
+ * @returns {Promise<void>} settles when the flight is open or the member heard why it is not
  */
-export async function continueFlight(choices, buildOn, onMap) {
+export function continueFlight(prepare) {
+    opening ??= readAndOpen(prepare).finally(() => {
+        opening = null;
+    });
+    return opening;
+}
+
+/**
+ * Reads the flight and opens it.
+ *
+ * @param {() => OpeningTools | Promise<OpeningTools>} prepare gets what the page opens it with
+ */
+async function readAndOpen(prepare) {
+    /** @type {OpeningTools} */
+    let tools;
+    try {
+        tools = await prepare();
+    } catch (_ignored) {
+        showFrontendErrorToast(routeText('flight.lost'));
+        return;
+    }
+    const { choices, buildOn, onMap } = tools;
     const read = await memberFlight.read();
     if (!read || !memberFlight.flight) {
         showFrontendErrorToast(routeText(read ? 'flight.none' : 'flight.lost'));

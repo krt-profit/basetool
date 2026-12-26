@@ -48,6 +48,9 @@ const LAYER = 'flight-layer';
  * @property {() => void} [onClosed] hears that the layer closed
  */
 
+/** Lets go of the view the layer holds, null while it holds none. */
+let letGo = /** @type {(() => void) | null} */ (null);
+
 /**
  * Finds a part of the layer.
  *
@@ -65,11 +68,13 @@ function viewHost() {
 
 /**
  * Opens a flight over the page. The layer closes with its button or once the flight is over; a flight
- * that ends here shows its end first.
+ * that ends here shows its end first. A view that is still open gives way, and hears so before the new
+ * one opens.
  *
  * @param {FlightViewPorts & FlightLayerPorts} ports what the view and the layer work with
  */
 export function openFlight(ports) {
+    letGo?.();
     const { store, heading, showEnd, onClosed } = ports;
     const layer = part(LAYER);
     const content = part(`${LAYER}-content`);
@@ -118,16 +123,16 @@ export function openFlight(ports) {
         unlisten();
         view.leave();
     };
-    layer.addEventListener(
-        'close',
-        () => {
-            open = false;
-            leave();
-            content.replaceChildren();
-            onClosed?.();
-        },
-        { once: true },
-    );
+    const gone = () => {
+        layer.removeEventListener('close', gone);
+        letGo = null;
+        open = false;
+        leave();
+        content.replaceChildren();
+        onClosed?.();
+    };
+    letGo = gone;
+    layer.addEventListener('close', gone);
     name();
     krtModal.open(layer, { focus: host.querySelector('#flight-step') });
 }

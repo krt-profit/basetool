@@ -374,6 +374,10 @@ class MiniElement {
         (this.listeners[type] ??= []).push(hear);
     }
 
+    removeEventListener(type, hear) {
+        this.listeners[type] = (this.listeners[type] ?? []).filter((each) => each !== hear);
+    }
+
     /** Sends an event that bubbles. */
     fire(type, extra = {}) {
         const event = { type, target: this, preventDefault() {}, ...extra };

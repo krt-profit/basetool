@@ -19,27 +19,27 @@
 
 /** Opens the flight view over the starmap (REQ-TRADE-155, REQ-TRADE-194). */
 
-import { showFrontendErrorToast } from '/js/kernel/toast.js';
 import { buildInPlanner } from '/js/traderoute/flight-next.js';
 import { continueFlight } from '/js/traderoute/flight-opening.js';
 import { readRouteChoices } from '/js/traderoute/route-reads.js';
-import { routeText } from '/js/traderoute/route-text.js';
 
 /** @import { RouteChoices } from '/js/traderoute/route-choices.js' */
 
 /** The choices of the planner, once a flight was opened. */
-let choices = /** @type {RouteChoices | null} */ (null);
+let read = /** @type {RouteChoices | null} */ (null);
 
-/** Opens the flight view. What a route can name is read the first time. */
-export async function openFlightView() {
-    try {
-        choices ??= await readRouteChoices();
-    } catch (_ignored) {
-        showFrontendErrorToast(routeText('flight.lost'));
-        return;
-    }
-    const { historySteps } = choices.limits;
-    await continueFlight(choices, (request, terminalId) =>
-        buildInPlanner(request, terminalId, historySteps),
-    );
+/**
+ * Opens the flight view. What a route can name is read the first time.
+ *
+ * @returns {Promise<void>} settles when it is open or the member heard why it is not
+ */
+export function openFlightView() {
+    return continueFlight(async () => {
+        const choices = (read ??= await readRouteChoices());
+        const { historySteps } = choices.limits;
+        return {
+            choices,
+            buildOn: (request, terminalId) => buildInPlanner(request, terminalId, historySteps),
+        };
+    });
 }

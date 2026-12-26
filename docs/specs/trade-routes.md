@@ -3453,11 +3453,15 @@ label is in both message bundles. Phone means up to 768 px.
 - The money line of REQ-TRADE-142.
 - A reader's view reads "Live · nur ansehen", with disabled checkboxes and no step buttons.
 - It shows the small map (REQ-TRADE-195) and "Auf der Sternenkarte" (REQ-TRADE-188).
+- A page shows one flight view at a time. Asking again while it opens waits for the same view; one that
+  opens while another is open takes its place, and nothing late of the earlier one touches it.
 
 **Acceptance**
 
 - [x] A reader's flight view carries no enabled write control.
   *`flight-view.test.mjs`.*
+- [x] Two presses open one flight view, on the planner and on the starmap.
+  *`flight-layer.test.mjs`, `flight-on-map.test.mjs`.*
 
 #### REQ-TRADE-156 — At a stop the flight view lists the loading jobs to tick
 

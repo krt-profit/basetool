@@ -21,7 +21,7 @@
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { bundleModule } from './flatten-module.mjs';
+import { bundleModule, UI_STUBS } from './flatten-module.mjs';
 import { flight, later, load as job } from './flight-harness.mjs';
 import { miniDocument } from './mini-dom.mjs';
 import { load, stop } from './route-harness.mjs';
@@ -102,8 +102,10 @@ const VIEW = bundleModule('traderoute/starmap-route.js', {
     '/js/kernel/toast.js':
         'export const showFrontendErrorToast = (text) => window.toasts.push(text);',
     '/js/traderoute/rating-report.js': 'export const openReportDialog = () => {};',
-    '/js/traderoute/flight-opening.js':
-        'export const continueFlight = async (...asked) => { window.views.push(asked); };',
+    '/js/kernel/krt-modal.js': UI_STUBS['/js/kernel/krt-modal.js'].replace('const', 'export const'),
+    '/js/kernel/krt-searchable-select.js': 'export const krtSearchableSelect = () => {};',
+    '/js/traderoute/flight-layer.js':
+        'export const openFlight = (ports) => window.views.push(ports);',
     '/js/traderoute/route-reads.js':
         'export const readRatings = () => window.krtFetch.getJson("/api/proxy/ratings");\nexport const readRouteChoices = () => window.readChoices();',
     '/js/traderoute/member-flight.js': `
@@ -370,6 +372,22 @@ test('open loading jobs open the flight view over the map', async () => {
     assert.equal(page.window.views.length, 2);
     assert.equal(page.window.reads, 1, 'the choices are read once');
     assert.deepEqual(page.backend.steps, []);
+});
+
+test('pressing again while the choices are read opens one flight view', async () => {
+    const page = await openFlight(flying());
+    const { readChoices } = page.window;
+    const read = Promise.withResolvers();
+    page.window.readChoices = async () => {
+        await read.promise;
+        return readChoices();
+    };
+    await page.press('view');
+    await page.press('view');
+    read.resolve();
+    await page.rest();
+    assert.equal(page.window.views.length, 1);
+    assert.equal(page.window.reads, 1);
 });
 
 test('choices that cannot be read leave the map and are read again', async () => {
