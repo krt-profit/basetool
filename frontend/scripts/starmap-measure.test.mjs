@@ -65,7 +65,7 @@ const refusal = (status, extra = {}) => ({
 });
 
 /** A measurement over the objects a to l of one loaded system, and what it did. */
-function chainOf({ ask = answered, state = 'ready' } = {}) {
+function chainOf({ ask = answered, state = 'ready', most = 10 } = {}) {
     const objects = new Map(
         [...'abcdefghijkl'].map((id) => [id, { id, name: `Place ${id}`, systemId: 'stanton' }]),
     );
@@ -83,6 +83,7 @@ function chainOf({ ask = answered, state = 'ready' } = {}) {
         },
         stateOf: () => world.state,
         find: (id) => objects.get(id),
+        most: () => most,
         store: (points) => did.stored.push(points),
         later: (run, seconds) => {
             const wait = { run, seconds, stopped: false };
@@ -134,6 +135,13 @@ async function measured(ids, options) {
     assert.equal(measurement.add('k'), 'full', 'an eleventh point is refused by the page');
     assert.equal(measurement.view().points.length, 10);
     assert.equal(measurement.view().points.at(-1).letter, 'J');
+}
+
+{
+    const { measurement, did } = await measured('abc', { most: 3 });
+    assert.equal(measurement.add('d'), 'full', 'the server sets how many points there may be');
+    assert.equal(measurement.view().points.length, 3);
+    assert.equal(did.asked.length, 2, 'the refused point is not asked for');
 }
 
 {
@@ -447,6 +455,20 @@ for (const view of ['top', 'schema', 'globe']) {
     assert.match(panelOf(page), /about750 km/);
     assert.match(panelOf(page), /measure\.untimed\.HEIGHT/, 'a height says why it has no time');
     assert.match(panelOf(page), /measure\.estimate\.BODY_CENTRE/);
+}
+
+{
+    const page = await open({
+        measure: flown,
+        overview: () => ({ ...OVERVIEW, maxMeasuringPoints: 2 }),
+    });
+    await page.click('starmap-list', { mapId: 'stanton' });
+    page.element('starmap-measure-toggle').fire('click');
+    for (const mapId of ['twin-a', 'lorville', 'twin-b']) {
+        await page.click('starmap-list', { mapId });
+    }
+    assert.match(page.voice(), /measure\.full2/, 'the page names the limit the server sends');
+    assert.equal((panelOf(page).match(/data-measure-point=/g) || []).length, 2);
 }
 
 {

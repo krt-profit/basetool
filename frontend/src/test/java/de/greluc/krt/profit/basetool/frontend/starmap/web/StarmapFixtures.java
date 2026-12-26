@@ -45,6 +45,8 @@ class StarmapFixtures {
   static final UUID STRAY = UUID.fromString("0b1ec700-0000-4000-8000-000000000004");
   static final UUID LORVILLE = UUID.fromString("0b1ec700-0000-4000-8000-000000000005");
 
+  static final int MAX_MEASURING_POINTS = 7;
+
   static final StarmapResponse STARMAP = withHurstonNamed("Hurston");
 
   /**
@@ -71,7 +73,8 @@ class StarmapFixtures {
                     body(NAMELESS, "Hurston IX", "PLANET", null),
                     body(STRAY, "Stray", "MOON", null),
                     object(LORVILLE, "Lorville", "LANDING_ZONE", null, HURSTON)))),
-        List.of(new StarmapConnectionDto(PYRO, "Stanton Gateway", STANTON, "Pyro Gateway")));
+        List.of(new StarmapConnectionDto(PYRO, "Stanton Gateway", STANTON, "Pyro Gateway")),
+        MAX_MEASURING_POINTS);
   }
 
   /**
@@ -83,7 +86,8 @@ class StarmapFixtures {
   static StarmapResponse of(StarmapObjectDto... objects) {
     return new StarmapResponse(
         List.of(new StarmapSystemDto(STANTON, "Stanton", "decade", List.of(), List.of(objects))),
-        List.of());
+        List.of(),
+        MAX_MEASURING_POINTS);
   }
 
   /**

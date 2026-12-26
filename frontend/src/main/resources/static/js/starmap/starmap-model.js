@@ -84,6 +84,7 @@ import { BODY_KIND, GATEWAY_KIND } from '/js/starmap/starmap-kinds.js';
  * @property {{ id: string, name: string, checksum: string, counts: ApiDto<'StarmapKindCountDto'>[] }[]} systems
  *     the star systems
  * @property {ApiDto<'StarmapConnectionDto'>[]} connections the jump connections
+ * @property {number} maxMeasuringPoints how many points a measurement holds at most
  */
 
 /**
@@ -201,6 +202,8 @@ export class StarmapModel {
         this.checksums = new Map();
         /** @type {ApiDto<'StarmapConnectionDto'>[]} */
         this.connections = [];
+        /** How many points a measurement holds at most. */
+        this.maxMeasuringPoints = 0;
         /** @type {Map<string, MapObject>} */
         this.objects = new Map();
         /** @type {Map<string, MapObject[]>} */
@@ -233,7 +236,7 @@ export class StarmapModel {
     /**
      * Takes the overview over and forgets the star systems it no longer names.
      *
-     * @param {MapOverview} overview the systems and jump connections
+     * @param {MapOverview} overview the systems, the jump connections and the limit of measuring
      */
     setOverview(overview) {
         this.systems = new Map(
@@ -249,6 +252,7 @@ export class StarmapModel {
             ]),
         );
         this.connections = overview.connections;
+        this.maxMeasuringPoints = overview.maxMeasuringPoints;
         for (const id of [...this.checksums.keys()]) {
             if (!this.systems.has(id)) this.take(id, []);
         }

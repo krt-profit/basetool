@@ -145,7 +145,7 @@ class BusinessMetricsCollectorTest {
 
   @BeforeEach
   void setUp() {
-    lenient().when(starmapService.read()).thenReturn(new StarmapResponse(List.of(), List.of()));
+    lenient().when(starmapService.read()).thenReturn(new StarmapResponse(List.of(), List.of(), 10));
     registry = new SimpleMeterRegistry();
     collector =
         new BusinessMetricsCollector(

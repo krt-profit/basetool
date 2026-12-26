@@ -121180,6 +121180,10 @@
               "$ref" : "#/components/schemas/StarmapConnectionDto"
             }
           },
+          "maxMeasuringPoints" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
           "systems" : {
             "type" : "array",
             "items" : {

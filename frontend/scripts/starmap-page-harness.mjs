@@ -289,6 +289,7 @@ export const OVERVIEW = {
         },
     ],
     connections: [],
+    maxMeasuringPoints: 10,
 };
 
 /** Waits until every promise that is due has run. */

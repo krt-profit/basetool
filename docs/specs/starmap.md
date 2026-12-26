@@ -172,8 +172,9 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
 
 #### REQ-MAP-013 — The objects load system by system from one cached catalogue
 
-- An **overview** loads first: the systems with their counts, the jump connections and a checksum per
-  system. Then the chosen system loads, and the others after it unasked.
+- An **overview** loads first: the systems with their counts, the jump connections, a checksum per
+  system and how many points a measurement may have (REQ-MAP-001). Then the chosen system loads, and
+  the others after it unasked.
 - The objects carry what the browser searches and filters: names, codes, nickname, kind, position,
   equipment, terminals and shops. Details, prices, item lists and stock load only when opened.
 - While a system is missing, search, list and filters say so („Pyro wird noch geladen"), and „Keine
@@ -712,8 +713,9 @@ accepted this.
   time, the total reads "unbekannt", and the page sends no request with it. The other sections keep
   their values. Removing the point joins its neighbours and measures again. A refusal while no point is missing is a failure
   (REQ-MAP-006).
-- A measurement holds 2 to 10 points; `starmap.measure.max-points` can only lower the ten. The way between two consecutive
-  points is a **section**. Each section and the total show.
+- A measurement holds 2 to 10 points; `starmap.measure.max-points` can only lower the ten. The
+  page takes the limit from the server and names it when it refuses a point. The way between two
+  consecutive points is a **section**. Each section and the total show.
 - A measurement lives in the browser tab. It survives a reload and a change of page and ends with
   *Beenden* or with the tab. It is not in the address of the map and is stored nowhere else.
 
@@ -725,6 +727,8 @@ accepted this.
 - [x] A point an admin hides while the chain is open is marked, keeps the other sections' values and
   can be removed; the page sends no further request with it (`starmap-measure.test.mjs`).
 - [x] An eleventh point is refused by the page (`starmap-measure.test.mjs`).
+- [x] With a lower limit in the settings the page refuses the first point above it and names the limit
+  (`StarmapServiceTest`, `StarmapControllersMvcTest`, `starmap-measure.test.mjs`).
 - [x] A reload keeps the chain; a new tab starts without one (`starmap-measure.test.mjs`).
 
 #### REQ-MAP-002 — The distance of a section is the flown path
@@ -735,8 +739,8 @@ accepted this.
 - The straight line shows beside it only where it differs within one system. Between systems there is
   none, since each system has a frame of its own.
 - A section across systems names its gateways.
-- Every distance carries "≈". Bodies turn in the game while the stored positions are fixed; the help
-  says so, and a single section carries no note of its own.
+- Every distance carries "≈". Bodies turn in the game while the stored positions are fixed; a
+  sentence at the end of the measuring panel says so, and a single section carries no note of its own.
 
 **Acceptance**
 
@@ -744,6 +748,8 @@ accepted this.
   between two systems carries no straight line and names its gateways in order
   (`MeasurementServiceTest`).
 - [x] The page shows both (`starmap-measure.test.mjs`).
+- [x] The page says in German and English why a distance is approximate
+  (`StarmapControllersMvcTest`).
 
 #### REQ-MAP-003 — A celestial body is measured to its surface
 

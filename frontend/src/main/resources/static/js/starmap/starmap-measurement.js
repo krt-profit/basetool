@@ -87,15 +87,13 @@
  *     again and tells whether it could
  * @property {(systemId: string) => LoadState | 'gone'} stateOf tells whether a star system is loaded
  * @property {(id: string) => MapObject | undefined} find finds a map object
+ * @property {() => number} most tells how many points a measurement holds at most
  * @property {(points: StoredPoint[] | null) => void} store remembers the chain, or null for none
  * @property {(run: () => void, seconds: number) => () => void} later runs something after a time
  *     unless the returned function is called before
  * @property {() => void} onChange hears that something else is to be shown
  * @property {() => void} onMeasured hears that every value is there
  */
-
-/** How many points a measurement holds at most. */
-export const MAX_POINTS = 10;
 
 /** The statuses of a refusal that a missing point can cause, and of a used up budget. */
 const STATUS = { refused: 400, limited: 429 };
@@ -181,7 +179,7 @@ export class Measurement {
         const object = this.ports.find(id);
         if (!isMeasurable(object)) return 'unfit';
         if (this.points.at(-1)?.id === id) return 'same';
-        if (this.points.length >= MAX_POINTS) return 'full';
+        if (this.points.length >= this.ports.most()) return 'full';
         const { name, systemId } = object;
         this.points = [...this.points, { id, name, systemId, state: 'there' }];
         this.changed();

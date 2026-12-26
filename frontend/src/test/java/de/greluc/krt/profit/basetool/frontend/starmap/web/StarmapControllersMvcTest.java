@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.frontend.starmap.web;
 
 import static de.greluc.krt.profit.basetool.frontend.starmap.web.StarmapFixtures.HURSTON;
 import static de.greluc.krt.profit.basetool.frontend.starmap.web.StarmapFixtures.LORVILLE;
+import static de.greluc.krt.profit.basetool.frontend.starmap.web.StarmapFixtures.MAX_MEASURING_POINTS;
 import static de.greluc.krt.profit.basetool.frontend.starmap.web.StarmapFixtures.PYRO;
 import static de.greluc.krt.profit.basetool.frontend.starmap.web.StarmapFixtures.STANTON;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -66,9 +67,12 @@ import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapTradeDto;
 import java.math.BigDecimal;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentMatchers;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -150,6 +154,18 @@ class StarmapControllersMvcTest {
         .contains("/css/kernel/starmap");
   }
 
+  @ParameterizedTest
+  @CsvSource({
+    "de, Im Spiel drehen sich Planeten und Monde",
+    "en, Planets and moons turn in the game"
+  })
+  void theMeasuringPanelSaysWhyADistanceIsApproximate(Locale language, String help)
+      throws Exception {
+    mockMvc
+        .perform(get("/starmap").locale(language).with(oidcLogin()))
+        .andExpect(content().string(containsString(help)));
+  }
+
   @Test
   void aListLearnsWhichOfItsPlacesTheMapShows() throws Exception {
     mockMvc
@@ -182,7 +198,8 @@ class StarmapControllersMvcTest {
         .andExpect(jsonPath("$.systems[1].checksum").value("decade"))
         .andExpect(jsonPath("$.systems[1].counts[0].count").value(4))
         .andExpect(jsonPath("$.systems[1].objects").doesNotExist())
-        .andExpect(jsonPath("$.connections[0].firstSystemId").value(PYRO.toString()));
+        .andExpect(jsonPath("$.connections[0].firstSystemId").value(PYRO.toString()))
+        .andExpect(jsonPath("$.maxMeasuringPoints").value(MAX_MEASURING_POINTS));
   }
 
   @Test

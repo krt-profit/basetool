@@ -112,6 +112,7 @@ export class Measuring {
             stateOf: (id) =>
                 loader.overview === 'ready' ? (loader.systems.get(id) ?? 'gone') : loader.overview,
             find: (id) => model.objects.get(id),
+            most: () => model.maxMeasuringPoints,
             store: (points) => storeChain(storage, points),
             later: (run, seconds) => {
                 const timer = window.setTimeout(run, seconds * SECOND);
@@ -191,9 +192,11 @@ export class Measuring {
      * @param {string} id the map object
      */
     pick(id) {
-        const name = this.page.model.objects.get(id)?.name ?? '';
+        const { model } = this.page;
+        const name = model.objects.get(id)?.name ?? '';
         const done = this.measurement.add(id);
-        this.hint = done === 'added' ? null : mapText(`measure.${done}`, name);
+        const about = done === 'full' ? model.maxMeasuringPoints : name;
+        this.hint = done === 'added' ? null : mapText(`measure.${done}`, about);
         if (done === 'added') this.page.onPoint();
         const letter = this.measurement.view().points.at(-1)?.letter ?? '';
         this.news = this.hint ?? `${letter}: ${name}`;
