@@ -21,13 +21,14 @@
 
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { showFrontendSuccessToast } from '/js/kernel/toast.js';
-import { flownAgain, readEntry } from '/js/traderoute/flight-entry.js';
+import { entryOf, flownAgain, readEntry } from '/js/traderoute/flight-entry.js';
 import { FLIGHTS_PAGE } from '/js/traderoute/route-address.js';
 import { openSaveDialog } from '/js/traderoute/route-dialogs.js';
 import { money } from '/js/traderoute/route-format.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
 /** @import { EndedFlight } from '/js/traderoute/flight-entry.js' */
+/** @import { EndedHere } from '/js/traderoute/flight-layer.js' */
 /** @import { RouteChoices } from '/js/traderoute/route-choices.js' */
 
 /**
@@ -116,12 +117,13 @@ function endMarkup(id, { line = {} }, start) {
  * Shows the end of a flight.
  *
  * @param {HTMLElement} host the element it is drawn into
- * @param {string} id the entry of the history
+ * @param {EndedHere} ended the flight
  * @param {FlightEndPorts} ports what the screen works with
- * @returns {Promise<boolean>} whether the entry could be read
+ * @returns {Promise<boolean>} whether its entry in the history could be read
  */
-export async function showEnd(host, id, { choices, buildOn, close }) {
-    const entry = await readEntry(id);
+export async function showEnd(host, { flight, entryId }, { choices, buildOn, close }) {
+    const id = entryId ?? (await entryOf(flight));
+    const entry = id && (await readEntry(id));
     if (!entry) return false;
     const start = nextStart(entry, choices);
     krtHtml.set(host, endMarkup(id, entry, start?.name));

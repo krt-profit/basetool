@@ -53,10 +53,20 @@ import { countText, routeText } from '/js/traderoute/route-text.js';
 /** @import { PlannedShip } from '/js/traderoute/route-timeline.js' */
 
 /**
- * How long the buttons that move the convoy rest once they mean something else, in milliseconds, so the
- * second half of a double tap counts for nothing.
+ * How long the buttons of the foot rest once they mean something else, in milliseconds, so the second half
+ * of a double tap counts for nothing.
  */
 const REST = 500;
+
+/**
+ * A button of the foot.
+ *
+ * @typedef {object} FootButton
+ * @property {string} act what it does
+ * @property {string} look how it looks
+ * @property {string} text what it says
+ * @property {boolean} [barred] whether it is not possible here
+ */
 
 /**
  * What the view works with.
@@ -100,12 +110,12 @@ export class FlightView {
         this.all = false;
         /** Whether the timeline shows in the place of the step. */
         this.adjusting = false;
-        /** Whether the member is ending the flight here. */
-        this.ending = false;
-        /** Whether a step of the convoy is under way. */
-        this.stepping = false;
+        /** The button of the foot whose write is under way. */
+        this.sending = /** @type {'on' | 'back' | 'finish' | 'abandon' | null} */ (null);
         /** The flight as it was drawn last, which every control is about. */
         this.drawn = /** @type {Flight | null} */ (null);
+        /** What the buttons of the foot do and to what, as it was drawn last. */
+        this.meaning = '';
         /** The timer of the buttons that rest. */
         this.resting = /** @type {number | null} */ (null);
         krtHtml.set(
@@ -158,6 +168,11 @@ export class FlightView {
         this.bind();
         this.unlisten = ports.store.listen(draw);
         this.draw();
+    }
+
+    /** @returns {boolean} whether the member is ending the flight here */
+    get ending() {
+        return this.sending === 'finish' || this.sending === 'abandon';
     }
 
     /** Stops following the flight. */
@@ -236,11 +251,11 @@ export class FlightView {
      * @param {1 | -1} by on, or back from a leg
      */
     async move(flight, by) {
-        if (this.stepping) return;
-        this.stepping = true;
+        if (this.sending) return;
+        this.sending = by > 0 ? 'on' : 'back';
         this.draw();
         const outcome = await this.ports.store.move(flight, by);
-        this.stepping = false;
+        this.sending = null;
         if (this.settled(outcome)) this.showTop('#flight-step');
     }
 
@@ -305,11 +320,11 @@ export class FlightView {
      * @param {'finish' | 'abandon'} how at its last stop, or before
      */
     async end(flight, how) {
-        if (this.ending) return;
-        this.ending = true;
+        if (this.sending) return;
+        this.sending = how;
         this.draw();
         const outcome = await this.ports.store.end(flight, how);
-        this.ending = false;
+        this.sending = null;
         if (this.settled(outcome)) this.ports.onEnded?.(outcome.body?.historyEntryId ?? null);
     }
 
@@ -329,14 +344,17 @@ export class FlightView {
     }
 
     /**
-     * Lets the buttons of the foot rest for a moment once the convoy stands elsewhere.
+     * Lets the buttons of the foot rest for a moment once they do something else or do it to another state
+     * of the flight.
      *
      * @param {Flight} flight the flight as it is about to show
+     * @param {FootButton[]} buttons the buttons it is about to show
      */
-    rest({ id, step }) {
-        const { drawn } = this;
+    rest({ id, step }, buttons) {
+        const meaning = [id, step, ...buttons.map(({ act }) => act)].join(' ');
+        if (buttons.length === 0 || meaning === this.meaning) return;
+        this.meaning = meaning;
         const { later, cancel } = this.ports.edit;
-        if (!drawn || (drawn.id === id && drawn.step === step)) return;
         if (this.resting !== null) cancel(this.resting);
         this.resting = later(() => {
             this.resting = null;
@@ -351,12 +369,13 @@ export class FlightView {
     drawNow() {
         const { flight } = this.ports.store;
         if (!flight || (this.drawn === null && this.editor.left)) return;
-        if (this.ports.rights.fly) this.rest(flight);
         this.drawn = flight;
         const scene = this.scene(flight);
+        const buttons = this.foot(scene);
+        this.rest(flight, buttons);
         keepFocus(
             this.host,
-            () => this.patch(scene),
+            () => this.patch(scene, buttons),
             this.adjusting ? '#flight-adjust' : '#flight-step',
         );
         this.ratings.follow(flight.route?.stops ?? []);
@@ -367,8 +386,9 @@ export class FlightView {
      * Writes what differs from the last drawing.
      *
      * @param {FlightScene} scene the flight
+     * @param {FootButton[]} buttons the buttons of the foot
      */
-    patch(scene) {
+    patch(scene, buttons) {
         const said = this.part('said');
         const saying = this.saying(scene);
         if (said.textContent !== saying) said.textContent = saying;
@@ -378,21 +398,38 @@ export class FlightView {
         for (const box of this.host.querySelectorAll('[data-flight-tick]')) {
             /** @type {HTMLInputElement} */ (box).checked = box.hasAttribute('checked');
         }
-        const buttons = this.foot(scene);
         const foot = this.part('foot');
-        patchHtml(foot, krtHtml`${buttons}`);
+        patchHtml(foot, krtHtml`${buttons.map((button) => this.footButton(button))}`);
         foot.hidden = buttons.length === 0;
-        foot.setAttribute('aria-busy', String(this.stepping || this.ending));
+        foot.setAttribute('aria-busy', String(this.sending !== null));
+    }
+
+    /**
+     * Renders a button of the foot. One that is only locked for a moment keeps the focus, and the one whose
+     * write is under way says so.
+     *
+     * @param {FootButton} button the button
+     * @returns {KrtHtml} the button
+     */
+    footButton({ act, look, text, barred = false }) {
+        const locked = this.resting !== null || (this.sending !== null && act !== 'adjusted');
+        return krtHtml`<button type="button" class="btn ${look}" data-flight-act="${act}"${
+            barred ? krtHtml` disabled` : ''
+        }${locked ? krtHtml` aria-disabled="true"` : ''}>${
+            act === this.sending ? routeText('flight.job.saving') : text
+        }</button>`;
     }
 
     /**
      * Says to a screen reader what changed beside the focus.
      *
      * @param {FlightScene} scene the flight
-     * @returns {string} that an edit runs, what a new plan of the rest came from, or nothing
+     * @returns {string} that an edit runs or a step is being saved, what a new plan of the rest came from,
+     *     or nothing
      */
     saying({ flight, editing }) {
         if (editing.pending) return routeText('edit.running');
+        if (this.sending) return routeText('flight.job.saving');
         const replanned = this.news.about(flight);
         return replanned ? `${routeText('flight.card')}: ${replanned.what}` : '';
     }
@@ -418,50 +455,35 @@ export class FlightView {
      * @param {FlightScene} scene the flight
      * @returns {KrtHtml | null} that it runs, why it was not applied, or null without one
      */
-    edit({ flight, editing: { pending, refused } }) {
+    edit({ flight, editing: { pending, refused, busy } }) {
         if (pending) {
             const { markup } = workingStatus('edit.running');
             return krtHtml`<div class="alert alert-info route-status" id="flight-editing">${markup}</div>`;
         }
-        return refused && conflictBanner(refused, flight);
+        return refused && conflictBanner(refused, flight, busy);
     }
 
     /**
-     * Renders the buttons that move the convoy, end the flight or leave the timeline.
+     * Lists the buttons that move the convoy, end the flight or leave the timeline.
      *
      * @param {FlightScene} scene the flight
-     * @returns {KrtHtml[]} the buttons, none for a reader
+     * @returns {FootButton[]} the buttons, none for a reader
      */
     foot({ flight, choices, rights, editing, adjusting }) {
         const { onLeg, stop, last } = placeOf(flight);
-        const locked = this.stepping || this.ending || this.resting !== null;
-        // A button that is only locked for a moment keeps the focus.
-        const button = (
-            /** @type {string} */ act,
-            /** @type {string} */ look,
-            /** @type {string} */ text,
-            disabled = false,
-        ) =>
-            krtHtml`<button type="button" class="btn ${look}" data-flight-act="${act}"${
-                disabled ? krtHtml` disabled` : ''
-            }${locked ? krtHtml` aria-disabled="true"` : ''}>${text}</button>`;
         if (adjusting) {
-            return [
-                krtHtml`<button type="button" class="btn btn--cta" data-flight-act="adjusted">${routeText(
-                    'flight.adjust.back',
-                )}</button>`,
-            ];
+            return [{ act: 'adjusted', look: 'btn--cta', text: routeText('flight.adjust.back') }];
         }
         if (onLeg) {
             return rights.fly
                 ? [
-                      button('back', 'btn-ghost', routeText('flight.back')),
-                      button('on', 'btn--cta', routeText('flight.arrived')),
+                      { act: 'back', look: 'btn-ghost', text: routeText('flight.back') },
+                      { act: 'on', look: 'btn--cta', text: routeText('flight.arrived') },
                   ]
                 : [];
         }
         const abandon = rights.abandon
-            ? [button('abandon', 'btn-quiet-danger', routeText('flight.abandon'))]
+            ? [{ act: 'abandon', look: 'btn-quiet-danger', text: routeText('flight.abandon') }]
             : [];
         if (!rights.fly) return abandon;
         if (last) {
@@ -469,12 +491,12 @@ export class FlightView {
                 editing.busy || appendBarrier(flight, choices.limits.routeStops) !== null;
             return [
                 ...abandon,
-                button('append', 'btn-outline', routeText('flight.append'), barred),
-                button('finish', 'btn--cta', routeText('flight.finish')),
+                { act: 'append', look: 'btn-outline', text: routeText('flight.append'), barred },
+                { act: 'finish', look: 'btn--cta', text: routeText('flight.finish') },
             ];
         }
         const open = openAt(flight, stop);
         const done = open > 0 ? routeText('flight.done.open', open) : routeText('flight.done');
-        return [...abandon, button('on', 'btn--cta', done)];
+        return [...abandon, { act: 'on', look: 'btn--cta', text: done }];
     }
 }

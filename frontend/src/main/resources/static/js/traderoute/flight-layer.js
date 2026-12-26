@@ -31,12 +31,20 @@ import { routeText } from '/js/traderoute/route-text.js';
 const LAYER = 'flight-layer';
 
 /**
+ * A flight that ended in the layer.
+ *
+ * @typedef {object} EndedHere
+ * @property {Flight} flight the flight as it was last shown
+ * @property {string | null} entryId its entry in the history, null when the answer that names it was lost
+ */
+
+/**
  * What the layer needs beside the ports of the view.
  *
  * @typedef {object} FlightLayerPorts
  * @property {(flight: Flight) => string} heading names the flight in the head of the layer
- * @property {(host: HTMLElement, entryId: string, close: () => void) => Promise<boolean>} showEnd draws
- *     the end of the flight and tells whether it could
+ * @property {(host: HTMLElement, ended: EndedHere, close: () => void) => Promise<boolean>} showEnd draws the
+ *     end of the flight and tells whether it could
  * @property {() => void} [onClosed] hears that the layer closed
  */
 
@@ -69,12 +77,13 @@ export function openFlight(ports) {
     const host = viewHost();
     content.replaceChildren(host);
     let open = true;
+    let flown = store.flight;
     const close = () => krtModal.close(layer);
     const ended = async (/** @type {string | null} */ entryId) => {
         leave();
         host.inert = true;
         const end = viewHost();
-        const shown = entryId !== null && (await showEnd(end, entryId, close));
+        const shown = flown !== null && (await showEnd(end, { flight: flown, entryId }, close));
         if (!open) return;
         if (!shown) {
             showFrontendSuccessToast(routeText('flight.over'));
@@ -87,10 +96,16 @@ export function openFlight(ports) {
     };
     const view = new FlightView(host, { ...ports, onEnded: (entryId) => void ended(entryId) });
     const name = () => {
-        if (store.flight) title.textContent = heading(store.flight);
-        else if (!view.ending) close();
+        if (!store.flight) return;
+        flown = store.flight;
+        title.textContent = heading(flown);
     };
-    const unlisten = store.listen(name);
+    const unlisten = store.listen((flight, { late }) => {
+        name();
+        if (flight || view.ending) return;
+        if (late) void ended(null);
+        else close();
+    });
     const leave = () => {
         unlisten();
         view.leave();

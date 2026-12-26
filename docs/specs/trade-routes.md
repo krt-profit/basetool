@@ -3470,22 +3470,30 @@ label is in both message bundles. Phone means up to 768 px.
 - The server is the truth: without a connection a tick is refused with "Nicht gespeichert, keine
   Verbindung", and nothing is queued for later. A write that is not confirmed, whether refused, failed
   or without an answer within 10 seconds, is followed by a read: it counts when the flight is as the
-  member wanted it, else the view says why. While a tick is under way its row says so.
+  member wanted it, else the view says why. A write that got no answer or a server error may still
+  arrive, so the view says that this is unclear, never that it is not saved. When a later read shows
+  it, it is the member's own change: "Doch gespeichert", no toast about another device, and the end
+  screen for an end. While a tick is under way its row says so, and so does the button of a step or an
+  end.
 - "Ausverkauft" per buy job and "Keine Nachfrage" per sell job open the mark dialog with its report
   offer (REQ-TRADE-059, REQ-TRADE-130). The stop time shows.
 - Opened from the starmap for its open loading jobs (REQ-TRADE-194), the flight view lies over the map
   and closes back to it.
 - Footer CTA "Stopp erledigt (n offen)"; "Flug abbrechen" as quiet danger with a confirmation, for a
-  mission flight only for managers. While a step is under way and for half a second after the convoy
-  stands elsewhere, the footer takes no tap, so a double tap takes one step.
+  mission flight only for managers. While a step is under way and for half a second after its buttons
+  began to do something else, the footer takes no tap, so a double tap takes one step and one on
+  "Zurück zum Flug" or on what opens the view none.
 
 **Acceptance**
 
 - [x] One tap ticks a loading job with the planned quantity and price.
   *`flight-ticks.test.mjs`.*
-- [x] A double tap on "Stopp erledigt" takes one step.
+- [x] A double tap on "Stopp erledigt" takes one step, one on "Zurück zum Flug" none.
   *`flight-seen.test.mjs`.*
 - [x] A tick the server stored counts although its answer was an error or got lost.
+  *`flight-store.test.mjs`, `flight-seen.test.mjs`.*
+- [x] A write that arrives after its error or its time counts as the member's own, and a late end shows
+  the end screen.
   *`flight-store.test.mjs`, `flight-seen.test.mjs`.*
 
 #### REQ-TRADE-157 — On a leg the flight view shows the way and what follows
@@ -3518,7 +3526,8 @@ label is in both message bundles. Phone means up to 768 px.
   changed since refuses the write and is never aimed at something else.
 - **"Erneut ausführen" repeats what was asked for,** not the old list of stops: moving, removing,
   fixing, inserting, marking or taking an alternative is about its terminals and runs on the route as
-  it is now. Where the terminal is gone or already reached the view says so and asks for nothing.
+  it is now. Where the terminal is gone or already reached the view says so and asks for nothing. While
+  another write of the route is under way both buttons wait, and the edit stays.
 - "Flug inzwischen geändert" (REQ-TRADE-146) is a danger banner that names what changed and on which
   device ("Dein Handy hat … abgehakt, während deine Änderung lief.") and the step not applied, with
   "Erneut ausführen" and "Verwerfen". An exchange client is named by its name, a device nobody knows

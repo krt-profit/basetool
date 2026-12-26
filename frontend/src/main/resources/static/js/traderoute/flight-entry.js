@@ -78,6 +78,24 @@ export function flownAgain(id) {
 }
 
 /**
+ * Finds the entry of a flight whose end was not answered. A member flies one flight after the other, so it is
+ * the first one that ended after the flight was last seen.
+ *
+ * @param {ApiDto<'MemberFlight'>} flight the flight as it was last seen
+ * @returns {Promise<string | null>} the entry, or null when none can be read
+ */
+export async function entryOf({ lastWriteAt = '' }) {
+    const since = Date.parse(lastWriteAt);
+    try {
+        /** @type {ApiDto<'FlightHistoryLine'>[]} */
+        const entries = await krtFetch.getJson(ENTRIES);
+        return entries.filter(({ endedAt = '' }) => Date.parse(endedAt) > since).at(-1)?.id ?? null;
+    } catch (_ignored) {
+        return null;
+    }
+}
+
+/**
  * Reads an ended flight.
  *
  * @param {string} id the entry

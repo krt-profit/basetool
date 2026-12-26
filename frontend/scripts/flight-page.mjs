@@ -67,10 +67,11 @@ function hold({ did }, element) {
  *
  * @param {object | null} state the flight, or null when the member flies nothing
  * @param {Record<string, (payload: any) => object>} [answers] what the backend answers beside it
- * @param {object} [page] what else the page opens with
+ * @param {object} [page] what else the page opens with, and `rested: false` for one whose buttons still
+ *     rest
  * @returns {Promise<any>} the page with the flight the backend holds in `held.state`
  */
-export async function openFlight(state, answers = {}, page = {}) {
+export async function openFlight(state, answers = {}, { rested = true, ...page } = {}) {
     const held = { state };
     const opened = await openPage({
         templates: [
@@ -92,6 +93,7 @@ export async function openFlight(state, answers = {}, page = {}) {
         },
         ...page,
     });
+    if (rested) await elapse(opened, REST);
     const view = () => opened.document.getElementById('flight-layer-content');
     return {
         ...opened,

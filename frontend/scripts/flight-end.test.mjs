@@ -212,6 +212,23 @@ test('an end whose entry nobody can show closes the layer and says so', async ()
     assert.match(page.did.successes.at(-1), /^flight\.over/);
 });
 
+test('an end whose answer was lost shows the entry of the flight', async () => {
+    const { line } = ended('FINISHED');
+    const page = await openEnding(atEnd(['a', 'b']), 'FINISHED', {
+        [FINISH]: () => {
+            page.held.state = null;
+            return { status: 502 };
+        },
+        'GET /api/proxy/trade-routes/flight-history': () => ({
+            body: [{ ...line, id: 'e1', endedAt: '2026-01-01T12:00:00Z' }],
+        }),
+    });
+    await page.press('[data-flight-act="finish"]');
+    assert.match(page.text(), new RegExp(TITLE));
+    assert.equal(page.did.closed.length, 0);
+    assert.deepEqual(page.did.errors, []);
+});
+
 test('a refused end leaves the flight on the page', async () => {
     const page = await openEnding(atEnd(['a', 'b']), 'FINISHED', {
         [FINISH]: () => ({ status: 409 }),

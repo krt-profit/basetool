@@ -72,7 +72,7 @@ export async function continueFlight(choices, buildOn) {
             toUnit: (route, title, unitId) => openUnitDialog(route, title, unitId, () => {}),
         },
         heading: flightHeading,
-        showEnd: (host, entryId, close) => showEnd(host, entryId, { choices, buildOn, close }),
+        showEnd: (host, ended, close) => showEnd(host, ended, { choices, buildOn, close }),
         onClosed: forgetFlight,
     });
 }

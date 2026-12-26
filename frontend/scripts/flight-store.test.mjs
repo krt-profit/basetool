@@ -316,18 +316,127 @@ test('a change of the route the server stored counts although it answered with a
     }
 });
 
-test('a write the server did not store after an error is refused', async () => {
-    const before = flight(['a', 'b']);
-    const { store, backend } = await opened(before);
-    const write = store.move(before, 1);
-    await backend.answer(500, { detail: 'broken' });
-    await backend.answer(200, before);
-    assert.deepEqual(await write, { ok: false, reason: 'refused', message: 'broken' });
+/** Sends a write that nobody confirms and that the flight does not show. */
+async function unconfirmed(before, send, status = 504) {
+    const page = await opened(before);
+    const write = send(page.store);
+    await page.backend.answer(status, { detail: 'broken' });
+    await page.backend.answer(200, before);
+    assert.deepEqual(await write, { ok: false, reason: 'unknown' });
+    const show = async (state) => {
+        page.store.read();
+        await page.backend.answer(state ? 200 : 204, state);
+        return page.heard.at(-1);
+    };
+    return { ...page, show };
+}
+
+/** The flight once its first loading job is ticked. */
+const ticked = (before, extra = {}, minute = 1) =>
+    later(
+        before,
+        {
+            loadingJobs: [
+                { ...before.loadingJobs[0], actualScu: 10, actualPrice: 5, version: 1, ...extra },
+                before.loadingJobs[1],
+            ],
+        },
+        minute,
+    );
+const TICK = { ticked: true, scu: 10, price: 5 };
+
+test('an unconfirmed write the flight does not show may still arrive, and is an own one then', async () => {
+    const before = flight(['a', 'b'], { routeCounter: 4 });
+    const [buy] = before.loadingJobs;
+    for (const status of [0, 500, 502, 503, 504]) {
+        for (const [send, arrived] of [
+            [(store) => store.tick(before, buy, TICK), ticked(before)],
+            [(store) => store.move(before, 1), later(before, { step: 1 })],
+            [(store) => store.end(before, 'abandon'), null],
+            [(store) => store.end(before, 'finish'), null],
+        ]) {
+            const { show } = await unconfirmed(before, send, status);
+            const { shown, foreign, late } = await show(arrived);
+            assert.deepEqual([shown?.step, foreign, late], [arrived?.step, false, true]);
+        }
+    }
 });
 
-test('a write that takes too long ends, and its late answer is read', async () => {
+test('a start nobody confirmed may still arrive', async () => {
+    const started = flight(['a', 'b']);
+    const request = { jobId: 'job', routeIndex: 0, sourceKind: 'COMPUTED' };
+    const { store, backend, heard } = await opened(null);
+    const write = store.start(request, null);
+    await backend.answer(504, { detail: 'broken' });
+    await backend.answer(204);
+    assert.deepEqual(await write, { ok: false, reason: 'unknown' });
+    store.read();
+    await backend.answer(200, started);
+    assert.deepEqual([heard.at(-1).foreign, heard.at(-1).late], [false, true]);
+});
+
+test('an open write that can no longer arrive makes no foreign change an own one', async () => {
     const before = flight(['a', 'b']);
-    const { store, backend, timers, giveUp } = await opened(before);
+    const [buy] = before.loadingJobs;
+    const { show } = await unconfirmed(before, (store) => store.tick(before, buy, TICK));
+    const other = await show(ticked(before, { actualScu: 3 }));
+    assert.deepEqual([other.foreign, other.late], [true, false]);
+    const same = await show(ticked(before, { version: 2 }, 2));
+    assert.deepEqual([same.foreign, same.late], [true, false]);
+});
+
+test('an open write is announced once', async () => {
+    const before = flight(['a', 'b', 'c']);
+    const { show } = await unconfirmed(before, (store) => store.move(before, 1));
+    assert.equal((await show(later(before, { step: 1 }))).late, true);
+    assert.equal((await show(later(before, { step: 0 }, 2))).late, false);
+    const again = await show(later(before, { step: 1 }, 3));
+    assert.deepEqual([again.foreign, again.late], [true, false]);
+});
+
+test('a write asked for again settles the open one without a word', async () => {
+    const before = flight(['a', 'b']);
+    const [buy] = before.loadingJobs;
+    const { store, backend, heard } = await unconfirmed(before, (held) =>
+        held.tick(before, buy, TICK),
+    );
+    const again = store.tick(before, buy, TICK);
+    await backend.answer(409, { detail: 'stale' });
+    await backend.answer(200, ticked(before));
+    assert.deepEqual(await again, { ok: true });
+    assert.deepEqual([heard.at(-1).foreign, heard.at(-1).late], [false, false]);
+});
+
+test('an open write shows up with the answer to another one', async () => {
+    const before = flight(['a', 'b']);
+    const [buy] = before.loadingJobs;
+    const { store, backend, heard } = await unconfirmed(before, (held) =>
+        held.tick(before, buy, TICK),
+    );
+    const move = store.move(before, 1);
+    await backend.answer(200, { ...ticked(before), step: 1 });
+    assert.equal((await move).ok, true);
+    assert.deepEqual([heard.at(-1).foreign, heard.at(-1).late], [false, true]);
+});
+
+test('a refusal that comes too late closes the open write', async () => {
+    const before = flight(['a', 'b']);
+    const { store, backend, heard, giveUp } = await opened(before);
+    const write = store.move(before, 1);
+    await settle();
+    await giveUp();
+    await backend.answer(409, { detail: 'stale' });
+    await backend.answer(200, before);
+    assert.deepEqual(await write, { ok: false, reason: 'changed', message: 'stale' });
+    await backend.answer(200, before);
+    store.read();
+    await backend.answer(200, later(before, { step: 1 }));
+    assert.deepEqual([heard.at(-1).foreign, heard.at(-1).late], [true, false]);
+});
+
+test('a write that takes too long is open, and its late answer is read', async () => {
+    const before = flight(['a', 'b']);
+    const { store, backend, timers, giveUp, heard } = await opened(before);
     const late = store.move(before, 1);
     const next = store.move(before, 1);
     await settle();
@@ -339,12 +448,13 @@ test('a write that takes too long ends, and its late answer is read', async () =
     await backend.answer(200, moved);
     assert.equal(backend.sent.length, 2, 'the answer given up is the one still open');
     await backend.answer(200, before);
-    assert.deepEqual(await late, { ok: false, reason: 'offline', message: null });
+    assert.deepEqual(await late, { ok: false, reason: 'unknown' });
 
     await backend.answer(200, moved);
     assert.equal((await next).ok, true);
     await backend.answer(200, moved);
     assert.equal(store.flight.step, 1);
+    assert.equal(heard.at(-1).foreign, false);
     assert.equal(timers.size, 0);
 });
 
@@ -389,7 +499,7 @@ test('a flight starts for the one the member was asked about, also when only the
     const request = { jobId: 'job', routeIndex: 0, sourceKind: 'COMPUTED' };
     for (const [shown, outcome] of [
         [started, { ok: true }],
-        [before, { ok: false, reason: 'refused', message: 'broken' }],
+        [before, { ok: false, reason: 'unknown' }],
     ]) {
         const { store, backend } = await opened(before);
         const write = store.start(request, 'flight-1');

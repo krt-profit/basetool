@@ -311,11 +311,13 @@ export class FlightEditor {
     }
 
     /**
-     * Runs the edit that was not applied on the flight as the member sees it now.
+     * Runs the edit that was not applied on the flight as the member sees it now. While something changes
+     * the route already, the edit stays.
      *
      * @param {Flight} flight the flight
      */
     again(flight) {
+        if (this.busy) return;
         const { refused } = this;
         this.drop();
         void refused?.again(flight);

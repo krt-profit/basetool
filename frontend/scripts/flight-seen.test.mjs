@@ -24,7 +24,7 @@
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { flight, later } from './flight-harness.mjs';
+import { flight, later, load } from './flight-harness.mjs';
 import { FLIGHT, openFlight } from './flight-page.mjs';
 import { job, route, stop, trade } from './route-harness.mjs';
 
@@ -296,4 +296,142 @@ test('a tick at a stop the convoy left meanwhile says why and shows where it is'
     await page.settle();
     assert.equal(page.did.errors.at(-1), 'not here');
     assert.match(page.view().querySelector('#flight-step').textContent, /flight\.leg\.to/);
+});
+
+/** Opens the timeline of a flight and leaves it with a double tap on "Zurück zum Flug". */
+async function doubleTapBack(state, answers) {
+    const page = await openFlight(state, answers);
+    await page.press('[data-flight-act="adjust"]');
+    await page.elapse(500);
+    page.view().querySelector('[data-flight-act="adjusted"]').click();
+    page.view().querySelector('[data-flight-foot]').children.at(-1).click();
+    await page.settle();
+    return page;
+}
+
+test('a double tap on "Zurück zum Flug" neither moves the convoy nor ends the flight', async () => {
+    const moving = await doubleTapBack(flight(['a', 'b', 'c']), {});
+    assert.deepEqual(moving.asked(MOVE), []);
+    await moving.press('[data-flight-act="on"]');
+    assert.equal(moving.asked(MOVE).length, 1);
+
+    const done = (id, at, side) => load(id, at, side, { actualScu: 10, actualPrice: 5 });
+    const last = await doubleTapBack(
+        flight(['a', 'b'], {
+            step: 2,
+            loadingJobs: [done('buy', 0, 'PURCHASE'), done('sell', 1, 'SALE')],
+        }),
+        {},
+    );
+    assert.deepEqual(last.asked(`POST ${FLIGHT}/flight-1/finish`), []);
+    assert.equal(
+        last.view().querySelector('[data-flight-act="finish"]').getAttribute('aria-disabled'),
+        'true',
+    );
+});
+
+test('a tap that opens the flight does not press the button that appears under it', async () => {
+    const page = await openFlight(flight(['a', 'b']), {}, { rested: false });
+    page.view().querySelector('[data-flight-act="on"]').click();
+    await page.settle();
+    assert.deepEqual(page.asked(MOVE), []);
+});
+
+test('an edit to run again waits for the write that is under way', async () => {
+    const state = flight(['a', 'b', 'c', 'd'], { routeCounter: 4, undoSteps: 1 });
+    const undone = Promise.withResolvers();
+    const page = await outrunPage(state, ['a', 'b', 'x', 'c', 'd'], {
+        [`POST ${FLIGHT}/flight-1/undo`]: () => ({
+            body: { ...page.held.state, undoSteps: 0, routeCounter: 6 },
+            after: undone.promise,
+        }),
+    });
+    await page.press('[data-route-edit="down"][data-stop="2"]');
+    page.held.state = { ...page.held.state, undoSteps: 1 };
+    await page.signal();
+    await page.press('[data-route-edit="undo"]');
+    const act = (name) => page.view().querySelector(`[data-flight-act="${name}"]`);
+    for (const name of ['again', 'drop']) {
+        assert.equal(act(name).getAttribute('aria-disabled'), 'true', name);
+        await page.press(`[data-flight-act="${name}"]`);
+    }
+    assert.equal(page.asked(REPLAN).length, 1);
+
+    undone.resolve();
+    await page.settle();
+    assert.equal(act('again').getAttribute('aria-disabled'), null);
+    assert.equal((await page.again()).edit.base.routeCounter, 6);
+});
+
+test('a tick that arrives after its error is the own one, whoever tells of it', async () => {
+    const state = flight(['a', 'b']);
+    const page = await openFlight(state, {
+        [TICK]: () => ({ status: 504, body: { detail: 'late' } }),
+    });
+    const box = () => page.view().querySelector('[data-flight-tick="buy"]');
+    box().checked = true;
+    box().fire('change');
+    await page.settle();
+    assert.match(page.did.errors.at(-1), /^flight\.not\.unknown/);
+    assert.equal(box().checked, false);
+
+    const [buy, sell] = state.loadingJobs;
+    page.held.state = later(state, {
+        loadingJobs: [{ ...buy, actualScu: 10, actualPrice: 5, version: 1 }, sell],
+    });
+    await page.signal();
+    assert.equal(box().checked, true);
+    assert.equal(page.did.successes.length, 1);
+    assert.match(page.did.successes[0], /^flight\.late/);
+});
+
+test('an end that arrives late shows the end of the flight', async () => {
+    const line = (id, endedAt) => ({ id, endedAt, title: `Flug ${id}`, outcome: 'ABANDONED' });
+    for (const [act, step] of [
+        ['abandon', 0],
+        ['finish', 2],
+    ]) {
+        const state = flight(['a', 'b'], { step, loadingJobs: [] });
+        const entries = '/api/proxy/trade-routes/flight-history';
+        const own = line('own', '2026-01-01T12:00:00Z');
+        const page = await openFlight(state, {
+            [`POST ${FLIGHT}/flight-1/${act}`]: () => ({ status: 504 }),
+            [`GET ${entries}`]: () => ({
+                body: [
+                    line('newer', '2026-01-01T13:00:00Z'),
+                    own,
+                    line('older', state.lastWriteAt),
+                ],
+            }),
+            [`GET ${entries}/own`]: () => ({ body: { line: own } }),
+        });
+        await page.press(`[data-flight-act="${act}"]`);
+        assert.match(page.did.errors.at(-1), /^flight\.not\.unknown/);
+        assert.deepEqual(page.did.closed, []);
+
+        page.held.state = null;
+        await page.signal();
+        assert.match(page.text(), /Flug own/, act);
+        assert.deepEqual(page.did.closed, []);
+        assert.equal(page.did.successes.length, 1);
+        assert.match(page.did.successes[0], /^flight\.late/);
+    }
+});
+
+test('a step that waits behind a hung write says so on its button', async () => {
+    const answer = Promise.withResolvers();
+    const state = flight(['a', 'b', 'c']);
+    const page = await openFlight(state, {
+        [TICK]: () => ({ status: 200, after: answer.promise }),
+    });
+    const box = page.view().querySelector('[data-flight-tick="buy"]');
+    box.checked = true;
+    box.fire('change');
+    await page.press('[data-flight-act="on"]');
+    assert.match(
+        page.view().querySelector('[data-flight-act="on"]').textContent,
+        /^flight\.job\.saving/,
+    );
+    assert.match(page.view().querySelector('[role="status"]').textContent, /flight\.job\.saving/);
+    assert.deepEqual(page.asked(MOVE), []);
 });
