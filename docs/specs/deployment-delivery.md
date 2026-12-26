@@ -4583,13 +4583,18 @@ million rule evaluations, the step took 10 to 18 minutes and a run was cancelled
   files. 12 million keep the step at about a third of the limit on the slowest runner measured.
 - **A test evaluates no finer than its rule needs.** A file may raise `evaluation_interval` above
   the default `1m` when the interval divides every `eval_time` in it and the `for:` and
-  `keep_firing_for:` of each alert it tests, and the tested alert reads no recorded series. A
-  silent result on that grid is silent on the one-minute grid, and an alert that fires on the
-  one-minute grid fires on it.
+  `keep_firing_for:` of each alert it tests, and the tested alert reads no recorded series, unless
+  the recording rule stands before the alert in the same rule group. A silent result on that grid is
+  silent on the one-minute grid, and an alert that fires on the one-minute grid fires on it.
 - **Every test group sets its own input `interval:`**, which otherwise follows
   `evaluation_interval`. On a grid finer than that interval, a group whose alert reads an instant
   selector takes inputs at most 5 minutes apart, Prometheus' lookback, so that the selector finds a
   sample at every evaluation.
+- **A test evaluates no longer than its rule needs.** A group that only waits for an age starts
+  shortly before its check with `start_timestamp`. Cases of one alert over the same long timeline
+  share a group, one label value per case, and the group asserts the exact set of firing alerts. A
+  long group whose alert allows a coarse grid does not share a file with short ones that need a
+  fine one.
 - **The tests stay in `Container checks`**, so the required check keeps its name.
 
 **Acceptance**
@@ -4605,6 +4610,8 @@ million rule evaluations, the step took 10 to 18 minutes and a run was cancelled
   one-domain audit files share one timeline in two files. Every silent case fails once its input
   is changed so that the alert should fire, every changed file also passes at 30 seconds, and the
   total is 8.6 million.
+- [x] The rule tests of `main` cost 4.4 instead of 11.0 million rule evaluations with every case
+  kept: each broken variant of a tested rule that failed the tests before fails them still.
 - [ ] On the pull request, the unit-test step of `Container checks` takes at most a third of the
   10.3 to 17.6 minutes it took on 2026-12-02.
 

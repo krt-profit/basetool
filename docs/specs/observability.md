@@ -5006,6 +5006,7 @@ alerts never carry `source="P4K"`.
 `ConceptOverrideBusinessGaugesTest`, `P4kRejectionsTest`, `BusinessMetricsCollectorTest`,
 `AdminP4kImportDueMvcTest` · `monitoring/prometheus/alerts/business.yml`,
 `monitoring/prometheus/tests/p4k_catalogue_alerts_test.yml`,
+`monitoring/prometheus/tests/p4k_import_old_refusal_test.yml`,
 `monitoring/grafana/dashboards/12-p4k-catalogue.json` · **Related:** REQ-OBS-006, REQ-OBS-011,
 REQ-OBS-023, REQ-P4K-087 · **Issues:** #2895, #2896, #3034, #3729
 

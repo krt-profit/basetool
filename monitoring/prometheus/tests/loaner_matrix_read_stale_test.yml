@@ -6,15 +6,16 @@ evaluation_interval: 10m
 tests:
   - name: fires - the last complete read of the RSI loaner article is more than 8 days old
     interval: 5m
+    start_timestamp: 777600
     input_series:
       - series: 'basetool_catalogue_attempt_last_complete_timestamp_seconds{source="RSI",aggregate="LOANER_MATRIX"}'
-        values: "3600x2880"
+        values: "3600x24"
       - series: 'basetool_scheduled_job_enabled{task="loaner_matrix_sync"}'
-        values: "1x2880"
+        values: "1x24"
       - series: 'process_start_time_seconds{job="basetool-backend"}'
-        values: "0x2880"
+        values: "0x24"
     alert_rule_test:
-      - eval_time: 218h
+      - eval_time: 2h
         alertname: LoanerMatrixReadStale
         exp_alerts:
           - exp_labels:
@@ -27,27 +28,29 @@ tests:
 
   - name: silent - the weekly read with its spread stays below 8 days
     interval: 5m
+    start_timestamp: 748800
     input_series:
       - series: 'basetool_catalogue_attempt_last_complete_timestamp_seconds{source="RSI",aggregate="LOANER_MATRIX"}'
-        values: "86400x2880"
+        values: "86400x24"
       - series: 'basetool_scheduled_job_enabled{task="loaner_matrix_sync"}'
-        values: "1x2880"
+        values: "1x24"
       - series: 'process_start_time_seconds{job="basetool-backend"}'
-        values: "0x2880"
+        values: "0x24"
     alert_rule_test:
-      - eval_time: 210h
+      - eval_time: 2h
         alertname: LoanerMatrixReadStale
         exp_alerts: []
 
   - name: fires - no complete read for more than 8 days after the start
     interval: 5m
+    start_timestamp: 712800
     input_series:
       - series: 'basetool_scheduled_job_enabled{task="loaner_matrix_sync"}'
-        values: "1x2880"
+        values: "1x24"
       - series: 'process_start_time_seconds{job="basetool-backend"}'
-        values: "0x2880"
+        values: "0x24"
     alert_rule_test:
-      - eval_time: 200h
+      - eval_time: 2h
         alertname: LoanerMatrixReadStale
         exp_alerts:
           - exp_labels:
@@ -60,42 +63,45 @@ tests:
 
   - name: silent - a freshly started backend that has not read yet
     interval: 5m
+    start_timestamp: 352800
     input_series:
       - series: 'basetool_scheduled_job_enabled{task="loaner_matrix_sync"}'
-        values: "1x2880"
+        values: "1x24"
       - series: 'process_start_time_seconds{job="basetool-backend"}'
-        values: "0x2880"
+        values: "0x24"
     alert_rule_test:
-      - eval_time: 100h
+      - eval_time: 2h
         alertname: LoanerMatrixReadStale
         exp_alerts: []
 
   - name: silent - a switched-off read is not a stale one
     interval: 5m
+    start_timestamp: 777600
     input_series:
       - series: 'basetool_catalogue_attempt_last_complete_timestamp_seconds{source="RSI",aggregate="LOANER_MATRIX"}'
-        values: "3600x2880"
+        values: "3600x24"
       - series: 'process_start_time_seconds{job="basetool-backend"}'
-        values: "0x2880"
+        values: "0x24"
     alert_rule_test:
-      - eval_time: 218h
+      - eval_time: 2h
         alertname: LoanerMatrixReadStale
         exp_alerts: []
 
   - name: silent - the loaner read stays out of ExternalSyncStale and ScheduledJobStale
     interval: 5m
+    start_timestamp: 568800
     input_series:
       - series: 'basetool_scheduled_job_last_success_timestamp_seconds{task="loaner_matrix_sync"}'
-        values: "3600x2880"
+        values: "3600x24"
       - series: 'basetool_scheduled_job_enabled{task="loaner_matrix_sync"}'
-        values: "1x2880"
+        values: "1x24"
       - series: 'process_start_time_seconds{job="basetool-backend"}'
-        values: "0x2880"
+        values: "0x24"
     alert_rule_test:
-      - eval_time: 160h
+      - eval_time: 2h
         alertname: ExternalSyncStale
         exp_alerts: []
-      - eval_time: 160h
+      - eval_time: 2h
         alertname: ScheduledJobStale
         exp_alerts: []
 
