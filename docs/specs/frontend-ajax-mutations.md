@@ -1313,6 +1313,10 @@ progress**, and writes once the press has ended:
   and the scroll restore happen as for any swap, and the returned promise resolves `true`;
 - a press outside the container holds nothing.
 
+`krtFetch.place(container, html)` writes markup a page already holds, such as the answer to a write,
+under the same hold. Both raise `krt:swapping` on the document right before the write and `krt:swapped`
+after it, so a page can carry the focus and the caret over.
+
 **Acceptance**
 
 - [ ] A press on a control inside a container, held while a swap of that container receives its
@@ -2559,6 +2563,9 @@ A filter, a search or a pager is not unsaved data, and the guard must not treat 
   drafted form keeps its draft while it carries the mark (REQ-FE-041). An untracked dialog form
   that keeps drafts carries the draft mark `data-krt-draft-edited` instead, which only the drafts
   read; a clear removes either mark.
+- **A page can watch work of its own.** `watchUnsavedWork(holds)` keeps the guard armed while `holds()`
+  says that something would be lost, such as a write under way; neither a submit nor
+  `resetUnsavedChanges()` ends that. `leaveUnasked()` lets a member who chose to leave go.
 
 **Acceptance**
 
@@ -2570,7 +2577,7 @@ A filter, a search or a pager is not unsaved data, and the guard must not treat 
 - [x] A successful save or a reset clears the form's mark; a failed or unreachable save keeps it.
 
 **Enforced by:** `UnsavedChangesGuardE2eTest` · `unsaved-changes.test.mjs` (marking, reset,
-submit) · `krt-fetch-read.test.mjs` (the mark a save clears or keeps) · **Code:**
+submit, watched work) · `krt-fetch-read.test.mjs` (the mark a save clears or keeps) · **Code:**
 `unsaved-changes.js`, `krt-unsaved-marks.js`, `krt-fetch.js`, `kernel/fragments/unsaved-modal.html`,
 `admin-terms.js`, `identity/admin/terms.html` · **Related:** REQ-FE-005, REQ-FE-010, REQ-FE-015,
 REQ-FE-021

@@ -21,6 +21,7 @@
 
 import { krtEvents } from '/js/kernel/event-delegation.js';
 import { krtFetch } from '/js/kernel/krt-fetch.js';
+import { runOnce } from '/js/kernel/run-once.js';
 import { showFrontendErrorToast, showKrtConfirm } from '/js/kernel/toast.js';
 
 /** The page whose relay endpoints take the writes. */
@@ -31,7 +32,8 @@ const OUTDATED = [404, 409];
 
 /**
  * Builds the writer of a page that shows its state anew after each write, and after a refusal
- * because the state on view is old.
+ * because the state on view is old. A second press gets the outcome of the first until the page shows
+ * the new state.
  *
  * @param {{ refresh: () => Promise<unknown>, text: (name: string) => string }} page shows the
  *     state of the server, and reads the page's texts
@@ -39,7 +41,8 @@ const OUTDATED = [404, 409];
  *     sends a write below {@link REPORTS_URL} and tells whether it was accepted
  */
 export function createModerator({ refresh, text }) {
-    return async (method, path, success, payload) => {
+    /** @type {(method: string, path: string, success: string, payload?: object) => Promise<boolean>} */
+    async function send(method, path, success, payload) {
         const result = await krtFetch.write({
             method,
             url: REPORTS_URL + path,
@@ -54,7 +57,12 @@ export function createModerator({ refresh, text }) {
         });
         if (result.ok) await refresh();
         return result.ok;
-    };
+    }
+
+    return (method, path, success, payload) =>
+        runOnce(`${method} ${path} ${JSON.stringify(payload)}`, () =>
+            send(method, path, success, payload),
+        );
 }
 
 /**

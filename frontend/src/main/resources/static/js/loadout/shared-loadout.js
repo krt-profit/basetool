@@ -23,9 +23,10 @@
  */
 
 import { krtEvents } from '/js/kernel/event-delegation.js';
-import { krtModal } from '/js/kernel/krt-modal.js';
 import { krtPageSections } from '/js/kernel/krt-page-sections.js';
-import { showFrontendErrorToast } from '/js/kernel/toast.js';
+import { openOwnDialog } from '/js/kernel/own-dialog.js';
+import { showFrontendErrorToast, showFrontendSuccessToast } from '/js/kernel/toast.js';
+import { choose } from '/js/loadout/loadout-choice.js';
 import { createModerator, initModeration } from '/js/loadout/loadout-moderation.js';
 import { initReading } from '/js/loadout/loadout-reading.js';
 import { initValuesBar } from '/js/loadout/loadout-values-bar.js';
@@ -40,6 +41,14 @@ const takeOverForm = /** @type {HTMLFormElement | null} */ (
 const reportForm = /** @type {HTMLFormElement | null} */ (
     document.getElementById('loadout-report-form')
 );
+
+/** @typedef {import('/js/kernel/own-dialog.js').OwnDialog} OwnDialog */
+
+/** The present opening of the dialog that takes the loadout over. */
+let takingOver = /** @type {OwnDialog | null} */ (null);
+
+/** The present opening of the dialog that reports the loadout. */
+let reporting = /** @type {OwnDialog | null} */ (null);
 
 /**
  * Reads a text the page carries for its script.
@@ -105,9 +114,12 @@ initModeration(
 initValuesBar();
 if (container) initReading(container);
 
-container?.addEventListener('change', async (event) => {
-    if (!(event.target instanceof HTMLSelectElement) || event.target !== basisChoice()) return;
-    await sections.refresh('share', { broadcast: false });
+container?.addEventListener('change', async ({ target }) => {
+    if (!(target instanceof HTMLSelectElement) || target !== basisChoice()) return;
+    await choose(target, async () => {
+        const [shown] = await sections.refresh('share', { broadcast: false });
+        return shown;
+    });
     if (document.activeElement === document.body) basisChoice()?.focus();
 });
 
@@ -119,16 +131,17 @@ krtEvents.on('click', 'loadout-take-over-open', (button) => {
         .getElementById('loadout-take-over-ship')
         ?.replaceChildren(ships.content.cloneNode(true));
     name.value = button.dataset.name || '';
-    krtModal.open(TAKE_OVER_MODAL, { focus: name });
+    takingOver = openOwnDialog(TAKE_OVER_MODAL, { focus: name });
 });
 
 krtEvents.on('click', 'loadout-report-open', () => {
     reportForm?.reset();
-    krtModal.open(REPORT_MODAL);
+    reporting = openOwnDialog(REPORT_MODAL);
 });
 
 takeOverForm?.addEventListener('submit', async (event) => {
     event.preventDefault();
+    const dialog = takingOver;
     const form = new FormData(takeOverForm);
     const shipId = String(form.get('shipId') || '');
     const result = await sections.write({
@@ -138,6 +151,11 @@ takeOverForm?.addEventListener('submit', async (event) => {
         onConflict: showRefusal,
     });
     if (!result.ok) return;
+    if (!dialog?.isShown()) {
+        showFrontendSuccessToast(pageText('takenOver'));
+        return;
+    }
+    dialog.close();
     const taken = /** @type {ApiDto<'LoadoutDto'>} */ (result.body);
     location.assign(
         `/hangar/ships/${encodeURIComponent(shipId)}/loadouts?loadout=${encodeURIComponent(taken.id || '')}`,
@@ -146,6 +164,7 @@ takeOverForm?.addEventListener('submit', async (event) => {
 
 reportForm?.addEventListener('submit', async (event) => {
     event.preventDefault();
+    const dialog = reporting;
     const text = String(new FormData(reportForm).get('text') || '').trim();
     const result = await sections.write({
         method: 'POST',
@@ -154,5 +173,5 @@ reportForm?.addEventListener('submit', async (event) => {
         successMessage: pageText('reported'),
         onConflict: showRefusal,
     });
-    if (result.ok) krtModal.close(REPORT_MODAL);
+    if (result.ok) dialog?.close();
 });

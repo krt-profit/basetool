@@ -20,7 +20,7 @@
 /** The dialog that reports a wrong value of the loadout on view (REQ-LCALC-009). */
 
 import { krtEvents } from '/js/kernel/event-delegation.js';
-import { krtModal } from '/js/kernel/krt-modal.js';
+import { openOwnDialog } from '/js/kernel/own-dialog.js';
 import { showFrontendErrorToast } from '/js/kernel/toast.js';
 
 const VALUE_REPORT_MODAL = 'loadout-value-report-modal';
@@ -38,13 +38,25 @@ export function initValueReport({ sections, text, draft }) {
     if (!(dialog instanceof HTMLFormElement) || !(choice instanceof HTMLSelectElement)) return;
     const form = dialog;
     const values = choice;
+    /**
+     * What the present opening of the dialog reports about.
+     *
+     * @type {{ dialog: import('/js/kernel/own-dialog.js').OwnDialog, url: string,
+     *     entries: object[], assignments: object[] } | null}
+     */
+    let opened = null;
 
     krtEvents.on('click', 'loadout-value-report-open', () => {
         const offered = document.getElementById('loadout-reportable-values');
         if (!(offered instanceof HTMLTemplateElement)) return;
         form.reset();
         values.replaceChildren(offered.content.cloneNode(true));
-        krtModal.open(VALUE_REPORT_MODAL, { focus: values });
+        opened = {
+            dialog: openOwnDialog(VALUE_REPORT_MODAL, { focus: values }),
+            url: `${draft.loadoutUrl()}/value-reports`,
+            entries: draft.entries(),
+            assignments: draft.assignments(),
+        };
     });
 
     /**
@@ -60,23 +72,27 @@ export function initValueReport({ sections, text, draft }) {
 
     form.addEventListener('submit', async (event) => {
         event.preventDefault();
-        const result = await sections.write({
-            method: 'POST',
-            url: `${draft.loadoutUrl()}/value-reports`,
-            payload: {
-                value: values.value,
-                shown: Number(typed('shown')),
-                text: typed('text') || null,
-                entries: draft.entries(),
-                assignments: draft.assignments(),
-            },
-            submitter: event.submitter,
-            successMessage: text('valueReported'),
-            onConflict: refused,
-            onError: (/** @type {number} */ _status, /** @type {any} */ body) => refused(body),
-        });
-        draft.guard();
-        if (result.ok) krtModal.close(VALUE_REPORT_MODAL);
+        if (!opened) return;
+        const { dialog, url, entries, assignments } = opened;
+        const payload = {
+            value: values.value,
+            shown: Number(typed('shown')),
+            text: typed('text') || null,
+            entries,
+            assignments,
+        };
+        const { ok } = await draft.writes.run('other', () =>
+            sections.write({
+                method: 'POST',
+                url,
+                payload,
+                submitter: event.submitter,
+                successMessage: text('valueReported'),
+                onConflict: refused,
+                onError: (/** @type {number} */ _status, /** @type {any} */ body) => refused(body),
+            }),
+        );
+        if (ok) dialog.close();
     });
 }
 

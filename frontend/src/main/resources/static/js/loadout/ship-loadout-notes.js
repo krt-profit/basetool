@@ -23,6 +23,7 @@
  */
 
 import { krtEvents } from '/js/kernel/event-delegation.js';
+import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { showFrontendErrorToast, showKrtConfirm } from '/js/kernel/toast.js';
 import { armUnsavedChanges } from '/js/kernel/unsaved-changes.js';
 import { STALE_WRITE } from '/js/loadout/ship-loadout-draft.js';
@@ -30,14 +31,31 @@ import { STALE_WRITE } from '/js/loadout/ship-loadout-draft.js';
 const HTTP_NOT_FOUND = 404;
 
 /**
+ * What a press on a note is about.
+ *
+ * @typedef {object} NoteWrite
+ * @property {string} url the notes of the loadout
+ * @property {string} loadoutId the loadout
+ * @property {string} fieldId the id of the note's field
+ * @property {HTMLElement} pressed the note's form or its delete button
+ */
+
+/**
+ * @typedef {object} Notes
+ * @property {() => boolean} holdsText whether a note is not saved
+ * @property {() => HTMLFormElement | null} unsavedForm finds the form of one that is not saved
+ */
+
+/**
  * Wires the notes.
  *
  * @param {{ editor: HTMLElement, sections: KrtPageSections, text: (name: string) => string,
- *     draft: import('/js/loadout/ship-loadout-draft.js').LoadoutDraft }} page the page and its
- *     unsaved state
- * @returns {{ unsavedForm: () => HTMLFormElement | null }} finds a note that is not saved
+ *     hands: import('/js/loadout/ship-loadout-hands.js').Hands,
+ *     draft: import('/js/loadout/ship-loadout-draft.js').LoadoutDraft }} page the page, what follows
+ *     its renderings and its unsaved state
+ * @returns {Notes} what the unsaved state asks
  */
-export function initNotes({ editor, sections, text, draft }) {
+export function initNotes({ editor, sections, text, hands, draft }) {
     /**
      * What is typed and not saved, by the field's id.
      *
@@ -66,17 +84,27 @@ export function initNotes({ editor, sections, text, draft }) {
         return null;
     }
 
-    /** Puts what was typed back into a new rendering of the same loadout. */
+    /**
+     * Puts what was typed back into a new rendering of the same loadout. A text whose slot is gone is
+     * told; while the page shows no notes at all, as when they could not be read, it waits.
+     */
     function putBack() {
         if (draft.loadoutId() !== loadoutId) {
             loadoutId = draft.loadoutId();
             typed.clear();
         }
+        const showsNotes = !!editor.querySelector('[data-note-form]');
         typed.forEach((value, id) => {
             const field = fieldOf(id);
-            if (!field?.form) return;
-            field.value = value;
-            armUnsavedChanges(field.form);
+            if (field?.form && value !== field.defaultValue) {
+                if (field.value !== value) field.value = value;
+                armUnsavedChanges(field.form);
+            } else if (field) {
+                typed.delete(id);
+            } else if (showsNotes) {
+                typed.delete(id);
+                if (value.trim()) showFrontendErrorToast(`${text('inputDropped')} ${value}`);
+            }
         });
     }
 
@@ -143,42 +171,89 @@ export function initNotes({ editor, sections, text, draft }) {
     }
 
     /**
+     * Describes a press on a note of the loadout on view.
+     *
+     * @param {HTMLElement} pressed the note's form or its delete button
+     * @param {string} fieldId the id of the note's field
+     * @returns {NoteWrite} what the press is about
+     */
+    function writeOf(pressed, fieldId) {
+        return {
+            url: `${draft.loadoutUrl()}/notes`,
+            loadoutId: draft.loadoutId(),
+            fieldId,
+            pressed,
+        };
+    }
+
+    /**
+     * Runs a write of a note once the writes of the same note before are done and shown.
+     *
+     * @param {NoteWrite} write the write
+     * @param {() => Promise<void>} task sends it
+     * @returns {Promise<void>} resolved once its outcome is shown
+     */
+    function inTurn({ url, fieldId }, task) {
+        return draft.writes.run('stored', () => krtFetch.serialize(`${url} ${fieldId}`, task));
+    }
+
+    /**
      * Saves the note of a slot; an emptied one is deleted.
      *
      * @param {HTMLFormElement} form the note's form
-     * @param {HTMLElement | null} submitter the save button
      */
-    async function save(form, submitter) {
+    async function save(form) {
         const field = /** @type {HTMLTextAreaElement} */ (form.elements.namedItem('text'));
-        const { slot, noteId, noteVersion } = form.dataset;
         const sent = field.value;
-        if (!sent.trim()) {
-            if (noteId) await remove(noteId, noteVersion, field.id);
-            else typed.delete(field.id);
+        const write = writeOf(form, field.id);
+        const isNew = sent !== field.defaultValue;
+        if (sent.trim()) {
+            await inTurn(write, () => store(write, sent, isNew));
+        } else if (form.dataset.noteId) {
+            await remove(write, form.dataset.noteId);
+        } else {
+            typed.delete(field.id);
             draft.guard();
-            return;
         }
-        const url = `${draft.loadoutUrl()}/notes`;
+    }
+
+    /**
+     * Stores the text of a press, unless a press before stored the same.
+     *
+     * @param {NoteWrite} write what the press is about
+     * @param {string} sent the text
+     * @param {boolean} isNew whether the text differed from the stored one at the press
+     */
+    async function store({ url, loadoutId: written, fieldId, pressed }, sent, isNew) {
+        const present = draft.loadoutId() === written ? fieldOf(fieldId) : null;
+        if (isNew && present?.defaultValue === sent) return;
+        const { slot, noteId, noteVersion } = (present?.form ?? pressed).dataset;
         const result = await sections.write({
             method: noteId ? 'PUT' : 'POST',
             url: noteId ? `${url}/${encodeURIComponent(noteId)}` : url,
             payload: noteId ? { text: sent, version: Number(noteVersion) } : { slot, text: sent },
-            submitter,
+            submitter: false,
             successMessage: text('noteSaved'),
-            ...refusals(field.id),
+            ...refusals(fieldId),
         });
-        if (result.ok) await showWritten(field.id, sent);
-        draft.guard();
+        if (!result.ok) return;
+        const stored = /** @type {ApiDto<'LoadoutNoteDto'>} */ (result.body);
+        if (present?.form && present.isConnected) {
+            present.form.dataset.noteId = stored.id;
+            present.form.dataset.noteVersion = String(stored.version);
+            present.defaultValue = stored.text ?? sent;
+        }
+        await showWritten(fieldId, sent);
     }
 
     /**
-     * Deletes a note after asking.
+     * Deletes a note after asking, unless a press before did so.
      *
+     * @param {NoteWrite} write what the press is about
      * @param {string} noteId the note
-     * @param {string | undefined} version its counter
-     * @param {string} fieldId the id of its field
      */
-    async function remove(noteId, version, fieldId) {
+    async function remove(write, noteId) {
+        const { url, loadoutId: written, fieldId, pressed } = write;
         const asked = typed.get(fieldId);
         const sure = await showKrtConfirm(
             text('noteTitle'),
@@ -186,14 +261,32 @@ export function initNotes({ editor, sections, text, draft }) {
             text('noteTitle'),
         );
         if (!sure) return;
-        const result = await sections.write({
-            method: 'DELETE',
-            url: `${draft.loadoutUrl()}/notes/${encodeURIComponent(noteId)}?version=${Number(version)}`,
-            successMessage: text('noteDeleted'),
-            ...refusals(fieldId),
+        await inTurn(write, async () => {
+            const present = draft.loadoutId() === written ? noteOnPage(noteId) : pressed;
+            if (!present) return;
+            const version = Number(present.dataset.noteVersion);
+            const result = await sections.write({
+                method: 'DELETE',
+                url: `${url}/${encodeURIComponent(noteId)}?version=${version}`,
+                successMessage: text('noteDeleted'),
+                ...refusals(fieldId),
+            });
+            if (result.ok) await showWritten(fieldId, asked);
         });
-        if (result.ok) await showWritten(fieldId, asked);
-        draft.guard();
+    }
+
+    /**
+     * Finds what carries the present counter of a note: its form, or its button without a slot.
+     *
+     * @param {string} noteId the note
+     * @returns {HTMLElement | null} the element, null when the page no longer shows the note
+     */
+    function noteOnPage(noteId) {
+        const named = `[data-note-id="${CSS.escape(noteId)}"]`;
+        return (
+            editor.querySelector(`form${named}`) ??
+            editor.querySelector(`button[data-trigger="loadout-note-delete"]${named}`)
+        );
     }
 
     /**
@@ -218,17 +311,13 @@ export function initNotes({ editor, sections, text, draft }) {
         const form = event.target;
         if (!(form instanceof HTMLFormElement) || !form.matches('[data-note-form]')) return;
         event.preventDefault();
-        void save(form, event.submitter);
+        void save(form);
     });
-    document.addEventListener('krt:swapped', putBack);
+    hands.onReplaced(putBack);
     krtEvents.on('click', 'loadout-note-delete', (button) => {
         const slot = button.closest('[data-slot]')?.getAttribute('data-slot') || '';
-        return remove(
-            button.dataset.noteId || '',
-            button.dataset.noteVersion,
-            `loadout-note-${slot}`,
-        );
+        return remove(writeOf(button, `loadout-note-${slot}`), button.dataset.noteId || '');
     });
 
-    return { unsavedForm };
+    return { holdsText: () => typed.size > 0, unsavedForm };
 }

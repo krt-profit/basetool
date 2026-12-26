@@ -11,7 +11,7 @@
 <main data-testid="shared-loadout-page" th:with="pageHeading=${shared == null} ? #{sharing.code.title} : #{loadout.shared.title}">
     <th:block th:replace="~{kernel/fragments/page-head :: pageHead(eyebrowKey='hangar.title', eyebrowHref=@{/hangar}, titleText=${pageHeading})}"></th:block>
     <div id="shared-loadout" data-testid="shared-loadout" th:data-live-sync-topic="${shareTopic}"
-         th:attr="data-load-error=#{loadout.error.refresh},data-reported=#{loadout.report.sent},data-ended=#{loadout.share.ended},data-banned=#{admin.loadoutReports.banned},data-ban-title=#{admin.loadoutReports.ban},data-ban-question=#{admin.loadoutReports.ban.question},data-end-title=#{loadout.share.end},data-end-question=#{admin.loadoutReports.end.question}">
+         th:attr="data-load-error=#{loadout.error.refresh},data-reported=#{loadout.report.sent},data-taken-over=#{loadout.takeOver.done},data-ended=#{loadout.share.ended},data-banned=#{admin.loadoutReports.banned},data-ban-title=#{admin.loadoutReports.ban},data-ban-question=#{admin.loadoutReports.ban.question},data-end-title=#{loadout.share.end},data-end-question=#{admin.loadoutReports.end.question}">
         <th:block th:replace="~{loadout/shared-loadout :: share}"></th:block>
     </div>
 
