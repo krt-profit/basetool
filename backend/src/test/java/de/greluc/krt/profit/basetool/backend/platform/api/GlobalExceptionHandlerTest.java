@@ -38,9 +38,11 @@ import de.greluc.krt.profit.basetool.backend.kernel.DuplicateEntityException;
 import de.greluc.krt.profit.basetool.backend.kernel.EntityInUseException;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import de.greluc.krt.profit.basetool.backend.kernel.ProblemResponseFactory;
+import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import jakarta.persistence.EntityNotFoundException;
+import jakarta.persistence.LockTimeoutException;
 import jakarta.persistence.OptimisticLockException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolation;
@@ -231,6 +233,22 @@ class GlobalExceptionHandlerTest {
 
     assertCommon(resp, HttpStatus.CONFLICT, GlobalExceptionHandler.CODE_PESSIMISTIC_LOCK);
     assertEquals("Resource busy", resp.getBody().getTitle());
+  }
+
+  @Test
+  void handlePessimisticLocking_jpaVariant_returns409AndIsCountedFromZero() {
+    Counter counted =
+        meterRegistry
+            .get(MetricNames.HTTP_ERROR)
+            .tag(MetricNames.TAG_CODE, GlobalExceptionHandler.CODE_PESSIMISTIC_LOCK)
+            .counter();
+    assertEquals(0.0d, counted.count(), "the series exists before the first conflict");
+
+    ResponseEntity<ProblemDetail> resp =
+        handler.handlePessimisticLocking(new LockTimeoutException("busy"), request);
+
+    assertCommon(resp, HttpStatus.CONFLICT, GlobalExceptionHandler.CODE_PESSIMISTIC_LOCK);
+    assertHttpErrorCounted(GlobalExceptionHandler.CODE_PESSIMISTIC_LOCK);
   }
 
   @Test

@@ -775,7 +775,7 @@ the `UserErasureParticipant` implementations (`platform.api`),
 `GdprParticipantCoverageTest` (every non-cascading foreign key to `app_user` is a step the
 deletion is checked to call, REQ-DATA-021).
 
-### REQ-DATA-009 — A global statement-execution timeout bounds every query (finding SEC-03)
+### REQ-DATA-009 — A global query timeout and a lock timeout bound every query and every lock wait (finding SEC-03)
 
 Every Hibernate-issued query — JPQL, Spring-Data derived, `@Query` (including `nativeQuery`),
 `@Modifying` bulk updates, and pessimistic-lock waits — is bounded by a global execution timeout
@@ -788,20 +788,55 @@ default, 100 000 on the reviewed opt-outs such as the material × terminal price
 `/api/v1/materials/matrix?size=100000`): the opt-outs legitimately "load all" in one request, so the
 *time* a fetch may run — not only the *number of rows* it may ask for — is the enforceable bound.
 
-The timeout is a **Hibernate** property, so it applies only to application queries: **Flyway
-migrations use raw JDBC and are unaffected**, and a long migration is never killed. The value is
+The query timeout is a **Hibernate** property, so it reaches Hibernate's queries only: not the
+`INSERT`, `UPDATE` and `DELETE` of a flush, nor the statements of a `JdbcTemplate`. The value is
 generous so legitimate load-all reads and batch syncs never trip it; environments with deliberately
 long batch queries raise it via the env override.
+
+**Every single wait for a lock ends as well.** Each connection of the serving backend's pool carries
+PostgreSQL's `lock_timeout` (`app.database.lock.timeout`, default **25 s**, overridable in
+milliseconds via `APP_DB_LOCK_TIMEOUT_MS`; `DatabaseLockTimeoutConfig`). It bounds row, table and
+advisory locks alike, whatever sent the statement, so a write whose row another transaction holds
+gives its pool connection back instead of waiting as long as the holder runs. A request whose
+Hibernate statement runs into it is answered `409 PESSIMISTIC_LOCK` (alert
+`BackendLockWaitsEnded`, REQ-OBS-011). A scheduled job records the failure in its own metric and
+repeats with its next run; a P4K import ends as failed and is started again by an administrator. The
+bound counts per wait, so a statement that waits for several locks one after the other can take
+longer.
+
+- **A transaction may set its own bound** with a transaction-local `lock_timeout` (the patch-change
+  trigger 20 s, REQ-PATCH-005; a member write's wait for the loaner-grants lock 1.5 s,
+  REQ-HANGAR-036); the general one is back when it ends.
+- **It is shorter than the query timeout**, so a lock wait inside a query ends as one and is
+  answered `409`; the query timeout still ends a query whose waits and own work together reach it.
+  A lock timeout that is not below the query timeout, which Hibernate rounds to whole seconds,
+  fails the startup, so an environment that lowers `APP_DB_QUERY_TIMEOUT_MS` to less than 25.5 s
+  lowers `APP_DB_LOCK_TIMEOUT_MS` as well.
+- **A host sets both in `basetool.env`.** `docker-compose.yml` and the generated
+  `backend.env.tmpl` pass them on with the application's defaults; an empty value is the default.
+- **A timeout below one millisecond fails the startup**, because PostgreSQL reads `0` as no bound.
+- **Migrations are bound by neither timeout.** Flyway connects outside the serving pool, in the
+  one-shot step (REQ-DATA-051) as in the backend itself, so a long migration is never killed and
+  waits for a lock as long as it takes.
 
 **Acceptance**
 
 - [x] A query that runs longer than the configured timeout is cancelled and surfaces as a
   `jakarta.persistence.QueryTimeoutException` rather than pinning the connection until it completes.
-- [x] Flyway migrations are not subject to the timeout.
+- [x] The `UPDATE` and `DELETE` of a flush, the flush at a commit, a `JdbcTemplate` statement, a row
+  lock and an advisory lock each end after the lock timeout while another session holds the lock;
+  the API answers what Hibernate throws then `409 PESSIMISTIC_LOCK`, also when a service flushed
+  the `EntityManager` itself.
+- [x] A transaction's own `lock_timeout` holds until it ends; the general one applies again after it.
+- [x] Flyway's connections carry no lock timeout, and a timeout of zero is refused.
+- [x] The startup fails unless the lock timeout is below the query timeout in whole seconds.
+- [x] The backend's generated environment passes both timeouts with the application's defaults.
 
 **Enforced by:** `QueryTimeoutConfigTest` (real Postgres `pg_sleep` exceeding a short configured
-timeout) · **Code:** `spring.jpa.properties.jakarta.persistence.query.timeout` in
-`backend/src/main/resources/application.yml`, `PaginationUtil.MAX_PAGE_SIZE` · **Security:** SEC-03
+timeout), `DatabaseLockTimeoutConfigTest` · **Code:**
+`spring.jpa.properties.jakarta.persistence.query.timeout` and `app.database.lock.timeout` in
+`backend/src/main/resources/application.yml`, `DatabaseLockTimeoutConfig`, `DatabaseLockProperties`,
+`DatabaseMigrationConfig`, `PaginationUtil.MAX_PAGE_SIZE` · **Security:** SEC-03
 
 ### REQ-DATA-010 — Shared repository abstractions for verbatim-duplicated query shapes (S5, #911)
 

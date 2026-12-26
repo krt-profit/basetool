@@ -22,7 +22,9 @@ package de.greluc.krt.profit.basetool.backend.platform.api;
 import de.greluc.krt.profit.basetool.backend.kernel.AppProblemProperties;
 import de.greluc.krt.profit.basetool.backend.kernel.ProblemResponseFactory;
 import io.micrometer.core.instrument.MeterRegistry;
+import jakarta.persistence.LockTimeoutException;
 import jakarta.persistence.OptimisticLockException;
+import jakarta.persistence.PessimisticLockException;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -67,6 +69,8 @@ public abstract class ConcurrencyProblemHandlers extends ProblemSupport {
       MessageSource messageSource,
       MeterRegistry meterRegistry) {
     super(problemProperties, problemResponseFactory, messageSource, meterRegistry);
+    // An alert on an increase misses the first one unless the series exists before it.
+    meterRegistry.counter(MetricNames.HTTP_ERROR, MetricNames.TAG_CODE, CODE_PESSIMISTIC_LOCK);
   }
 
   /**
@@ -120,15 +124,20 @@ public abstract class ConcurrencyProblemHandlers extends ProblemSupport {
   /**
    * Maps pessimistic-lock acquisition failures (timeout / deadlock-victim) to 409 with code {@code
    * PESSIMISTIC_LOCK}. Distinguishable from {@code OPTIMISTIC_LOCK} so the frontend can surface a
-   * different retry hint and operations can monitor the two failure modes separately.
+   * different retry hint and operations can monitor the two failure modes separately. An {@code
+   * EntityManager} a service flushes itself throws the JPA exceptions untranslated.
    *
-   * @param ex thrown {@link PessimisticLockingFailureException}
+   * @param ex the pessimistic-locking exception
    * @param request servlet request for instance URI + access-log enrichment
    * @return RFC 7807 problem-detail response
    */
-  @ExceptionHandler(PessimisticLockingFailureException.class)
+  @ExceptionHandler({
+    PessimisticLockingFailureException.class,
+    LockTimeoutException.class,
+    PessimisticLockException.class
+  })
   public ResponseEntity<ProblemDetail> handlePessimisticLocking(
-      PessimisticLockingFailureException ex, HttpServletRequest request) {
+      RuntimeException ex, HttpServletRequest request) {
     countHttpError(CODE_PESSIMISTIC_LOCK);
     ProblemDetail pd =
         problem(
