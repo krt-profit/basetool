@@ -271,6 +271,18 @@ jobs:
         if: ${{ !cancelled() }}
         run: python3 .github/scripts/check_e2e_matrix.py
 
+      - name: ci-build-jobs / Self-test the build job check
+        if: ${{ !cancelled() }}
+        run: python3 .github/scripts/check_ci_build_jobs.py --selftest
+
+      - name: ci-build-jobs / Check that the jobs of ci.yml run the whole build
+        if: ${{ !cancelled() }}
+        run: python3 .github/scripts/check_ci_build_jobs.py
+
+      - name: test-parts / Self-test the check of the test parts' results
+        if: ${{ !cancelled() }}
+        run: python3 .github/scripts/check_test_parts.py --selftest
+
       - name: jdk-signature / Self-test the setup-java signature check
         if: ${{ !cancelled() }}
         run: python3 .github/scripts/check_setup_java_signature.py --selftest
