@@ -193,10 +193,8 @@ so does an entry that a migration claims after all or that lies above the tip.
 - **V557** — kept free and given up with V556.
 - **V558** — kept free and given up with V556.
 - **V559** — kept free and given up with V556.
-- **V566** — reserved for a migration of the P4K import preview; the starmap migrations of #4376
-  already start at V570.
-- **V567** — reserved for a migration of the P4K cargo roles; the starmap migrations of #4376
-  already start at V570.
+- **V566** — kept free below the starmap migrations of #4376, which start at V570, and not used.
+- **V567** — kept free below the starmap migrations of #4376, which start at V570, and not used.
 - **V568** — kept free below the starmap migrations of #4376, which start at V570, and not used.
 - **V569** — kept free below the starmap migrations of #4376, which start at V570, and not used.
 

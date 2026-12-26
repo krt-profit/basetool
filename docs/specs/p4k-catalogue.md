@@ -4671,8 +4671,9 @@ The starmap's events are recorded: `CATALOGUE_STARMAP_LINK_SET`, `…_LINK_CLEAR
 and the row's own as `storagePlaceId`, the other rows these places took as `leftStoragePlaceTakenBy`
 and `storagePlaceTakenBy`, and the rows a place gave up for a live one as `replacedRowIds`, each when
 there is one),
-`CATALOGUE_STARMAP_VISIBILITY_OVERRIDDEN`, `CATALOGUE_STARMAP_SURFACE_TYPE_CHANGED`,
-`CATALOGUE_STORAGE_PLACE_CREATED` (subject the place, details `starmapObjectId`, `hidden`) and
+`CATALOGUE_STARMAP_VISIBILITY_OVERRIDDEN` and `CATALOGUE_STARMAP_SURFACE_TYPE_CHANGED` (subject
+the starmap object), `CATALOGUE_STORAGE_PLACE_CREATED` (subject the place, details
+`starmapObjectId`, `hidden`) and
 `CATALOGUE_STORAGE_PLACE_PROPOSAL_DISMISSED` (subject the starmap object, details `guid`), and `CATALOGUE_STORAGE_PLACE_GUID_MOVED` and
 `CATALOGUE_STORAGE_PLACE_RELINKED` (subject the place, details `guid`, `previousGuid`); the shop's are `CATALOGUE_SHOP_LINK_SET`, `…_LINK_CLEARED` and
 `…_LINK_RELEASED` (subject the shop, details `terminalId`, `previousTerminalId`); an item's hide
