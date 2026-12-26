@@ -44,7 +44,7 @@ public class SharingAccountLocks
     implements PreparedUserReassignmentParticipant, PreparedUserErasureParticipant {
 
   /** Before every other participant of a merge and of a deletion. */
-  static final int POSITION = 5;
+  static final int POSITION = 1;
 
   private final SharingBanRepository bans;
 

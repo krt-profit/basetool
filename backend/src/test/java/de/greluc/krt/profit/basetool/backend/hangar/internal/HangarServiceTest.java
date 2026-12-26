@@ -352,7 +352,7 @@ class HangarServiceTest {
     ship.setName("Private free-text name");
     de.greluc.krt.profit.basetool.backend.orgunit.api.Squadron unit = squadron(UUID.randomUUID());
     ship.setOwningOrgUnit(unit);
-    when(shipRepository.findById(shipId)).thenReturn(Optional.of(ship));
+    when(shipRepository.lockAllByIdOrderById(List.of(shipId))).thenReturn(List.of(ship));
     when(shipLeavesMissionsObserver.shipLeaves(shipId, ShipLeaveCause.DELETED)).thenReturn(1);
 
     hangarService.deleteShip(userId, shipId);

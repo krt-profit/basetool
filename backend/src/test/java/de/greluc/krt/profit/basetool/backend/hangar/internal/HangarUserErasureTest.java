@@ -25,6 +25,7 @@ import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.backend.hangar.api.HangarMetricNames;
@@ -78,11 +79,13 @@ class HangarUserErasureTest {
   }
 
   @Test
-  void preparingTakesTheMembersLoanerLocks() {
+  void preparingTakesTheMembersLoanerLocks_andThenTheirShips() {
     participant.prepareErasure(userId);
 
-    verify(loanerLocks).forMembers(List.of(userId));
-    verifyNoInteractions(shipRepository);
+    InOrder order = inOrder(loanerLocks, shipRepository);
+    order.verify(loanerLocks).forMembers(List.of(userId));
+    order.verify(shipRepository).lockIdsOwnedBy(List.of(userId));
+    verifyNoMoreInteractions(shipRepository);
   }
 
   @Test

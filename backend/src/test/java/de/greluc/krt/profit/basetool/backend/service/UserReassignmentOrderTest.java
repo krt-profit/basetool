@@ -54,7 +54,7 @@ class UserReassignmentOrderTest {
    */
   private static final List<String> EXPECTED =
       List.of(
-          "5:SharingAccountLocks||",
+          "1:SharingAccountLocks||",
           "10:InventoryUserReassignment|inventory_item.user_id|member_sale_value_setting.user_id",
           "20:HangarUserReassignment|ship.owner_id,hangar_loaner_hidden.owner_id[ship_type_id]|",
           "30:RefineryUserReassignment|refinery_order.owner_id|",

@@ -33,9 +33,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Deletes a departing member's ships, their loaners among them, for the account deletion. It takes
- * the member's loaner locks before the account rows are locked (REQ-SEC-046, REQ-HANGAR-036), so a
- * hangar write of the member that holds them and references the account never waits for the
- * deletion while the deletion waits for it.
+ * the member's loaner locks and then the member's ships before the account rows, mission units or
+ * loadouts are locked (REQ-SEC-046, REQ-HANGAR-036), so a write of the member that holds one of
+ * them and references the account never waits for the deletion while the deletion waits for it.
  */
 @Component
 @RequiredArgsConstructor
@@ -62,13 +62,14 @@ public class HangarUserErasure implements PreparedUserErasureParticipant {
   }
 
   /**
-   * Takes the shared loaner-grants lock and the member's loaner lock.
+   * Takes the shared loaner-grants lock, the member's loaner lock and the member's ships.
    *
    * @param userId the departing member's {@code app_user.id}
    */
   @Override
   public void prepareErasure(@NotNull UUID userId) {
     loanerLocks.forMembers(List.of(userId));
+    shipRepository.lockIdsOwnedBy(List.of(userId));
   }
 
   /**

@@ -47,7 +47,10 @@ import org.springframework.stereotype.Repository;
 /** Spring Data repository for Ship. */
 @Repository
 public interface ShipRepository
-    extends JpaRepository<Ship, UUID>, ShipRepositoryAssignmentLockFragment, HeldShipQueries {
+    extends JpaRepository<Ship, UUID>,
+        ShipRepositoryAssignmentLockFragment,
+        HeldShipQueries,
+        OwnedShipLocks {
 
   /** The JPQL constructor of a {@link ShipTypeCounts} row. */
   String SHIP_TYPE_COUNTS =

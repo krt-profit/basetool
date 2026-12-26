@@ -527,14 +527,18 @@ public class HangarService {
   }
 
   /**
-   * Loads a ship a delete names and checks that the caller may delete it.
+   * Locks a ship a delete names, before the mission units that carry it are written, and checks
+   * that the caller may delete it.
    *
    * @param userId calling user's id
    * @param shipId ship primary key
    * @return the ship
    */
   private @NotNull Ship requireDeletable(@NotNull UUID userId, @NotNull UUID shipId) {
-    Ship ship = Entities.require(shipRepository.findById(shipId), "Ship not found");
+    Ship ship =
+        Entities.require(
+            shipRepository.lockAllByIdOrderById(List.of(shipId)).stream().findFirst(),
+            "Ship not found");
     ShipOwnership.requireOwner(ship, userId);
     LoanerWriteRules.requireDeletable(ship);
     return ship;
