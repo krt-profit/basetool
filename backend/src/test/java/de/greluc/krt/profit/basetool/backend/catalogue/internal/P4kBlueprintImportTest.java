@@ -85,6 +85,7 @@ class P4kBlueprintImportTest {
 
   @Autowired private P4kImportService service;
   @Autowired private P4kImportJobRepository jobRepository;
+  @Autowired private P4kImportChangeRepository changeRepository;
   @Autowired private BlueprintRepository blueprintRepository;
   @Autowired private GameItemRepository gameItemRepository;
   @Autowired private MaterialRepository materialRepository;
@@ -345,9 +346,12 @@ class P4kBlueprintImportTest {
     ObjectNode tree = P4kTestCatalogues.tree();
     craftingGlobal(tree).remove(EXCLUDED);
 
-    runs.apply(P4kTestCatalogues.bytes(tree), false);
+    UUID runId = runs.apply(P4kTestCatalogues.bytes(tree), false).runId();
 
     assertThat(returns(blueprint)).containsExactly(tuple(0, CASING_RESOURCE, null, null, 0.015));
+    assertThat(P4kImportRuns.report(changeRepository, runId))
+        .extracting(P4kImportChange::getFieldName)
+        .doesNotContain("dismantle_returns");
   }
 
   /**

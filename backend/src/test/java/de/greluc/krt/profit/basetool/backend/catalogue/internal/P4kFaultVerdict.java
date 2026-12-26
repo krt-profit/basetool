@@ -132,9 +132,11 @@ final class P4kFaultVerdict {
   private static final String EXCLUDED =
       "configurations.craftingGlobal.rows[].dismantleBlacklistResources";
 
-  /** The places the amount of a return is worked out from. */
-  private static final List<String> AMOUNTS =
-      List.of("configurations.blueprintTiers.rows[].", "definitions.dismantleProcesses.rows[].");
+  /** The two values whose product is the amount of a return. */
+  private static final Pattern FACTORS =
+      Pattern.compile(
+          "configurations\\.blueprintTiers\\.rows\\[]\\.costs\\[]\\.meaning\\.quantityScu"
+              + "|definitions\\.dismantleProcesses\\.rows\\[]\\..*\\.efficiency(=.*)?");
 
   /** The columns that hold a list the export states as one text, which another one replaces. */
   private static final Set<String> TEXT_LISTS = Set.of("game_item_tags.tags");
@@ -338,12 +340,23 @@ final class P4kFaultVerdict {
         .filter(one -> isDerived(difference.table(), column, one) || isField(column, one));
   }
 
+  /**
+   * Whether an import may try a fault with no other one: it allows any return of a dismantle or any
+   * amount of one, which must not cover for another fault.
+   *
+   * @param one the fault
+   * @return {@code true} when it may change the returns
+   */
+  static boolean standsAlone(@NotNull Case one) {
+    return !one.keeps() && isDerived(RETURNS, RETURNED_AMOUNT, one);
+  }
+
   /** Whether the import derives a column, or a place within one, from what a fault changes. */
   private static boolean isDerived(
       @NotNull String table, @NotNull String place, @NotNull Case one) {
     if (RETURNS.equals(table)) {
       return one.place().startsWith(EXCLUDED)
-          || RETURNED_AMOUNT.equals(place) && AMOUNTS.stream().anyMatch(one.place()::startsWith);
+          || RETURNED_AMOUNT.equals(place) && FACTORS.matcher(one.place()).matches();
     }
     String column = table + "." + place;
     return DERIVED.stream()

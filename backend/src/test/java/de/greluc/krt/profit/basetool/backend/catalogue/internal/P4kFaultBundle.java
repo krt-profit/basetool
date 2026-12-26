@@ -148,6 +148,8 @@ final class P4kFaultBundle {
     return one.effect() != first.fault().effect() && !(one.keeps() && first.fault().keeps())
         || one.effect() != Effect.MAY_RENAME && !candidate.narrowed().equals(first.narrowed())
         || !Collections.disjoint(one.owners(), one.hidesRecord() ? owners : hidden)
+        || P4kFaultVerdict.standsAlone(one)
+        || P4kFaultVerdict.standsAlone(first.fault())
         || candidate.paths().stream().anyMatch(this::overlaps)
         || members.stream().anyMatch(member -> doubts.isBetween(member.fault(), one));
   }
