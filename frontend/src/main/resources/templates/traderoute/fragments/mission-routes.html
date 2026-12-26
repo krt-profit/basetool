@@ -64,6 +64,7 @@
                         <textarea id="mission-route-add-note" maxlength="500" rows="3" aria-describedby="mission-route-add-note-hint"></textarea>
                         <p class="form-hint" id="mission-route-add-note-hint" th:text="#{traderoute.page.note.mission}">Jeder, der den Einsatz sieht, liest die Notiz.</p>
                     </div>
+                    <p id="mission-route-add-notice" class="alert alert-warning" role="alert" hidden data-testid="mission-route-add-notice"></p>
                 </div>
                 <div class="krt-modal-foot">
                     <button type="button" class="btn btn-ghost" data-trigger="close-modal-display" data-modal-id="mission-route-add-modal" th:text="#{general.cancel}">Abbrechen</button>

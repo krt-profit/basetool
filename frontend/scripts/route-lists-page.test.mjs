@@ -20,6 +20,7 @@
 /** Tests of the pages "Routen" and "Stoppbewertungen" (REQ-TRADE-107, REQ-TRADE-129). */
 
 import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 import { CHOICES } from './route-harness.mjs';
 import { later, openPage, settle } from './route-page.mjs';
@@ -254,6 +255,53 @@ test('a route renamed late leaves the dialog of another one open', async () => {
     assert.equal(page.asked('PUT /api/proxy/trade-routes/saved/r1/label').length, 1);
     assert.deepEqual(page.did.closed, ['route-rename-modal']);
     assert.deepEqual(page.did.swapped, ['#route-lists']);
+});
+
+test('a change of a list without an answer does not claim that nothing happened', async () => {
+    const lost = () => ({ status: 504, body: { detail: 'try again' } });
+    const page = await lists({
+        'PUT /api/proxy/trade-routes/saved/r1/label': lost,
+        'DELETE /api/proxy/trade-routes/saved/r1?contentVersion=1': lost,
+        'DELETE /api/proxy/trade-routes/shared/s1': lost,
+    });
+    for (const [action, id] of [
+        ['rename', 'r1'],
+        ['delete', 'r1'],
+        ['revoke', 's1'],
+    ]) {
+        const button = page.document.querySelector(`[data-route-row="${action}"]`);
+        button.setAttribute('data-id', id);
+        button.setAttribute('data-content-version', '1');
+        await page.press(`[data-route-row="${action}"]`);
+        if (action === 'rename') {
+            page.document.getElementById('route-rename-form').fire('submit', { submitter: null });
+            await settle();
+        }
+        assert.deepEqual(page.did.errors.splice(0), ['lost<{0}|{1}>'], action);
+    }
+});
+
+test('every write of the route tool tells a lost answer from a refusal', () => {
+    const scripts = new URL('../src/main/resources/static/js/traderoute/', import.meta.url);
+    const silent = readdirSync(scripts).filter((name) =>
+        /(?:krtFetch|fetch|await)[. ]write\((?!\s*tellLost\()/.test(
+            readFileSync(new URL(name, scripts), 'utf8'),
+        ),
+    );
+    assert.deepEqual(silent, ['route-job.js'], 'the start of a job stores nothing');
+});
+
+test('a report without an answer keeps the dialog and does not claim that it is lost', async () => {
+    const page = await place({
+        [`POST ${RATINGS}`]: () => ({ status: 504, body: { detail: 'try again' } }),
+    });
+    await page.press(`[data-rating-report="${keyOf('SALE')}"]`);
+    await page.press('[data-rating-ask]');
+    page.document.getElementById('rating-report-modal-form').fire('submit', { submitter: null });
+    await settle();
+
+    assert.deepEqual(page.did.errors, ['lost<{0}|{1}>']);
+    assert.deepEqual(page.did.closed, []);
 });
 
 test('a deletion and a revoked share name what stays before they are sent', async () => {

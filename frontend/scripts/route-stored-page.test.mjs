@@ -188,4 +188,8 @@ test('the stop times can be saved once they show', async () => {
     for (const field of page.document.querySelectorAll('[data-route-time]')) {
         assert.equal(field.max, '120');
     }
+
+    page.answers[`PUT ${times}`] = () => ({ status: 504 });
+    await submit();
+    assert.deepEqual(page.did.errors, ['lost<{0}|{1}>']);
 });

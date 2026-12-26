@@ -56,6 +56,9 @@ class InputElement {
     }
 }
 
+/** The codes of a refused write whose page can be loaded anew. */
+const STALE = ['OPTIMISTIC_LOCK', 'PESSIMISTIC_LOCK'];
+
 /** Makes an answer that arrives when the test says so. */
 export function later() {
     let arrive;
@@ -93,7 +96,8 @@ function storage() {
  * @param {string[]} page.templates the templates its elements come from
  * @param {string} page.entry the script it loads, below `static/js/traderoute`
  * @param {Record<string, (payload: any) => { status?: number, body?: unknown, headers?: object }>} page.answers
- *     the backend, one answer per `METHOD address`, or a promise of one; anything else is a 404
+ *     the backend, one answer per `METHOD address`, or a promise of one; the status 0 is a lost
+ *     connection, and anything else is a 404
  * @param {Record<string, string>} [page.data] the data of the page's root element
  * @param {string} [page.root] the id of that element
  * @param {string} [page.hash] the fragment of its address
@@ -126,6 +130,7 @@ export async function openPage({
     const did = {
         asked: [],
         errors: [],
+        reloads: 0,
         successes: [],
         opened: [],
         closed: [],
@@ -147,7 +152,12 @@ export async function openPage({
             status: 404,
             body: { code: 'NOT_FOUND' },
         };
-        return { status, body: structuredClone(body), headers, ok: status < 400 };
+        return { status, body: structuredClone(body), headers, ok: status >= 200 && status < 400 };
+    };
+    /** Shows a refusal nobody took care of; one of an older state offers to load the page anew. */
+    const refuse = (status, body, errorMessage) => {
+        did.errors.push(body?.detail ?? errorMessage);
+        if (status === 409 && STALE.includes(body?.code) && agrees) did.reloads += 1;
     };
     const tab = storage();
     const shown = new Set();
@@ -175,11 +185,18 @@ export async function openPage({
         setTimeout: (run, delay) => did.timers.push({ run, delay }),
         clearTimeout: (handle) => delete did.timers[handle - 1],
         krtFetch: {
-            write: async ({ method, url, payload, onSuccess, onError, errorMessage }) => {
+            write: async (options) => {
+                const { method, url, payload, onSuccess, errorMessage } = options;
                 const { ok, status, body, headers } = await answer(method, url, payload);
+                if (status === 0) {
+                    if (!(await options.onNetworkError?.())) did.errors.push(errorMessage);
+                    return { ok: false, status, body: null };
+                }
                 if (ok) onSuccess?.(body);
-                else if (!(await onError?.(status, body, { headers: new Headers(headers) })))
-                    did.errors.push(body?.detail ?? errorMessage);
+                else if (
+                    !(await options.onError?.(status, body, { headers: new Headers(headers) }))
+                )
+                    refuse(status, body, errorMessage);
                 return { ok, status, body };
             },
             swap: async ({ container }) => {

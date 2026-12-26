@@ -19,6 +19,7 @@
 
 /** Starts a route job, follows it to its end and stops it (REQ-TRADE-039 to REQ-TRADE-042). */
 
+import { tellLost } from '/js/traderoute/lost-answer.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
 /** @typedef {ApiDto<'RouteJob'>} RouteJob */
@@ -194,13 +195,15 @@ export class RouteJobs {
     async stop() {
         const { followed, turn } = this;
         if (followed === null) return;
-        const answer = await this.ports.fetch.write({
-            method: 'POST',
-            url: `${JOBS}/${followed}/stop`,
-            errorMessage: routeText('status.stop.failed'),
-            toast: false,
-            submitter: false,
-        });
+        const answer = await this.ports.fetch.write(
+            tellLost({
+                method: 'POST',
+                url: `${JOBS}/${followed}/stop`,
+                errorMessage: routeText('status.stop.failed'),
+                toast: false,
+                submitter: false,
+            }),
+        );
         if (turn === this.turn && answer.ok) this.take(answer.body);
     }
 

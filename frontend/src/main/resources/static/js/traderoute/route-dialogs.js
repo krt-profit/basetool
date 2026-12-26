@@ -28,6 +28,8 @@ import {
     showFrontendSuccessToast,
     showKrtConfirm,
 } from '/js/kernel/toast.js';
+import { tellLost } from '/js/traderoute/lost-answer.js';
+import { shownOrder } from '/js/traderoute/mission-order.js';
 import { oneAtATime } from '/js/traderoute/one-at-a-time.js';
 import { openOwnDialog } from '/js/traderoute/own-dialog.js';
 import { missionRoutesUrl, storedRouteUrl } from '/js/traderoute/route-address.js';
@@ -36,6 +38,7 @@ import { routeText } from '/js/traderoute/route-text.js';
 
 /** @import { LabelledKind } from '/js/traderoute/route-address.js' */
 /** @import { Beside } from '/js/traderoute/route-beside.js' */
+/** @import { ShownOrder } from '/js/traderoute/mission-order.js' */
 /** @import { ComputedRoute } from '/js/traderoute/route-work.js' */
 
 /** @typedef {ApiDto<'SavedRouteSummary'>} SavedRoute */
@@ -45,11 +48,11 @@ import { routeText } from '/js/traderoute/route-text.js';
 /** The address of the stored routes. */
 const ROUTES = '/api/proxy/trade-routes';
 
+/** The line of the save dialog that says what changed meanwhile. */
+const SAVE_NOTICE = 'route-save-notice';
+
 /** The most characters of a route's name. */
 const LONGEST_NAME = 80;
-
-/** The codes of a write that came from an older state. */
-const STALE = ['OPTIMISTIC_LOCK', 'PESSIMISTIC_LOCK'];
 
 /** The status of a refused budget. */
 const TOO_MANY_REQUESTS = 429;
@@ -99,8 +102,8 @@ function prefill(field, title) {
  * @property {string} done the key of the message after it is stored
  * @property {string} failed the key of the message after a refusal
  * @property {(stored: Stored) => void} onStored hears of the answer
- * @property {(isShown: () => boolean) => Promise<void>} [onStale] hears that the request came from
- *     an older state; the dialog keeps the texts and can be sent again afterwards
+ * @property {ShownOrder} [order] the order the request names, which hears of a refusal and of a lost
+ *     answer
  */
 
 /**
@@ -110,9 +113,10 @@ function prefill(field, title) {
  * @param {string} title the suggested name
  * @param {LabelledKind} kind the kind of stored route
  * @param {LabelTarget<Stored>} target what becomes of the texts
- * @returns {(held: number, limit: number) => void} shows the taken places while the dialog is open
+ * @returns {{ close: () => void, showPlaces: (held: number, limit: number) => void }} closes this
+ *     opening of the dialog, and shows the taken places while it is open
  */
-function askForLabel(title, kind, { url, payload, done, failed, onStored, onStale }) {
+function askForLabel(title, kind, { url, payload, done, failed, onStored, order }) {
     const name = /** @type {HTMLInputElement} */ (element('route-save-name'));
     const note = /** @type {HTMLTextAreaElement} */ (element('route-save-note'));
     prefill(name, title);
@@ -121,34 +125,39 @@ function askForLabel(title, kind, { url, payload, done, failed, onStored, onStal
     const count = element('route-save-count');
     count.textContent = '';
     count.classList.toggle('text-warning', false);
+    element(SAVE_NOTICE).hidden = true;
     const alone = oneAtATime();
-    onSubmit('route-save-form', (submitter) =>
-        alone(() =>
-            krtFetch.write({
-                method: 'POST',
-                url,
-                payload: { ...payload(), name: name.value.trim(), note: note.value.trim() || null },
-                successMessage: routeText(done),
-                errorMessage: routeText(failed),
-                submitter,
-                onSuccess: (stored) => {
-                    dialog.close();
-                    onStored(stored);
-                },
-                onError: async (_status, body) => {
-                    const { code = '' } = /** @type {{ code?: string }} */ (body ?? {});
-                    if (!onStale || !STALE.includes(code)) return false;
-                    await onStale(dialog.isShown);
-                    return true;
-                },
-            }),
-        ),
-    );
+    onSubmit('route-save-form', (submitter) => {
+        const label = { name: name.value.trim(), note: note.value.trim() || null };
+        return alone(() =>
+            krtFetch.write(
+                tellLost(
+                    {
+                        method: 'POST',
+                        url,
+                        payload: { ...payload(), ...label },
+                        successMessage: routeText(done),
+                        errorMessage: routeText(failed),
+                        submitter,
+                        onSuccess: (/** @type {Stored} */ stored) => {
+                            dialog.close();
+                            onStored(stored);
+                        },
+                        onError: order?.refused(dialog.isShown),
+                    },
+                    { isStored: order && (() => order.isStored(label)) },
+                ),
+            ),
+        );
+    });
     const dialog = openOwnDialog('route-save-modal', { focus: name });
-    return (held, limit) => {
-        if (!dialog.isShown()) return;
-        count.textContent = routeText(`${kind}.places`, held, limit);
-        count.classList.toggle('text-warning', held >= limit);
+    return {
+        close: dialog.close,
+        showPlaces: (held, limit) => {
+            if (!dialog.isShown()) return;
+            count.textContent = routeText(`${kind}.places`, held, limit);
+            count.classList.toggle('text-warning', held >= limit);
+        },
     };
 }
 
@@ -162,7 +171,7 @@ function askForLabel(title, kind, { url, payload, done, failed, onStored, onStal
  * @param {(route: SavedRoute) => void} onSaved hears of the saved route
  */
 export async function openSaveDialog(source, title, limit, onSaved) {
-    const showPlaces = askForLabel(title, 'saved', {
+    const { showPlaces } = askForLabel(title, 'saved', {
         url: `${ROUTES}/saved`,
         payload: () => ({ source }),
         done: 'saved.done',
@@ -177,9 +186,8 @@ export async function openSaveDialog(source, title, limit, onSaved) {
 }
 
 /**
- * Asks for a name and a note and adds a computed route to a mission. The request names the order of
- * the routes the member was shown; when that is an older one, the dialog shows the places of today
- * and says which routes are new.
+ * Asks for a name and a note and adds a computed route to a mission, on the order of its routes that
+ * the member was shown.
  *
  * @param {ComputedRoute} source the job result
  * @param {string} title the suggested name
@@ -188,34 +196,28 @@ export async function openSaveDialog(source, title, limit, onSaved) {
  */
 export function openMissionDialog(source, title, { missionId, routes, fleet }, onAdded) {
     const url = missionRoutesUrl(missionId);
-    let known = routes;
-    /** Takes over the mission's routes as they are now and names the new ones. */
-    const readAgain = async () => {
-        const held = new Set(known.routes?.map(({ id }) => id));
-        known = await krtFetch.getJson(url);
-        showKnown();
-        return (known.routes ?? []).filter(({ id }) => !held.has(id)).map(({ name }) => name);
-    };
-    const showPlaces = askForLabel(title, 'mission', {
+    const order = shownOrder(url, routes, {
+        notice: element(SAVE_NOTICE),
+        onFound: (own) => {
+            dialog.close();
+            onAdded(own);
+        },
+        onRead: (today) => showKnown(today),
+    });
+    const dialog = askForLabel(title, 'mission', {
         url,
-        payload: () => ({ routesVersion: known.routesVersion, source, fleet }),
+        payload: () => ({ routesVersion: order.version(), source, fleet }),
         done: 'mission.added',
         failed: 'mission.failed',
         onStored: (/** @type {ApiDto<'MissionRoutesResponse'>} */ stored) => {
             const added = stored.routes?.at(-1);
             if (added) onAdded(added);
         },
-        onStale: async (isShown) => {
-            const added = isShown() ? await readAgain().catch(() => []) : [];
-            showFrontendErrorToast(
-                added.length > 0
-                    ? routeText('mission.changed.added', added.join(', '))
-                    : routeText('mission.changed'),
-            );
-        },
+        order,
     });
-    const showKnown = () => showPlaces(known.routes?.length ?? 0, known.limit ?? 0);
-    showKnown();
+    const showKnown = (/** @type {ApiDto<'MissionRoutesResponse'>} */ known) =>
+        dialog.showPlaces(known.routes?.length ?? 0, known.limit ?? 0);
+    showKnown(routes);
 }
 
 /**
@@ -257,23 +259,25 @@ export async function openUnitDialog(source, title, unitId, onAdded) {
     prefill(name, title);
     note.value = '';
     onSubmit('route-unit-form', async (submitter) => {
-        await krtFetch.write({
-            method: 'POST',
-            url: `${ROUTES}/unit`,
-            payload: {
-                owningOrgUnitId: units.value,
-                source,
-                name: name.value.trim(),
-                note: note.value.trim() || null,
-            },
-            successMessage: routeText('unit.done'),
-            errorMessage: routeText('unit.failed'),
-            submitter,
-            onSuccess: (route) => {
-                dialog.close();
-                onAdded(route);
-            },
-        });
+        await krtFetch.write(
+            tellLost({
+                method: 'POST',
+                url: `${ROUTES}/unit`,
+                payload: {
+                    owningOrgUnitId: units.value,
+                    source,
+                    name: name.value.trim(),
+                    note: note.value.trim() || null,
+                },
+                successMessage: routeText('unit.done'),
+                errorMessage: routeText('unit.failed'),
+                submitter,
+                onSuccess: (route) => {
+                    dialog.close();
+                    onAdded(route);
+                },
+            }),
+        );
     });
     const dialog = openOwnDialog('route-unit-modal', { focus: units });
 }
@@ -293,22 +297,24 @@ export function openRenameDialog(kind, route, onDone) {
     note.value = route.note;
     element('route-rename-note-hint').textContent = routeText(`note.${kind}`);
     onSubmit('route-rename-form', async (submitter) => {
-        await krtFetch.write({
-            method: 'PUT',
-            url: `${storedRouteUrl(kind, route)}/label`,
-            payload: {
-                name: name.value.trim(),
-                note: note.value.trim() || null,
-                labelVersion: route.labelVersion,
-            },
-            successMessage: routeText('rename.done'),
-            errorMessage: routeText('rename.failed'),
-            submitter,
-            onSuccess: () => {
-                dialog.close();
-                onDone();
-            },
-        });
+        await krtFetch.write(
+            tellLost({
+                method: 'PUT',
+                url: `${storedRouteUrl(kind, route)}/label`,
+                payload: {
+                    name: name.value.trim(),
+                    note: note.value.trim() || null,
+                    labelVersion: route.labelVersion,
+                },
+                successMessage: routeText('rename.done'),
+                errorMessage: routeText('rename.failed'),
+                submitter,
+                onSuccess: () => {
+                    dialog.close();
+                    onDone();
+                },
+            }),
+        );
     });
     const dialog = openOwnDialog('route-rename-modal', { focus: name });
 }
@@ -342,14 +348,16 @@ export async function revokeShare(id, onRevoked) {
         routeText('revoke'),
     );
     if (!sure) return;
-    await krtFetch.write({
-        method: 'DELETE',
-        url: `${ROUTES}/shared/${id}`,
-        successMessage: routeText('revoke.done'),
-        errorMessage: routeText('revoke.failed'),
-        submitter: false,
-        onSuccess: onRevoked,
-    });
+    await krtFetch.write(
+        tellLost({
+            method: 'DELETE',
+            url: `${ROUTES}/shared/${id}`,
+            successMessage: routeText('revoke.done'),
+            errorMessage: routeText('revoke.failed'),
+            submitter: false,
+            onSuccess: onRevoked,
+        }),
+    );
 }
 
 /**
@@ -366,14 +374,16 @@ export async function deleteRoute(kind, route, onDone) {
         routeText('delete'),
     );
     if (!sure) return;
-    await krtFetch.write({
-        method: 'DELETE',
-        url: `${storedRouteUrl(kind, route)}?contentVersion=${route.contentVersion}`,
-        successMessage: routeText('delete.done'),
-        errorMessage: routeText('delete.failed'),
-        submitter: false,
-        onSuccess: onDone,
-    });
+    await krtFetch.write(
+        tellLost({
+            method: 'DELETE',
+            url: `${storedRouteUrl(kind, route)}?contentVersion=${route.contentVersion}`,
+            successMessage: routeText('delete.done'),
+            errorMessage: routeText('delete.failed'),
+            submitter: false,
+            onSuccess: onDone,
+        }),
+    );
 }
 
 /**
@@ -390,23 +400,25 @@ export function openShareDialog(origin, title) {
     done.hidden = true;
     prefill(name, title);
     onSubmit('route-share-form', async (submitter) => {
-        await krtFetch.write({
-            method: 'POST',
-            url: `${ROUTES}/shared`,
-            payload: { ...origin, name: name.value.trim() },
-            toast: false,
-            errorMessage: routeText('share.failed'),
-            submitter,
-            onSuccess: (/** @type {Required<SharedRoute>} */ route) => {
-                if (!dialog.isShown()) {
-                    showFrontendSuccessToast(routeText('share.done'));
-                    return;
-                }
-                form.hidden = true;
-                done.hidden = false;
-                showShare(route);
-            },
-        });
+        await krtFetch.write(
+            tellLost({
+                method: 'POST',
+                url: `${ROUTES}/shared`,
+                payload: { ...origin, name: name.value.trim() },
+                toast: false,
+                errorMessage: routeText('share.failed'),
+                submitter,
+                onSuccess: (/** @type {Required<SharedRoute>} */ route) => {
+                    if (!dialog.isShown()) {
+                        showFrontendSuccessToast(routeText('share.done'));
+                        return;
+                    }
+                    form.hidden = true;
+                    done.hidden = false;
+                    showShare(route);
+                },
+            }),
+        );
     });
     const dialog = openOwnDialog('route-share-modal', { focus: name });
 }

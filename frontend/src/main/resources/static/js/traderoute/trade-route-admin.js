@@ -21,6 +21,7 @@
 
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { showKrtConfirm } from '/js/kernel/toast.js';
+import { tellLost } from '/js/traderoute/lost-answer.js';
 
 /**
  * Shows the stored switch: the version the next save echoes, the state chip and the checkbox.
@@ -71,21 +72,26 @@ function initTradeRouteSettings() {
             checkbox.checked = true;
             return;
         }
-        await krtFetch.write({
-            method: 'PUT',
-            url: '/api/proxy/trade-routes/admin/settings',
-            payload: { enabled, version: Number(form.getAttribute('data-version')) },
-            successMessage: tradeRouteAdminI18n.saved,
-            errorMessage: tradeRouteAdminI18n.error,
-            conflict: tradeRouteAdminConflict,
-            submitter:
-                /** @type {HTMLButtonElement | null} */ (
-                    form.querySelector('button[type="submit"]')
-                ) || undefined,
-            onSuccess(body) {
-                if (body) showStored(form, checkbox, body);
-            },
-        });
+        await krtFetch.write(
+            tellLost(
+                {
+                    method: 'PUT',
+                    url: '/api/proxy/trade-routes/admin/settings',
+                    payload: { enabled, version: Number(form.getAttribute('data-version')) },
+                    successMessage: tradeRouteAdminI18n.saved,
+                    errorMessage: tradeRouteAdminI18n.error,
+                    conflict: tradeRouteAdminConflict,
+                    submitter:
+                        /** @type {HTMLButtonElement | null} */ (
+                            form.querySelector('button[type="submit"]')
+                        ) || undefined,
+                    onSuccess(body) {
+                        if (body) showStored(form, checkbox, body);
+                    },
+                },
+                { text: tradeRouteAdminI18n.lost },
+            ),
+        );
     });
 }
 

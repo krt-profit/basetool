@@ -25,6 +25,7 @@ import { patchHtml } from '/js/kernel/krt-patch.js';
 import { krtTableSort } from '/js/kernel/krt-table-sort.js';
 import { showKrtConfirm } from '/js/kernel/toast.js';
 import { heldDraw } from '/js/traderoute/held-draw.js';
+import { tellLost } from '/js/traderoute/lost-answer.js';
 import { placesOf, shownPlaces, sortValue } from '/js/traderoute/rating-objects.js';
 import { placeRows, reportRows } from '/js/traderoute/rating-pages.js';
 import { decimal, HOURS_PER_DAY } from '/js/traderoute/route-format.js';
@@ -184,14 +185,16 @@ async function deleteReport(id) {
         routeText('delete'),
     );
     if (!sure) return;
-    await krtFetch.write({
-        method: 'DELETE',
-        url: `${RATINGS}/mine/${id}`,
-        successMessage: routeText('mine.deleted'),
-        errorMessage: routeText('mine.delete.failed'),
-        submitter: false,
-        onSuccess: start,
-    });
+    await krtFetch.write(
+        tellLost({
+            method: 'DELETE',
+            url: `${RATINGS}/mine/${id}`,
+            successMessage: routeText('mine.deleted'),
+            errorMessage: routeText('mine.delete.failed'),
+            submitter: false,
+            onSuccess: start,
+        }),
+    );
 }
 
 ratingPart('rating-content').addEventListener('click', (event) => {

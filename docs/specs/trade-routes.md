@@ -2588,9 +2588,18 @@ in both message bundles. Phone means up to 768 px.
   stays shown as contributor.
 - **Route hinzufügen** (mission): from saved routes, unit routes, a share code or a new search for
   the fleet, with the hint that the mission gets an independent copy with the source's stop times.
-- A route goes to a mission on the order the member was shown. When that changed meanwhile, nothing
-  is stored: the dialog keeps the texts, shows today's "n von 10", names the routes that are new and
-  can be sent again, so a second press after a lost answer never stores a route twice unseen.
+- A route goes to a mission on the order the member was shown when the dialog opened, from the planner
+  and from the mission alike. When that changed meanwhile, nothing is stored: the dialog keeps the
+  texts, names in a line of its own every route that is new since it opened, and can be sent again,
+  so a second press after a lost answer never stores a route twice unseen. The planner's dialog also
+  shows today's "n von 10". When the dialog is closed by then, a message says that the route was not
+  added.
+- When the answer of a write is lost (no connection, a timeout or a failing server), the message says
+  that nobody knows whether it worked, and never that nothing changed. This holds for every write of
+  the route tool. A 503 is a refusal: nothing was stored.
+- After a lost answer the dialog that adds a route to a mission reads the mission's routes. A new one
+  with the name and the note the member sent is theirs, at once or after a later refusal, and the
+  dialog closes as after an answer.
 - An answer that comes after its dialog was closed or opened anew changes nothing in the dialog.
 - Deleting, revoking and removing from a mission use the confirm dialog that names the consequence:
   shares stay; code and link stop at once while recipients' copies stay; the route leaves the
@@ -2601,9 +2610,10 @@ in both message bundles. Phone means up to 768 px.
 - [x] Each dialog's limit counter matches the stored count.
 - [x] Each confirmation names its consequence.
 - [x] A route sent on an older order of the mission is not stored, and the texts stay.
+- [x] A write without an answer says that its outcome is unknown.
 
 **Enforced by:** `:frontend:testRoutePlannerJs`, `:frontend:testRouteListPagesJs`,
-`:frontend:testMissionRoutesPageJs`
+`:frontend:testMissionRoutesPageJs`, `:frontend:testRouteStoredPageJs`
 
 #### REQ-TRADE-112 — A mission tab "Routen" holds the mission's routes in order
 

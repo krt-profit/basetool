@@ -24,6 +24,7 @@ import { applyWidths } from '/js/kernel/inline-style-apply.js';
 import { patchHtml } from '/js/kernel/krt-patch.js';
 import { showFrontendSuccessToast, showKrtConfirm } from '/js/kernel/toast.js';
 import { heldDraw } from '/js/traderoute/held-draw.js';
+import { tellLost } from '/js/traderoute/lost-answer.js';
 import { bugsOf, dangerOf, objectKey, placesOf } from '/js/traderoute/rating-objects.js';
 import { commoditySide, placeCards, placeFacts } from '/js/traderoute/rating-pages.js';
 import { openReportDialog } from '/js/traderoute/rating-report.js';
@@ -209,18 +210,20 @@ async function reset(object, name) {
         routeText('reset'),
     );
     if (!sure) return;
-    await krtFetch.write({
-        method: 'POST',
-        url: `${RATINGS}/reset`,
-        payload: object,
-        errorMessage: routeText('reset.failed'),
-        toast: false,
-        submitter: false,
-        onSuccess: ({ removed = 0 }) => {
-            showFrontendSuccessToast(countText('reset.done', removed));
-            return start();
-        },
-    });
+    await krtFetch.write(
+        tellLost({
+            method: 'POST',
+            url: `${RATINGS}/reset`,
+            payload: object,
+            errorMessage: routeText('reset.failed'),
+            toast: false,
+            submitter: false,
+            onSuccess: ({ removed = 0 }) => {
+                showFrontendSuccessToast(countText('reset.done', removed));
+                return start();
+            },
+        }),
+    );
 }
 
 placePart('cards').addEventListener('click', (event) => {

@@ -474,9 +474,11 @@
     ],
     "traderoute": [
       "traderoute/held-draw.js",
+      "traderoute/lost-answer.js",
       "traderoute/mission-crew-card.js",
       "traderoute/mission-fleet-form.js",
       "traderoute/mission-form-edits.js",
+      "traderoute/mission-order.js",
       "traderoute/mission-pinned-stops.js",
       "traderoute/mission-route-add.js",
       "traderoute/mission-route-form.js",

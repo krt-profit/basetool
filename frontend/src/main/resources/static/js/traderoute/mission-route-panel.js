@@ -24,6 +24,7 @@ import { krtHtml } from '/js/kernel/krt-html.js';
 import { patchHtml } from '/js/kernel/krt-patch.js';
 import { showFrontendErrorToast, showKrtConfirm } from '/js/kernel/toast.js';
 import { heldDraw } from '/js/traderoute/held-draw.js';
+import { tellLost } from '/js/traderoute/lost-answer.js';
 import { MissionRouteForm } from '/js/traderoute/mission-route-form.js';
 import { computeRoute } from '/js/traderoute/mission-route-jobs.js';
 import { plannedShips } from '/js/traderoute/mission-route-tile.js';
@@ -541,14 +542,16 @@ export class MissionRoutePanel {
      * @returns {Promise<{ ok: boolean, body?: any }>} whether it was stored, and the answer
      */
     async write(method, url, { payload, done }) {
-        const answer = await krtFetch.write({
-            method,
-            url,
-            payload,
-            successMessage: routeText(done),
-            errorMessage: routeText('mission.failed'),
-            submitter: false,
-        });
+        const answer = await krtFetch.write(
+            tellLost({
+                method,
+                url,
+                payload,
+                successMessage: routeText(done),
+                errorMessage: routeText('mission.failed'),
+                submitter: false,
+            }),
+        );
         if (answer.status === OUT_OF_DATE) await this.ports.onChanged();
         return answer;
     }

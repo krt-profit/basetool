@@ -526,36 +526,98 @@ test('a second move names the order the first one answered with', async () => {
     assert.deepEqual(orderOf(page), ['m2', 'm3', 'm1']);
 });
 
-test('an added route names the order of the moment it is sent, and a refusal keeps the dialog', async () => {
-    const { page, signal, answers } = await tab({
+/** A mission page whose backend refuses a route on an older order. */
+async function addingTab() {
+    const opened = await tab({
         answers: {
             'GET /api/proxy/trade-routes/saved': () => ({
                 body: [{ id: 's1', name: 'Gold', title: 'a → b' }],
             }),
-            [`POST ${ROUTES}`]: () => ({ status: 409, body: {} }),
         },
     });
+    const { page, answers, mission } = opened;
+    const add = ({ routesVersion, name }) => {
+        if (routesVersion !== mission.routesVersion)
+            return { status: 409, body: { code: 'OPTIMISTIC_LOCK', detail: 'changed' } };
+        mission.routes = [...mission.routes, { ...summary(0, `r-${name}`), name }];
+        mission.routesVersion += 1;
+        return { body: mission };
+    };
+    answers[`POST ${ROUTES}`] = add;
+    const part = (name) => page.document.getElementById(`mission-route-add-${name}`);
     const send = async () => {
-        page.document.getElementById('mission-route-add-form').fire('submit', { submitter: null });
+        part('form').fire('submit', { submitter: null });
         await settle();
     };
-    await page.press('#mission-routes-add');
-    page.document.getElementById('mission-route-add-name').value = 'Convoy';
-    await signal({ routesVersion: 2 });
-    await send();
-    assert.deepEqual(page.did.closed, []);
+    const sent = () =>
+        page.asked(`POST ${ROUTES}`).map(({ payload }) => [payload.routesVersion, payload.name]);
+    return { ...opened, add, part, send, sent };
+}
 
-    await signal({ routesVersion: 3 });
-    answers[`POST ${ROUTES}`] = () => ({ body: { routesVersion: 4, routes: [] } });
+test('an added route names the order the dialog opened with, and a refusal keeps the texts', async () => {
+    const { page, signal, mission, add, part, send, sent } = await addingTab();
+    await page.press('#mission-routes-add');
+    part('name').value = 'Convoy';
+    part('note').value = 'Fly together';
+    add({ routesVersion: 1, name: 'Of a peer' });
+    await signal({});
     await send();
-    assert.deepEqual(
-        page.asked(`POST ${ROUTES}`).map(({ payload }) => [payload.routesVersion, payload.name]),
-        [
-            [2, 'Convoy'],
-            [3, 'Convoy'],
-        ],
-    );
+
+    assert.deepEqual(sent(), [[1, 'Convoy']]);
+    assert.equal(part('notice').hidden, false);
+    assert.equal(part('notice').textContent, 'mission.changed.added<Of a peer|{1}>');
+    assert.deepEqual([page.did.errors, page.did.reloads, page.did.closed], [[], 0, []]);
+    assert.deepEqual([part('name').value, part('note').value], ['Convoy', 'Fly together']);
+
+    await send();
+    assert.deepEqual(sent()[1], [2, 'Convoy']);
+    assert.equal(mission.routes.length, 3);
     assert.deepEqual(page.did.closed, ['mission-route-add-modal']);
+
+    await page.press('#mission-routes-add');
+    assert.equal(part('notice').hidden, true);
+});
+
+test('an added route whose answer is lost counts as added once the mission shows it', async () => {
+    for (const shownAtOnce of [true, false]) {
+        const { page, answers, signal, mission, add, part, send, sent } = await addingTab();
+        await page.press('#mission-routes-add');
+        part('name').value = 'Convoy';
+        let arrive = () => {};
+        answers[`POST ${ROUTES}`] = (payload) => {
+            arrive = () => add(payload);
+            if (shownAtOnce) arrive();
+            return { status: 504, body: { detail: 'try again' } };
+        };
+        await send();
+        assert.deepEqual(page.did.errors, shownAtOnce ? [] : ['lost<{0}|{1}>']);
+        if (!shownAtOnce) {
+            arrive();
+            answers[`POST ${ROUTES}`] = add;
+            await signal({});
+            await send();
+        }
+
+        assert.equal(mission.routes.length, 2);
+        assert.equal(sent().length, shownAtOnce ? 1 : 2);
+        assert.equal(part('notice').hidden, true);
+        assert.deepEqual(page.did.successes, ['mission.added<{0}|{1}>']);
+        assert.deepEqual(page.did.closed, ['mission-route-add-modal']);
+        assert.deepEqual(orderOf(page), ['m1', 'r-Convoy']);
+    }
+});
+
+test('a refusal after the dialog closed says that the route was not added', async () => {
+    const { page, answers, send } = await addingTab();
+    const answer = later();
+    answers[`POST ${ROUTES}`] = () => answer.answer;
+    await page.press('#mission-routes-add');
+    await send();
+    page.dismiss('mission-route-add-modal');
+    await answer.arrive({ status: 409, body: { code: 'OPTIMISTIC_LOCK' } });
+
+    assert.deepEqual(page.did.errors, ['mission.changed.closed<{0}|{1}>']);
+    assert.equal(page.did.reloads, 0);
 });
 
 test('a redrawn crew card keeps the button in use and takes the new values', async () => {

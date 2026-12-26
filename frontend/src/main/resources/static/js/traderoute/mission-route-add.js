@@ -22,6 +22,8 @@
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { showFrontendErrorToast } from '/js/kernel/toast.js';
+import { tellLost } from '/js/traderoute/lost-answer.js';
+import { shownOrder } from '/js/traderoute/mission-order.js';
 import { openOwnDialog } from '/js/traderoute/own-dialog.js';
 import { missionRoutesUrl } from '/js/traderoute/route-address.js';
 import { routeText } from '/js/traderoute/route-text.js';
@@ -122,11 +124,11 @@ function sourceOf(searched) {
 }
 
 /**
- * Asks for a source, a name and a note and adds the route.
+ * Asks for a source, a name and a note and adds the route, on the order of the mission's routes that
+ * the member was shown.
  *
  * @param {string} missionId the mission
- * @param {() => MissionRoutes} routes the mission's routes as last read, for the version of their
- *     order
+ * @param {MissionRoutes} routes the mission's routes as they show
  * @param {SearchedRoute | null} searched the computed route to add, null to choose a stored one
  * @param {(stored: MissionRoutes) => void} onDone hears of the mission's routes with the new one
  */
@@ -135,6 +137,14 @@ export function openAddDialog(missionId, routes, searched, onDone) {
     const name = /** @type {HTMLInputElement} */ (dialogPart('name'));
     const note = /** @type {HTMLTextAreaElement} */ (dialogPart('note'));
     const longest = name.maxLength;
+    const url = missionRoutesUrl(missionId);
+    const order = shownOrder(url, routes, {
+        notice: dialogPart('notice'),
+        onFound: (_own, today) => {
+            dialog.close();
+            onDone(today);
+        },
+    });
     dialogPart('source').hidden = searched !== null;
     form.reset();
     suggestion = (searched?.title ?? '').slice(0, longest);
@@ -147,23 +157,25 @@ export function openAddDialog(missionId, routes, searched, onDone) {
     };
     form.onsubmit = (event) => {
         event.preventDefault();
-        void krtFetch.write({
-            method: 'POST',
-            url: missionRoutesUrl(missionId),
-            payload: {
-                routesVersion: routes().routesVersion,
-                ...sourceOf(searched),
-                name: name.value.trim(),
-                note: note.value.trim() || null,
-            },
-            successMessage: routeText('mission.added'),
-            errorMessage: routeText('mission.failed'),
-            submitter: event.submitter,
-            onSuccess: (stored) => {
-                dialog.close();
-                onDone(stored);
-            },
-        });
+        const label = { name: name.value.trim(), note: note.value.trim() || null };
+        void krtFetch.write(
+            tellLost(
+                {
+                    method: 'POST',
+                    url,
+                    payload: { routesVersion: order.version(), ...sourceOf(searched), ...label },
+                    successMessage: routeText('mission.added'),
+                    errorMessage: routeText('mission.failed'),
+                    submitter: event.submitter,
+                    onSuccess: (/** @type {MissionRoutes} */ stored) => {
+                        dialog.close();
+                        onDone(stored);
+                    },
+                    onError: order.refused(dialog.isShown),
+                },
+                { isStored: () => order.isStored(label) },
+            ),
+        );
     };
     const dialog = openOwnDialog(`${ADD_DIALOG}-modal`, { focus: name });
 }

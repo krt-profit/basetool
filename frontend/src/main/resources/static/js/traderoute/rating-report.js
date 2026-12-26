@@ -23,6 +23,7 @@ import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { krtModal } from '/js/kernel/krt-modal.js';
 import { showFrontendSuccessToast } from '/js/kernel/toast.js';
+import { tellLost } from '/js/traderoute/lost-answer.js';
 import { availabilityOf, bugsOf, dangerOf, STEPS } from '/js/traderoute/rating-objects.js';
 import { stepName } from '/js/traderoute/rating-markup.js';
 import { countText, routeText } from '/js/traderoute/route-text.js';
@@ -85,14 +86,16 @@ export function asksOfStop({ terminalId = '', trades = [] }, terminal) {
  */
 export async function sendReports(write, reports, submitter) {
     for (const [index, payload] of reports.entries()) {
-        const { ok } = await write({
-            method: 'POST',
-            url: '/api/proxy/trade-routes/ratings',
-            payload,
-            errorMessage: routeText('report.failed'),
-            toast: false,
-            submitter,
-        });
+        const { ok } = await write(
+            tellLost({
+                method: 'POST',
+                url: '/api/proxy/trade-routes/ratings',
+                payload,
+                errorMessage: routeText('report.failed'),
+                toast: false,
+                submitter,
+            }),
+        );
         if (!ok) return index;
     }
     return reports.length;

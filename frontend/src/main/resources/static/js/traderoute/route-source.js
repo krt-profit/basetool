@@ -22,6 +22,7 @@
  * REQ-TRADE-110).
  */
 
+import { tellLost } from '/js/traderoute/lost-answer.js';
 import { isEnded, JOB_EXPIRED } from '/js/traderoute/route-job.js';
 import { storedRouteUrl } from '/js/traderoute/route-address.js';
 import { searchObstacle } from '/js/traderoute/route-edit-controls.js';
@@ -292,26 +293,28 @@ export async function updateSource(work, computed, { fetch, onStored, onConflict
     const { source } = work;
     if (!source || source.kind === 'shared') return;
     const { kind, missionId = '' } = source;
-    await fetch.write({
-        method: 'PUT',
-        url: `${storedRouteUrl(kind, source)}/content`,
-        payload: { source: computed, contentVersion: source.contentVersion },
-        successMessage: routeText('update.done'),
-        errorMessage: routeText('update.failed'),
-        submitter: false,
-        onSuccess: (route) => {
-            work.source =
-                kind === 'mission'
-                    ? missionSource(missionId, route.summary, computed)
-                    : SOURCE_OF[kind](route, computed);
-            onStored();
-        },
-        onError: (status, body) => {
-            const { code } = /** @type {{ code?: string }} */ (body ?? {});
-            const gone = status === NOT_FOUND && code !== JOB_EXPIRED;
-            if ((status !== CONFLICT || code === FLEET_CHANGED) && !gone) return false;
-            onConflict(gone ? 'deleted' : 'changed');
-            return true;
-        },
-    });
+    await fetch.write(
+        tellLost({
+            method: 'PUT',
+            url: `${storedRouteUrl(kind, source)}/content`,
+            payload: { source: computed, contentVersion: source.contentVersion },
+            successMessage: routeText('update.done'),
+            errorMessage: routeText('update.failed'),
+            submitter: false,
+            onSuccess: (route) => {
+                work.source =
+                    kind === 'mission'
+                        ? missionSource(missionId, route.summary, computed)
+                        : SOURCE_OF[kind](route, computed);
+                onStored();
+            },
+            onError: (status, body) => {
+                const { code } = /** @type {{ code?: string }} */ (body ?? {});
+                const gone = status === NOT_FOUND && code !== JOB_EXPIRED;
+                if ((status !== CONFLICT || code === FLEET_CHANGED) && !gone) return false;
+                onConflict(gone ? 'deleted' : 'changed');
+                return true;
+            },
+        }),
+    );
 }

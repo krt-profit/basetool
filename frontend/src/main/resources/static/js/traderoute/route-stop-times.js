@@ -21,6 +21,7 @@
 
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtModal } from '/js/kernel/krt-modal.js';
+import { tellLost } from '/js/traderoute/lost-answer.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
 /** @typedef {ApiDto<'StopOverheadsResponse'>} StopTimes */
@@ -92,15 +93,17 @@ function typed() {
  * @param {HTMLButtonElement} submitter the pressed button
  */
 function save(version, submitter) {
-    krtFetch.write({
-        method: 'PUT',
-        url: STOP_TIMES,
-        payload: { version, ...typed() },
-        successMessage: routeText('times.done'),
-        errorMessage: routeText('times.failed'),
-        submitter,
-        onSuccess: () => void krtModal.close(MODAL),
-    });
+    krtFetch.write(
+        tellLost({
+            method: 'PUT',
+            url: STOP_TIMES,
+            payload: { version, ...typed() },
+            successMessage: routeText('times.done'),
+            errorMessage: routeText('times.failed'),
+            submitter,
+            onSuccess: () => void krtModal.close(MODAL),
+        }),
+    );
 }
 
 /** Opens the dialog. Nothing can be typed or saved before the stored minutes show. */
