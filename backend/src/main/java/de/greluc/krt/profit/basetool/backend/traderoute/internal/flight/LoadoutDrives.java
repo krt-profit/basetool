@@ -22,7 +22,6 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal.flight;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
-import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipValues;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -56,7 +55,7 @@ class LoadoutDrives {
   }
 
   /**
-   * Leaves the drives out of the request.
+   * Leaves the drives out of the request, also those the mission manager chose another drive for.
    *
    * @param request the request
    * @param fleet the units that fly its ships
@@ -67,18 +66,15 @@ class LoadoutDrives {
     List<RouteShipEntry> entries = request.ships();
     return request.withShips(
         IntStream.range(0, entries.size())
-            .mapToObj(position -> {
-              RouteShipEntry entry = entries.get(position);
-              RouteShipValues values = entry.values();
-              return values == null || !isOfLoadout(position, fleet)
-                  ? entry
-                  : entry.withValues(values.withDrive(null));
-            })
+            .mapToObj(position ->
+                position < fleet.size() && bringsDrive(fleet.get(position))
+                    ? entries.get(position).withoutOwnDrive()
+                    : entries.get(position))
             .toList());
   }
 
   /**
-   * Finds the ships that fly a drive of their loadout.
+   * Finds the ships whose loadout brings a drive, whether they fly it or a chosen one.
    *
    * @param fleet the units that fly them
    * @return their positions
@@ -87,9 +83,13 @@ class LoadoutDrives {
   @Unmodifiable
   static Set<Integer> positionsIn(@NotNull List<FlownUnit> fleet) {
     return IntStream.range(0, fleet.size())
-        .filter(position -> fleet.get(position).loadoutDrive())
+        .filter(position -> bringsDrive(fleet.get(position)))
         .boxed()
         .collect(Collectors.toUnmodifiableSet());
+  }
+
+  private static boolean bringsDrive(@NotNull FlownUnit unit) {
+    return unit.hangarShipId() != null;
   }
 
   private static boolean isOfLoadout(int position, @NotNull List<FlownUnit> fleet) {

@@ -33,6 +33,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.UnaryOperator;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
@@ -109,7 +110,8 @@ public class SourceRoutes {
 
   /**
    * Takes the route as it stands before anything is done, and a new plan of its stops after.
-   * Whoever may not see a ship's loadout gets a plan with the drive of its type.
+   * Whoever may not see a ship's loadout gets a plan with the drive of its type, or with the one
+   * chosen for the route.
    */
   @NotNull
   private RouteContent planOf(
@@ -121,16 +123,28 @@ public class SourceRoutes {
     RouteContent flown =
         kept.apply(
             new RouteContent(state.request(), state.ships(), state.route(), flight.dataVersion()));
-    if (!flight.concealed().isEmpty()) {
-      return writeBack.planOf(withTypeDrives(flown, flight.concealed()), owner);
-    }
-    return state.isUnderway() ? writeBack.planOf(flown, owner) : writeBack.withCargo(flown);
+    Set<Integer> onLoadoutDrive = withoutChosenDrive(flown, flight.concealed());
+    RouteContent told =
+        flight.concealed().isEmpty() ? flown : withTypeDrives(flown, onLoadoutDrive);
+    return state.isUnderway() || !onLoadoutDrive.isEmpty()
+        ? writeBack.planOf(told, owner)
+        : writeBack.withCargo(told);
   }
 
   @NotNull
+  private static Set<Integer> withoutChosenDrive(
+      @NotNull RouteContent flown, @NotNull Set<Integer> positions) {
+    List<RouteShipEntry> entries = flown.getRequest().ships();
+    return positions.stream()
+        .filter(position -> entries.get(position).quantumDriveId() == null)
+        .collect(Collectors.toUnmodifiableSet());
+  }
+
+  /** Freezes the ships, and lets those at some positions fly the drive of their type. */
+  @NotNull
   private RouteContent withTypeDrives(
-      @NotNull RouteContent flown, @NotNull Set<Integer> concealed) {
-    List<RouteShipEntry> entries = typeDrives.insteadOf(flown.frozenRequest().ships(), concealed);
+      @NotNull RouteContent flown, @NotNull Set<Integer> positions) {
+    List<RouteShipEntry> entries = typeDrives.insteadOf(flown.frozenRequest().ships(), positions);
     List<RouteJobShip> ships = flown.getShips();
     return new RouteContent(
         flown.getRequest().withShips(entries),

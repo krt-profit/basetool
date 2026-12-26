@@ -40,27 +40,33 @@ class LoadoutDrivesTest {
       new RouteShipValues(
           64, List.of(1), false, RouteShipDrive.of(TestDrives.known(TestDrives.TS_2)));
 
-  /** The first drive comes from a loadout, the second one from the mission manager. */
+  /** A ship on the drive of its loadout, one on a chosen drive instead, and a ship type. */
   private static final List<FlownUnit> FLEET =
       List.of(
           new FlownUnit(UUID.randomUUID(), UUID.randomUUID(), true),
+          new FlownUnit(UUID.randomUUID(), UUID.randomUUID(), false),
           new FlownUnit(UUID.randomUUID(), null, false));
+
+  @Test
+  void everyShipThatBringsADriveIsConcealed() {
+    assertThat(LoadoutDrives.positionsIn(FLEET)).containsExactlyInAnyOrder(0, 1);
+  }
 
   @Test
   void onlyTheDriveOfALoadoutIsLeftOutOfTheShips() {
     RouteJobShip ship = new RouteJobShip(SHIP_TYPE, null, 64, VALUES, null);
 
-    assertThat(LoadoutDrives.without(List.of(ship, ship), FLEET))
-        .containsExactly(ship.withoutDrive(), ship);
+    assertThat(LoadoutDrives.without(List.of(ship, ship, ship), FLEET))
+        .containsExactly(ship.withoutDrive(), ship, ship);
   }
 
   @Test
-  void onlyTheDriveOfALoadoutIsLeftOutOfTheRequest() {
+  void theRequestLosesTheDriveOfALoadoutAlsoBesideAChosenOne() {
     RouteShipEntry entry = new RouteShipEntry(SHIP_TYPE, null, null, null, 0, null, null, VALUES);
-    RouteRequest request = JobsForSaving.REQUEST.withShips(List.of(entry, entry));
+    RouteRequest request = JobsForSaving.REQUEST.withShips(List.of(entry, entry, entry));
 
     assertThat(LoadoutDrives.without(request, FLEET).ships())
-        .containsExactly(entry.withValues(VALUES.withDrive(null)), entry);
+        .containsExactly(entry.withoutOwnDrive(), entry.withoutOwnDrive(), entry);
   }
 
   @Test
