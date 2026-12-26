@@ -34,6 +34,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRoutePrope
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.rating.StopRatingService;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.AfterEach;
@@ -59,6 +60,7 @@ class ExchangeStopRatingsTest {
   private static final String REPORTS = PATH + "/reports";
   private static final String READ = "exchange.stopratings.read";
   private static final String WRITE = "exchange.stopratings.write";
+  private static final int ENOUGH = 3;
 
   @Autowired private WebApplicationContext context;
   @Autowired private StopRatingService web;
@@ -145,17 +147,20 @@ class ExchangeStopRatingsTest {
 
   @Test
   void theAggregatesNameNobody() throws Exception {
-    UUID other = world.member(Roles.KRT_MEMBER);
-    web.report(other, new StopRatingRequest(RatingObject.danger(market.station), 2));
-    web.report(other, new StopRatingRequest(RatingObject.bugs(market.b), 5));
-    web.report(
-        other,
-        new StopRatingRequest(
-            RatingObject.availability(market.a, market.ore, TradeSide.PURCHASE), 0));
-    jdbc.update(
-        "UPDATE trade_route_stop_rating SET reported_at = reported_at - INTERVAL '2 hours'"
-            + " WHERE user_id = ?",
-        other);
+    List<UUID> others =
+        Stream.generate(() -> world.member(Roles.KRT_MEMBER)).limit(ENOUGH).toList();
+    for (UUID other : others) {
+      web.report(other, new StopRatingRequest(RatingObject.danger(market.station), 2));
+      web.report(other, new StopRatingRequest(RatingObject.bugs(market.b), 5));
+      web.report(
+          other,
+          new StopRatingRequest(
+              RatingObject.availability(market.a, market.ore, TradeSide.PURCHASE), 0));
+      jdbc.update(
+          "UPDATE trade_route_stop_rating SET reported_at = reported_at - INTERVAL '2 hours'"
+              + " WHERE user_id = ?",
+          other);
+    }
     market.publish();
 
     MockHttpServletResponse answer = world.read(PATH, READ);
@@ -166,8 +171,7 @@ class ExchangeStopRatingsTest {
     assertThat(ratings.path("dataVersion").asString()).isNotBlank();
     JsonNode place = only(ratings.path("places"), "/place/name", market.stationName).path("danger");
     assertThat(place.path("value").asDouble()).isEqualTo(2.0);
-    assertThat(place.path("members").asInt()).isEqualTo(1);
-    assertThat(place.path("conclusive").asBoolean()).isFalse();
+    assertThat(place.path("members").asInt()).isEqualTo(ENOUGH);
     assertThat(
             only(ratings.path("terminals"), "/terminal/bt", market.b.toString())
                 .at("/bugs/value")
@@ -178,7 +182,9 @@ class ExchangeStopRatingsTest {
     assertThat(stock.at("/availability/0/commodity/bt").asString())
         .isEqualTo(market.ore.toString());
     assertThat(stock.at("/availability/0/rating/value").asInt()).isZero();
-    assertThat(answer.getContentAsString()).doesNotContain(other.toString(), "\"own\"");
+    assertThat(answer.getContentAsString())
+        .doesNotContain(others.stream().map(UUID::toString).toList())
+        .doesNotContain("\"own\"");
     assertThat(assertAnswers(world.read(MINE, READ), 200).path("items").size()).isZero();
   }
 

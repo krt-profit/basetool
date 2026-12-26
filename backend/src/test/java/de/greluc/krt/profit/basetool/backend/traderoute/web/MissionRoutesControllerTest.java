@@ -670,10 +670,14 @@ class MissionRoutesControllerTest {
   }
 
   @Test
-  void theToolSwitchedOffHidesTheRoutes() throws Exception {
+  void theToolSwitchedOffHidesTheRoutesAndKeepsThem() throws Exception {
+    String id = added();
     settings.putSettingValue("traderoutes.enabled", "false");
 
     list(manager).andExpect(status().isNotFound());
+
+    settings.putSettingValue("traderoutes.enabled", "true");
+    list(manager).andExpect(status().isOk()).andExpect(jsonPath("$.routes[0].id").value(id));
   }
 
   private static void carriesCargo(ShipType type) {

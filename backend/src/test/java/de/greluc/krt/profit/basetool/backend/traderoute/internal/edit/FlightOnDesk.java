@@ -25,6 +25,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteResult;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeSide;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.ConcealedDrives;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteWorld;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.ConvoyPosition;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.EditedFlight;
@@ -37,7 +38,6 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.PlannedTr
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
 
@@ -128,7 +128,7 @@ final class FlightOnDesk implements FlightRoutes {
 
   @Override
   public FlightBase read(RouteBase base, JobOwner owner) {
-    return new FlightBase(ID, counter, "v", state, false, null, Set.of());
+    return new FlightBase(ID, counter, "v", state, false, null, ConcealedDrives.NONE);
   }
 
   @Override

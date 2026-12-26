@@ -46,8 +46,8 @@ import org.jetbrains.annotations.Unmodifiable;
 public record TradeRouteResult(
     @NotNull String dataVersion,
     @Nullable Instant dataAt,
-    @NotNull @Unmodifiable List<TradeRoute> routes,
-    @Nullable TradeRouteCandidates candidates,
+    @With @NotNull @Unmodifiable List<TradeRoute> routes,
+    @With @Nullable TradeRouteCandidates candidates,
     @Nullable @Unmodifiable List<TradeRouteAlternative> alternatives,
     @Nullable TradeRouteProblemCode refusal,
     @Nullable UnknownRouteReference unknownReference,

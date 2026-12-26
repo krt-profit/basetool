@@ -356,6 +356,24 @@ class ExchangeTradeRouteOpeningTest {
     assertThat(limited.getHeader(HttpHeaders.RETRY_AFTER)).isNotBlank();
   }
 
+  @Test
+  void theWebAndTheExchangeSpendOneBudgetOfLookups() throws Exception {
+    String code = shared().code();
+    for (int lookup = 0; lookup < sharing.lookupBudget().capacity(); lookup++) {
+      if (lookup % 2 == 0) {
+        assertAnswers(world.lookUpInTheWeb(code), 200);
+      } else {
+        assertRefused(
+            world.send(OPEN_SHARED, sharedBody("no such code"), PLAN),
+            404,
+            "TRADE_ROUTE_SHARE_NOT_FOUND");
+      }
+    }
+
+    assertRefused(world.send(OPEN_SHARED, sharedBody(code), PLAN), 429, "RATE_LIMIT_EXCEEDED");
+    assertAnswers(world.lookUpInTheWeb(code), 429);
+  }
+
   @NotNull
   private SharedRouteSummary shared() {
     return shared(

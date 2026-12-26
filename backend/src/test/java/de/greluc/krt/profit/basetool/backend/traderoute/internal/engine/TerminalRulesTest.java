@@ -52,7 +52,7 @@ class TerminalRulesTest {
 
   @Test
   void aDangerThresholdExcludesEveryTerminalOfThePlaceOnly() {
-    TerminalRules rules = rules(ratings(RatingObject.danger(STATION), "3.5", true));
+    TerminalRules rules = rules(ratings(RatingObject.danger(STATION), "3.5"));
 
     assertThat(rules.brokenBy(ADMIN_OFFICE)).containsExactly(StopViolation.DANGER);
     assertThat(rules.brokenBy(TRADE_DESK)).containsExactly(StopViolation.DANGER);
@@ -62,15 +62,15 @@ class TerminalRulesTest {
 
   @Test
   void aBugThresholdExcludesTheRatedTerminalOnly() {
-    TerminalRules rules = rules(ratings(RatingObject.bugs(ADMIN_OFFICE.id()), "4.0", true));
+    TerminalRules rules = rules(ratings(RatingObject.bugs(ADMIN_OFFICE.id()), "4.0"));
 
     assertThat(rules.brokenBy(ADMIN_OFFICE)).containsExactly(StopViolation.BUGS);
     assertThat(rules.brokenBy(TRADE_DESK)).isEmpty();
   }
 
   @Test
-  void tooFewMembersExcludeNothing() {
-    TerminalRules rules = rules(ratings(RatingObject.danger(STATION), "5.0", false));
+  void aPlaceWithoutAnAggregateIsNotExcluded() {
+    TerminalRules rules = rules(RouteRatings.NONE);
 
     assertThat(rules.brokenBy(ADMIN_OFFICE)).isEmpty();
   }
@@ -78,7 +78,7 @@ class TerminalRulesTest {
   @Test
   void aTerminalInsistedOnStaysAndIsMarked() {
     RouteQuery query = RouteQueries.with(RoutePlaceFilters.DEFAULT).withOffers(THRESHOLDS);
-    RouteRatings dangerous = ratings(RatingObject.danger(STATION), "3.5", true);
+    RouteRatings dangerous = ratings(RatingObject.danger(STATION), "3.5");
 
     assertThat(new TerminalAdmission(query, dangerous).judge(ADMIN_OFFICE).isAdmitted()).isFalse();
     assertThat(
@@ -92,11 +92,9 @@ class TerminalRulesTest {
     return new TerminalRules(RoutePlaceFilters.DEFAULT, THRESHOLDS, ratings);
   }
 
-  private static RouteRatings ratings(RatingObject object, String value, boolean conclusive) {
+  private static RouteRatings ratings(RatingObject object, String value) {
     return new RouteRatings(
-        Stream.of(
-                new RatingAggregate(
-                    object, new BigDecimal(value), conclusive ? 3 : 2, conclusive, 0, List.of()))
+        Stream.of(new RatingAggregate(object, new BigDecimal(value), 3, 0, List.of()))
             .collect(Collectors.toMap(RatingAggregate::object, Function.identity())));
   }
 

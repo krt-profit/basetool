@@ -112,8 +112,9 @@ the value of a fresh form in the Basetool, never of the member's last one.
   place. It replaces **all** of the member's own: what it leaves out has the Basetool's default, so
   start from the [member's times](#the-members-times) to change a single one. It is stored with a
   flight, never with a saved route.
-- `maxStops` is 2 up to the search limit, 10 by default; above it:
-  `400 TRADE_ROUTE_N_ABOVE_SEARCH_LIMIT`, above 100 `400 SCHEMA_INVALID`.
+- `maxStops` is 2 up to the search limit, 10 by default; above it a search is
+  `400 TRADE_ROUTE_N_ABOVE_SEARCH_LIMIT`, while [optimising](trade-route-editing.md#optimising)
+  lowers it. Above 100 it is `400 SCHEMA_INVALID`.
 - `objective` is `MAX_PROFIT`, with an optional `timeLimitMinutes`, `PROFIT_PER_HOUR`, or
   `FASTEST`, which needs `minimumProfit`. Left out, it is profit per hour, or maximum profit while
   a ship has no known quantum drive.
@@ -206,8 +207,8 @@ filters simply leave no trade.
   it as unknown, not as zero.
 - `priceAge` is `FRESH`, `STALE` or `EXPIRED`. Show the age beside the figures: prices are reported
   by players, and a route is a proposal, not a promise.
-- `danger`, `bugs` and `availability` are what members report, as aggregates. `conclusive` is
-  `false` while too few members did.
+- `danger`, `bugs` and `availability` are what members report, as aggregates. `null` is too few
+  reports or none ([stop ratings](stop-ratings.md)), also in a route saved while there were enough.
 - `legs[].detour` names the connections that are closed to the request on the direct way, and what
   the way around costs.
 - `runsCovered` tells how many of `plannedRuns` today's stock covers.

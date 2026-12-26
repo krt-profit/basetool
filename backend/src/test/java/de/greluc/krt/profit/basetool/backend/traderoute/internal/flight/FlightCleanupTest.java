@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.flight;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -32,6 +33,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Consumer;
 import org.junit.jupiter.api.Test;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -46,18 +48,20 @@ class FlightCleanupTest {
   private final EndedFlightRepository history = mock(EndedFlightRepository.class);
   private final RunningFlights flights = mock(RunningFlights.class);
   private final FlightEnding ending = mock(FlightEnding.class);
+  private final GoneShips goneShips = mock(GoneShips.class);
   private final FlightCleanup cleanup =
       new FlightCleanup(
           repository,
           history,
           flights,
           ending,
+          goneShips,
           TradeRouteSettings.withDeadline(Duration.ofMinutes(1)),
           new TransactionTemplate(mock(PlatformTransactionManager.class)),
           Clock.systemUTC());
 
   @Test
-  void theOthersEndAndTheOldEntriesGo_andTheRunCountsAsFailed() {
+  void theOthersEndAndTheRestIsCleaned_andTheRunCountsAsFailed() {
     Flight sound = mock(Flight.class);
     LoadedFlight loaded = mock(LoadedFlight.class);
     IllegalStateException broken = new IllegalStateException("cannot be read");
@@ -69,10 +73,32 @@ class FlightCleanupTest {
 
     assertThatThrownBy(cleanup::run)
         .isInstanceOf(IllegalStateException.class)
-        .hasMessageContaining("1 of 2")
+        .hasMessageContaining("1 flights or mission routes")
         .hasSuppressedException(broken);
 
     verify(ending).end(loaded, FlightEnd.EXPIRED, null);
     verify(history).deleteEndedBefore(any());
+    verify(goneShips).forget(any());
+  }
+
+  @Test
+  void theRunCountsFlightsEntriesAndCleanedRoutesTogether() {
+    when(repository.findExpired(any())).thenReturn(List.of());
+    when(history.deleteEndedBefore(any())).thenReturn(3);
+    when(goneShips.forget(any())).thenReturn(4);
+
+    assertThat(cleanup.run()).isEqualTo(7);
+  }
+
+  @Test
+  void aMissionRouteThatCannotBeWrittenFailsTheRun() {
+    IllegalStateException broken = new IllegalStateException("cannot be written");
+    when(goneShips.forget(any()))
+        .thenAnswer(call -> {
+          call.<Consumer<RuntimeException>>getArgument(0).accept(broken);
+          return 1;
+        });
+
+    assertThatThrownBy(cleanup::run).hasSuppressedException(broken);
   }
 }

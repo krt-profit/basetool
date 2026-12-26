@@ -44,6 +44,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipValues;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteStopTimes;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.ConcealedDrives;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RandomRoutes;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteComputation;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteContent;
@@ -162,7 +163,7 @@ class MissionRouteJobsTest {
 
     jobs.open(CALLER, MISSION, ROUTE);
 
-    assertThat(echo()).isEqualTo(new RouteEcho(RouteJobKind.CHECK, Set.of(0)));
+    assertThat(echo()).isEqualTo(new RouteEcho(RouteJobKind.CHECK, new ConcealedDrives(Set.of(0))));
     assertThat(opened().content().getShips().getFirst().values().drive()).isNull();
   }
 
@@ -188,7 +189,7 @@ class MissionRouteJobsTest {
 
     assertThat(opened().content().getRequest().ships())
         .containsExactly(alpha.entry(7_000L, 2, null));
-    assertThat(echo().concealed()).containsExactly(0);
+    assertThat(echo().concealed().entries()).containsExactly(0);
   }
 
   @Test

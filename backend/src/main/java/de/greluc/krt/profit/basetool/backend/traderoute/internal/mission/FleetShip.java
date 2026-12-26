@@ -124,6 +124,7 @@ record FleetShip(
         unit.id(),
         unit.name(),
         hangarShipId,
+        hangarShipId != null,
         entry.startingCapital(),
         entry.reservedScu(),
         entry.quantumDriveId());

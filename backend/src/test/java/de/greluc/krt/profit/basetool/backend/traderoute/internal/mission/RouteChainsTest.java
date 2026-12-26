@@ -155,7 +155,7 @@ class RouteChainsTest {
             made.route(),
             "data"),
         Stream.of(fleet)
-            .map(flown -> new FleetMember(flown.unit(), "Unit", null, null, 0, null))
+            .map(flown -> new FleetMember(flown.unit(), "Unit", null, false, null, 0, null))
             .toList(),
         Instant.EPOCH);
     return route;

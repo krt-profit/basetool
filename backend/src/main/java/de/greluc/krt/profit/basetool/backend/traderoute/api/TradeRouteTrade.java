@@ -43,7 +43,7 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param reportedAt when the price was reported
  * @param likely whether the stock or the demand is probably there (REQ-TRADE-005)
  * @param availability how reliable the members found the shown stock or demand, or {@code null}
- *     without a report
+ *     with too few reports
  */
 public record TradeRouteTrade(
     @NotNull UUID commodityId,

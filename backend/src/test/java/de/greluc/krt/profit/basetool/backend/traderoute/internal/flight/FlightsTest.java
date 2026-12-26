@@ -386,6 +386,22 @@ class FlightsTest {
   }
 
   @Test
+  void anEditMadeOnTheDesktopIsUndoneFromThePhone() {
+    MemberFlight flight = world.flying(a, c);
+    world.edited(flight, FlightDevice.DESKTOP, a, b, c);
+    MemberFlight edited = changes.show(world.member());
+    assertThat(edited.lastDevice()).isEqualTo(FlightDevice.DESKTOP);
+    assertThat(FlightWorld.terminals(edited)).containsExactly(a, b, c);
+
+    MemberFlight undone =
+        changes.undo(
+            new FlightWriter(world.owner, FlightDevice.PHONE), flight.id(), edited.routeCounter());
+
+    assertThat(undone.route()).isEqualTo(flight.route());
+    assertThat(undone.lastDevice()).isEqualTo(FlightDevice.PHONE);
+  }
+
+  @Test
   void aStaleTickCountsOneConflict_andNoWriteOfAFlightIsAudited() {
     double before = loadingConflicts();
     MemberFlight flight = world.flying(a, c);

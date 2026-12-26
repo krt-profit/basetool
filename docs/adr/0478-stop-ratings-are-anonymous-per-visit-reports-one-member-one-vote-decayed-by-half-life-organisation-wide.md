@@ -1,6 +1,6 @@
 # ADR-0478 — Stop ratings are anonymous per-visit reports, one member one vote, decayed by half-life, organisation-wide
 
-- **Status:** Accepted
+- **Status:** Accepted (amended 2026-12-26)
 - **Date:** 2026-12-21
 - **Deciders:** Repository owner (@greluc)
 - **Related:** spec [`trade-routes.md`](../specs/trade-routes.md) (REQ-TRADE-115…132) ·
@@ -49,7 +49,7 @@ exposed to the people it was dangerous because of.
 
 - A member's influence is bounded however often they report: frequent reports only keep their one
   vote fresh. A web budget of 60 reports an hour and the exchange write quota bound the load.
-- Sparse objects show a value early, marked "wenige Meldungen", without moving any route.
+- Sparse objects show no value until enough members reported (Amendment 1).
 - Reports clean themselves up: nothing older than four half-lives, and no bug or availability report
   older than the live patch, survives the daily job.
 - Danger is unknown for terminals whose place has no starmap link; the starmap link review of the
@@ -71,3 +71,25 @@ exposed to the people it was dangerous because of.
   naming and ids; the owner chose the starmap object, which also names the place across sources.
 - **Visible or audited single reports:** would expose reporters to officers and admins and turn a
   danger report into a statement about other players.
+
+## Amendment 1 (2026-12-26) — No aggregate below the minimum member count
+
+Decided by @greluc on 2026-12-26. It replaces the last sentence of decision 5.
+
+An aggregate of one or two members is close to a single report: whoever knows who visited a place
+can name the reporter. The minimum member count (danger 3, bugs 3, availability 2) therefore decides
+whether an aggregate exists at all, not only whether a threshold applies to it.
+
+1. **Below the minimum no answer gives an aggregate**, to nobody, admins included. "Too few" and
+   "none" are one state, because "too few" at a minimum of two states that exactly one member
+   reported.
+2. **The count is read with every answer, not only with the hourly build.** Stored routes keep the
+   aggregates of the day they were made; a live count is what lets a deleted report or account take
+   them out again. The stored copy itself stays as it is, and the data export leaves the aggregates
+   out.
+3. **The planner uses the same minimum.** The hourly build drops thin objects, so a threshold cannot
+   be used to probe for a single report.
+
+The price: a rating needs more members before it helps anyone, each answer with a route costs one
+more grouped count over the reports of its stops, and with a minimum of two a member who reported an
+availability can work out the other member's value from the aggregate and their own.

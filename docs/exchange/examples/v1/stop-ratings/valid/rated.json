@@ -14,7 +14,6 @@
       "danger": {
         "value": 1.5,
         "members": 7,
-        "conclusive": true,
         "ageDays": 1,
         "distribution": [
           {
@@ -48,7 +47,6 @@
           "rating": {
             "value": 85,
             "members": 2,
-            "conclusive": false,
             "ageDays": 0,
             "distribution": [
               {

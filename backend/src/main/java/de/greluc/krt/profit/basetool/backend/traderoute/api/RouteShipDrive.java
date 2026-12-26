@@ -115,6 +115,19 @@ public record RouteShipDrive(
   }
 
   /**
+   * Whether the drive tells what a ship's loadout holds (REQ-TRADE-104).
+   *
+   * @return {@code true} for the loadout's own drive and for a factory drive that stands in for it
+   */
+  @JsonIgnore
+  @Schema(hidden = true)
+  public boolean isOfLoadout() {
+    return source == DriveSource.LOADOUT
+        || estimates.contains(DriveEstimate.STALE_LOADOUT_ENTRY)
+        || estimates.contains(DriveEstimate.EMPTY_LOADOUT_SLOT);
+  }
+
+  /**
    * Whether every flight time stays a finite number.
    *
    * @return {@code true} when all values lie within the bounds

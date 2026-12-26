@@ -602,7 +602,7 @@ far. One ship's money never funds another ship's purchase. No member balance pre
   rows enter; off, stale rows and tight grades enter too, marked. Expired rows never enter.
 - **Rating thresholds**, all off by default: at most danger X (per place), at most bugs Y (per
   terminal), at least availability Z (per commodity at a terminal and side). A threshold excludes
-  only where the aggregate reached its minimum number of members; the ratings are always shown.
+  only where there is an aggregate (REQ-TRADE-125); an aggregate is shown whatever the thresholds.
   Danger and bugs move in half steps, availability in steps of 10 % (REQ-TRADE-128).
 
 **Acceptance**
@@ -1605,8 +1605,10 @@ Every edit of a convoy route re-plans the per-ship cargo plan with its fairness 
 
 **Acceptance**
 
-- [ ] No edit in a flight changes a done stop or a ticked loading job.
-- [ ] Every re-plan sells the cargo aboard on the remaining stops and does not pay for it again.
+- [x] No edit in a flight changes a done stop or a ticked loading job.
+  *`FlightEditTest`, `FlightsTest`.*
+- [x] Every re-plan sells the cargo aboard on the remaining stops and does not pay for it again.
+  *`FlightEditTest`, `UnderwayRouteTest`.*
 
 #### REQ-TRADE-067 — An edited route writes back to its source by the member's right
 
@@ -2179,12 +2181,13 @@ applications passes `PiiMasker`, every URL attribute `ObservationPrivacy`.
 
 **Acceptance**
 
-- [ ] The 31st lookup within a minute answers `429`, both kinds and web and exchange lookups counted
+- [x] The 31st lookup within a minute answers `429`, both kinds and web and exchange lookups counted
   together.
+  *`ShareLookupServiceTest`, `ExchangeTradeRouteOpeningTest`.*
 - [x] A revoked and an unknown code give the same answer.
 
-The budget holds for the web's lookup of both kinds; the exchange's lookup joins with its resource and
-calls the same `sharing.api.ShareLookup`. A malformed code spends a call and answers as an unknown one.
+The web's lookup of both kinds and the exchange's lookup call the same `sharing.api.ShareLookup` and
+spend one budget. A malformed code spends a call and answers as an unknown one.
 
 **Tests:** `ShareLookupServiceTest`, `ShareCodeControllerTest`, `KeyedWindowBudgetTest`
 
@@ -2479,6 +2482,9 @@ Recorded in
   for every reader. The loadout's drive, its "crafted" mark and the reasons of a factory part standing
   in are for the ship's owner, admins, and managers and registered participants until the mission is
   `COMPLETED` or `CANCELLED`. A drive the mission manager chose is part of the plan and for everyone.
+  A route made from a saved, unit or shared route has no fleet. The drive of a loadout in it is for
+  admins, managers and registered participants alone, who see the equipment of every planned ship;
+  everybody else gets the route as with a concealed drive.
 - A crew member of a fleet unit sees their part highlighted (REQ-TRADE-113).
 - An operation shows the routes of its linked missions read only, under the operation's visibility
   (REQ-ORG-027); it has no routes of its own. A mission the reader may not see is left out, name
@@ -2488,11 +2494,14 @@ Recorded in
 **Acceptance**
 
 - [x] A fleet shows the same redaction as the crew board for the same reader.
-- [x] A reader outside the circle gets no field for the loadout's drive or its marks.
+- [x] A reader outside the circle gets no field for the loadout's drive or its marks, with a fleet
+  and without one, in the list, the opened route, the flight and its history.
+  *`MissionRouteViewsTest`, `MissionFlightDrivesTest`, `MissionRouteWithoutFleetTest`.*
 - [x] An operation lists its missions' routes and offers no write.
 
 **Enforced by:** `MissionRouteViewsTest`, `MissionRouteJobsTest`, `MissionRoutesControllerTest`,
-`OperationRoutesServiceTest`
+`MissionRouteWithoutFleetTest`, `ConcealedDrivesTest`, `OperationRoutesServiceTest` · **Code:**
+`ConcealedDrives`
 
 #### REQ-TRADE-105 — A route copied out of a mission turns hangar ships into types
 
@@ -2505,7 +2514,8 @@ a recomputed duration; the capacity stays. The copy carries no stop times of the
 **Acceptance**
 
 - [x] A copy out of a mission holds no hangar ship.
-- [x] A copy by a reader outside the circle holds neither the loadout's drive nor its duration.
+- [x] A copy by a reader outside the circle holds neither the loadout's drive nor its duration, with
+  a fleet and without one. *`MissionRouteJobsTest`, `MissionRouteWithoutFleetTest`.*
 
 **Enforced by:** `MissionRoutesControllerTest`, `MissionRouteJobsTest`
 
@@ -2885,8 +2895,9 @@ spec).
 
 - One pool across all org units; there is no unit view and no rating scope in the result cache
   fingerprint (REQ-TRADE-040).
-- Other members, officers and admins see only aggregates. No read returns another member's report
-  or member id; the member id is kept for the weighting and the member's own list.
+- Other members, officers and admins see only aggregates, and those only from the minimum number of
+  members on (REQ-TRADE-125); an admin sees no more than any other member. No read returns another
+  member's report or member id; the member id is kept for the weighting and the member's own list.
 - A report's age shows in whole days ("heute", "vor 2 Tagen"), so a visit's time cannot be read off
   the newest report.
 
@@ -2918,7 +2929,7 @@ spec).
   on one side at one terminal), e.g. after a hotfix or a rebuild of a place. It names the number of
   reports removed and never who reported.
 - It sits on the place page (REQ-TRADE-129) behind the confirm dialog that names the consequence.
-  The new aggregate follows with the next data version.
+  The aggregate is gone with the next read (REQ-TRADE-125).
 - A reset also reaches an object that has left the catalogue; one that removes nothing is not audited.
 - The open list "Meine Meldungen" of each member who loses a report follows without a reload.
 
@@ -2994,18 +3005,41 @@ spec).
 
 **Enforced by:** `RatingAggregationTest`
 
-#### REQ-TRADE-125 — Below the minimum count an aggregate is shown, marked, and filters nothing
+#### REQ-TRADE-125 — Below the minimum count there is no aggregate, anywhere and for nobody
 
 - Minimum member counts: danger 3, bugs 3, availability 2 (`traderoute.ratings.min-members.danger`,
-  `.bugs`, `.availability`). Below it the aggregate is shown with the muted marker "wenige
-  Meldungen" (REQ-TRADE-077), and no threshold applies to it. An object without a counting report
-  shows "keine Meldungen".
+  `.bugs`, `.availability`; none can be set below 2). Below it no answer gives the mean, the
+  distribution, the member count or the age: not the web pages, not the Exchange API, not a job's
+  routes and candidates, not a stored copy (saved, shared, unit and mission routes, flights and their
+  history), and not the data export, which leaves the aggregates out of the member's routes.
+- **"Too few" and "none" are one state:** the aggregate is absent. Told apart, "too few" would state
+  that a single member reported an object's availability, and a member who reported it themselves
+  would learn whether anybody else did.
+- **The counts are read anew with every answer.** An aggregate is given only while the object still
+  has enough members with a counting report (REQ-TRADE-121, -122) and the aggregate itself was made
+  of as many. A deletion, an admin reset, a lapse of time, a patch change or a deleted account
+  therefore takes it out of every answer, stored copies included, with the next read. The violation
+  of a danger or bugs threshold (REQ-TRADE-128) goes with the aggregate that caused it.
+- **The planner knows no value below the minimum.** The data version holds no such aggregate, so
+  nothing is excluded, weighed or marked by it. It follows a lost member with the next hourly build
+  (REQ-TRADE-127).
+- A member always sees their own reports.
 
 **Acceptance**
 
-- [x] Two members' danger reports show the mean marked "wenige Meldungen" and exclude nothing.
+- [x] With enough members the pages and the Exchange answers show the aggregates of a rated stop.
+  *`RatingDisclosureIntegrationTest`, `ExchangeRatingDisclosureTest`.*
+- [x] One member less, by deletion, reset, expiry or account deletion, and none of them shows one, to
+  a member or an admin.
+  *`RatingDisclosureIntegrationTest`, `ExchangeRatingDisclosureTest`, `RatingDisclosureAdviceTest`.*
+- [x] Two members' danger reports make no aggregate and exclude nothing.
+  *`RatingAggregationTest`, `TerminalRulesTest`.*
+- [x] The member who reported still reads their own reports. *`RatingDisclosureIntegrationTest`.*
+- [x] The data export of a stored route holds no aggregate. *`DataExportEndStateTest`.*
 
-**Enforced by:** `RatingAggregationTest`, `TerminalRulesTest`, `:frontend:testRouteRatingsJs`
+**Enforced by:** `RatingAggregationTest`, `StopRatingServiceTest`, `RatingDisclosureTest`,
+`RatingDisclosureAdviceTest`, `RatingDisclosureIntegrationTest`, `ExchangeRatingDisclosureTest`,
+`TerminalRulesTest`, `DataExportEndStateTest`, `:frontend:testRouteRatingsJs`
 
 #### REQ-TRADE-126 — Danger and bugs show a mean; availability a reliability
 
@@ -3031,7 +3065,7 @@ spec).
   counted at the last one stays in place with its time, so a correction takes no vote away.
 - A member's own new report shows at once beside the aggregate as "deine Meldung"; it enters the
   aggregate with the next build. A route result carries the aggregates of its data version at every
-  stop and trade.
+  stop and trade, as far as they may still be shown (REQ-TRADE-125).
 
 **Acceptance**
 
@@ -3046,7 +3080,7 @@ spec).
 - "Höchstens Gefahr X" and "höchstens Bugs Y" from 1 to 4.5 in half steps, compared with the mean
   **as shown**, rounded to one decimal;
   "mindestens Verfügbarkeit Z" from 10 % to 90 % in steps of 10 %. All off by default (REQ-TRADE-026).
-- A threshold applies only to an aggregate at or above its minimum count (REQ-TRADE-125).
+- An object below the minimum count has no aggregate (REQ-TRADE-125), so no threshold excludes it.
 - Danger excludes every terminal of the place, bugs the terminal, availability that commodity on
   that side at that terminal; the terminal stays for its other offers.
 
@@ -3261,7 +3295,8 @@ and channel shows the same state. The decision is recorded in
   ship. **Loading jobs per ship.** **Marks for all**: a terminal's remaining quantity is the
   convoy's total.
 - The flight counts with the fleet it started with. A unit that later flies another hangar ship is
-  marked, as a deleted hangar ship is (REQ-TRADE-133).
+  marked, as a deleted hangar ship is (REQ-TRADE-133), also once the flight has forgotten that ship
+  (REQ-TRADE-154).
 - While a mission flight runs, "Aus dem Einsatz entfernen" on its mission route answers `409` with
   the hint to finish or abandon the flight first. A fleet or stop-time change of the mission route
   changes the stored plan, not the running flight.
@@ -3577,7 +3612,8 @@ Einkaufswert" beside it.
 
 **Acceptance**
 
-- [ ] An edit made on the desktop is undone from the phone.
+- [x] An edit made on the desktop is undone from the phone.
+  *`FlightsTest`.*
 - [x] After a tick, and after an untick that plans the rest anew, "Rückgängig" has nothing to undo.
   *`FlightsTest`.*
 
@@ -3680,7 +3716,8 @@ and mission routes:
 
 - [x] A saved history entry holds a plan and not what was bought.
   *`FlightWriteBackTest`.*
-- [ ] "Nochmal fliegen" starts no flight by itself.
+- [x] "Nochmal fliegen" starts no flight by itself.
+  *`FlightsTest`.*
 
 #### REQ-TRADE-152 — An ended mission flight stays with its mission route
 
@@ -3707,11 +3744,22 @@ names no drive that came from a loadout, since every reader sees it (REQ-TRADE-1
 - [x] With the switch off, a running flight answers `404` and is there again once it is on.
   *`FlightsControllerTest`.*
 
-#### REQ-TRADE-154 — A daily job ends expired flights and deletes old history entries
+#### REQ-TRADE-154 — A daily job ends expired flights, deletes old entries and forgets gone ships
 
 The scheduled job `traderoute_flight_cleanup` runs daily, whatever the switch: it ends the flights
-past their expiry and deletes the history entries past their retention. A flight that cannot be ended
-holds up nothing else; the run then counts as failed. Its monitoring is REQ-TRADE-177.
+past their expiry and deletes the history entries past their retention. Then it forgets the hangar
+ships that left the hangar: a mission route's fleet and its running flight name another member's
+ship by its id, and the run deletes the id of a ship that no longer exists, whatever removed it.
+
+- The fleet keeps that the plan counts with a loadout, noted when the plan is stored. So the drive
+  stays hidden (REQ-TRADE-104) and the marks for another or a deleted ship read as before
+  (REQ-TRADE-100, REQ-TRADE-133).
+- It moves no counter, does not count as a write to the flight and tells nobody.
+- The hangar is asked once for all ships. Each route is written in a transaction of its own, the
+  route first and its flight after it.
+
+A flight or a mission route that cannot be written holds up nothing else; the run then counts as
+failed. Its monitoring is REQ-TRADE-177.
 
 **Acceptance**
 
@@ -3719,6 +3767,11 @@ holds up nothing else; the run then counts as failed. Its monitoring is REQ-TRAD
   *`FlightsTest`.*
 - [x] A flight that cannot be ended holds up neither the others nor the entries, and the run fails.
   *`FlightCleanupTest`.*
+- [x] A ship that left the hangar is gone from the mission route and its flight after the run; every
+  reader sees the same as before, and no counter has moved.
+  *`MissionGoneShipsTest`, `MissionRouteViewsTest`.*
+- [x] A mission route that cannot be written holds up no other, and the run fails.
+  *`GoneMissionShipsTest`, `FlightCleanupTest`.*
 
 ### Flight surfaces
 
@@ -3972,7 +4025,9 @@ jobs themselves
 
 - [x] With the switch off a saved-route list answers `404 TRADE_ROUTES_DISABLED`, the state read
   answers, and the navigation shows no route-tool entry.
-- [ ] Switching off and on again keeps every stored route, report and flight.
+- [x] Switching off and on again keeps every stored route, report and flight.
+  *`SavedRoutesControllerTest`, `SharedRouteServiceTest`, `UnitRoutesControllerTest`,
+  `MissionRoutesControllerTest`, `StopRatingsControllerTest`, `FlightsControllerTest`.*
 - [ ] With the switch off a starmap link with a route opens the map and its note, and measuring works.
 
 **Enforced by (the backend):** `TradeRouteGateTest`, which calls every endpoint of the module, and
@@ -4035,7 +4090,11 @@ A new `AuditDomain` `TRADE_ROUTE` ("Handelsrouten"), `ADMIN` only like every are
 **Acceptance**
 
 - [x] Each write of the table records exactly one event of its type, in the transaction of the write.
-- [ ] A saved-route write from a client records its event with the client id.
+  *`SavedRouteServiceTest`, `SharedRouteServiceTest`, `UnitRoutesControllerTest`,
+  `TradeRouteSettingsServiceTest`, `StopRatingServiceTest`, `AuditReportServiceTest`,
+  `AuditServiceTest`, `AuditEventTypeTest`, `AuditQueryIntegrationTest`.*
+- [x] A saved-route write from a client records its event with the client id.
+  *`ExchangeSavedTradeRoutesTest#aDeletedRouteIsGone_andEveryWriteIsAuditedWithTheClient`.*
 - [x] A cleanup run that deleted nothing records no event.
 - [x] Deleting an account with saved routes and shares records one purge summary with both counts.
 - [x] The Handelsrouten tab offers every type of the area with a label in both languages.
@@ -4142,7 +4201,8 @@ Each is a documented exception of REQ-AUDIT-001:
 
 **Acceptance**
 
-- [ ] A search, a report and a personal flight's tick each record no audit row.
+- [x] A search, a report and a personal flight's tick each record no audit row.
+  *`RouteJobsControllerTest`, `ExchangeStopRatingsTest`, `FlightsTest`.*
 
 ### Notice
 
@@ -4189,7 +4249,7 @@ REQ-OBS-028). No metric carries a member, unit, mission, route, flight or job id
 | `uex_distance_sync` | daily | orbit distances stored |
 | `uex_jump_point_sync` | daily | jump edges stored |
 | `stop_rating_cleanup` | daily | reports deleted |
-| `traderoute_flight_cleanup` | daily | flights ended plus history entries deleted |
+| `traderoute_flight_cleanup` | daily | flights ended, history entries deleted and mission routes that forgot a ship |
 
 Each reports executions, duration, last success, items, step failures and `enabled` through
 `TaskMetrics`. The price step leaves `uex_sync`.

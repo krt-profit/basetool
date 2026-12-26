@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.mission;
 
 import de.greluc.krt.profit.basetool.backend.kernel.AbstractEntity;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.ConcealedDrives;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteContent;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteLabel;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flight.FlownUnit;
@@ -111,6 +112,17 @@ class MissionRoute extends AbstractEntity<UUID> {
     content = plan;
     fleet = List.copyOf(members);
     snapshotAt = at;
+  }
+
+  /**
+   * Finds the drives a reader outside the mission's circle may not see (REQ-TRADE-104).
+   *
+   * @return the ships whose drive comes out of a loadout, with a fleet or without one
+   */
+  @NotNull
+  ConcealedDrives loadoutDrives() {
+    return ConcealedDrives.in(
+        content.getRequest().ships(), fleet.stream().map(FleetMember::withLoadout).toList());
   }
 
   /**

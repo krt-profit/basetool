@@ -21,12 +21,24 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal.flight;
 
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * The units that fly a mission route at present.
+ * The units that fly a mission route.
  *
  * @param routeId the mission route
- * @param fleet the units its flight started with
+ * @param fleet the units its plan or its flight counts with
  */
-record FlownFleet(@NotNull UUID routeId, @NotNull List<FlownUnit> fleet) {}
+public record FlownFleet(@NotNull UUID routeId, @NotNull List<FlownUnit> fleet) {
+
+  /**
+   * Names the hangar ships of the fleet.
+   *
+   * @return their ids
+   */
+  @NotNull
+  public Stream<UUID> hangarShips() {
+    return fleet.stream().flatMap(unit -> Stream.ofNullable(unit.hangarShipId()));
+  }
+}
