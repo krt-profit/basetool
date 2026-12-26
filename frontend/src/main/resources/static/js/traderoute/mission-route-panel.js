@@ -24,7 +24,7 @@ import { krtHtml } from '/js/kernel/krt-html.js';
 import { patchHtml } from '/js/kernel/krt-patch.js';
 import { showFrontendErrorToast, showKrtConfirm } from '/js/kernel/toast.js';
 import { heldDraw } from '/js/traderoute/held-draw.js';
-import { tellLost } from '/js/traderoute/lost-answer.js';
+import { isLost } from '/js/traderoute/lost-answer.js';
 import { MissionRouteForm } from '/js/traderoute/mission-route-form.js';
 import { computeRoute } from '/js/traderoute/mission-route-jobs.js';
 import { plannedShips } from '/js/traderoute/mission-route-tile.js';
@@ -39,16 +39,20 @@ import {
     openUnitDialog,
 } from '/js/traderoute/route-dialogs.js';
 import { RouteRatings } from '/js/traderoute/route-ratings.js';
-import { readDrives, readRatings } from '/js/traderoute/route-reads.js';
+import { replacedRoute } from '/js/traderoute/route-outcomes.js';
+import { readDrives, readMissionRoutes, readRatings } from '/js/traderoute/route-reads.js';
 import { draftOf } from '/js/traderoute/route-request.js';
 import { routeCard } from '/js/traderoute/route-result.js';
+import { contentOf } from '/js/traderoute/route-content.js';
 import { missionSource } from '/js/traderoute/route-source.js';
 import { bindStopIndex, stopIndex } from '/js/traderoute/route-stop-index.js';
 import { routeText } from '/js/traderoute/route-text.js';
+import { routeFetch } from '/js/traderoute/route-write.js';
 import { stateOf, storeWork, workOf } from '/js/traderoute/route-work.js';
 
 /** @import { EditedParts } from '/js/traderoute/mission-form-edits.js' */
 /** @import { RouteChoices } from '/js/traderoute/route-choices.js' */
+/** @import { StorableRoute } from '/js/traderoute/route-content.js' */
 /** @import { ComputedRoute } from '/js/traderoute/route-work.js' */
 
 /** @typedef {ApiDto<'MissionRoutesResponse'>} MissionRoutes */
@@ -392,11 +396,12 @@ export class MissionRoutePanel {
         if (action === 'edit') return this.edit();
         const found = await computeRoute(`${this.url}/copy`);
         if (!found) return;
-        const { route } = found;
-        if (action === 'share') openShareDialog({ source: route }, name);
-        if (action === 'unit') await openUnitDialog(route, name, null, () => {});
+        const { job, route } = found;
+        const storable = { route, content: contentOf(job, route.routeIndex) };
+        if (action === 'share') openShareDialog({ source: route }, name, storable.content);
+        if (action === 'unit') await openUnitDialog(storable, name, null, () => {});
         if (action === 'save') {
-            await openSaveDialog(route, name, this.ports.choices.limits.savedRoutes, () => {});
+            openSaveDialog(storable, name, this.ports.choices.limits.savedRoutes, () => {});
         }
     }
 
@@ -439,6 +444,10 @@ export class MissionRoutePanel {
         if (!sure) return;
         const left = await this.write('DELETE', `${this.url}?routesVersion=${routesVersion}`, {
             done: 'mission.remove.done',
+            reread: async () => {
+                const today = await readMissionRoutes(this.ports.missionId);
+                return today.routes?.some(({ id }) => id === this.routeId) ? null : today;
+            },
         });
         if (left.ok) await this.ports.onChanged(left.body ?? undefined);
     }
@@ -494,7 +503,9 @@ export class MissionRoutePanel {
         });
         submitter.disabled = false;
         if (!found) return;
-        await this.store(found.route, fleet?.map(({ unitId }) => unitId) ?? null, version, {
+        const { job, route } = found;
+        const planned = { route, content: contentOf(job, route.routeIndex) };
+        await this.store(planned, fleet?.map(({ unitId }) => unitId) ?? null, version, {
             fleet: chosen,
             times,
         });
@@ -508,23 +519,29 @@ export class MissionRoutePanel {
         const { based, searched } = this;
         const storable = await this.view.storable();
         if (!storable || storable.renewed) return;
-        await this.store(storable.route, searched?.units ?? null, based, searched?.held ?? {});
+        await this.store(storable, searched?.units ?? null, based, searched?.held ?? {});
     }
 
     /**
      * Replaces the stored plan and shows it, unless another search began meanwhile.
      *
-     * @param {ComputedRoute} source the computed route
+     * @param {StorableRoute} storable the computed route
      * @param {(string | undefined)[] | null} fleet the units it is computed for, null for the stored
      *     fleet
      * @param {number | undefined} contentVersion the version of the plan the route was computed from
      * @param {Partial<EditedParts>} held the changes of the form the route holds
      */
-    async store(source, fleet, contentVersion, held) {
+    async store({ route: source, content }, fleet, contentVersion, held) {
         const { searched } = this;
         const { ok, body } = await this.write('PUT', `${this.url}/content`, {
             payload: { source, contentVersion, fleet },
             done: 'mission.stored',
+            reread: () =>
+                replacedRoute(
+                    'mission',
+                    { id: this.routeId, missionId: this.ports.missionId },
+                    content,
+                ),
         });
         if (!ok) return;
         this.form.stored(held, contentVersion, body?.summary?.contentVersion);
@@ -536,25 +553,27 @@ export class MissionRoutePanel {
     }
 
     /**
-     * Writes a change. One that was based on an older state lets the tab read the routes anew.
+     * Writes a change. One that was based on an older state, or whose outcome nobody knows, lets the tab
+     * read the routes anew.
      *
      * @param {'PUT' | 'DELETE'} method how
      * @param {string} url where
-     * @param {{ payload?: unknown, done: string }} change the body and the text that confirms it
+     * @param {{ payload?: unknown, done: string, reread: () => Promise<unknown> }} change the body, the
+     *     text that confirms it and the read that tells whether it holds
      * @returns {Promise<{ ok: boolean, body?: any }>} whether it was stored, and the answer
      */
-    async write(method, url, { payload, done }) {
-        const answer = await krtFetch.write(
-            tellLost({
-                method,
-                url,
-                payload,
-                successMessage: routeText(done),
-                errorMessage: routeText('mission.failed'),
-                submitter: false,
-            }),
-        );
-        if (answer.status === OUT_OF_DATE) await this.ports.onChanged();
+    async write(method, url, { payload, done, reread }) {
+        const answer = await routeFetch.write({
+            method,
+            url,
+            payload,
+            successMessage: routeText(done),
+            errorMessage: routeText('mission.failed'),
+            submitter: false,
+            reread,
+        });
+        const isOpen = answer.status === OUT_OF_DATE || isLost(answer.status);
+        if (!answer.ok && isOpen) await this.ports.onChanged();
         return answer;
     }
 }

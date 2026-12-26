@@ -26,6 +26,7 @@ import { krtHtml } from '/js/kernel/krt-html.js';
 import { patchHtml } from '/js/kernel/krt-patch.js';
 import { applyWidths } from '/js/kernel/inline-style-apply.js';
 import { heldDraw } from '/js/traderoute/held-draw.js';
+import { contentOf } from '/js/traderoute/route-content.js';
 import { keepFocus } from '/js/traderoute/route-focus.js';
 import { showFrontendErrorToast } from '/js/kernel/toast.js';
 import { time } from '/js/traderoute/route-format.js';
@@ -43,6 +44,7 @@ import { stopIndex } from '/js/traderoute/route-stop-index.js';
 import { routeText } from '/js/traderoute/route-text.js';
 import { computedRoute, keyOf, stateOf } from '/js/traderoute/route-work.js';
 
+/** @import { StorableRoute } from '/js/traderoute/route-content.js' */
 /** @import { RouteChoices } from '/js/traderoute/route-choices.js' */
 /** @import { JobRefusal, RouteJob } from '/js/traderoute/route-job.js' */
 /** @import { RouteRatingPorts } from '/js/traderoute/route-ratings.js' */
@@ -50,6 +52,7 @@ import { computedRoute, keyOf, stateOf } from '/js/traderoute/route-work.js';
 /** @import { RouteEditor } from '/js/traderoute/route-editor.js' */
 /** @import { PlannedShip } from '/js/traderoute/route-timeline.js' */
 /** @import { ComputedRoute, RouteWork, ShownState } from '/js/traderoute/route-work.js' */
+/** @import { RouteFetch } from '/js/traderoute/route-write.js' */
 
 /** How often the status line counts on, in milliseconds. */
 const TICK = 1_000;
@@ -67,7 +70,7 @@ const TICK = 1_000;
  * What the view works with.
  *
  * @typedef {object} ViewPorts
- * @property {Pick<KrtFetchApi, 'write' | 'getJson'>} fetch the requests
+ * @property {RouteFetch} fetch the requests
  * @property {(work: RouteWork) => void} keepWork remembers the working state
  * @property {(work: RouteWork) => RouteButton[]} buttons names the actions of the shown route, the
  *     main one first
@@ -245,19 +248,25 @@ export class RouteView {
         else this.again();
     }
 
+    /** @returns {StorableRoute} the shown route with what it holds */
+    shownContent() {
+        const { job, index } = /** @type {ShownState} */ (stateOf(this.work));
+        return { route: this.shownRoute(), content: contentOf(job, index) };
+    }
+
     /**
      * Makes sure that the shown route can be stored or shared. The cargo of one whose job expired is
      * planned anew first, which shows its deviations (REQ-TRADE-050).
      *
-     * @returns {Promise<{ route: ComputedRoute, renewed: boolean } | null>} the route and whether it
-     *     was planned anew, or null when that failed
+     * @returns {Promise<(StorableRoute & { renewed: boolean }) | null>} the route and whether it was
+     *     planned anew, or null when that failed
      */
     async storable() {
-        const route = this.shownRoute();
-        if (await isHeld(this.ports.fetch, route.jobId)) return { route, renewed: false };
+        const shown = this.shownContent();
+        if (await isHeld(this.ports.fetch, shown.route.jobId)) return { ...shown, renewed: false };
         const { editor } = this.ports;
         const found = await (editor ? editor.renew() : this.again());
-        return found ? { route: this.shownRoute(), renewed: true } : null;
+        return found ? { ...this.shownContent(), renewed: true } : null;
     }
 
     /**

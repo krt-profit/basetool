@@ -189,7 +189,7 @@ async function update({ status = 200, body = {}, source = SAVED }) {
     const heard = [];
     await updateSource(
         work,
-        { jobId: 'edit', routeIndex: 0 },
+        { route: { jobId: 'edit', routeIndex: 0 }, content: null },
         {
             fetch: {
                 write: async ({ method, url, payload, onSuccess, onError }) => {

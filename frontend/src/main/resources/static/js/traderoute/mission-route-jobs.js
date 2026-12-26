@@ -19,10 +19,10 @@
 
 /** Runs a route job to its end for an action that needs its result (REQ-TRADE-105). */
 
-import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { showFrontendErrorToast } from '/js/kernel/toast.js';
 import { isEnded, RouteJobs } from '/js/traderoute/route-job.js';
 import { routeText } from '/js/traderoute/route-text.js';
+import { routeFetch } from '/js/traderoute/route-write.js';
 
 /** @import { RouteJob } from '/js/traderoute/route-job.js' */
 /** @import { ComputedRoute } from '/js/traderoute/route-work.js' */
@@ -56,7 +56,7 @@ export function computeRoute(url, payload) {
             resolve(null);
         };
         const jobs = new RouteJobs({
-            fetch: krtFetch,
+            fetch: routeFetch,
             later: (run, delay) => window.setTimeout(run, delay),
             cancel: (handle) => window.clearTimeout(handle),
             onJob: (job) => {

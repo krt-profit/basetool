@@ -19,13 +19,11 @@
 
 /** The page "Stoppbewertungen": the list of places or the member's own reports (REQ-TRADE-129). */
 
-import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { patchHtml } from '/js/kernel/krt-patch.js';
 import { krtTableSort } from '/js/kernel/krt-table-sort.js';
 import { showKrtConfirm } from '/js/kernel/toast.js';
 import { heldDraw } from '/js/traderoute/held-draw.js';
-import { tellLost } from '/js/traderoute/lost-answer.js';
 import { placesOf, shownPlaces, sortValue } from '/js/traderoute/rating-objects.js';
 import { placeRows, reportRows } from '/js/traderoute/rating-pages.js';
 import { decimal, HOURS_PER_DAY } from '/js/traderoute/route-format.js';
@@ -37,6 +35,7 @@ import {
     readRatings,
 } from '/js/traderoute/route-reads.js';
 import { routeText } from '/js/traderoute/route-text.js';
+import { routeFetch } from '/js/traderoute/route-write.js';
 
 /** @import { RatedPlace } from '/js/traderoute/rating-objects.js' */
 
@@ -185,16 +184,16 @@ async function deleteReport(id) {
         routeText('delete'),
     );
     if (!sure) return;
-    await krtFetch.write(
-        tellLost({
-            method: 'DELETE',
-            url: `${RATINGS}/mine/${id}`,
-            successMessage: routeText('mine.deleted'),
-            errorMessage: routeText('mine.delete.failed'),
-            submitter: false,
-            onSuccess: start,
-        }),
-    );
+    await routeFetch.write({
+        method: 'DELETE',
+        url: `${RATINGS}/mine/${id}`,
+        successMessage: routeText('mine.deleted'),
+        errorMessage: routeText('mine.delete.failed'),
+        submitter: false,
+        onSuccess: start,
+        reread: async () =>
+            (await readOwnReports()).some((report) => report.id === id) ? null : {},
+    });
 }
 
 ratingPart('rating-content').addEventListener('click', (event) => {

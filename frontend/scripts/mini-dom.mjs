@@ -23,7 +23,7 @@
  * tags, ids, classes, attributes, `:has()`, `:not()`, `:disabled`, `:checked` and descendants.
  */
 
-const VOID_TAGS = new Set(['input', 'br', 'use', 'path', 'hr', 'img']);
+const VOID_TAGS = new Set(['input', 'br', 'use', 'path', 'hr', 'img', 'link']);
 const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'", '#x2F': '/' };
 const TOKEN =
     /<!--[\s\S]*?-->|<\/([\w:-]+)\s*>|<([\w:-]+)((?:\s+[^\s=>/]+(?:="[^"]*")?)*)\s*(\/?)>/g;
@@ -107,6 +107,8 @@ class MiniElement {
                 else names.delete(name);
                 this.className = [...names].join(' ');
             },
+            add: (name) => this.classList.toggle(name, true),
+            remove: (name) => this.classList.toggle(name, false),
         };
     }
 
@@ -149,6 +151,10 @@ class MiniElement {
 
     get id() {
         return this.getAttribute('id') ?? '';
+    }
+
+    set id(value) {
+        this.setAttribute('id', value);
     }
 
     get className() {
@@ -202,6 +208,11 @@ class MiniElement {
     adopt(node) {
         node.remove?.();
         node.parentNode = this;
+        return node;
+    }
+
+    appendChild(node) {
+        this.append(node);
         return node;
     }
 
@@ -310,6 +321,14 @@ class MiniElement {
             SIMPLE.lastIndex = next;
         }
         return true;
+    }
+
+    get tBodies() {
+        return this.querySelectorAll('tbody');
+    }
+
+    get rows() {
+        return this.querySelectorAll('tr');
     }
 
     closest(selector) {

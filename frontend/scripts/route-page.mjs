@@ -27,6 +27,33 @@ import { CHOICES, SHIPS, TEXTS } from './route-harness.mjs';
 
 const TEMPLATES = new URL('../src/main/resources/templates/traderoute/', import.meta.url);
 
+/** What the frontend serves, one `address METHOD -> …` a line. */
+const SERVED = readFileSync(
+    new URL('../src/test/resources/security/route-gate-snapshot.txt', import.meta.url),
+    'utf8',
+)
+    .split('\n')
+    .map((line) => /^(\/api\/\S+) ([A-Z]+) ->/.exec(line))
+    .filter(Boolean)
+    .map(([, address, method]) => ({
+        method,
+        address: new RegExp(`^${address.replace(/\{[^}]+\}/g, '[^/]+')}$`),
+    }));
+
+/** Whether the frontend serves an address. */
+const isServed = (method, url) =>
+    SERVED.some((route) => route.method === method && route.address.test(url.split('?')[0]));
+
+/** Whether an answer means that the application did not answer, as the kernel tells it. */
+const isMaintenance = (status, headers) =>
+    status === 0 ||
+    status === 502 ||
+    status === 504 ||
+    (status === 503 && headers['X-Basetool-Maintenance'] === '1');
+
+/** The answer of the edge for an application that does not answer. */
+export const EDGE = { status: 503, headers: { 'X-Basetool-Maintenance': '1' } };
+
 /** What stands in for the modules that need a browser. */
 const STUBS = {
     '/js/kernel/krt-fetch.js': 'export const krtFetch = window.krtFetch;',
@@ -97,7 +124,9 @@ function storage() {
  * @param {string} page.entry the script it loads, below `static/js/traderoute`
  * @param {Record<string, (payload: any) => { status?: number, body?: unknown, headers?: object }>} page.answers
  *     the backend, one answer per `METHOD address`, or a promise of one; the status 0 is a lost
- *     connection, and anything else is a 404
+ *     connection, and anything else is a 404. An address the frontend does not serve fails the test.
+ *     After a lost connection or an answer of the edge, error messages stay silent until the next
+ *     regular answer
  * @param {Record<string, string>} [page.data] the data of the page's root element
  * @param {string} [page.root] the id of that element
  * @param {string} [page.hash] the fragment of its address
@@ -107,7 +136,8 @@ function storage() {
  * @param {boolean} [page.narrow] whether the page has the width of a phone
  * @param {Record<string, Promise<any>>} [page.slow] the reads that wait, each with what it answers
  * @param {boolean} [page.agrees] what the member answers when the page asks
- * @returns {Promise<any>} the document, what was asked and shown, and the exports of the scripts
+ * @returns {Promise<any>} the document, what was asked and shown, the message of the page's own line,
+ *     and the exports of the scripts
  */
 export async function openPage({
     templates,
@@ -130,6 +160,7 @@ export async function openPage({
     const did = {
         asked: [],
         errors: [],
+        muted: [],
         reloads: 0,
         successes: [],
         opened: [],
@@ -142,7 +173,14 @@ export async function openPage({
         observed: [],
         questions: [],
     };
+    let isDown = false;
+    const showError = (text) => (isDown ? did.muted : did.errors).push(text);
     const answer = async (method, url, payload) => {
+        if (!isServed(method, url)) {
+            setImmediate(() => {
+                throw new Error(`the frontend does not serve ${method} ${url}`);
+            });
+        }
         did.asked.push({ call: `${method} ${url}`, payload: structuredClone(payload) });
         const {
             status = 200,
@@ -152,11 +190,12 @@ export async function openPage({
             status: 404,
             body: { code: 'NOT_FOUND' },
         };
+        isDown = isMaintenance(status, headers);
         return { status, body: structuredClone(body), headers, ok: status >= 200 && status < 400 };
     };
     /** Shows a refusal nobody took care of; one of an older state offers to load the page anew. */
     const refuse = (status, body, errorMessage) => {
-        did.errors.push(body?.detail ?? errorMessage);
+        showError(body?.detail ?? errorMessage);
         if (status === 409 && STALE.includes(body?.code) && agrees) did.reloads += 1;
     };
     const tab = storage();
@@ -189,7 +228,7 @@ export async function openPage({
                 const { method, url, payload, onSuccess, errorMessage } = options;
                 const { ok, status, body, headers } = await answer(method, url, payload);
                 if (status === 0) {
-                    if (!(await options.onNetworkError?.())) did.errors.push(errorMessage);
+                    if (!(await options.onNetworkError?.())) showError(errorMessage);
                     return { ok: false, status, body: null };
                 }
                 if (ok) onSuccess?.(body);
@@ -229,7 +268,7 @@ export async function openPage({
             isOpen: (id) => shown.has(id),
         },
         toasts: {
-            showFrontendErrorToast: (text) => did.errors.push(text),
+            showFrontendErrorToast: showError,
             showFrontendSuccessToast: (text) => did.successes.push(text),
             showKrtConfirm: async (_title, text) => {
                 did.questions.push(text);
@@ -261,6 +300,10 @@ export async function openPage({
         asked: (call) => did.asked.filter((request) => request.call === call),
         kept: () => JSON.parse(tab.getItem('trade_route_work')),
         form: () => JSON.parse(browser.getItem('trade_route_request')),
+        notice: () => {
+            const line = document.querySelector('[data-page-notice]');
+            return line.hidden ? null : line.textContent;
+        },
         dismiss: (id) => window.krtModal.close(id),
         press: async (selector) => {
             const button = document.querySelector(selector);

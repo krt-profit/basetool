@@ -50,6 +50,7 @@ import { isShown, startBuilding, stateOf } from '/js/traderoute/route-work.js';
 /** @import { ViewParts } from '/js/traderoute/route-view.js' */
 /** @import { Conflict } from '/js/traderoute/route-source.js' */
 /** @import { ComputedRoute, RouteSource, RouteWork } from '/js/traderoute/route-work.js' */
+/** @import { RouteFetch } from '/js/traderoute/route-write.js' */
 
 /** The group of the form each gap of a request belongs to. */
 const GROUP_OF_GAP = /** @type {const} */ ({
@@ -102,7 +103,7 @@ function pageOf(source) {
  * What the planner works with.
  *
  * @typedef {object} PlannerPorts
- * @property {Pick<KrtFetchApi, 'write' | 'getJson'>} fetch the requests
+ * @property {RouteFetch} fetch the requests
  * @property {(shipTypeId: string) => Promise<ApiDto<'MeasuringDrivesDto'>>} readDrives reads the
  *     drives that fit a ship type
  * @property {() => void} openRequest shows the request where the page collapsed it
@@ -336,7 +337,7 @@ export class RoutePlanner {
     async update() {
         const storable = await this.view.storable();
         if (!storable || storable.renewed) return;
-        await updateSource(this.work, storable.route, {
+        await updateSource(this.work, storable, {
             fetch: this.ports.fetch,
             onStored: () => {
                 this.renderSource();

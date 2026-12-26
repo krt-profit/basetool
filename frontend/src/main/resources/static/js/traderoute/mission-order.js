@@ -17,107 +17,49 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-/** The order of a mission's routes as the dialog knows it that adds a route (REQ-TRADE-111). */
+/** The list of a mission's routes as a dialog stores into it, with the order it builds on (REQ-TRADE-111). */
 
 import { krtFetch } from '/js/kernel/krt-fetch.js';
-import { showFrontendErrorToast, showFrontendSuccessToast } from '/js/kernel/toast.js';
-import { routeText } from '/js/traderoute/route-text.js';
+import { missionRoutesUrl } from '/js/traderoute/route-address.js';
+import { cargoOf, figuresOf } from '/js/traderoute/route-content.js';
+import { readMissionRoutes } from '/js/traderoute/route-reads.js';
+
+/** @import { RouteList } from '/js/traderoute/known-routes.js' */
 
 /** @typedef {ApiDto<'MissionRoutesResponse'>} MissionRoutes */
-
-/** The codes of a write that came from an older state. */
-const STALE = ['OPTIMISTIC_LOCK', 'PESSIMISTIC_LOCK'];
+/** @typedef {ApiDto<'MissionRouteSummary'>} MissionRoute */
 
 /**
- * What a member calls a route they add.
+ * The list with the state it was read in last.
  *
- * @typedef {{ name: string, note: string | null }} RouteLabel
+ * @typedef {RouteList<MissionRoute> & { today: () => MissionRoutes }} MissionList
  */
 
 /**
- * The order one opening of a dialog works with.
+ * Describes the routes of a mission as a list whose requests name the version of its order.
  *
- * @typedef {object} ShownOrder
- * @property {() => number | undefined} version the version the next request names
- * @property {(isShown: () => boolean) => NonNullable<KrtSendOpts['onError']>} refused hears a
- *     refused request, given whether the dialog still shows this opening
- * @property {(label: RouteLabel) => Promise<boolean>} isStored looks whether a route whose request
- *     got no answer is there
+ * @param {string} missionId the mission
+ * @param {MissionRoutes} shown the routes as the member sees them
+ * @param {(routes: MissionRoutes) => void} [onRead] hears of every later state
+ * @returns {MissionList} the list
  */
-
-/**
- * Who hears what became of the mission's routes.
- *
- * @typedef {object} OrderPorts
- * @property {HTMLElement} notice the line of the dialog that names the new routes
- * @property {(own: ApiDto<'MissionRouteSummary'>, routes: MissionRoutes) => void} onFound hears that
- *     a route whose request got no answer is there, with the routes of today
- * @property {(routes: MissionRoutes) => void} [onRead] hears of the routes the dialog works with
- */
-
-/**
- * Keeps the order a dialog opened with. When a request came from an older one, the dialog keeps its
- * texts, names the routes that are new since it opened and works with the order of today. A new route
- * with the label of a request without an answer is the member's own.
- *
- * @param {string} url the address of the mission's routes
- * @param {MissionRoutes} routes the routes as the member sees them
- * @param {OrderPorts} ports who hears what became of them
- * @returns {ShownOrder} the order
- */
-export function shownOrder(url, routes, { notice, onFound, onRead }) {
-    const before = new Set(routes.routes?.map(({ id }) => id));
-    const unanswered = /** @type {RouteLabel[]} */ ([]);
-    let known = routes;
-    notice.hidden = true;
-    const newIn = (/** @type {MissionRoutes} */ { routes: held = [] }) =>
-        held.filter(({ id }) => !before.has(id));
-    /** Reads the routes of today and finishes a request without an answer whose route is there. */
-    const read = async () => {
-        /** @type {MissionRoutes | null} */
-        const today = await krtFetch.getJson(url).catch(() => null);
-        const own =
-            today &&
-            newIn(today).find((route) =>
-                unanswered.some(
-                    ({ name, note }) => route.name === name && (route.note ?? null) === note,
-                ),
-            );
-        if (!own) return { today, found: false };
-        showFrontendSuccessToast(routeText('mission.added'));
-        onFound(own, today);
-        return { today, found: true };
-    };
-    const catchUp = async (/** @type {() => boolean} */ isShown) => {
-        const { today, found } = isShown() ? await read() : { today: null, found: false };
-        if (found) return;
-        if (!isShown()) {
-            showFrontendErrorToast(routeText('mission.changed.closed'));
-            return;
-        }
-        if (today) {
-            known = today;
-            onRead?.(today);
-        }
-        const added = newIn(known).map(({ name }) => name);
-        notice.textContent =
-            added.length > 0
-                ? routeText('mission.changed.added', added.join(', '))
-                : routeText('mission.changed');
-        notice.hidden = false;
-        notice.scrollIntoView({ block: 'nearest' });
-    };
+export function missionList(missionId, shown, onRead) {
+    const url = missionRoutesUrl(missionId);
+    let today = shown;
     return {
-        version: () => known.routesVersion,
-        refused: (isShown) => async (_status, body) => {
-            if (!STALE.includes(body?.code)) return false;
-            await catchUp(isShown);
-            return true;
+        today: () => today,
+        version: () => today.routesVersion,
+        read: async () => {
+            today = await readMissionRoutes(missionId);
+            onRead?.(today);
+            return today.routes ?? [];
         },
-        isStored: async (label) => {
-            unanswered.push(label);
-            const { found } = await read();
-            return found;
+        holds: async (line, { figures, cargo }) => {
+            if (figuresOf(line) !== figures) return false;
+            if (cargo === null) return true;
+            /** @type {ApiDto<'MissionRouteDetail'> | null} */
+            const detail = await krtFetch.getJson(`${url}/${line.id}`).catch(() => null);
+            return cargoOf(detail?.plan?.stops, line.ships) === cargo;
         },
     };
 }

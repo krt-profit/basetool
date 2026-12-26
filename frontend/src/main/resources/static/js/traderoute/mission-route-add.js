@@ -22,20 +22,29 @@
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { showFrontendErrorToast } from '/js/kernel/toast.js';
-import { tellLost } from '/js/traderoute/lost-answer.js';
-import { shownOrder } from '/js/traderoute/mission-order.js';
+import { KnownRoutes } from '/js/traderoute/known-routes.js';
+import { missionList } from '/js/traderoute/mission-order.js';
+import { oneAtATime } from '/js/traderoute/one-at-a-time.js';
 import { openOwnDialog } from '/js/traderoute/own-dialog.js';
 import { missionRoutesUrl } from '/js/traderoute/route-address.js';
+import { listedContent } from '/js/traderoute/route-content.js';
+import { storeRoute } from '/js/traderoute/route-storing.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
-/** @import { ComputedRoute } from '/js/traderoute/route-work.js' */
+/** @import { ListedContent, SentContent, StorableRoute } from '/js/traderoute/route-content.js' */
 
 /** @typedef {ApiDto<'MissionRoutesResponse'>} MissionRoutes */
 
 /**
  * A computed route with the units it is computed for.
  *
- * @typedef {{ source: ComputedRoute, fleet: string[], title: string }} SearchedRoute
+ * @typedef {StorableRoute & { fleet: string[], title: string }} SearchedRoute
+ */
+
+/**
+ * A stored route the dialog offers.
+ *
+ * @typedef {ListedContent & { id?: string, name?: string }} OfferedRoute
  */
 
 /** The id of the dialog, which its parts begin with. */
@@ -69,6 +78,9 @@ function chosenKind() {
     return chosen?.value === 'unit' || chosen?.value === 'code' ? chosen.value : 'saved';
 }
 
+/** The routes the dialog offers. */
+let offered = /** @type {OfferedRoute[]} */ ([]);
+
 /** Offers the routes of the chosen kind, or the field for a code. */
 async function showKind() {
     const kind = chosenKind();
@@ -77,8 +89,9 @@ async function showKind() {
     dialogPart('route-group').hidden = kind === 'code';
     if (kind === 'code') return;
     list.replaceChildren();
+    offered = [];
     dialogPart('none').hidden = true;
-    /** @type {{ id?: string, name?: string, title?: string }[]} */
+    /** @type {OfferedRoute[]} */
     let routes;
     try {
         routes = await krtFetch.getJson(ROUTE_LISTS[kind], { key: 'mission-route-list' });
@@ -89,6 +102,7 @@ async function showKind() {
         return;
     }
     if (chosenKind() !== kind) return;
+    offered = routes;
     krtHtml.set(
         list,
         krtHtml`${routes.map(({ id, name, title }) => krtHtml`<option value="${id}" data-name="${name}">${name} · ${title}</option>`)}`,
@@ -116,11 +130,25 @@ function takeName() {
  * @returns {Record<string, unknown>} the part of the request that names it
  */
 function sourceOf(searched) {
-    if (searched) return { source: searched.source, fleet: searched.fleet };
+    if (searched) return { source: searched.route, fleet: searched.fleet };
     const kind = chosenKind();
     return kind === 'code'
         ? { shareCode: /** @type {HTMLInputElement} */ (dialogPart('code')).value.trim() }
         : { [NAMED[kind]]: /** @type {HTMLSelectElement} */ (dialogPart('route')).value };
+}
+
+/**
+ * Finds what the chosen source holds.
+ *
+ * @param {SearchedRoute | null} searched the computed route, null for a stored one
+ * @returns {SentContent | null} the content, null for a code, whose route the page never read
+ */
+function contentOfSource(searched) {
+    if (searched) return searched.content;
+    if (chosenKind() === 'code') return null;
+    const { value } = /** @type {HTMLSelectElement} */ (dialogPart('route'));
+    const line = offered.find(({ id }) => id === value);
+    return line ? listedContent(line) : null;
 }
 
 /**
@@ -137,14 +165,9 @@ export function openAddDialog(missionId, routes, searched, onDone) {
     const name = /** @type {HTMLInputElement} */ (dialogPart('name'));
     const note = /** @type {HTMLTextAreaElement} */ (dialogPart('note'));
     const longest = name.maxLength;
-    const url = missionRoutesUrl(missionId);
-    const order = shownOrder(url, routes, {
-        notice: dialogPart('notice'),
-        onFound: (_own, today) => {
-            dialog.close();
-            onDone(today);
-        },
-    });
+    const list = missionList(missionId, routes);
+    const known = new KnownRoutes(list, routes.routes);
+    const alone = oneAtATime();
     dialogPart('source').hidden = searched !== null;
     form.reset();
     suggestion = (searched?.title ?? '').slice(0, longest);
@@ -157,25 +180,19 @@ export function openAddDialog(missionId, routes, searched, onDone) {
     };
     form.onsubmit = (event) => {
         event.preventDefault();
-        const label = { name: name.value.trim(), note: note.value.trim() || null };
-        void krtFetch.write(
-            tellLost(
-                {
-                    method: 'POST',
-                    url,
-                    payload: { routesVersion: order.version(), ...sourceOf(searched), ...label },
-                    successMessage: routeText('mission.added'),
-                    errorMessage: routeText('mission.failed'),
-                    submitter: event.submitter,
-                    onSuccess: (/** @type {MissionRoutes} */ stored) => {
-                        dialog.close();
-                        onDone(stored);
-                    },
-                    onError: order.refused(dialog.isShown),
-                },
-                { isStored: () => order.isStored(label) },
-            ),
-        );
+        void alone(() => {
+            const label = { name: name.value.trim(), note: note.value.trim() || null };
+            return storeRoute(dialog, known, {
+                url: missionRoutesUrl(missionId),
+                payload: { routesVersion: list.version?.(), ...sourceOf(searched), ...label },
+                sent: { ...label, content: contentOfSource(searched) },
+                done: 'mission.added',
+                failed: 'mission.failed',
+                submitter: /** @type {HTMLButtonElement | null} */ (event.submitter),
+                onStored: onDone,
+                onFound: () => onDone(list.today()),
+            });
+        });
     };
     const dialog = openOwnDialog(`${ADD_DIALOG}-modal`, { focus: name });
 }

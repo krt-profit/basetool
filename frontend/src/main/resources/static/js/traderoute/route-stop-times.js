@@ -20,9 +20,11 @@
 /** The dialog "Meine Stoppzeiten" with the member's stop overheads and surcharges (REQ-TRADE-027). */
 
 import { krtFetch } from '/js/kernel/krt-fetch.js';
-import { krtModal } from '/js/kernel/krt-modal.js';
-import { tellLost } from '/js/traderoute/lost-answer.js';
+import { openOwnDialog } from '/js/traderoute/own-dialog.js';
 import { routeText } from '/js/traderoute/route-text.js';
+import { routeFetch } from '/js/traderoute/route-write.js';
+
+/** @import { OwnDialog } from '/js/traderoute/own-dialog.js' */
 
 /** @typedef {ApiDto<'StopOverheadsResponse'>} StopTimes */
 /** @typedef {ApiDto<'KindMinutes'>} KindMinutes */
@@ -87,23 +89,43 @@ function typed() {
 }
 
 /**
+ * Compares the stored minutes of every field with the sent ones.
+ *
+ * @param {StopTimes} times the stored minutes
+ * @param {ReturnType<typeof typed>} sent the sent ones
+ * @returns {boolean} whether they are the same
+ */
+function hold(times, sent) {
+    let same = true;
+    eachField((_field, list, kind) => {
+        same &&= (times[list]?.[kind] ?? null) === (sent[list][kind] ?? null);
+    });
+    return same;
+}
+
+/**
  * Stores the minutes of the fields.
  *
+ * @param {OwnDialog} dialog the dialog
  * @param {number | null | undefined} version the state the member started from
  * @param {HTMLButtonElement} submitter the pressed button
  */
-function save(version, submitter) {
-    krtFetch.write(
-        tellLost({
-            method: 'PUT',
-            url: STOP_TIMES,
-            payload: { version, ...typed() },
-            successMessage: routeText('times.done'),
-            errorMessage: routeText('times.failed'),
-            submitter,
-            onSuccess: () => void krtModal.close(MODAL),
-        }),
-    );
+function save(dialog, version, submitter) {
+    const sent = typed();
+    routeFetch.write({
+        method: 'PUT',
+        url: STOP_TIMES,
+        payload: { version, ...sent },
+        reread: async () => {
+            const today = await krtFetch.getJson(STOP_TIMES);
+            return hold(today, sent) ? today : null;
+        },
+        successMessage: routeText('times.done'),
+        errorMessage: routeText('times.failed'),
+        submitter,
+        onSuccess: dialog.close,
+        dialog,
+    });
 }
 
 /** Opens the dialog. Nothing can be typed or saved before the stored minutes show. */
@@ -123,7 +145,7 @@ export async function openStopTimes() {
     allow(false);
     problem.hidden = true;
     defaults.onclick = () => eachField((field) => (field.value = ''));
-    krtModal.open(MODAL);
+    const dialog = openOwnDialog(MODAL);
     /** @type {StopTimes} */
     let times;
     try {
@@ -137,6 +159,6 @@ export async function openStopTimes() {
     allow(true);
     form.onsubmit = (event) => {
         event.preventDefault();
-        save(times.version, button);
+        save(dialog, times.version, button);
     };
 }

@@ -17,6 +17,7 @@
         <span th:text="#{traderoute.ratings.lost}">Die Bewertungen lassen sich gerade nicht laden.</span>
         <button type="button" class="btn btn-outline" id="rating-lost-retry" th:text="#{traderoute.page.retry}">Erneut versuchen</button>
     </div>
+    <p class="alert alert-warning" role="alert" hidden data-page-notice data-testid="route-page-notice"></p>
     <div id="rating-content" hidden>
         <nav class="tab-nav" th:aria-label="#{traderoute.ratings.tabs}">
             <a class="tab" th:href="@{/trade-routes/ratings}" th:classappend="${activeTab == 'places'} ? 'active'" th:attr="aria-current=${activeTab == 'places'} ? 'page' : null" data-testid="rating-tab-places"><span th:text="#{traderoute.ratings.tab.places}">Orte</span> <span class="tab-count" id="rating-count-places"></span></a>

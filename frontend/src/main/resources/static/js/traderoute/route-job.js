@@ -19,8 +19,9 @@
 
 /** Starts a route job, follows it to its end and stops it (REQ-TRADE-039 to REQ-TRADE-042). */
 
-import { tellLost } from '/js/traderoute/lost-answer.js';
 import { routeText } from '/js/traderoute/route-text.js';
+
+/** @import { RouteFetch } from '/js/traderoute/route-write.js' */
 
 /** @typedef {ApiDto<'RouteJob'>} RouteJob */
 
@@ -64,7 +65,7 @@ const OPEN = ['QUEUED', 'RUNNING'];
  * What the follower works with.
  *
  * @typedef {object} JobPorts
- * @property {Pick<KrtFetchApi, 'write' | 'getJson'>} fetch the requests
+ * @property {RouteFetch} fetch the requests
  * @property {(run: () => void, delay: number) => number} later runs something after a delay
  * @property {(handle: number) => void} cancel takes that back
  * @property {(job: RouteJob) => void} onJob hears of every state of the job
@@ -150,6 +151,7 @@ export class RouteJobs {
             payload,
             toast: false,
             submitter: false,
+            stores: false,
             onError: (status, body, response) => {
                 const wait = Number(response.headers.get('Retry-After'));
                 Object.assign(refusal, {
@@ -195,15 +197,17 @@ export class RouteJobs {
     async stop() {
         const { followed, turn } = this;
         if (followed === null) return;
-        const answer = await this.ports.fetch.write(
-            tellLost({
-                method: 'POST',
-                url: `${JOBS}/${followed}/stop`,
-                errorMessage: routeText('status.stop.failed'),
-                toast: false,
-                submitter: false,
-            }),
-        );
+        const answer = await this.ports.fetch.write({
+            method: 'POST',
+            url: `${JOBS}/${followed}/stop`,
+            errorMessage: routeText('status.stop.failed'),
+            toast: false,
+            submitter: false,
+            reread: async () => {
+                const job = await this.ports.fetch.getJson(`${JOBS}/${followed}`);
+                return isEnded(job) ? job : null;
+            },
+        });
         if (turn === this.turn && answer.ok) this.take(answer.body);
     }
 

@@ -31,6 +31,10 @@ import {
     openShareDialog,
     revokeShare,
 } from '/js/traderoute/route-dialogs.js';
+import { listedContent } from '/js/traderoute/route-content.js';
+import { readSavedRoutes } from '/js/traderoute/route-reads.js';
+
+/** @import { SentContent } from '/js/traderoute/route-content.js' */
 
 const LISTS = '#route-lists';
 
@@ -81,17 +85,30 @@ const refreshUnits = () => refresh('saved');
  */
 const kindOf = ({ kind }) => (kind === 'unit' ? 'unit' : 'saved');
 
+/**
+ * Reads what a saved route holds.
+ *
+ * @param {string} id the route
+ * @returns {Promise<SentContent | null>} the content, null when it cannot be read
+ */
+async function savedContent(id) {
+    const routes = await readSavedRoutes().catch(() => []);
+    const route = routes.find((line) => line.id === id);
+    return route ? listedContent(route) : null;
+}
+
 /** @type {Record<string, (data: DOMStringMap) => void>} */
 const ACTIONS = {
-    share: ({ id = '', name = '' }) => openShareDialog({ savedRouteId: id }, name),
+    share: ({ id = '', name = '' }) =>
+        openShareDialog({ savedRouteId: id }, name, savedContent(id)),
     rename: (data) => {
-        const { id = '', name = '', note = '', labelVersion } = data;
-        const route = { id, name, note, labelVersion: Number(labelVersion) };
+        const { id = '', unitId, name = '', note = '', labelVersion } = data;
+        const route = { id, unitId, name, note, labelVersion: Number(labelVersion) };
         openRenameDialog(kindOf(data), route, () => refresh('saved'));
     },
     delete: (data) => {
-        const { id = '', name = '', contentVersion } = data;
-        const route = { id, name, contentVersion: Number(contentVersion) };
+        const { id = '', unitId, name = '', contentVersion } = data;
+        const route = { id, unitId, name, contentVersion: Number(contentVersion) };
         deleteRoute(kindOf(data), route, () => refresh('saved'));
     },
     'copy-link': ({ code = '' }) => copy(shareLink('ROUTE', code), 'copied.link'),

@@ -19,18 +19,17 @@
 
 /** The page of a place with its danger, its terminals and what the member reports (REQ-TRADE-129). */
 
-import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { applyWidths } from '/js/kernel/inline-style-apply.js';
 import { patchHtml } from '/js/kernel/krt-patch.js';
 import { showFrontendSuccessToast, showKrtConfirm } from '/js/kernel/toast.js';
 import { heldDraw } from '/js/traderoute/held-draw.js';
-import { tellLost } from '/js/traderoute/lost-answer.js';
 import { bugsOf, dangerOf, objectKey, placesOf } from '/js/traderoute/rating-objects.js';
 import { commoditySide, placeCards, placeFacts } from '/js/traderoute/rating-pages.js';
 import { openReportDialog } from '/js/traderoute/rating-report.js';
 import { hearRoutes } from '/js/traderoute/route-live.js';
 import { RATINGS, readPlaceChoices, readRatings } from '/js/traderoute/route-reads.js';
 import { countText, routeText } from '/js/traderoute/route-text.js';
+import { routeFetch } from '/js/traderoute/route-write.js';
 
 /** @import { RatedPlace, RatingObject, StopRatings } from '/js/traderoute/rating-objects.js' */
 /** @import { RouteChoices } from '/js/traderoute/route-choices.js' */
@@ -210,20 +209,22 @@ async function reset(object, name) {
         routeText('reset'),
     );
     if (!sure) return;
-    await krtFetch.write(
-        tellLost({
-            method: 'POST',
-            url: `${RATINGS}/reset`,
-            payload: object,
-            errorMessage: routeText('reset.failed'),
-            toast: false,
-            submitter: false,
-            onSuccess: ({ removed = 0 }) => {
-                showFrontendSuccessToast(countText('reset.done', removed));
-                return start();
-            },
-        }),
-    );
+    await routeFetch.write({
+        method: 'POST',
+        url: `${RATINGS}/reset`,
+        payload: object,
+        errorMessage: routeText('reset.failed'),
+        toast: false,
+        submitter: false,
+        onSuccess: ({ removed = 0 }) => {
+            showFrontendSuccessToast(countText('reset.done', removed));
+            return start();
+        },
+        reread: async () => {
+            await start();
+            return null;
+        },
+    });
 }
 
 placePart('cards').addEventListener('click', (event) => {

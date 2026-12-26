@@ -17,39 +17,16 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-/** Tells a write that was refused from one whose answer never came (REQ-TRADE-111). */
+/** Tells a refusal from an answer that never came. */
 
-import { showFrontendErrorToast } from '/js/kernel/toast.js';
-import { routeText } from '/js/traderoute/route-text.js';
-
-/** The first status of a server that failed, so that the write may have been stored. */
+/** The first HTTP status of a server that failed. */
 const FAILED = 500;
 
-/** The status of a server that refuses a write before it stores anything. */
-const UNAVAILABLE = 503;
-
 /**
- * Lets a write say that its outcome is unknown when the answer is lost, instead of calling it failed.
+ * Whether nobody knows if a request did its work: without a connection, after a failure of the server and
+ * for the answer that stands in for a server that restarts.
  *
- * @template {KrtSendOpts} Options
- * @param {Options} options the options of the write
- * @param {object} [how] what else is known
- * @param {string} [how.text] what the member reads
- * @param {() => Promise<boolean>} [how.isStored] looks whether the write was stored after all and
- *     finishes it then
- * @returns {Options} the options to write with
+ * @param {number} status the HTTP status, 0 without an answer
+ * @returns {boolean} false for a success and for a refusal
  */
-export function tellLost(options, { text = routeText('lost'), isStored } = {}) {
-    const tell = async () => {
-        if (!(await isStored?.())) showFrontendErrorToast(text);
-        return true;
-    };
-    return {
-        ...options,
-        onNetworkError: tell,
-        onError: (status, body, response) =>
-            status >= FAILED && status !== UNAVAILABLE
-                ? tell()
-                : options.onError?.(status, body, response),
-    };
-}
+export const isLost = (status) => status === 0 || status >= FAILED;

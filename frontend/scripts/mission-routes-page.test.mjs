@@ -22,6 +22,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { job, route, stop, trade } from './route-harness.mjs';
+import { lostAnswers } from './lost-answers.mjs';
 import { later, openPage, READS, settle } from './route-page.mjs';
 
 const ROUTES = '/api/proxy/missions/m/trade-routes';
@@ -311,11 +312,7 @@ test('the add dialog names a route by its whole name and offers no list of anoth
     const list = page.document.getElementById('mission-route-add-route');
     assert.equal(page.document.getElementById('mission-route-add-name').value, 'Gold · fast');
 
-    for (const kind of page.document.querySelectorAll('[name="mission-route-kind"]')) {
-        kind.checked = kind.value === 'unit';
-    }
-    page.document.querySelector('[value="unit"]').fire('change');
-    await settle();
+    await choose(page, 'unit');
     assert.equal(list.querySelectorAll('option').length, 0);
 });
 
@@ -526,20 +523,32 @@ test('a second move names the order the first one answered with', async () => {
     assert.deepEqual(orderOf(page), ['m2', 'm3', 'm1']);
 });
 
+/** Picks where the added route comes from. */
+async function choose(page, kind) {
+    for (const choice of page.document.querySelectorAll('[name="mission-route-kind"]')) {
+        choice.checked = choice.value === kind;
+    }
+    page.document.querySelector(`[value="${kind}"]`).fire('change');
+    await settle();
+}
+
+/** What a list tells of the route the member picks. */
+const FIGURES = { title: 'a → b', stops: 2, profit: 1000, seconds: 900 };
+
 /** A mission page whose backend refuses a route on an older order. */
 async function addingTab() {
     const opened = await tab({
         answers: {
             'GET /api/proxy/trade-routes/saved': () => ({
-                body: [{ id: 's1', name: 'Gold', title: 'a → b' }],
+                body: [{ id: 's1', name: 'Gold', ships: 1, ...FIGURES }],
             }),
         },
     });
     const { page, answers, mission } = opened;
-    const add = ({ routesVersion, name }) => {
+    const add = ({ routesVersion, name }, content = FIGURES) => {
         if (routesVersion !== mission.routesVersion)
             return { status: 409, body: { code: 'OPTIMISTIC_LOCK', detail: 'changed' } };
-        mission.routes = [...mission.routes, { ...summary(0, `r-${name}`), name }];
+        mission.routes = [...mission.routes, { ...summary(0, `r-${name}`), name, ...content }];
         mission.routesVersion += 1;
         return { body: mission };
     };
@@ -551,11 +560,15 @@ async function addingTab() {
     };
     const sent = () =>
         page.asked(`POST ${ROUTES}`).map(({ payload }) => [payload.routesVersion, payload.name]);
-    return { ...opened, add, part, send, sent };
+    const notice = () => {
+        const line = page.document.querySelector('#mission-route-add-modal [data-dialog-notice]');
+        return line.hidden ? null : line.textContent;
+    };
+    return { ...opened, add, part, send, sent, notice };
 }
 
 test('an added route names the order the dialog opened with, and a refusal keeps the texts', async () => {
-    const { page, signal, mission, add, part, send, sent } = await addingTab();
+    const { page, signal, mission, add, part, send, sent, notice } = await addingTab();
     await page.press('#mission-routes-add');
     part('name').value = 'Convoy';
     part('note').value = 'Fly together';
@@ -564,8 +577,7 @@ test('an added route names the order the dialog opened with, and a refusal keeps
     await send();
 
     assert.deepEqual(sent(), [[1, 'Convoy']]);
-    assert.equal(part('notice').hidden, false);
-    assert.equal(part('notice').textContent, 'mission.changed.added<Of a peer|{1}>');
+    assert.equal(notice(), 'list.added<Of a peer|{1}>');
     assert.deepEqual([page.did.errors, page.did.reloads, page.did.closed], [[], 0, []]);
     assert.deepEqual([part('name').value, part('note').value], ['Convoy', 'Fly together']);
 
@@ -575,12 +587,12 @@ test('an added route names the order the dialog opened with, and a refusal keeps
     assert.deepEqual(page.did.closed, ['mission-route-add-modal']);
 
     await page.press('#mission-routes-add');
-    assert.equal(part('notice').hidden, true);
+    assert.equal(notice(), null);
 });
 
 test('an added route whose answer is lost counts as added once the mission shows it', async () => {
     for (const shownAtOnce of [true, false]) {
-        const { page, answers, signal, mission, add, part, send, sent } = await addingTab();
+        const { page, answers, signal, mission, add, part, send, sent, notice } = await addingTab();
         await page.press('#mission-routes-add');
         part('name').value = 'Convoy';
         let arrive = () => {};
@@ -590,8 +602,8 @@ test('an added route whose answer is lost counts as added once the mission shows
             return { status: 504, body: { detail: 'try again' } };
         };
         await send();
-        assert.deepEqual(page.did.errors, shownAtOnce ? [] : ['lost<{0}|{1}>']);
         if (!shownAtOnce) {
+            assert.equal(notice(), 'store.unknown<{0}|{1}>');
             arrive();
             answers[`POST ${ROUTES}`] = add;
             await signal({});
@@ -600,11 +612,42 @@ test('an added route whose answer is lost counts as added once the mission shows
 
         assert.equal(mission.routes.length, 2);
         assert.equal(sent().length, shownAtOnce ? 1 : 2);
-        assert.equal(part('notice').hidden, true);
+        assert.deepEqual([page.did.errors, page.did.muted], [[], []]);
         assert.deepEqual(page.did.successes, ['mission.added<{0}|{1}>']);
         assert.deepEqual(page.did.closed, ['mission-route-add-modal']);
         assert.deepEqual(orderOf(page), ['m1', 'r-Convoy']);
     }
+});
+
+test('a route of the picked name that holds something else, or came by a code, is only named', async () => {
+    for (const byCode of [false, true]) {
+        const { page, answers, add, part, send, notice } = await addingTab();
+        answers[`POST ${ROUTES}`] = (payload) => {
+            add(payload, byCode ? FIGURES : { ...FIGURES, profit: 1 });
+            return { status: 504 };
+        };
+        await page.press('#mission-routes-add');
+        if (byCode) await choose(page, 'code');
+        part('name').value = 'Convoy';
+        await send();
+
+        assert.equal(notice(), 'list.added<Convoy|{1}>');
+        assert.equal(part('name').value, 'Convoy');
+        assert.deepEqual([page.did.closed, page.did.successes], [[], []]);
+    }
+});
+
+test('a route of a unit is offered and added by its id', async () => {
+    const { page, answers, send } = await addingTab();
+    answers['GET /api/proxy/trade-routes/unit'] = () => ({
+        body: [{ id: 'u7', name: 'Of the unit', ships: 1, ...FIGURES }],
+    });
+    await page.press('#mission-routes-add');
+    await choose(page, 'unit');
+    await send();
+
+    const [{ payload }] = page.asked(`POST ${ROUTES}`);
+    assert.deepEqual([payload.unitRouteId, payload.name], ['u7', 'Of the unit']);
 });
 
 test('a refusal after the dialog closed says that the route was not added', async () => {
@@ -616,7 +659,8 @@ test('a refusal after the dialog closed says that the route was not added', asyn
     page.dismiss('mission-route-add-modal');
     await answer.arrive({ status: 409, body: { code: 'OPTIMISTIC_LOCK' } });
 
-    assert.deepEqual(page.did.errors, ['mission.changed.closed<{0}|{1}>']);
+    assert.equal(page.notice(), 'mission.changed.closed<{0}|{1}>');
+    assert.deepEqual(page.did.errors, []);
     assert.equal(page.did.reloads, 0);
 });
 
@@ -694,4 +738,84 @@ test('a name the member typed stays when another route is chosen', async () => {
     await settle();
 
     assert.equal(name.value, 'Convoy');
+});
+
+/** The routes of a mission as the read after a lost answer tells them. */
+const listOf = (routes, routesVersion = 1) => ({
+    routesVersion,
+    limit: 10,
+    manageable: true,
+    units: [unit('alpha')],
+    chains: [],
+    routes,
+});
+
+/** Opens the tab with the first plan open. */
+const openedPlan = async (answers) => {
+    const { page } = await tab({ answers });
+    await page.press('[data-mission-open]');
+    return page;
+};
+
+lostAnswers('the removal of a mission route', {
+    open: openedPlan,
+    send: (page) => page.press('[data-mission-action="remove"]'),
+    call: `DELETE ${ONE}?routesVersion=1`,
+    read: `GET ${ROUTES}`,
+    before: listOf([summary(3), summary(1, 'm2')]),
+    after: listOf([summary(1, 'm2')], 2),
+    done: 'mission.remove.done<{0}|{1}>',
+});
+
+lostAnswers('the new name of a mission route', {
+    open: openedPlan,
+    send: async (page) => {
+        await page.press('[data-mission-action="rename"]');
+        page.document.getElementById('route-rename-name').value = 'Silver run';
+        page.document.getElementById('route-rename-form').fire('submit', { submitter: null });
+        await settle();
+    },
+    call: `PUT ${ONE}/label`,
+    read: `GET ${ROUTES}`,
+    before: listOf([summary(3)]),
+    after: listOf([{ ...summary(3), name: 'Silver run' }]),
+    done: 'rename.done<{0}|{1}>',
+    line: (page) =>
+        page.document.querySelector('#route-rename-modal [data-dialog-notice]').hidden
+            ? null
+            : page.document.querySelector('#route-rename-modal [data-dialog-notice]').textContent,
+});
+
+lostAnswers('another order of the mission routes', {
+    open: async (answers) => (await tab({ answers })).page,
+    send: (page) => page.press('[data-mission-route="m1"] [data-mission-move="down"]'),
+    call: `PUT ${ROUTES}/order`,
+    read: `GET ${ROUTES}`,
+    before: listOf([summary(3), summary(1, 'm2')]),
+    after: listOf([summary(1, 'm2'), summary(3)], 2),
+    done: null,
+});
+
+/** The stored route once it holds the plan the job found. */
+const planned = (contentVersion) => ({
+    ...summary(contentVersion),
+    title: PLAN.title,
+    stops: 2,
+    profit: PLAN.profit,
+    seconds: PLAN.seconds,
+    ships: [{ ...summary(1).ships[0], shipTypeId: 'cutlass' }],
+});
+
+lostAnswers('a new plan of a mission route', {
+    open: async (answers) => {
+        const page = await openedPlan(answers);
+        await page.press('[data-mission-tab="today"]');
+        return page;
+    },
+    send: (page) => page.press('[data-route-action="adopt"]'),
+    call: `PUT ${ONE}/content`,
+    read: `GET ${ROUTES}`,
+    before: listOf([summary(3)]),
+    after: listOf([planned(4)], 1),
+    done: 'mission.stored<{0}|{1}>',
 });

@@ -19,7 +19,6 @@
 
 /** The planner page: it opens the working state of the tab and wires the page's parts together. */
 
-import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { readRouteAvoidances, storeRouteAvoidances } from '/js/kernel/krt-route-avoidances.js';
 import { showKrtConfirm } from '/js/kernel/toast.js';
 import { askAboutConflict } from '/js/traderoute/route-conflict-dialog.js';
@@ -35,7 +34,7 @@ import { MarkDialog } from '/js/traderoute/route-mark-dialog.js';
 import { RoutePlanner } from '/js/traderoute/route-planner.js';
 import { openReportDialog } from '/js/traderoute/rating-report.js';
 import {
-    countSavedRoutes,
+    readSavedRoutes,
     readDrives,
     readRatings,
     readRouteChoices,
@@ -44,6 +43,7 @@ import { StopDialog } from '/js/traderoute/route-stop-dialog.js';
 import { bindStopIndex } from '/js/traderoute/route-stop-index.js';
 import { openStopTimes } from '/js/traderoute/route-stop-times.js';
 import { readForm, readWork, storeForm, storeWork, workOf } from '/js/traderoute/route-work.js';
+import { routeFetch } from '/js/traderoute/route-write.js';
 
 /** @import { RouteEditor } from '/js/traderoute/route-editor.js' */
 /** @import { Beside } from '/js/traderoute/route-beside.js' */
@@ -88,7 +88,7 @@ function startingWork(historySteps) {
 async function showSavedCount() {
     const count = part('route-saved-count');
     try {
-        count.textContent = String(await countSavedRoutes());
+        count.textContent = String((await readSavedRoutes()).length);
         count.hidden = false;
     } catch (_ignored) {
         count.hidden = true;
@@ -138,10 +138,10 @@ function bindRequestBox(collapsed) {
  * @param {SavedAs} onSaved hears of the saved route
  */
 async function save(view, onSaved) {
-    const { route } = (await view.storable()) ?? {};
-    if (!route) return;
-    openSaveDialog(route, view.title(), view.choices.limits.savedRoutes, (stored) => {
-        onSaved(stored, route);
+    const storable = await view.storable();
+    if (!storable) return;
+    openSaveDialog(storable, view.title(), view.choices.limits.savedRoutes, (stored) => {
+        onSaved(stored, storable.route);
         showSavedCount();
     });
 }
@@ -152,8 +152,8 @@ async function save(view, onSaved) {
  * @param {RouteView} view the result
  */
 async function share(view) {
-    const { route } = (await view.storable()) ?? {};
-    if (route) openShareDialog({ source: route }, view.work.source?.name ?? view.title());
+    const { route, content = null } = (await view.storable()) ?? {};
+    if (route) openShareDialog({ source: route }, view.work.source?.name ?? view.title(), content);
 }
 
 /**
@@ -163,11 +163,11 @@ async function share(view) {
  * @param {AddedToUnit} onAdded hears of the unit route
  */
 async function toUnit(view, onAdded) {
-    const { route } = (await view.storable()) ?? {};
-    if (!route) return;
+    const storable = await view.storable();
+    if (!storable) return;
     const { source } = view.work;
-    await openUnitDialog(route, source?.name ?? view.title(), source?.unitId ?? null, (added) =>
-        onAdded(added, route),
+    await openUnitDialog(storable, source?.name ?? view.title(), source?.unitId ?? null, (added) =>
+        onAdded(added, storable.route),
     );
 }
 
@@ -179,10 +179,10 @@ async function toUnit(view, onAdded) {
  * @param {AddedToMission} onAdded hears of the mission route
  */
 async function toMission(view, beside, onAdded) {
-    const { route } = (await view.storable()) ?? {};
-    if (!route) return;
-    openMissionDialog(route, view.work.source?.name ?? view.title(), beside, (added) =>
-        onAdded(added, route),
+    const storable = await view.storable();
+    if (!storable) return;
+    openMissionDialog(storable, view.work.source?.name ?? view.title(), beside, (added) =>
+        onAdded(added, storable.route),
     );
 }
 
@@ -198,7 +198,7 @@ let dialogs = /** @type {{ stop: StopDialog, mark: MarkDialog } | null} */ (null
 function dialogsOf(editor) {
     if (dialogs) return dialogs;
     const ports = {
-        fetch: krtFetch,
+        fetch: routeFetch,
         later: (/** @type {() => void} */ run, /** @type {number} */ delay) =>
             window.setTimeout(run, delay),
         cancel: (/** @type {number} */ handle) => window.clearTimeout(handle),
@@ -253,7 +253,7 @@ async function start() {
         choices,
         work,
         {
-            fetch: krtFetch,
+            fetch: routeFetch,
             readDrives,
             openRequest: requestBox.open,
             keepForm: (draft) => {

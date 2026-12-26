@@ -1783,6 +1783,23 @@ val testRouteRatingsJs =
     inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
   }
 
+val testRouteWriteJs =
+  registerNodeScriptTest(
+    "testRouteWriteJs",
+    "Tests of what a member reads after a write of the route tool, on the real transport (REQ-TRADE-111, REQ-FE-040).",
+    "scripts/route-write.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/mini-dom.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/route-harness.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/route-page.mjs"))
+    inputs.file(layout.projectDirectory.file("src/test/resources/security/route-gate-snapshot.txt"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/traderoute"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/templates/traderoute"))
+  }
+
 val testRouteFactsJs =
   registerNodeScriptTest(
     "testRouteFactsJs",
@@ -1807,6 +1824,7 @@ val testRouteFormJs =
     inputs.file(layout.projectDirectory.file("scripts/mini-dom.mjs"))
     inputs.file(layout.projectDirectory.file("scripts/route-harness.mjs"))
     inputs.file(layout.projectDirectory.file("scripts/route-page.mjs"))
+    inputs.file(layout.projectDirectory.file("src/test/resources/security/route-gate-snapshot.txt"))
     inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/traderoute"))
     inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
     inputs.dir(layout.projectDirectory.dir("src/main/resources/templates/traderoute"))
@@ -1822,7 +1840,9 @@ val testRoutePlannerJs =
     inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
     inputs.file(layout.projectDirectory.file("scripts/mini-dom.mjs"))
     inputs.file(layout.projectDirectory.file("scripts/route-harness.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/lost-answers.mjs"))
     inputs.file(layout.projectDirectory.file("scripts/route-page.mjs"))
+    inputs.file(layout.projectDirectory.file("src/test/resources/security/route-gate-snapshot.txt"))
     inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/traderoute"))
     inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
     inputs.dir(layout.projectDirectory.dir("src/main/resources/templates/traderoute"))
@@ -1838,7 +1858,9 @@ val testRouteStoredPageJs =
     inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
     inputs.file(layout.projectDirectory.file("scripts/mini-dom.mjs"))
     inputs.file(layout.projectDirectory.file("scripts/route-harness.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/lost-answers.mjs"))
     inputs.file(layout.projectDirectory.file("scripts/route-page.mjs"))
+    inputs.file(layout.projectDirectory.file("src/test/resources/security/route-gate-snapshot.txt"))
     inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/traderoute"))
     inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
     inputs.dir(layout.projectDirectory.dir("src/main/resources/templates/traderoute"))
@@ -1854,7 +1876,9 @@ val testMissionRoutesPageJs =
     inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
     inputs.file(layout.projectDirectory.file("scripts/mini-dom.mjs"))
     inputs.file(layout.projectDirectory.file("scripts/route-harness.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/lost-answers.mjs"))
     inputs.file(layout.projectDirectory.file("scripts/route-page.mjs"))
+    inputs.file(layout.projectDirectory.file("src/test/resources/security/route-gate-snapshot.txt"))
     inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/traderoute"))
     inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
     inputs.dir(layout.projectDirectory.dir("src/main/resources/templates/traderoute"))
@@ -1870,7 +1894,9 @@ val testRouteListPagesJs =
     inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
     inputs.file(layout.projectDirectory.file("scripts/mini-dom.mjs"))
     inputs.file(layout.projectDirectory.file("scripts/route-harness.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/lost-answers.mjs"))
     inputs.file(layout.projectDirectory.file("scripts/route-page.mjs"))
+    inputs.file(layout.projectDirectory.file("src/test/resources/security/route-gate-snapshot.txt"))
     inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/traderoute"))
     inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
     inputs.dir(layout.projectDirectory.dir("src/main/resources/templates/traderoute"))
@@ -2539,6 +2565,7 @@ tasks.named("check").configure {
     testRouteJobJs,
     testRouteMarksJs,
     testRouteRatingsJs,
+    testRouteWriteJs,
     testRouteRequestJs,
     testRouteResultJs,
     testRouteFactsJs,

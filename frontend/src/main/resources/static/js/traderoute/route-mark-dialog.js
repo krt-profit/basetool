@@ -35,6 +35,7 @@ import { aboard } from '/js/traderoute/route-timeline.js';
 /** @import { RouteEditor } from '/js/traderoute/route-editor.js' */
 /** @import { JobPorts, RouteJob } from '/js/traderoute/route-job.js' */
 /** @import { TradeAtStop } from '/js/traderoute/route-marks.js' */
+/** @import { RouteFetch } from '/js/traderoute/route-write.js' */
 
 /** @typedef {ApiDto<'TradeRouteAlternative'>} Alternative */
 
@@ -184,7 +185,7 @@ export class MarkDialog {
      * the route (REQ-TRADE-059).
      *
      * @param {HTMLButtonElement} button the button that names the value
-     * @param {KrtFetchApi['write']} write sends the report
+     * @param {RouteFetch['write']} write sends the report
      */
     async report(button, write) {
         if (!this.trade) return;

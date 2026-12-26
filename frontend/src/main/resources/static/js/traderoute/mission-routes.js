@@ -24,7 +24,6 @@ import { krtHtml } from '/js/kernel/krt-html.js';
 import { patchHtml } from '/js/kernel/krt-patch.js';
 import { showFrontendErrorToast } from '/js/kernel/toast.js';
 import { heldDraw } from '/js/traderoute/held-draw.js';
-import { tellLost } from '/js/traderoute/lost-answer.js';
 import { crewCards, ownChains } from '/js/traderoute/mission-crew-card.js';
 import { plainFleet, startingFleet } from '/js/traderoute/mission-fleet-form.js';
 import { openAddDialog } from '/js/traderoute/mission-route-add.js';
@@ -35,9 +34,10 @@ import { oneAtATime } from '/js/traderoute/one-at-a-time.js';
 import { missionRoutesUrl, storedRouteUrl } from '/js/traderoute/route-address.js';
 import { isEnded } from '/js/traderoute/route-job.js';
 import { hearRoutes } from '/js/traderoute/route-live.js';
-import { readRouteChoices } from '/js/traderoute/route-reads.js';
+import { readMissionRoutes, readRouteChoices } from '/js/traderoute/route-reads.js';
 import { routeText } from '/js/traderoute/route-text.js';
 import { isShown } from '/js/traderoute/route-work.js';
+import { routeFetch } from '/js/traderoute/route-write.js';
 
 /** @import { RouteChoices } from '/js/traderoute/route-choices.js' */
 /** @import { RouteView } from '/js/traderoute/route-view.js' */
@@ -234,16 +234,19 @@ class MissionRoutesTab {
         const from = routeIds.indexOf(routeId);
         const to = way === 'up' ? from - 1 : from + 1;
         [routeIds[from], routeIds[to]] = [routeIds[to], routeIds[from]];
-        const { ok, body } = await krtFetch.write(
-            tellLost({
-                method: 'PUT',
-                url: `${this.url}/order`,
-                payload: { routesVersion, routeIds },
-                toast: false,
-                errorMessage: routeText('mission.failed'),
-                submitter: false,
-            }),
-        );
+        const { ok, body } = await routeFetch.write({
+            method: 'PUT',
+            url: `${this.url}/order`,
+            payload: { routesVersion, routeIds },
+            toast: false,
+            errorMessage: routeText('mission.failed'),
+            submitter: false,
+            reread: async () => {
+                const today = await readMissionRoutes(this.missionId);
+                const order = today.routes?.map(({ id }) => id) ?? [];
+                return order.join() === routeIds.join() ? today : null;
+            },
+        });
         await this.changed(ok ? body : undefined);
     }
 
@@ -297,7 +300,7 @@ class MissionRoutesTab {
         openAddDialog(
             this.missionId,
             this.routes,
-            { source: storable.route, fleet, title: view.title() },
+            { route: storable.route, content: storable.content, fleet, title: view.title() },
             (stored) => {
                 if (this.search === search && isShown(view.work, storable.route)) {
                     this.closeSearch();

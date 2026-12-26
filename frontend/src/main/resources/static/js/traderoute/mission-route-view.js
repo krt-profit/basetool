@@ -19,13 +19,13 @@
 
 /** Shows the routes a job computes for a mission (REQ-TRADE-101, REQ-TRADE-112). */
 
-import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { openReportDialog } from '/js/traderoute/rating-report.js';
 import { readRatings } from '/js/traderoute/route-reads.js';
 import { draftOf } from '/js/traderoute/route-request.js';
 import { bindStopIndex } from '/js/traderoute/route-stop-index.js';
 import { RouteView } from '/js/traderoute/route-view.js';
 import { workOf } from '/js/traderoute/route-work.js';
+import { routeFetch } from '/js/traderoute/route-write.js';
 
 /** @import { RouteChoices } from '/js/traderoute/route-choices.js' */
 /** @import { RouteButton } from '/js/traderoute/route-result.js' */
@@ -57,7 +57,7 @@ export function missionView(status, result, choices, ports) {
         workOf(draftOf(null)),
         {
             ...ports,
-            fetch: krtFetch,
+            fetch: routeFetch,
             keepWork: () => {},
             follow: bindStopIndex(result),
             ratings: { read: readRatings, report: openReportDialog },

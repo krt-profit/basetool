@@ -19,9 +19,11 @@
 
 /* global tradeRouteAdminI18n, tradeRouteAdminConflict */
 
-import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { showKrtConfirm } from '/js/kernel/toast.js';
-import { tellLost } from '/js/traderoute/lost-answer.js';
+import { routeFetch } from '/js/traderoute/route-write.js';
+
+/** The address of the switch. */
+const SETTINGS = '/api/proxy/trade-routes/admin/settings';
 
 /**
  * Shows the stored switch: the version the next save echoes, the state chip and the checkbox.
@@ -72,26 +74,26 @@ function initTradeRouteSettings() {
             checkbox.checked = true;
             return;
         }
-        await krtFetch.write(
-            tellLost(
-                {
-                    method: 'PUT',
-                    url: '/api/proxy/trade-routes/admin/settings',
-                    payload: { enabled, version: Number(form.getAttribute('data-version')) },
-                    successMessage: tradeRouteAdminI18n.saved,
-                    errorMessage: tradeRouteAdminI18n.error,
-                    conflict: tradeRouteAdminConflict,
-                    submitter:
-                        /** @type {HTMLButtonElement | null} */ (
-                            form.querySelector('button[type="submit"]')
-                        ) || undefined,
-                    onSuccess(body) {
-                        if (body) showStored(form, checkbox, body);
-                    },
-                },
-                { text: tradeRouteAdminI18n.lost },
-            ),
-        );
+        await routeFetch.write({
+            method: 'PUT',
+            url: SETTINGS,
+            payload: { enabled, version: Number(form.getAttribute('data-version')) },
+            successMessage: tradeRouteAdminI18n.saved,
+            errorMessage: tradeRouteAdminI18n.error,
+            conflict: tradeRouteAdminConflict,
+            submitter:
+                /** @type {HTMLButtonElement | null} */ (
+                    form.querySelector('button[type="submit"]')
+                ) || undefined,
+            onSuccess(body) {
+                if (body) showStored(form, checkbox, body);
+            },
+            lostMessage: tradeRouteAdminI18n.lost,
+            reread: async () => {
+                const today = await routeFetch.getJson(SETTINGS);
+                return today.enabled === enabled ? today : null;
+            },
+        });
     });
 }
 

@@ -22,6 +22,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { job, route, stop } from './route-harness.mjs';
+import { lostAnswers } from './lost-answers.mjs';
 import { openPage, READS, settle } from './route-page.mjs';
 
 const ROUTES = '/api/proxy/trade-routes';
@@ -162,7 +163,7 @@ test('the stop times can be saved once they show', async () => {
         answers: {
             ...READS,
             [`GET ${times}`]: () =>
-                ready ? { body: { version: 4, stopOverheads: { CITY: 90 } } } : { status: 502 },
+                ready ? { body: { version: 4, stopOverheads: { city: 90 } } } : { status: 502 },
             [`PUT ${times}`]: () => ({ body: {} }),
         },
     });
@@ -190,6 +191,63 @@ test('the stop times can be saved once they show', async () => {
     }
 
     page.answers[`PUT ${times}`] = () => ({ status: 504 });
+    await page.press('#route-times');
+    page.document.querySelector('[data-route-time]').value = '7';
     await submit();
-    assert.deepEqual(page.did.errors, ['lost<{0}|{1}>']);
+    const line = page.document.querySelector('#route-times-modal [data-dialog-notice]');
+    assert.deepEqual([line.hidden, line.textContent], [false, 'lost<{0}|{1}>']);
+    assert.deepEqual([page.did.errors, page.did.muted], [[], []]);
+    assert.deepEqual(page.did.closed, ['route-times-modal']);
+});
+
+lostAnswers('the stop times', {
+    open: (answers) =>
+        openPage({
+            templates: ['planner', 'fragments/route-form', 'fragments/route-dialogs'],
+            entry: 'trade-routes-planner',
+            answers: { ...READS, ...answers },
+        }),
+    send: async (page) => {
+        await page.press('#route-times');
+        page.document.querySelector('[data-route-time="stopOverheads.city"]').value = '7';
+        page.document.getElementById('route-times-form').fire('submit', { submitter: null });
+        await settle();
+    },
+    call: `PUT ${ROUTES}/stop-overheads`,
+    read: `GET ${ROUTES}/stop-overheads`,
+    before: { version: 4, stopOverheads: { city: 90 } },
+    after: { version: 5, stopOverheads: { city: 7 }, convoySurcharges: { city: null } },
+    done: 'times.done<{0}|{1}>',
+    line: (page) => {
+        const notice = page.document.querySelector('#route-times-modal [data-dialog-notice]');
+        return notice.hidden ? null : notice.textContent;
+    },
+});
+
+/** The texts of the settings page. */
+const SETTINGS_TEXTS = { saved: 'saved<{0}|{1}>', lost: 'lost<{0}|{1}>', error: 'failed' };
+
+lostAnswers('the switch of the route tool', {
+    open: async (answers) => {
+        Object.assign(globalThis, {
+            tradeRouteAdminI18n: SETTINGS_TEXTS,
+            tradeRouteAdminConflict: {},
+        });
+        const page = await openPage({
+            templates: ['admin/trade-route-settings'],
+            entry: 'trade-route-admin',
+            answers,
+        });
+        return page;
+    },
+    send: async (page) => {
+        page.document.getElementById('trade-route-enabled').checked = true;
+        page.document.getElementById('trade-route-settings-form').fire('submit', {});
+        await settle();
+    },
+    call: `PUT ${ROUTES}/admin/settings`,
+    read: `GET ${ROUTES}/admin/settings`,
+    before: { enabled: false, version: 1 },
+    after: { enabled: true, version: 2 },
+    done: 'saved<{0}|{1}>',
 });

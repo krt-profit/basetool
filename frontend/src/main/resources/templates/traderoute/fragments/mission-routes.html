@@ -18,6 +18,7 @@
             <span th:text="#{traderoute.mission.lost}">Die Routen lassen sich gerade nicht laden.</span>
             <button type="button" class="btn btn-outline" id="mission-routes-retry" th:text="#{traderoute.page.retry}">Erneut versuchen</button>
         </div>
+        <p class="alert alert-warning" role="alert" hidden data-page-notice data-testid="route-page-notice"></p>
         <div id="mission-routes-crew" class="mission-routes__crew" data-testid="mission-routes-crew"></div>
         <section id="mission-routes-found" class="route-result" hidden th:aria-label="#{traderoute.mission.search}">
             <div class="alert alert-info route-status" id="mission-routes-status" role="status" hidden></div>
@@ -64,7 +65,7 @@
                         <textarea id="mission-route-add-note" maxlength="500" rows="3" aria-describedby="mission-route-add-note-hint"></textarea>
                         <p class="form-hint" id="mission-route-add-note-hint" th:text="#{traderoute.page.note.mission}">Jeder, der den Einsatz sieht, liest die Notiz.</p>
                     </div>
-                    <p id="mission-route-add-notice" class="alert alert-warning" role="alert" hidden data-testid="mission-route-add-notice"></p>
+                    <p class="alert alert-warning" role="alert" hidden data-dialog-notice data-testid="mission-route-add-notice"></p>
                 </div>
                 <div class="krt-modal-foot">
                     <button type="button" class="btn btn-ghost" data-trigger="close-modal-display" data-modal-id="mission-route-add-modal" th:text="#{general.cancel}">Abbrechen</button>

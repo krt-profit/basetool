@@ -20,32 +20,35 @@
 /** Tells the openings of a dialog apart, for an answer that comes when another use has it open. */
 
 import { krtModal } from '/js/kernel/krt-modal.js';
+import { fillNotice, sayOnPage } from '/js/traderoute/page-notice.js';
 
 /**
  * One opening of a dialog.
  *
  * @typedef {object} OwnDialog
  * @property {() => boolean} isShown whether the dialog still shows this opening
- * @property {() => void} close closes the dialog unless it shows another opening
+ * @property {() => void} close closes the dialog unless another opening shows
+ * @property {(message: string) => void} say writes a message into the line of the dialog, or into the
+ *     one of the page once this opening is gone; an empty one empties the line
  */
 
-/**
- * How often each dialog was opened.
- *
- * @type {Map<string, number>}
- */
+/** How often each dialog was opened, by its id. */
 const openings = new Map();
 
 /**
- * Opens a dialog.
+ * Opens a dialog, which holds an element `data-dialog-notice` for its messages.
  *
- * @param {string} id the dialog's id
- * @param {{ focus: Element }} options the element that gets the focus
+ * @param {string} id the dialog
+ * @param {{ focus?: Element | null }} [options] the element that gets the focus
  * @returns {OwnDialog} this opening
  */
 export function openOwnDialog(id, options) {
     const opening = (openings.get(id) ?? 0) + 1;
     openings.set(id, opening);
+    const line = /** @type {HTMLElement} */ (
+        document.getElementById(id)?.querySelector('[data-dialog-notice]')
+    );
+    fillNotice(line, '');
     krtModal.open(id, options);
     const isShown = () => openings.get(id) === opening && krtModal.isOpen(id);
     return {
@@ -53,5 +56,6 @@ export function openOwnDialog(id, options) {
         close: () => {
             if (isShown()) krtModal.close(id);
         },
+        say: (message) => (isShown() ? fillNotice(line, message) : sayOnPage(message)),
     };
 }

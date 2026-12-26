@@ -23,15 +23,17 @@
  */
 
 import { showFrontendErrorToast } from '/js/kernel/toast.js';
-import { tellLost } from '/js/traderoute/lost-answer.js';
 import { isEnded, JOB_EXPIRED } from '/js/traderoute/route-job.js';
 import { storedRouteUrl } from '/js/traderoute/route-address.js';
+import { replacedRoute } from '/js/traderoute/route-outcomes.js';
 import { searchObstacle } from '/js/traderoute/route-edit-controls.js';
 import { routeText } from '/js/traderoute/route-text.js';
 import { computedRoute, isStored, keyOf, stateOf } from '/js/traderoute/route-work.js';
 
 /** @import { RouteButton } from '/js/traderoute/route-result.js' */
+/** @import { StorableRoute } from '/js/traderoute/route-content.js' */
 /** @import { ComputedRoute, RouteSource, RouteWork } from '/js/traderoute/route-work.js' */
+/** @import { RouteFetch } from '/js/traderoute/route-write.js' */
 
 /**
  * How a stored route differs from the one the working state was opened from.
@@ -43,7 +45,7 @@ import { computedRoute, isStored, keyOf, stateOf } from '/js/traderoute/route-wo
  * What writing back works with.
  *
  * @typedef {object} WriteBackPorts
- * @property {Pick<KrtFetchApi, 'write'>} fetch the requests
+ * @property {Pick<RouteFetch, 'write'>} fetch the requests
  * @property {() => void} onStored hears that the route was updated
  * @property {(conflict: Conflict) => void} onConflict hears that the update found another route or
  *     none
@@ -287,37 +289,41 @@ export const SOURCE_OF = /** @type {const} */ ({ saved: savedSource, unit: unitS
  * working state that has another source by the time of the answer keeps that one.
  *
  * @param {RouteWork} work the working state
- * @param {ComputedRoute} computed the shown route
+ * @param {StorableRoute} storable the shown route
  * @param {WriteBackPorts} ports what writing back works with
  */
-export async function updateSource(work, computed, { fetch, onStored, onConflict }) {
+export async function updateSource(
+    work,
+    { route: computed, content },
+    { fetch, onStored, onConflict },
+) {
     const { source } = work;
     if (!source || source.kind === 'shared') return;
     const { kind, missionId = '' } = source;
-    await fetch.write(
-        tellLost({
-            method: 'PUT',
-            url: `${storedRouteUrl(kind, source)}/content`,
-            payload: { source: computed, contentVersion: source.contentVersion },
-            successMessage: routeText('update.done'),
-            errorMessage: routeText('update.failed'),
-            submitter: false,
-            onSuccess: (route) => {
-                if (work.source !== source) return;
-                work.source =
-                    kind === 'mission'
-                        ? missionSource(missionId, route.summary, computed)
-                        : SOURCE_OF[kind](route, computed);
-                onStored();
-            },
-            onError: (status, body) => {
-                const { code } = /** @type {{ code?: string }} */ (body ?? {});
-                const gone = status === NOT_FOUND && code !== JOB_EXPIRED;
-                if ((status !== CONFLICT || code === FLEET_CHANGED) && !gone) return false;
-                if (work.source === source) onConflict(gone ? 'deleted' : 'changed');
-                else showFrontendErrorToast(routeText('update.failed'));
-                return true;
-            },
-        }),
-    );
+    await fetch.write({
+        method: 'PUT',
+        url: `${storedRouteUrl(kind, source)}/content`,
+        payload: { source: computed, contentVersion: source.contentVersion },
+        successMessage: routeText('update.done'),
+        errorMessage: routeText('update.failed'),
+        lostMessage: routeText('store.unknown'),
+        reread: () => replacedRoute(kind, source, content),
+        submitter: false,
+        onSuccess: (route) => {
+            if (work.source !== source) return;
+            work.source =
+                kind === 'mission'
+                    ? missionSource(missionId, route.summary, computed)
+                    : SOURCE_OF[kind](route, computed);
+            onStored();
+        },
+        onError: (status, body) => {
+            const { code } = /** @type {{ code?: string }} */ (body ?? {});
+            const gone = status === NOT_FOUND && code !== JOB_EXPIRED;
+            if ((status !== CONFLICT || code === FLEET_CHANGED) && !gone) return false;
+            if (work.source === source) onConflict(gone ? 'deleted' : 'changed');
+            else showFrontendErrorToast(routeText('update.failed'));
+            return true;
+        },
+    });
 }

@@ -22,7 +22,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { job, route, stop, trade } from './route-harness.mjs';
-import { later, openPage, READS, settle } from './route-page.mjs';
+import { lostAnswers } from './lost-answers.mjs';
+import { EDGE, later, openPage, READS, settle } from './route-page.mjs';
 
 const JOBS = '/api/proxy/trade-routes/jobs';
 const SHOWN = route([stop('a', []), stop('b', [])]);
@@ -179,16 +180,29 @@ test('a changed mission route gets a second one beside it, flown by the same uni
     assert.deepEqual([source.kind, source.id, source.missionId], ['mission', 'r2', 'm1']);
 });
 
+/** What a list tells of the found route, whose ships a mission lists one by one. */
+const FIGURES = { title: SHOWN.title, stops: 2, ships: 1, profit: SHOWN.profit, seconds: 900 };
+const FLOWN = { ...FIGURES, ships: [{ unitId: 'u1', shipTypeId: 'cutlass' }] };
+
+/** The line in which a dialog says what became of a write, null while it is empty. */
+function noticeOf(page, id) {
+    const line = page.document.querySelector(`#${id}-modal [data-dialog-notice]`);
+    return line.hidden ? null : line.textContent;
+}
+
 /** What the member writes about the route they add. */
 const NOTE = 'Fly together';
 
 /** A mission whose list checks the version a further route names. */
 const keepingMission = () => {
     const mission = { routes: [MISSION_ROUTE], routesVersion: 4, limit: 10, manageable: true };
-    const add = ({ routesVersion, name, note = null }) => {
+    const add = ({ routesVersion, name, note = null }, content = FLOWN) => {
         if (routesVersion !== mission.routesVersion)
             return { status: 409, body: { code: 'OPTIMISTIC_LOCK' } };
-        mission.routes = [...mission.routes, { id: `r-${name}`, name, note, contentVersion: 0 }];
+        mission.routes = [
+            ...mission.routes,
+            { id: `r-${name}`, name, note, contentVersion: 0, ...content },
+        ];
         mission.routesVersion += 1;
         return { body: mission };
     };
@@ -196,10 +210,12 @@ const keepingMission = () => {
 };
 
 /** Opens the dialog that adds a second route to a mission. */
-async function addingToMission({ mission, add }) {
+async function addingToMission({ mission, add }, plan = SHOWN) {
     const page = await savedAnewInMission(null, {
         [`GET ${IN_THE_MISSION}`]: () => ({ body: mission }),
         [`POST ${IN_THE_MISSION}`]: add,
+        [`GET ${IN_THE_MISSION}/r-For the mission`]: () => ({ body: { plan } }),
+        [`GET ${IN_THE_MISSION}/late`]: () => ({ body: { plan } }),
     });
     const part = (name) => page.document.getElementById(`route-save-${name}`);
     part('name').value = 'For the mission';
@@ -207,6 +223,7 @@ async function addingToMission({ mission, add }) {
     return {
         page,
         part,
+        notice: () => noticeOf(page, 'route-save'),
         sent: () => page.asked(`POST ${IN_THE_MISSION}`).map(({ payload }) => payload),
         reads: () => page.asked(`GET ${IN_THE_MISSION}`).length,
     };
@@ -214,15 +231,14 @@ async function addingToMission({ mission, add }) {
 
 test('a mission route is sent as it was shown, and again on the list of today', async () => {
     const backend = keepingMission();
-    const { page, part, sent, reads } = await addingToMission(backend);
+    const { page, part, notice, sent, reads } = await addingToMission(backend);
     backend.add({ routesVersion: 4, name: 'Of a peer' });
     const before = reads();
     page.document.getElementById('route-save-form').fire('submit', { submitter: null });
     assert.deepEqual([sent().length, reads()], [1, before]);
     await settle();
 
-    assert.equal(part('notice').hidden, false);
-    assert.equal(part('notice').textContent, 'mission.changed.added<Of a peer|{1}>');
+    assert.equal(notice(), 'list.added<Of a peer|{1}>');
     assert.deepEqual([page.did.errors, page.did.reloads], [[], 0]);
     assert.equal(part('count').textContent, 'mission.places<2|10>');
     assert.deepEqual([part('name').value, part('note').value], ['For the mission', 'Fly together']);
@@ -243,7 +259,7 @@ test('a mission route is sent as it was shown, and again on the list of today', 
 test('a route whose answer is lost counts as added once the mission shows it', async () => {
     for (const shownAtOnce of [true, false]) {
         const backend = keepingMission();
-        const { page, sent } = await addingToMission({
+        const { page, notice, sent } = await addingToMission({
             mission: backend.mission,
             add: (payload) => {
                 if (sent().length > 1) return backend.add(payload);
@@ -253,9 +269,14 @@ test('a route whose answer is lost counts as added once the mission shows it', a
         });
         await submit(page, 'route-save-form');
         if (!shownAtOnce) {
-            assert.deepEqual(page.did.errors, ['lost<{0}|{1}>']);
+            assert.equal(notice(), 'store.unknown<{0}|{1}>');
             backend.add({ routesVersion: 4, name: 'Of a peer' });
-            backend.mission.routes.push({ id: 'late', name: 'For the mission', note: NOTE });
+            backend.mission.routes.push({
+                id: 'late',
+                name: 'For the mission',
+                note: NOTE,
+                ...FLOWN,
+            });
             await submit(page, 'route-save-form');
             assert.deepEqual(
                 sent().map(({ routesVersion }) => routesVersion),
@@ -263,31 +284,103 @@ test('a route whose answer is lost counts as added once the mission shows it', a
             );
         }
 
-        assert.equal(page.document.getElementById('route-save-notice').hidden, true);
         assert.ok(page.did.closed.includes('route-save-modal'));
         assert.deepEqual(page.did.successes, ['mission.added<{0}|{1}>']);
         assert.equal(page.kept().source.id, shownAtOnce ? 'r-For the mission' : 'late');
-        assert.equal(page.did.errors.length, shownAtOnce ? 0 : 1);
+        assert.deepEqual([page.did.errors, page.did.muted], [[], []]);
+    }
+});
+
+test('a route of the same name that holds something else is named, not taken for the sent one', async () => {
+    const other = (extra) => ({ ...FLOWN, ...extra });
+    const sold = (...trades) => route([stop('a', []), stop('b', trades)]);
+    for (const [difference, content, plan] of [
+        ['the note', other({ note: 'Of a peer' }), SHOWN],
+        ['the stops', other({ title: 'a → c → b', stops: 3 }), SHOWN],
+        ['the profit', other({ profit: 1 }), SHOWN],
+        ['the duration', other({ seconds: 901 }), SHOWN],
+        ['a job of a stop', FLOWN, sold(trade('SALE'))],
+        ['the ship', other({ ships: [{ unitId: 'u1', shipTypeId: 'hull' }] }), SHOWN],
+    ]) {
+        const backend = keepingMission();
+        const { page, part, notice } = await addingToMission(
+            {
+                mission: backend.mission,
+                add: (payload) => {
+                    backend.add(payload, content);
+                    return { status: 504 };
+                },
+            },
+            plan,
+        );
+        await submit(page, 'route-save-form');
+
+        assert.equal(notice(), 'list.added<For the mission|{1}>', difference);
+        assert.equal(part('name').value, 'For the mission');
+        assert.equal(part('note').value, NOTE);
+        assert.ok(!page.did.closed.includes('route-save-modal'));
+        assert.deepEqual(page.did.successes, []);
+        assert.equal(page.kept().source.id, 'r1');
+    }
+});
+
+test('a refused route is not added because a peer added the same one', async () => {
+    const backend = keepingMission();
+    const { page, notice } = await addingToMission(backend);
+    backend.add({ routesVersion: 4, name: 'For the mission', note: NOTE });
+    await submit(page, 'route-save-form');
+
+    assert.equal(notice(), 'list.added<For the mission|{1}>');
+    assert.deepEqual(page.did.successes, []);
+});
+
+test('a closed dialog still finds out what became of a request without an answer', async () => {
+    for (const [answer, successes, message, source] of [
+        ['stored', ['mission.added<{0}|{1}>'], null, 'r-For the mission'],
+        ['unreadable', [], 'store.unknown<{0}|{1}>', 'r1'],
+        ['missing', [], 'mission.changed.closed<{0}|{1}>', 'r1'],
+    ]) {
+        const backend = keepingMission();
+        const again = later();
+        const { page, sent } = await addingToMission({
+            mission: backend.mission,
+            add: () => (sent().length > 1 ? again.answer : { status: 504 }),
+        });
+        await submit(page, 'route-save-form');
+        await submit(page, 'route-save-form');
+        page.dismiss('route-save-modal');
+        if (answer === 'stored') {
+            backend.add({ routesVersion: 4, name: 'For the mission', note: NOTE });
+        }
+        if (answer === 'unreadable') {
+            page.answers[`GET ${IN_THE_MISSION}`] = () => ({ status: 504 });
+        }
+        await again.arrive({ status: 409, body: { code: 'OPTIMISTIC_LOCK' } });
+
+        assert.deepEqual(page.did.successes, successes, answer);
+        assert.equal(page.notice(), message, answer);
+        assert.deepEqual([page.did.errors, page.did.muted], [[], []]);
+        assert.equal(page.kept().source.id, source, answer);
     }
 });
 
 test('the dialog names every route that is new since it opened, until it opens again', async () => {
     const backend = keepingMission();
-    const { page, part } = await addingToMission(backend);
+    const { page, notice } = await addingToMission(backend);
     backend.add({ routesVersion: 4, name: 'First' });
     await submit(page, 'route-save-form');
     backend.add({ routesVersion: 5, name: 'Second' });
     await submit(page, 'route-save-form');
-    assert.equal(part('notice').textContent, 'mission.changed.added<First, Second|{1}>');
+    assert.equal(notice(), 'list.added<First, Second|{1}>');
 
     backend.add({ routesVersion: 6, name: 'Third' });
     page.answers[`GET ${IN_THE_MISSION}`] = () => ({ status: 503 });
     await submit(page, 'route-save-form');
-    assert.equal(part('notice').textContent, 'mission.changed.added<First, Second|{1}>');
+    assert.equal(notice(), 'list.added<First, Second|{1}>');
 
     page.dismiss('route-save-modal');
     await page.press('[data-route-action="save"]');
-    assert.equal(part('notice').hidden, true);
+    assert.equal(notice(), null);
 });
 
 test('a slow second look at the mission leaves the dialog of the own list alone', async () => {
@@ -327,12 +420,155 @@ test('a dialog closed while its route is sent changes nothing of the next one', 
 
         assert.deepEqual([page.did.closed.length, reads()], before);
         assert.equal(part('count').textContent, 'saved.places<2|50>');
-        assert.deepEqual(page.did.errors, refused ? ['mission.changed.closed<{0}|{1}>'] : []);
+        assert.equal(page.notice(), refused ? 'mission.changed.closed<{0}|{1}>' : null);
+        assert.deepEqual(page.did.errors, []);
         assert.equal(page.kept().source.id, refused ? 'r1' : 'r-For the mission');
     }
 });
 
 const TARGETS = { body: [{ unit: { id: 'alpha', name: 'Alpha' }, routes: 1, limit: 100 }] };
+
+/** The lists a member adds a route to on their own, each with the way to its dialog. */
+const OWN_LISTS = [
+    ['saved', 'save', '/api/proxy/trade-routes/saved', '/api/proxy/trade-routes/saved'],
+    [
+        'unit',
+        'unit',
+        '/api/proxy/trade-routes/unit',
+        '/api/proxy/trade-routes/unit?orgUnitId=alpha',
+    ],
+];
+
+/** Opens the dialog that adds the found route to one of these lists, which the test changes. */
+async function addingToList([kind, action, url, listed], { add, lines }) {
+    const page = await planner({
+        work: kept({ source: { ...SAVED, kind, manageable: true } }),
+        answers: {
+            [`GET ${JOBS}/old`]: () => ({ body: found('old') }),
+            'GET /api/proxy/trade-routes/unit/targets': () => TARGETS,
+            [`GET ${listed}`]: () => ({ body: lines }),
+            [`POST ${url}`]: add,
+        },
+    });
+    await page.press(`[data-route-action="${action}"]`);
+    const id = kind === 'saved' ? 'route-save' : 'route-unit';
+    page.document.getElementById(`${id}-name`).value = 'Gold';
+    return {
+        page,
+        listed: `GET ${listed}`,
+        send: () => submit(page, `${id}-form`),
+        sent: () => page.asked(`POST ${url}`).length,
+        notice: () => noticeOf(page, id),
+        isOpen: () => !page.did.closed.includes(`${id}-modal`),
+    };
+}
+
+/** A route of a list that the member added, the found one unless told otherwise. */
+const line = (id, extra = {}) => ({
+    id,
+    name: 'Gold',
+    note: null,
+    own: true,
+    ...FIGURES,
+    ...extra,
+});
+
+for (const list of OWN_LISTS) {
+    const [kind] = list;
+
+    test(`a ${kind} route whose answer is lost counts as added once the list shows it`, async () => {
+        for (const shownAtOnce of [true, false]) {
+            const lines = [line('before')];
+            const add = () => {
+                if (shownAtOnce) lines.push(line('mine'));
+                return { status: 504 };
+            };
+            const { page, send, sent, notice, isOpen } = await addingToList(list, { add, lines });
+            await send();
+            if (!shownAtOnce) {
+                assert.equal(notice(), 'store.unknown<{0}|{1}>');
+                assert.equal(isOpen(), true);
+                lines.push(line('mine'));
+                await send();
+            }
+
+            assert.equal(sent(), 1);
+            assert.equal(isOpen(), false);
+            assert.deepEqual(page.did.successes, [`${kind}.done<{0}|{1}>`]);
+            assert.deepEqual([page.did.errors, page.did.muted], [[], []]);
+            assert.deepEqual([page.kept().source.kind, page.kept().source.id], [kind, 'mine']);
+        }
+    });
+
+    test(`a ${kind} route that only looks like the sent one is named before it is sent again`, async () => {
+        const lines = [];
+        const { page, send, sent, notice, isOpen } = await addingToList(list, {
+            add: () => {
+                lines.push(line('other', { profit: 1 }));
+                return { status: 504 };
+            },
+            lines,
+        });
+        await send();
+        assert.equal(notice(), 'list.added<Gold|{1}>');
+        lines.push(line('next', { name: 'Silver' }));
+        await send();
+        assert.equal(notice(), 'list.added<Gold, Silver|{1}>');
+        assert.deepEqual([sent(), isOpen(), page.did.successes], [1, true, []]);
+
+        await send();
+        assert.equal(sent(), 2);
+    });
+
+    test(`a ${kind} route is not sent twice while nobody can tell whether it is there`, async () => {
+        const { page, listed, send, sent, notice } = await addingToList(list, {
+            add: () => ({ status: 504 }),
+            lines: [],
+        });
+        page.answers[listed] = () => ({ status: 504 });
+        await send();
+        await send();
+
+        assert.equal(notice(), 'store.unknown<{0}|{1}>');
+        assert.equal(sent(), 1);
+    });
+
+    test(`a ${kind} route on a list nobody read before is named, not taken for the sent one`, async () => {
+        const lines = [];
+        const first = later();
+        const opened = addingToList(list, { add: () => ({ status: 504 }), lines });
+        const { page, listed, send, notice } = await opened;
+        page.dismiss(kind === 'saved' ? 'route-save-modal' : 'route-unit-modal');
+        page.answers[listed] = () => first.answer;
+        await page.press(`[data-route-action="${list[1]}"]`);
+        const id = kind === 'saved' ? 'route-save' : 'route-unit';
+        page.document.getElementById(`${id}-name`).value = 'Gold';
+        lines.push(line('any'));
+        page.answers[listed] = () => ({ body: lines });
+        await send();
+        await first.arrive({ body: [] });
+        assert.equal(notice(), 'list.added<Gold|{1}>');
+
+        await send();
+        assert.equal(notice(), 'list.added<Gold|{1}>');
+        assert.deepEqual(page.did.successes, []);
+    });
+}
+
+test('a route a peer added to the unit is no route of the member', async () => {
+    const lines = [];
+    const { page, send, notice } = await addingToList(OWN_LISTS[1], {
+        add: () => {
+            lines.push(line('peer', { own: false }));
+            return { status: 504 };
+        },
+        lines,
+    });
+    await send();
+
+    assert.equal(notice(), 'store.unknown<{0}|{1}>');
+    assert.deepEqual(page.did.successes, []);
+});
 
 for (const [kind, action, form, url, body] of [
     ['saved', 'save', 'route-save', '/api/proxy/trade-routes/saved', { id: 'r2' }],
@@ -416,9 +652,16 @@ test('an update refused late asks nothing about the route that shows by then', a
     assert.deepEqual(page.did.errors, ['update.failed<{0}|{1}>']);
 });
 
-for (const status of [0, 500, 504]) {
-    test(`a write without an answer (${status}) does not claim that nothing was stored`, async () => {
-        const lost = () => ({ status, body: { detail: 'try again' } });
+for (const [name, lostAnswer] of [
+    ['no connection', { status: 0 }],
+    ['500', { status: 500 }],
+    ['502', { status: 502 }],
+    ['504', { status: 504 }],
+    ['503 of the edge', EDGE],
+    ['503 of the application', { status: 503 }],
+]) {
+    test(`a write without an answer (${name}) does not claim that nothing was stored`, async () => {
+        const lost = () => ({ ...lostAnswer, body: { detail: 'try again' } });
         const page = await planner({
             work: kept({ source: { ...SAVED, kind: 'saved', stored: 'before' } }),
             answers: {
@@ -430,20 +673,40 @@ for (const status of [0, 500, 504]) {
                 'PUT /api/proxy/trade-routes/saved/r1/content': lost,
             },
         });
-        for (const [action, form] of [
-            ['save', 'route-save'],
-            ['unit', 'route-unit'],
-            ['share', 'route-share'],
+        for (const [action, form, text] of [
+            ['save', 'route-save', 'store.unknown<{0}|{1}>'],
+            ['unit', 'route-unit', 'store.unknown<{0}|{1}>'],
+            ['share', 'route-share', 'lost<{0}|{1}>'],
         ]) {
             await page.press(`[data-route-action="${action}"]`);
             await submit(page, `${form}-form`);
-            assert.deepEqual(page.did.errors.splice(0), ['lost<{0}|{1}>'], action);
+            assert.equal(noticeOf(page, form), text, action);
         }
         await page.press('[data-route-action="update"]');
-        assert.deepEqual(page.did.errors, ['lost<{0}|{1}>']);
-        assert.deepEqual(page.did.closed, []);
+        assert.equal(page.notice(), 'store.unknown<{0}|{1}>');
+        assert.deepEqual([page.did.errors, page.did.muted, page.did.closed], [[], [], []]);
     });
 }
+
+test('a further write empties the line of the page, and a refusal is told as one', async () => {
+    const page = await planner({
+        work: kept({ source: { ...SAVED, kind: 'saved', stored: 'before' } }),
+        answers: {
+            [`GET ${JOBS}/old`]: () => ({ body: found('old') }),
+            'PUT /api/proxy/trade-routes/saved/r1/content': () => ({ status: 504 }),
+        },
+    });
+    await page.press('[data-route-action="update"]');
+    assert.equal(page.notice(), 'store.unknown<{0}|{1}>');
+
+    page.answers['PUT /api/proxy/trade-routes/saved/r1/content'] = () => ({
+        status: 400,
+        body: { detail: 'refused' },
+    });
+    await page.press('[data-route-action="update"]');
+    assert.equal(page.notice(), null);
+    assert.deepEqual(page.did.errors, ['refused']);
+});
 
 test('a route a unit took late leaves the dialog of another one open', async () => {
     const send = later();
@@ -950,7 +1213,7 @@ test('a stop that fails says so and leaves the search running', async () => {
         work: kept({ job: running }),
         answers: {
             [`GET ${JOBS}/old`]: () => ({ body: running }),
-            [`POST ${JOBS}/old/stop`]: () => ({ status: 503 }),
+            [`POST ${JOBS}/old/stop`]: () => ({ status: 409 }),
         },
     });
     await page.press('[data-route-stop]');
@@ -958,5 +1221,85 @@ test('a stop that fails says so and leaves the search running', async () => {
 
     page.answers[`POST ${JOBS}/old/stop`] = () => ({ status: 504 });
     await page.press('[data-route-stop]');
-    assert.deepEqual(page.did.errors, ['lost<{0}|{1}>']);
+    assert.equal(page.notice(), 'lost<{0}|{1}>');
+    assert.deepEqual([page.did.errors, page.did.muted], [[], []]);
+});
+
+lostAnswers('an update of a saved route', {
+    open: (answers) =>
+        planner({
+            around: '<h2 id="route-conflict-modal-title"></h2>',
+            work: kept({ source: { ...SAVED, kind: 'saved', stored: 'before' } }),
+            answers: { [`GET ${JOBS}/old`]: () => ({ body: found('old') }), ...answers },
+        }),
+    send: (page) => page.press('[data-route-action="update"]'),
+    call: 'PUT /api/proxy/trade-routes/saved/r1/content',
+    read: 'GET /api/proxy/trade-routes/saved',
+    before: [line('r1', { profit: 1 })],
+    after: [line('r1', { contentVersion: 2 })],
+    done: 'update.done<{0}|{1}>',
+    unknown: 'store.unknown',
+});
+
+lostAnswers('a stopped search', {
+    open: (answers) =>
+        planner({
+            work: kept({ job: found('old', { status: 'RUNNING', result: null }) }),
+            answers,
+        }),
+    send: (page) => page.press('[data-route-stop]'),
+    call: `POST ${JOBS}/old/stop`,
+    read: `GET ${JOBS}/old`,
+    before: found('old', { status: 'RUNNING', result: null }),
+    after: found('old'),
+    done: null,
+});
+
+/** Opens the planner on a found route whose share gets no answer, with the shares of the test. */
+async function sharing(shares, add) {
+    const page = await planner({
+        work: kept(),
+        answers: {
+            [`GET ${JOBS}/old`]: () => ({ body: found('old') }),
+            'GET /api/proxy/trade-routes/shared': () => ({ body: shares }),
+            'POST /api/proxy/trade-routes/shared': () => {
+                add();
+                return { status: 504 };
+            },
+        },
+    });
+    await page.press('[data-route-action="share"]');
+    page.document.getElementById('route-share-name').value = 'Gold';
+    return {
+        page,
+        sent: () => page.asked('POST /api/proxy/trade-routes/shared').length,
+        isCodeShown: () => !page.document.getElementById('route-share-done').hidden,
+    };
+}
+
+/** A share of the found route. */
+const share = (id, extra = {}) => ({ id, name: 'Gold', code: `${id}CODE`, ...FIGURES, ...extra });
+
+test('a share whose answer is lost shows its code once the list has it', async () => {
+    const shares = [share('old')];
+    const { page, sent, isCodeShown } = await sharing(shares, () => shares.push(share('new')));
+    await submit(page, 'route-share-form');
+
+    assert.equal(sent(), 1);
+    assert.equal(isCodeShown(), true);
+    assert.match(page.document.getElementById('route-share-link').value, /newCODE/);
+    assert.equal(noticeOf(page, 'route-share'), null);
+    assert.deepEqual([page.did.closed, page.did.errors, page.did.muted], [[], [], []]);
+});
+
+test('a share is not sent again before the member knows of the ones that are new', async () => {
+    const shares = [];
+    const { page, sent, isCodeShown } = await sharing(shares, () => {});
+    await submit(page, 'route-share-form');
+    assert.equal(noticeOf(page, 'route-share'), 'lost<{0}|{1}>');
+
+    shares.push(share('other', { profit: 1 }));
+    await submit(page, 'route-share-form');
+    assert.equal(noticeOf(page, 'route-share'), 'list.added<Gold|{1}>');
+    assert.deepEqual([sent(), isCodeShown()], [1, false]);
 });

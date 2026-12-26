@@ -197,6 +197,7 @@ class TradeRoutePageRenderTest {
         .contains("data-unit-topics=\"traderoutes-unit:" + UNIT + "\"")
         .contains("Ada (du)")
         .contains("12 von 100")
+        .contains("data-unit-id=\"" + UNIT + "\"")
         .contains("data-kind=\"unit\"")
         .contains("data-route-row=\"rename\"")
         .contains("data-route-row=\"delete\"")
