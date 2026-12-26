@@ -128,12 +128,16 @@ export function linkModules(entry, stubs = {}) {
             ([, name]) => ({ name, shownAs: name }),
         );
         const listed = Array.from(source.matchAll(EXPORT_LIST), ([statement]) =>
-            Array.from(statement.matchAll(/(\w+)(?:\s+as\s+(\w+))?\s*[,}]/g), ([, name, alias]) => ({
-                name,
-                shownAs: alias ?? name,
-            })),
+            Array.from(
+                statement.matchAll(/(\w+)(?:\s+as\s+(\w+))?\s*[,}]/g),
+                ([, name, alias]) => ({
+                    name,
+                    shownAs: alias ?? name,
+                }),
+            ),
         );
-        const exported = [...declared, ...listed.flat()];        parts.push(
+        const exported = [...declared, ...listed.flat()];
+        parts.push(
             `__modules['${path}'] = (() => {`,
             source
                 .replace(FROM_IMPORT, (statement, _quote, from) => {

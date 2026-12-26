@@ -26,10 +26,12 @@ import de.greluc.krt.profit.basetool.backend.identity.api.KeycloakService;
 import de.greluc.krt.profit.basetool.backend.identity.api.RoleRepository;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
+import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import de.greluc.krt.profit.basetool.backend.kernel.Roles;
 import de.greluc.krt.profit.basetool.backend.privacy.api.UserAccountMergeService;
 import de.greluc.krt.profit.basetool.backend.privacy.api.UserDeletionService;
 import de.greluc.krt.profit.basetool.backend.sharing.api.ShareKind;
+import de.greluc.krt.profit.basetool.backend.sharing.api.ShareLookup;
 import de.greluc.krt.profit.basetool.backend.sharing.api.SharingBans;
 import de.greluc.krt.profit.basetool.backend.sharing.api.SharingRefusedException;
 import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
@@ -40,6 +42,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.saved.SavedRout
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.saved.SavedRouteService;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.shared.SharedRouteCreateRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.shared.SharedRouteService;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.shared.SharedRouteSummary;
 import java.util.List;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
@@ -70,6 +73,7 @@ class SharingBanOnRoutesTest {
   @Autowired private UserRepository users;
   @Autowired private RoleRepository roles;
   @Autowired private SharedRouteService shares;
+  @Autowired private ShareLookup lookup;
   @Autowired private SavedRouteService saved;
   @Autowired private JdbcTemplate jdbc;
   @Autowired private TransactionTemplate transactions;
@@ -109,10 +113,18 @@ class SharingBanOnRoutesTest {
 
   @Test
   void aBanEndsTheSharedRoutesAndRefusesNewOnes() {
+    List<String> codes = shares.list(member).stream().map(SharedRouteSummary::code).toList();
+    assertThat(codes).hasSize(2);
+    codes.forEach(code -> assertThat(lookup.open(code, surviving)).isNotNull());
+
     assertThat(bans.ban(member))
         .hasValueSatisfying(ended -> assertThat(ended.of(ShareKind.ROUTE)).isEqualTo(2));
 
     assertThat(count("trade_route_shared", member)).isZero();
+    assertThat(codes)
+        .allSatisfy(code ->
+            assertThatThrownBy(() -> lookup.open(code, surviving))
+                .isInstanceOf(NotFoundException.class));
     assertThat(count("trade_route_saved", member)).isEqualTo(1);
     assertThat(count("trade_route_flight", member)).isEqualTo(1);
     assertThatThrownBy(() -> share("three")).isInstanceOf(SharingRefusedException.class);

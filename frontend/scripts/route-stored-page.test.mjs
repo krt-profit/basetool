@@ -190,6 +190,24 @@ for (const [name, answer, text] of [
     });
 }
 
+test('a code entered on the planner opens the page of what it shares', async () => {
+    for (const [kind, address] of [
+        ['ROUTE', '/trade-routes/code/ABCDEFGH'],
+        ['LOADOUT', '/loadouts/code/ABCDEFGH'],
+    ]) {
+        const page = await openPage({
+            templates: ['planner', 'fragments/route-form', 'fragments/route-dialogs'],
+            entry: 'trade-routes-planner',
+            answers: { ...READS, [LOOKUP]: () => ({ body: { kind, code: 'ABCDEFGH' } }) },
+        });
+        await page.press('#route-code');
+        page.document.getElementById('route-open-form').fire('submit', { submitter: null });
+        await settle();
+
+        assert.deepEqual(page.did.addresses, [address], kind);
+    }
+});
+
 test('the answer to a code whose dialog was closed says and opens nothing', async () => {
     for (const answer of [{ status: 404, body: { code: 'NOT_FOUND' } }, FOUND_CODE]) {
         const lookup = later();

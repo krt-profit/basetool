@@ -2146,7 +2146,7 @@ shared routes and shared loadouts alike ([ADR-0494](../adr/0494-shared-loadouts-
 - [x] Codes are unique, ten characters long and from the Crockford alphabet.
 - [x] A code typed in lower case, with hyphens or spaces, or with I, L or O opens the same route.
 - [ ] A signed-out visitor of a link reaches the route after sign-in.
-- [ ] A loadout's code entered on the planner opens the loadout.
+- [x] A loadout's code entered on the planner opens the loadout.
 - [x] A route's code entered in „Meine Schiffe" or on the page of a lost loadout leads to the route's
   link.
 
@@ -2154,7 +2154,8 @@ shared routes and shared loadouts alike ([ADR-0494](../adr/0494-shared-loadouts-
 never comes back. The code is stored as it is, because its owner sees it again.
 
 **Tests:** `ShareCodeTest`, `ShareCodeGeneratorTest`, `ShareCodeServiceTest`, `ShareCodeConcurrencyTest`,
-`ShareCodeProxyControllerTest`, `HangarLoadoutWaysMvcTest`, `open-code.test.mjs`
+`ShareCodeProxyControllerTest`, `HangarLoadoutWaysMvcTest`, `open-code.test.mjs`,
+`route-stored-page.test.mjs`
 
 > Built: "Code öffnen" in „Meine Schiffe" and on the page of a lost loadout. The form is the fragment
 > `sharing/open-code`, and `kernel/krt-share-code.js` alone turns a kind into its address.
@@ -2234,11 +2235,11 @@ unknown one.
 **Acceptance**
 
 - [x] A revoked code answers `404` at once.
-- [ ] Every code of a banned member answers `404` at once.
+- [x] Every code of a banned member answers `404` at once.
 - [x] Deleting an account deletes its shares; the recipients' saved copies stay.
 - [x] Another member's share id answers `404` to a revoke.
 
-**Enforced by:** `SharedRouteServiceTest`, `SharedRoutesControllerTest`
+**Enforced by:** `SharingBanOnRoutesTest`, `SharedRouteServiceTest`, `SharedRoutesControllerTest`
 
 ### Unit routes
 

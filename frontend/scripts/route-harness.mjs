@@ -48,7 +48,9 @@ export function load(modules, names) {
         getElementById: () => null,
     };
     const source = bundleModule(modules.map((name) => `traderoute/${name}.js`));
-    return vm.runInThisContext(`(({ ${names.join(', ')} }) => ({ ${names.join(', ')} }))(${source})`);
+    return vm.runInThisContext(
+        `(({ ${names.join(', ')} }) => ({ ${names.join(', ')} }))(${source})`,
+    );
 }
 
 /** Ratings of a route's stops that show nothing. */
