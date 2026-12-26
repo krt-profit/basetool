@@ -309,7 +309,8 @@ export class MapRoute {
         if (mapRouteClose !== undefined) this.close();
         if (mapRouteChoice !== undefined) opened.choose(Number(mapRouteChoice));
         if (mapRouteStop === undefined) return;
-        const spot = spotsOf(plan, this.map.model)[Number(mapRouteStop)];
+        const at = (plan.stops ?? []).findIndex(({ terminalId }) => terminalId === mapRouteStop);
+        const spot = spotsOf(plan, this.map.model)[at];
         if (spot?.exact) this.map.open(spot.on);
         else if (spot) this.map.look(spot.on);
     }

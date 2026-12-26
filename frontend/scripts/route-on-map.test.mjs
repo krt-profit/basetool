@@ -328,7 +328,7 @@ const listOf = (page) =>
     assert.match(page.drawing.markup, /map-badge__text">1 · 2</, 'both stops stand at the planet');
     assert.match(page.drawing.markup, /map-badge__text">4</);
 
-    await page.click(BODY, { mapRouteStop: '0' });
+    await page.click(BODY, { mapRouteStop: 'Lorville' });
     assert.match(page.visited.at(-1), /object=lorville.*unitRoute=0/, 'a stop can be chosen');
     assert.equal(page.element('starmap-details').hidden, false);
 
@@ -605,7 +605,7 @@ test('coming back to the page of computed routes is no new opening', async () =>
 test('a route comes back with its history entry and leaves the level', async () => {
     const page = await openRoute();
     await toOverview(page);
-    await page.click(BODY, { mapRouteStop: '0' });
+    await page.click(BODY, { mapRouteStop: 'Lorville' });
     await page.click(BODY, { mapRouteClose: '' });
     const steps = page.visited.length;
     await page.back();

@@ -35,7 +35,11 @@ const shownMarkup = new WeakMap();
  * @property {DOMStringMap} data its data attributes
  * @property {string | null} href where it leads, null for no link
  * @property {boolean} waited whether it is a button that waited for what it asked for
+ * @property {number} place its place among the entries of the region that count as the same
  */
+
+/** What can hold the focus in a region. */
+const ENTRIES = 'button, input, a[href], [tabindex]';
 
 /**
  * Lets a region take the focus without being a stop of the Tab key.
@@ -49,11 +53,28 @@ function focusable(region) {
 }
 
 /**
- * Finds what takes the focus of an entry a region replaced. The same entry is the one whose data values
- * were all on the replaced one, so the way back out of an entry leads to it; a link without data is the
- * same as one to the same address. A button that waited for
- * more rows hands the focus to the first of them, which carries `data-first-new` with the button's
- * `data-more`. The region itself takes the focus of an entry that is gone, as Enter does nothing there.
+ * Finds the entries of a region that count as the same as one: those whose data values are all on it, so
+ * the way back out of an entry leads to it; a link without data is the same as one to the same address.
+ *
+ * @param {HTMLElement} region the region
+ * @param {Pick<HeldEntry, 'data' | 'href'>} entry the entry
+ * @returns {HTMLElement[]} the entries in their order
+ */
+function sameEntries(region, { data, href }) {
+    const entries = /** @type {HTMLElement[]} */ ([...region.querySelectorAll(ENTRIES)]);
+    return entries.filter((entry) => {
+        const own = Object.entries(entry.dataset);
+        return own.length > 0
+            ? own.every(([key, value]) => data[key] === value)
+            : href !== null && entry.getAttribute('href') === href;
+    });
+}
+
+/**
+ * Finds what takes the focus of an entry a region replaced. Of several same entries it is the one in the
+ * same place among them, or the last one when fewer are left. A button that waited for more rows hands
+ * the focus to the first of them, which carries `data-first-new` with the button's `data-more`. The
+ * region itself takes the focus of an entry that is gone, as Enter does nothing there.
  *
  * @param {HTMLElement} region the region after the change
  * @param {HeldEntry} held the replaced entry
@@ -62,25 +83,36 @@ function focusable(region) {
  * @returns {HTMLElement | null} the same entry, else the named one, else the current one, else the
  *     region, or null for an empty one
  */
-function heirOf(region, { data, href, waited }, nameHeir) {
-    const entries = /** @type {HTMLElement[]} */ ([
-        ...region.querySelectorAll('button, input, a[href], [tabindex]'),
-    ]);
-    const isSame = (/** @type {HTMLElement} */ entry) => {
-        const own = Object.entries(entry.dataset);
-        return own.length > 0
-            ? own.every(([key, value]) => data[key] === value)
-            : href !== null && entry.getAttribute('href') === href;
-    };
+function heirOf(region, held, nameHeir) {
+    const { data, waited, place } = held;
+    const entries = /** @type {HTMLElement[]} */ ([...region.querySelectorAll(ENTRIES)]);
+    const same = sameEntries(region, held);
     const isNew = (/** @type {HTMLElement} */ { dataset }) =>
         data.more !== undefined && dataset.firstNew === data.more;
     return (
         (waited && entries.find(isNew)) ||
-        entries.find(isSame) ||
+        (same[place] ?? same.at(-1)) ||
         nameHeir?.() ||
         entries.find((entry) => entry.hasAttribute('aria-current')) ||
         (region.hasChildNodes() ? focusable(region) : null)
     );
+}
+
+/**
+ * Tells what a region needs to know of its entry with the focus before it is replaced.
+ *
+ * @param {HTMLElement} region the region
+ * @returns {HeldEntry | null} the entry, or null when no entry of the region has the focus
+ */
+function heldEntry(region) {
+    const active = /** @type {HTMLElement | null} */ (document.activeElement);
+    if (!active || active === region || !region.contains(active)) return null;
+    const entry = { data: { ...active.dataset }, href: active.getAttribute('href') };
+    return {
+        ...entry,
+        waited: active.getAttribute('aria-disabled') === 'true',
+        place: sameEntries(region, entry).indexOf(active),
+    };
 }
 
 /**
@@ -119,15 +151,7 @@ export function updateRegion(region, markup, nameHeir) {
         restoreFields(region);
         return false;
     }
-    const active = /** @type {HTMLElement | null} */ (document.activeElement);
-    const held =
-        active && active !== region && region.contains(active)
-            ? {
-                  data: { ...active.dataset },
-                  href: active.getAttribute('href'),
-                  waited: active.getAttribute('aria-disabled') === 'true',
-              }
-            : null;
+    const held = heldEntry(region);
     shownMarkup.set(region, text);
     krtHtml.set(region, markup);
     if (held) heirOf(region, held, nameHeir)?.focus({ preventScroll: true });

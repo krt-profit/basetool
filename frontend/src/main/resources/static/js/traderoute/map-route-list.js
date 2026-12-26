@@ -148,7 +148,7 @@ function stopMarkup(stop, index, { route, spots, complete, step }) {
         warningLine,
     )}`;
     return spot
-        ? krtHtml`<button type="button" class="route-stop${look}" data-map-route-stop="${index}" data-map-route-terminal="${stop.terminalId}">${text}</button>`
+        ? krtHtml`<button type="button" class="route-stop${look}" data-map-route-stop="${stop.terminalId}">${text}</button>`
         : krtHtml`<div class="route-stop${look}">${text}</div>`;
 }
 

@@ -133,6 +133,18 @@ const ON = krtHtml`<button data-act="on" data-step="1">On</button>`;
 }
 
 {
+    const links = (price, ...at) =>
+        krtHtml`${at.map((shop) => krtHtml`<p>${shop} ${price}</p><a href="/iron" id="${shop}">iron</a>`)}`;
+    const before = links(1, 'a', 'b', 'c');
+    assert.equal(
+        heirAfter(before, '#b', links(2, 'a', 'b', 'c')).id,
+        'b',
+        'of several equal entries the one in the same place among them keeps the focus',
+    );
+    assert.equal(heirAfter(before, '#c', links(2, 'a', 'b')).id, 'b', 'or the last one left');
+}
+
+{
     const heir = heirAfter(
         krtHtml`<button data-map-id="a">a</button>`,
         'button',

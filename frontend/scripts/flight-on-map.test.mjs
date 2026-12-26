@@ -731,7 +731,7 @@ test('a step of another device takes the focus from no other control', async () 
     for (const [control, step] of [
         ['[data-map-route-page]', 1],
         ['[data-map-route-close]', 2],
-        ['[data-map-route-stop="1"]', 3],
+        ['[data-map-route-stop="b"]', 3],
     ]) {
         page.focus(control);
         const before = page.focused();
@@ -741,9 +741,21 @@ test('a step of another device takes the focus from no other control', async () 
     }
 });
 
+test('a stop that moves keeps the focus', async () => {
+    const page = await openWithFocus(ticked(flying()));
+    page.focus('[data-map-route-stop="b"]');
+    const next = later(page.backend.state, {}, 5);
+    next.route = copy(next.route);
+    next.route.stops.splice(1, 0, stop('d', [], { placeId: 'twin-b' }));
+    page.backend.state = next;
+    await page.signal();
+    assert.match(page.element(BODY).textContent, /Terminal d.*Terminal b/s);
+    assert.deepEqual(page.focused(), { mapRouteStop: 'b' });
+});
+
 test('another stop in the same place of the route does not take the focus', async () => {
     const page = await openWithFocus(ticked(flying()));
-    page.focus('[data-map-route-stop="1"]');
+    page.focus('[data-map-route-stop="b"]');
     const next = later(page.backend.state, {}, 5);
     next.route = copy(next.route);
     next.route.stops[1] = stop('d', [], { placeId: 'twin-b' });

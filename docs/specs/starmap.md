@@ -559,9 +559,10 @@ accepted this.
   of its moons.
 - Everything the map offers for a place works from the list by keyboard and screen reader. Places
   without a marker stand in it. In 3D it names a place on the far side „auf der Rückseite".
-- When a part of the page changes, the keyboard focus stays on the same entry. The focus of an entry
-  that is gone goes to the current entry or the part itself, never to a button that does something else,
-  so a second Enter does nothing. A part that becomes empty hands it to the map or the next control.
+- When a part of the page changes, the keyboard focus stays on the same entry; of several same ones it
+  is the one in the same place among them. The focus of an entry that is gone goes to the current entry
+  or the part itself, never to a button that does something else, so a second Enter does nothing. A part
+  that becomes empty hands it to the map or the next control.
 
 **Acceptance**
 
