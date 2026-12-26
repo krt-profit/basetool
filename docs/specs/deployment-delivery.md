@@ -2903,13 +2903,14 @@ that has no entry at all, before it is used.
   times, 2, 4 and 8 seconds apart (`retries`, `retryBackOffMs`), so a single network timeout in an
   image build does not fail the release; `./gradlew wrapper` keeps both values.
 - **Checksums only.** Gradle does not verify PGP signatures (ADR-0208 says why and when to revisit).
-- **CI refuses a JDK whose signature is wrong.** Every use of `actions/setup-java` sets
-  `verify-signature: true`, so the downloaded archive must carry a signature of the Adoptium key
-  bundled with the pinned action; a wrong or missing one ends the job, where the action's default
-  only warns. It also sets `force-download: true`, because the action does not check a JDK it finds
-  in the runner's tool cache.
-  [`dependency-pins.md`](../dependency-pins.md#when-adoptium-changes-its-signing-key) says what to
-  do when Adoptium changes the key.
+- **CI installs one JDK archive, pinned by version and SHA-256.** Only the composite action
+  [`setup-jdk`](../../.github/actions/setup-jdk/action.yml) installs a JDK on a runner; the check of
+  REQ-OPS-065 uses the JDK 17 the runner brings along. The action downloads the archive
+  of the named Temurin release from GitHub, ends the job when the SHA-256 differs from the committed
+  one, and hands the file to `actions/setup-java` as `jdkfile`. No vendor API chooses a version, a
+  JDK in the runner's tool cache is not taken (`force-download: true`), and a new release or an
+  exchanged file reaches CI only through a commit.
+  [`dependency-pins.md`](../dependency-pins.md#moving-the-jdk-of-ci) says how the pin moves.
 - **The CI tools outside Gradle are pinned the same way** (CI-SEC-12): pip installs read
   `--require-hashes` requirement files under `.github/requirements/`, markdownlint-cli is installed
   with `npm ci` from `.github/tools/markdownlint/package-lock.json`, and the Ansible collections are
@@ -2917,7 +2918,7 @@ that has no entry at all, before it is used.
   version-pinned only. Each requirement file is compiled from the `<name>.in` beside it and keeps
   uv's header, from which Dependabot's `uv` entry takes `--universal` and the Python version when
   it recompiles the file; Dependabot's npm entry covers the markdownlint lockfile. The pins it
-  cannot see (tool binaries in workflow `env`, the Redoc bundle, the cosign release, the
+  cannot see (the JDK, tool binaries in workflow `env`, the Redoc bundle, the cosign release, the
   lokitool archive and its runner image, the collections) are listed in [`dependency-pins.md`](../dependency-pins.md)
   with how each one moves.
 - **`-sources.jar`, `-javadoc.jar` and the Gradle distribution's `gradle-<version>-src.zip` are
@@ -2940,14 +2941,14 @@ that has no entry at all, before it is used.
   workstation with the warm cache.
 - [x] An artifact whose checksum is edited in the file fails the build with
   "Dependency verification failed" (the negative case, run once at introduction).
-- [x] `check_setup_java_signature.py` fails on a use of `actions/setup-java` in a workflow or
-  composite action that leaves `verify-signature` or `force-download` out or sets anything but a
-  literal `true`.
+- [x] `check_setup_java_pin.py` fails on a use of `actions/setup-java` outside `setup-jdk`, and in
+  it on a use without a checksum before it, with a vendor distribution, or without a literal
+  `force-download: true`.
 
 **Enforced by:** `gradle/verification-metadata.xml` (every Gradle invocation) · `ci.yml`,
 `e2e.yml`, `pitest.yml`, `release-images.yml`, `docker/app/Dockerfile` (strict by default) ·
-`.github/scripts/check_setup_java_signature.py` (`repo-lint.yml`, `Repository gates` →
-`jdk-signature / …`) ·
+`.github/scripts/check_setup_java_pin.py` (`repo-lint.yml`, `Repository gates` →
+`jdk-pin / …`) ·
 **Decision:** [ADR-0208](../adr/0208-gradle-verifies-every-dependency-against-a-committed-sha-256.md)
 · **Related:** REQ-OPS-025 (the SBOMs describing what these artifacts become), REQ-OPS-021 (one
 image build per commit)
