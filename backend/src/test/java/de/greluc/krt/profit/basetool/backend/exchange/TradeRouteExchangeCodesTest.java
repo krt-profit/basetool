@@ -49,6 +49,7 @@ class TradeRouteExchangeCodesTest {
       EnumSet.of(
           TradeRouteProblemCode.TRADE_ROUTE_FLIGHT_CHANGED,
           TradeRouteProblemCode.TRADE_ROUTE_FLIGHT_CARGO_ABOARD,
+          TradeRouteProblemCode.TRADE_ROUTE_FLIGHT_NOT_PLANNABLE,
           TradeRouteProblemCode.TRADE_ROUTE_UNIT_LIMIT_REACHED,
           TradeRouteProblemCode.TRADE_ROUTE_MISSION_LIMIT_REACHED,
           TradeRouteProblemCode.TRADE_ROUTE_FLEET_UNIT_WITHOUT_SHIP,

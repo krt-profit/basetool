@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.exchange.internal;
 
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeFlightSource;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeFlightDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeFlightDto.ExchangeTradeCargoDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeFlightDto.ExchangeTradeLoadingJobDto;
@@ -31,6 +32,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightHistoryLine;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightLoadingJob;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.MemberFlight;
+import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
@@ -57,23 +59,28 @@ final class TradeFlightMapper {
    *
    * @param flight the flight
    * @param request its request for a client
+   * @param dataAt when the prices of its data were last synced, or {@code null} when unknown
    * @return the flight for a client
    */
   @NotNull
   ExchangeTradeFlightDto flight(
-      @NotNull MemberFlight flight, @NotNull ExchangeTradeRouteRequestDto request) {
+      @NotNull MemberFlight flight,
+      @NotNull ExchangeTradeRouteRequestDto request,
+      @Nullable Instant dataAt) {
     return new ExchangeTradeFlightDto(
         flight.id(),
-        flight.sourceKind(),
+        ExchangeFlightSource.of(flight.sourceKind()),
         flight.startedAt(),
         flight.lastWriteAt(),
         flight.step(),
+        flight.stepCounter(),
         flight.routeCounter(),
         request,
         TradeRouteRequestMapper.hasFrozenShips(flight.request()),
         TradeRouteJobAnswers.ships(flight.ships()),
-        routes.route(0, flight.route()),
+        routes.route(0, flight.route(), flight.ships()),
         flight.dataVersion(),
+        dataAt,
         flight.pricesChanged(),
         flight.loadingJobs().stream().map(this::loadingJob).toList(),
         flight.shipStates().stream().map(this::shipState).toList(),
@@ -97,7 +104,7 @@ final class TradeFlightMapper {
     FlightHistoryLine line = ended.flight().line();
     return new ExchangeEndedTradeFlightDto(
         line.id(),
-        line.sourceKind(),
+        ExchangeFlightSource.of(line.sourceKind()),
         line.outcome(),
         line.stopReached(),
         line.endedAt(),

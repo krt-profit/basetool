@@ -21,14 +21,17 @@ The retention class is a condition of the approval ([becoming a client](../onboa
 stands, and what was earned. Without a flight it is `404 TRADE_ROUTE_NO_FLIGHT`.
 
 - `step` is twice the index of the stop the convoy is at, and one more on the leg after that stop.
+- `stepCounter` goes up with every step, on or back, and with nothing else. Echo it to move the
+  convoy.
 - `route` holds what is done as it was and the rest as planned. The index of a loading job's `stop`
   and `ship` points into `route.stops` and `ships`.
-- `pricesChanged` says that newer prices wait. Nothing is planned anew by itself.
+- `pricesChanged` says that newer prices wait. Nothing is planned anew by itself. `dataAt` tells when
+  the prices of the plan were last synced; it is absent once newer ones wait.
 - `earned` counts the ticked sales, `planned` the sales still to come, `aboardValue` what the cargo
   aboard cost, all in whole aUEC.
 
 The answer carries a strong `ETag` over its whole content. Poll with `If-None-Match`; while nothing
-changed the answer is `304` without a body.
+changed the answer is `304` without a body. A price sync moves `dataAt` and with it the `ETag`.
 
 `GET /exchange/v1/trade-routes/flight/history` lists the ended flights, the last ended first. A
 member keeps the last 100, for 90 days. No entry holds a time of a stop, a leg or the route.
@@ -56,8 +59,8 @@ Every write takes an `Idempotency-Key` and one unit of the daily write quota
 
 | Route | Body | Answer |
 | --- | --- | --- |
-| `POST …/flight` | `jobId`, `routeIndex` | `201` with the flight |
-| `POST …/flight/position` | `flightId`, `fromStep`, `toStep` | the flight |
+| `POST …/flight` | `startId`, `jobId`, `routeIndex` | `201` with the flight |
+| `POST …/flight/position` | `flightId`, `fromStep`, `toStep`, `stepCounter` | the flight |
 | `POST …/flight/loading-jobs/{id}` | `ticked`, optional `actualScu`, `actualPrice`, and `version` | the flight |
 | `POST …/flight/marks` | `flightId`, `marks`, `routeCounter` | the flight |
 | `POST …/flight/undo` and `…/redo` | `flightId`, `routeCounter` | the flight |
@@ -66,11 +69,21 @@ Every write takes an `Idempotency-Key` and one unit of the daily write quota
 
 - `jobId` names a job of the same client that ended at most 30 minutes ago. A flight that runs
   already is `409 TRADE_ROUTE_FLIGHT_RUNNING`; it is never replaced. Show it instead.
+- `startId` is an id your client makes: a new one for each time the member wants to fly, the same
+  one for every repeat of that start. Keep it until an answer with a flight or
+  `409 TRADE_ROUTE_FLIGHT_START_USED` has arrived; any other refusal does not end it. While the
+  flight runs, a repeat answers `201` with it as it stands, whatever job it names. Once the flight
+  has ended, a repeat is `409 TRADE_ROUTE_FLIGHT_START_USED` and starts nothing, as long as the
+  flight is in the history.
+- The `Idempotency-Key` replays the answer to one identical request for an hour; the `startId` keeps
+  one wish of the member from starting two flights, under any key. So a repeat after a `404` or
+  `409` keeps its `startId` and takes a new key.
 - `flightId` is the flight the client shows. When the member has started another one since, the
   write is `404 TRADE_ROUTE_NO_FLIGHT` and changes nothing.
 - The convoy moves one step at a time, back and forth between a stop and the leg after it. Sending a
-  step that was taken already changes nothing; one from another place than the convoy's is
-  `409 VERSION_CONFLICT`. A loading job is ticked while the convoy stands at its stop; a tick
+  step that was taken already changes nothing; one from another place than the convoy's or with a
+  stale `stepCounter` is `409 VERSION_CONFLICT`. So a request that arrives late never moves a convoy
+  that went on and came back. A loading job is ticked while the convoy stands at its stop; a tick
   elsewhere, a jump over a step and `finish` before the last stop are
   `400 TRADE_ROUTE_POSITION_INVALID`.
 - A tick without `actualScu` and `actualPrice` takes the plan. A price equal to the shown
@@ -85,8 +98,9 @@ Every write takes an `Idempotency-Key` and one unit of the daily write quota
 - Undo reaches back to the last tick, or to the last unticking that planned the rest anew. With
   `undoSteps` or `redoSteps` at 0 the write changes nothing.
 - `finish` works at the last stop, `abandon` at any step.
-- `version` and `routeCounter` are separate: a tick on one device never conflicts with an edit on
-  another. A stale one is `409 VERSION_CONFLICT`; read the flight again and let the member decide.
+- `version`, `stepCounter` and `routeCounter` are separate: a tick on one device never conflicts
+  with a step or an edit on another. A stale one is `409 VERSION_CONFLICT`; read the flight again and
+  let the member decide.
 
 ## Editing the route in flight
 
@@ -113,5 +127,8 @@ A counter that is not the current one is `409 TRADE_ROUTE_BASE_NOT_USABLE`. When
 while the job runs, the job ends with status `FLIGHT_CHANGED` and applies nothing; read the flight
 and start the edit again. The candidates and alternatives of a stop can be asked for on the same
 base; they change nothing.
+
+The result of such a job is only shown. It can be neither saved nor flown nor the `jobId` of another
+base (`409 TRADE_ROUTE_BASE_NOT_USABLE`): the next edit names the flight again.
 
 A change shows on the member's open web pages at once.

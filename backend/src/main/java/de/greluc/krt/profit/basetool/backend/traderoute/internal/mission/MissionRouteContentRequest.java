@@ -37,7 +37,8 @@ import org.jetbrains.annotations.Nullable;
 /**
  * Replaces the stored plan of a mission route by a computed route (REQ-TRADE-100, REQ-TRADE-106).
  *
- * @param source the job and the route in it
+ * @param source the job and the route in it, or the route's running flight, whose fleet has to be
+ *     the stored one
  * @param contentVersion the counter the caller last saw; a stale one is a 409
  * @param fleet the mission units in the order of the computed ships, or {@code null} for the units
  *     of the stored fleet that still have a ship

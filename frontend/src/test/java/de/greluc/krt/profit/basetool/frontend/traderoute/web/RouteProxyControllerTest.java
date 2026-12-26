@@ -335,11 +335,11 @@ class RouteProxyControllerTest {
     assertThat(asked()).isEqualTo("GET " + flight);
     assertThat(
             flights
-                .start(new FlightStartRequest(OTHER, 0, "UNIT", null, OTHER, ID), null)
+                .start(new FlightStartRequest(ID, OTHER, 0, "UNIT", null, OTHER, ID), null)
                 .getStatusCode())
         .isEqualTo(HttpStatus.CREATED);
     assertThat(asked()).isEqualTo("POST " + flight);
-    flights.move(ID, new FlightStepRequest(0, 1), null);
+    flights.move(ID, new FlightStepRequest(0, 1, 0), null);
     assertThat(asked()).isEqualTo("POST " + own + "/position");
     flights.mark(ID, new FlightMarksRequest(List.of(), 3L), null);
     assertThat(asked()).isEqualTo("PUT " + own + "/marks");
@@ -349,6 +349,24 @@ class RouteProxyControllerTest {
     assertThat(asked()).isEqualTo("POST " + own + "/redo");
     flights.takeShips(ID, seen, null);
     assertThat(asked()).isEqualTo("POST " + own + "/ships");
+  }
+
+  @Test
+  void aStartAndAStepTellTheBackendWhichOneTheyAre() throws Exception {
+    server.enqueue(json(201, "{}"));
+    server.enqueue(json(200, "{}"));
+
+    flights.start(new FlightStartRequest(ID, OTHER, 0, "COMPUTED", null, null, null), null);
+    flights.move(ID, new FlightStepRequest(0, 1, 7), null);
+
+    assertThat(sentBody()).contains("\"startId\":\"" + ID + "\"");
+    assertThat(sentBody()).contains("\"stepCounter\":7");
+  }
+
+  private String sentBody() throws InterruptedException {
+    RecordedRequest request = server.takeRequest(1, TimeUnit.SECONDS);
+    assertThat(request).isNotNull();
+    return request.getBody().readUtf8();
   }
 
   @Test

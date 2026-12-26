@@ -31,6 +31,8 @@ import java.util.UUID;
  * shows it (REQ-TRADE-133). Amounts are aUEC.
  *
  * @param id the flight
+ * @param startId the id its start named, or {@code null} for a flight without one
+ * @param startedFrom the job's route it was started on, or {@code null} for a mission flight
  * @param sourceKind what it was started from
  * @param savedRouteId the saved route it was started from, or {@code null} for any other source
  * @param unitRouteId the unit route it was started from, or {@code null}
@@ -38,7 +40,9 @@ import java.util.UUID;
  * @param startedAt when it started
  * @param lastWriteAt when somebody last changed it
  * @param lastClient the exchange client behind that change, or {@code null} for the web
+ * @param lastDevice the kind of device behind that change in the web, or {@code null} when unknown
  * @param step twice the position of the stop, counted from zero, and one more on the leg after it
+ * @param stepCounter how many steps on and back it has taken
  * @param routeCounter the counter of its stops, plan and marks
  * @param request the request of the route
  * @param ships what the route counts with for each ship, frozen at the start
@@ -53,10 +57,13 @@ import java.util.UUID;
  * @param undoSteps how many edits can be undone
  * @param redoSteps how many undone edits can be repeated
  * @param change what the re-plan of this very write changed, or {@code null} without one
+ * @param mission the mission it belongs to, or {@code null} for a member's own flight
  */
 @DtoMirror
 public record MemberFlight(
     UUID id,
+    UUID startId,
+    FlightOrigin startedFrom,
     @BackendEnumAsString String sourceKind,
     UUID savedRouteId,
     UUID unitRouteId,
@@ -64,7 +71,9 @@ public record MemberFlight(
     Instant startedAt,
     Instant lastWriteAt,
     String lastClient,
+    @BackendEnumAsString String lastDevice,
     int step,
+    int stepCounter,
     long routeCounter,
     RouteRequest request,
     List<RouteJobShip> ships,
@@ -78,4 +87,5 @@ public record MemberFlight(
     BigDecimal aboardValue,
     int undoSteps,
     int redoSteps,
-    TradeRouteChange change) {}
+    TradeRouteChange change,
+    MissionFlightPart mission) {}

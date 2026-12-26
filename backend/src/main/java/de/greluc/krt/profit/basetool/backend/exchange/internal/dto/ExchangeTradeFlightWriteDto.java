@@ -43,11 +43,12 @@ public class ExchangeTradeFlightWriteDto {
   /**
    * Starts a flight on a route a job of the client found.
    *
+   * @param startId the id the client made for this start and sends with every repeat
    * @param jobId the job
    * @param routeIndex the route's index in its result
    */
   public record ExchangeTradeFlightStartDto(
-      @NotNull UUID jobId, @NotNull @Min(0) Integer routeIndex) {}
+      @NotNull UUID startId, @NotNull UUID jobId, @NotNull @Min(0) Integer routeIndex) {}
 
   /**
    * Moves the convoy one step.
@@ -55,9 +56,13 @@ public class ExchangeTradeFlightWriteDto {
    * @param flightId the flight the client sees
    * @param fromStep the step it is at
    * @param toStep the step it takes
+   * @param stepCounter the counter of the steps the client sees
    */
   public record ExchangeTradeFlightPositionDto(
-      @NotNull UUID flightId, @NotNull @Min(0) Integer fromStep, @NotNull @Min(0) Integer toStep) {}
+      @NotNull UUID flightId,
+      @NotNull @Min(0) Integer fromStep,
+      @NotNull @Min(0) Integer toStep,
+      @NotNull @Min(0) Integer stepCounter) {}
 
   /**
    * Ticks or unticks a loading job.

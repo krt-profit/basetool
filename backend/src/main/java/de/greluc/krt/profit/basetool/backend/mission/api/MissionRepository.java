@@ -35,6 +35,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.NativeQuery;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -211,6 +212,52 @@ public interface MissionRepository
   @Modifying
   @Query("UPDATE Mission m SET m.owner = :newUser WHERE m.owner = :oldUser")
   void updateOwner(@NotNull User oldUser, @NotNull User newUser);
+
+  /**
+   * Locks the missions some members own or lead, by their ids, until the transaction ends. Rows
+   * that only refer to a mission can still be written.
+   *
+   * @param memberIds the members
+   * @return the locked missions' ids
+   */
+  @NativeQuery(
+      """
+      SELECT id FROM mission WHERE owner_id IN (:memberIds) OR party_lead_user_id IN (:memberIds)
+      ORDER BY id FOR NO KEY UPDATE
+      """)
+  List<UUID> lockAllLedBy(@Param("memberIds") Collection<UUID> memberIds);
+
+  /**
+   * Locks missions a transaction found and is about to write, by their ids, until it ends. A
+   * transaction that writes several missions calls it once for all of them, before the first write.
+   *
+   * @param found the missions, in any order
+   */
+  default void lockToWrite(@NotNull Collection<Mission> found) {
+    if (!found.isEmpty()) {
+      lockAllById(found.stream().map(Mission::getId).toList());
+    }
+  }
+
+  /**
+   * Locks missions by their ids until the transaction ends. Rows that only refer to a mission can
+   * still be written.
+   *
+   * @param ids the missions, at least one
+   * @return the locked missions' ids
+   */
+  @NativeQuery("SELECT id FROM mission WHERE id IN (:ids) ORDER BY id FOR NO KEY UPDATE")
+  List<UUID> lockAllById(@Param("ids") Collection<UUID> ids);
+
+  /**
+   * Locks a mission and its sub-missions, by their ids, until the transaction ends.
+   *
+   * @param id the mission
+   * @return the locked missions' ids, empty for an unknown mission
+   */
+  @NativeQuery(
+      "SELECT id FROM mission WHERE id = :id OR parent_mission_id = :id ORDER BY id FOR UPDATE")
+  List<UUID> lockWithSubMissions(@Param("id") UUID id);
 
   /**
    * Removes the given user from every mission's manager set via direct delete on the join table.

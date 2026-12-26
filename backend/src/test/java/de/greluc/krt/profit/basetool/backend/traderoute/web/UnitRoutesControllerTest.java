@@ -329,7 +329,7 @@ class UnitRoutesControllerTest {
   }
 
   @Test
-  void aFlightKeepsTheUnitRouteItCameFromAndTheNameOfThatDay() throws Exception {
+  void aFlightNamesTheUnitRouteItCameFromWhileItsPilotReadsIt() throws Exception {
     String id = id(add(contributor, unit).andExpect(status().isCreated()));
     User mate = memberOf("mate", unit);
     fly(memberOf("stranger", sibling), id).andExpect(status().isNotFound());
@@ -342,12 +342,23 @@ class UnitRoutesControllerTest {
         .andExpect(jsonPath("$.savedRouteId").value(nullValue()))
         .andExpect(jsonPath("$.sourceName").value("Handle"));
     perform(as(contributor), put(PATH + "/" + id + "/label"), label(0)).andExpect(status().isOk());
-    perform(as(mate), get(FLIGHT), "").andExpect(jsonPath("$.sourceName").value("Handle"));
-    perform(as(contributor), delete(PATH + "/" + id + "?contentVersion=0"), "")
-        .andExpect(status().isNoContent());
+    perform(as(mate), get(FLIGHT), "").andExpect(jsonPath("$.sourceName").value("Handle two"));
+    entityManager.flush();
+    assertThat(storedFlight(mate)).doesNotContain("Handle");
+    jdbc.update(
+        "UPDATE trade_route_unit SET owning_org_unit_id = ? WHERE id = ?",
+        sibling.getId(),
+        UUID.fromString(id));
+    entityManager.clear();
     perform(as(mate), get(FLIGHT), "")
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.sourceName").value("Handle"));
+        .andExpect(jsonPath("$.unitRouteId").value(id))
+        .andExpect(jsonPath("$.sourceName").value(nullValue()));
+    jdbc.update("DELETE FROM trade_route_unit WHERE id = ?", UUID.fromString(id));
+    entityManager.clear();
+    perform(as(mate), get(FLIGHT), "")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.sourceName").value(nullValue()));
   }
 
   @Test
@@ -472,8 +483,8 @@ class UnitRoutesControllerTest {
   }
 
   private static String started(RouteBase source, String more) {
-    return "{\"jobId\":\"%s\",\"routeIndex\":%d,\"sourceKind\":\"UNIT\"%s}"
-        .formatted(source.jobId(), source.routeIndex(), more);
+    return "{\"startId\":\"%s\",\"jobId\":\"%s\",\"routeIndex\":%d,\"sourceKind\":\"UNIT\"%s}"
+        .formatted(UUID.randomUUID(), source.jobId(), source.routeIndex(), more);
   }
 
   private static String flown(ResultActions started, long version) throws Exception {
@@ -502,6 +513,11 @@ class UnitRoutesControllerTest {
 
   private static String json(RouteBase source) {
     return "{\"jobId\":\"%s\",\"routeIndex\":%d}".formatted(source.jobId(), source.routeIndex());
+  }
+
+  private String storedFlight(User pilot) {
+    return jdbc.queryForObject(
+        "SELECT f::text FROM trade_route_flight f WHERE user_id = ?", String.class, pilot.getId());
   }
 
   private String row(String id) {

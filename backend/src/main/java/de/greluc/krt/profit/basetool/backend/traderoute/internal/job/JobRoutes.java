@@ -43,7 +43,8 @@ public class JobRoutes {
    * @param owner who asks
    * @return the route with what it was computed from
    * @throws TradeRouteProblemException with {@code TRADE_ROUTE_JOB_EXPIRED} when the owner has no
-   *     such job, or {@code TRADE_ROUTE_BASE_NOT_USABLE} when it has no such route or goes on
+   *     such job, or {@code TRADE_ROUTE_BASE_NOT_USABLE} when it has no such route, goes on or
+   *     edited a flight, whose route holds what was really bought (REQ-TRADE-148)
    */
   @NotNull
   public JobRoute read(@NotNull RouteBase base, @NotNull JobOwner owner) {
@@ -52,7 +53,8 @@ public class JobRoutes {
     }
     RouteJob job = jobs.read(base.jobId(), owner);
     TradeRouteResult result = job.result();
-    if (!job.kind().yieldsRoutes()
+    if (job.ofFlight()
+        || !job.kind().yieldsRoutes()
         || !job.status().isEnded()
         || result == null
         || base.routeIndex() >= result.routes().size()) {

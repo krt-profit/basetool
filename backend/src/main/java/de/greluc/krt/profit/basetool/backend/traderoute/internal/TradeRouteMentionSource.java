@@ -71,8 +71,8 @@ public class TradeRouteMentionSource implements PersonMentionSource {
 
   /**
    * Exempts the stop sequence, which holds terminal names of the catalogue, the data version, and
-   * the ids and the client of a stop report. A flight has no name and no note: its text columns are
-   * the stop sequence, the data version, the id of the client that wrote last and codes.
+   * the ids and the client of a stop report. Beside the name of its source, a flight's text columns
+   * are the stop sequence, the data version, the id of the client that wrote last and codes.
    *
    * @return the columns
    */
@@ -94,6 +94,7 @@ public class TradeRouteMentionSource implements PersonMentionSource {
         RATING_TABLE + ".side",
         FLIGHT_TABLE + ".source_kind",
         FLIGHT_TABLE + ".last_client",
+        FLIGHT_TABLE + ".last_device",
         FLIGHT_TABLE + ".data_version",
         FLIGHT_PLAN_TABLE + ".data_version",
         FLIGHT_LOADING_TABLE + ".side",

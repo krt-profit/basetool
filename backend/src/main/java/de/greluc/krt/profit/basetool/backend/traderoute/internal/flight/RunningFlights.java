@@ -20,6 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.flight;
 
 import de.greluc.krt.profit.basetool.backend.kernel.OptimisticLock;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobChannel;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequestLimits;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteLiveSync;
@@ -36,6 +38,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -50,6 +53,7 @@ class RunningFlights {
   private final FlightLoadingRepository loadings;
   private final FlightMetrics metrics;
   private final TradeRouteLiveSync liveSync;
+  private final MissionFlightDesk missions;
   private final Clock clock;
 
   /**
@@ -77,16 +81,28 @@ class RunningFlights {
   }
 
   /**
-   * Locks a flight until the transaction ends.
+   * Locks a flight until the transaction ends: the member's own one, or on the web the one of a
+   * mission's fleet the member may fly.
    *
    * @param flightId the flight
-   * @param memberId the member
+   * @param owner who asks
    * @return the flight
-   * @throws TradeRouteProblemException when the member flies no such route
+   * @throws TradeRouteProblemException when there is no such flight for the member
+   * @throws org.springframework.security.access.AccessDeniedException for a mission flight the
+   *     member may only watch
    */
   @NotNull
-  LoadedFlight lock(@NotNull UUID flightId, @NotNull UUID memberId) {
-    return flights.lockOwn(flightId, memberId).map(this::loaded).orElseThrow(RunningFlights::none);
+  LoadedFlight lock(@NotNull UUID flightId, @NotNull JobOwner owner) {
+    UUID memberId = owner.memberId();
+    Flight flight =
+        (owner.channel().isExchange()
+                ? flights.lockOwn(flightId, memberId)
+                : flights.lockOwnOrMission(flightId, memberId))
+            .orElseThrow(RunningFlights::none);
+    if (flight.isOfMission()) {
+      missions.requireFlyer(flight.flownRouteId(), flight.getFleet(), memberId);
+    }
+    return loaded(flight);
   }
 
   @NotNull
@@ -112,19 +128,28 @@ class RunningFlights {
    * Stores a new flight.
    *
    * @param flight the flight with its route
-   * @param owner who starts it
+   * @param writer who starts it
    * @return the flight with a loading job per trade and ship
+   * @throws TradeRouteProblemException when the route has a single stop
    */
   @NotNull
-  LoadedFlight start(@NotNull Flight flight, @NotNull JobOwner owner) {
-    touch(flight, owner);
+  LoadedFlight start(@NotNull Flight flight, @NotNull FlightWriter writer) {
+    if (flight.getPlan().getRoute().ownStops().size() < RouteRequestLimits.MIN_STOPS) {
+      throw new TradeRouteProblemException(
+          TradeRouteProblemCode.TRADE_ROUTE_STOPS_INVALID, "error.traderoute.flight.stops");
+    }
+    touch(flight, writer);
     Flight stored = flights.saveAndFlush(flight);
     List<FlightLoading> jobs =
         FlownRoute.plannedJobs(stored.getPlan().getRoute().stops()).stream()
             .map(job -> FlightLoading.of(stored.getId(), job))
             .toList();
-    metrics.started();
-    liveSync.flightChanged(owner.memberId());
+    metrics.started(stored);
+    announce(
+        stored,
+        writer.owner().memberId(),
+        new FlightEvent.Started(
+            stored.getPlan().getRoute().stops().size(), stored.getShips().size()));
     return new LoadedFlight(stored, loadings.saveAllAndFlush(jobs));
   }
 
@@ -164,20 +189,51 @@ class RunningFlights {
   }
 
   /**
-   * Stores a changed flight and tells the member's other pages.
+   * Stores a changed flight and announces the change.
    *
    * @param loaded the flight
-   * @param owner who changed it
+   * @param writer who changed it
+   * @param event what changed
    */
-  void write(@NotNull LoadedFlight loaded, @NotNull JobOwner owner) {
-    touch(loaded.flight(), owner);
+  void write(
+      @NotNull LoadedFlight loaded, @NotNull FlightWriter writer, @NotNull FlightEvent event) {
+    touch(loaded.flight(), writer);
     flights.flush();
-    liveSync.flightChanged(owner.memberId());
+    announce(loaded.flight(), writer.owner().memberId(), event);
   }
 
-  private void touch(@NotNull Flight flight, @NotNull JobOwner owner) {
+  /**
+   * Tells every open page of a flight what happened, and the audit of the mission it belongs to.
+   *
+   * @param flight the flight
+   * @param memberId who did it, or {@code null} for whoever acts at present
+   * @param event what happened
+   */
+  void announce(@NotNull Flight flight, @Nullable UUID memberId, @NotNull FlightEvent event) {
+    if (flight.isOfMission()) {
+      missions.happened(flight.flownRouteId(), flight.getId(), memberId, event);
+    } else {
+      liveSync.flightChanged(flight.pilotId());
+    }
+  }
+
+  /** Notes the write; a mission flight keeps no device, since the others would read it. */
+  private void touch(@NotNull Flight flight, @NotNull FlightWriter writer) {
     flight.setLastWriteAt(clock.instant().truncatedTo(ChronoUnit.MICROS));
-    flight.setLastClient(owner.channel().clientId());
+    RouteJobChannel channel = writer.owner().channel();
+    flight.setLastClient(channel.clientId());
+    flight.setLastDevice(channel.isExchange() || flight.isOfMission() ? null : writer.device());
+  }
+
+  /**
+   * Refuses a request whose flight has ended (REQ-TRADE-135).
+   *
+   * @return the refusal
+   */
+  @NotNull
+  static TradeRouteProblemException startUsed() {
+    return new TradeRouteProblemException(
+        TradeRouteProblemCode.TRADE_ROUTE_FLIGHT_START_USED, "error.traderoute.flight.startUsed");
   }
 
   @NotNull

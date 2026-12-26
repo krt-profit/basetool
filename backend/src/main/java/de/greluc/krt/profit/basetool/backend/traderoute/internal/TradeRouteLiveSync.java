@@ -170,6 +170,18 @@ public class TradeRouteLiveSync {
   }
 
   /**
+   * The flight of one of a mission's routes started, changed or ended (REQ-TRADE-144).
+   *
+   * @param missionId the mission
+   */
+  public void missionFlightChanged(@NotNull UUID missionId) {
+    if (tool.isEnabled()) {
+      publisher.publishAfterCommit(
+          LiveSyncTopic.of(LiveSyncTopicClass.MISSION, missionId), List.of(FLIGHT));
+    }
+  }
+
+  /**
    * Announces that a member reported on a stop or deleted a report, once the transaction is
    * committed.
    *

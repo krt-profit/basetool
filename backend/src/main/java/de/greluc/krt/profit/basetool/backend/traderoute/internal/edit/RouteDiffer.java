@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal.edit;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeCatalogueLabels;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteChangeLine;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteNames;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.PlannedTrade;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;

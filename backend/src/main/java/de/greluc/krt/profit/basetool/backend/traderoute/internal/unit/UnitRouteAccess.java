@@ -65,6 +65,16 @@ public class UnitRouteAccess {
   }
 
   /**
+   * Whether the caller reads a unit route.
+   *
+   * @param route the route
+   * @return {@code true} when its unit is in the caller's scope
+   */
+  boolean canRead(@NotNull UnitRoute route) {
+    return canRead(route.getOwningOrgUnit().getId());
+  }
+
+  /**
    * Resolves what the caller may change.
    *
    * @param memberId the caller

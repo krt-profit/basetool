@@ -29,6 +29,7 @@ import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitLabels;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitReferenceDto;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitRepository;
 import de.greluc.krt.profit.basetool.backend.scope.api.ScopePredicate;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteBase;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.MemberRoutes;
@@ -61,6 +62,7 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Keeps the route lists of the org units (REQ-TRADE-093 to REQ-TRADE-096). A route the caller may
@@ -82,6 +84,7 @@ public class UnitRouteService implements MemberRoutes {
   private final SourceRoutes sources;
   private final AuditRecorder auditRecorder;
   private final TradeRouteLiveSync liveSync;
+  private final TransactionTemplate transaction;
   private final Clock clock;
 
   @Override
@@ -180,9 +183,30 @@ public class UnitRouteService implements MemberRoutes {
    *     many already
    */
   @NotNull
-  @Transactional
   public UnitRouteSummary add(@NotNull JobOwner owner, @NotNull UnitRouteCreateRequest request) {
-    UUID unitId = request.owningOrgUnitId();
+    transaction.executeWithoutResult(_ -> unitWithRoom(owner, request.owningOrgUnitId()));
+    RouteBase source = request.source();
+    RouteContent content =
+        source == null
+            ? saved.read(owner.memberId(), Objects.requireNonNull(request.savedRouteId())).content()
+            : sources.contentOf(source, owner);
+    return transaction.execute(_ -> {
+      UnitRoute route = new UnitRoute();
+      route.setOwningOrgUnit(unitWithRoom(owner, request.owningOrgUnitId()));
+      if (source != null) {
+        sources.requireUnchanged(source, owner);
+      }
+      route.setContributorId(owner.memberId());
+      route.setName(request.name());
+      route.setNote(request.note());
+      store(route, content);
+      return written(route, owner.memberId(), TradeRouteAuditEventType.UNIT_ROUTE_CREATED, 0);
+    });
+  }
+
+  /** Finds a unit the member may add a route to and locks its list. */
+  @NotNull
+  private OrgUnit unitWithRoom(@NotNull JobOwner owner, @NotNull UUID unitId) {
     if (!access.rightsOf(owner.memberId()).mayAdd(unitId)) {
       throw new AccessDeniedException("Only the unit's members add routes to its list");
     }
@@ -194,17 +218,7 @@ public class UnitRouteService implements MemberRoutes {
       throw new TradeRouteProblemException(
           TradeRouteProblemCode.TRADE_ROUTE_UNIT_LIMIT_REACHED, "error.traderoute.unit.limit");
     }
-    UnitRoute route = new UnitRoute();
-    route.setOwningOrgUnit(unit);
-    route.setContributorId(owner.memberId());
-    route.setName(request.name());
-    route.setNote(request.note());
-    store(
-        route,
-        request.source() == null
-            ? saved.read(owner.memberId(), Objects.requireNonNull(request.savedRouteId())).content()
-            : sources.contentOf(request.source(), owner));
-    return written(route, owner.memberId(), TradeRouteAuditEventType.UNIT_ROUTE_CREATED, 0);
+    return unit;
   }
 
   /**
@@ -252,19 +266,30 @@ public class UnitRouteService implements MemberRoutes {
    *     stale
    */
   @NotNull
-  @Transactional
   public UnitRouteSummary replaceContent(
+      @NotNull JobOwner owner, @NotNull UUID routeId, @NotNull SavedRouteContentRequest request) {
+    transaction.executeWithoutResult(_ -> lockCurrent(owner, routeId, request));
+    RouteContent content = sources.contentOf(request.source(), owner);
+    return transaction.execute(_ -> {
+      UnitRoute route = lockCurrent(owner, routeId, request);
+      sources.requireUnchanged(request.source(), owner);
+      store(route, content);
+      route.setContentVersion(route.getContentVersion() + 1);
+      return written(
+          route,
+          owner.memberId(),
+          TradeRouteAuditEventType.UNIT_ROUTE_CONTENT_REPLACED,
+          route.getContentVersion());
+    });
+  }
+
+  @NotNull
+  private UnitRoute lockCurrent(
       @NotNull JobOwner owner, @NotNull UUID routeId, @NotNull SavedRouteContentRequest request) {
     UnitRoute route = lockChangeable(owner.memberId(), routeId);
     OptimisticLock.checkRequired(
         route.getContentVersion(), request.contentVersion(), UnitRoute.class, routeId);
-    store(route, sources.contentOf(request.source(), owner));
-    route.setContentVersion(route.getContentVersion() + 1);
-    return written(
-        route,
-        owner.memberId(),
-        TradeRouteAuditEventType.UNIT_ROUTE_CONTENT_REPLACED,
-        route.getContentVersion());
+    return route;
   }
 
   /**
@@ -279,7 +304,7 @@ public class UnitRouteService implements MemberRoutes {
   @Transactional(readOnly = true)
   Read read(@NotNull UUID memberId, @NotNull UUID routeId) {
     UnitRouteLine line = line(routeId);
-    UnitRoute route = requireReadable(routes.findById(routeId).orElse(null));
+    UnitRoute route = Entities.require(routes.findById(routeId).filter(access::canRead), NOT_FOUND);
     return new Read(
         summary(line, access.rightsOf(memberId)),
         new StoredRoute(routeId, route.getContentVersion(), route.getContent()));
@@ -289,12 +314,15 @@ public class UnitRouteService implements MemberRoutes {
    * Reads what a unit route is called.
    *
    * @param routeId the unit route
-   * @return its name
+   * @return its name, or nothing when it is gone or the caller may not read it
    */
   @NotNull
   @Transactional(readOnly = true)
-  public String nameOf(@NotNull UUID routeId) {
-    return requireReadable(routes.findById(routeId).orElse(null)).getName();
+  public Optional<String> nameOf(@NotNull UUID routeId) {
+    return routes
+        .findLine(routeId)
+        .filter(line -> access.canRead(line.unit().getId()))
+        .map(UnitRouteLine::name);
   }
 
   /**
@@ -331,21 +359,13 @@ public class UnitRouteService implements MemberRoutes {
 
   @NotNull
   private UnitRoute lockChangeable(@NotNull UUID memberId, @NotNull UUID routeId) {
-    UnitRoute route = requireReadable(routes.lock(routeId).orElse(null));
+    UnitRoute route = Entities.require(routes.lock(routeId).filter(access::canRead), NOT_FOUND);
     if (!access
         .rightsOf(memberId)
         .mayChange(route.getOwningOrgUnit().getId(), route.getContributorId())) {
       throw new AccessDeniedException("Only the contributor and the unit's managers change it");
     }
     return route;
-  }
-
-  @NotNull
-  private UnitRoute requireReadable(@Nullable UnitRoute route) {
-    return Entities.require(
-        Optional.ofNullable(route)
-            .filter(found -> access.canRead(found.getOwningOrgUnit().getId())),
-        NOT_FOUND);
   }
 
   private void store(@NotNull UnitRoute route, @NotNull RouteContent content) {

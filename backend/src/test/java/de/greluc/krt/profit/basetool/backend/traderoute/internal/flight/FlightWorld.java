@@ -25,6 +25,7 @@ import static org.awaitility.Awaitility.await;
 import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
 import de.greluc.krt.profit.basetool.backend.traderoute.CommittedTradeMarket;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightDevice;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightLoadingJob;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightSourceKind;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightStartRequest;
@@ -32,6 +33,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightStepRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightTickRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.MemberFlight;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteBase;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteCargoMode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteEdit;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteEditStop;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJob;
@@ -57,23 +59,27 @@ final class FlightWorld {
   final CommittedTradeMarket market;
   final HangarFixtures hangar;
   final JobOwner owner;
+  final FlightWriter writer;
   final UUID hauler;
 
   private final RouteEdits edits;
   private final RouteJobs jobs;
   private final FlightStarting starting;
   private final FlightProgress progress;
+  private final FlightEnding ending;
 
   FlightWorld(@NotNull ApplicationContext context, @NotNull CommittedRows committed) {
     market = new CommittedTradeMarket(context, committed);
     hangar =
         HangarFixtures.of(context).withTag("Flight" + UUID.randomUUID()).withCommitted(committed);
     owner = new JobOwner(hangar.member("one").getId(), RouteJobChannel.WEB);
+    writer = FlightWriter.of(owner);
     hauler = CommittedTradeMarket.hauler(context, committed, 100);
     edits = context.getBean(RouteEdits.class);
     jobs = context.getBean(RouteJobs.class);
     starting = context.getBean(FlightStarting.class);
     progress = context.getBean(FlightProgress.class);
+    ending = context.getBean(FlightEnding.class);
   }
 
   @NotNull
@@ -117,7 +123,14 @@ final class FlightWorld {
   /** Runs an edit to its end. */
   @NotNull
   RouteJob ended(@NotNull RouteEdit edit) {
-    UUID job = edits.replan(new RouteReplanRequest(edit, null, null), owner).id();
+    return ended(edit, null, null);
+  }
+
+  /** Runs an edit started on some device to its end. */
+  @NotNull
+  private RouteJob ended(
+      @NotNull RouteEdit edit, @Nullable RouteCargoMode mode, @Nullable FlightDevice device) {
+    UUID job = edits.replan(new RouteReplanRequest(edit, mode, null), owner, device).id();
     return await()
         .pollInSameThread()
         .until(() -> jobs.read(job, owner), read -> read.status().isEnded());
@@ -131,22 +144,50 @@ final class FlightWorld {
 
   @NotNull
   MemberFlight flying(@NotNull RouteRequest request, @NotNull UUID... terminals) {
+    return flying(planned(request, terminals));
+  }
+
+  /** Flies the route of an ended job. */
+  @NotNull
+  MemberFlight flying(@NotNull RouteJob job) {
+    return launch(UUID.randomUUID(), job.id(), null);
+  }
+
+  /** Flies the route of an ended job by a request with some start id. */
+  @NotNull
+  MemberFlight launch(@NotNull UUID startId, @NotNull UUID job, @Nullable UUID replaced) {
     return starting.start(
-        owner,
+        writer,
         new FlightStartRequest(
-            planned(request, terminals).id(),
-            0,
-            FlightSourceKind.COMPUTED,
-            null,
-            null,
-            null,
-            null));
+            startId, job, 0, FlightSourceKind.COMPUTED, null, null, replaced, null));
+  }
+
+  /** Cuts the plan of a job to other stops, outside any flight. */
+  @NotNull
+  RouteJob cut(@NotNull RouteJob planned, @NotNull UUID... terminals) {
+    return ended(
+        new RouteEdit(new RouteBase(planned.id(), 0), null, stops(terminals), null, null),
+        RouteCargoMode.KEEP,
+        null);
   }
 
   /** Edits the flight's stops as an edit job does. */
   @NotNull
   RouteJob edited(@NotNull MemberFlight seen, @NotNull UUID... terminals) {
-    return ended(new RouteEdit(baseOf(seen), null, stops(terminals), null, null));
+    return edited(seen, null, terminals);
+  }
+
+  @NotNull
+  RouteJob edited(
+      @NotNull MemberFlight seen, @Nullable FlightDevice device, @NotNull UUID... terminals) {
+    return ended(new RouteEdit(baseOf(seen), null, stops(terminals), null, null), null, device);
+  }
+
+  /** Edits the flight's stops and cuts its plan to them. */
+  @NotNull
+  RouteJob cut(@NotNull MemberFlight seen, @NotNull UUID... terminals) {
+    return ended(
+        new RouteEdit(baseOf(seen), null, stops(terminals), null, null), RouteCargoMode.KEEP, null);
   }
 
   @NotNull
@@ -164,7 +205,11 @@ final class FlightWorld {
   MemberFlight on(@NotNull MemberFlight flight, int steps) {
     MemberFlight now = flight;
     for (int taken = 0; taken < steps; taken++) {
-      now = progress.step(owner, flight.id(), new FlightStepRequest(now.step(), now.step() + 1));
+      now =
+          progress.step(
+              writer,
+              flight.id(),
+              new FlightStepRequest(now.step(), now.step() + 1, now.stepCounter()));
     }
     return now;
   }
@@ -173,7 +218,9 @@ final class FlightWorld {
   @NotNull
   MemberFlight back(@NotNull MemberFlight flight) {
     return progress.step(
-        owner, flight.id(), new FlightStepRequest(flight.step(), flight.step() - 1));
+        writer,
+        flight.id(),
+        new FlightStepRequest(flight.step(), flight.step() - 1, flight.stepCounter()));
   }
 
   @NotNull
@@ -199,7 +246,7 @@ final class FlightWorld {
       @Nullable Integer scu,
       @Nullable String price) {
     return progress.tick(
-        owner,
+        writer,
         flight.id(),
         job.id(),
         new FlightTickRequest(
@@ -209,7 +256,13 @@ final class FlightWorld {
   @NotNull
   MemberFlight untick(@NotNull MemberFlight flight, @NotNull FlightLoadingJob job) {
     return progress.tick(
-        owner, flight.id(), job.id(), new FlightTickRequest(false, null, null, job.version()));
+        writer, flight.id(), job.id(), new FlightTickRequest(false, null, null, job.version()));
+  }
+
+  /** Gives the flight up. */
+  @NotNull
+  UUID abandon(@NotNull MemberFlight flight) {
+    return ending.abandon(owner, flight.id(), flight.routeCounter());
   }
 
   /** Lists the terminals of the flight's route. */

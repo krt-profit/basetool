@@ -89,6 +89,15 @@ class PersonalDataExportColumnCoverageTest {
       "A name snapshot that is the member's own name on one side of the row and a third party on"
           + " the other (ADR-0185).";
 
+  private static final String MISSION_FLIGHT_ONLY =
+      "Set for the flight of a mission's fleet; a row the section selects by member leaves it"
+          + " empty.";
+
+  private static final String FULL_PLAN =
+      "The computed cargo before its cut; the sections export the request and what was traded.";
+
+  private static final String START_ID = "Recognises a repeated request, no entry of the member.";
+
   private static final String PLANNED_FROM_STOP =
       "Which of the computed stops are planned anew; the sections export how far the flight got and"
           + " the request.";
@@ -269,9 +278,15 @@ class PersonalDataExportColumnCoverageTest {
           Map.entry("ship_active_loadout.created_at", MARK_BOOKKEEPING),
           Map.entry("ship_active_loadout.updated_at", MARK_BOOKKEEPING),
           Map.entry("trade_route_flight.source_id", INTERNAL_LINK),
+          Map.entry("trade_route_flight.start_id", START_ID),
+          Map.entry("trade_route_flight.start_job_id", START_ID),
+          Map.entry("trade_route_flight.start_route_index", START_ID),
+          Map.entry("trade_route_flight_history.start_id", START_ID),
           Map.entry(
               "trade_route_flight.route",
               "The computed stops and cargo; the sections export the request and what was traded."),
+          Map.entry("trade_route_flight.full_plan", FULL_PLAN),
+          Map.entry("trade_route_flight_plan.full_plan", FULL_PLAN),
           Map.entry(
               "trade_route_flight.ships",
               "What the computation counted with for each ship of the exported request."),
@@ -279,8 +294,14 @@ class PersonalDataExportColumnCoverageTest {
               "trade_route_flight.route_counter",
               "Guards concurrent writes, no entry of the member."),
           Map.entry(
+              "trade_route_flight.step_counter",
+              "Guards concurrent steps, no entry of the member."),
+          Map.entry(
               "trade_route_flight.edit_cursor",
               "The place among the undo steps of the open flight."),
+          Map.entry("trade_route_flight.mission_route_id", MISSION_FLIGHT_ONLY),
+          Map.entry("trade_route_flight.fleet", MISSION_FLIGHT_ONLY),
+          Map.entry("trade_route_flight_history.mission_route_id", MISSION_FLIGHT_ONLY),
           Map.entry("trade_route_flight.planned_from_stop", PLANNED_FROM_STOP),
           Map.entry("trade_route_flight_plan.planned_from_stop", PLANNED_FROM_STOP),
           Map.entry("trade_route_flight_plan.loading_id", INTERNAL_LINK),

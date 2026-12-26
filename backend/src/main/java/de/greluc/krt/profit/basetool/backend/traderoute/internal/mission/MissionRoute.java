@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal.mission;
 import de.greluc.krt.profit.basetool.backend.kernel.AbstractEntity;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteContent;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteLabel;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.flight.FlownUnit;
 import jakarta.persistence.Column;
 import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
@@ -39,6 +40,7 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
 
 /**
  * A trade route of a mission. Label and content carry a counter each; every write locks the row
@@ -109,5 +111,16 @@ class MissionRoute extends AbstractEntity<UUID> {
     content = plan;
     fleet = List.copyOf(members);
     snapshotAt = at;
+  }
+
+  /**
+   * Freezes the fleet for a flight.
+   *
+   * @return the units that would fly the plan, empty while no fleet is chosen
+   */
+  @NotNull
+  @Unmodifiable
+  List<FlownUnit> flyingUnits() {
+    return fleet.stream().map(FleetMember::flown).toList();
   }
 }

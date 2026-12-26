@@ -35,6 +35,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
 import java.util.function.Function;
@@ -55,13 +56,27 @@ class FlightRouteWrites implements FlightRoutes {
   private final FlightRepository repository;
   private final EditSteps steps;
   private final FlightMetrics metrics;
+  private final MissionFlightDesk missions;
 
   @Override
   @Transactional
   public @NotNull FlightBase read(@NotNull RouteBase base, @NotNull JobOwner owner) {
-    LoadedFlight loaded = flights.lock(Objects.requireNonNull(base.flightId()), owner.memberId());
+    LoadedFlight loaded = flights.lock(Objects.requireNonNull(base.flightId()), owner);
     flights.requireCurrent(loaded.flight(), Objects.requireNonNull(base.routeCounter()));
-    return loaded.base();
+    return loaded
+        .base()
+        .withByRole(!isStillFlown(loaded.flight(), owner))
+        .withConcealed(concealedIn(loaded.flight()));
+  }
+
+  /** A member may fly for a mission without belonging to the circle that sees its loadouts. */
+  @NotNull
+  private Set<Integer> concealedIn(@NotNull Flight flight) {
+    Set<Integer> drives = LoadoutDrives.positionsIn(flight.getFleet());
+    return drives.isEmpty()
+            || missions.seatOf(flight.flownRouteId(), flight.getFleet()).seesEquipment()
+        ? Set.of()
+        : drives;
   }
 
   @Override
@@ -76,7 +91,11 @@ class FlightRouteWrites implements FlightRoutes {
       return Optional.of(result);
     }
     LoadedFlight now =
-        repository.lockOwn(edited.flightId(), owner.memberId()).map(flights::loaded).orElse(null);
+        repository
+            .lockOwnOrMission(edited.flightId(), owner.memberId())
+            .filter(flight -> edited.byRole() || isStillFlown(flight, owner))
+            .map(flights::loaded)
+            .orElse(null);
     if (!wanted.getAsBoolean()) {
       return Optional.empty();
     }
@@ -90,9 +109,23 @@ class FlightRouteWrites implements FlightRoutes {
               TradeRouteProblemCode.TRADE_ROUTE_FLIGHT_CHANGED));
     }
     steps.keep(now.flight());
-    FlightPlan plan = new FlightPlan(request, route, result.dataVersion(), edited.openStop());
-    flights.write(flights.replacePlan(now, plan), owner);
+    FlightPlan plan =
+        new FlightPlan(
+            request.withShips(now.flight().getPlan().getRequest().ships()),
+            route,
+            result.dataVersion(),
+            edited.openStop());
+    flights.write(
+        flights.replacePlan(now, plan),
+        new FlightWriter(owner, edited.device()),
+        new FlightEvent.Edited(edited.block(), route.stops().size()));
     return Optional.of(result);
+  }
+
+  /** Whether the member flies it without the help of a role; a job runs outside any request. */
+  private boolean isStillFlown(@NotNull Flight flight, @NotNull JobOwner owner) {
+    return !flight.isOfMission()
+        || missions.flies(flight.flownRouteId(), flight.getFleet(), owner.memberId());
   }
 
   /**

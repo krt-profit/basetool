@@ -48,6 +48,8 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipLoadout;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipValues;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.saved.JobsForSaving;
+import java.sql.Timestamp;
+import java.time.Instant;
 import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
@@ -107,6 +109,9 @@ final class ExchangeTradeRouteWorld implements AutoCloseable {
   /** Puts the switches of the tool and of the exchange back to what they were. */
   @Override
   public void close() {
+    context
+        .getBean(JdbcTemplate.class)
+        .update("DELETE FROM external_sync_run WHERE game_version = ?", client);
     tool.restore();
     switchExchange(exchangeWasOn);
   }
@@ -119,6 +124,28 @@ final class ExchangeTradeRouteWorld implements AutoCloseable {
   @NotNull
   UUID member() {
     return member;
+  }
+
+  /**
+   * Records a price sync that finished later than any other, until the world closes.
+   *
+   * @return when it finished
+   */
+  @NotNull
+  Instant syncPrices() {
+    Instant finished = Instant.parse("2954-06-15T10:00:00Z");
+    context
+        .getBean(JdbcTemplate.class)
+        .update(
+            "INSERT INTO external_sync_run (id, version, source_system, aggregate, status,"
+                + " started_at, finished_at, game_version, fetched, valid, applied, skipped,"
+                + " failed, census_complete, sweep_outcome) VALUES (?, 0, 'UEX',"
+                + " 'COMMODITY_PRICE', 'SUCCESS', ?, ?, ?, 0, 0, 0, 0, 0, true, 'NOT_REQUIRED')",
+            UUID.randomUUID(),
+            Timestamp.from(finished),
+            Timestamp.from(finished),
+            client);
+    return finished;
   }
 
   void switchTool(boolean on) {

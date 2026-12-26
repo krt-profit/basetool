@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal.flight;
 
 import jakarta.persistence.LockModeType;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -64,6 +65,70 @@ interface FlightRepository extends JpaRepository<Flight, UUID> {
   @Lock(LockModeType.PESSIMISTIC_WRITE)
   @Query("SELECT f FROM Flight f WHERE f.id = :id AND f.userId = :userId")
   Optional<Flight> lockOwn(@Param("id") UUID id, @Param("userId") UUID userId);
+
+  /**
+   * Finds a flight of a member or any mission flight and locks it until the transaction ends.
+   *
+   * @param id the flight
+   * @param userId the member
+   * @return the flight, or nothing for another member's
+   */
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  @Query(
+      """
+      SELECT f FROM Flight f
+      WHERE f.id = :id AND (f.userId = :userId OR f.missionRouteId IS NOT NULL)
+      """)
+  Optional<Flight> lockOwnOrMission(@Param("id") UUID id, @Param("userId") UUID userId);
+
+  /**
+   * Finds the flight of a mission route.
+   *
+   * @param missionRouteId the mission route
+   * @return the flight, or nothing
+   */
+  Optional<Flight> findByMissionRouteId(UUID missionRouteId);
+
+  /**
+   * Finds the flights of mission routes and locks them, in the order of their ids, until the
+   * transaction ends.
+   *
+   * @param missionRouteIds the mission routes
+   * @return the flights, without one that ended while the lock was waited for
+   */
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  @Query("SELECT f FROM Flight f WHERE f.missionRouteId IN :missionRouteIds ORDER BY f.id")
+  List<Flight> lockAllOfRoutes(@Param("missionRouteIds") Collection<UUID> missionRouteIds);
+
+  /**
+   * Reads who flies mission routes, without their flights.
+   *
+   * @param missionRouteIds the routes asked for
+   * @return one entry for each route with a running flight
+   */
+  @Query(
+      """
+      SELECT new de.greluc.krt.profit.basetool.backend.traderoute.internal.flight.FlownFleet(
+        f.missionRouteId, f.fleet)
+      FROM Flight f WHERE f.missionRouteId IN :missionRouteIds
+      """)
+  List<FlownFleet> findFlown(@Param("missionRouteIds") Collection<UUID> missionRouteIds);
+
+  /**
+   * Finds the mission flights some members ticked a loading job of and locks them, in the order of
+   * their ids, until the transaction ends.
+   *
+   * @param members the members
+   * @return the flights
+   */
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  @Query(
+      """
+      SELECT f FROM Flight f WHERE EXISTS (
+        SELECT 1 FROM FlightLoading l WHERE l.flightId = f.id AND l.tickedBy IN :members)
+      ORDER BY f.id
+      """)
+  List<Flight> lockTickedBy(@Param("members") Collection<UUID> members);
 
   /**
    * Finds a flight nobody wrote to for too long and locks it until the transaction ends.

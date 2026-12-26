@@ -5,7 +5,7 @@
 > [ADR-0354](../adr/0354-bank-resources-on-the-exchange.md) (the precedent of a route family of its
 > own), [ADR-0468](../adr/0468-members-get-the-english-display-names-of-contracts-and-factions.md),
 > [ADR-0473](../adr/0473-route-computations-are-redis-held-jobs-with-a-shared-result-cache.md)
-> **Status:** Built except stop times of a request's own (REQ-TXCH-008). The decisions come from the
+> **Status:** Built. The decisions come from the
 > wayfinder map
 > [#3450](https://github.com/krt-profit/basetool/issues/3450); building them is the implementation
 > epic [#4175](https://github.com/krt-profit/basetool/issues/4175).
@@ -65,9 +65,10 @@ The guiding rules:
 
 **Acceptance**
 
-- [ ] Every route of this spec is listed in `ExchangeRoutes` and the seam with its method and scope;
+- [x] Every route of this spec is listed in `ExchangeRoutes` and the seam with its method and scope;
   on the gateway, a path below the prefix no route serves is `404 NOT_FOUND` while the tool switch
   is on.
+  *`ExchangeRelaySeamParityTest`, `ExchangeRoutesContractTest`; the unserved path: `ExchangeGateTest` (gateway).*
 - [x] With the tool switch off every family path answers `404 TRADE_ROUTES_DISABLED` on the gateway
   and in the backend gate, before the quota and the cap; the global switch wins with `503`.
   *`ExchangeGateTest` on both sides, `ExchangeRegistryMirrorIntegrationTest`,
@@ -171,7 +172,8 @@ The guiding rules:
 - Markers, warnings, statuses and reasons are enum codes; an unknown one reads `UNKNOWN`
   (REQ-XCH-026).
 - A time is whole seconds with `estimated` (and its reason codes) or `unknown` (with its reason
-  code); money is a JSON integer of whole aUEC.
+  code); money is a JSON integer of whole aUEC. The duration of a route counts the estimated drives
+  and holds of its ships as reasons as well (REQ-TRADE-016).
 - Names are short names: UEX terminal, system, commodity and category names; ship type and quantum
   drive names; places as in REQ-TXCH-006. No description, lore, German text or other game text
   (REQ-XCH-050, ADR-0344), beside the one exception of REQ-TXCH-006.
@@ -183,6 +185,8 @@ The guiding rules:
 
 - [x] Every family schema passes the field ratchet; an answer with an undeclared property is `502`.
   *`ExchangeFieldRatchetTest`, `ExchangeTradeRouteRouteTest`.*
+- [x] The duration of a route is an estimate with its reason when a ship flies with a substitute drive
+  or a hold taken from its type. *`TradeRouteDurationTest`.*
 
 #### REQ-TXCH-006 — A place carries its English starmap name
 
@@ -235,13 +239,18 @@ cover names, ship types and drives; the strong `ETag` is therefore a digest of t
 
 `GET /exchange/v1/trade-routes/settings` under `exchange.traderoutes.plan` answers the member's stop
 overheads and convoy surcharges per stop kind with their version (REQ-TRADE-027), the defaults
-where the member set none. A client never writes them. A request that carries its own values uses
-those, otherwise the stored ones.
+where the member set none. A client never writes them. A request that carries its own values
+(`stopTimes`, 0 to 120 minutes per stop kind) uses those, otherwise the stored ones. Its own values
+replace all stored ones: a kind it leaves out has the default. A flight keeps them; a saved route
+stores none.
 
 **Acceptance**
 
 - [x] The answer equals what the web's form shows; no route writes the settings.
   *`ExchangeTradeRouteReadsTest`.*
+- [x] A request with stop times of its own is computed with them, and the job shows them; one above
+  120 minutes starts no job.
+  *`ExchangeTradeRouteJobsTest`.*
 
 ### Route jobs
 
@@ -327,9 +336,10 @@ available, the rating thresholds and planned runs. A field left out takes the va
 
 A route result carries the best route and up to four alternatives (REQ-TRADE-037), each with its
 stops as trade places with their terminals, the cargo plan per stop and per ship, the convoy total,
-profit, duration, aUEC/h, the data version and the price age per planned commodity, the rating
-aggregates at every stop, the detour markers with their gateway sequence and extra time
-(REQ-TRADE-030), "demand unknown", runs covered and the deadline hint, each route with its index
+profit, duration, aUEC/h, the data version with the time of its last price sync (`dataAt`), the
+price age per planned commodity, the rating aggregates at every stop, the detour markers with their
+gateway sequence and extra time (REQ-TRADE-030), "demand unknown", runs covered and the deadline
+hint, each route with its index
 (0 for the best). It also carries how the ships load at a stop with the fee of automatic loading,
 the place of a waiting job in its queue, the number of better results of a running one, and for an
 opened route that cannot be computed the id that names nothing any more. It carries no member data.
@@ -339,10 +349,15 @@ without, that hangar ships count with their default loadout (REQ-LXCH-010).
 `frozenShipValues` says that a ship counts with the values it was shared with (REQ-TRADE-087), which
 the shown request cannot carry; a client never sends such values.
 
+A saved route and a flight carry `dataAt` while the data they were computed on is in force.
+
 **Acceptance**
 
 - [x] For one request the exchange result and the web's result carry the same routes and figures.
   *`ExchangeTradeRouteJobsTest`.*
+- [x] A job, a saved route and a flight tell the last price sync of their data, and leave it out when
+  nobody knows.
+  *`ExchangeTradeFlightsTest`, `ExchangeSavedTradeRoutesTest`.*
 
 ### Opening and editing
 
@@ -383,7 +398,8 @@ one search), `…/jobs/candidates` (candidates for a position, optionally for on
   what changes; the stop sequence with pins, the marks, a replaced request and taken alternative
   paths it leaves out come from the base. A client never sends a cargo plan.
 - **Result.** A step's result is one route with index 0 and its last full cargo plan; it can be a
-  base in turn. Candidate and alternative results are lists, neither a base nor saveable.
+  base in turn. Candidate and alternative results are lists, neither a base nor saveable, and so is
+  the result of an edit in flight, which holds what was really bought (REQ-TRADE-148).
 - **Without a base.** Re-plan cargo runs from a full request and a stop sequence, with no diff and
   no kept plan; after `404 TRADE_ROUTE_JOB_EXPIRED` a client re-plans so. The **build start** is a
   candidates step without a base, from a full request with a start terminal and a one-stop sequence;
@@ -492,8 +508,8 @@ Under `exchange.traderoutes.fly`, for the member's personal flight
 | --- | --- |
 | `GET …/flight` | the active flight with a strong `ETag` over the whole answer, so its three counters (position, loading-job rows, route) move it, and so do `pricesChanged` and a changed ship; `If-None-Match` answers `304`; no flight answers `404 TRADE_ROUTE_NO_FLIGHT` |
 | `GET …/flight/history` | the ended flights, newest first, at most 100 |
-| `POST …/flight` | start: `jobId`, `routeIndex` |
-| `POST …/flight/position` | `flightId`, `fromStep`, `toStep` |
+| `POST …/flight` | start: `startId`, `jobId`, `routeIndex` |
+| `POST …/flight/position` | `flightId`, `fromStep`, `toStep`, `stepCounter` |
 | `POST …/flight/loading-jobs/{rowId}` | `ticked`, optional `actualScu` and `actualPrice`, row `version` |
 | `POST …/flight/marks` | `flightId`, the complete mark list, `routeCounter` |
 | `POST …/flight/undo`, `…/flight/redo` | `flightId`, `routeCounter` |
@@ -503,14 +519,23 @@ Under `exchange.traderoutes.fly`, for the member's personal flight
 - **One flight per member, on every channel.** A start while a flight runs answers
   `409 TRADE_ROUTE_FLIGHT_RUNNING`; a client abandons it first. Mission flights stay off the
   exchange.
+- **A start lands once.** The client makes the `startId` of REQ-TRADE-135, one per wish of the
+  member, and keeps it for every repeat, under any `Idempotency-Key` and also after a refusal. The
+  id counts before the job, so a repeat finds its flight after the job expired. Once the flight
+  with it has ended, the answer is `409 TRADE_ROUTE_FLIGHT_START_USED`.
+- **A command that lands late changes nothing** after a repeat of it was taken back, since each
+  names its state: the step counter, the row version, the route counter, the flight.
+- Accepted limit: an `abandon` without an answer that lands late ends its flight, although the member
+  flew on. It is what the member sent, and the flight stands in the history.
 - **A flight in which a stored loadout counts** answers `403 SCOPE_MISSING` without
   `exchange.loadouts.read`, for reads, writes and its history entry (REQ-LXCH-010).
 - **A flight with a hangar ship** needs `exchange.hangar.read` in the same places (REQ-TXCH-002).
   The history lists either kind with its ships by type and without figures.
 - **Writes.** Each carries an `Idempotency-Key` and counts one unit of the daily write quota (a
   five-stop flight takes about 30 to 60); no exchange journal and no undo in „Verbundene
-  Anwendungen". Versions travel in the body: a stale row version or route counter is
-  `409 VERSION_CONFLICT`; a position step already taken answers `200` as done.
+  Anwendungen". Versions travel in the body: a stale row version, step counter or
+  route counter is `409 VERSION_CONFLICT`, the step counter also when the convoy is back at the step
+  the request names (REQ-TRADE-138); a position step already taken answers `200` as done.
 - **A write names the flight it means.** A `flightId` or loading-job row that is not the running
   flight's answers `404 TRADE_ROUTE_NO_FLIGHT`, so a client that still shows an ended flight never
   changes the next one, whose counters start anew.
@@ -534,6 +559,14 @@ Under `exchange.traderoutes.fly`, for the member's personal flight
   `409 TRADE_ROUTE_FLIGHT_RUNNING`. *`ExchangeTradeFlightsTest`.*
 - [x] Two clients ticking different rows both succeed; the same row twice gives one
   `409 VERSION_CONFLICT`; a repeated position step is `200`. *`ExchangeTradeFlightsTest`.*
+- [x] A repeated start answers its running flight, also after its job expired, and is
+  `409 TRADE_ROUTE_FLIGHT_START_USED` once that ended; one without `startId` is refused.
+  *`ExchangeTradeFlightsTest`, `ExchangeTradeFlightRouteTest`.*
+- [x] A tick, mark, undo, redo or edit that lands after it was repeated and taken back is refused and
+  changes nothing. *`ExchangeTradeFlightsTest`.*
+- [x] A position step that lands after the convoy went on and back is `409 VERSION_CONFLICT` and
+  moves nothing, also under a new `Idempotency-Key`; one without `stepCounter` is refused.
+  *`ExchangeTradeFlightsTest`, `ExchangeTradeFlightRouteTest`.*
 - [x] Two starts at the same time leave one flight and one `409 TRADE_ROUTE_FLIGHT_RUNNING`.
   *`ExchangeTradeFlightsTest`.*
 - [x] An edit job on a flight changed meanwhile ends `FLIGHT_CHANGED` and leaves the flight as it is.
@@ -600,7 +633,7 @@ Besides the exchange's gate contract (`404 NOT_FOUND`, `403 SCOPE_MISSING`, `403
 | `TRADE_ROUTE_EDIT_LIMIT_REACHED` | 429 | two edit steps of the member wait or run already, web and exchange together |
 | `TRADE_ROUTE_SAVED_LIMIT_REACHED` | 409 | the member keeps 50 saved routes already |
 | `TRADE_ROUTE_JOB_EXPIRED` | 404 | a job or base job unknown, expired or of another member or channel |
-| `TRADE_ROUTE_BASE_NOT_USABLE` | 409 | a list result named as base or saved, or a flight base whose counter moved |
+| `TRADE_ROUTE_BASE_NOT_USABLE` | 409 | a list result or the result of an edit in flight named as base or saved, or a flight base whose counter moved |
 | `TRADE_ROUTE_UNKNOWN_REFERENCE` | 400 | an id that names no terminal, system, commodity, category, ship type, drive or hangar ship |
 | `TRADE_ROUTE_SHIP_NOT_OFFERED` | 400 | a chosen catalogue type left the pickers |
 | `TRADE_ROUTE_SHIP_NO_SPACESHIP` | 400 | the vehicle is no spaceship |
@@ -625,6 +658,7 @@ Besides the exchange's gate contract (`404 NOT_FOUND`, `403 SCOPE_MISSING`, `403
 | `TRADE_ROUTE_SHARE_NOT_FOUND` | 404 | an unknown or revoked share code |
 | `TRADE_ROUTE_NO_FLIGHT` | 404 | no personal flight runs |
 | `TRADE_ROUTE_FLIGHT_RUNNING` | 409 | a start while a personal flight runs |
+| `TRADE_ROUTE_FLIGHT_START_USED` | 409 | a start whose `startId` belongs to an ended flight |
 | `TRADE_ROUTE_TICK_OUT_OF_BOUNDS` | 400 | an actual quantity or price beyond the hold, the cash or the cargo aboard (REQ-TRADE-139) |
 
 A hangar ship without `exchange.hangar.read` and a stored loadout without `exchange.loadouts.read` are

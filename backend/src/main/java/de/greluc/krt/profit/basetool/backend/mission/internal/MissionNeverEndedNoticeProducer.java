@@ -23,6 +23,7 @@ import de.greluc.krt.profit.basetool.backend.mission.api.Mission;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionRepository;
 import de.greluc.krt.profit.basetool.backend.notification.api.TimedNoticeProducer;
 import java.time.Instant;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.core.annotation.Order;
@@ -53,13 +54,11 @@ public class MissionNeverEndedNoticeProducer implements TimedNoticeProducer {
   @Override
   public int produce(@NotNull Instant now, int limit) {
     Instant cutoff = now.minus(properties.overdueAfter());
-    int raised = 0;
-    for (Mission mission :
+    List<Mission> overdue =
         missionRepository.findOverdueWithoutEnd(
-            cutoff.minus(properties.overdueWindow()), cutoff, Limit.of(limit))) {
-      notificationPublisher.markNeverEnded(mission);
-      raised++;
-    }
-    return raised;
+            cutoff.minus(properties.overdueWindow()), cutoff, Limit.of(limit));
+    missionRepository.lockToWrite(overdue);
+    overdue.forEach(notificationPublisher::markNeverEnded);
+    return overdue.size();
   }
 }

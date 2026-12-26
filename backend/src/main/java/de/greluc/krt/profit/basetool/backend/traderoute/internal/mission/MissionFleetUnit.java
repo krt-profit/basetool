@@ -36,7 +36,7 @@ import org.jetbrains.annotations.Nullable;
  * @param owner the owner of its hangar ship as the crew board names them, or {@code null} when the
  *     unit flies a type only
  * @param countsAsType whether a hangar ship counts as its type, since its owner left the roster
- * @param aboard whether the caller owns the ship or belongs to the crew
+ * @param aboard whether the caller flies the unit (REQ-TRADE-137)
  * @param scu the whole hold a route would count with
  * @param obstacle why the unit cannot join, or {@code null} when it can
  */

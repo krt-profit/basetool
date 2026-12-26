@@ -66,6 +66,71 @@ interface EndedFlightRepository extends JpaRepository<EndedFlight, UUID> {
   Optional<EndedFlight> findByIdAndUserId(UUID id, UUID userId);
 
   /**
+   * Finds out whether a member's flight with some start id has ended.
+   *
+   * @param userId the member
+   * @param startId the id of the start
+   * @return whether the history holds that flight
+   */
+  boolean existsByUserIdAndStartId(UUID userId, UUID startId);
+
+  /**
+   * Finds out whether a flight of a mission route with some start id has ended.
+   *
+   * @param missionRouteId the mission route
+   * @param startId the id of the start
+   * @return whether the route holds that ended flight
+   */
+  boolean existsByMissionRouteIdAndStartId(UUID missionRouteId, UUID startId);
+
+  /**
+   * Clears the start ids in the histories of two accounts that the other account used as well, so
+   * that the two become one.
+   *
+   * @param source the emptied account
+   * @param target the surviving account
+   * @return how many entries lost theirs
+   */
+  @Modifying
+  @NativeQuery(
+      """
+      UPDATE trade_route_flight_history h SET start_id = NULL
+      WHERE h.user_id IN (:source, :target) AND h.start_id IS NOT NULL AND (
+        EXISTS (
+          SELECT 1 FROM trade_route_flight_history o
+          WHERE o.user_id IN (:source, :target) AND o.user_id <> h.user_id
+            AND o.start_id = h.start_id)
+        OR EXISTS (
+          SELECT 1 FROM trade_route_flight f
+          WHERE f.user_id IN (:source, :target) AND f.start_id = h.start_id))
+      """)
+  int clearSharedStarts(@Param("source") UUID source, @Param("target") UUID target);
+
+  /**
+   * Lists the ended flights of a mission route, the latest first.
+   *
+   * @param missionRouteId the mission route
+   * @return the entries without their routes
+   */
+  @Query(
+      """
+      SELECT new de.greluc.krt.profit.basetool.backend.traderoute.api.FlightHistoryLine(
+        e.id, e.title, e.sourceKind, e.outcome, e.stopReached, e.stopCount, e.shipCount,
+        e.earnedProfit, e.plannedProfit, e.endedAt)
+      FROM EndedFlight e WHERE e.missionRouteId = :missionRouteId ORDER BY e.endedAt DESC, e.id
+      """)
+  List<FlightHistoryLine> findMissionLines(@Param("missionRouteId") UUID missionRouteId);
+
+  /**
+   * Finds an ended flight of a mission route.
+   *
+   * @param id the entry
+   * @param missionRouteId the mission route
+   * @return the entry, or nothing when the route has none with that id
+   */
+  Optional<EndedFlight> findByIdAndMissionRouteId(UUID id, UUID missionRouteId);
+
+  /**
    * Deletes a member's oldest entries beyond a number.
    *
    * @param userId the member
@@ -82,12 +147,12 @@ interface EndedFlightRepository extends JpaRepository<EndedFlight, UUID> {
   int deleteBeyond(@Param("userId") UUID userId, @Param("kept") int kept);
 
   /**
-   * Deletes the entries of every member that ended before a time.
+   * Deletes the entries of every member that ended before a time; those of missions stay.
    *
    * @param before the time
    * @return how many were deleted
    */
   @Modifying
-  @Query("DELETE FROM EndedFlight e WHERE e.endedAt < :before")
+  @Query("DELETE FROM EndedFlight e WHERE e.userId IS NOT NULL AND e.endedAt < :before")
   int deleteEndedBefore(@Param("before") Instant before);
 }

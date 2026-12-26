@@ -153,7 +153,8 @@ final class EditDesk {
             0,
             0,
             answered,
-            task.holdings());
+            task.holdings(),
+            task.target() != null);
     readable.put(job.id(), job);
     return job;
   }
@@ -200,7 +201,7 @@ final class EditDesk {
   }
 
   RouteJob replan(RouteEdit edit, RouteCargoMode mode) {
-    return edits.replan(new RouteReplanRequest(edit, mode, null), OWNER);
+    return edits.replan(new RouteReplanRequest(edit, mode, null), OWNER, null);
   }
 
   /** Adds alternatives to the cargo. */
@@ -210,12 +211,13 @@ final class EditDesk {
 
   /** Adds alternatives to the cargo of an edit's route. */
   RouteJob take(RouteEdit edit, RouteTakenTrade... taken) {
-    return edits.replan(new RouteReplanRequest(edit, RouteCargoMode.ADD, List.of(taken)), OWNER);
+    return edits.replan(
+        new RouteReplanRequest(edit, RouteCargoMode.ADD, List.of(taken)), OWNER, null);
   }
 
   /** Searches better stops around the pinned ones. */
   RouteJob optimise(RouteEdit edit) {
-    return edits.optimise(new RouteOptimiseRequest(edit), OWNER);
+    return edits.optimise(new RouteOptimiseRequest(edit), OWNER, null);
   }
 
   /** Finds terminals for a further stop. */

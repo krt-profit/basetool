@@ -31,6 +31,8 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteData;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteDataSource;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.deviation.MarketToday;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.deviation.RouteDeviations;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.flight.FleetFlights;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.flight.FlownUnit;
 import java.time.Clock;
 import java.util.Collections;
 import java.util.EnumSet;
@@ -62,6 +64,8 @@ public class MissionRouteViews {
   private final RouteDataSource source;
   private final RouteDeviations deviations;
   private final Clock clock;
+  private final FleetFlights flights;
+  private final MissionFlyers flyers;
 
   /**
    * Lists a mission's routes without their stops.
@@ -81,8 +85,9 @@ public class MissionRouteViews {
         mission.routesVersion(),
         MissionRouteService.MAX_PER_MISSION,
         mission.manageable(),
+        mission.finished(),
         board.ships().stream().map(MissionFleetUnit::of).toList(),
-        summaries(present, board, data, mission.seesEquipment()),
+        summaries(present, board, data, mission),
         RouteChains.of(present, data.geometry()));
   }
 
@@ -102,8 +107,7 @@ public class MissionRouteViews {
         Entities.require(
             routes.findByIdAndMissionId(routeId, missionId), "Mission route not found");
     return new MissionRouteDetail(
-        summaries(List.of(route), fleets.read(missionId), source.current(), mission.seesEquipment())
-            .getFirst(),
+        summaries(List.of(route), fleets.read(missionId), source.current(), mission).getFirst(),
         route.getContent().getRoute());
   }
 
@@ -112,7 +116,7 @@ public class MissionRouteViews {
       @NotNull List<MissionRoute> shown,
       @NotNull FleetBoard board,
       @NotNull RouteData data,
-      boolean seesEquipment) {
+      @NotNull RouteMission mission) {
     Map<UUID, ShipType> types =
         shipTypes
             .findAllById(
@@ -123,8 +127,17 @@ public class MissionRouteViews {
             .stream()
             .collect(Collectors.toMap(ShipType::getId, Function.identity()));
     MarketToday market = MarketToday.ofEveryOffer(data, clock.instant());
+    Map<UUID, List<FlownUnit>> flown =
+        flights.flown(shown.stream().map(MissionRoute::getId).toList());
+    MissionFlyer caller = flyers.caller(mission);
     return shown.stream()
-        .map(route -> summary(route, ships(route, board, types, seesEquipment), market))
+        .map(route ->
+            summary(
+                route,
+                ships(route, board, types, mission.seesEquipment()),
+                market,
+                flown.containsKey(route.getId()),
+                caller.flies(flown.getOrDefault(route.getId(), route.flyingUnits()))))
         .toList();
   }
 
@@ -132,7 +145,9 @@ public class MissionRouteViews {
   private MissionRouteSummary summary(
       @NotNull MissionRoute route,
       @NotNull List<MissionRouteShip> ships,
-      @NotNull MarketToday market) {
+      @NotNull MarketToday market,
+      boolean flown,
+      boolean flies) {
     RouteContent plan = route.getContent();
     return new MissionRouteSummary(
         Objects.requireNonNull(route.getId()),
@@ -150,7 +165,9 @@ public class MissionRouteViews {
         ships,
         deviations.largestPriceChange(plan.getRoute(), market),
         route.getLabelVersion(),
-        route.getContentVersion());
+        route.getContentVersion(),
+        flown,
+        flies);
   }
 
   @NotNull

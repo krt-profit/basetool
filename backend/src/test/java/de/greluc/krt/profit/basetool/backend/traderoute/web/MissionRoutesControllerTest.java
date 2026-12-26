@@ -154,6 +154,8 @@ class MissionRoutesControllerTest {
     list(reader)
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.manageable").value(false))
+        .andExpect(jsonPath("$.frozen").value(false))
+        .andExpect(jsonPath("$.routes[0].flies").value(false))
         .andExpect(jsonPath("$.limit").value(10))
         .andExpect(jsonPath("$.routes[0].name").value("Ore"));
     perform(reader, get(path("/" + id)), "")
@@ -173,6 +175,20 @@ class MissionRoutesControllerTest {
         .andExpect(status().isForbidden());
     perform(reader, delete(path("/" + id)).param("routesVersion", "1"), "")
         .andExpect(status().isForbidden());
+  }
+
+  @Test
+  void aFlightStartsOnlyWithItsStartId() throws Exception {
+    String id = added();
+    fly(id, 0, unit("Alpha")).andExpect(status().isOk());
+    UUID startId = UUID.randomUUID();
+    String flight = path("/" + id + "/flight");
+
+    perform(manager, post(flight), "{}").andExpect(status().isBadRequest());
+    perform(manager, get(flight), "").andExpect(status().isNotFound());
+    perform(manager, post(flight), "{\"startId\":\"" + startId + "\"}")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.startId").value(startId.toString()));
   }
 
   @Test

@@ -19,11 +19,15 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.edit;
 
+import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightDevice;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.MemberHoldings;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteCargoMode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.ResolvedRequest;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.FlightState;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.PlannedTrade;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
@@ -48,6 +52,18 @@ record PreparedEdit(
     @NotNull EditInputs inputs,
     @Nullable FlightEdit flight,
     @NotNull MemberHoldings basedOn) {
+
+  /** Keeps on what a flight is edited. */
+  @NotNull
+  PreparedEdit on(@Nullable FlightDevice device) {
+    return flight == null || device == null
+        ? this
+        : new PreparedEdit(
+            request,
+            inputs,
+            new FlightEdit(flight.base().withDevice(device), flight.cut(), flight.whole()),
+            basedOn);
+  }
 
   @NotNull
   StopSequence sequence() {
@@ -94,7 +110,13 @@ record PreparedEdit(
   @NotNull
   @Unmodifiable
   List<PlannedTrade> shownPlanned() {
-    return flight == null ? inputs.planned() : PlannedTrade.of(flight.base().state().route());
+    if (flight == null) {
+      return inputs.planned();
+    }
+    FlightState state = flight.base().state();
+    return inputs.mode() == RouteCargoMode.KEEP
+        ? state.lastFullPlan()
+        : PlannedTrade.of(state.route());
   }
 
   /** Turns a computed route into the whole one. */

@@ -83,6 +83,7 @@ public record ExchangeTradeRouteJobDto(
    * The result of a job.
    *
    * @param dataVersion the data version it was computed with
+   * @param dataAt when the prices of that data were last synced, absent when nobody knows
    * @param routes the routes, the best first
    * @param candidates the terminals for one more stop, or {@code null} for another kind of job
    * @param alternatives what else a stop can load, or {@code null} for another kind of job
@@ -93,6 +94,7 @@ public record ExchangeTradeRouteJobDto(
    */
   public record ExchangeTradeRouteResultDto(
       @NotNull String dataVersion,
+      @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable Instant dataAt,
       @NotNull List<ExchangeTradeRouteDto> routes,
       @Nullable ExchangeTradeCandidatesDto candidates,
       @Nullable List<ExchangeTradeAlternativeDto> alternatives,

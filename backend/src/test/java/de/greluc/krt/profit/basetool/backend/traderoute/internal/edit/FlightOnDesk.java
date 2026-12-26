@@ -33,9 +33,11 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.FlightRou
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.FlightState;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.FlownRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.FlownTrade;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.PlannedTrade;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
 
@@ -55,6 +57,7 @@ final class FlightOnDesk implements FlightRoutes {
             job.request(),
             job.ships(),
             route,
+            null,
             ConvoyPosition.START,
             FlownRoute.plannedJobs(route.stops()));
   }
@@ -76,7 +79,12 @@ final class FlightOnDesk implements FlightRoutes {
   private void moveTo(int step) {
     state =
         new FlightState(
-            state.request(), state.ships(), state.route(), new ConvoyPosition(step), state.jobs());
+            state.request(),
+            state.ships(),
+            state.route(),
+            state.fullPlan(),
+            new ConvoyPosition(step),
+            state.jobs());
   }
 
   /** Ticks a job of the first ship as planned. */
@@ -100,7 +108,14 @@ final class FlightOnDesk implements FlightRoutes {
                         new FlownTrade.Actual(scu, price * 100))
                     : job)
             .toList();
-    state = new FlightState(state.request(), state.ships(), state.route(), state.position(), jobs);
+    state =
+        new FlightState(
+            state.request(),
+            state.ships(),
+            state.route(),
+            state.fullPlan(),
+            state.position(),
+            jobs);
   }
 
   private FlownTrade job(FlownTrade.Key key) {
@@ -113,7 +128,7 @@ final class FlightOnDesk implements FlightRoutes {
 
   @Override
   public FlightBase read(RouteBase base, JobOwner owner) {
-    return new FlightBase(ID, counter, "v", state);
+    return new FlightBase(ID, counter, "v", state, false, null, Set.of());
   }
 
   @Override
@@ -130,6 +145,7 @@ final class FlightOnDesk implements FlightRoutes {
               request,
               state.ships(),
               route,
+              PlannedTrade.cutFrom(route),
               state.position(),
               new FlownRoute(state).jobsOf(route.stops()));
       counter++;

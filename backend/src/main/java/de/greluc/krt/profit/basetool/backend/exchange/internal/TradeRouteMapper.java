@@ -43,6 +43,7 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTrade
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingAggregate;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteMark;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipValues;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteChange;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteChangeLine;
@@ -77,6 +78,9 @@ import org.jetbrains.annotations.Unmodifiable;
 @RequiredArgsConstructor
 final class TradeRouteMapper {
 
+  /** The reason of a ship whose type's hold stands in for its own. */
+  private static final String ESTIMATED_HOLD = "CARGO_GRID_CAPACITY";
+
   private final TradeRouteNames names;
 
   /**
@@ -84,14 +88,16 @@ final class TradeRouteMapper {
    *
    * @param index its index in the result
    * @param route the route
+   * @param ships the ships it was computed for
    * @return the route for a client
    */
   @NotNull
-  ExchangeTradeRouteDto route(int index, @NotNull TradeRoute route) {
+  ExchangeTradeRouteDto route(
+      int index, @NotNull TradeRoute route, @NotNull List<RouteJobShip> ships) {
     return new ExchangeTradeRouteDto(
         index,
         auec(route.profit()),
-        duration(route),
+        duration(route, ships),
         auecOrNull(route.profitPerHour()),
         auec(route.capital()),
         auec(route.revenue()),
@@ -147,13 +153,16 @@ final class TradeRouteMapper {
   }
 
   /**
-   * Maps how long a route takes.
+   * Maps how long a route takes. It rests on the drives and the holds of the ships as well as on
+   * its legs and stops (REQ-TRADE-016).
    *
    * @param route the route
+   * @param ships the ships it was computed for
    * @return the duration with its reasons
    */
   @NotNull
-  static ExchangeTradeDurationDto duration(@NotNull TradeRoute route) {
+  static ExchangeTradeDurationDto duration(
+      @NotNull TradeRoute route, @NotNull List<RouteJobShip> ships) {
     Set<String> reasons = new TreeSet<>();
     if (route.seconds() == null) {
       route.legs().stream()
@@ -165,8 +174,21 @@ final class TradeRouteMapper {
     }
     route.legs().forEach(leg -> reasons.addAll(codes(leg.estimates())));
     route.stops().forEach(stop -> reasons.addAll(codes(stop.estimates())));
+    ships.forEach(ship -> reasons.addAll(estimates(ship.values())));
     return new ExchangeTradeDurationDto(
-        seconds(route.seconds()), route.estimated(), List.copyOf(reasons));
+        seconds(route.seconds()), route.estimated() || !reasons.isEmpty(), List.copyOf(reasons));
+  }
+
+  @NotNull
+  private static Set<String> estimates(@NotNull RouteShipValues values) {
+    Set<String> reasons = new TreeSet<>();
+    if (values.drive() != null) {
+      reasons.addAll(codes(values.drive().estimates()));
+    }
+    if (values.scuEstimated()) {
+      reasons.add(ESTIMATED_HOLD);
+    }
+    return reasons;
   }
 
   /**

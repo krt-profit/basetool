@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.flight;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeCatalogueLabels;
+import de.greluc.krt.profit.basetool.backend.identity.api.UserReferenceDto;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightCargo;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightLoadingJob;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightShip;
@@ -31,9 +32,12 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteDescriber;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.FlightState;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.FlownTrade;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.ShipAccount;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.unit.UnitRouteService;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
@@ -58,9 +62,11 @@ class FlightViews {
   private final FlightShips ships;
   private final RouteDataSource data;
   private final TradeCatalogueLabels labels;
+  private final MissionFlightDesk missions;
+  private final UnitRouteService units;
 
   /**
-   * Describes a flight.
+   * Describes a flight; of one of a mission only what the caller may see.
    *
    * @param loaded the flight
    * @param change what the re-plan of the present write changed, or {@code null} without one
@@ -72,33 +78,64 @@ class FlightViews {
     FlightPlan plan = flight.getPlan();
     FlightState state = loaded.state();
     Map<UUID, String> names = namesOf(state);
+    MissionFlightDesk.Seat seat =
+        flight.isOfMission() ? missions.seatOf(flight.flownRouteId(), flight.getFleet()) : null;
+    boolean isOpen = seat == null || seat.seesEquipment();
+    List<FlownUnit> concealed = isOpen ? List.of() : flight.getFleet();
+    Map<UUID, UserReferenceDto> tickers = tickersOf(loaded);
     return new MemberFlight(
         flight.getId(),
+        flight.getStartId(),
+        flight.startedFrom(),
         flight.getSourceKind(),
         sourceOf(flight, FlightSourceKind.SAVED),
         sourceOf(flight, FlightSourceKind.UNIT),
-        flight.getSourceName(),
+        nameOf(flight, seat),
         flight.getStartedAt(),
         flight.getLastWriteAt(),
         flight.getLastClient(),
+        flight.getLastDevice(),
         flight.getPositionStep(),
+        flight.getStepCounter(),
         flight.getRouteCounter(),
-        plan.getRequest(),
-        flight.getShips(),
+        LoadoutDrives.without(plan.getRequest(), concealed),
+        LoadoutDrives.without(flight.getShips(), concealed),
         plan.getRoute(),
         plan.getDataVersion(),
         !data.current().version().equals(plan.getDataVersion()),
         loaded.loadings().stream()
             .sorted(FLYING_ORDER)
-            .map(loading -> describe(loading, names))
+            .map(loading -> describe(loading, names, tickers))
             .toList(),
-        shipsOf(flight, state, names),
+        shipsOf(flight, state, names, isOpen),
         RouteDescriber.money(state.done().earned()),
         RouteDescriber.money(state.all().planned()),
         RouteDescriber.money(state.done().aboardCost()),
         steps.undoable(flight),
         steps.repeatable(flight),
-        change);
+        change,
+        seat == null ? null : seat.part());
+  }
+
+  @NotNull
+  private Map<UUID, UserReferenceDto> tickersOf(@NotNull LoadedFlight loaded) {
+    Set<UUID> members =
+        loaded.loadings().stream()
+            .map(FlightLoading::getTickedBy)
+            .filter(Objects::nonNull)
+            .collect(Collectors.toSet());
+    return members.isEmpty() ? Map.of() : missions.namesOf(members);
+  }
+
+  /** Reads what others named as it is called at present; only the member's own name is a copy. */
+  @Nullable
+  private String nameOf(@NotNull Flight flight, @Nullable MissionFlightDesk.Seat seat) {
+    return switch (flight.getSourceKind()) {
+      case SAVED -> flight.getSourceName();
+      case UNIT -> units.nameOf(Objects.requireNonNull(flight.getSourceId())).orElse(null);
+      case MISSION -> Objects.requireNonNull(seat).routeName();
+      case COMPUTED, SHARED -> null;
+    };
   }
 
   @Nullable
@@ -114,7 +151,9 @@ class FlightViews {
 
   @NotNull
   private static FlightLoadingJob describe(
-      @NotNull FlightLoading loading, @NotNull Map<UUID, String> names) {
+      @NotNull FlightLoading loading,
+      @NotNull Map<UUID, String> names,
+      @NotNull Map<UUID, UserReferenceDto> tickers) {
     FlownTrade job = loading.job();
     Long version = loading.getVersion();
     return new FlightLoadingJob(
@@ -128,12 +167,16 @@ class FlightViews {
         RouteDescriber.money(job.plannedPrice()),
         job.actual() == null ? null : (Integer) job.actual().scu(),
         job.actual() == null ? null : RouteDescriber.money(job.actual().price()),
-        version == null ? 0 : version);
+        version == null ? 0 : version,
+        loading.getTickedBy() == null ? null : tickers.get(loading.getTickedBy()));
   }
 
   @NotNull
   private List<FlightShip> shipsOf(
-      @NotNull Flight flight, @NotNull FlightState state, @NotNull Map<UUID, String> names) {
+      @NotNull Flight flight,
+      @NotNull FlightState state,
+      @NotNull Map<UUID, String> names,
+      boolean isOpen) {
     FlightShips.Today today = ships.today(flight);
     List<ShipAccount> accounts = state.done().ships();
     List<@Nullable Long> cash = state.cashAtHand();
@@ -144,7 +187,7 @@ class FlightViews {
               atHand == null ? null : RouteDescriber.money(atHand),
               cargoOf(accounts.get(ship), names),
               today.gone().contains(ship),
-              today.changed().contains(ship));
+              isOpen && today.changed().contains(ship));
         })
         .toList();
   }

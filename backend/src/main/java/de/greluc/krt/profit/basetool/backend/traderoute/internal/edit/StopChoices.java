@@ -36,6 +36,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.TravelLegTimes;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search.ExtraTrade;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search.OnwardHop;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search.StopSuggestion;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.PlannedTrade;
 import java.time.Clock;
 import java.util.Comparator;
 import java.util.List;

@@ -34,7 +34,10 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.LoadingMode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.LocationKind;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingAggregate;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingObject;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteObjective;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipDrive;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipValues;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.StopEstimate;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.StopViolation;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRoute;
@@ -62,9 +65,12 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search.R
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search.ShipHandling;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search.ShipResult;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search.TradeLine;
+import de.greluc.krt.profit.basetool.backend.travel.TestDrives;
 import de.greluc.krt.profit.basetool.backend.travel.api.ClosedTunnel;
 import de.greluc.krt.profit.basetool.backend.travel.api.ClosureReason;
 import de.greluc.krt.profit.basetool.backend.travel.api.Detour;
+import de.greluc.krt.profit.basetool.backend.travel.api.DriveEstimate;
+import de.greluc.krt.profit.basetool.backend.travel.api.DriveSource;
 import de.greluc.krt.profit.basetool.backend.travel.api.PathPoint;
 import de.greluc.krt.profit.basetool.backend.travel.api.PathSection;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelConditions;
@@ -304,6 +310,27 @@ class RouteDescriberTest {
   }
 
   @Test
+  void aStandInOfOneShipMarksTheRouteAsAnEstimate() {
+    RouteJobShip known = ship(false, Set.of());
+
+    assertThat(estimatedWith(known, known)).isFalse();
+    assertThat(estimatedWith(known, ship(false, Set.of(DriveEstimate.SUBSTITUTE_VALUES)))).isTrue();
+    assertThat(estimatedWith(known, ship(true, Set.of()))).isTrue();
+  }
+
+  private boolean estimatedWith(RouteJobShip... ships) {
+    ResolvedRequest request = request(Set.of(), RouteRatings.NONE, List.of(ships));
+    return describer.describe(List.of(route(1.0)), request).getFirst().estimated();
+  }
+
+  private static RouteJobShip ship(boolean scuEstimated, Set<DriveEstimate> estimates) {
+    RouteShipDrive drive =
+        new RouteShipDrive(ORE, DriveSource.FACTORY, false, estimates, TestDrives.TS_2, null);
+    return new RouteJobShip(
+        ORE, null, 100, new RouteShipValues(100, List.of(), scuEstimated, drive), null);
+  }
+
+  @Test
   void aForcedTerminalTheRouteDoesNotVisitIsNamed() {
     UUID elsewhere = new UUID(0, 3);
     ResolvedRequest request = request(Set.of(MINE, elsewhere));
@@ -389,6 +416,11 @@ class RouteDescriberTest {
   }
 
   private static ResolvedRequest request(Set<UUID> forced, RouteRatings ratings) {
+    return request(forced, ratings, List.of());
+  }
+
+  private static ResolvedRequest request(
+      Set<UUID> forced, RouteRatings ratings, List<RouteJobShip> ships) {
     RouteSnapshot snapshot =
         new RouteSnapshot(
             Set.of(),
@@ -407,7 +439,7 @@ class RouteDescriberTest {
         data,
         snapshot,
         TravelConditions.WITHOUT_SHIP,
-        List.of(),
+        ships,
         0);
   }
 

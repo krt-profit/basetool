@@ -97,9 +97,10 @@ public record ComputedRoute(@NotNull RoutePlan plan, @NotNull @Unmodifiable List
   }
 
   /**
-   * Whether the time of a leg or a stop is an estimate for one of the reasons of REQ-TRADE-016.
+   * Whether the time of a leg or a stop is an estimate for one of the reasons of REQ-TRADE-016. The
+   * ships have reasons of their own.
    *
-   * @return {@code false} when every value behind the duration is known
+   * @return {@code false} when every value behind these times is known
    */
   public boolean isEstimated() {
     return known().anyMatch(leg -> !leg.estimates().isEmpty())

@@ -34,7 +34,7 @@ import org.jetbrains.annotations.Nullable;
  * @param owner the hangar ship's owner as a peer sees them, or {@code null} without one
  * @param ownerOnRoster whether that owner is a registered participant of the mission
  * @param ownShip whether the hangar ship is the caller's own
- * @param aboard whether the caller owns the ship or belongs to the unit's crew
+ * @param aboard whether the caller flies the unit, by the rule of {@link MissionPart#unitIds()}
  */
 public record RouteUnit(
     @NotNull UUID id,

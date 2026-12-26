@@ -54,8 +54,8 @@ the member opens the form, not on a timer.
 
 `GET /exchange/v1/trade-routes/settings` — the minutes a stop costs beside loading, per kind of
 place, and the minutes every further ship of a convoy adds. It answers the defaults where the
-member set none. Every computation uses these values. A client cannot change them; the member does
-that in the Basetool.
+member set none. Every computation uses these values unless its request carries
+[`stopTimes`](#searching). A client cannot change them; the member does that in the Basetool.
 
 ```json
 {
@@ -108,6 +108,10 @@ the value of a fresh form in the Basetool, never of the member's last one.
   `403 SCOPE_MISSING`.
 - A hangar ship counts with its **default loadout**, and `defaultLoadouts` in the job says so.
   Asking for `ACTIVE` or a stored loadout is `403 SCOPE_MISSING`.
+- `stopTimes` computes this route with other minutes than the member's own, 0 to 120 per kind of
+  place. It replaces **all** of the member's own: what it leaves out has the Basetool's default, so
+  start from the [member's times](#the-members-times) to change a single one. It is stored with a
+  flight, never with a saved route.
 - `maxStops` is 2 up to the search limit, 10 by default; above it:
   `400 TRADE_ROUTE_N_ABOVE_SEARCH_LIMIT`, above 100 `400 SCHEMA_INVALID`.
 - `objective` is `MAX_PROFIT`, with an optional `timeLimitMinutes`, `PROFIT_PER_HOUR`, or
@@ -186,11 +190,14 @@ names the job as its `base` and sends no `request`; it keeps the values.
 `routes` is empty when nothing fits; `refusal` then holds the code that says why, or `null` when the
 filters simply leave no trade.
 
+- `result.dataAt` tells when the prices were last synced. Show it beside the route. It is absent when
+  nobody knows.
 - Money is an integer of whole aUEC, a time whole seconds, a distance whole metres.
 - `duration.seconds` is `null` when the duration is unknown; `estimated` marks one that rests on an
   estimate. `reasons` holds the codes for either: `ORBIT_DISTANCE`, `SURROUNDING_POSITION`,
-  `BODY_CENTRE`, `SURFACE_ARC`, `NO_DISTANCE`, `NO_PATH`, `NO_TUNNEL`, `DEFAULT_LOADING_VALUES`
-  and `MISSING_BOX_SIZES`.
+  `BODY_CENTRE`, `SURFACE_ARC`, `NO_DISTANCE`, `NO_PATH`, `NO_TUNNEL`, `DEFAULT_LOADING_VALUES`,
+  `MISSING_BOX_SIZES`, and for a ship `SUBSTITUTE_VALUES`, `STALE_LOADOUT_ENTRY` and
+  `EMPTY_LOADOUT_SLOT` (its quantum drive) and `CARGO_GRID_CAPACITY` (its hold).
 - `stops[].trades` tells what is bought and sold there; `lots` is the cargo plan, each lot from one
   stop to another. `scuPerShip` follows the order of the job's `ships`.
 - `stops[].loadingModes` tells how the ships load and unload there. `autoLoadFee` is what the

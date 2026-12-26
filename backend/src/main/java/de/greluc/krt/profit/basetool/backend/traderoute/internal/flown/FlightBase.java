@@ -19,8 +19,12 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.flown;
 
+import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightDevice;
+import java.util.Set;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
 
 /**
  * A flight an edit starts from (REQ-TRADE-145).
@@ -29,9 +33,54 @@ import org.jetbrains.annotations.NotNull;
  * @param routeCounter the counter of its stops, its plan and its marks
  * @param dataVersion the data its plan was computed on
  * @param state how the flight stands
+ * @param byRole whether the member may write to it by a role alone, which only a request can tell
+ * @param device the kind of device it is edited on, or {@code null} without one
+ * @param concealed the positions of the ships whose drive the member may not see (REQ-TRADE-104)
  */
 public record FlightBase(
     @NotNull UUID flightId,
     long routeCounter,
     @NotNull String dataVersion,
-    @NotNull FlightState state) {}
+    @NotNull FlightState state,
+    boolean byRole,
+    @Nullable FlightDevice device,
+    @NotNull @Unmodifiable Set<Integer> concealed) {
+
+  /** Copies the positions. */
+  public FlightBase {
+    concealed = Set.copyOf(concealed);
+  }
+
+  /**
+   * Keeps how the member came to write to it.
+   *
+   * @param role whether a role alone allows it
+   * @return the same flight
+   */
+  @NotNull
+  public FlightBase withByRole(boolean role) {
+    return new FlightBase(flightId, routeCounter, dataVersion, state, role, device, concealed);
+  }
+
+  /**
+   * Keeps what the member may not see of its ships.
+   *
+   * @param positions the ships whose drive is concealed
+   * @return the same flight
+   */
+  @NotNull
+  public FlightBase withConcealed(@NotNull Set<Integer> positions) {
+    return new FlightBase(flightId, routeCounter, dataVersion, state, byRole, device, positions);
+  }
+
+  /**
+   * Keeps on what the member edits it.
+   *
+   * @param on the kind of device, or {@code null} without one
+   * @return the same flight
+   */
+  @NotNull
+  public FlightBase withDevice(@Nullable FlightDevice on) {
+    return new FlightBase(flightId, routeCounter, dataVersion, state, byRole, on, concealed);
+  }
+}

@@ -47,6 +47,7 @@ import org.jetbrains.annotations.Unmodifiable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Keeps each member's own saved routes (REQ-TRADE-080 to REQ-TRADE-083). A route of another member
@@ -65,6 +66,7 @@ public class SavedRouteService implements MemberRoutes {
   private final SourceRoutes sources;
   private final AuditRecorder auditRecorder;
   private final TradeRouteLiveSync liveSync;
+  private final TransactionTemplate transaction;
   private final Clock clock;
 
   @Override
@@ -106,13 +108,15 @@ public class SavedRouteService implements MemberRoutes {
    * @throws TradeRouteProblemException when the member has no such route, or keeps too many already
    */
   @NotNull
-  @Transactional
   public SavedRouteSummary save(@NotNull JobOwner owner, @NotNull SavedRouteCreateRequest request) {
-    requireRoom(owner.memberId());
-    return created(
-        owner.memberId(),
-        sources.contentOf(request.source(), owner),
-        new SavedRouteLabel(request.name(), request.note()));
+    transaction.executeWithoutResult(_ -> requireRoom(owner.memberId()));
+    RouteContent content = sources.contentOf(request.source(), owner);
+    return transaction.execute(_ -> {
+      requireRoom(owner.memberId());
+      sources.requireUnchanged(request.source(), owner);
+      return created(
+          owner.memberId(), content, new SavedRouteLabel(request.name(), request.note()));
+    });
   }
 
   /**
@@ -193,17 +197,28 @@ public class SavedRouteService implements MemberRoutes {
    *     stale
    */
   @NotNull
-  @Transactional
   public SavedRouteSummary replaceContent(
+      @NotNull JobOwner owner, @NotNull UUID routeId, @NotNull SavedRouteContentRequest request) {
+    transaction.executeWithoutResult(_ -> lockCurrent(owner, routeId, request));
+    RouteContent content = sources.contentOf(request.source(), owner);
+    return transaction.execute(_ -> {
+      SavedRoute route = lockCurrent(owner, routeId, request);
+      sources.requireUnchanged(request.source(), owner);
+      route.setContent(content);
+      route.setContentVersion(route.getContentVersion() + 1);
+      route.setLastOpen(ReopenedRoute.State.COMPUTABLE);
+      return written(
+          route, TradeRouteAuditEventType.SAVED_ROUTE_CONTENT_REPLACED, route.getContentVersion());
+    });
+  }
+
+  @NotNull
+  private SavedRoute lockCurrent(
       @NotNull JobOwner owner, @NotNull UUID routeId, @NotNull SavedRouteContentRequest request) {
     SavedRoute route = lockOwn(owner.memberId(), routeId);
     OptimisticLock.checkRequired(
         route.getContentVersion(), request.contentVersion(), SavedRoute.class, routeId);
-    route.setContent(sources.contentOf(request.source(), owner));
-    route.setContentVersion(route.getContentVersion() + 1);
-    route.setLastOpen(ReopenedRoute.State.COMPUTABLE);
-    return written(
-        route, TradeRouteAuditEventType.SAVED_ROUTE_CONTENT_REPLACED, route.getContentVersion());
+    return route;
   }
 
   /**

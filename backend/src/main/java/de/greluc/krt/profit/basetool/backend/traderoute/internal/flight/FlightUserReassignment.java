@@ -23,7 +23,6 @@ import de.greluc.krt.profit.basetool.backend.platform.api.OwnedRows;
 import de.greluc.krt.profit.basetool.backend.platform.api.OwnedRowsMover;
 import de.greluc.krt.profit.basetool.backend.platform.api.OwnedRowsReassignment;
 import de.greluc.krt.profit.basetool.backend.platform.api.PreparedUserReassignmentParticipant;
-import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightOutcome;
 import java.util.List;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
@@ -71,7 +70,8 @@ class FlightUserReassignment extends OwnedRowsReassignment
         POSITION,
         List.of(
             OwnedRows.of("trade_route_flight", "user_id"),
-            OwnedRows.of("trade_route_flight_history", "user_id")),
+            OwnedRows.of("trade_route_flight_history", "user_id"),
+            OwnedRows.of("trade_route_flight_loading", "ticked_by")),
         List.of());
     this.repository = repository;
     this.history = history;
@@ -90,8 +90,9 @@ class FlightUserReassignment extends OwnedRowsReassignment
     if (repository.countByUserId(target) > 0) {
       repository
           .lockByUserId(source)
-          .ifPresent(flight -> ending.end(flights.loaded(flight), FlightOutcome.ABANDONED));
+          .ifPresent(flight -> ending.end(flights.loaded(flight), FlightEnd.ABANDONED, null));
     }
+    history.clearSharedStarts(source, target);
     List<Moved> moved = super.reassign(source, target);
     history.deleteBeyond(target, FlightEnding.MOST_KEPT);
     return moved;

@@ -40,6 +40,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCod
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteStop;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteWorld;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.PlannedTrade;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
@@ -124,6 +125,66 @@ class FlightEditTest {
     flight.tick(1, "ore", SALE);
 
     assertThat(routeOf(replan()).seconds()).isCloseTo(planned, Offset.offset(1e-6));
+  }
+
+  @Test
+  void aStopMovedAwayAndBackRestoresTheLastFullPlan() {
+    start(false, "A", "B", "C");
+    List<String> planned = cargo(flight.state().route());
+
+    TradeRoute moved = routeOf(edit(RouteCargoMode.KEEP, "A", "C", "B"));
+    assertThat(cargo(moved)).containsExactly("ore A>B 100");
+    assertThat(changes(moved))
+        .containsExactly("KEPT ore A>B 100>100", "NOT_SELLABLE_AS_PLANNED gas B>C 100>0");
+    TradeRoute back = routeOf(edit(RouteCargoMode.KEEP, "A", "B", "C"));
+
+    assertThat(cargo(back)).containsExactlyElementsOf(planned);
+    assertThat(changes(back)).containsExactly("KEPT ore A>B 100>100", "KEPT gas B>C 100>100");
+  }
+
+  @Test
+  void theCargoAboardFindsItsSaleAgainOnceTheStopIsBack() {
+    start(false, "A", "B", "C");
+    flight.tick(0, "ore", PURCHASE);
+
+    TradeRoute without = routeOf(edit(RouteCargoMode.KEEP, "A", "C"));
+    assertThat(cargo(without)).containsExactly("ore A>C 100");
+    TradeRoute back = routeOf(edit(RouteCargoMode.KEEP, "A", "B", "C"));
+
+    assertThat(cargo(back)).containsExactly("ore A>B 100", "gas B>C 100");
+  }
+
+  @Test
+  void whatWasBoughtAfterACutStaysWithTheSaleItWasBoughtFor() {
+    start(false, "A", "B", "C");
+    List<RouteMark> demand =
+        List.of(
+            new RouteMark(id("C"), id("ore"), SALE, 40),
+            new RouteMark(id("B"), id("ore"), SALE, 60),
+            new RouteMark(id("B"), id("gas"), PURCHASE, 60));
+    TradeRoute shared =
+        routeOf(
+            desk.replan(
+                new RouteEdit(flight.base(), null, null, demand, null), RouteCargoMode.REPLAN));
+    assertThat(cargo(shared)).contains("ore A>B 60", "ore A>C 40");
+    assertThat(cargo(routeOf(edit(RouteCargoMode.KEEP, "A", "C")))).containsExactly("ore A>C 40");
+    flight.tick(0, "ore", PURCHASE);
+
+    TradeRoute back = routeOf(edit(RouteCargoMode.KEEP, "A", "B", "C"));
+
+    assertThat(cargo(back)).contains("ore A>C 40").doesNotContain("ore A>B 60");
+  }
+
+  @Test
+  void aNewPlanIsTheOneAKeptPlanRefersTo() {
+    start(false, "A", "B", "C");
+    edit(RouteCargoMode.KEEP, "A", "C", "B");
+    TradeRoute anew = routeOf(edit(RouteCargoMode.REPLAN, "A", "C"));
+    assertThat(cargo(anew)).containsExactly("ore A>C 100");
+
+    TradeRoute back = routeOf(edit(RouteCargoMode.KEEP, "A", "B", "C"));
+
+    assertThat(cargo(back)).containsExactly("ore A>C 100");
   }
 
   @Test

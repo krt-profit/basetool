@@ -27,6 +27,7 @@ import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import de.greluc.krt.profit.basetool.backend.support.HeldRows;
 import de.greluc.krt.profit.basetool.backend.traderoute.CommittedTradeMarket;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightDevice;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightHistoryDetail;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightLoadingJob;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightMarksRequest;
@@ -34,6 +35,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightOutcome;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightSourceKind;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightStartRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightStepRequest;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightTickRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.MemberFlight;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteBase;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJob;
@@ -237,15 +239,15 @@ class FlightsTest {
     assertThat(FlightWorld.terminals(edited)).containsExactly(a, b, c);
     assertThat(edited.routeCounter()).isEqualTo(flight.routeCounter() + 1);
     assertThat(edited.undoSteps()).isEqualTo(1);
-    MemberFlight undone = changes.undo(world.owner, flight.id(), edited.routeCounter());
+    MemberFlight undone = changes.undo(world.writer, flight.id(), edited.routeCounter());
     assertThat(undone.route()).isEqualTo(flight.route());
     assertThat(undone.redoSteps()).isEqualTo(1);
-    MemberFlight redone = changes.redo(world.owner, flight.id(), undone.routeCounter());
+    MemberFlight redone = changes.redo(world.writer, flight.id(), undone.routeCounter());
     assertThat(redone.route()).isEqualTo(edited.route());
     assertThat(redone.redoSteps()).isZero();
-    MemberFlight nothingLeft = changes.redo(world.owner, flight.id(), redone.routeCounter());
+    MemberFlight nothingLeft = changes.redo(world.writer, flight.id(), redone.routeCounter());
     assertThat(nothingLeft).isEqualTo(redone);
-    isStale(() -> changes.undo(world.owner, flight.id(), flight.routeCounter()));
+    isStale(() -> changes.undo(world.writer, flight.id(), flight.routeCounter()));
 
     MemberFlight ticked = world.tick(redone, job(redone, 0, ore, TradeSide.PURCHASE));
 
@@ -313,9 +315,9 @@ class FlightsTest {
 
     MemberFlight marked = mark(back, List.of(new RouteMark(c, gas, TradeSide.SALE, 0)));
     assertThat(job(marked, 0, ore, TradeSide.PURCHASE)).isEqualTo(open);
-    MemberFlight undone = changes.undo(world.owner, flight.id(), marked.routeCounter());
+    MemberFlight undone = changes.undo(world.writer, flight.id(), marked.routeCounter());
     assertThat(job(undone, 0, ore, TradeSide.PURCHASE)).isEqualTo(open);
-    MemberFlight redone = changes.redo(world.owner, flight.id(), undone.routeCounter());
+    MemberFlight redone = changes.redo(world.writer, flight.id(), undone.routeCounter());
     assertThat(job(redone, 0, ore, TradeSide.PURCHASE)).isEqualTo(open);
 
     MemberFlight ticked = world.tick(redone, open);
@@ -371,12 +373,11 @@ class FlightsTest {
     UUID entry = ending.abandon(world.owner, flight.id(), flight.routeCounter());
 
     RouteJob again = history.planAgain(world.owner, entry);
-    SavedRouteSummary kept =
-        history.save(world.member(), entry, new SavedRouteLabel("Ore run", null));
+    SavedRouteSummary kept = history.save(world.owner, entry, new SavedRouteLabel("Ore run", null));
 
     assertThat(again.ships()).hasSize(1);
     assertThat(kept.title()).isEqualTo(flight.route().title());
-    assertThat(kept.seconds()).isNull();
+    assertThat(kept.profit()).isEqualByComparingTo("7000");
     refuses(TradeRouteProblemCode.TRADE_ROUTE_NO_FLIGHT, () -> changes.show(world.member()));
     history.delete(world.member(), entry);
     assertThatThrownBy(() -> history.show(world.member(), entry))
@@ -482,9 +483,16 @@ class FlightsTest {
             new SavedRouteCreateRequest(new RouteBase(planned.id(), 0), "Ore run", null, null));
     MemberFlight flight =
         starting.start(
-            world.owner,
+            world.writer,
             new FlightStartRequest(
-                planned.id(), 0, FlightSourceKind.SAVED, route.id(), null, null, null));
+                UUID.randomUUID(),
+                planned.id(),
+                0,
+                FlightSourceKind.SAVED,
+                route.id(),
+                null,
+                null,
+                null));
     world.edited(flight, a, b, c);
     MemberFlight edited = changes.show(world.member());
 
@@ -582,7 +590,7 @@ class FlightsTest {
     assertThat(without.ships()).isEqualTo(flight.ships());
     MemberFlight ticked = world.tick(without, job(without, 0, ore, TradeSide.PURCHASE), 50, null);
     assertThat(ticked.change()).isNotNull();
-    MemberFlight taken = changes.takeShips(world.owner, flight.id(), ticked.routeCounter());
+    MemberFlight taken = changes.takeShips(world.writer, flight.id(), ticked.routeCounter());
     assertThat(taken.ships()).isEqualTo(flight.ships());
   }
 
@@ -602,7 +610,12 @@ class FlightsTest {
     MemberFlight changed = changes.show(world.member());
     assertThat(changed.shipStates().getFirst().valuesChanged()).isTrue();
     assertThat(job(changed, 0, ore, TradeSide.PURCHASE).plannedScu()).isEqualTo(100);
-    MemberFlight taken = changes.takeShips(world.owner, flight.id(), changed.routeCounter());
+    MemberFlight taken =
+        changes.takeShips(
+            new FlightWriter(world.owner, FlightDevice.DESKTOP),
+            flight.id(),
+            changed.routeCounter());
+    assertThat(taken.lastDevice()).isEqualTo(FlightDevice.DESKTOP);
 
     assertThat(job(taken, 0, ore, TradeSide.PURCHASE).plannedScu()).isEqualTo(80);
     assertThat(taken.shipStates().getFirst().valuesChanged()).isFalse();
@@ -610,8 +623,70 @@ class FlightsTest {
     hold(type.getId(), 60);
     refuses(
         TradeRouteProblemCode.TRADE_ROUTE_FLIGHT_CARGO_ABOARD,
-        () -> changes.takeShips(world.owner, flight.id(), loaded.routeCounter()));
+        () -> changes.takeShips(world.writer, flight.id(), loaded.routeCounter()));
     assertThat(changes.show(world.member()).ships()).isEqualTo(taken.ships());
+  }
+
+  @Test
+  void aShipToldAnotherReasonButTheSameValuesHasNotChanged() {
+    var type = world.hangar.shipType("Hauler", true, CommittedTradeMarket::makeHauler);
+    var ship = world.hangar.ship(world.hangar.member("two"), type);
+    jdbc.update("UPDATE ship SET owner_id = ? WHERE id = ?", world.member(), ship.getId());
+    MemberFlight flight =
+        world.flying(
+            FlightWorld.requestOf(
+                new RouteShipEntry(null, null, ship.getId(), null, 0, null, null, null)),
+            a,
+            c);
+    boolean estimated = flight.ships().getFirst().values().scuEstimated();
+    jdbc.update(
+        "UPDATE trade_route_flight SET ships = jsonb_set(ships, '{0,values,scuEstimated}',"
+            + " to_jsonb(?)) WHERE id = ?",
+        !estimated,
+        flight.id());
+
+    MemberFlight told = changes.show(world.member());
+
+    assertThat(told.ships().getFirst().values().scuEstimated()).isNotEqualTo(estimated);
+    assertThat(told.shipStates().getFirst().valuesChanged()).isFalse();
+  }
+
+  @Test
+  void everyWriteShowsTheKindOfDeviceItCameFrom() {
+    FlightWriter phone = new FlightWriter(world.owner, FlightDevice.PHONE);
+    FlightWriter desktop = new FlightWriter(world.owner, FlightDevice.DESKTOP);
+    MemberFlight flight = world.flying(a, c);
+    assertThat(flight.lastDevice()).isNull();
+
+    MemberFlight moved = progress.step(phone, flight.id(), new FlightStepRequest(0, 1, 0));
+    assertThat(moved.lastDevice()).isEqualTo(FlightDevice.PHONE);
+    MemberFlight back = progress.step(desktop, flight.id(), new FlightStepRequest(1, 0, 1));
+    assertThat(back.lastDevice()).isEqualTo(FlightDevice.DESKTOP);
+    FlightLoadingJob buys = job(back, 0, ore, TradeSide.PURCHASE);
+    MemberFlight ticked =
+        progress.tick(
+            phone, flight.id(), buys.id(), new FlightTickRequest(true, null, null, buys.version()));
+    assertThat(ticked.lastDevice()).isEqualTo(FlightDevice.PHONE);
+    RouteMark mark = new RouteMark(c, gas, TradeSide.SALE, 0);
+    MemberFlight marked =
+        changes.mark(
+            desktop, flight.id(), new FlightMarksRequest(List.of(mark), ticked.routeCounter()));
+    assertThat(marked.lastDevice()).isEqualTo(FlightDevice.DESKTOP);
+    MemberFlight undone = changes.undo(phone, flight.id(), marked.routeCounter());
+    assertThat(undone.lastDevice()).isEqualTo(FlightDevice.PHONE);
+    MemberFlight redone = changes.redo(world.writer, flight.id(), undone.routeCounter());
+    assertThat(redone.lastDevice()).isNull();
+  }
+
+  @Test
+  void anEditJobShowsTheKindOfDeviceItWasStartedOn() {
+    MemberFlight flight = world.flying(a, c);
+
+    world.edited(flight, FlightDevice.PHONE, a, b, c);
+
+    MemberFlight edited = changes.show(world.member());
+    assertThat(FlightWorld.terminals(edited)).containsExactly(a, b, c);
+    assertThat(edited.lastDevice()).isEqualTo(FlightDevice.PHONE);
   }
 
   @Test
@@ -639,13 +714,13 @@ class FlightsTest {
     refuses(TradeRouteProblemCode.TRADE_ROUTE_NO_FLIGHT, () -> changes.show(other.memberId()));
     refuses(
         TradeRouteProblemCode.TRADE_ROUTE_NO_FLIGHT,
-        () -> progress.step(other, mine.id(), new FlightStepRequest(0, 1)));
+        () -> progress.step(FlightWriter.of(other), mine.id(), new FlightStepRequest(0, 1, 0)));
     refuses(
         TradeRouteProblemCode.TRADE_ROUTE_NO_FLIGHT,
         () -> ending.abandon(other, mine.id(), mine.routeCounter()));
     refuses(
         TradeRouteProblemCode.TRADE_ROUTE_NO_FLIGHT,
-        () -> changes.undo(other, mine.id(), mine.routeCounter()));
+        () -> changes.undo(FlightWriter.of(other), mine.id(), mine.routeCounter()));
     assertThatThrownBy(() -> history.show(other.memberId(), entry))
         .isInstanceOf(NotFoundException.class);
     assertThatThrownBy(() -> history.delete(other.memberId(), entry))
@@ -655,8 +730,9 @@ class FlightsTest {
 
   private MemberFlight start(UUID job, UUID replaced) {
     return starting.start(
-        world.owner,
-        new FlightStartRequest(job, 0, FlightSourceKind.COMPUTED, null, null, replaced, null));
+        world.writer,
+        new FlightStartRequest(
+            UUID.randomUUID(), job, 0, FlightSourceKind.COMPUTED, null, null, replaced, null));
   }
 
   private double loadingConflicts() {
@@ -678,12 +754,13 @@ class FlightsTest {
   }
 
   private MemberFlight step(MemberFlight flight, int from, int to) {
-    return progress.step(world.owner, flight.id(), new FlightStepRequest(from, to));
+    int counter = changes.show(world.member()).stepCounter();
+    return progress.step(world.writer, flight.id(), new FlightStepRequest(from, to, counter));
   }
 
   private MemberFlight mark(MemberFlight flight, List<RouteMark> marks) {
     return changes.mark(
-        world.owner, flight.id(), new FlightMarksRequest(marks, flight.routeCounter()));
+        world.writer, flight.id(), new FlightMarksRequest(marks, flight.routeCounter()));
   }
 
   private static FlightLoadingJob job(

@@ -28,5 +28,7 @@ public enum FlightSourceKind {
   /** A route of an org unit. */
   UNIT,
   /** A route opened by its share code. */
-  SHARED
+  SHARED,
+  /** The stored plan of a mission route, flown by its fleet (REQ-TRADE-136). */
+  MISSION
 }

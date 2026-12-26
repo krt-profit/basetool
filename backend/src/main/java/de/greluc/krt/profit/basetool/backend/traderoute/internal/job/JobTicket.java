@@ -93,6 +93,7 @@ public record JobTicket(
         run.ahead(),
         run.improvements(),
         run.result(),
-        MemberHoldings.of(request, ships).and(basedOn));
+        MemberHoldings.of(request, ships).and(basedOn),
+        target != null);
   }
 }

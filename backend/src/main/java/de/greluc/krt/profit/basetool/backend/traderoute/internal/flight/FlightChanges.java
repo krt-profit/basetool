@@ -33,6 +33,8 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.function.IntFunction;
+import java.util.function.Predicate;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.stereotype.Service;
@@ -83,7 +85,7 @@ public class FlightChanges {
   /**
    * Replaces the marks; the plan stays until the member asks for another one.
    *
-   * @param owner who marks
+   * @param writer who marks
    * @param flightId the flight
    * @param request all marks
    * @return the flight
@@ -93,8 +95,8 @@ public class FlightChanges {
   @NotNull
   @Transactional
   public MemberFlight mark(
-      @NotNull JobOwner owner, @NotNull UUID flightId, @NotNull FlightMarksRequest request) {
-    LoadedFlight loaded = locked(owner, flightId, request.routeCounter());
+      @NotNull FlightWriter writer, @NotNull UUID flightId, @NotNull FlightMarksRequest request) {
+    LoadedFlight loaded = locked(writer.owner(), flightId, request.routeCounter());
     FlightPlan plan = loaded.flight().getPlan();
     List<RouteMark> before = plan.getRoute().marks();
     int openStop = loaded.position().openStop();
@@ -108,13 +110,21 @@ public class FlightChanges {
       return views.of(loaded, null);
     }
     steps.keep(loaded.flight());
-    return written(flights.replacePlan(loaded, plan.withMarks(request.marks())), owner);
+    return written(
+        flights.replacePlan(loaded, plan.withMarks(request.marks())),
+        writer,
+        new FlightEvent.MarksChanged(
+            marksOf(request.marks(), mark -> !before.contains(mark), loaded.terminals()),
+            marksOf(
+                before,
+                mark -> request.marks().stream().noneMatch(kept -> isSamePlace(kept, mark)),
+                loaded.terminals())));
   }
 
   /**
    * Takes the last edit back; without one nothing changes.
    *
-   * @param owner who asks
+   * @param writer who asks
    * @param flightId the flight
    * @param routeCounter the counter the caller sees
    * @return the flight
@@ -122,14 +132,19 @@ public class FlightChanges {
    */
   @NotNull
   @Transactional
-  public MemberFlight undo(@NotNull JobOwner owner, @NotNull UUID flightId, long routeCounter) {
-    return stepped(locked(owner, flightId, routeCounter), steps::undo, owner);
+  public MemberFlight undo(
+      @NotNull FlightWriter writer, @NotNull UUID flightId, long routeCounter) {
+    return stepped(
+        locked(writer.owner(), flightId, routeCounter),
+        steps::undo,
+        writer,
+        FlightEvent.Undone::new);
   }
 
   /**
    * Repeats the last undone edit; without one nothing changes.
    *
-   * @param owner who asks
+   * @param writer who asks
    * @param flightId the flight
    * @param routeCounter the counter the caller sees
    * @return the flight
@@ -137,15 +152,20 @@ public class FlightChanges {
    */
   @NotNull
   @Transactional
-  public MemberFlight redo(@NotNull JobOwner owner, @NotNull UUID flightId, long routeCounter) {
-    return stepped(locked(owner, flightId, routeCounter), steps::redo, owner);
+  public MemberFlight redo(
+      @NotNull FlightWriter writer, @NotNull UUID flightId, long routeCounter) {
+    return stepped(
+        locked(writer.owner(), flightId, routeCounter),
+        steps::redo,
+        writer,
+        FlightEvent.Redone::new);
   }
 
   /**
    * Takes over what the hangar ships can do today and plans the rest anew. The edits before belong
    * to other ships and cannot be undone any more.
    *
-   * @param owner who asks
+   * @param writer who asks
    * @param flightId the flight
    * @param routeCounter the counter the caller sees
    * @return the flight with the difference the new plan made
@@ -155,15 +175,16 @@ public class FlightChanges {
   @NotNull
   @Transactional
   public MemberFlight takeShips(
-      @NotNull JobOwner owner, @NotNull UUID flightId, long routeCounter) {
-    LoadedFlight loaded = locked(owner, flightId, routeCounter);
+      @NotNull FlightWriter writer, @NotNull UUID flightId, long routeCounter) {
+    LoadedFlight loaded = locked(writer.owner(), flightId, routeCounter);
     Flight flight = loaded.flight();
-    List<RouteJobShip> today = ships.readToday(flight);
-    requireRoom(loaded, today);
-    flight.setShips(today);
+    FlightShips.Taken today = ships.readToday(flight, writer.owner().memberId());
+    requireRoom(loaded, today.ships());
+    flight.setShips(today.ships());
+    flight.setPlan(flight.getPlan().withRequest(today.request()));
     steps.clear(flight);
     TradeRouteResult result =
-        replanning.replan(loaded.base(), owner).orElseThrow(FlightChanges::notPlannable);
+        replanning.replan(loaded.base(), writer.owner()).orElseThrow(FlightChanges::notPlannable);
     LoadedFlight replanned =
         flights.replacePlan(
             loaded,
@@ -172,7 +193,7 @@ public class FlightChanges {
                 result.routes().getFirst(),
                 result.dataVersion(),
                 loaded.position().openStop()));
-    flights.write(replanned, owner);
+    flights.write(replanned, writer, new FlightEvent.Edited(null, replanned.terminals().size()));
     return views.of(replanned, result.routes().getFirst().change());
   }
 
@@ -191,7 +212,7 @@ public class FlightChanges {
 
   @NotNull
   private LoadedFlight locked(@NotNull JobOwner owner, @NotNull UUID flightId, long routeCounter) {
-    LoadedFlight loaded = flights.lock(flightId, owner.memberId());
+    LoadedFlight loaded = flights.lock(flightId, owner);
     flights.requireCurrent(loaded.flight(), routeCounter);
     return loaded;
   }
@@ -200,15 +221,45 @@ public class FlightChanges {
   private MemberFlight stepped(
       @NotNull LoadedFlight loaded,
       @NotNull Function<Flight, Optional<FlightPlan>> step,
-      @NotNull JobOwner owner) {
+      @NotNull FlightWriter writer,
+      @NotNull IntFunction<FlightEvent> event) {
     return step.apply(loaded.flight())
-        .map(plan -> written(flights.replacePlan(loaded, plan), owner))
+        .map(plan ->
+            written(
+                flights.replacePlan(loaded, plan),
+                writer,
+                event.apply(LoadedFlight.terminalsOf(plan).size())))
         .orElseGet(() -> views.of(loaded, null));
   }
 
   @NotNull
-  private MemberFlight written(@NotNull LoadedFlight loaded, @NotNull JobOwner owner) {
-    flights.write(loaded, owner);
+  private static List<FlightEvent.MarksChanged.Mark> marksOf(
+      @NotNull List<RouteMark> marks,
+      @NotNull Predicate<RouteMark> wanted,
+      @NotNull List<UUID> terminals) {
+    return marks.stream()
+        .filter(wanted)
+        .map(mark -> {
+          int stop = terminals.indexOf(mark.terminalId());
+          return new FlightEvent.MarksChanged.Mark(
+              stop < 0 ? null : (Integer) stop,
+              mark.commodityId(),
+              mark.side(),
+              mark.remainingScu());
+        })
+        .toList();
+  }
+
+  private static boolean isSamePlace(@NotNull RouteMark one, @NotNull RouteMark other) {
+    return one.terminalId().equals(other.terminalId())
+        && one.commodityId().equals(other.commodityId())
+        && one.side() == other.side();
+  }
+
+  @NotNull
+  private MemberFlight written(
+      @NotNull LoadedFlight loaded, @NotNull FlightWriter writer, @NotNull FlightEvent event) {
+    flights.write(loaded, writer, event);
     return views.of(loaded, null);
   }
 

@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.edit;
 
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobKind;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteResult;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.EditedFlight;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.FlightBase;
@@ -44,11 +45,12 @@ class FlightResultWriter implements ResultWriter {
    * Names a flight as the target of a job.
    *
    * @param flight the flight as the edit found it
+   * @param block the building block that computes the edit
    * @return the target
    */
   @NotNull
-  String targetOf(@NotNull FlightBase flight) {
-    return json.writeValueAsString(EditedFlight.of(flight));
+  String targetOf(@NotNull FlightBase flight, @NotNull RouteJobKind block) {
+    return json.writeValueAsString(EditedFlight.of(flight, block));
   }
 
   @Override

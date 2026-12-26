@@ -26,10 +26,13 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTrade
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRouteRequestDto.ExchangeTradeAvoidancesDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRouteRequestDto.ExchangeTradeCommodityFiltersDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRouteRequestDto.ExchangeTradeConnectionDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRouteRequestDto.ExchangeTradeKindMinutesDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRouteRequestDto.ExchangeTradeOfferFiltersDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRouteRequestDto.ExchangeTradePlaceFiltersDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRouteRequestDto.ExchangeTradeShipEntryDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRouteRequestDto.ExchangeTradeShipLoadoutDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRouteRequestDto.ExchangeTradeStopTimesDto;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.KindMinutes;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.MonitoringFilter;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteCommodityFilters;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteOfferFilters;
@@ -39,6 +42,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipDrive;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipLoadout;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipValues;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteStopTimes;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteCatalogue;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteCatalogueReader;
 import de.greluc.krt.profit.basetool.backend.travel.api.AvoidedConnection;
@@ -133,7 +137,7 @@ class TradeRouteRequestMapper {
         offers(asked.offers()),
         avoided(asked.avoided(), at + "/avoided", references),
         Objects.requireNonNullElse(asked.plannedRuns(), 1),
-        null);
+        stopTimes(asked.stopTimes()));
   }
 
   /**
@@ -209,6 +213,20 @@ class TradeRouteRequestMapper {
             all(CatalogueTradeKind.COMMODITY, at + "/excluded", asked.excluded(), references),
             Boolean.TRUE.equals(asked.illegalAllowed()),
             Boolean.TRUE.equals(asked.warningAllowed()));
+  }
+
+  @Nullable
+  private static RouteStopTimes stopTimes(@Nullable ExchangeTradeStopTimesDto asked) {
+    return asked == null
+        ? null
+        : new RouteStopTimes(minutes(asked.stopOverheads()), minutes(asked.convoySurcharges()));
+  }
+
+  @NotNull
+  private static KindMinutes minutes(@Nullable ExchangeTradeKindMinutesDto asked) {
+    return asked == null
+        ? KindMinutes.NONE
+        : new KindMinutes(asked.spaceStation(), asked.outpost(), asked.city(), asked.other());
   }
 
   @NotNull
@@ -322,7 +340,22 @@ class TradeRouteRequestMapper {
         new ExchangeTradeAvoidancesDto(
             connections(request.avoided().connections()),
             references(request.avoided().starSystemIds())),
-        request.plannedRuns());
+        request.plannedRuns(),
+        shown(request.stopTimes()));
+  }
+
+  @Nullable
+  private static ExchangeTradeStopTimesDto shown(@Nullable RouteStopTimes times) {
+    return times == null
+        ? null
+        : new ExchangeTradeStopTimesDto(
+            shown(times.stopOverheads()), shown(times.convoySurcharges()));
+  }
+
+  @NotNull
+  private static ExchangeTradeKindMinutesDto shown(@NotNull KindMinutes minutes) {
+    return new ExchangeTradeKindMinutesDto(
+        minutes.spaceStation(), minutes.city(), minutes.outpost(), minutes.other());
   }
 
   @NotNull

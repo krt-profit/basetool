@@ -27,6 +27,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteContent;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteLiveSync;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.RouteEcho;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.RouteReopening;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.RouteWriteBack;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.StoredRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.saved.SavedRouteLabel;
@@ -52,6 +53,7 @@ public class FlightHistory {
 
   private final EndedFlightRepository history;
   private final RouteReopening reopening;
+  private final RouteWriteBack writeBack;
   private final SavedRouteService saved;
   private final TradeRouteLiveSync liveSync;
 
@@ -97,7 +99,7 @@ public class FlightHistory {
   }
 
   @NotNull
-  private static FlightHistoryDetail detailOf(@NotNull EndedFlight entry) {
+  static FlightHistoryDetail detailOf(@NotNull EndedFlight entry) {
     return new FlightHistoryDetail(
         new FlightHistoryLine(
             entry.getId(),
@@ -148,18 +150,20 @@ public class FlightHistory {
   }
 
   /**
-   * Saves the final route of an ended flight. Its times come back with the first opening.
+   * Saves the final route of an ended flight with its cargo planned anew on today's data.
    *
-   * @param memberId the member
+   * @param owner the member
    * @param entryId the entry
    * @param label what the member calls the route
    * @return the saved route
+   * @throws de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException when no
+   *     cargo can be planned for its stops, or the member keeps too many routes already
    */
   @NotNull
-  @Transactional
   public SavedRouteSummary save(
-      @NotNull UUID memberId, @NotNull UUID entryId, @NotNull SavedRouteLabel label) {
-    return saved.save(memberId, contentOf(own(memberId, entryId)), label);
+      @NotNull JobOwner owner, @NotNull UUID entryId, @NotNull SavedRouteLabel label) {
+    RouteContent plan = writeBack.planOf(contentOf(own(owner.memberId(), entryId)), owner);
+    return saved.save(owner.memberId(), plan, label);
   }
 
   @NotNull

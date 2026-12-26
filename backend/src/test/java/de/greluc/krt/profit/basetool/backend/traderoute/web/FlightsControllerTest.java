@@ -101,10 +101,13 @@ class FlightsControllerTest {
     start("")
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.code").value("TRADE_ROUTE_FLIGHT_RUNNING"));
-    perform(post(flight + "/position"), "{\"fromStep\":0,\"toStep\":1}")
+    perform(post(flight + "/position"), "{\"fromStep\":0,\"toStep\":1,\"stepCounter\":0}")
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.step").value(1));
-    perform(post(flight + "/position"), "{\"fromStep\":0,\"toStep\":2}")
+        .andExpect(jsonPath("$.step").value(1))
+        .andExpect(jsonPath("$.stepCounter").value(1));
+    perform(post(flight + "/position"), "{\"fromStep\":1,\"toStep\":0}")
+        .andExpect(status().isBadRequest());
+    perform(post(flight + "/position"), "{\"fromStep\":0,\"toStep\":2,\"stepCounter\":1}")
         .andExpect(status().isConflict());
     perform(put(flight + "/marks"), "{\"marks\":[],\"routeCounter\":7}")
         .andExpect(status().isConflict());
@@ -137,12 +140,38 @@ class FlightsControllerTest {
     assertThat(JsonPath.<String>read(ended, "$.historyEntryId")).isEqualTo(entryId);
     String entry = HISTORY + "/" + entryId;
     perform(get(entry), "").andExpect(status().isOk());
-    perform(post(entry + "/save"), "{\"name\":\"Ore run\"}")
-        .andExpect(status().isCreated())
-        .andExpect(jsonPath("$.name").value("Ore run"));
+    perform(post(entry + "/save"), "{\"name\":\" \"}").andExpect(status().isBadRequest());
+    perform(post(HISTORY + "/" + UUID.randomUUID() + "/save"), "{\"name\":\"Ore run\"}")
+        .andExpect(status().isNotFound());
     perform(post(entry + "/replan"), "").andExpect(status().isAccepted());
     perform(delete(entry), "").andExpect(status().isNoContent());
     perform(delete(entry), "").andExpect(status().isNotFound());
+  }
+
+  @Test
+  void thePageNamesItsDevice_andAnUnknownWordIsNoError() throws Exception {
+    String id =
+        JsonPath.read(
+            perform(post(FLIGHT).header("X-Flight-Device", "DESKTOP"), started(""))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.lastDevice").value("DESKTOP"))
+                .andReturn()
+                .getResponse()
+                .getContentAsString(),
+            "$.id");
+    String position = FLIGHT + "/" + id + "/position";
+
+    perform(
+            post(position).header("X-Flight-Device", "PHONE"),
+            "{\"fromStep\":0,\"toStep\":1,\"stepCounter\":0}")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.lastDevice").value("PHONE"));
+    perform(
+            post(position).header("X-Flight-Device", "TOASTER"),
+            "{\"fromStep\":1,\"toStep\":0,\"stepCounter\":1}")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.step").value(0))
+        .andExpect(jsonPath("$.lastDevice").doesNotExist());
   }
 
   @Test
@@ -152,10 +181,39 @@ class FlightsControllerTest {
     start(",\"savedRouteId\":\"" + UUID.randomUUID() + "\"").andExpect(status().isBadRequest());
     start(",\"sourceKind\":\"SAVED\",\"savedRouteId\":\"" + UUID.randomUUID() + "\"")
         .andExpect(status().isNotFound());
-    perform(post(FLIGHT), "{\"jobId\":\"%s\",\"routeIndex\":0}".formatted(UUID.randomUUID()))
+    perform(post(FLIGHT), started(null, source.jobId(), "")).andExpect(status().isBadRequest());
+    perform(post(FLIGHT), started(UUID.randomUUID(), UUID.randomUUID(), ""))
         .andExpect(status().isNotFound())
         .andExpect(jsonPath("$.code").value("TRADE_ROUTE_JOB_EXPIRED"));
 
+    perform(get(FLIGHT), "").andExpect(status().isNotFound());
+  }
+
+  @Test
+  void aRepeatedStartAnswersItsFlight_andStartsNothingOnceThatEnded() throws Exception {
+    UUID startId = UUID.randomUUID();
+    String body = started(startId, source.jobId(), "");
+    String id =
+        JsonPath.read(
+            perform(post(FLIGHT), body)
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.startId").value(startId.toString()))
+                .andExpect(jsonPath("$.startedFrom.jobId").value(source.jobId().toString()))
+                .andExpect(jsonPath("$.startedFrom.routeIndex").value(0))
+                .andReturn()
+                .getResponse()
+                .getContentAsString(),
+            "$.id");
+
+    perform(post(FLIGHT), body)
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.id").value(id));
+    perform(post(FLIGHT + "/" + id + "/abandon"), "{\"routeCounter\":0}")
+        .andExpect(status().isOk());
+
+    perform(post(FLIGHT), body)
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("TRADE_ROUTE_FLIGHT_START_USED"));
     perform(get(FLIGHT), "").andExpect(status().isNotFound());
   }
 
@@ -175,8 +233,16 @@ class FlightsControllerTest {
   }
 
   private ResultActions start(String more) throws Exception {
-    return perform(
-        post(FLIGHT), "{\"jobId\":\"%s\",\"routeIndex\":0%s}".formatted(source.jobId(), more));
+    return perform(post(FLIGHT), started(more));
+  }
+
+  private String started(String more) {
+    return started(UUID.randomUUID(), source.jobId(), more);
+  }
+
+  private static String started(UUID startId, UUID job, String more) {
+    String id = startId == null ? "null" : "\"" + startId + "\"";
+    return "{\"startId\":%s,\"jobId\":\"%s\",\"routeIndex\":0%s}".formatted(id, job, more);
   }
 
   private ResultActions perform(MockHttpServletRequestBuilder request, String body)
