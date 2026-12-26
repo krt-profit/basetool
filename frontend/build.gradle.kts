@@ -958,6 +958,18 @@ val testRefineryEditDraftJs =
     )
   }
 
+val testKrtPatchJs =
+  registerNodeScriptTest(
+    "testKrtPatchJs",
+    "Tests of the redraw in place: elements matched by their id and a field being typed in.",
+    "scripts/krt-patch.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/mini-dom.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+  }
+
 val testKrtFetchReadJs =
   registerNodeScriptTest(
     "testKrtFetchReadJs",
@@ -1695,6 +1707,42 @@ val testFlightEntryJs =
     "testFlightEntryJs",
     "Tests the ended flights on the page Routen and planning one anew.",
     "scripts/flight-entry.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/mini-dom.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/flight-harness.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/flight-page.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/route-harness.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/route-page.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/traderoute"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/templates/traderoute"))
+  }
+
+val testFlightFocusJs =
+  registerNodeScriptTest(
+    "testFlightFocusJs",
+    "Tests what a redraw of a flight leaves to the member: the focus, typed values and what is said aloud.",
+    "scripts/flight-focus.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/mini-dom.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/flight-harness.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/flight-page.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/route-harness.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/route-page.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/traderoute"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/templates/traderoute"))
+  }
+
+val testFlightSeenJs =
+  registerNodeScriptTest(
+    "testFlightSeenJs",
+    "Tests that every write of a flight is about what the member saw (REQ-TRADE-158, REQ-TRADE-159).",
+    "scripts/flight-seen.test.mjs",
     "npmSetup",
   ) {
     inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
@@ -2641,6 +2689,7 @@ tasks.register("checkExchangeDocs") {
 tasks.named("check").configure {
   dependsOn("checkExchangeDocs")
   dependsOn(
+    testKrtPatchJs,
     testKrtFetchReadJs,
     testMaintenanceJs,
     testKrtFetchSwapPressJs,
@@ -2692,6 +2741,8 @@ tasks.named("check").configure {
     testFlightEditsJs,
     testFlightEndJs,
     testFlightEntryJs,
+    testFlightFocusJs,
+    testFlightSeenJs,
     testFlightStartJs,
     testFlightStoreJs,
     testFlightTicksJs,
