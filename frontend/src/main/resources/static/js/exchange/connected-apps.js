@@ -21,7 +21,11 @@ import { showKrtConfirm } from '/js/kernel/toast.js';
 import { krtModal } from '/js/kernel/krt-modal.js';
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtI18nText } from '/js/kernel/krt-i18n.js';
-import { leftOutLines, lostLoadoutLines } from '/js/exchange/connected-apps-left-out.js';
+import {
+    inactiveLoadoutLines,
+    leftOutLines,
+    lostLoadoutLines,
+} from '/js/exchange/connected-apps-left-out.js';
 
 function initConnectedApps() {
     const BASE = '/connected-apps';
@@ -64,6 +68,7 @@ function initConnectedApps() {
      *     skippedTitle: string,
      *     leftOutTitle: string,
      *     lostLoadoutsTitle: string,
+     *     inactiveLoadoutsTitle: string,
      *     leftOut: { paint: string, more: string },
      *     unnamed: string,
      *     reasons: Record<string, string>,
@@ -83,6 +88,7 @@ function initConnectedApps() {
             skippedTitle: text('skippedTitle'),
             leftOutTitle: text('leftOutTitle'),
             lostLoadoutsTitle: text('lostLoadoutsTitle'),
+            inactiveLoadoutsTitle: text('inactiveLoadoutsTitle'),
             leftOut: { paint: text('leftOutPaint'), more: text('leftOutMore') },
             unnamed: text('unnamed'),
             reasons: {
@@ -128,9 +134,9 @@ function initConnectedApps() {
     }
 
     /**
-     * Shows what an undo restored, what it left alone, what the restored loadouts lost and which
-     * loadouts went with a loaner, as text only.
-     * @param {{ restored: number, skipped: Array<{ resource: string, label: string | null, reason: string }> } & Pick<ApiDto<'ExchangeUndoResultDto'>, 'leftOut' | 'leftOutTotal' | 'lostLoadouts' | 'lostLoadoutsTotal'>} result
+     * Shows what an undo restored, which loadouts are back but not active, what it left alone, what
+     * the restored loadouts lost and which loadouts went with a loaner, as text only.
+     * @param {{ restored: number, skipped: Array<{ resource: string, label: string | null, reason: string }> } & Pick<ApiDto<'ExchangeUndoResultDto'>, 'inactiveLoadouts' | 'inactiveLoadoutsTotal' | 'leftOut' | 'leftOutTotal' | 'lostLoadouts' | 'lostLoadoutsTotal'>} result
      */
     function showUndoResult(result) {
         const box = document.getElementById('ca-undo-result');
@@ -141,6 +147,11 @@ function initConnectedApps() {
         const done = document.createElement('p');
         done.textContent = undoI18n.done.replace('{0}', String(result.restored));
         box.appendChild(done);
+        appendList(
+            box,
+            undoI18n.inactiveLoadoutsTitle,
+            inactiveLoadoutLines(result, undoI18n.leftOut),
+        );
         appendList(
             box,
             undoI18n.skippedTitle,

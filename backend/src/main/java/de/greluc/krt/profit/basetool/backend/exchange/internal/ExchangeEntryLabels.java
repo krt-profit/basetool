@@ -174,6 +174,24 @@ public class ExchangeEntryLabels {
   }
 
   /**
+   * Names loadouts by the state before a write, as an undo of that write leaves them.
+   *
+   * @param firstWrites the client's first write to each loadout
+   * @return the names by entry id
+   */
+  public @NotNull Map<UUID, String> restoredLoadouts(
+      @NotNull Collection<ExchangeJournalEntry> firstWrites) {
+    Map<UUID, String> names = new HashMap<>();
+    for (ExchangeJournalEntry entry : firstWrites) {
+      String name = text(parse(entry.getBeforeState()), ExchangeLoadoutJournal.NAME);
+      if (name != null) {
+        names.put(entry.getId(), name);
+      }
+    }
+    return names;
+  }
+
+  /**
    * Adds the names found for the entries that point at a catalogue entry.
    *
    * @param labels the labels by entry id

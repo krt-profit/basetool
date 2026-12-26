@@ -37,6 +37,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -65,7 +66,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 @RequiredArgsConstructor
 public class ExchangeBulkUndoService {
 
-  /** How many skipped entries a run's detail lists at most. */
+  /** How many skipped entries, and how many inactive loadouts, a run's detail lists at most. */
   static final int SKIPPED_SHOWN = 200;
 
   private final ExchangeRegistryService registryService;
@@ -227,36 +228,34 @@ public class ExchangeBulkUndoService {
   }
 
   /**
-   * Loads one run with the first entries it left alone, failed members first.
+   * Loads one run with the first entries it left alone, failed members first, and the first
+   * loadouts it brought back inactive.
    *
    * @param runId the run
-   * @return the run and its skipped entries
+   * @return the run, its skipped entries and the inactive loadouts
    * @throws NotFoundException when the run is unknown
    */
   @Transactional(readOnly = true)
   public @NotNull ExchangeBulkUndoRunDetailDto run(@NotNull UUID runId) {
     ExchangeBulkUndoRun run =
         Entities.require(runRepository.findById(runId), "Bulk undo run not found");
+    PageRequest page = PageRequest.of(0, SKIPPED_SHOWN);
+    List<ExchangeBulkUndoSkip> skips = skipRepository.findPage(runId, page);
+    List<ExchangeBulkUndoSkip> inactive = skipRepository.findInactivePage(runId, page);
+    Set<UUID> people = new HashSet<>();
+    skips.forEach(s -> people.add(s.getUserId()));
+    inactive.forEach(row -> people.add(row.getUserId()));
+    if (run.getRequestedBy() != null) {
+      people.add(run.getRequestedBy());
+    }
+    Map<UUID, String> names = names(people);
+    Map<UUID, String> labels = entryLabels.label(entriesOf(skips));
+    Map<UUID, String> loadouts = entryLabels.restoredLoadouts(entriesOf(inactive));
     String clientName =
         clientRepository
             .findById(run.getExchangeClientId())
             .map(ExchangeClient::getDisplayName)
             .orElse(run.getClientId());
-    List<ExchangeBulkUndoSkip> skips =
-        skipRepository.findPage(runId, PageRequest.of(0, SKIPPED_SHOWN));
-    Set<UUID> people = new HashSet<>();
-    skips.forEach(s -> people.add(s.getUserId()));
-    if (run.getRequestedBy() != null) {
-      people.add(run.getRequestedBy());
-    }
-    Map<UUID, String> names = names(people);
-    List<UUID> entryIds =
-        skips.stream()
-            .map(ExchangeBulkUndoSkip::getJournalEntryId)
-            .filter(id -> id != null)
-            .toList();
-    List<ExchangeJournalEntry> entries = journalRepository.findAllById(entryIds);
-    Map<UUID, String> labels = entryLabels.label(entries);
     List<ExchangeBulkUndoRunDetailDto.SkippedEntry> skipped =
         skips.stream()
             .map(s ->
@@ -267,7 +266,24 @@ public class ExchangeBulkUndoService {
                     s.getReason().name()))
             .toList();
     return new ExchangeBulkUndoRunDetailDto(
-        toDto(run, clientName, names), skipped, skipRepository.countByRunId(runId));
+        toDto(run, clientName, names),
+        skipped,
+        skipRepository.countByRunIdAndReasonNot(
+            runId, ExchangeUndoSkipReason.ACTIVE_LOADOUT_CHANGED),
+        inactive.stream()
+            .map(row ->
+                new ExchangeBulkUndoRunDetailDto.InactiveLoadout(
+                    names.get(row.getUserId()), loadouts.get(row.getJournalEntryId())))
+            .toList(),
+        skipRepository.countByRunIdAndReason(runId, ExchangeUndoSkipReason.ACTIVE_LOADOUT_CHANGED));
+  }
+
+  private @NotNull List<ExchangeJournalEntry> entriesOf(@NotNull List<ExchangeBulkUndoSkip> rows) {
+    return journalRepository.findAllById(
+        rows.stream()
+            .map(ExchangeBulkUndoSkip::getJournalEntryId)
+            .filter(Objects::nonNull)
+            .toList());
   }
 
   /**

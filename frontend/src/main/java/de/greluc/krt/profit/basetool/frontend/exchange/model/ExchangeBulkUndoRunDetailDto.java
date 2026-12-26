@@ -23,15 +23,22 @@ import de.greluc.krt.profit.basetool.frontend.kernel.model.DtoMirror;
 import java.util.List;
 
 /**
- * Mirror of a bulk undo run with the entries it left alone (REQ-XCH-034).
+ * Mirror of a bulk undo run with the entries it left alone and the loadouts it brought back
+ * inactive (REQ-XCH-034).
  *
  * @param run the run
  * @param skipped the first skipped entries, failed members first
  * @param skippedTotal how many skipped entries the run has in all
+ * @param inactiveLoadouts the first restored loadouts that are not active again (REQ-LXCH-008)
+ * @param inactiveLoadoutsTotal how many of them the run has in all; they count as restored
  */
 @DtoMirror
 public record ExchangeBulkUndoRunDetailDto(
-    ExchangeBulkUndoRunDto run, List<SkippedEntry> skipped, long skippedTotal) {
+    ExchangeBulkUndoRunDto run,
+    List<SkippedEntry> skipped,
+    long skippedTotal,
+    List<InactiveLoadout> inactiveLoadouts,
+    long inactiveLoadoutsTotal) {
 
   /**
    * One entry the run left alone, or a member it could not process.
@@ -44,4 +51,12 @@ public record ExchangeBulkUndoRunDetailDto(
    *     HOLDS_OWN_LOADOUTS}, {@code STOCK_BOOKED} or {@code FAILED}
    */
   public record SkippedEntry(String memberName, String resource, String label, String reason) {}
+
+  /**
+   * One restored loadout that is not active again.
+   *
+   * @param memberName the member's display name
+   * @param loadout the loadout's name, or {@code null} when the journal no longer holds it
+   */
+  public record InactiveLoadout(String memberName, String loadout) {}
 }

@@ -18,7 +18,7 @@
  */
 
 /**
- * Regression tests for the items and loadouts an undo names as lost (REQ-LOADOUT-019,
+ * Regression tests for the items and loadouts an undo names as lost or inactive (REQ-LOADOUT-019,
  * REQ-LXCH-008): one line per slot or paint and per loadout, and a closing line when the answer
  * lists only a part of them.
  */
@@ -31,6 +31,7 @@ const context = vm.createContext({ document: { documentElement: { lang: 'de' } }
 vm.runInContext(flattenModule('exchange/connected-apps-left-out.js'), context);
 const leftOutLines = vm.runInContext('leftOutLines', context);
 const lostLoadoutLines = vm.runInContext('lostLoadoutLines', context);
+const inactiveLoadoutLines = vm.runInContext('inactiveLoadoutLines', context);
 
 const TEXTS = { paint: 'Lackierung', more: '\u2026 und {0} weitere' };
 
@@ -70,4 +71,9 @@ assert.deepEqual(
     ],
     ['Polaris: Cargo', '\u2026 und 2 weitere'],
     'a loadout that went with a loaner is named by the loaner and its own name',
+);
+assert.deepEqual(
+    [...inactiveLoadoutLines({ inactiveLoadouts: ['Cargo'], inactiveLoadoutsTotal: 2 }, TEXTS)],
+    ['Cargo', '\u2026 und 1 weitere'],
+    'a loadout that came back inactive is named by its own name',
 );

@@ -243,8 +243,8 @@ class ExchangeLoadoutUndo {
    * @param leftOut the items the loadouts that came back lost, by loadout
    * @param marksFrom by ship the counter the first write found whose move of the mark was taken
    *     back
-   * @param inactive the journal keys of the loadouts that were active when the client deleted them
-   *     and came back inactive, because someone else moved the mark since
+   * @param inactive the journal keys of the restored loadouts that were active when the client
+   *     deleted them and are not active again, because someone else moved the mark since
    */
   record Result(
       @NotNull Map<String, ExchangeUndoSkipReason> reasons,

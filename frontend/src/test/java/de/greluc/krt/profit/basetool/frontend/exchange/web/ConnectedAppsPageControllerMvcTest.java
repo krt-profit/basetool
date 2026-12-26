@@ -527,6 +527,8 @@ class ConnectedAppsPageControllerMvcTest {
                 2,
                 List.of(
                     new ExchangeUndoResultDto.Skipped("STOCK", "Laranite", "CHANGED_AFTERWARDS")),
+                List.of("Cargo"),
+                1,
                 List.of(),
                 0,
                 List.of(),
@@ -541,7 +543,8 @@ class ConnectedAppsPageControllerMvcTest {
                 .with(csrf()))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.restored").value(2))
-        .andExpect(jsonPath("$.skipped[0].reason").value("CHANGED_AFTERWARDS"));
+        .andExpect(jsonPath("$.skipped[0].reason").value("CHANGED_AFTERWARDS"))
+        .andExpect(jsonPath("$.inactiveLoadouts[0]").value("Cargo"));
 
     verify(backendApiClient)
         .post(
@@ -560,6 +563,7 @@ class ConnectedAppsPageControllerMvcTest {
         .perform(get("/connected-apps"))
         .andExpect(status().isOk())
         .andExpect(content().string(containsString("data-ca-undo")))
+        .andExpect(content().string(containsString("data-inactive-loadouts-title=\"")))
         .andExpect(content().string(containsString("id=\"ca-undo-modal\"")))
         .andExpect(content().string(containsString("id=\"ca-undo-result\"")));
   }

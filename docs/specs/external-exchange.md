@@ -3007,6 +3007,8 @@ it changed, and is audited and instrumented. Re-activating the client stays a se
 - [x] Each member whose data the run changed gets one notification per run; the admin page lists the
   runs, refreshes while one runs and shows a run's skipped entries.
   *`ExchangeBulkUndoControllerTest`, `AdminExchangeClientsPageControllerMvcTest`.*
+- [x] A loadout that came back inactive counts as restored only, and the run lists it apart from the skipped
+  entries. *`ExchangeLoadoutUndoMarkTest`, `AdminExchangeClientsPageControllerMvcTest`.*
 - [x] Another admin's open page follows a start and every registry write through the page's
   `exchange-clients` live-sync room, and then the run's progress and end (REQ-FE-015).
   *`LiveSyncSectionMapParityTest`, `LiveSyncTopicTest`, `LiveSyncTopicRegistryParityTest`.*
@@ -3021,7 +3023,8 @@ admin does not learn of them (REQ-LXCH-008). A `since` in the future is `400`. `
 and whether the client is still active, writing nothing; `…/undo/installations?since=` lists the
 client's installations with writes in the span (member name, last seen, disconnected, count — never
 the member-given label), at most 500, for choosing one. `GET /api/v1/connected-apps/admin/undo-runs` lists
-the last twenty runs, `…/{runId}` one run with its first 200 skipped entries, failed members first.
+the last twenty runs, `…/{runId}` one run with its first 200 skipped entries, failed members first, and its
+first 200 loadouts that came back inactive (REQ-LXCH-008).
 
 **The run.** Starting checks that no run of the client is `RUNNING` (also a partial unique index),
 suspends the client unless it is suspended already, records the run with the members in scope and
@@ -3030,7 +3033,8 @@ on a single-thread executor (`exchangeBulkUndoExecutor`) under the starting admi
 so every write, the change log (`web`) and the audit name that admin. Each member is one
 transaction: `ExchangeUndoService.undoWithinRun` restores the member's entries in scope exactly as
 the member's own undo would, audits `EXCHANGE_CHANGES_UNDONE` for that member with the run id, keeps
-the skipped entries by journal id and reason (no entry name is copied), adds the member's counts to
+the skipped entries by journal id and reason (no entry name is copied) and, beside them, the loadouts that
+came back inactive as `ACTIVE_LOADOUT_CHANGED`, which count as restored only, adds the member's counts to
 the run with one atomic update, and publishes `EXCHANGE_BULK_UNDO_APPLIED` when it changed anything.
 A member whose undo throws is rolled back alone and recorded as `FAILED`, so also one whose undo lock
 another undo holds for more than 30 s (REQ-XCH-022). At the end the run is

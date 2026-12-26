@@ -53,6 +53,19 @@ export function lostLoadoutLines(result, texts) {
 }
 
 /**
+ * Lists the restored loadouts of an undo that are not active again, one line each (REQ-LXCH-008).
+ *
+ * @param {Pick<ApiDto<'ExchangeUndoResultDto'>, 'inactiveLoadouts' | 'inactiveLoadoutsTotal'>} result
+ *     the undo's answer
+ * @param {{ more: string }} texts the closing line of a cut list with `{0}` for the number of
+ *     loadouts it does not show
+ * @returns {string[]} the lines, empty when there are none
+ */
+export function inactiveLoadoutLines(result, texts) {
+    return cut(result.inactiveLoadouts || [], result.inactiveLoadoutsTotal, texts.more);
+}
+
+/**
  * Closes a list the answer cut with the number of entries it does not show.
  *
  * @param {string[]} lines the shown entries

@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.exchange.web;
 
+import static java.util.Map.entry;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeEntryLabels;
@@ -74,21 +75,29 @@ class ExchangeLoadoutUndoRandomTest {
   private static final int GUNS = 40;
   private static final String TYPE_NAME = "Exchange loadout ";
 
+  /** One scenario in this many starts with the undo of a lost mark. */
+  private static final int LOSES_THE_MARK_EVERY = 5;
+
   /** How often {@link #everyUndo_endsAsTheSpecificationSays} meets each case at least. */
   private static final Map<Case, Integer> AT_LEAST =
-      Map.of(
-          Case.RESTORED, 51,
-          Case.CHANGED_AFTERWARDS, 51,
-          Case.ACTIVE_LOADOUT_GONE, 2,
-          Case.DELETED_ACTIVE_AGAIN, 4,
-          Case.DELETED_INACTIVE_NAMED, 1,
-          Case.BOTH_CLIENTS, 20,
-          Case.OLDER_FIRST, 5,
-          Case.SEVERAL_OPS, 33,
-          Case.SHIPS_ONLY, 2);
+      Map.ofEntries(
+          entry(Case.RESTORED, 58),
+          entry(Case.CHANGED_AFTERWARDS, 49),
+          entry(Case.ACTIVE_LOADOUT_GONE, 3),
+          entry(Case.DELETED_ACTIVE_AGAIN, 6),
+          entry(Case.DELETED_INACTIVE_NAMED, 9),
+          entry(Case.TYPE_BACK, 16),
+          entry(Case.MARK_BACK, 14),
+          entry(Case.BOTH_CLIENTS, 25),
+          entry(Case.OLDER_FIRST, 7),
+          entry(Case.SEVERAL_OPS, 36),
+          entry(Case.SHIPS_ONLY, 3));
 
-  /** How many scenarios of the undos run by run end with an active loadout at least. */
-  private static final int ENDS_ACTIVE = 18;
+  /**
+   * How often {@link #undoneRunByRun_theMarkEndsAsAfterOneUndoOfAllRuns} meets each case at least.
+   */
+  private static final Map<Case, Integer> RUN_BY_RUN_AT_LEAST =
+      Map.of(Case.ENDS_ACTIVE, 18, Case.TYPE_BACK, 53, Case.MARK_BACK, 122);
 
   private static final List<Write> MEMBER_WRITES =
       List.of(Write.CREATE, Write.RENAME, Write.DELETE, Write.MARK, Write.MARK, Write.MARK);
@@ -143,16 +152,12 @@ class ExchangeLoadoutUndoRandomTest {
     assertThat(wrong.stream().limit(REPORTED).collect(Collectors.joining("\n\n")))
         .as("%d of %d scenarios", wrong.size(), SCENARIOS)
         .isEmpty();
-    assertThat(cases)
-        .allSatisfy((met, times) ->
-            assertThat(times).as("%s in %s", met, cases).isGreaterThanOrEqualTo(AT_LEAST.get(met)))
-        .containsOnlyKeys(AT_LEAST.keySet());
+    assertMet(AT_LEAST);
   }
 
   @Test
   void undoneRunByRun_theMarkEndsAsAfterOneUndoOfAllRuns() throws Exception {
     List<String> wrong = new ArrayList<>();
-    int endsActive = 0;
     for (int seed = 0; seed < SCENARIOS; seed++) {
       Scenario runByRun = new Scenario(seed);
       Scenario atOnce = new Scenario(seed);
@@ -170,17 +175,27 @@ class ExchangeLoadoutUndoRandomTest {
                     runByRun.activeLoadout(),
                     atOnce.activeLoadout()));
       }
-      if (atOnce.activeLoadout() != null) {
-        endsActive++;
-      }
+      count(Case.ENDS_ACTIVE, atOnce.activeLoadout() != null);
     }
 
     assertThat(wrong.stream().limit(REPORTED).collect(Collectors.joining("\n\n")))
         .as("%d of %d scenarios", wrong.size(), SCENARIOS)
         .isEmpty();
-    assertThat(endsActive)
-        .as("scenarios that end with an active loadout")
-        .isGreaterThanOrEqualTo(ENDS_ACTIVE);
+    assertMet(RUN_BY_RUN_AT_LEAST);
+  }
+
+  private void assertMet(@NotNull Map<Case, Integer> atLeast) {
+    assertThat(atLeast)
+        .allSatisfy((wanted, times) ->
+            assertThat(cases.getOrDefault(wanted, 0))
+                .as("%s in %s", wanted, cases)
+                .isGreaterThanOrEqualTo(times));
+  }
+
+  private void count(@NotNull Case met, boolean happened) {
+    if (happened) {
+      cases.merge(met, 1, Integer::sum);
+    }
   }
 
   /** What the scenarios are to contain. */
@@ -199,6 +214,15 @@ class ExchangeLoadoutUndoRandomTest {
 
     /** A deleted loadout returns inactive, and the answer names it. */
     DELETED_INACTIVE_NAMED,
+
+    /** The ship has its earlier type again. */
+    TYPE_BACK,
+
+    /** A mark a client set is back where it was. */
+    MARK_BACK,
+
+    /** One undo of all runs ends with an active loadout. */
+    ENDS_ACTIVE,
 
     /** Both clients write in one scenario. */
     BOTH_CLIENTS,
@@ -265,6 +289,12 @@ class ExchangeLoadoutUndoRandomTest {
      * @return where it first differs from the model, or {@code null}
      */
     private @Nullable String play() throws Exception {
+      if (seed % LOSES_THE_MARK_EVERY == 0) {
+        String difference = undoOfALostMark();
+        if (difference != null) {
+          return difference;
+        }
+      }
       memberWrites(1 + random.nextInt(4));
       int runs = 1 + random.nextInt(MAX_RUNS);
       for (int run = 0; run < runs; run++) {
@@ -292,6 +322,41 @@ class ExchangeLoadoutUndoRandomTest {
       }
       String difference = undo(Actor.CLIENT, 0);
       return difference == null ? undo(Actor.OTHER_CLIENT, 0) : difference;
+    }
+
+    /**
+     * Undoes a client's delete of the active loadout after the member or the other client marked
+     * another one, which can be one the client created and deletes as well.
+     *
+     * @return where it differs from the model, or {@code null}
+     */
+    private @Nullable String undoOfALostMark() throws Exception {
+      create(Actor.MEMBER, starts.size());
+      create(Actor.MEMBER, starts.size());
+      Loadout lost = model.stored().getFirst();
+      mark(Actor.MEMBER, starts.size(), lost);
+      Actor client = anyClient();
+      startRun(client);
+      delete(client, 0, lost);
+      switch (random.nextInt(3)) {
+        case 0 -> mark(Actor.MEMBER, 0, model.stored().getFirst());
+        case 1 -> {
+          create(client, 0);
+          Loadout own = model.stored().getLast();
+          mark(Actor.MEMBER, 0, own);
+          delete(client, 0, own);
+        }
+        default -> {
+          Actor otherClient = client == Actor.CLIENT ? Actor.OTHER_CLIENT : Actor.CLIENT;
+          startRun(otherClient);
+          mark(otherClient, 1, model.stored().getFirst());
+        }
+      }
+      return undo(client, 0);
+    }
+
+    private @NotNull Actor anyClient() {
+      return random.nextBoolean() ? Actor.OTHER_CLIENT : Actor.CLIENT;
     }
 
     /**
@@ -363,7 +428,7 @@ class ExchangeLoadoutUndoRandomTest {
     }
 
     private void clientRuns() throws Exception {
-      Actor client = random.nextBoolean() ? Actor.OTHER_CLIENT : Actor.CLIENT;
+      Actor client = anyClient();
       startRun(client);
       int writes = 1 + random.nextInt(MAX_RUN_WRITES);
       for (int i = 0; i < writes; i++) {
@@ -409,7 +474,7 @@ class ExchangeLoadoutUndoRandomTest {
         case CREATE -> create(by, run);
         case RENAME -> rename(by, run, pick(stored));
         case DELETE -> delete(by, run, pick(deletable()));
-        case MARK -> mark(by, run, stored);
+        case MARK -> mark(by, run, random.nextInt(4) == 0 ? null : pick(stored));
         case RETYPE -> retype(by, run);
       }
     }
@@ -510,8 +575,7 @@ class ExchangeLoadoutUndoRandomTest {
       model.delete(by, run, loadout);
     }
 
-    private void mark(@NotNull Actor by, int run, @NotNull List<Loadout> stored) throws Exception {
-      Loadout wanted = random.nextInt(4) == 0 ? null : pick(stored);
+    private void mark(@NotNull Actor by, int run, @Nullable Loadout wanted) throws Exception {
       if (wanted == model.active()) {
         return;
       }
@@ -567,14 +631,10 @@ class ExchangeLoadoutUndoRandomTest {
           Case.ACTIVE_LOADOUT_GONE,
           skipped.stream().anyMatch(entry -> entry.endsWith(ExchangeLoadoutUndoModel.ACTIVE_GONE)));
       count(Case.DELETED_ACTIVE_AGAIN, expected.activeReturned());
-      count(Case.DELETED_INACTIVE_NAMED, expected.inactiveNamed());
+      count(Case.DELETED_INACTIVE_NAMED, !expected.answer().inactive().isEmpty());
+      count(Case.TYPE_BACK, expected.typeReturned());
+      count(Case.MARK_BACK, expected.markReturned());
       count(Case.SHIPS_ONLY, shipsOnly && expected.answer().restored() > 0);
-    }
-
-    private void count(@NotNull Case met, boolean happened) {
-      if (happened) {
-        cases.merge(met, 1, Integer::sum);
-      }
     }
 
     /**
@@ -600,7 +660,8 @@ class ExchangeLoadoutUndoRandomTest {
           result.skipped().stream()
               .map(skipped -> skipped(skipped.resource(), skipped.label(), skipped.reason()))
               .sorted()
-              .toList());
+              .toList(),
+          result.inactiveLoadouts());
     }
 
     private @NotNull Answer undoneByAdministrator(
@@ -622,7 +683,8 @@ class ExchangeLoadoutUndoRandomTest {
                       names.get(skipped.journalEntryId()),
                       skipped.reason().name()))
               .sorted()
-              .toList());
+              .toList(),
+          labels.restoredLoadouts(outcome.inactive()).values().stream().sorted().toList());
     }
 
     private @Nullable String activeName() {

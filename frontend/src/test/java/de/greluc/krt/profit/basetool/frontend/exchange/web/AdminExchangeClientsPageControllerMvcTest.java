@@ -946,6 +946,8 @@ class AdminExchangeClientsPageControllerMvcTest {
                 List.of(
                     new ExchangeBulkUndoRunDetailDto.SkippedEntry(
                         "Member", "SHIP", "Cutlass", "CHANGED_AFTERWARDS")),
+                1L,
+                List.of(new ExchangeBulkUndoRunDetailDto.InactiveLoadout("Member", "Cargo")),
                 1L));
 
     mockMvc
@@ -961,7 +963,9 @@ class AdminExchangeClientsPageControllerMvcTest {
                 .header("X-Requested-With", "XMLHttpRequest"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.skipped[0].reason").value("CHANGED_AFTERWARDS"))
-        .andExpect(jsonPath("$.skippedTotal").value(1));
+        .andExpect(jsonPath("$.skippedTotal").value(1))
+        .andExpect(jsonPath("$.inactiveLoadouts[0].loadout").value("Cargo"))
+        .andExpect(jsonPath("$.inactiveLoadoutsTotal").value(1));
   }
 
   @Test

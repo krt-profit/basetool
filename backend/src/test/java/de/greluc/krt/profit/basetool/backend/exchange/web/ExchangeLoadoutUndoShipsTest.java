@@ -228,9 +228,11 @@ class ExchangeLoadoutUndoShipsTest {
     mark(escort, 2);
     mark(null, 3);
 
-    assertThat(undo().skipped())
+    ExchangeUndoResultDto result = undo();
+    assertThat(result.skipped())
         .extracting(ExchangeUndoResultDto.Skipped::reason)
         .containsExactly(CHANGED);
+    assertThat(result.inactiveLoadouts()).isEmpty();
 
     assertThat(names(ship)).containsExactlyInAnyOrder("Cargo", "Escort");
     assertThat(active()).isNull();

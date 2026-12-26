@@ -106187,6 +106187,16 @@
       "ExchangeBulkUndoRunDetailDto" : {
         "type" : "object",
         "properties" : {
+          "inactiveLoadouts" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/InactiveLoadout"
+            }
+          },
+          "inactiveLoadoutsTotal" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
           "run" : {
             "$ref" : "#/components/schemas/ExchangeBulkUndoRunDto"
           },
@@ -106533,6 +106543,16 @@
       "ExchangeUndoResultDto" : {
         "type" : "object",
         "properties" : {
+          "inactiveLoadouts" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "inactiveLoadoutsTotal" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
           "leftOut" : {
             "type" : "array",
             "items" : {
@@ -107258,6 +107278,17 @@
           "score" : {
             "type" : "number",
             "format" : "double"
+          }
+        }
+      },
+      "InactiveLoadout" : {
+        "type" : "object",
+        "properties" : {
+          "loadout" : {
+            "type" : "string"
+          },
+          "memberName" : {
+            "type" : "string"
           }
         }
       },

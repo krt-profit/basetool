@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.exchange.internal;
 
 /**
- * Why an undo left an entry alone (REQ-XCH-022, REQ-XCH-034). The API and the rows of a bulk undo
- * carry the name.
+ * Why an undo left an entry alone or did not set all of it back (REQ-XCH-022, REQ-XCH-034). The API
+ * and the rows of a bulk undo carry the name.
  */
 public enum ExchangeUndoSkipReason {
 
@@ -36,6 +36,12 @@ public enum ExchangeUndoSkipReason {
    * the client's mark.
    */
   ACTIVE_LOADOUT_GONE,
+
+  /**
+   * The loadout is back but not active, because someone else moved the mark after the client
+   * deleted it. It counts as restored, not as skipped.
+   */
+  ACTIVE_LOADOUT_CHANGED,
 
   /** A ship the client created holds a loadout or note of the member's own. */
   HOLDS_OWN_LOADOUTS,
@@ -52,6 +58,6 @@ public enum ExchangeUndoSkipReason {
    * @return whether it did
    */
   boolean changedTheEntry() {
-    return this == ACTIVE_LOADOUT_GONE;
+    return this == ACTIVE_LOADOUT_GONE || this == ACTIVE_LOADOUT_CHANGED;
   }
 }

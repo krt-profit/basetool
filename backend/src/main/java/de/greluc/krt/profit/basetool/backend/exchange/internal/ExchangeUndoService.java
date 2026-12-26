@@ -128,9 +128,12 @@ public class ExchangeUndoService {
               labels.get(entry.getId()),
               outcome.skipped().get(i).reason().name()));
     }
+    Map<UUID, String> inactive = entryLabels.restoredLoadouts(outcome.inactive());
     return new ExchangeUndoResultDto(
         outcome.restored(),
         List.copyOf(skipped),
+        inactive.values().stream().sorted().limit(ExchangeUndoResultDto.MAX_LISTED).toList(),
+        inactive.size(),
         outcome.leftOut().stream()
             .limit(ExchangeUndoResultDto.MAX_LISTED)
             .map(ExchangeUndoResultDto.LeftOutItem::of)
@@ -232,6 +235,7 @@ public class ExchangeUndoService {
     int restored = 0;
     List<ExchangeJournalEntry> skippedEntries = new ArrayList<>();
     List<Skipped> skipped = new ArrayList<>();
+    List<ExchangeJournalEntry> inactive = new ArrayList<>();
     Set<ExchangeResource> touched = EnumSet.noneOf(ExchangeResource.class);
     List<List<ExchangeJournalEntry>> closed = new ArrayList<>();
     Set<UUID> refineryOrders = new LinkedHashSet<>();
@@ -251,10 +255,7 @@ public class ExchangeUndoService {
         restored++;
         counter(clientId, entryResource, RESTORED).increment();
         if (concernsLoadouts(group) && loadoutResult.inactive().contains(newest.getEntityKey())) {
-          skippedEntries.add(newest);
-          skipped.add(
-              new Skipped(
-                  newest.getId(), entryResource, ExchangeUndoSkipReason.CHANGED_AFTERWARDS));
+          inactive.add(group.getLast());
         }
       }
       if (reason == null || reason.changedTheEntry()) {
@@ -281,6 +282,7 @@ public class ExchangeUndoService {
         closed.size(),
         List.copyOf(skipped),
         List.copyOf(skippedEntries),
+        List.copyOf(inactive),
         loadoutResult.leftOut(),
         lostLoadouts);
   }
@@ -389,9 +391,10 @@ public class ExchangeUndoService {
    *
    * @param restored how many entries were restored
    * @param changed how many entries the undo changed: the restored ones and the marks it cleared
-   * @param skipped the entries left alone, in the order they were met, and the restored loadouts
-   *     that are not active again because someone else moved the mark
+   * @param skipped the entries left alone, in the order they were met
    * @param skippedEntries the newest journal entry of each skipped entry, in the same order
+   * @param inactive the client's first write to each restored loadout that is not active again,
+   *     because someone else moved the mark ({@link ExchangeUndoSkipReason#ACTIVE_LOADOUT_CHANGED})
    * @param leftOut the items the restored loadouts lost, by loadout
    * @param lostLoadouts the loadouts that went with a loaner the undo ended, by loaner type
    */
@@ -400,6 +403,7 @@ public class ExchangeUndoService {
       int changed,
       @NotNull @Unmodifiable List<Skipped> skipped,
       @NotNull @Unmodifiable List<ExchangeJournalEntry> skippedEntries,
+      @NotNull @Unmodifiable List<ExchangeJournalEntry> inactive,
       @NotNull @Unmodifiable List<LeftOutPart> leftOut,
       @NotNull @Unmodifiable List<LostLoadout> lostLoadouts) {}
 

@@ -25,7 +25,9 @@ import static org.mockito.Mockito.verify;
 
 import de.greluc.krt.profit.basetool.backend.exchange.api.events.ExchangeBulkUndoAppliedEvent;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeBulkUndoRun;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeBulkUndoRunDetailDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeBulkUndoRunRepository;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeBulkUndoService;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeBulkUndoStatus;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeBulkUndoStep;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeClient;
@@ -66,6 +68,7 @@ class ExchangeLoadoutUndoMarkTest {
   @Autowired private ExchangeClientRepository clients;
   @Autowired private ExchangeBulkUndoRunRepository runs;
   @Autowired private ExchangeBulkUndoStep bulkUndoStep;
+  @Autowired private ExchangeBulkUndoService bulkUndo;
   @Autowired private ApplicationEvents events;
   @Autowired private JdbcTemplate jdbc;
   @MockitoSpyBean private ExchangeLiveSync liveSync;
@@ -232,17 +235,59 @@ class ExchangeLoadoutUndoMarkTest {
   void theOlderRunUndoneFirst_bringsItsLoadoutBackInactive_andNamesTheMark() throws Exception {
     ExchangeLoadoutStage other = new ExchangeLoadoutStage(context, committed);
     final Instant start = scene.now();
+    scene.changes(stage).rename(cargo, "Renamed").send();
     scene.clientDeletes(cargo);
     scene.clientMarks(other, racing);
 
     ExchangeUndoResultDto older = scene.undo(start);
     assertThat(older.restored()).isEqualTo(1);
-    assertReasons(older, CHANGED);
+    assertReasons(older);
+    assertThat(older.inactiveLoadouts()).containsExactly("Cargo");
+    assertThat(older.inactiveLoadoutsTotal()).isEqualTo(1);
     assertThat(scene.active()).isEqualTo(racing);
     assertReasons(scene.undo(other, start));
 
     assertThat(scene.loadouts()).containsOnlyKeys("Cargo", "Escort", "Racing");
     assertThat(scene.active()).isNull();
+  }
+
+  @Test
+  void aDeletedLoadout_isNamedAsInactive_afterTheClientDeletedOneOfItsOwnThatWasActive()
+      throws Exception {
+    final Instant start = scene.now();
+    scene.clientDeletes(cargo);
+    UUID created = scene.clientCreates("New");
+    scene.memberMarks(created);
+    scene.clientDeletes(created);
+
+    ExchangeUndoResultDto result = scene.undo(start);
+
+    assertReasons(result);
+    assertThat(result.inactiveLoadouts()).containsExactly("Cargo");
+    assertThat(scene.loadouts()).containsOnlyKeys("Cargo", "Escort", "Racing");
+    assertThat(scene.active()).isNull();
+  }
+
+  @Test
+  void anAdministratorsUndo_keepsTheInactiveLoadoutOnTheRun_andCountsItOnce() throws Exception {
+    final Instant start = scene.now();
+    scene.changes(stage).rename(cargo, "Renamed").send();
+    scene.clientDeletes(cargo);
+    scene.memberMarks(racing);
+    ExchangeClient client = clients.findWithCapabilitiesByClientId(stage.client).orElseThrow();
+    ExchangeBulkUndoRun run = run(client, start);
+
+    bulkUndoStep.processMember(run, client, scene.member);
+
+    ExchangeBulkUndoRunDetailDto detail = bulkUndo.run(run.getId());
+    assertThat(detail.run().restored()).isEqualTo(1);
+    assertThat(detail.run().skipped()).isZero();
+    assertThat(detail.skipped()).isEmpty();
+    assertThat(detail.skippedTotal()).isZero();
+    assertThat(detail.inactiveLoadouts())
+        .extracting(ExchangeBulkUndoRunDetailDto.InactiveLoadout::loadout)
+        .containsExactly("Cargo");
+    assertThat(detail.inactiveLoadoutsTotal()).isEqualTo(1);
   }
 
   @Test

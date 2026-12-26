@@ -576,6 +576,7 @@ function initAdminExchangeClients() {
                 installationRevoked: text(data, 'installationRevoked'),
                 summary: text(data, 'summary'),
                 skippedTitle: text(data, 'skippedTitle'),
+                inactiveLoadoutsTitle: text(data, 'inactiveLoadoutsTitle'),
                 none: text(data, 'none'),
                 more: text(data, 'more'),
                 unnamed: text(data, 'unnamed'),
@@ -798,7 +799,37 @@ function initAdminExchangeClients() {
         }
 
         /**
-         * Shows one run's totals and the entries it left alone, as text only.
+         * Adds a titled list to a run's detail, closed with the number of entries it does not show.
+         * @param {HTMLElement} body
+         * @param {string} titleText
+         * @param {string[]} lines
+         * @param {number} total
+         */
+        function appendRunList(body, titleText, lines, total) {
+            if (lines.length === 0) {
+                return;
+            }
+            const title = document.createElement('h3');
+            title.textContent = titleText;
+            body.appendChild(title);
+            const list = document.createElement('ul');
+            list.className = 'xc-undo-skipped';
+            lines.forEach((line) => {
+                const item = document.createElement('li');
+                item.textContent = line;
+                list.appendChild(item);
+            });
+            body.appendChild(list);
+            if (total > lines.length) {
+                const more = document.createElement('p');
+                more.textContent = format(i18n.more, [total - lines.length]);
+                body.appendChild(more);
+            }
+        }
+
+        /**
+         * Shows one run's totals, the entries it left alone and the loadouts it brought back
+         * inactive, as text only.
          * @param {string} runId
          */
         function showRun(runId) {
@@ -824,35 +855,33 @@ function initAdminExchangeClients() {
                         const none = document.createElement('p');
                         none.textContent = i18n.none;
                         body.appendChild(none);
-                    } else {
-                        const title = document.createElement('h3');
-                        title.textContent = i18n.skippedTitle;
-                        body.appendChild(title);
-                        const list = document.createElement('ul');
-                        list.className = 'xc-undo-skipped';
-                        skipped.forEach((entry) => {
-                            const item = document.createElement('li');
+                    }
+                    appendRunList(
+                        body,
+                        i18n.skippedTitle,
+                        skipped.map((entry) => {
                             const reason = i18n.reasons[entry.reason || ''] || entry.reason || '';
                             const who = entry.memberName || i18n.unnamed;
-                            if (entry.resource) {
-                                const what = i18n.resources[entry.resource] || entry.resource;
-                                item.textContent = `${who} \u2013 ${what}: ${
-                                    entry.label || i18n.unnamed
-                                } \u2013 ${reason}`;
-                            } else {
-                                item.textContent = `${who} \u2013 ${reason}`;
+                            if (!entry.resource) {
+                                return `${who} \u2013 ${reason}`;
                             }
-                            list.appendChild(item);
-                        });
-                        body.appendChild(list);
-                        const total =
-                            detail.skippedTotal != null ? detail.skippedTotal : skipped.length;
-                        if (total > skipped.length) {
-                            const more = document.createElement('p');
-                            more.textContent = format(i18n.more, [total - skipped.length]);
-                            body.appendChild(more);
-                        }
-                    }
+                            const what = i18n.resources[entry.resource] || entry.resource;
+                            const label = entry.label || i18n.unnamed;
+                            return `${who} \u2013 ${what}: ${label} \u2013 ${reason}`;
+                        }),
+                        detail.skippedTotal || 0,
+                    );
+                    appendRunList(
+                        body,
+                        i18n.inactiveLoadoutsTitle,
+                        (detail.inactiveLoadouts || []).map(
+                            (entry) =>
+                                `${entry.memberName || i18n.unnamed} \u2013 ${
+                                    entry.loadout || i18n.unnamed
+                                }`,
+                        ),
+                        detail.inactiveLoadoutsTotal || 0,
+                    );
                     krtModal.open('xc-undo-run-modal');
                 })
                 .catch(() => {

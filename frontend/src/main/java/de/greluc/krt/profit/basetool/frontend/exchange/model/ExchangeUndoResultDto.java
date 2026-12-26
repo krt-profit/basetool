@@ -29,6 +29,9 @@ import org.jetbrains.annotations.Nullable;
  *
  * @param restored how many entries were set back
  * @param skipped the entries left as they are, with the reason
+ * @param inactiveLoadouts the names of the restored loadouts that are not active again, cut to a
+ *     bounded list (REQ-LXCH-008)
+ * @param inactiveLoadoutsTotal how many loadouts that are
  * @param leftOut the items restored loadouts lost, cut to a bounded list (REQ-LOADOUT-019)
  * @param leftOutTotal how many items they lost
  * @param lostLoadouts the loadouts that went with a loaner the undo ended, cut to a bounded list
@@ -39,6 +42,8 @@ import org.jetbrains.annotations.Nullable;
 public record ExchangeUndoResultDto(
     int restored,
     @NotNull List<Skipped> skipped,
+    @NotNull List<String> inactiveLoadouts,
+    int inactiveLoadoutsTotal,
     @NotNull List<LeftOutItem> leftOut,
     int leftOutTotal,
     @NotNull List<LostLoadout> lostLoadouts,

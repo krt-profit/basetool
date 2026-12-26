@@ -31,6 +31,10 @@ import org.jetbrains.annotations.Unmodifiable;
  *
  * @param restored how many entries were set back to their state before the client's writes
  * @param skipped the entries left as they are, with the reason
+ * @param inactiveLoadouts the names of the restored loadouts that are not active again, because
+ *     someone else moved the ship's active mark after the client deleted them, at most {@link
+ *     #MAX_LISTED}
+ * @param inactiveLoadoutsTotal how many loadouts that are; they count as restored
  * @param leftOut the items restored loadouts lost, at most {@link #MAX_LISTED}
  * @param leftOutTotal how many items they lost
  * @param lostLoadouts the loadouts that went with a loaner the undo ended, at most {@link
@@ -40,12 +44,14 @@ import org.jetbrains.annotations.Unmodifiable;
 public record ExchangeUndoResultDto(
     int restored,
     @NotNull @Unmodifiable List<Skipped> skipped,
+    @NotNull @Unmodifiable List<String> inactiveLoadouts,
+    int inactiveLoadoutsTotal,
     @NotNull @Unmodifiable List<LeftOutItem> leftOut,
     int leftOutTotal,
     @NotNull @Unmodifiable List<LostLoadout> lostLoadouts,
     int lostLoadoutsTotal) {
 
-  /** The most lost items, and the most lost loadouts, one answer lists. */
+  /** The most lost items, lost loadouts and inactive loadouts one answer lists each. */
   public static final int MAX_LISTED = 100;
 
   /**
@@ -54,8 +60,7 @@ public record ExchangeUndoResultDto(
    * @param resource the entry's {@link ExchangeResource}, such as {@code SHIP} or {@code LOANER}
    * @param label the entry's name — a blueprint, a material or item, a ship's or a loaner's type, a
    *     refinery order's location — or {@code null} when it is no longer known
-   * @param reason {@code CHANGED_AFTERWARDS} when it was changed after the client's last write, or
-   *     when a restored loadout is not active again because the active one was changed since,
+   * @param reason {@code CHANGED_AFTERWARDS} when it was changed after the client's last write,
    *     {@code GONE} when it no longer belongs to the member or what it names is gone, {@code
    *     ACTIVE_LOADOUT_GONE} when the loadout that was active before could not be made active again
    *     and none is active now, {@code HOLDS_OWN_LOADOUTS} when a ship the client created holds a

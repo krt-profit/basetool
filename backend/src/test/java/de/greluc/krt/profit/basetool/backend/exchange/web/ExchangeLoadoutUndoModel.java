@@ -175,17 +175,20 @@ final class ExchangeLoadoutUndoModel {
    *
    * @param restored how many entries it sets back
    * @param skipped each entry it leaves alone with the reason, sorted
+   * @param inactive the name of the deleted loadout that came back but is not active again, or none
    */
-  record Answer(int restored, @NotNull List<String> skipped) {}
+  record Answer(int restored, @NotNull List<String> skipped, @NotNull List<String> inactive) {}
 
   /**
    * What an undo does.
    *
    * @param answer what it answers
    * @param activeReturned whether a deleted loadout that came back is active
-   * @param inactiveNamed whether the answer names one that came back inactive
+   * @param typeReturned whether the ship has its earlier type again
+   * @param markReturned whether a mark the client set is back where it was
    */
-  record Expected(@NotNull Answer answer, boolean activeReturned, boolean inactiveNamed) {}
+  record Expected(
+      @NotNull Answer answer, boolean activeReturned, boolean typeReturned, boolean markReturned) {}
 
   private static final String LOADOUT = "LOADOUT";
   private static final String SHIP = "SHIP";
@@ -359,6 +362,7 @@ final class ExchangeLoadoutUndoModel {
             .filter(move -> !shipsOnly || move.cause == Cause.RETYPE)
             .toList();
     int restored = typeReturns ? 1 : 0;
+    Set<Loadout> own = new HashSet<>();
     List<List<Change>> returning = new ArrayList<>();
     for (List<Change> group :
         written.values().stream()
@@ -374,6 +378,7 @@ final class ExchangeLoadoutUndoModel {
         if (last.after != null) {
           delete(Actor.UNDO, run, last.loadout);
         }
+        own.add(last.loadout);
         close(group);
         restored++;
       }
@@ -388,33 +393,57 @@ final class ExchangeLoadoutUndoModel {
     back.forEach(group -> setBack(group, again));
     restored += back.size();
     Predicate<Move> others = move -> move.by != client || (shipsOnly && move.cause != Cause.RETYPE);
-    int left = reasons.size();
-    restored += returnMark(others, moved, typeReturns, again, reasons);
-    boolean marked = moved.stream().anyMatch(move -> move.cause == Cause.MARK);
+    List<String> inactive =
+        inactiveAgain(others, moved, typeReturns, own, again).stream().map(Loadout::name).toList();
+    int marksReturned = returnMark(others, moved, typeReturns, again, reasons);
     return new Expected(
-        new Answer(restored, reasons.stream().sorted().toList()),
+        new Answer(restored + marksReturned, reasons.stream().sorted().toList(), inactive),
         active != null && again.containsValue(active),
-        !marked && reasons.size() > left);
+        typeReturns,
+        marksReturned > 0);
   }
 
   /**
-   * Names the loadout the client deleted last while it was active, when it came back and the mark
-   * is somebody else's.
+   * Finds the loadout the client deleted last while it was active, one of its own aside, when it
+   * came back and the mark is somebody else's.
    *
    * @param others tells whose moves are not the undone ones
-   * @param moved the client's moves of the mark, none of which marked a loadout
+   * @param moved the client's moves of the mark
+   * @param typeReturns whether the ship has its earlier type again
+   * @param own the loadouts the client created and the undo takes away
    * @param again the deleted loadouts that came back
-   * @return the name, or nothing
+   * @return the loadout that came back, or nothing
    */
-  private @NotNull Optional<String> inactiveAgain(
+  private @NotNull Optional<Loadout> inactiveAgain(
       @NotNull Predicate<Move> others,
       @NotNull List<Move> moved,
+      boolean typeReturns,
+      @NotNull Set<Loadout> own,
       @NotNull Map<Loadout, Loadout> again) {
+    if (moved.stream().anyMatch(move -> move.cause == Cause.MARK)
+        || (decides(moved, typeReturns) && !isTheirs(others, moved))) {
+      return Optional.empty();
+    }
     return moved.stream()
-        .filter(move -> move.cause == Cause.DELETE)
+        .filter(move -> move.cause == Cause.DELETE && !own.contains(move.before))
         .reduce((_, later) -> later)
         .filter(move -> again.containsKey(move.before) && movedAfter(others, move.time))
-        .map(move -> move.before.name);
+        .map(move -> again.get(move.before));
+  }
+
+  /** Tells whether the client moved the mark by more than deletes the undo takes back. */
+  private static boolean decides(@NotNull List<Move> moved, boolean typeReturns) {
+    return moved.stream()
+        .anyMatch(move -> move.cause == Cause.MARK || (typeReturns && move.cause == Cause.RETYPE));
+  }
+
+  /** Tells whether somebody else moved the mark after the client's last move, deletes aside. */
+  private boolean isTheirs(@NotNull Predicate<Move> others, @NotNull List<Move> moved) {
+    return moved.stream()
+        .filter(move -> move.cause != Cause.DELETE)
+        .reduce((_, later) -> later)
+        .filter(last -> movedAfter(others, last.time))
+        .isPresent();
   }
 
   /**
@@ -450,19 +479,9 @@ final class ExchangeLoadoutUndoModel {
     List<Move> back =
         moved.stream().filter(move -> typeReturns || move.cause != Cause.RETYPE).toList();
     boolean marked = moved.stream().anyMatch(move -> move.cause == Cause.MARK);
-    boolean decides = back.stream().anyMatch(move -> move.cause != Cause.DELETE);
-    boolean theirs =
-        decides
-            && moved.stream()
-                .filter(move -> move.cause != Cause.DELETE)
-                .reduce((_, later) -> later)
-                .filter(last -> movedAfter(others, last.time))
-                .isPresent();
+    boolean decides = decides(moved, typeReturns);
+    boolean theirs = decides && isTheirs(others, moved);
     if (!decides || theirs) {
-      if (!marked) {
-        inactiveAgain(others, moved, again)
-            .ifPresent(name -> reasons.add(skipped(LOADOUT, name, CHANGED)));
-      }
       moved.stream()
           .filter(move -> move.cause == Cause.DELETE && again.containsKey(move.before))
           .filter(move -> !movedAfter(others, move.time))

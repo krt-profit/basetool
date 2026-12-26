@@ -58,7 +58,10 @@ public class ExchangeBulkUndoSkip {
   @Column(name = "user_id", nullable = false, updatable = false)
   private UUID userId;
 
-  /** The newest journal entry of the skipped entry, or {@code null} for a failed member. */
+  /**
+   * The newest journal entry of the skipped entry, the first one of a loadout that is not active
+   * again, or {@code null} for a failed member.
+   */
   @Column(name = "journal_entry_id", updatable = false)
   private UUID journalEntryId;
 
@@ -67,7 +70,10 @@ public class ExchangeBulkUndoSkip {
   @Column(name = "resource", updatable = false, length = 16)
   private ExchangeResource resource;
 
-  /** Why the entry was left alone, {@code FAILED} for a member not processed. */
+  /**
+   * Why the entry was left alone, {@code ACTIVE_LOADOUT_CHANGED} for a restored loadout that is not
+   * active again, {@code FAILED} for a member not processed.
+   */
   @Enumerated(EnumType.STRING)
   @Column(name = "reason", nullable = false, updatable = false, length = 24)
   private ExchangeUndoSkipReason reason;

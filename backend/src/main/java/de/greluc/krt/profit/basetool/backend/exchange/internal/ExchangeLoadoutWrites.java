@@ -122,7 +122,7 @@ record ExchangeLoadoutWrites(
 
     /**
      * Finds the last active loadout the client deleted, unless the journal holds the client's mark
-     * on its own.
+     * on its own. One the client created itself is passed over, since the undo leaves it deleted.
      *
      * @return the writes to it, or {@code null} for none
      */
@@ -130,6 +130,7 @@ record ExchangeLoadoutWrites(
     Changed lastReleased() {
       return marks.isEmpty()
           ? loadoutsNewestFirst().stream()
+              .filter(loadout -> loadout.before() != null)
               .filter(loadout -> releaseBy(loadout).findAny().isPresent())
               .findFirst()
               .orElse(null)
