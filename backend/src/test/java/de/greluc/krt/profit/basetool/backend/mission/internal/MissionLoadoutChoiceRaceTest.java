@@ -39,6 +39,7 @@ import de.greluc.krt.profit.basetool.backend.mission.api.MissionUnit;
 import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
 import de.greluc.krt.profit.basetool.backend.support.LockRace;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.Future;
 import org.junit.jupiter.api.AfterEach;
@@ -51,7 +52,10 @@ import org.springframework.context.ApplicationContext;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.support.TransactionTemplate;
 
-/** Plays a choice for a mission against the deletion of the chosen loadout, both committed. */
+/**
+ * Plays a choice for a mission against the deletion of the chosen loadout and against another ship
+ * on the unit, all committed.
+ */
 @SpringBootTest
 class MissionLoadoutChoiceRaceTest {
 
@@ -60,6 +64,7 @@ class MissionLoadoutChoiceRaceTest {
   @Autowired private JdbcTemplate jdbc;
   @Autowired private MissionRepository missions;
   @Autowired private MissionLoadoutChoiceService choices;
+  @Autowired private MissionStructureService structure;
   @Autowired private MissionLoadoutReader reader;
   @Autowired private LoadoutCommands loadouts;
 
@@ -69,6 +74,7 @@ class MissionLoadoutChoiceRaceTest {
   private LockRace race;
   private UUID owner;
   private UUID loadout;
+  private UUID otherShip;
   private UUID missionId;
   private UUID unitId;
 
@@ -89,6 +95,7 @@ class MissionLoadoutChoiceRaceTest {
     User member = hangar.user("owner");
     owner = member.getId();
     Ship ship = hangar.ship(member, type);
+    otherShip = hangar.ship(member, type).getId();
     loadout = loadouts.create(owner, ship.getId(), new LoadoutCreateRequest("Escort", null)).id();
     Mission mission = new Mission();
     mission.setName("Choice race");
@@ -129,12 +136,33 @@ class MissionLoadoutChoiceRaceTest {
     LockRace.finish(deletion);
 
     assertThat(flown()).isEqualTo(new LoadoutChoice.Active());
+    assertThat(choiceVersions()).containsExactly(2L);
+  }
+
+  @Test
+  void aChoiceWaitsForAnotherShip_andFindsNoUnit() throws Exception {
+    LockRace.Held<Void> assignment = race.hold(manager(), this::assignOtherShip);
+    Future<MissionUnitLoadoutDto> choice = race.startWaiting(member(), this::choose);
+    assignment.commit();
+
+    assertThatThrownBy(() -> LockRace.finish(choice)).hasCauseInstanceOf(NotFoundException.class);
+    assertThat(choiceVersions()).isEmpty();
+  }
+
+  @Test
+  void anotherShipWaitsForTheChoice_andEndsIt() throws Exception {
+    LockRace.Held<MissionUnitLoadoutDto> choice = race.hold(member(), this::choose);
+    Future<Void> assignment = race.startWaiting(manager(), this::assignOtherShip);
+    choice.commit();
+    LockRace.finish(assignment);
+
+    assertThat(choiceVersions()).containsExactly(2L);
     assertThat(
-            jdbc.queryForObject(
-                "SELECT choice_version FROM mission_unit_loadout_choice WHERE mission_unit_id = ?",
-                Long.class,
+            jdbc.queryForList(
+                "SELECT loadout_id FROM mission_unit_loadout_choice WHERE mission_unit_id = ?",
+                UUID.class,
                 unitId))
-        .isEqualTo(2);
+        .containsOnlyNulls();
   }
 
   private LockRace.Caller member() {
@@ -143,6 +171,23 @@ class MissionLoadoutChoiceRaceTest {
 
   private MissionUnitLoadoutDto choose() {
     return choices.choose(owner, missionId, unitId, new MissionUnitLoadoutRequest(loadout, 0L));
+  }
+
+  private static LockRace.Caller manager() {
+    return LockRace.Caller.of(UUID.randomUUID(), Roles.ADMIN);
+  }
+
+  private Void assignOtherShip() {
+    structure.updateMissionUnit(
+        missionId, unitId, null, "Alpha", null, otherShip, false, null, null, null);
+    return null;
+  }
+
+  private List<Long> choiceVersions() {
+    return jdbc.queryForList(
+        "SELECT choice_version FROM mission_unit_loadout_choice WHERE mission_unit_id = ?",
+        Long.class,
+        unitId);
   }
 
   private Void delete() {

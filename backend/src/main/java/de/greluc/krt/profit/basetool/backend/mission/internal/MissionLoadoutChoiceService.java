@@ -48,7 +48,8 @@ import org.springframework.transaction.annotation.Transactional;
  * missing unit, for a manager and an admin as well.
  *
  * <p>The choice has a counter of its own and never writes the unit, so it conflicts with no edit of
- * the unit or its crew.
+ * the unit or its crew. It locks the ship, the unit and the choice in this order, so no choice is
+ * stored for a ship that leaves the unit at the same moment.
  */
 @Service
 @RequiredArgsConstructor
@@ -58,6 +59,7 @@ public class MissionLoadoutChoiceService {
   private static final List<String> LOADOUTS = List.of("loadouts");
 
   private final MissionRepository missions;
+  private final MissionUnitRepository units;
   private final MissionLoadoutChoiceRepository choices;
   private final MissionEditor missionEditor;
   private final MissionAccessPolicy access;
@@ -124,6 +126,7 @@ public class MissionLoadoutChoiceService {
     }
     UUID wanted = request.loadoutId();
     guard.lockForChoice(userId, shipId, wanted);
+    Entities.require(units.lockShipOf(unitId).filter(shipId::equals), UNIT_NOT_FOUND);
     MissionLoadoutChoice choice =
         choices.lockOf(unitId).orElseGet(() -> new MissionLoadoutChoice(unitId));
     OptimisticLock.checkRequired(

@@ -24,6 +24,7 @@ import jakarta.persistence.LockModeType;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
@@ -45,6 +46,18 @@ public interface MissionUnitRepository extends JpaRepository<MissionUnit, UUID> 
    */
   @Query("SELECT COUNT(DISTINCT u.ship.id) FROM MissionUnit u WHERE u.ship.id IN :shipIds")
   long countDistinctShipsIn(@Param("shipIds") Collection<UUID> shipIds);
+
+  /**
+   * Locks a unit against another ship and reads the ship it carries. The managed unit keeps the
+   * state it was loaded with.
+   *
+   * @param unitId the unit
+   * @return the committed ship of the unit; empty without a ship or a unit
+   */
+  @Query(
+      value = "SELECT ship_id FROM mission_unit WHERE id = :unitId FOR NO KEY UPDATE",
+      nativeQuery = true)
+  Optional<UUID> lockShipOf(@Param("unitId") UUID unitId);
 
   /**
    * Locks every mission unit planned with a ship type in ascending id order, so a ship-type merge
