@@ -65,7 +65,7 @@ public class ExchangeLoanerWriteService
         ExchangeLoanerChangeSet, ExchangeLoanerWriteService.Change> {
 
   private final ShipRepository shipRepository;
-  private final ExchangeNamedShipLocks namedShipLocks;
+  private final ExchangeNamedLoanerLocks namedLoanerLocks;
   private final ExchangeLocationResolver locationResolver;
   private final ShipCommands shipCommands;
   private final LoanerCommands loanerCommands;
@@ -247,8 +247,7 @@ public class ExchangeLoanerWriteService
       @NotNull ExchangeCaller caller, @NotNull ExchangeLoanerChangeSet changeSet) {
     shipCommands.lockLoaners(caller.member());
     List<ExchangeLoanerChangeSet.Op> ops = changeSet.ops();
-    namedShipLocks.lockLoaners(
-        caller.member(), ops.stream().map(ExchangeLoanerChangeSet.Op::loanerId));
+    namedLoanerLocks.lock(caller.member(), ops.stream().map(ExchangeLoanerChangeSet.Op::loanerId));
     Set<UUID> memberships =
         ops.stream().anyMatch(op -> op.orgUnit() != null)
             ? seatEligibility.findStampableOrgUnitIds(caller.member())

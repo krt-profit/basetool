@@ -1514,11 +1514,12 @@ change set refuses exactly the types `catalog/resolve` answers `holdable: false`
 - *Loaners.* A loaner (REQ-HANGAR-035) is no ship of the member: the ship feed, its change log and
   its snapshot never carry one, and a `link`, an `upsert` with `shipId` or a `remove` naming a
   loaner's id is `rejected / IS_LOANER`; no ship op locks (`lockOwnedById`), changes or counts a
-  `LOANER` row. The member's own ships a change set names are locked in ascending id order before the
-  first op is planned (`ExchangeNamedShipLocks`), and the mission units of the ships it removes or
-  retypes in ascending id order before the first op is applied (`ShipCommands#lockMissionUnits`), so
-  a batch and a bulk change in the web queue instead of deadlocking, whatever order the client names
-  the ships in. A change set's creates, retypes and removals change the member's loaners once,
+  `LOANER` row. All ships of the member are locked in ascending id order before the first op is
+  planned (`OwnedShipLocks#lockIdsOwnedBy`), and the mission units that carry one of them in
+  ascending id order before the first op of a change set with a removal or a retype is applied
+  (`ShipCommands#lockMissionUnits`), so a batch and a bulk change in the web queue instead of
+  deadlocking, whatever order the client names the ships in and whichever loaners end with them; the
+  undo of a ship or loaner change set takes the same locks before its first group. A change set's creates, retypes and removals change the member's loaners once,
   after the batch (REQ-HANGAR-036); so does its undo, and a loaner that returns starts afresh with a
   new `loanerId`; no undo restores a loaner itself. A client reads the loaners from their own feed,
   `GET /exchange/v1/me/loaners` (REQ-XCH-058), and changes them through their own change sets
@@ -2237,8 +2238,9 @@ A client that cannot set its `User-Agent` — a Chromium browser extension — s
 > nothing it could act on.
 
 > [!note] Amended 2026-11-30 (REQ-HANGAR-036) — `HANGAR_LOANERS_BUSY` passes through, never cached
-> A ship or loaner change set whose shared loaner-grants lock a catalogue update holds for longer
-> than the backend's 1.5 s bound is refused with `409 HANGAR_LOANERS_BUSY` and nothing is written;
+> A ship or loaner change set, or a member's undo, that waits longer than the backend's 1.5 s bound
+> for the shared loaner-grants lock and the member's loaner lock, which a catalogue update, a patch
+> change or another write holds, is refused with `409 HANGAR_LOANERS_BUSY` and nothing is written;
 > the relay passes the code with its fixed detail (`ExchangeRelay.DETAILS`), the idempotency filter
 > never caches it, so the same request under the same key runs again
 > (`ExchangeIdempotencyFilter.NOT_CACHED_CODES`), and the registry names it.
@@ -4591,10 +4593,9 @@ retypes or removes a loaner: the member holds them by the grant rule alone (REQ-
   with `409 RELOCATION_PENDING`.
 - **Locks.** The plan takes the member's loaner locks first (REQ-HANGAR-036,
   `ShipCommands#lockLoaners`), since a hide or a show moves the member's marks, then the
-  member's loaners the ops name, in ascending id order (`ExchangeNamedShipLocks`), and before the
-  first op is applied the mission units of the loaners it hides. A catalogue update that holds the
-  loaner-grants lock past the 1.5 s bound refuses the whole set with `409 HANGAR_LOANERS_BUSY`, as
-  it does a ship change set.
+  member's loaners the ops name, in ascending id order (`ExchangeNamedLoanerLocks`), and before the
+  first op is applied the mission units of the loaners it hides. Loaner locks that stay busy past
+  the 1.5 s bound refuse the whole set with `409 HANGAR_LOANERS_BUSY`, as they do a ship change set.
 - **Journal and undo.** The journaled resource `LOANER` (REQ-XCH-022, ADR-0285) with one journal
   class, `ExchangeLoanerJournal`, kept 90 days and undone from „Verbundene Anwendungen" and by the
   administrator's bulk undo (REQ-XCH-034). A `hide` is journaled as a removal. The undo judges a

@@ -102,7 +102,6 @@ public class ExchangeShipWriteService
 
   private final ExchangeLocationResolver locationResolver;
   private final ShipRepository shipRepository;
-  private final ExchangeNamedShipLocks namedShipLocks;
   private final ExchangeShipTypeResolution shipTypeResolution;
   private final ExchangeShipLinks shipLinks;
   private final ShipCommands shipCommands;
@@ -201,12 +200,10 @@ public class ExchangeShipWriteService
       @NotNull UUID batch,
       @NotNull List<Planned<Change>> plan,
       boolean dryRun) {
-    if (!dryRun) {
-      shipCommands.lockMissionUnits(
-          plan.stream()
-              .map(p -> p instanceof Write<Change>(Change change) ? leavingShip(change) : null)
-              .filter(Objects::nonNull)
-              .toList());
+    if (!dryRun
+        && plan.stream()
+            .anyMatch(p -> p instanceof Write<Change>(Change change) && takesShipAway(change))) {
+      shipCommands.lockMissionUnits(shipRepository.lockIdsOwnedBy(List.of(caller.member())));
     }
     return new Execution<>() {
       private int detached;
@@ -240,8 +237,8 @@ public class ExchangeShipWriteService
 
   /**
    * Decides every op in order, as if the earlier ops had run. The member's loaner locks come first,
-   * before any ship type is resolved or ship locked (REQ-HANGAR-036); the ships the ops name follow
-   * in ascending id order.
+   * before any ship type is resolved or ship locked (REQ-HANGAR-036); every ship of the member
+   * follows in ascending id order, since the batch can end or change any of their loaners.
    *
    * @param caller the caller
    * @param changeSet the changes
@@ -252,8 +249,8 @@ public class ExchangeShipWriteService
   public @NotNull List<Planned<Change>> plan(
       @NotNull ExchangeCaller caller, @NotNull ExchangeShipChangeSet changeSet) {
     shipCommands.lockLoaners(caller.member());
+    shipRepository.lockIdsOwnedBy(List.of(caller.member()));
     List<ExchangeShipChangeSet.Op> ops = changeSet.ops();
-    namedShipLocks.lockShips(caller.member(), ops.stream().map(ExchangeShipChangeSet.Op::shipId));
     Map<Integer, ExchangeShipTypeResolution.Match> types = resolveTypes(ops);
     ExchangeShipLinkPlan links = shipLinks.plan(caller);
     Set<UUID> touched = new HashSet<>();
@@ -722,19 +719,17 @@ public class ExchangeShipWriteService
   }
 
   /**
-   * Names the ship a planned change may take out of its mission units.
+   * Whether a planned change removes or retypes a ship, which can take it and any loaner of the
+   * member out of their mission units.
    *
    * @param planned the change
-   * @return the ship of a removal or a retype, or {@code null} for any other change
+   * @return {@code true} for a removal or a retype
    */
-  private static @Nullable UUID leavingShip(@NotNull Change planned) {
+  private static boolean takesShipAway(@NotNull Change planned) {
     return switch (planned) {
-      case Remove remove -> remove.shipId();
-      case Update update ->
-          Objects.equals(update.before().shipType(), update.dto().shipTypeId())
-              ? null
-              : update.shipId();
-      case Link _, Create _ -> null;
+      case Remove _ -> true;
+      case Update update -> !Objects.equals(update.before().shipType(), update.dto().shipTypeId());
+      case Link _, Create _ -> false;
     };
   }
 

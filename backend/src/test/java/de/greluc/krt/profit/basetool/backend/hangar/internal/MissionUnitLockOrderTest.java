@@ -131,14 +131,7 @@ class MissionUnitLockOrderTest {
         Timestamp.from(BEFORE),
         owner);
 
-    assertReleased(
-        first,
-        last,
-        () ->
-            transactions.execute(_ -> {
-              patchWipe.lockMembers(Set.of(owner));
-              return patchWipe.wipe(LIVE_AT, UUID.randomUUID(), "0.1");
-            }));
+    assertReleased(first, last, this::wipe);
   }
 
   @Test
@@ -204,6 +197,34 @@ class MissionUnitLockOrderTest {
                     ShipOrigin.PLEDGE)));
   }
 
+  @Test
+  void aRetypedShip_whoseLoanerGoesToo() throws Exception {
+    Granted granted = granted();
+    ShipType concept =
+        transactions.execute(_ -> hangar.markConcept(hangar.shipType("Idris", false)));
+
+    assertReleased(
+        granted.ship(),
+        granted.loaner(),
+        () ->
+            hangarService.updateShip(
+                owner,
+                granted.ship(),
+                new ShipRequestDto(
+                    null, concept.getId(), "LTI", null, false, null, null, ShipOrigin.PLEDGE)));
+  }
+
+  @Test
+  void aWipedShip_whoseLoanerGoesToo() throws Exception {
+    Granted granted = granted();
+    jdbc.update(
+        "UPDATE ship SET origin = 'IN_GAME', created_at = ? WHERE id = ?",
+        Timestamp.from(BEFORE),
+        granted.ship());
+
+    assertReleased(granted.ship(), granted.loaner(), this::wipe);
+  }
+
   /**
    * Runs a write beside a unit writer and checks that both units lost their ships.
    *
@@ -218,6 +239,13 @@ class MissionUnitLockOrderTest {
     units.besideAUnitWriter(race, LockRace.Caller.of(owner, Roles.KRT_MEMBER), write);
 
     assertThat(units.ships()).hasSize(2).containsOnlyNulls();
+  }
+
+  private Object wipe() {
+    return transactions.execute(_ -> {
+      patchWipe.lockMembers(Set.of(owner));
+      return patchWipe.wipe(LIVE_AT, UUID.randomUUID(), "0.1");
+    });
   }
 
   private Object emptyHangar() {

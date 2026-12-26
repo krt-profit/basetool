@@ -29,6 +29,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeStatus;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeStatusChange;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin;
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRequestDto;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.kernel.Roles;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.Squadron;
@@ -37,9 +38,12 @@ import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
 import de.greluc.krt.profit.basetool.backend.support.LockRace;
 import de.greluc.krt.profit.basetool.backend.support.TestPlaces;
+import java.sql.Timestamp;
+import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -61,10 +65,13 @@ import org.springframework.transaction.support.TransactionTemplate;
 @SpringBootTest
 class ShipLockOrderAcrossTypesAndMembersTest {
 
+  private static final Instant LIVE_AT = Instant.parse("2000-01-01T00:00:00Z");
+
   @Autowired private ApplicationContext context;
   @Autowired private TransactionTemplate transactions;
   @Autowired private JdbcTemplate jdbc;
   @Autowired private HangarConceptMarks conceptMarks;
+  @Autowired private HangarPatchWipeService patchWipe;
   @Autowired private LoanerHoldings loanerHoldings;
   @Autowired private HangarShipOriginService origins;
   @Autowired private HangarService hangarService;
@@ -223,6 +230,61 @@ class ShipLockOrderAcrossTypesAndMembersTest {
                 ships.low(),
                 ships.high()))
         .containsExactly(false, false);
+  }
+
+  @Test
+  void aRetypeThatEndsALoanerBelowTheShipAndAWriterOfBoth_doNotDeadlock() throws Exception {
+    User member = hangar.user("owner");
+    StoredHighFirst ships = shipAboveItsLoaner(member, _ -> {});
+    ShipType mole = hangar.shipType("Mole", true);
+
+    besideAWriterOf(
+        ships,
+        LockRace.Caller.of(member.getId(), Roles.KRT_MEMBER),
+        () ->
+            hangarService.updateShip(
+                member.getId(),
+                ships.high(),
+                new ShipRequestDto(null, mole.getId(), "LTI", null, false, null, null, null)));
+
+    assertThat(shipsOf(member)).containsExactly(ships.high());
+  }
+
+  @Test
+  void aWipeThatEndsALoanerBelowTheWipedShipAndAWriterOfBoth_doNotDeadlock() throws Exception {
+    User member = hangar.user("owner");
+    StoredHighFirst ships = shipAboveItsLoaner(member, ship -> ship.setOrigin(ShipOrigin.IN_GAME));
+    jdbc.update(
+        "UPDATE ship SET created_at = ? WHERE id = ?",
+        Timestamp.from(LIVE_AT.minusSeconds(1)),
+        ships.high());
+
+    besideAWriterOf(
+        ships,
+        LockRace.Caller.of(hangar.user("admin").getId(), Roles.ADMIN),
+        () ->
+            transactions.execute(_ -> {
+              patchWipe.lockMembers(Set.of(member.getId()));
+              return patchWipe.wipe(LIVE_AT, UUID.randomUUID(), "0.1");
+            }));
+
+    assertThat(shipsOf(member)).isEmpty();
+  }
+
+  /** Seeds a ship and the loaner only it grants, whose id lies below the ship's. */
+  private StoredHighFirst shipAboveItsLoaner(User member, Consumer<Ship> details) {
+    ShipType granting = hangar.shipType("Kraken", false);
+    ShipType loaner = hangar.shipType("Polaris", true);
+    UUID low = LockRace.lowId();
+    UUID high = LockRace.highId();
+    renumber(hangar.ship(member, granting, details).getId(), high);
+    renumber(hangar.ship(member, loaner, HangarFixtures.LOANER).getId(), low);
+    HangarFixtures.grantLoaner(jdbc, granting.getId(), loaner.getId());
+    return new StoredHighFirst(low, high);
+  }
+
+  private List<UUID> shipsOf(User member) {
+    return jdbc.queryForList("SELECT id FROM ship WHERE owner_id = ?", UUID.class, member.getId());
   }
 
   /** Gives two ships new ids so that a scan of the table meets the higher one first. */

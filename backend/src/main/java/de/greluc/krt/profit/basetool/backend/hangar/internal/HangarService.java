@@ -332,7 +332,8 @@ public class HangarService {
    * the units of unfinished missions with the gap notice (REQ-HANGAR-006). A plain read of the
    * ship, which locks nothing, tells a loaner edit, which takes no loaner lock, from a ship edit,
    * which takes the member's loaner locks before it reads a ship type or locks a row
-   * (REQ-HANGAR-036).
+   * (REQ-HANGAR-036). A retype then locks every ship of the member, since it can end or change any
+   * of their loaners, and the mission units of the ship and of the loaners it can end.
    *
    * @param userId calling user's id
    * @param shipId ship primary key
@@ -358,11 +359,28 @@ public class HangarService {
     }
     memberLoaners.lock(userId);
     UUID typeBefore = shipTypeIdOf(ship);
+    if (!Objects.equals(typeBefore, dto.shipTypeId())) {
+      shipRepository.lockIdsOwnedBy(List.of(userId));
+      shipLeavesMissionsObserver.lockUnitsOf(withLoanersWrittenWithout(userId, shipId));
+    }
     ShipUpdate update = editShip(userId, ship, dto);
     if (!Objects.equals(typeBefore, shipTypeIdOf(update.ship()))) {
       memberLoaners.settle(userId, LoanerTrigger.SHIP_WRITE);
     }
     return update;
+  }
+
+  /**
+   * Lists a ship and the loaners that would end or change without it.
+   *
+   * @param userId the ship's owner, whose loaner locks are held
+   * @param shipId the ship
+   * @return the ids of the ship and the loaners
+   */
+  private @NotNull List<UUID> withLoanersWrittenWithout(
+      @NotNull UUID userId, @NotNull UUID shipId) {
+    return Stream.concat(Stream.of(shipId), memberLoaners.writtenWithout(userId, shipId).stream())
+        .toList();
   }
 
   /**
@@ -509,8 +527,7 @@ public class HangarService {
   @Transactional
   public int deleteShip(@NotNull UUID userId, @NotNull UUID shipId) {
     memberLoaners.lock(userId);
-    Set<UUID> loaners = memberLoaners.writtenWithout(userId, shipId);
-    List<UUID> written = Stream.concat(Stream.of(shipId), loaners.stream()).toList();
+    List<UUID> written = withLoanersWrittenWithout(userId, shipId);
     shipRepository.lockIds(written);
     Ship ship = requireDeletable(userId, shipId);
     shipLeavesMissionsObserver.lockUnitsOf(written);

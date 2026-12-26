@@ -20,11 +20,13 @@
 package de.greluc.krt.profit.basetool.backend.exchange.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeChangeResultDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeLoanerChangeSet;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeShipChangeSet;
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipCommands;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarShipOrgUnitService;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarShipOriginService;
@@ -34,9 +36,12 @@ import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import de.greluc.krt.profit.basetool.backend.support.CrossedMissionUnits;
 import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
 import de.greluc.krt.profit.basetool.backend.support.LockRace;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.Future;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.AfterEach;
@@ -53,8 +58,9 @@ import tools.jackson.databind.ObjectMapper;
 /**
  * Plays a client's batch that names a member's ships or loaners in descending id order against the
  * member's own bulk change, which locks them in ascending order; these batches are dry runs, which
- * take the same locks and write nothing. A batch that releases several mission units runs for real
- * against a writer that locks the units in ascending order.
+ * take the same locks and write nothing. A batch that releases several mission units or ends a
+ * loaner, and the undo of one, run for real against a writer that locks the units or the ships in
+ * ascending order.
  */
 @SpringBootTest
 class ExchangeShipBatchLockOrderTest {
@@ -65,6 +71,8 @@ class ExchangeShipBatchLockOrderTest {
   @Autowired private ObjectMapper objectMapper;
   @Autowired private ExchangeShipWriteService shipWrites;
   @Autowired private ExchangeLoanerWriteService loanerWrites;
+  @Autowired private ExchangeUndoService undoService;
+  @Autowired private ShipCommands shipCommands;
   @Autowired private HangarShipOriginService origins;
   @Autowired private HangarShipOrgUnitService orgUnits;
 
@@ -170,6 +178,150 @@ class ExchangeShipBatchLockOrderTest {
     assertReleased(hidden, () -> loanerWrites.applyConfirmed(caller, batch));
   }
 
+  @Test
+  void aShipBatchThatEndsALoanerBelowTheShipAndAWriterOfBoth_doNotDeadlock() throws Exception {
+    registerClient();
+    ShipType kraken = hangar.shipType("Kraken", false);
+    ShipType polaris = hangar.shipType("Polaris", true);
+    UUID ship = hangar.ship(member, kraken).getId();
+    UUID loaner = renumberedLowest(hangar.ship(member, polaris, HangarFixtures.LOANER).getId());
+    HangarFixtures.grantLoaner(jdbc, kraken.getId(), polaris.getId());
+    ExchangeShipChangeSet batch = removalOf(ship);
+
+    ExchangeChangeResultDto result =
+        besideAWriterOf(loaner, ship, () -> shipWrites.applyConfirmed(caller, batch));
+
+    assertThat(result.loanersRemoved()).isEqualTo(1);
+    assertThat(ships(member)).isEmpty();
+  }
+
+  @Test
+  void aShipBatchThatEndsALoanerInAnotherUnitAndAUnitWriter_doNotDeadlock() throws Exception {
+    ShipType kraken = hangar.shipType("Kraken", false);
+    ShipType polaris = hangar.shipType("Polaris", true);
+    UUID ship = hangar.ship(member, kraken).getId();
+    UUID loaner = hangar.ship(member, polaris, HangarFixtures.LOANER).getId();
+    HangarFixtures.grantLoaner(jdbc, kraken.getId(), polaris.getId());
+    registerClient();
+    ExchangeShipChangeSet batch = removalOf(ship);
+    CrossedMissionUnits units = CrossedMissionUnits.carrying(jdbc, committed, ship, loaner);
+
+    units.besideAUnitWriter(race, null, () -> shipWrites.applyConfirmed(caller, batch));
+
+    assertThat(units.ships()).hasSize(2).containsOnlyNulls();
+  }
+
+  @Test
+  void anUndoThatEndsALoanerBelowTheShipAndAWriterOfBoth_doNotDeadlock() throws Exception {
+    Created created = createdByTheClient();
+    UUID loaner = renumberedLowest(created.loaner());
+
+    ExchangeUndoResultDto result = besideAWriterOf(loaner, created.ship(), this::undo);
+
+    assertThat(result.restored()).isEqualTo(1);
+    assertThat(ships(member)).isEmpty();
+  }
+
+  @Test
+  void anUndoThatEndsALoanerInAnotherUnitAndAUnitWriter_doNotDeadlock() throws Exception {
+    Created created = createdByTheClient();
+    CrossedMissionUnits units =
+        CrossedMissionUnits.carrying(jdbc, committed, created.ship(), created.loaner());
+
+    ExchangeUndoResultDto result = units.besideAUnitWriter(race, null, this::undo);
+
+    assertThat(result.restored()).isEqualTo(1);
+    assertThat(units.ships()).hasSize(2).containsOnlyNulls();
+  }
+
+  @Test
+  void anAdministratorsUndo_waitsForAWriteOfTheMember_thatHoldsTheHangarPastAMembersBound()
+      throws Exception {
+    createdByTheClient();
+    ExchangeClient client =
+        context
+            .getBean(ExchangeClientRepository.class)
+            .findWithCapabilitiesByClientId(caller.clientId())
+            .orElseThrow();
+    LockRace.Held<Object> write =
+        race.hold(
+            null,
+            () -> {
+              shipCommands.lockLoaners(owner);
+              return owner;
+            });
+
+    Future<ExchangeUndoService.Outcome> undone =
+        race.startWaiting(
+            null,
+            () ->
+                transactions.execute(_ ->
+                    undoService.undoWithinRun(
+                        owner, client, hourAgo(), null, null, UUID.randomUUID())));
+    await("the undo waits longer than a member's own write would")
+        .during(Duration.ofSeconds(2))
+        .atMost(Duration.ofSeconds(4))
+        .until(() -> !undone.isDone());
+    write.commit();
+
+    assertThat(LockRace.finish(undone).restored()).isEqualTo(1);
+    assertThat(ships(member)).isEmpty();
+  }
+
+  /** Lets the client add a ship that brings a loaner. */
+  private Created createdByTheClient() {
+    registerClient();
+    ShipType kraken = hangar.shipType("Kraken", false);
+    ShipType polaris = hangar.shipType("Polaris", true);
+    HangarFixtures.grantLoaner(jdbc, kraken.getId(), polaris.getId());
+    ExchangeShipChangeSet batch =
+        objectMapper.readValue(
+            ("{\"ops\":[{\"op\":\"upsert\",\"externalId\":\"vk-1\",\"shipType\":{\"bt\":\"%s\"},"
+                    + "\"insurance\":{\"kind\":\"LTI\"}}]}")
+                .formatted(kraken.getId()),
+            ExchangeShipChangeSet.class);
+    assertThat(shipWrites.apply(caller, batch).loanersAdded()).isEqualTo(1);
+    return new Created(shipOf(kraken), shipOf(polaris));
+  }
+
+  private ExchangeUndoResultDto undo() {
+    return undoService.undo(owner, caller.clientId(), hourAgo());
+  }
+
+  private static Instant hourAgo() {
+    return Instant.now().minus(Duration.ofHours(1));
+  }
+
+  private UUID shipOf(ShipType type) {
+    return jdbc.queryForObject(
+        "SELECT id FROM ship WHERE owner_id = ? AND ship_type_id = ?",
+        UUID.class,
+        owner,
+        type.getId());
+  }
+
+  private ExchangeShipChangeSet removalOf(UUID ship) {
+    return objectMapper.readValue(
+        batch("{\"op\":\"remove\",\"shipId\":\"%s\",\"version\":0}", List.of(ship), false),
+        ExchangeShipChangeSet.class);
+  }
+
+  /** Gives a ship an id below every random one. */
+  private UUID renumberedLowest(UUID ship) {
+    UUID id = new UUID(0, LockRace.highId().getLeastSignificantBits());
+    jdbc.update("UPDATE ship SET id = ? WHERE id = ?", id, ship);
+    return id;
+  }
+
+  private <T> T besideAWriterOf(UUID low, UUID high, Supplier<T> write) throws Exception {
+    return race.whileShipIsAwaited(
+        low,
+        null,
+        () -> jdbc.queryForList("SELECT id FROM ship WHERE id = ? FOR UPDATE", high),
+        null,
+        write);
+  }
+
   private void assertReleased(List<UUID> ships, Supplier<ExchangeChangeResultDto> write)
       throws Exception {
     registerClient();
@@ -204,4 +356,7 @@ class ExchangeShipBatchLockOrderTest {
         .map(op::formatted)
         .collect(Collectors.joining(",", "{\"dryRun\":" + dryRun + ",\"ops\":[", "]}"));
   }
+
+  /** A ship the client added and the loaner it brought. */
+  private record Created(UUID ship, UUID loaner) {}
 }

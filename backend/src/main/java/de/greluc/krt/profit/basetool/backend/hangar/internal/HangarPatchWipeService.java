@@ -24,6 +24,7 @@ import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
 import de.greluc.krt.profit.basetool.backend.audit.api.HangarAuditEventType;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLeaveCause;
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLeavesMissionsObserver;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipPatchWipe;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipWipeCount;
@@ -48,7 +49,8 @@ import org.springframework.transaction.annotation.Transactional;
  *
  * <p>Like every write that can change a member's loaners, the wipe takes the loaner locks of the
  * owners before it locks a ship and brings their loaners in line once the ships are gone
- * (REQ-HANGAR-036, ADR-0421).
+ * (REQ-HANGAR-036, ADR-0421). It locks every ship of the owners at once, since any of their loaners
+ * can end or change, then the mission units of every ship and loaner that goes.
  */
 @Service
 @RequiredArgsConstructor
@@ -60,6 +62,7 @@ public class HangarPatchWipeService implements ShipPatchWipe {
   private final HangarOwnLiveSync ownLiveSync;
   private final LoanerLocks loanerLocks;
   private final LoanerHoldings loanerHoldings;
+  private final ShipLeavesMissionsObserver shipLeavesMissionsObserver;
 
   @Override
   @Transactional(readOnly = true)
@@ -105,6 +108,7 @@ public class HangarPatchWipeService implements ShipPatchWipe {
     Set<UUID> lockedOwners = ownersToWipe(liveAt);
     if (!lockedOwners.isEmpty()) {
       loanerLocks.forFurtherMembers(lockedOwners);
+      shipRepository.lockIdsOwnedBy(lockedOwners);
     }
     List<Ship> ships = shipRepository.lockPatchWipeable(liveAt);
     Set<UUID> owners = new LinkedHashSet<>();
@@ -114,6 +118,9 @@ public class HangarPatchWipeService implements ShipPatchWipe {
         throw new ObjectOptimisticLockingFailureException(Ship.class, ship.getId());
       }
       owners.add(owner);
+    }
+    if (!ships.isEmpty()) {
+      shipLeavesMissionsObserver.lockUnitsOf(endingWithWipe(liveAt));
     }
     RemovedShips removed =
         shipRemoval.remove(ships, ShipLeaveCause.DELETED, LoadoutLossNotice.ALWAYS);

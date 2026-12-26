@@ -31,14 +31,14 @@ import org.springframework.data.repository.query.Param;
 
 /**
  * The locks {@link ShipRepository} takes on members' ships without loading one. Each query locks in
- * ascending id order and returns the ids it locked only because a locking query has to select
- * something; no caller needs them.
+ * ascending id order and returns the ids it locked.
  */
 public interface OwnedShipLocks {
 
   /**
-   * Locks every ship of the given owners, for a write that changes them by SQL: an account deletion
-   * or merge, which must hold no ship of the member as a managed entity, or the home location.
+   * Locks every ship of the given owners, loaners included: for a write that can end or change any
+   * loaner of theirs, and for one that changes the ships by SQL, such as an account deletion or
+   * merge, which must hold no ship of the member as a managed entity.
    *
    * @param owners the owners' user ids
    * @return the ids of the locked ships
@@ -61,23 +61,19 @@ public interface OwnedShipLocks {
   List<UUID> lockIds(@Param("ids") Collection<UUID> ids);
 
   /**
-   * Locks those of the named ships a member owns, for a batch that names them in any order; another
-   * member's ship and a row of the other kind stay unlocked.
+   * Locks a member's loaners among the named rows, for a batch that names them in any order; an own
+   * ship and another member's loaner stay unlocked.
    *
    * @param owner the member's user id
    * @param ids the named ids, at least one
-   * @param loaners {@code true} for the member's loaners, {@code false} for their other ships
-   * @return the ids of the locked ships
+   * @return the ids of the locked loaners
    */
   @Query(
       value =
           "SELECT id FROM ship WHERE owner_id = :owner AND id IN (:ids)"
-              + " AND (origin = 'LOANER') = :loaners ORDER BY id FOR NO KEY UPDATE",
+              + " AND origin = 'LOANER' ORDER BY id FOR NO KEY UPDATE",
       nativeQuery = true)
-  List<UUID> lockNamedIds(
-      @Param("owner") UUID owner,
-      @Param("ids") Collection<UUID> ids,
-      @Param("loaners") boolean loaners);
+  List<UUID> lockNamedLoaners(@Param("owner") UUID owner, @Param("ids") Collection<UUID> ids);
 
   /**
    * Locks every ship of the given ship types, whoever owns it, before a transaction merges types
