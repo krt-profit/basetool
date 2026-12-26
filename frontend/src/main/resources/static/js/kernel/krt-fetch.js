@@ -1211,10 +1211,10 @@ function swap(opts) {
 }
 
 /**
- * Writes a fetched fragment into its container, then reopens the preserved `<details>`, binds the
- * anchor interception, dispatches `krt:swapped` and updates the address bar and scroll position as
- * the options ask. The scroll position kept is the one the write finds, so a scroll made while the
- * fragment was loading stays (REQ-FE-039).
+ * Writes a fetched fragment into its container through {@link replaceContent}, binds the anchor
+ * interception and updates the address bar and scroll position as the options ask. The scroll
+ * position kept is the one the write finds, so a scroll made while the fragment was loading stays
+ * (REQ-FE-039).
  *
  * @param {SwapContainer} container the swapped container
  * @param {string} html the fragment markup
@@ -1223,10 +1223,33 @@ function swap(opts) {
  */
 function writeFragment(container, html, opts, paramName) {
     const scrollY = window.scrollY;
+    bindSwapAnchorInterception(container, opts);
+    replaceContent(container, html);
+    if (opts.history) {
+        window.history.replaceState(
+            window.history.state,
+            '',
+            withoutFragmentParam(/** @type {string} */ (opts.url), paramName),
+        );
+    }
+    if (opts.preserveScroll !== false) {
+        window.scrollTo(0, scrollY);
+    }
+}
+
+/**
+ * Replaces a container's content between the events `krt:swapping` and `krt:swapped`, and reopens
+ * the preserved `<details>` before the second one.
+ *
+ * @param {Element} container the container
+ * @param {string} html the fragment markup
+ */
+function replaceContent(container, html) {
     const openDetails = Array.from(
         container.querySelectorAll('details[data-preserve-open][id][open]'),
         (details) => details.id,
     );
+    document.dispatchEvent(new CustomEvent('krt:swapping', { detail: { container } }));
     setTrustedHtml(container, html);
     for (const id of openDetails) {
         const details = document.getElementById(id);
@@ -1238,18 +1261,20 @@ function writeFragment(container, html, opts, paramName) {
             details.open = true;
         }
     }
-    bindSwapAnchorInterception(container, opts);
     document.dispatchEvent(new CustomEvent('krt:swapped', { detail: { container } }));
-    if (opts.history) {
-        window.history.replaceState(
-            window.history.state,
-            '',
-            withoutFragmentParam(/** @type {string} */ (opts.url), paramName),
-        );
-    }
-    if (opts.preserveScroll !== false) {
-        window.scrollTo(0, scrollY);
-    }
+}
+
+/**
+ * Writes a fragment the page already holds, such as the answer to a write, as {@link swap} writes a
+ * fetched one: not before a press that began inside the container has ended (REQ-FE-038).
+ *
+ * @param {Element} container the container
+ * @param {string} html the fragment markup
+ * @returns {Promise<void>} resolved once it is written
+ */
+async function place(container, html) {
+    await pressSettled(container);
+    replaceContent(container, html);
 }
 
 /**
@@ -1303,6 +1328,7 @@ export const krtFetch = {
     write,
     submitForm,
     swap,
+    place,
     bindSwap,
     setTrustedHtml,
     replaceWithTrustedHtml,

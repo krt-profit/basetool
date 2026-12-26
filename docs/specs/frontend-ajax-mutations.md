@@ -1312,6 +1312,10 @@ progress**, and writes once the press has ended:
   and the scroll restore happen as for any swap, and the returned promise resolves `true`;
 - a press outside the container holds nothing.
 
+`krtFetch.place(container, html)` writes markup a page already holds, such as the answer to a write,
+under the same hold. Both raise `krt:swapping` on the document right before the write and `krt:swapped`
+after it, so a page can carry the focus and the caret over.
+
 **Acceptance**
 
 - [ ] A press on a control inside a container, held while a swap of that container receives its
