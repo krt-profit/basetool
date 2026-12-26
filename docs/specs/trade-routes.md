@@ -1738,6 +1738,9 @@ label is in both message bundles. Phone means up to 768 px.
   form; a lowered search limit removes the segments above it. Above 5 the hint says that this is a
   long search on its own slot, up to 60 s; it always says that inserting later reaches the route
   limit.
+- A stop count or a time limit of an earlier request above today's limit is cut to it, as is a typed
+  number above the limit of its field. The field shows the new value, and a line below it names the
+  limit until the member changes the value.
 - Switches for round trip, refuelling, armistice, illegal, warning commodities and probably
   available; segmented controls for monitoring and the objective, with the time limit or the
   minimum profit below it; toggle buttons for systems, location kinds, loading modes, categories,
@@ -1754,6 +1757,7 @@ label is in both message bundles. Phone means up to 768 px.
 - [x] Every request parameter of REQ-TRADE-017…027 has its control, and each group's summary
   matches its values.
 - [x] The stop-count segments end at the configured search limit.
+- [x] A number above today's limit is cut to it, and the form says so.
 
 **Enforced by:** `:frontend:testRouteFormJs`, `:frontend:testRouteRequestJs`
 

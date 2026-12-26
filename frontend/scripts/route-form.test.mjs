@@ -152,6 +152,35 @@ test('the time limit ends where a request may not name a longer one', async () =
     assert.equal(page.document.getElementById('route-time-limit').getAttribute('max'), '100000');
 });
 
+test('a kept number above the limit of today is cut to it, and the form says so', async () => {
+    const page = await formWith({
+        ships: [TYPE],
+        maxStops: 9,
+        objective: 'MAX_PROFIT',
+        timeLimitMinutes: 250_000,
+    });
+    const lines = () =>
+        page.document
+            .querySelectorAll('[data-route-cut]')
+            .filter((line) => !line.hidden)
+            .map((line) => line.textContent);
+
+    assert.equal(page.document.getElementById('route-time-limit').value, '100000');
+    assert.equal(
+        page.document.querySelector('[data-route-set="maxStops"][aria-pressed="true"]').textContent,
+        '6',
+    );
+    assert.deepEqual(lines(), ['cut.maxStops<6|{1}>', 'cut.timeLimitMinutes<100.000|{1}>']);
+
+    await page.press('[data-route-set="maxStops"][data-value="4"]');
+    assert.deepEqual(lines(), ['cut.timeLimitMinutes<100.000|{1}>']);
+    await choose(page, '#route-time-limit', '90');
+    assert.deepEqual(lines(), []);
+    await choose(page, '#route-planned-runs', '500');
+    assert.deepEqual(lines(), ['cut.plannedRuns<100|{1}>']);
+    assert.equal(page.kept().draft.timeLimitMinutes, 90);
+});
+
 test('the limits on ratings are those a request may name', async () => {
     const page = await formWith({ ships: [TYPE] });
     const means = ['', '1', '1.5', '2', '2.5', '3', '3.5', '4', '4.5'];
