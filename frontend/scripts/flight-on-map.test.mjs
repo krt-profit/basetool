@@ -33,6 +33,9 @@ const ID = '00000000-0000-0000-0000-000000000001';
 const ROUTE = 'starmap-route';
 const BODY = 'starmap-route-body';
 
+/** What tells the style sheet how high the row of buttons is. */
+const ROOM = '--map-actions-height';
+
 /** Buttons that take a tap. */
 const FREE = { locked: false, sending: null };
 
@@ -247,6 +250,35 @@ test('the current step stays in sight, and only a step moves the list', async ()
     assert.deepEqual(seen, [], 'the member may read elsewhere in the list');
     await page.press('on');
     assert.deepEqual(seen, [{ block: 'nearest' }]);
+});
+
+test('the list keeps its entries clear of the row of buttons, also with a notice', async () => {
+    const page = await openFlight(ticked(flying()));
+    const room = {};
+    page.element(ROUTE).style = {
+        setProperty: (name, value) => {
+            room[name] = value;
+        },
+        removeProperty: (name) => delete room[name],
+    };
+    const seen = [];
+    const row = { offsetHeight: 110 };
+    page.element(BODY).parts = {
+        '[data-map-flight-buttons]': row,
+        '[aria-current="step"]': { scrollIntoView: () => seen.push(room[ROOM]) },
+    };
+    await page.click('starmap-crumbs', { mapLevel: '' });
+    assert.equal(room[ROOM], '110px');
+    seen.length = 0;
+    await page.click('starmap-crumbs', { mapLevel: '' });
+    assert.deepEqual(seen, [], 'a row that stays as high moves nothing');
+    row.offsetHeight = 160;
+    await page.press('on');
+    assert.equal(seen[0], '160px', 'the room is there before the list scrolls');
+    page.element(BODY).parts = {};
+    page.backend.state = null;
+    await page.signal();
+    assert.deepEqual(room, {});
 });
 
 test('the buttons stand beside the ways out', async () => {

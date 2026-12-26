@@ -4353,6 +4353,8 @@ backend's registry where the backend publishes, under the section-map parity of 
   the flight's own audit rules; the map adds no event. A reader watches without buttons.
 - The convoy takes one step at a time: the buttons rest until a step is answered and for the moment
   after it (REQ-TRADE-156), so a double tap takes one step. A button is about the step it was drawn for.
+- The buttons stand over the end of the list, which scrolls the current stop or leg clear of them and of
+  the notice beside them.
 - After a step the keyboard focus stands on the row of the buttons, so a second Enter does nothing and
   Tab finds the first one.
 - Why a step does not count stands beside the buttons until the flight moves on or the next step is

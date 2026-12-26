@@ -27,6 +27,7 @@ import { readMapRoute, writeMapRoute } from '/js/traderoute/map-route-address.js
 import { hasBegun, markBegun } from '/js/traderoute/map-route-entry.js';
 import { routeLayer, spotsOf } from '/js/traderoute/map-route-layer.js';
 import { renderMapRoute } from '/js/traderoute/map-route-list.js';
+import { ActionsRoom } from '/js/traderoute/map-route-room.js';
 import { RETRY_ROUTE, StoredOnMap } from '/js/traderoute/map-route-stored.js';
 import { keepTabRoutes, readTabRoutes, TabOnMap } from '/js/traderoute/map-route-tab.js';
 import { routeText } from '/js/traderoute/route-text.js';
@@ -79,6 +80,7 @@ export class MapRoute {
         this.parts = parts;
         this.map = map;
         this.flight = flight;
+        this.room = new ActionsRoom(parts.section, parts.body);
         /** @type {OpenRoute | null} */
         this.opened = null;
         /** The step the list shows, null for a route nobody flies. */
@@ -281,7 +283,8 @@ export class MapRoute {
             () =>
                 /** @type {HTMLElement | null} */ (body.querySelector('[data-map-flight-buttons]')),
         );
-        if (step !== null && step !== this.step) {
+        const covered = this.room.fit();
+        if (step !== null && (covered || step !== this.step)) {
             body.querySelector('[aria-current="step"]')?.scrollIntoView({ block: 'nearest' });
         }
         this.step = step;
