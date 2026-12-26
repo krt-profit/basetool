@@ -57,6 +57,23 @@ const EDGE = 2;
 const OUTSIDE = 5000;
 
 /**
+ * Whether a box leaves the map area or lies under a button.
+ *
+ * @param {MapSize} size the map area
+ * @param {ScreenBox} box the box
+ * @returns {boolean} true when a part of it is out of sight
+ */
+export function isCut({ width, height, covered = [] }, box) {
+    return (
+        box[0] < EDGE ||
+        box[1] < EDGE ||
+        box[2] > width - EDGE ||
+        box[3] > height - EDGE ||
+        covered.some((button) => overlap(box, button) > 0)
+    );
+}
+
+/**
  * Makes a measure for how badly a box fits: what it shares with taken boxes, and a high price for one
  * that leaves the map area or lies under a button.
  *
@@ -64,15 +81,10 @@ const OUTSIDE = 5000;
  * @param {ScreenBox[]} taken the taken boxes, to which more can be added
  * @returns {(box: ScreenBox) => number} the measure, 0 for a free spot
  */
-export function roomCost({ width, height, covered = [] }, taken) {
-    const isCut = (/** @type {ScreenBox} */ box) =>
-        box[0] < EDGE ||
-        box[1] < EDGE ||
-        box[2] > width - EDGE ||
-        box[3] > height - EDGE ||
-        covered.some((button) => overlap(box, button) > 0);
+export function roomCost(size, taken) {
     return (box) =>
-        taken.reduce((sum, other) => sum + overlap(box, other), 0) + (isCut(box) ? OUTSIDE : 0);
+        taken.reduce((sum, other) => sum + overlap(box, other), 0) +
+        (isCut(size, box) ? OUTSIDE : 0);
 }
 
 /**

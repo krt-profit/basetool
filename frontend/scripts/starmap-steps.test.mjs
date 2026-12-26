@@ -360,6 +360,12 @@ async function open({
         await rest();
     };
     const click = (id, dataset) => clickOn(element(id), dataset);
+    const pressView = (view) => {
+        const target = new PagePart();
+        target.dataset = { mapView: view };
+        target.closest = () => target;
+        menu['.map-menu__panel'].fire('click', { target });
+    };
     const spin = (deltaY, [clientX, clientY]) => {
         clock.now += 1000;
         canvas.fire('wheel', { deltaY, deltaMode: 0, clientX, clientY });
@@ -450,11 +456,13 @@ async function open({
             await rest();
         },
         choose: async (view) => {
-            const target = new PagePart();
-            target.dataset = { mapView: view };
-            target.closest = () => target;
-            menu['.map-menu__panel'].fire('click', { target });
+            pressView(view);
             await rest();
+        },
+        /** Chooses a view and draws one frame, without a rest after it. */
+        showView: (view) => {
+            pressView(view);
+            for (const step of waiting.frames.splice(0)) step(clock.now);
         },
         /** What the field for a commodity or item shows, and its two directions. */
         picked,
@@ -2208,6 +2216,9 @@ for (const view of ['top', 'schema', 'globe']) {
 /** How long the map rests before its names look for new spots, in milliseconds. */
 const SETTLE = 200;
 
+/** Matches the name of the planet on the map. */
+const HURSTON_NAME = /text-anchor="\w+">hurston/;
+
 {
     const page = await open();
     await page.click('starmap-list', { mapId: 'stanton' });
@@ -2227,21 +2238,19 @@ const SETTLE = 200;
 
     page.spin(-10, [500, 400]);
     assert.equal(page.timersOf(SETTLE), 1, 'the wheel moves the map as well');
-    await page.rest();
-
-    page.haul(5, 0);
-    assert.equal(page.timersOf(SETTLE), 1);
-    await page.click('starmap-list', { mapId: 'hurston' });
-    assert.equal(page.timersOf(SETTLE), 0, 'another level does not wait');
 }
 
 {
     const page = await open();
     await page.click('starmap-list', { mapId: 'stanton' });
-    page.keyDown('+');
-    assert.equal(page.timersOf(SETTLE), 0, 'without a movement the names are placed at once');
-    page.allowMovement();
+    await page.press('+');
+    page.haul(150, 0);
+    assert.doesNotMatch(page.drawing.markup, HURSTON_NAME, 'its name is left out');
     page.keyDown('-');
+    assert.match(page.drawing.markup, HURSTON_NAME, 'a cut places the names at once');
+    assert.equal(page.timersOf(SETTLE), 0, 'nothing waits after a cut');
+    page.allowMovement();
+    page.keyDown('+');
     assert.equal(page.timersOf(SETTLE), 1, 'after a smooth movement they wait');
 }
 
@@ -2252,4 +2261,15 @@ const SETTLE = 200;
     for (let turn = 0; turn < 40 && page.crumbs() === level; turn++) page.spin(-240, [732, 400]);
     assert.equal(page.timersOf(SETTLE), 1, 'the wheel is still turning');
     assert.match(page.drawing.markup, /lorville<\/text>/, 'a new level has its names at once');
+}
+
+{
+    const page = await open({ loadGlobe });
+    await page.choose('globe');
+    await page.choose('top');
+    await page.click('starmap-list', { mapId: 'stanton' });
+    page.haul(230, 0);
+    assert.doesNotMatch(page.drawing.markup, HURSTON_NAME, 'its name is left out');
+    page.showView('globe');
+    assert.match(page.drawing.markup, HURSTON_NAME, 'another view has its names at once');
 }

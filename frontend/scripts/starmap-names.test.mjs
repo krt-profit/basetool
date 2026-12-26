@@ -231,8 +231,10 @@ function assertLeadersLead({ nodes, labels, state }, { width, height, covered },
         const start = Math.hypot(from[0] - node.x, from[1] - node.y) - reach;
         assert.ok(start >= 0 && start <= 2, `${named} has a line from its own ring`);
         assert.ok(toBox(to, letters(label)) <= 3 + NARROWER, `${named} has a line to its name`);
+        const map = [0, 0, width, height];
+        const mayLeave = label.selected && toBox([node.x, node.y], map) > 0;
         for (const point of pointsOf(label.leader)) {
-            assert.ok(toBox(point, [0, 0, width, height]) === 0, `${named} has a line outside`);
+            assert.ok(mayLeave || toBox(point, map) === 0, `${named} has a line outside`);
             for (const other of nodes) {
                 if (other === node || label.selected || (other.own && !isBody(node))) continue;
                 const drawn = outerRadius(other, state) - (isBody(other) ? 0 : SYMBOL_EDGE);
@@ -405,16 +407,16 @@ for (const { window, size } of SIZES) {
                 scene = draw(view, pyro, 'pyro', size, chosen, { kept: scene.kept, moving: true });
                 const tried = globalThis.triedSpots;
                 const where = `${window}, ${named}, ${selected}, step ${step}`;
-                assert.ok(
-                    tried <= before.size,
-                    `${where}: ${tried} spots for ${before.size} names`,
-                );
+                if (selected === null) {
+                    assert.ok(tried <= before.size, `${where}: ${tried} spots tried`);
+                }
                 for (const [id, [x, y]] of spotsOf(scene)) {
                     const last = before.get(id);
                     assert.ok(last, `${where}: ${id} appears before the movement has ended`);
                     const moved = Math.hypot(x - last[0], y - last[1]);
                     const drift = Math.abs(gapOf(scene.kept.get(id)) - gapOf(kept.get(id)));
-                    assert.ok(id === selected || drift < 0.01, `${where}: ${id} drifts away`);
+                    if (id === selected) continue;
+                    assert.ok(drift < 0.01, `${where}: ${id} drifts away`);
                     assert.ok(moved < JUMP, `${where}: ${id} jumps ${moved} px`);
                 }
                 assertLeadersLead(scene, size, where);
@@ -447,17 +449,124 @@ for (const { window, size } of SIZES) {
     }
 }
 
+/** Draws Pyro with signs at every object. */
+function drawSigned(view, size, signs, names) {
+    const everywhere = signs.flatMap((sign) => PYRO.map(([on]) => ({ on, sign })));
+    const layers = { ...new LayerRegistry().collect(pyro), signs: everywhere };
+    const over = { layers, model: pyro };
+    return composeScene(view.frame(pyro, 'pyro', size), size, NOTHING, over, names);
+}
+
 {
-    const signs = ['stock-own', 'stock-unit'].flatMap((sign) => PYRO.map(([on]) => ({ on, sign })));
-    const layers = { ...new LayerRegistry().collect(pyro), signs };
     const { size } = SIZES.find(({ window }) => window === '1280x800');
-    const view = new TopView();
-    const show = (names) =>
-        composeScene(view.frame(pyro, 'pyro', size), size, NOTHING, { layers, model: pyro }, names);
+    const show = (names) => drawSigned(new TopView(), size, ['stock-own', 'stock-unit'], names);
     const opened = show({ kept: null, moving: false });
     const moved = show({ kept: opened.kept, moving: true });
     assert.ok(opened.labels.length > 0);
     assert.deepEqual(moved.labels, opened.labels, 'a name beyond its own signs stays as it is');
+}
+
+/** Checks that a name without a line starts right beyond the ring or the signs of its object. */
+function assertNamesStartBeside({ nodes, labels, state, overlay }, signSize, at) {
+    for (const label of labels.filter(({ leader }) => leader === null)) {
+        const node = nodes.find(({ id }) => id === label.id);
+        const gap = toBox([node.x, node.y], letters(label)) - outerRadius(node, state);
+        const toSign = Math.min(...overlay.signs.map((sign) => toBox(sign.at, letters(label))));
+        const isBeside = gap <= BESIDE + NARROWER || toSign <= signSize + BESIDE + NARROWER;
+        assert.ok(isBeside, `${at}: ${label.text} stands ${gap} px away without a line`);
+    }
+}
+
+for (const { window, size } of SIZES) {
+    for (const [name, View] of Object.entries({ TopView, GlobeView })) {
+        for (const signs of [
+            ['stock-own', 'stock-unit'],
+            ['ship', 'warning'],
+        ]) {
+            const view = new View();
+            let { kept } = drawSigned(view, size, signs);
+            for (const scale of [1, 1.2, 1.5, 2, 1.4, 1]) {
+                view.lookAt({ centre: { x: 0, y: 0, yaw: 0, pitch: 0.6 }, scale });
+                const at = `${window}, ${name}, ${signs}, ${scale}`;
+                const moved = drawSigned(view, size, signs, { kept, moving: true });
+                const rest = drawSigned(view, size, signs, { kept: moved.kept, moving: false });
+                assertNamesStartBeside(rest, 13, at);
+                const bare = draw(view, pyro, 'pyro', size, NOTHING, {
+                    kept: rest.kept,
+                    moving: false,
+                });
+                assertLeadersLead(bare, size, `${at}, signs switched off`);
+                kept = rest.kept;
+            }
+        }
+    }
+}
+
+/** Whether a label with some room around it lies on the map and clear of the buttons. */
+const isInSight = (label, { width, height, covered }, room = 0) => {
+    const [left, top, right, bottom] = letters(label);
+    const box = [left - room, top - room, right + room, bottom + room];
+    return (
+        box[0] >= 0 &&
+        box[1] >= 0 &&
+        box[2] <= width &&
+        box[3] <= height &&
+        covered.every((button) => overlap(box, button) === 0)
+    );
+};
+
+/** The room the drawing keeps free around letters and reckons them too wide by, at most, in pixels. */
+const SPARE = 20;
+
+for (const { window, size } of SIZES) {
+    for (const selected of ['Bloom', 'Pyro I', 'Terminus', 'Stanton Gateway']) {
+        for (const [across, down] of [
+            [4, 0],
+            [-4, 0],
+            [0, 4],
+            [0, -4],
+        ]) {
+            const view = new TopView();
+            const chosen = { selected, cursor: null };
+            view.lookAt({ centre: { x: 0, y: 0 }, scale: 1.5 });
+            let scene = draw(view, pyro, 'pyro', size, chosen);
+            for (let step = 0; step < 80; step++) {
+                const before = scene.labels.find(({ id }) => id === selected);
+                const from = spotsOf(scene).get(selected);
+                view.pan(across, down, size, 'pyro');
+                scene = draw(view, pyro, 'pyro', size, chosen, { kept: scene.kept, moving: true });
+                const node = scene.nodes.find(({ id }) => id === selected);
+                const isOut = !node || toBox([node.x, node.y], [0, 0, size.width, size.height]) > 0;
+                if (isOut) break;
+                const at = `${window}, ${selected}, dragged by ${across}, ${down}, step ${step}`;
+                const label = scene.labels.find(({ id }) => id === selected);
+                assert.ok(label && isInSight(label, size), `${at}: the chosen name is in sight`);
+                const [x, y] = spotsOf(scene).get(selected);
+                if (!from || Math.hypot(x - from[0], y - from[1]) < JUMP) continue;
+                const stayed = { ...before, x: node.x + from[0], y: node.y + from[1] };
+                assert.ok(!isInSight(stayed, size, SPARE), `${at}: the name hops without need`);
+            }
+        }
+    }
+}
+
+{
+    let apart = 0;
+    for (const { window, size } of SIZES) {
+        for (const [selected, what] of PYRO) {
+            if (['STAR', 'PLANET', 'MOON'].includes(what)) continue;
+            const chosen = { selected, cursor: null };
+            const view = new TopView();
+            const { kept, labels } = draw(view, pyro, 'pyro', size, chosen);
+            if (!labels.some(({ id, leader }) => id === selected && leader !== null)) continue;
+            apart++;
+            for (const moving of [true, false]) {
+                const scene = draw(view, pyro, 'pyro', size, NOTHING, { kept, moving });
+                assertLeadersLead(scene, size, `${window}, ${selected} no longer chosen`);
+            }
+        }
+    }
+    assert.ok(apart > 0, 'the name of a chosen place stands apart somewhere');
 }
 
 /** How many of the seven bodies of Pyro have a name at least, among all its stations. */
