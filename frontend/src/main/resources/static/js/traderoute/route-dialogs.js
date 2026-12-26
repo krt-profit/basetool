@@ -48,6 +48,12 @@ const LONGEST_NAME = 80;
 /** The status of a refused budget. */
 const TOO_MANY_REQUESTS = 429;
 
+/** The refusal of a member who is banned from sharing (REQ-LOADOUT-042). */
+const SHARING_BANNED = 'SHARING_BANNED';
+
+/** The faces of the share dialog, of which it shows one. */
+const SHARE_FACES = ['form', 'done', 'banned'];
+
 /**
  * Finds an element the page's template provides.
  *
@@ -283,17 +289,24 @@ export async function deleteRoute(kind, route, onDone) {
 }
 
 /**
- * Asks for a name, shares a route and then shows its code and link.
+ * Shows one face of the share dialog.
+ *
+ * @param {'form' | 'done' | 'banned'} face the face
+ */
+function showShareFace(face) {
+    for (const name of SHARE_FACES) element(`route-share-${name}`).hidden = name !== face;
+}
+
+/**
+ * Asks for a name, shares a route and then shows its code and link. A member who is banned from
+ * sharing reads that in place of the form.
  *
  * @param {{ source: ComputedRoute } | { savedRouteId: string }} origin what is shared
  * @param {string} title the suggested name
  */
 export function openShareDialog(origin, title) {
     const name = /** @type {HTMLInputElement} */ (element('route-share-name'));
-    const form = element('route-share-form');
-    const done = element('route-share-done');
-    form.hidden = false;
-    done.hidden = true;
+    showShareFace('form');
     prefill(name, title);
     onSubmit('route-share-form', async (submitter) => {
         await krtFetch.write({
@@ -304,9 +317,14 @@ export function openShareDialog(origin, title) {
             errorMessage: routeText('share.failed'),
             submitter,
             onSuccess: (/** @type {Required<SharedRoute>} */ route) => {
-                form.hidden = true;
-                done.hidden = false;
+                showShareFace('done');
                 showShare(route);
+            },
+            onError: (_status, body) => {
+                if (body?.code !== SHARING_BANNED) return false;
+                showShareFace('banned');
+                element('route-share-banned-close').focus();
+                return true;
             },
         });
     });

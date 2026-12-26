@@ -163,6 +163,14 @@
                     <button type="submit" class="btn btn--cta" data-testid="route-share-modal-submit" th:text="#{traderoute.share.submit}">OK</button>
                 </div>
             </form>
+            <div id="route-share-banned" hidden data-testid="route-share-banned">
+                <div class="krt-modal-body">
+                    <p class="alert alert-warning" role="alert" th:text="#{traderoute.share.banned}">Ein Admin hat das Teilen f&uuml;r dich gesperrt.</p>
+                </div>
+                <div class="krt-modal-foot">
+                    <button type="button" class="btn btn-ghost" id="route-share-banned-close" data-trigger="close-modal-display" data-modal-id="route-share-modal" th:text="#{traderoute.share.close}">Schlie&szlig;en</button>
+                </div>
+            </div>
             <div id="route-share-done" hidden data-testid="route-share-done">
                 <div class="krt-modal-body">
                     <p class="form-label" th:text="#{traderoute.share.code}">Code</p>

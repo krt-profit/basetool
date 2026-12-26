@@ -92,6 +92,66 @@ for (const [action, modal] of [
     });
 }
 
+/** Opens the planner on a found route and lets the member send the share dialog. */
+async function shareWith(answers) {
+    const page = await planner({
+        work: kept(),
+        answers: { [`GET ${JOBS}/old`]: () => ({ body: found('old') }), ...answers },
+    });
+    const form = page.document.getElementById('route-share-form');
+    const shows = (id) => page.document.getElementById(`route-share-${id}`).hidden === false;
+    const send = async () => {
+        await page.press('[data-route-action="share"]');
+        form.fire('submit', { submitter: null });
+        await settle();
+    };
+    await send();
+    return { ...page, shows, send };
+}
+
+test('a member who may not share reads why in place of the form', async () => {
+    const page = await shareWith({
+        'POST /api/proxy/trade-routes/shared': () => ({
+            status: 409,
+            body: { code: 'SHARING_BANNED', detail: 'banned' },
+        }),
+    });
+
+    assert.deepEqual([page.shows('form'), page.shows('done')], [false, false]);
+    assert.equal(page.shows('banned'), true);
+    assert.deepEqual(page.did.errors, []);
+    assert.ok(
+        page.document.activeElement === page.document.getElementById('route-share-banned-close'),
+    );
+});
+
+test('once the ban has ended the dialog shares again', async () => {
+    let banned = true;
+    const page = await shareWith({
+        'POST /api/proxy/trade-routes/shared': () =>
+            banned
+                ? { status: 409, body: { code: 'SHARING_BANNED' } }
+                : { body: { id: 's', code: 'ABC' } },
+    });
+    banned = false;
+    await page.send();
+
+    assert.equal(page.shows('banned'), false);
+    assert.equal(page.shows('done'), true);
+});
+
+test('any other refusal leaves the form of the share dialog open', async () => {
+    const page = await shareWith({
+        'POST /api/proxy/trade-routes/shared': () => ({
+            status: 409,
+            body: { code: 'TRADE_ROUTE_BASE_NOT_USABLE', detail: 'not usable' },
+        }),
+    });
+
+    assert.deepEqual([page.shows('form'), page.shows('banned')], [true, false]);
+    assert.equal(page.did.errors.length, 1);
+});
+
 test('other ways for a trade of an expired route wait until it is planned anew', async () => {
     const mark = { terminalId: 'a', commodityId: 'gold', side: 'PURCHASE', remainingScu: 3 };
     const marked = route([stop('a', []), stop('b', [])], { marks: [mark] });

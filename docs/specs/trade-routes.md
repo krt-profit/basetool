@@ -2041,7 +2041,8 @@ Recorded in [ADR-0476](../adr/0476-shared-routes-are-frozen-copies-behind-a-memb
 - The **starting capital** stays with the sharer. The frozen stops and amounts stay as they are; a
   recipient plans without a money limit until they enter their own amount, and the field is empty.
 - The content comes from a job result or a stored source, as in REQ-TRADE-080.
-- A member under a sharing ban (REQ-LOADOUT-042) cannot share; the page says why.
+- A member under a sharing ban (REQ-LOADOUT-042) cannot share. Once the share is refused, the dialog says
+  why in place of its form. Opened again, it asks anew, so it shares as soon as the ban has ended.
 
 **Acceptance**
 
@@ -2049,13 +2050,14 @@ Recorded in [ADR-0476](../adr/0476-shared-routes-are-frozen-copies-behind-a-memb
 - [x] Updating or deleting the source leaves the share unchanged.
 - [x] A recipient's response carries no sharer, note or hangar ship.
 - [x] A recipient's response carries no starting capital, whatever the share was made from.
+- [x] A share refused for a ban shows the reason in place of the form, and another refusal keeps the form.
 
 The backend shares a job result or a saved route (`POST /api/v1/trade-routes/shared`); unit and
 mission routes join with their sections. The refusal of a member under a sharing ban comes with the ban
 itself (REQ-LOADOUT-042).
 
 **Enforced by:** `RouteContentTest`, `SharedRouteServiceTest`, `SharedRoutesControllerTest`,
-`RouteShipResolverTest`
+`RouteShipResolverTest`, `:frontend:testRoutePlannerJs`
 
 #### REQ-TRADE-088 — A share code of ten Crockford Base32 characters opens a shared route
 

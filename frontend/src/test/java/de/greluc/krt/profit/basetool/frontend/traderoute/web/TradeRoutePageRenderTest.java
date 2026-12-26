@@ -100,6 +100,7 @@ class TradeRoutePageRenderTest {
         .contains("id=\"route-search\"")
         .contains("id=\"route-save-modal\"")
         .contains("id=\"route-share-modal\"")
+        .contains("id=\"route-share-banned\" hidden")
         .contains("id=\"route-open-modal\"")
         .contains("id=\"route-times-modal\"")
         .contains("krtRouteI18n")
