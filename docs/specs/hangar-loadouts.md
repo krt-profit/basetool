@@ -1008,10 +1008,11 @@ is never used again.
 
 **Acceptance**
 
-- [ ] Each row of the table holds.
+- [x] Each row of the table holds.
 - [ ] An open share page turns into „Signal verloren" when the share ends.
 
-**Tests:** `LoadoutShareServiceTest`
+**Tests:** `LoadoutShareServiceTest`, `ShipLoadoutEffectsTest`, `SharedLoadoutMvcTest`,
+`HangarLoadoutWaysMvcTest`, `hangar-page.test.mjs`
 
 > Built: every row.
 

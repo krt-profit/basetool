@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.clearInvocations;
@@ -48,6 +49,7 @@ import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarImportService
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarLoanerVisibility;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarService;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
+import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncPublisher;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopic;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopicClass;
@@ -56,6 +58,7 @@ import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCreateRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutDto;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutEquipmentRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutNoteCreateRequest;
+import de.greluc.krt.profit.basetool.backend.sharing.api.ShareLookup;
 import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
 import de.greluc.krt.profit.basetool.backend.support.TestPlaces;
 import jakarta.persistence.EntityManager;
@@ -90,6 +93,8 @@ class ShipLoadoutEffectsTest {
   @Autowired private ActiveLoadoutService activeLoadouts;
   @Autowired private LoadoutEquipmentService equipment;
   @Autowired private LoadoutNoteService notes;
+  @Autowired private LoadoutShareService shares;
+  @Autowired private ShareLookup lookup;
   @Autowired private LoadoutMarksService marks;
   @Autowired private HangarService hangarService;
   @Autowired private HangarImportService fleetImport;
@@ -314,6 +319,7 @@ class ShipLoadoutEffectsTest {
     Ship pledged = hangarService.addShip(pledger.getId(), request(null, concept, null));
     Ship loaner = loanerOf(pledger);
     LoadoutDto kept = equipped(loaner, "Escort");
+    LoadoutShareDto share = shares.share(pledger.getId(), kept.id());
 
     loanerVisibility.setHidden(pledger.getId(), loaner.getId(), true);
     assertThat(activeLoadouts.of(loaner.getId()).loadoutId()).isEqualTo(kept.id());
@@ -330,7 +336,9 @@ class ShipLoadoutEffectsTest {
                 pledger.getId()))
         .last()
         .asString()
-        .endsWith("loadouts=1 activeMarks=1 shares=0");
+        .endsWith("loadouts=1 activeMarks=1 shares=1");
+    assertThatThrownBy(() -> lookup.open(share.code(), member.getId()))
+        .isInstanceOf(NotFoundException.class);
 
     hangarService.addShip(pledger.getId(), request(null, concept, null));
     assertThat(service.view(pledger.getId(), loanerOf(pledger).getId()).loadouts()).isEmpty();
