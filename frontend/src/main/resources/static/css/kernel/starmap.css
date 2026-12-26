@@ -515,6 +515,9 @@
         outline: 2px solid var(--color-primary);
         outline-offset: -2px;
     }
+    .map-page__canvas:focus:not(:focus-visible) {
+        outline: none;
+    }
     .map-page__panel {
         display: flex;
         flex-flow: column nowrap;
