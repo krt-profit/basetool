@@ -72,7 +72,6 @@ import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapTradeDto;
 import java.math.BigDecimal;
 import java.util.Collections;
 import java.util.List;
-import java.util.Locale;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -169,10 +168,10 @@ class StarmapControllersMvcTest {
     "de, Im Spiel drehen sich Planeten und Monde",
     "en, Planets and moons turn in the game"
   })
-  void theMeasuringPanelSaysWhyADistanceIsApproximate(Locale language, String help)
+  void theMeasuringPanelSaysWhyADistanceIsApproximate(String language, String help)
       throws Exception {
     mockMvc
-        .perform(get("/starmap").locale(language).with(oidcLogin()))
+        .perform(get("/starmap").param("lang", language).with(oidcLogin()))
         .andExpect(content().string(containsString(help)));
   }
 
