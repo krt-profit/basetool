@@ -37,7 +37,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
-import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import tools.jackson.databind.JsonNode;
@@ -134,6 +133,9 @@ final class P4kReducedContracts {
   /** The field naming a location link's variable token. */
   private static final String TOKEN = "token";
 
+  /** The component of a location link that has another name than its field. */
+  private static final Map<String, String> LOCATION = Map.of(TOKEN, "placeholder");
+
   /** The pointer prefix of a standing requirement's field origins. */
   private static final String STANDING_POINTER = "/standingRequirements/";
 
@@ -213,10 +215,11 @@ final class P4kReducedContracts {
     P4kSourced<List<StandingRequirement>> standingRequirements = standingRequirements(row);
     P4kSourced<List<FixedReward>> fixedRewards = fixedRewards(row.get("fixedRewards"));
     P4kSourced<List<LocationQuery>> locationQueries =
-        P4kReducedEntry.readList(row.get("locationQueries"), P4kReducedContracts::locationQuery);
+        P4kReducedEntry.readList(
+            row.get("locationQueries"), LOCATION, P4kReducedContracts::locationQuery);
     P4kSourced<List<LocationPrerequisite>> locationPrerequisites =
         P4kReducedEntry.readList(
-            row.get("locationPrerequisites"), P4kReducedContracts::locationPrerequisite);
+            row.get("locationPrerequisites"), LOCATION, P4kReducedContracts::locationPrerequisite);
     P4kSourced<String> handler = fieldText(row, "handler");
     P4kSourced<String> generatorGuid = P4kReducedCells.sourcedText(row.get("generatorGuid"));
     P4kSourced<String> generatorPath = P4kReducedCells.sourcedText(row.get("generatorRecordPath"));
@@ -392,6 +395,7 @@ final class P4kReducedContracts {
   private static P4kSourced<List<PendingPlace>> places(@Nullable JsonNode node) {
     return P4kReducedEntry.readList(
         node,
+        Map.of("place", "name"),
         place ->
             new PendingPlace(
                 place.text("starmapObjectGuid"),
@@ -620,8 +624,7 @@ final class P4kReducedContracts {
     @NotNull
     P4kSourced<List<P4kContractDto.Place>> places(@NotNull P4kSourced<List<PendingPlace>> places) {
       return P4kReducedTexts.whole(
-          places.map(listed -> listed.stream().map(this::place).toList()),
-          place -> Stream.of(place.name()));
+          P4kSourced.mapEntries(places, this::place), Map.of("name", P4kContractDto.Place::name));
     }
 
     /**

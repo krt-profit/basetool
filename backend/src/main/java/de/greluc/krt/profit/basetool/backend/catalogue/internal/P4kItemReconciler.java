@@ -460,25 +460,46 @@ public class P4kItemReconciler {
       seeding.notCreated(P4kKind.ITEM, item, guid, context);
       return;
     }
-    manufacturerReconciler.seed(item.manufacturerGuid().value(), context);
     P4kItemValues values = values(item, context);
+    GameItem row = newRow(item, values);
+    if (!P4kNewRows.admit(P4kKind.ITEM, item, row, context)) {
+      context.getReport().unmatched(P4kKind.ITEM, item);
+      return;
+    }
+    manufacturerReconciler.seed(item.manufacturerGuid().value(), context);
     if (context.isApply()) {
-      GameItem row = new GameItem();
-      row.setClassName(StringNormalization.blankToNull(item.className()));
-      row.setNameDe(P4kFields.germanName(item.name()));
-      values.storeOn(row);
-      values.leadOnto(row);
-      row.setDescriptionEn(
-          StringNormalization.blankToNull(P4kLocalisedText.enOf(item.description())));
-      row.setDescriptionDe(
-          StringNormalization.blankToNull(P4kLocalisedText.deOf(item.description())));
-      row.setKind(GameItemKind.GENERIC);
-      row.setSourceSystems(GameItemSourceSystem.P4K);
-      row.setNameKey(P4kFields.storedNameKey(P4kLocalisedText.keyOf(item.name())));
-      attest(row, item, values);
+      P4kItemValues resolved =
+          values.withManufacturer(context.manufacturer(item.manufacturerGuid().value()));
+      row.setManufacturer(resolved.manufacturer());
+      row.setP4kManufacturer(resolved.manufacturer());
+      attest(row, item, resolved);
       context.stamp(P4kKind.ITEM, item, row, guid);
       context.itemRows().add(gameItemRepository.save(row));
     }
     context.getReport().added(P4kKind.ITEM, item);
+  }
+
+  /**
+   * Builds the row of an item the run creates.
+   *
+   * @param item the record
+   * @param values the P4K's values
+   * @return the unsaved row
+   */
+  @NotNull
+  private static GameItem newRow(@NotNull P4kItemDto item, @NotNull P4kItemValues values) {
+    GameItem row = new GameItem();
+    row.setClassName(StringNormalization.blankToNull(item.className()));
+    row.setNameDe(P4kFields.germanName(item.name()));
+    values.storeOn(row);
+    values.leadOnto(row);
+    row.setDescriptionEn(
+        StringNormalization.blankToNull(P4kLocalisedText.enOf(item.description())));
+    row.setDescriptionDe(
+        StringNormalization.blankToNull(P4kLocalisedText.deOf(item.description())));
+    row.setKind(GameItemKind.GENERIC);
+    row.setSourceSystems(GameItemSourceSystem.P4K);
+    row.setNameKey(P4kFields.storedNameKey(P4kLocalisedText.keyOf(item.name())));
+    return row;
   }
 }

@@ -478,8 +478,14 @@ public class P4kReputationReconciler {
           setter,
           this::stored,
           this::toRow,
-          record -> stated.apply(record).resolve(this::incoming),
+          record -> stated.apply(record).resolve(this::incoming).map(this::storable),
           String::valueOf);
+    }
+
+    @Nullable
+    private RuleByGuid storable(@NotNull RuleByGuid rule) {
+      FactionStandingRule row = toRow(rule);
+      return row == null || P4kColumnLimits.isStorable(row) ? rule : null;
     }
 
     /**

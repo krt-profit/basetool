@@ -256,8 +256,6 @@ public class P4kManufacturerReconciler {
       reportSiblings(brand, context.getReport()::unmatched);
       return;
     }
-    context.getReport().added(P4kKind.MANUFACTURER, held);
-    reportSiblings(brand, context.getReport()::covered);
     Manufacturer row = new Manufacturer();
     row.setName(name);
     String code = stripped(held.code().value());
@@ -266,6 +264,13 @@ public class P4kManufacturerReconciler {
     row.setDescription(StringNormalization.blankToNull(P4kLocalisedText.enOf(held.description())));
     row.setDescriptionDe(
         StringNormalization.blankToNull(P4kLocalisedText.deOf(held.description())));
+    if (!P4kNewRows.admit(P4kKind.MANUFACTURER, held, row, context)) {
+      context.getReport().unmatched(P4kKind.MANUFACTURER, held);
+      reportSiblings(brand, context.getReport()::unmatched);
+      return;
+    }
+    context.getReport().added(P4kKind.MANUFACTURER, held);
+    reportSiblings(brand, context.getReport()::covered);
     context.stamp(P4kKind.MANUFACTURER, held, row, parsed);
     if (context.isApply()) {
       attest(row, held);

@@ -20,17 +20,25 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kDraft;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.NavigableSet;
+import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.Function;
+import java.util.function.Predicate;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.jetbrains.annotations.UnmodifiableView;
+import org.jetbrains.annotations.Unmodifiable;
 import tools.jackson.databind.JsonNode;
 
 /**
@@ -40,20 +48,26 @@ import tools.jackson.databind.JsonNode;
  */
 final class P4kReducedEntry {
 
+  /** A list index in a path. */
+  private static final Pattern INDEX = Pattern.compile("\\[\\d+]");
+
+  /** The place of a field: the index of the entry it lies in, if any, and its path in there. */
+  private static final Pattern IN_ENTRY = Pattern.compile("((?:\\[\\d+])?\\.?)([^\\[.].*)");
+
   /** What could not be used, shared by every entry of the part. */
   private static final class Gaps {
 
     /** The paths of the values that cannot be read. */
     private final NavigableSet<String> unreadable = new TreeSet<>();
 
-    /** Whether an object lacks a field. */
-    private boolean lacking;
+    /** The paths of the fields an object lacks. */
+    private final NavigableSet<String> lacking = new TreeSet<>();
   }
 
   /** The entry as stored. */
   private final JsonNode cell;
 
-  /** The path of the entry, without list indexes. */
+  /** The path of the entry, with list indexes such as {@code ports[2]}. */
   private final String path;
 
   /** The place in its list, zero outside of one. */
@@ -96,16 +110,100 @@ final class P4kReducedEntry {
   @NotNull
   static <T> P4kSourced<List<T>> readList(
       @Nullable JsonNode node, @NotNull Function<P4kReducedEntry, @Nullable T> reader) {
+    return readList(node, Map.of(), reader);
+  }
+
+  /**
+   * Reads a list whose entries only tell together what the source states and name some fields
+   * otherwise.
+   *
+   * @param node the node, or {@code null}
+   * @param components the record component by the path of its field in an entry, for those that
+   *     have another name
+   * @param reader reads an entry
+   * @param <T> the entry type
+   * @return the entries as {@link #readList(JsonNode, Function)} returns them
+   */
+  @NotNull
+  static <T> P4kSourced<List<T>> readList(
+      @Nullable JsonNode node,
+      @NotNull Map<String, String> components,
+      @NotNull Function<P4kReducedEntry, @Nullable T> reader) {
+    return readList(node, components, _ -> true, reader);
+  }
+
+  /**
+   * Reads some entries of a list, which only tell together what the source states.
+   *
+   * @param node the node, or {@code null}
+   * @param components the record component by the path of its field in an entry, for those that
+   *     have another name
+   * @param kept tells which entries count
+   * @param reader reads an entry
+   * @param <T> the entry type
+   * @return the entries as {@link #readList(JsonNode, Function)} returns them
+   */
+  @NotNull
+  static <T> P4kSourced<List<T>> readList(
+      @Nullable JsonNode node,
+      @NotNull Map<String, String> components,
+      @NotNull Predicate<JsonNode> kept,
+      @NotNull Function<P4kReducedEntry, @Nullable T> reader) {
     if (node == null || !P4kReducedCells.value(node).isArray()) {
       return P4kSourced.missing(P4kReducedCells.gap(node));
     }
     P4kReducedEntry list = of(node);
-    List<T> entries = list.entries(reader);
-    list.gaps.unreadable.addAll(P4kReducedCells.unreadable(node, ""));
-    P4kGap gap = list.gap();
-    return gap == null
-        ? new P4kSourced<>(entries, P4kReducedCells.strictest(node))
-        : P4kSourced.missing(gap);
+    List<JsonNode> cells = P4kReducedCells.elements(node).stream().filter(kept).toList();
+    List<T> entries = Collections.unmodifiableList(list.entries(cells, reader));
+    for (int index = 0; index < cells.size(); index++) {
+      list.gaps.unreadable.addAll(
+          P4kReducedCells.unreadablePlaces(cells.get(index), list.entryPath(index)));
+    }
+    return list.judged(entries, components);
+  }
+
+  /**
+   * Returns what was made of the whole part when all of it could be used.
+   *
+   * @param value what was made of the part
+   * @param components the record component by the path of its field in an object of the part, for
+   *     those that have another name
+   * @param <T> the type of the part
+   * @return the part with its strictest origin; a draft of it when something is missing
+   */
+  @NotNull
+  <T> P4kSourced<T> asWhole(@NotNull T value, @NotNull Map<String, String> components) {
+    gaps.unreadable.addAll(P4kReducedCells.unreadablePlaces(cell, path));
+    return judged(value, components);
+  }
+
+  @NotNull
+  private <T> P4kSourced<T> judged(@NotNull T value, @NotNull Map<String, String> components) {
+    P4kGap gap = gap();
+    if (gap == null) {
+      return new P4kSourced<>(value, strictest());
+    }
+    Set<String> holes =
+        Stream.concat(gaps.unreadable.stream(), gaps.lacking.stream())
+            .map(hole -> component(hole, components))
+            .collect(Collectors.toUnmodifiableSet());
+    return P4kSourced.partly(new P4kDraft<>(value, strictest(), holes), gap);
+  }
+
+  /** Names a place by the record component that holds its value. */
+  @NotNull
+  private static String component(@NotNull String hole, @NotNull Map<String, String> components) {
+    Matcher parts = IN_ENTRY.matcher(hole);
+    if (!parts.matches()) {
+      return hole;
+    }
+    String field = parts.group(2);
+    return parts.group(1)
+        + components.entrySet().stream()
+            .filter(one -> P4kReducedCells.isWithin(field, one.getKey()))
+            .map(one -> one.getValue() + field.substring(one.getKey().length()))
+            .findFirst()
+            .orElse(field);
   }
 
   /**
@@ -119,18 +217,24 @@ final class P4kReducedEntry {
     if (!gaps.unreadable.isEmpty()) {
       return P4kGap.UNREADABLE;
     }
-    return gaps.lacking ? P4kGap.UNKNOWN : null;
+    return gaps.lacking.isEmpty() ? null : P4kGap.UNKNOWN;
   }
 
   /**
-   * Lists the values of the part that cannot be read.
+   * Lists what makes the part unusable: the values that cannot be read or, when every one can, the
+   * fields an object lacks.
    *
-   * @return a view of their paths, without list indexes
+   * @return their paths, without list indexes; empty when everything could be used
    */
   @NotNull
-  @UnmodifiableView
-  NavigableSet<String> unreadable() {
-    return Collections.unmodifiableNavigableSet(gaps.unreadable);
+  @Unmodifiable
+  NavigableSet<String> unusable() {
+    return (gaps.unreadable.isEmpty() ? gaps.lacking : gaps.unreadable)
+        .stream()
+            .map(place -> INDEX.matcher(place).replaceAll(""))
+            .collect(
+                Collectors.collectingAndThen(
+                    Collectors.toCollection(TreeSet::new), Collections::unmodifiableNavigableSet));
   }
 
   /**
@@ -159,6 +263,16 @@ final class P4kReducedEntry {
    */
   boolean isObject() {
     return P4kReducedCells.value(cell).isObject();
+  }
+
+  /**
+   * Whether the entry is an object without a field, for one that need not be there.
+   *
+   * @param name the field
+   * @return {@code false} for a field in any state and for an entry that is no object
+   */
+  boolean lacks(@NotNull String name) {
+    return isObject() && P4kReducedCells.child(cell, name).isMissingNode();
   }
 
   /**
@@ -333,7 +447,8 @@ final class P4kReducedEntry {
         sourced(name, node -> container(node, P4kReducedCells.value(node).isArray()));
     return list.value() == null
         ? List.of()
-        : new P4kReducedEntry(list.value(), path(name), 0, false, gaps).entries(reader);
+        : new P4kReducedEntry(list.value(), path(name), 0, false, gaps)
+            .entries(P4kReducedCells.elements(list.value()), reader);
   }
 
   /**
@@ -349,13 +464,20 @@ final class P4kReducedEntry {
   }
 
   @NotNull
-  private <T> List<T> entries(@NotNull Function<P4kReducedEntry, @Nullable T> reader) {
-    List<JsonNode> cells = P4kReducedCells.elements(cell);
+  private <T> List<T> entries(
+      @NotNull List<JsonNode> cells, @NotNull Function<P4kReducedEntry, @Nullable T> reader) {
     List<T> entries = new ArrayList<>(cells.size());
     for (int index = 0; index < cells.size(); index++) {
-      entries.add(reader.apply(new P4kReducedEntry(cells.get(index), path, index, false, gaps)));
+      entries.add(
+          reader.apply(
+              new P4kReducedEntry(cells.get(index), entryPath(index), index, false, gaps)));
     }
     return entries;
+  }
+
+  @NotNull
+  private String entryPath(int index) {
+    return path + '[' + index + ']';
   }
 
   @NotNull
@@ -374,7 +496,7 @@ final class P4kReducedEntry {
     if (read.gap() == P4kGap.UNREADABLE) {
       gaps.unreadable.add(where);
     } else if (read.gap() == P4kGap.UNKNOWN) {
-      gaps.lacking = true;
+      gaps.lacking.add(where);
     }
   }
 }

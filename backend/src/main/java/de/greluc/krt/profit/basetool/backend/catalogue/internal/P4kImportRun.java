@@ -65,6 +65,12 @@ import org.jetbrains.annotations.UnmodifiableView;
 @NoArgsConstructor
 public class P4kImportRun extends AbstractEntity<UUID> {
 
+  private static final String PLEDGE_SOURCE = "pledge_source";
+  private static final String PLEDGE_SOURCE_REVISION = "pledge_source_revision";
+
+  /** What the columns of a run hold. */
+  private static final P4kColumnLimits LIMITS = P4kColumnLimits.of(P4kImportRun.class);
+
   /** Surrogate primary key, assigned by Hibernate before insert. */
   @Getter(onMethod_ = @__(@Override))
   @Id
@@ -134,12 +140,12 @@ public class P4kImportRun extends AbstractEntity<UUID> {
   private Double itemClassNullShare;
 
   /** The source of the pledge dataset the run read (REQ-P4K-087), or {@code null} without one. */
-  @Column(name = "pledge_source", length = 512)
+  @Column(name = PLEDGE_SOURCE, length = 512)
   @Nullable
   private String pledgeSource;
 
   /** The source revision of the pledge dataset, or {@code null}. */
-  @Column(name = "pledge_source_revision", length = 100)
+  @Column(name = PLEDGE_SOURCE_REVISION, length = 100)
   @Nullable
   private String pledgeSourceRevision;
 
@@ -193,7 +199,7 @@ public class P4kImportRun extends AbstractEntity<UUID> {
 
   /**
    * Stamps the snapshot of the pledge dataset the run read (REQ-P4K-087); a date that does not
-   * parse as an ISO day stays empty.
+   * parse as an ISO day and a text its column does not hold stay empty.
    *
    * @param snapshot the dataset's snapshot, or {@code null} without a dataset
    * @return this run
@@ -201,13 +207,31 @@ public class P4kImportRun extends AbstractEntity<UUID> {
   @NotNull
   P4kImportRun stampPledges(@Nullable P4kPledgeSnapshot snapshot) {
     if (snapshot != null) {
-      pledgeSource = snapshot.source();
-      pledgeSourceRevision = snapshot.sourceRevision();
+      pledgeSource = LIMITS.held(PLEDGE_SOURCE, snapshot.source());
+      pledgeSourceRevision = LIMITS.held(PLEDGE_SOURCE_REVISION, snapshot.sourceRevision());
       pledgeCapturedOn = isoDay(snapshot.captureDate());
       pledgeReviewedOn = isoDay(snapshot.reviewedDate());
       pledgeRevision = snapshot.revision();
     }
     return this;
+  }
+
+  /**
+   * Lists the texts of a snapshot that {@link #stampPledges} leaves out.
+   *
+   * @param snapshot the dataset's snapshot
+   * @return the snapshot's fields
+   */
+  @NotNull
+  static List<String> unheldStamps(@NotNull P4kPledgeSnapshot snapshot) {
+    List<String> unheld = new ArrayList<>();
+    if (!LIMITS.holds(PLEDGE_SOURCE, snapshot.source())) {
+      unheld.add("source");
+    }
+    if (!LIMITS.holds(PLEDGE_SOURCE_REVISION, snapshot.sourceRevision())) {
+      unheld.add("sourceRevision");
+    }
+    return unheld;
   }
 
   /**

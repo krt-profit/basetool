@@ -204,7 +204,8 @@ final class P4kReducedParts {
     boolean cargoComplete = head.isComplete(P4kCatalogue.CARGO_CONTAINERS);
     return new P4kCatalogue(
         head.withCompleteness(
-            P4kKind.SHIP_PLEDGE, shipStorePledges.isComplete(head.exportComplete())),
+            P4kKind.SHIP_PLEDGE,
+            shipStorePledges.isComplete(head.exportComplete()) && isPledgeReadable(head)),
         listings.manufacturers(texts),
         items.build(
             texts,
@@ -235,6 +236,11 @@ final class P4kReducedParts {
         reputation.build(texts, perkLists.build(texts), gameFactions.build(texts)),
         new P4kContractCatalogue(contracts.build(texts), scenarios.build()),
         texts.byKey());
+  }
+
+  private static boolean isPledgeReadable(@NotNull P4kCatalogueHead head) {
+    return head.unreadKeys().stream()
+        .noneMatch(key -> P4kReducedPledges.PATHS.contains(key.dataset()));
   }
 
   /**

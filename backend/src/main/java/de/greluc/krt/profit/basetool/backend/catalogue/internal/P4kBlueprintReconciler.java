@@ -382,26 +382,12 @@ public class P4kBlueprintReconciler {
       context.getReport().unmatched(P4kKind.BLUEPRINT, blueprint);
       return 0;
     }
-    P4kBlueprintRecipe recipe = values.recipe().value();
-    List<P4kBlueprintRecipe.Return> returns = values.returns().value();
+    Blueprint row = newRow(blueprint, values);
+    if (!P4kNewRows.admit(P4kKind.BLUEPRINT, blueprint, row, context)) {
+      context.getReport().unmatched(P4kKind.BLUEPRINT, blueprint);
+      return 0;
+    }
     if (context.isApply()) {
-      Blueprint row = new Blueprint();
-      row.setScwikiKey(blueprint.key());
-      row.setOutputItem(values.producedItem());
-      row.setOutputName(values.outputName());
-      row.setProducedItemGuid(producedGuid);
-      row.setCategory(values.category().value());
-      row.setCraftTimeSeconds(values.craftTimeSeconds().value());
-      row.setIsAvailableByDefault(Boolean.TRUE.equals(values.defaultAvailable().value()));
-      row.setDismantleTimeSeconds(values.dismantleTimeSeconds().value());
-      row.setDismantleEfficiency(values.dismantleEfficiency().value());
-      values.mirrorOn(row);
-      if (recipe != null) {
-        recipe.writeTo(row);
-      }
-      if (returns != null) {
-        P4kBlueprintRecipe.writeReturns(row, returns);
-      }
       values.attestOn(row, blueprint);
       context.stamp(P4kKind.BLUEPRINT, blueprint, row, guid);
       stored.add(blueprintRepository.save(row));
@@ -410,7 +396,40 @@ public class P4kBlueprintReconciler {
     values
         .unreadable()
         .forEach(column -> context.getReport().unreadable(P4kKind.BLUEPRINT, blueprint, column));
+    P4kBlueprintRecipe recipe = values.recipe().value();
     return recipe == null ? 0 : recipe.resolvedLines();
+  }
+
+  /**
+   * Builds the row of a blueprint the run creates.
+   *
+   * @param blueprint the record
+   * @param values the P4K's values
+   * @return the unsaved row with its recipe and dismantle returns
+   */
+  @NotNull
+  private static Blueprint newRow(
+      @NotNull P4kBlueprintDto blueprint, @NotNull P4kBlueprintValues values) {
+    Blueprint row = new Blueprint();
+    row.setScwikiKey(blueprint.key());
+    row.setOutputItem(values.producedItem());
+    row.setOutputName(values.outputName());
+    row.setProducedItemGuid(values.producedItemGuid().value());
+    row.setCategory(values.category().value());
+    row.setCraftTimeSeconds(values.craftTimeSeconds().value());
+    row.setIsAvailableByDefault(Boolean.TRUE.equals(values.defaultAvailable().value()));
+    row.setDismantleTimeSeconds(values.dismantleTimeSeconds().value());
+    row.setDismantleEfficiency(values.dismantleEfficiency().value());
+    values.mirrorOn(row);
+    P4kBlueprintRecipe recipe = values.recipe().value();
+    if (recipe != null) {
+      recipe.writeTo(row);
+    }
+    List<P4kBlueprintRecipe.Return> returns = values.returns().value();
+    if (returns != null) {
+      P4kBlueprintRecipe.writeReturns(row, returns);
+    }
+    return row;
   }
 
   /**

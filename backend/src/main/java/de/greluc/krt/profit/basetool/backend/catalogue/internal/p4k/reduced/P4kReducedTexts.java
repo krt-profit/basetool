@@ -20,15 +20,18 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kDraft;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGameTexts;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalisedText;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.function.Function;
-import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import tools.jackson.databind.JsonNode;
@@ -97,18 +100,35 @@ final class P4kReducedTexts {
    * Gives up a list with an entry that names a text the catalogue cannot give.
    *
    * @param list the list, its texts resolved
-   * @param textsOf lists the texts of an entry, {@code null} for one it does not name
+   * @param texts reads each text of an entry, by its record component
    * @param <T> the entry type
-   * @return the list; {@link P4kGap#UNREADABLE} when {@link #resolve} could not give a text
+   * @return the list; a draft of it with the gap {@link P4kGap#UNREADABLE} when {@link #resolve}
+   *     could not give a text
    */
   @NotNull
   static <T> P4kSourced<List<T>> whole(
       @NotNull P4kSourced<List<T>> list,
-      @NotNull Function<T, Stream<@Nullable P4kLocalisedText>> textsOf) {
-    return list.map(entries ->
-        entries.stream().flatMap(textsOf).anyMatch(P4kLocalisedText::isUnreadable)
-            ? null
-            : entries);
+      @NotNull Map<String, Function<T, @Nullable P4kLocalisedText>> texts) {
+    List<T> entries = Objects.requireNonNullElse(list.readable(), List.of());
+    Set<String> holes = new HashSet<>();
+    for (int index = 0; index < entries.size(); index++) {
+      T entry = entries.get(index);
+      String place = "[" + index + "].";
+      texts.forEach((component, text) -> {
+        if (entry != null && P4kLocalisedText.isUnreadable(text.apply(entry))) {
+          holes.add(place + component);
+        }
+      });
+    }
+    if (holes.isEmpty()) {
+      return list;
+    }
+    P4kDraft<List<T>> draft = list.draft();
+    if (draft != null) {
+      holes.addAll(draft.holes());
+    }
+    P4kValueOrigin origin = draft == null ? list.origin() : draft.origin();
+    return P4kSourced.partly(new P4kDraft<>(entries, origin, holes), P4kGap.UNREADABLE);
   }
 
   /**

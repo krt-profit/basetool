@@ -24,6 +24,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLoadoutDt
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLoadoutPortDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kMountFlags;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kPortTypeDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -55,6 +56,15 @@ final class P4kReducedLoadouts {
   /** What leads to a field of a port at any depth. */
   private static final Pattern NESTING = Pattern.compile("^(ports\\.)+");
 
+  /** The field holding what a port's flags say about mounting an item; a port may lack it. */
+  private static final String MOUNT_FLAGS = "mountFlags";
+
+  /** The field holding a port's visibility; a port may lack it. */
+  private static final String VISIBILITY = "visibility";
+
+  /** What stands for an issue code that cannot be read. */
+  private static final String UNREADABLE_ISSUE = "unreadable";
+
   /** The field holding the localisation key of the port's display name. */
   private static final String DISPLAY_NAME_KEY = "displayNameKey";
 
@@ -66,7 +76,7 @@ final class P4kReducedLoadouts {
           "maxSize",
           "types",
           "flags",
-          "mountFlags",
+          MOUNT_FLAGS,
           "portTags",
           "requiredTags",
           DISPLAY_NAME_KEY,
@@ -88,14 +98,28 @@ final class P4kReducedLoadouts {
     return new P4kLoadoutDto(
         P4kReducedCells.guid(row.get("entityGuid")),
         P4kReducedCells.text(row.get("entityKind")),
-        P4kReducedLists.texts(row.get("issues")).value(),
+        issues(row.get("issues")),
         ports,
-        loadout.gap(),
-        loadout.unreadable().stream()
+        loadout.unusable().stream()
             .map(path -> NESTING.matcher(path).replaceFirst(PORTS + "."))
             .distinct()
             .sorted()
             .toList());
+  }
+
+  /**
+   * Reads the codes of what kept part of the loadout from being read.
+   *
+   * @param node the list, or {@code null}
+   * @return the codes, {@value #UNREADABLE_ISSUE} for each one and for a list that cannot be read
+   */
+  @NotNull
+  private static List<String> issues(@Nullable JsonNode node) {
+    return P4kReducedCells.isNoList(node)
+        ? List.of(UNREADABLE_ISSUE)
+        : P4kReducedCells.elements(node).stream()
+            .map(code -> Objects.requireNonNullElse(P4kReducedCells.text(code), UNREADABLE_ISSUE))
+            .toList();
   }
 
   /**
@@ -113,8 +137,10 @@ final class P4kReducedLoadouts {
         port.integer("maxSize"),
         port.list("types", type -> new P4kPortTypeDto(type.text("type"), type.texts("subTypes"))),
         port.texts("flags"),
-        mountFlags(port.in("mountFlags")),
-        port.sourced("visibility", P4kReducedCells::sourcedText),
+        port.lacks(MOUNT_FLAGS) ? null : mountFlags(port.in(MOUNT_FLAGS)),
+        port.lacks(VISIBILITY)
+            ? P4kSourced.absent()
+            : port.sourced(VISIBILITY, P4kReducedCells::sourcedText),
         port.texts("portTags"),
         port.texts("requiredTags"),
         displayNameKey(port),

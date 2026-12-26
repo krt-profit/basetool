@@ -32,6 +32,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -109,6 +110,35 @@ record P4kBlueprintValues(
 
   /** The P4K's own dismantle efficiency. */
   private static final String P4K_DISMANTLE_EFFICIENCY = "p4k_dismantle_efficiency";
+
+  /**
+   * Takes a recipe and dismantle returns with a text no column holds as unreadable (REQ-P4K-003).
+   *
+   * @param producedItem the produced item
+   * @param producedItemGuid the produced item's GUID
+   * @param outputName the output name
+   * @param category the category
+   * @param craftTimeSeconds the craft time
+   * @param defaultAvailable the default availability
+   * @param dismantleTimeSeconds the dismantle time
+   * @param dismantleEfficiency the dismantle efficiency
+   * @param recipe the recipe
+   * @param returns the dismantle returns
+   */
+  P4kBlueprintValues {
+    recipe = fitting(recipe, (row, stated) -> stated.writeTo(row));
+    returns = fitting(returns, P4kBlueprintRecipe::writeReturns);
+  }
+
+  @NotNull
+  private static <T> P4kSourced<T> fitting(
+      @NotNull P4kSourced<T> stated, @NotNull BiConsumer<Blueprint, T> writer) {
+    return stated.map(value -> {
+      Blueprint trial = new Blueprint();
+      writer.accept(trial, value);
+      return P4kColumnLimits.isStorable(trial) ? value : null;
+    });
+  }
 
   /**
    * Writes the P4K's own values of the led columns: a value the source leaves out clears its

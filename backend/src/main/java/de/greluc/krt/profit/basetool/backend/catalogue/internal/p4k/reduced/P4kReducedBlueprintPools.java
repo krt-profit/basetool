@@ -23,6 +23,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kBlueprintPoolDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kBlueprintPoolSlot;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kBlueprintRewardSource;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kDraft;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import java.util.ArrayList;
@@ -32,7 +33,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
-import java.util.stream.Stream;
+import java.util.stream.Collectors;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import tools.jackson.databind.JsonNode;
@@ -56,13 +57,34 @@ final class P4kReducedBlueprintPools {
   /** Every dataset this part reads. */
   static final Set<String> PATHS = Set.of(POOLS, WEIGHTS, SOURCES);
 
+  /** The components of a reward source that have another name than their field. */
+  private static final Map<String, String> SOURCE_COMPONENTS =
+      Map.of("guid", "generatorGuid", "recordPath", "generatorRecordPath");
+
   private final List<JsonNode> pools = new ArrayList<>();
   private final Map<String, P4kSourced<Double>> weights = new HashMap<>();
-  private final Map<String, List<Function<P4kReducedTexts, P4kBlueprintRewardSource>>> sources =
-      new HashMap<>();
+  private final Map<String, List<Source>> sources = new HashMap<>();
 
-  /** The pools a reward source with an unreadable cell names. */
-  private final Set<String> unreadableSources = new HashSet<>();
+  /**
+   * A row of {@link #SOURCES}.
+   *
+   * @param named builds the reward source once the texts are known
+   * @param holes the components without a readable value
+   */
+  private record Source(
+      @NotNull Function<P4kReducedTexts, P4kBlueprintRewardSource> named,
+      @NotNull Set<String> holes) {
+
+    /** Reads a row. */
+    @NotNull
+    private static Source of(@NotNull JsonNode row) {
+      return new Source(
+          source(row),
+          P4kReducedCells.unreadablePlaces(row, "").stream()
+              .map(field -> SOURCE_COMPONENTS.getOrDefault(field, field))
+              .collect(Collectors.toUnmodifiableSet()));
+    }
+  }
 
   /**
    * Takes one row of a dataset this part reads.
@@ -82,10 +104,7 @@ final class P4kReducedBlueprintPools {
       case SOURCES -> {
         String pool = poolGuid(row);
         if (pool != null) {
-          sources.computeIfAbsent(pool, _ -> new ArrayList<>()).add(source(row));
-          if (!P4kReducedCells.unreadable(row, "").isEmpty()) {
-            unreadableSources.add(pool);
-          }
+          sources.computeIfAbsent(pool, _ -> new ArrayList<>()).add(Source.of(row));
         }
       }
       default -> throw new IllegalArgumentException("Not a blueprint pool dataset: " + path);
@@ -132,7 +151,10 @@ final class P4kReducedBlueprintPools {
         P4kReducedCells.text(row.get("className")),
         P4kReducedCells.text(row.get("recordPath")),
         P4kReducedCells.identityOrigin(row),
-        P4kReducedEntry.readList(row.get("blueprintRewards"), P4kReducedBlueprintPools::slot),
+        P4kReducedEntry.readList(
+            row.get("blueprintRewards"),
+            Map.of("blueprintRecord", "blueprintGuid"),
+            P4kReducedBlueprintPools::slot),
         weights.getOrDefault(guid, P4kSourced.missing(complete ? P4kGap.UNSTATED : P4kGap.UNKNOWN)),
         rewardSources(guid, texts, complete));
   }
@@ -143,28 +165,34 @@ final class P4kReducedBlueprintPools {
    * @param guid the pool's GUID, or {@code null}
    * @param texts the text tables
    * @param complete whether the catalogue lists the reward sources of every pool
-   * @return the sources in the catalogue's order; {@link P4kGap#UNREADABLE} when a cell or the
-   *     title of one cannot be read, {@link P4kGap#UNKNOWN} while sources may be missing
+   * @return the sources in the catalogue's order; a draft with the gap {@link P4kGap#UNREADABLE}
+   *     when a cell or the title of one cannot be read, {@link P4kGap#UNKNOWN} while sources may be
+   *     missing
    */
   @NotNull
   private P4kSourced<List<P4kBlueprintRewardSource>> rewardSources(
       @Nullable String guid, @NotNull P4kReducedTexts texts, boolean complete) {
-    if (unreadableSources.contains(guid)) {
-      return P4kSourced.missing(P4kGap.UNREADABLE);
+    List<Source> rows = sources.getOrDefault(guid, List.of());
+    Set<String> holes = new HashSet<>();
+    for (int index = 0; index < rows.size(); index++) {
+      String place = "[" + index + "].";
+      rows.get(index).holes().forEach(hole -> holes.add(place + hole));
     }
-    if (!complete) {
+    if (!complete && holes.isEmpty()) {
       return P4kSourced.missing(P4kGap.UNKNOWN);
     }
     List<P4kBlueprintRewardSource> listed =
-        sources.getOrDefault(guid, List.of()).stream().map(source -> source.apply(texts)).toList();
-    return P4kReducedTexts.whole(
-        new P4kSourced<>(
-            listed,
-            listed.stream()
-                .map(P4kBlueprintRewardSource::origin)
-                .reduce(P4kValueOrigin::and)
-                .orElse(P4kValueOrigin.ENCRYPTED)),
-        source -> Stream.of(source.title()));
+        rows.stream().map(source -> source.named().apply(texts)).toList();
+    P4kValueOrigin origin =
+        listed.stream()
+            .map(P4kBlueprintRewardSource::origin)
+            .reduce(P4kValueOrigin::and)
+            .orElse(P4kValueOrigin.ENCRYPTED);
+    return complete
+        ? P4kReducedTexts.whole(
+            P4kSourced.partly(new P4kDraft<>(listed, origin, holes), P4kGap.UNREADABLE),
+            Map.of("title", P4kBlueprintRewardSource::title))
+        : P4kSourced.missing(P4kGap.UNREADABLE);
   }
 
   /**

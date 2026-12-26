@@ -96,6 +96,9 @@ final class P4kReducedReputation {
   /** The field naming the scope a context entry or a standing rule points at. */
   private static final String SCOPE = "scope";
 
+  /** The field linking a standing. */
+  private static final String STANDING = "standing";
+
   private final List<Function<P4kReducedTexts, P4kReputationStandingDto>> standings =
       new ArrayList<>();
   private final List<Function<P4kReducedTexts, P4kReputationScopeDto>> scopes = new ArrayList<>();
@@ -385,23 +388,20 @@ final class P4kReducedReputation {
    *
    * @param node the rule's cell, or {@code null}
    * @return the rule with the strictest origin of its cells, {@link P4kStandingRule#NONE} when the
-   *     source leaves it out; {@link P4kGap#UNREADABLE} when a cell of it cannot be used
+   *     source leaves it out; a draft of it when a cell of it cannot be used
    */
   @NotNull
   private static P4kSourced<P4kStandingRule> rule(@Nullable JsonNode node) {
-    JsonNode rule = P4kReducedCells.value(node);
-    P4kValueOrigin origin = P4kReducedCells.strictest(node);
-    if (!rule.isObject()) {
+    if (node == null || !P4kReducedCells.value(node).isObject()) {
       P4kGap gap = P4kReducedCells.gap(node);
       return gap == P4kGap.UNSTATED
-          ? new P4kSourced<>(P4kStandingRule.NONE, origin)
+          ? new P4kSourced<>(P4kStandingRule.NONE, P4kReducedCells.strictest(node))
           : P4kSourced.missing(gap);
     }
-    P4kReducedEntry fields = P4kReducedEntry.of(rule);
+    P4kReducedEntry fields = P4kReducedEntry.of(node);
     P4kStandingRule read =
-        new P4kStandingRule(fields.text("sourceType"), fields.link(SCOPE), fields.link("standing"));
-    P4kGap gap = P4kReducedCells.unreadable(node, "").isEmpty() ? fields.gap() : P4kGap.UNREADABLE;
-    return gap == null ? new P4kSourced<>(read, origin) : P4kSourced.missing(gap);
+        new P4kStandingRule(fields.text("sourceType"), fields.link(SCOPE), fields.link(STANDING));
+    return fields.asWhole(read, Map.of(SCOPE, "scopeGuid", STANDING, "standingGuid"));
   }
 
   /**

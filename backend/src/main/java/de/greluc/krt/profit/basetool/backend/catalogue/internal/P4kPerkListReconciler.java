@@ -82,7 +82,8 @@ public class P4kPerkListReconciler {
                     record ->
                         record
                             .perks()
-                            .map(listed -> listed.stream().map(targets::incoming).toList()),
+                            .map(listed -> listed.stream().map(targets::incoming).toList())
+                            .map(targets::storable),
                     perk -> perk.withOrigin(null))));
     lists.reconcile(
         records,
@@ -148,6 +149,17 @@ public class P4kPerkListReconciler {
           P4kFields.germanName(perk.description()),
           items.id(perk.rewardItemGuid()),
           perk.origin());
+    }
+
+    /**
+     * Keeps perks their table holds.
+     *
+     * @param perks the perks in their compared form
+     * @return the perks, or {@code null} when one of them does not fit its columns
+     */
+    @Nullable
+    List<PerkByGuid> storable(@NotNull List<PerkByGuid> perks) {
+      return perks.stream().map(this::toRow).allMatch(P4kColumnLimits::isStorable) ? perks : null;
     }
 
     /**

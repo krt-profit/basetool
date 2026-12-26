@@ -153,6 +153,17 @@ class P4kReducedCellsTest {
   }
 
   @Test
+  void aTextNoColumnStores_cannotBeRead() {
+    JsonNode text = json(cell("'a\\u0000b'", false));
+
+    assertThat(P4kReducedCells.value(text).stringValue()).isEqualTo("a\0b");
+    assertThat(P4kReducedCells.text(text)).isNull();
+    assertThat(P4kReducedCells.sourcedText(text).gap()).isEqualTo(P4kGap.UNREADABLE);
+    assertThat(P4kReducedLists.texts(json("['editable','\\u0000']")).gap())
+        .isEqualTo(P4kGap.UNREADABLE);
+  }
+
+  @Test
   void aListOfTextsWithAnEntryThatIsNone_cannotBeRead() {
     assertThat(
             P4kReducedLists.texts(json("['editable'," + cell("'uneditable'", false) + "]")).value())
@@ -312,19 +323,21 @@ class P4kReducedCellsTest {
   }
 
   @Test
-  void aSourcedListOfGuids_isUnreadableAsAWhole() {
+  void aSourcedListOfGuids_keepsTheGapOfEachEntry() {
     String unreadable = "{'state':'unreadable','value':null,'" + MARKER + "':false}";
     String first = "11111111-2222-4333-8444-555555555555";
     String second = "99999999-2222-4333-8444-555555555555";
     String entry = cell("'" + first + "'", false);
     String readable = cell("[" + entry + "," + cell("'" + second + "'", false) + "]", false);
     String broken =
-        cell("[" + entry + "," + unreadable + "," + cell("'Aurora'", false) + "]", false);
+        cell("[" + entry + "," + unreadable + "," + cell("'Aurora'", false) + ",null]", false);
 
     assertThat(P4kReducedLists.sourcedGuids(json(readable)).value())
         .extracting(P4kSourced::value)
         .containsExactly(first, second);
-    assertThat(P4kReducedLists.sourcedGuids(json(broken)).gap()).isEqualTo(P4kGap.UNREADABLE);
+    assertThat(P4kReducedLists.sourcedGuids(json(broken)).value())
+        .extracting(P4kSourced::gap)
+        .containsExactly(null, P4kGap.UNREADABLE, P4kGap.UNREADABLE, P4kGap.UNREADABLE);
     assertThat(P4kReducedLists.sourcedGuids(json(unreadable)).gap()).isEqualTo(P4kGap.UNREADABLE);
     assertThat(
             P4kReducedLists.sourcedGuids(

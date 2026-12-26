@@ -172,7 +172,8 @@ record P4kMirroredFacts<R, E>(@NotNull List<Fact<R, E, ?>> facts) {
     }
 
     /**
-     * Creates a list of entries that carry their own origins; the report shows its length.
+     * Creates a list of entries that carry their own origins; the report shows its length. A list
+     * with an entry its table does not hold is unreadable.
      *
      * @param column the column
      * @param stored reads the stored entries
@@ -191,14 +192,15 @@ record P4kMirroredFacts<R, E>(@NotNull List<Fact<R, E, ?>> facts) {
         @NotNull BiConsumer<E, List<T>> setter,
         @NotNull Function<R, P4kSourced<List<T>>> stated,
         @NotNull UnaryOperator<T> unattested) {
+      Function<R, P4kSourced<List<T>>> storable = stated.andThen(P4kColumnLimits::fitEntries);
       return new Fact<>(
           column,
           stored,
           setter,
-          stated.andThen(P4kSourced::orEmpty),
+          storable.andThen(P4kSourced::orEmpty),
           Fact::length,
           (origins, record, row) -> {
-            if (stated.apply(record).keepsStored()) {
+            if (storable.apply(record).keepsStored()) {
               List<T> kept = stored.apply(row);
               List<T> open = kept.stream().map(unattested).toList();
               if (!open.equals(kept)) {

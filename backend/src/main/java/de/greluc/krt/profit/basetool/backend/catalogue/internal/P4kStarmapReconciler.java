@@ -101,8 +101,11 @@ public class P4kStarmapReconciler {
       if (guid == null || run.containsKey(guid)) {
         continue;
       }
-      run.put(guid, write(record, guid, byGuid, storageStated, context));
-      reportUnknownShipSize(record, context);
+      Pending pending = write(record, guid, byGuid, storageStated, context);
+      if (pending != null) {
+        run.put(guid, pending);
+        reportUnknownShipSize(record, context);
+      }
     }
     run.forEach((guid, pending) -> {
       linkParent(pending, guid, byGuid, parents, context);
@@ -128,9 +131,10 @@ public class P4kStarmapReconciler {
    * @param byGuid every object by GUID, extended by an added one
    * @param storageStated whether the catalogue states the storage registrations completely
    * @param context the run
-   * @return the object and, for a matched one, the writer that logged its changes
+   * @return the object and, for a matched one, the writer that logged its changes; {@code null} for
+   *     a new object the table does not hold, which is reported unmatched
    */
-  @NotNull
+  @Nullable
   private Pending write(
       @NotNull P4kStarmapObjectDto record,
       @NotNull UUID guid,
@@ -144,6 +148,10 @@ public class P4kStarmapReconciler {
       copy(record, row);
       if (storageStated) {
         writeStorage(row, record.storage().value());
+      }
+      if (!P4kNewRows.admit(KIND, record, row, context)) {
+        context.getReport().unmatched(KIND, record);
+        return null;
       }
       byGuid.put(guid, row);
       context.getReport().added(KIND, record);

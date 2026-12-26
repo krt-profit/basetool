@@ -36,7 +36,8 @@ import org.jetbrains.annotations.Unmodifiable;
  * The corrections of one record laid over it together (REQ-P4K-092). What a correction leads to is
  * judged on the record with all of them, so the outcome does not depend on the order they were made
  * in: one that reaches nothing, feeds a value another source leaves unknown, lies in a tier whose
- * costs stay unread, or gives a list its table refuses is left out, and the rest is judged again.
+ * costs stay unread or in a list another value leaves unread, or gives a list its table refuses is
+ * left out, and the rest is judged again.
  */
 final class P4kLaidCorrections {
 
@@ -171,7 +172,7 @@ final class P4kLaidCorrections {
         .filter(correction ->
             !P4kUnreadStats.settled(corrected(), corrections, correction.path().place())
                 || !kept.holds(correction.path(), corrected)
-                || leavesListUnread(correction)
+                || P4kRecordPaths.isUnread(corrected, correction.path())
                 || leavesCostsUnread(correction))
         .forEach(unfit::add);
     if (unfit.isEmpty() && !P4kTierCosts.firstGivesRecipe(corrected)) {
@@ -181,18 +182,6 @@ final class P4kLaidCorrections {
       lists.forEach(list -> unfit.addAll(refused(list)));
     }
     return unfit;
-  }
-
-  /**
-   * Tells whether a corrected entry lies in a list another entry leaves unread, which the run keeps
-   * as stored.
-   *
-   * @param correction the correction
-   * @return {@code true} when an entry of its list cannot be read
-   */
-  private boolean leavesListUnread(@NotNull P4kPlannedCorrection correction) {
-    return correction.index() != null
-        && P4kRecordPaths.hasUnreadEntry(corrected, correction.path());
   }
 
   /**

@@ -189,7 +189,8 @@ public class P4kResourceGroupReconciler {
    * @param names the written names of the catalogue's groups
    * @param guid the record's GUID, {@code null} when it has none
    * @param context the run
-   * @return the created group (unsaved in a preview), or {@code null} when it has no GUID or name
+   * @return the created group (unsaved in a preview), or {@code null} when it has no GUID or no
+   *     name its column holds
    */
   @Nullable
   private MaterialCategory create(
@@ -205,6 +206,9 @@ public class P4kResourceGroupReconciler {
     row.setName(name);
     row.setNameDe(names.german(group).value());
     row.setClassName(group.className());
+    if (!P4kNewRows.admit(P4kKind.RESOURCE_GROUP, group, row, context)) {
+      return null;
+    }
     if (context.isApply()) {
       context.stamp(P4kKind.RESOURCE_GROUP, group, row, guid);
       repository.save(row);

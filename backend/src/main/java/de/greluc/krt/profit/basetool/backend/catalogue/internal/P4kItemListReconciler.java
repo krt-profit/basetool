@@ -170,12 +170,7 @@ abstract class P4kItemListReconciler<E extends Record, R> {
     for (P4kItemDto item : catalogue.items()) {
       UUID itemId = items.id(item.guid());
       if (itemId != null && listed.add(itemId)) {
-        changes.add(
-            change(
-                itemId,
-                item,
-                stored.getOrDefault(itemId, List.of()),
-                context.corrections(P4kKind.ITEM, item.guid())));
+        changes.add(change(itemId, item, stored.getOrDefault(itemId, List.of()), context));
       }
     }
     stored.forEach((itemId, current) -> {
@@ -202,7 +197,7 @@ abstract class P4kItemListReconciler<E extends Record, R> {
    * @param itemId the item
    * @param item the corrected catalogue item
    * @param stored the stored rows
-   * @param corrections the corrections the run laid over the item
+   * @param context the run
    * @return the change
    */
   @NotNull
@@ -210,9 +205,10 @@ abstract class P4kItemListReconciler<E extends Record, R> {
       @NotNull UUID itemId,
       @NotNull P4kItemDto item,
       @NotNull List<R> stored,
-      @NotNull P4kRecordCorrections corrections) {
+      @NotNull P4kImportContext context) {
+    P4kRecordCorrections corrections = context.corrections(P4kKind.ITEM, item.guid());
     List<R> uncorrected = corrections.raw() instanceof P4kItemDto raw ? rows(raw) : rows(item);
-    List<R> read = rows(item);
+    List<R> read = storable(itemId, item, context);
     if (uncorrected == null || read == null) {
       List<E> kept = corrections.kept(table.place(), table.entry(), itemId);
       List<R> rows = kept == null ? withoutOrigins(stored) : unattestedRows(kept);
@@ -220,6 +216,26 @@ abstract class P4kItemListReconciler<E extends Record, R> {
     }
     return new Change<>(
         itemId, stored, read, vanished(stored, read, removed(uncorrected, read)), Standing.JUDGED);
+  }
+
+  /**
+   * Reads the list of an item unless the table cannot hold one of its rows, which is reported.
+   *
+   * @param itemId the item
+   * @param item the corrected catalogue item
+   * @param context the run
+   * @return the rows, or {@code null} for a list the stored one outlives
+   */
+  @Nullable
+  private List<R> storable(
+      @NotNull UUID itemId, @NotNull P4kItemDto item, @NotNull P4kImportContext context) {
+    List<R> read = rows(item);
+    if (read == null
+        || read.stream().allMatch(row -> P4kColumnLimits.isStorable(entity(itemId, 0, row)))) {
+      return read;
+    }
+    context.getReport().unreadable(P4kKind.ITEM, item, table.place());
+    return null;
   }
 
   /**

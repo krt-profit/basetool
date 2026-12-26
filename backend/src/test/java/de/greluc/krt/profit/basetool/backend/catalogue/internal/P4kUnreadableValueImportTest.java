@@ -441,6 +441,25 @@ class P4kUnreadableValueImportTest {
   }
 
   @Test
+  void aShipKeepsItsInsurance_andReportsIt_whenItCannotBeRead() {
+    runs.apply(P4kTestCatalogues.fixtureBytes(), true);
+    List<String> columns = List.of("insurance_restore_on_claim", "insurance_expedite_fee");
+    UUID guid = P4kTestCatalogues.PLAYER_SHIP;
+    final List<String> before =
+        columns.stream().map(column -> new Column("ship_type", column, guid).value()).toList();
+    ObjectNode root = P4kTestCatalogues.tree();
+    P4kReducedRecords.ship(root, guid).put("insurance", 5);
+
+    UUID runId = runs.apply(P4kTestCatalogues.bytes(root), false).runId();
+
+    assertThat(before).doesNotContainNull();
+    assertThat(columns.stream().map(column -> new Column("ship_type", column, guid).value()))
+        .containsExactlyElementsOf(before);
+    assertThat(unreadable(P4kImportRuns.report(changeRepository, runId), guid))
+        .containsAll(columns);
+  }
+
+  @Test
   void aBlueprintKeepsItsValues_whenTheirCellsCannotBeRead() {
     Blueprint blueprint = new Blueprint();
     blueprint.setScwikiUuid(UUID.randomUUID());
@@ -745,9 +764,25 @@ class P4kUnreadableValueImportTest {
     "definitions.reputationPerks, 3d1543be-bfb7-471e-b985-ef34a7a711b0, perks, perk, 5,"
         + " reputation_perk_list, perks, reputation_perk, reputation_perk_list_id",
     "definitions.blueprintPools, 6876ee7a-114b-4414-9af1-bfdcdd303204, blueprintRewards, weight,"
-        + " true, blueprint_pool, slots, blueprint_pool_slot, pool_id"
+        + " true, blueprint_pool, slots, blueprint_pool_slot, pool_id",
+    "projections.contracts, 4b81da93-cc6b-04f2-4557-d5417582ad90, fixedRewards, currency, 17,"
+        + " game_contract, fixed_rewards, game_contract_fixed_reward, contract_id",
+    "projections.contracts, b74ed677-1f03-4e8e-abed-8896d3bc0e2d, pickupPlaces, objectType, 65,"
+        + " game_contract, pickup_places, game_contract_pickup_place, contract_id",
+    "projections.contracts, b74ed677-1f03-4e8e-abed-8896d3bc0e2d, blueprintRewards, source, 65,"
+        + " game_contract, blueprint_rewards, game_contract_blueprint_reward, contract_id",
+    "projections.contracts, b74ed677-1f03-4e8e-abed-8896d3bc0e2d, standingRequirements, level, 33,"
+        + " game_contract, standing_requirements, game_contract_standing_requirement,"
+        + " contract_id",
+    "contractScenarios, 197edd18-dfd6-4ad4-b061-88cf56632e3c, factionRewardTiers,"
+        + " completionType, 65, game_contract_scenario, tiers, game_contract_scenario_tier,"
+        + " scenario_id",
+    "definitions.reputationPerks, 3d1543be-bfb7-471e-b985-ef34a7a711b0, perks, perk/sourceType,"
+        + " 256, reputation_perk_list, perks, reputation_perk, reputation_perk_list_id",
+    "definitions.reputationPerks, 3d1543be-bfb7-471e-b985-ef34a7a711b0, perks, perk/name, 256,"
+        + " reputation_perk_list, perks, reputation_perk, reputation_perk_list_id"
   })
-  void theStoredEntriesStayUnattested_andAreReported_whenAValueOfOneIsOfAnotherType(
+  void theStoredEntriesStayUnattested_andAreReported_whenAValueOfOneCannotBeStored(
       @NotNull String dataset,
       @NotNull UUID guid,
       @NotNull String list,
@@ -762,13 +797,30 @@ class P4kUnreadableValueImportTest {
     final List<String> before = entries(table, guid, entryTable, owner);
     assertThat(attestedEntries(table, guid, entryTable, owner)).isPositive();
     ObjectNode row = P4kReducedRecords.row(root, dataset, GUID, guid.toString());
-    ((ObjectNode) TextList.first(row.get(list)))
-        .set(field, JsonMapper.shared().readTree(P4kCells.cell(value)));
+    JsonNode entry = TextList.first(row.get(list));
+    int last = field.lastIndexOf('/');
+    JsonNode holder =
+        last < 0 ? entry : P4kReducedRecords.value(entry.get(field.substring(0, last)));
+    ((ObjectNode) holder)
+        .set(field.substring(last + 1), JsonMapper.shared().readTree(P4kCells.cell(json(value))));
 
     assertReported(root, guid, column);
 
     assertThat(entries(table, guid, entryTable, owner)).isNotEmpty().isEqualTo(before);
     assertThat(attestedEntries(table, guid, entryTable, owner)).isZero();
+  }
+
+  /**
+   * Reads what a test puts into a cell.
+   *
+   * @param value a JSON value, or a number of two or more digits for a text of that many characters
+   * @return the JSON value
+   */
+  @NotNull
+  private static String json(@NotNull String value) {
+    return value.length() > 1 && value.chars().allMatch(Character::isDigit)
+        ? '"' + "x".repeat(Integer.parseInt(value)) + '"'
+        : value;
   }
 
   /**

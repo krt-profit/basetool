@@ -209,7 +209,6 @@ class P4kShipFuelsTest {
             P4kLoadoutDto.SHIP,
             null,
             List.of(port(HYDROGEN, "FuelTank")),
-            P4kGap.UNREADABLE,
             List.of("ports.types"));
 
     P4kCatalogue fuelled =
@@ -283,7 +282,6 @@ class P4kShipFuelsTest {
                         "item",
                         null,
                         List.of(port(HYDROGEN, "FuelTank")),
-                        null,
                         List.of())));
 
     assertThat(fuelled.ships().getFirst().fuel()).isEqualTo(P4kShipFuel.UNSTATED);
@@ -315,7 +313,7 @@ class P4kShipFuelsTest {
     return action ->
         action.accept(
             new P4kLoadoutDto(
-                SHIP.toString(), P4kLoadoutDto.SHIP, null, List.of(ports), null, List.of()));
+                SHIP.toString(), P4kLoadoutDto.SHIP, null, List.of(ports), List.of()));
   }
 
   /**

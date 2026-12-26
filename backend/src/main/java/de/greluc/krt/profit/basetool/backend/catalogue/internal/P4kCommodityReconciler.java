@@ -520,7 +520,7 @@ public class P4kCommodityReconciler {
    * @param guid the record's GUID, {@code null} when it has none
    * @param context the run
    * @return the created material (unsaved in a preview), or {@code null} when it has no GUID or
-   *     name, or its name is taken
+   *     name, or its name is taken or does not fit its column
    */
   @Nullable
   private Material create(
@@ -544,6 +544,9 @@ public class P4kCommodityReconciler {
     row.setP4kSubtypeUuid(P4kGuids.parse(commodity.subtypeGuid().value()));
     row.setDescription(P4kLocalisedText.enOf(commodity.description()));
     row.setNameKey(P4kFields.storedNameKey(P4kLocalisedText.keyOf(commodity.name())));
+    if (!P4kNewRows.admit(P4kKind.COMMODITY, commodity, row, context)) {
+      return null;
+    }
     if (context.isApply()) {
       context.stamp(P4kKind.COMMODITY, commodity, row, guid);
       context.commodityRows().add(materialRepository.save(row));

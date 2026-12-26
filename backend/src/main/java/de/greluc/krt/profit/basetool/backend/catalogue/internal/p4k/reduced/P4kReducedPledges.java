@@ -19,11 +19,16 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kPledgeSnapshot;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipStorePledge;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipStorePledges;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -39,13 +44,16 @@ final class P4kReducedPledges {
   static final String ROWS = "shipStorePledges";
 
   /** The dataset's stamp, read as one value. */
-  static final String SNAPSHOT = "shipStorePledges.snapshot";
+  static final String SNAPSHOT = P4kPledgeSnapshot.DATASET;
 
   /** The datasets this part reads. */
   static final Set<String> PATHS = Set.of(ROWS, SNAPSHOT);
 
   /** The objects this part reads as one row. */
   static final Set<String> VALUES = Set.of(SNAPSHOT);
+
+  /** The field of RSI's ship id. */
+  static final String RSI_ID = "rsiId";
 
   private final List<P4kShipStorePledge> rows = new ArrayList<>();
 
@@ -62,11 +70,17 @@ final class P4kReducedPledges {
       case ROWS ->
           rows.add(
               new P4kShipStorePledge(
-                  P4kReducedCells.integer(row.get("rsiId")),
-                  P4kReducedCells.text(row.get("slug")),
-                  P4kReducedCells.text(row.get("storeName")),
-                  P4kReducedCells.text(row.get("manufacturerCode")),
-                  P4kReducedCells.text(row.get("productionStatus"))));
+                  rsiId(row),
+                  P4kReducedCells.text(row.get(P4kShipStorePledge.SLUG)),
+                  P4kReducedCells.text(row.get(P4kShipStorePledge.STORE_NAME)),
+                  P4kReducedCells.text(row.get(P4kShipStorePledge.MANUFACTURER_CODE)),
+                  P4kReducedCells.text(row.get(P4kShipStorePledge.PRODUCTION_STATUS)),
+                  gaps(
+                      row,
+                      P4kShipStorePledge.SLUG,
+                      P4kShipStorePledge.STORE_NAME,
+                      P4kShipStorePledge.MANUFACTURER_CODE,
+                      P4kShipStorePledge.PRODUCTION_STATUS)));
       case SNAPSHOT ->
           snapshot =
               new P4kPledgeSnapshot(
@@ -78,6 +92,37 @@ final class P4kReducedPledges {
                   P4kReducedCells.text(row.get("scope")));
       default -> throw new IllegalArgumentException("Not a pledge dataset: " + path);
     }
+  }
+
+  /**
+   * Reads RSI's ship id of a row.
+   *
+   * @param row the row
+   * @return the id, or {@code null} for anything but a positive whole number
+   */
+  @Nullable
+  static Integer rsiId(@NotNull JsonNode row) {
+    Integer id = P4kReducedCells.integer(row.get(RSI_ID));
+    return id == null || id <= 0 ? null : id;
+  }
+
+  /**
+   * Tells why texts of a row are missing.
+   *
+   * @param row the row
+   * @param fields the fields of the texts
+   * @return the gap of each text the row neither states nor leaves out
+   */
+  @NotNull
+  static Map<String, P4kGap> gaps(@NotNull JsonNode row, @NotNull String... fields) {
+    Map<String, P4kGap> gaps = new HashMap<>();
+    for (String field : fields) {
+      P4kSourced<String> text = P4kReducedCells.sourcedText(row.get(field));
+      if (text.keepsStored()) {
+        gaps.put(field, Objects.requireNonNull(text.gap()));
+      }
+    }
+    return gaps;
   }
 
   /**

@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueHead;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kUnreadKeys;
 import java.util.HashMap;
@@ -56,6 +57,9 @@ final class P4kReducedRowKeys {
 
   /** The field of a record's row holding its record index. */
   private static final String RECORD_INDEX = "recordIndex";
+
+  /** RSI's ship id. */
+  private static final Key RSI_ID = new Key(P4kReducedPledges.RSI_ID, P4kReducedPledges::rsiId);
 
   /** The keys of each watched dataset. */
   private static final Map<String, Keys> WATCHED = watched();
@@ -102,6 +106,22 @@ final class P4kReducedRowKeys {
     private static Key whole(@NotNull String field) {
       return new Key(field, row -> P4kReducedCells.whole(row.get(field)));
     }
+  }
+
+  /**
+   * A key a row may leave out or lack, but not state in a form nobody can read.
+   *
+   * @param key the key
+   * @return the key, read as something else than {@code null} when the row states none
+   */
+  @NotNull
+  private static Key optional(@NotNull Key key) {
+    return new Key(
+        key.field(),
+        row ->
+            P4kReducedCells.gap(row.get(key.field())) == P4kGap.UNREADABLE
+                ? key.reader().apply(row)
+                : key);
   }
 
   /**
@@ -273,6 +293,25 @@ final class P4kReducedRowKeys {
                 className),
             Keys.of(P4kKind.RESOURCE_TYPE, Set.of(P4kReducedResources.TYPES), guid, className),
             Keys.of(P4kKind.SHOP, Set.of(P4kReducedListings.SHOPS), Key.text("key")),
+            Keys.of(P4kKind.SHIP_PLEDGE, Set.of(P4kReducedPledges.ROWS), RSI_ID),
+            Keys.of(
+                P4kKind.SHIP_PLEDGE,
+                Set.of(P4kReducedPledges.SNAPSHOT),
+                optional(Key.text("source")),
+                optional(Key.text("sourceRevision")),
+                optional(Key.text("captureDate")),
+                optional(Key.text("reviewedDate")),
+                optional(Key.whole("revision")),
+                optional(Key.text("scope"))),
+            Keys.of(
+                P4kKind.SHIP_PLEDGE,
+                Set.of(P4kReducedListings.STORE_SLUGS),
+                optional(RSI_ID),
+                optional(Key.guid(P4kReducedListings.SHIP_GUID)),
+                optional(
+                    new Key(
+                        P4kReducedListings.RETIRED,
+                        row -> P4kReducedCells.bool(row.get(P4kReducedListings.RETIRED))))),
             Keys.of(
                 P4kKind.ITEM,
                 Set.of(P4kReducedListings.PAINTS),

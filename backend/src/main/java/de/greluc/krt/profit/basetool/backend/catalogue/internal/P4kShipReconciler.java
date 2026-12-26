@@ -402,25 +402,42 @@ public class P4kShipReconciler {
       seeding.notCreated(P4kKind.SHIP, ship, guid, context);
       return;
     }
+    ShipType row = newRow(ship, name.strip());
+    if (!P4kNewRows.admit(P4kKind.SHIP, ship, row, context)) {
+      context.getReport().unmatched(P4kKind.SHIP, ship);
+      return;
+    }
     manufacturerReconciler.seed(ship.manufacturerGuid().value(), context);
     if (context.isApply()) {
-      ShipType row = new ShipType();
-      row.setName(name.strip());
-      row.setNameDe(P4kFields.germanName(ship.name()));
-      row.setClassName(StringNormalization.blankToNull(ship.className()));
       row.setManufacturer(context.shipManufacturer(ship).value());
-      row.setDescriptionEn(
-          StringNormalization.blankToNull(P4kLocalisedText.enOf(ship.description())));
-      row.setDescriptionDe(
-          StringNormalization.blankToNull(P4kLocalisedText.deOf(ship.description())));
-      baseData.seed(row, ship);
-      row.setSourceSystems(GameItemSourceSystem.P4K);
-      row.setNameKey(P4kFields.storedNameKey(P4kLocalisedText.keyOf(ship.name())));
       attest(row, ship, context);
       context.stamp(P4kKind.SHIP, ship, row, guid);
       context.shipRows().add(shipTypeRepository.save(row));
     }
     context.getReport().added(P4kKind.SHIP, ship);
     baseData.reportUnreadable(ship, context);
+  }
+
+  /**
+   * Builds the row of a ship the run creates.
+   *
+   * @param ship the record
+   * @param name the ship's name
+   * @return the unsaved row without its manufacturer
+   */
+  @NotNull
+  private ShipType newRow(@NotNull P4kShipDto ship, @NotNull String name) {
+    ShipType row = new ShipType();
+    row.setName(name);
+    row.setNameDe(P4kFields.germanName(ship.name()));
+    row.setClassName(StringNormalization.blankToNull(ship.className()));
+    row.setDescriptionEn(
+        StringNormalization.blankToNull(P4kLocalisedText.enOf(ship.description())));
+    row.setDescriptionDe(
+        StringNormalization.blankToNull(P4kLocalisedText.deOf(ship.description())));
+    baseData.seed(row, ship);
+    row.setSourceSystems(GameItemSourceSystem.P4K);
+    row.setNameKey(P4kFields.storedNameKey(P4kLocalisedText.keyOf(ship.name())));
+    return row;
   }
 }

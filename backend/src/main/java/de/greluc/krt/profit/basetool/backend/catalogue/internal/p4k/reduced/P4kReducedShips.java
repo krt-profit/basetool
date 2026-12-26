@@ -25,6 +25,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipFreig
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipFuel;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipInsurance;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
+import de.greluc.krt.profit.basetool.backend.kernel.StringNormalization;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -208,23 +209,31 @@ final class P4kReducedShips {
    * Reads the insurance cell of a ship.
    *
    * @param node the cell, or {@code null}
-   * @return the insurance with the strictest origin of its cells, or {@code null} when the ship
-   *     states none
+   * @return the facts, each with the strictest origin of the insurance's cells; the gap of a
+   *     container that holds no object is that of its facts
    */
-  @Nullable
+  @NotNull
   private static P4kShipInsurance insurance(@Nullable JsonNode node) {
-    JsonNode insurance = P4kReducedCells.value(node);
-    if (!insurance.isObject()) {
-      return null;
-    }
-    JsonNode params = P4kReducedCells.field(insurance, "shipInsuranceParams");
-    String entityClassName = P4kReducedCells.text(params.get("shipEntityClassName"));
+    P4kValueOrigin origin = P4kReducedCells.strictest(node);
     return new P4kShipInsurance(
-        P4kReducedCells.bool(insurance.get("restoreOnClaim")),
-        entityClassName == null || entityClassName.isEmpty() ? null : entityClassName,
-        P4kReducedCells.number(params.get("baseWaitTimeMinutes")),
-        P4kReducedCells.number(params.get("mandatoryWaitTimeMinutes")),
-        P4kReducedCells.whole(params.get("expediteFee")),
-        P4kReducedCells.strictest(node));
+        P4kReducedCells.sourcedIn(node, "restoreOnClaim", P4kReducedCells::sourcedBool).and(origin),
+        insuranceParameter(node, "shipEntityClassName", P4kReducedCells::sourcedText)
+            .resolve(StringNormalization::blankToNull)
+            .and(origin),
+        insuranceParameter(node, "baseWaitTimeMinutes", P4kReducedCells::sourcedNumber).and(origin),
+        insuranceParameter(node, "mandatoryWaitTimeMinutes", P4kReducedCells::sourcedNumber)
+            .and(origin),
+        insuranceParameter(node, "expediteFee", P4kReducedCells::sourcedWhole).and(origin));
+  }
+
+  @NotNull
+  private static <T> P4kSourced<T> insuranceParameter(
+      @Nullable JsonNode insurance,
+      @NotNull String name,
+      @NotNull Function<JsonNode, P4kSourced<T>> reader) {
+    return P4kReducedCells.sourcedIn(
+        insurance,
+        "shipInsuranceParams",
+        params -> P4kReducedCells.sourcedIn(params, name, reader));
   }
 }

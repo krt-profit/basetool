@@ -178,10 +178,16 @@ abstract class P4kItemRowReconciler<R, V> {
       switch (readings.get(index)) {
         case P4kItemReading.Stated<V>(V value) -> {
           if (current == null || !holds(current, value)) {
-            plan.written().add(create(itemId, value));
-          }
-          if (current != null && !holds(current, value)) {
-            plan.replaced().add(itemId);
+            R row = create(itemId, value);
+            boolean storable = P4kColumnLimits.isStorable(row);
+            if (storable) {
+              plan.written().add(row);
+            } else {
+              context.getReport().unreadable(P4kKind.ITEM, catalogue.items().get(index), dataset);
+            }
+            if (current != null) {
+              (storable ? plan.replaced() : plan.unconfirmed()).add(itemId);
+            }
           }
         }
         case P4kItemReading.None<V> _ -> {

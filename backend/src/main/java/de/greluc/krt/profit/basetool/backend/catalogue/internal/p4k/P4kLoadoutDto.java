@@ -32,18 +32,15 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param entityKind {@code ship}, {@code item} or a value the game adds
  * @param issues the codes of what kept part of the Loadout from being read; empty when all was read
  * @param ports the top-level ports
- * @param gap why the ports are not usable as a whole: {@link P4kGap#UNREADABLE} when a value of
- *     theirs cannot be read, {@link P4kGap#UNKNOWN} when one lacks a field; {@code null} when they
- *     are whole
- * @param unreadable the fields of the ports with a value that cannot be read, in their order
+ * @param unusable the fields that keep the ports from being usable as a whole, in their order:
+ *     those with a value that cannot be read or, without one, those a port lacks
  */
 public record P4kLoadoutDto(
     @Nullable String entityGuid,
     @Nullable String entityKind,
     @Nullable List<String> issues,
     @Nullable List<P4kLoadoutPortDto> ports,
-    @Nullable P4kGap gap,
-    @NotNull @Unmodifiable List<String> unreadable) {
+    @NotNull @Unmodifiable List<String> unusable) {
 
   /** The {@code entityKind} of a ship's loadout. */
   public static final String SHIP = "ship";
@@ -58,20 +55,19 @@ public record P4kLoadoutDto(
    * @param entityKind the owner's kind
    * @param issues the issue codes
    * @param ports the top-level ports
-   * @param gap why the ports are not usable
-   * @param unreadable the unreadable fields
+   * @param unusable the fields that cannot be used
    */
   public P4kLoadoutDto {
-    unreadable = List.copyOf(unreadable);
+    unusable = List.copyOf(unusable);
   }
 
   /**
-   * Whether every value of the ports could be read.
+   * Whether every value of the ports could be used.
    *
    * @return {@code false} for ports that must not replace stored ones
    */
   public boolean isWhole() {
-    return gap == null;
+    return unusable.isEmpty();
   }
 
   /**

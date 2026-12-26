@@ -23,35 +23,48 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
+import jakarta.persistence.Embedded;
+import jakarta.persistence.OneToMany;
 import java.lang.reflect.Field;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Tells what the columns of an entity hold, as its mapping declares them: how long a text and how
- * large a number with a fixed scale may be. A value beyond that counts as unreadable (REQ-P4K-003).
+ * Tells what the columns of an entity or of an entry of a stored list hold, as the mapping declares
+ * them: how long a text and how large a number with a fixed scale may be. A value beyond that
+ * counts as unreadable (REQ-P4K-003).
  */
 final class P4kColumnLimits {
 
-  private static final ClassValue<P4kColumnLimits> BY_ENTITY =
+  private static final ClassValue<P4kColumnLimits> BY_TYPE =
       new ClassValue<>() {
         @Override
-        protected P4kColumnLimits computeValue(@NotNull Class<?> entity) {
-          return new P4kColumnLimits(entity);
+        protected P4kColumnLimits computeValue(@NotNull Class<?> type) {
+          return new P4kColumnLimits(type);
         }
       };
 
   /** The place in a field name where the column name has an underscore. */
   private static final Pattern WORD_START = Pattern.compile("(?<=[a-z0-9])(?=[A-Z])");
 
-  /** What each limited column holds. */
-  private final Map<String, Limit> limits = new HashMap<>();
+  /** The limited columns by name. */
+  private final Map<String, LimitedColumn> columns = new HashMap<>();
+
+  /** The fields that hold an embedded value or the rows of a list. */
+  private final List<Field> parts = new ArrayList<>();
 
   /** Whether a column holds a value. */
   @FunctionalInterface
@@ -59,29 +72,73 @@ final class P4kColumnLimits {
     boolean holds(@NotNull Object value);
   }
 
-  private P4kColumnLimits(@NotNull Class<?> entity) {
-    for (Class<?> type = entity; type != null; type = type.getSuperclass()) {
+  /**
+   * A column with a limit.
+   *
+   * @param name the column
+   * @param field the field mapped to it
+   * @param mandatory whether the column needs a value
+   * @param limit what it holds
+   */
+  private record LimitedColumn(
+      @NotNull String name, @NotNull Field field, boolean mandatory, @NotNull Limit limit) {
+
+    private boolean holds(@Nullable Object value) {
+      return value == null || limit.holds(value);
+    }
+  }
+
+  /**
+   * A value of a row its column does not hold.
+   *
+   * @param row the row
+   * @param field the field that holds the value
+   * @param column the column
+   * @param mandatory whether the column needs a value
+   */
+  record Excess(
+      @NotNull Object row, @NotNull Field field, @NotNull String column, boolean mandatory) {
+
+    /** Leaves the value out of the row. */
+    void leaveOut() {
+      try {
+        field.set(row, null);
+      } catch (IllegalAccessException e) {
+        throw new IllegalStateException(e);
+      }
+    }
+  }
+
+  private P4kColumnLimits(@NotNull Class<?> mapped) {
+    for (Class<?> type = mapped; type != null; type = type.getSuperclass()) {
       for (Field field : type.getDeclaredFields()) {
+        if (field.isAnnotationPresent(Embedded.class)
+            || field.isAnnotationPresent(ElementCollection.class)
+            || field.isAnnotationPresent(OneToMany.class)) {
+          field.setAccessible(true);
+          parts.add(field);
+        }
         Column column = field.getAnnotation(Column.class);
-        if (column != null && column.columnDefinition().isEmpty()) {
-          Limit limit = limit(field, column);
-          if (limit != null) {
-            limits.put(name(field, column), limit);
-          }
+        Limit limit =
+            column == null || !column.columnDefinition().isEmpty() ? null : limit(field, column);
+        if (limit != null) {
+          field.setAccessible(true);
+          String name = name(field, column);
+          columns.put(name, new LimitedColumn(name, field, !column.nullable(), limit));
         }
       }
     }
   }
 
   /**
-   * Returns the limits of an entity's columns.
+   * Returns the limits of the columns of an entity or an embeddable.
    *
-   * @param entity the entity class
+   * @param type the mapped class
    * @return the limits
    */
   @NotNull
-  static P4kColumnLimits of(@NotNull Class<?> entity) {
-    return BY_ENTITY.get(entity);
+  static P4kColumnLimits of(@NotNull Class<?> type) {
+    return BY_TYPE.get(type);
   }
 
   /**
@@ -96,6 +153,62 @@ final class P4kColumnLimits {
   }
 
   /**
+   * Whether every column of a row holds its value, those of its embedded values and of the rows of
+   * its lists included.
+   *
+   * @param row an entity or an entry of a stored list
+   * @return {@code false} when a text is too long or a number too large
+   */
+  static boolean isStorable(@NotNull Object row) {
+    P4kColumnLimits limits = of(row.getClass());
+    return limits.excesses(row).isEmpty()
+        && limits.parts.stream()
+            .map(part -> value(part, row))
+            .allMatch(part ->
+                switch (part) {
+                  case null -> true;
+                  case Collection<?> rows -> rows.stream().allMatch(P4kColumnLimits::isStorable);
+                  default -> isStorable(part);
+                });
+  }
+
+  /**
+   * Turns a list with an entry its table does not hold into an unreadable one.
+   *
+   * @param entries the entries in their stored form
+   * @param <T> the entry type
+   * @return the list, {@link P4kGap#UNREADABLE} instead of one that cannot be stored whole
+   */
+  @NotNull
+  static <T> P4kSourced<List<T>> fitEntries(@NotNull P4kSourced<List<T>> entries) {
+    List<T> stated = entries.value();
+    return stated == null || stated.stream().allMatch(P4kColumnLimits::isStorable)
+        ? entries
+        : P4kSourced.missing(P4kGap.UNREADABLE);
+  }
+
+  /**
+   * Lists the values of a row its own columns do not hold, those of its embedded values included.
+   *
+   * @param row a row of the mapped class
+   * @return the values that are too long or too large, by column name
+   */
+  @NotNull
+  List<Excess> excesses(@NotNull Object row) {
+    return Stream.concat(
+            columns.values().stream()
+                .filter(column -> !column.holds(value(column.field(), row)))
+                .map(column -> new Excess(row, column.field(), column.name(), column.mandatory())),
+            parts.stream()
+                .filter(part -> part.isAnnotationPresent(Embedded.class))
+                .map(part -> value(part, row))
+                .filter(Objects::nonNull)
+                .flatMap(part -> of(part.getClass()).excesses(part).stream()))
+        .sorted(Comparator.comparing(Excess::column))
+        .toList();
+  }
+
+  /**
    * Whether a column holds a value.
    *
    * @param column the column
@@ -103,8 +216,21 @@ final class P4kColumnLimits {
    * @return {@code false} for a text that is too long and a number that is too large
    */
   boolean holds(@NotNull String column, @Nullable Object value) {
-    Limit limit = limits.get(column);
-    return limit == null || value == null || limit.holds(value);
+    LimitedColumn limited = columns.get(column);
+    return limited == null || limited.holds(value);
+  }
+
+  /**
+   * Leaves out a value its column does not hold.
+   *
+   * @param column the column
+   * @param value the value, or {@code null}
+   * @param <V> the value type
+   * @return the value, or {@code null} instead of one the column does not hold
+   */
+  @Nullable
+  <V> V held(@NotNull String column, @Nullable V value) {
+    return holds(column, value) ? value : null;
   }
 
   /**
@@ -118,6 +244,15 @@ final class P4kColumnLimits {
   @NotNull
   <V> P4kSourced<V> fit(@NotNull String column, @NotNull P4kSourced<V> value) {
     return holds(column, value.value()) ? value : P4kSourced.missing(P4kGap.UNREADABLE);
+  }
+
+  @Nullable
+  private static Object value(@NotNull Field field, @NotNull Object row) {
+    try {
+      return field.get(row);
+    } catch (IllegalAccessException e) {
+      throw new IllegalStateException(e);
+    }
   }
 
   @NotNull

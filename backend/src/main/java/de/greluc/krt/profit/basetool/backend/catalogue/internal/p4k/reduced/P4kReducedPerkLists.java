@@ -20,14 +20,14 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kReputationPerk;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kReputationPerkListDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
+import java.util.Map;
 import java.util.function.Function;
-import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import tools.jackson.databind.JsonNode;
@@ -41,6 +41,27 @@ final class P4kReducedPerkLists {
 
   /** The perk lists. */
   static final String PERK_LISTS = "definitions.reputationPerks";
+
+  /** The field of an entry that holds its perk. */
+  private static final String PERK = "perk";
+
+  /** The components of a perk by the field each is read from. */
+  private static final Map<String, String> COMPONENTS =
+      Map.of(
+          "scope",
+          "scopeGuid",
+          "standing",
+          "standingGuid",
+          PERK + ".sourceType",
+          "perkType",
+          PERK + ".name",
+          "perkName",
+          PERK + ".displayName",
+          "name",
+          PERK + ".displayDescription",
+          "description",
+          PERK + ".details",
+          "rewardItemGuid");
 
   private final List<Function<P4kReducedTexts, P4kReputationPerkListDto>> lists = new ArrayList<>();
 
@@ -62,8 +83,10 @@ final class P4kReducedPerkLists {
             recordPath,
             identityOrigin,
             P4kReducedTexts.whole(
-                perks.map(read -> read.stream().map(perk -> perk.apply(texts)).toList()),
-                perk -> Stream.of(perk.name(), perk.description()))));
+                P4kSourced.mapEntries(perks, perk -> perk.apply(texts)),
+                Map.of(
+                    "name", P4kReputationPerk::name,
+                    "description", P4kReputationPerk::description))));
   }
 
   /**
@@ -87,8 +110,11 @@ final class P4kReducedPerkLists {
   private static P4kSourced<List<Function<P4kReducedTexts, P4kReputationPerk>>> perks(
       @Nullable JsonNode node) {
     P4kValueOrigin listOrigin = P4kReducedCells.origin(node);
-    return P4kReducedEntry.readList(node, entry -> perk(entry, listOrigin))
-        .map(perks -> perks.stream().filter(Objects::nonNull).toList());
+    return P4kReducedEntry.readList(
+        node,
+        COMPONENTS,
+        entry -> P4kReducedCells.gap(P4kReducedCells.child(entry, PERK)) != P4kGap.UNSTATED,
+        entry -> perk(entry, listOrigin));
   }
 
   /**
@@ -101,7 +127,7 @@ final class P4kReducedPerkLists {
   @Nullable
   private static Function<P4kReducedTexts, P4kReputationPerk> perk(
       @NotNull P4kReducedEntry entry, @NotNull P4kValueOrigin listOrigin) {
-    P4kReducedEntry perk = entry.in("perk");
+    P4kReducedEntry perk = entry.in(PERK);
     if (!perk.isObject()) {
       return null;
     }

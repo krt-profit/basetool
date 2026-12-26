@@ -25,6 +25,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGameFacti
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Function;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -107,6 +108,7 @@ final class P4kReducedGameFactions {
     P4kValueOrigin listOrigin = P4kReducedCells.origin(node);
     return P4kReducedEntry.readList(
         node,
+        Map.of("reactionType", "reaction", "shouldAllowFriendlyFire", "allowFriendlyFire"),
         entry ->
             new P4kFriendlyFireOverride(
                 entry.text("reactionType"),

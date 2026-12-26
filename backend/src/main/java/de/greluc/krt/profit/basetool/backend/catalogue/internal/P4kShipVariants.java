@@ -214,12 +214,16 @@ class P4kShipVariants {
    *
    * @param ship the ship
    * @param context the run
-   * @return the class name, or {@code null} for none and for one the catalogue repeats
+   * @return the class name, or {@code null} for none, for one the catalogue repeats and for one the
+   *     column does not hold
    */
   @Nullable
   private static String classNameOf(@NotNull P4kShipDto ship, @NotNull P4kImportContext context) {
     String className = StringNormalization.blankToNull(ship.className());
-    return className == null || context.isRepeatedClassName(P4kKind.SHIP, className)
+    return className == null
+            || context.isRepeatedClassName(P4kKind.SHIP, className)
+            || !P4kColumnLimits.of(ShipTypeP4kVariant.class)
+                .holds(P4kReportColumns.CLASS_NAME, className.strip())
         ? null
         : className.strip();
   }

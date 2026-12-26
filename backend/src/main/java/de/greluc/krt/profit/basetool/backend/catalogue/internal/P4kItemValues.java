@@ -25,6 +25,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipComponentClass;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalisedText;
 import de.greluc.krt.profit.basetool.backend.kernel.StringNormalization;
+import lombok.With;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -44,13 +45,16 @@ import org.jetbrains.annotations.Nullable;
  */
 record P4kItemValues(
     @Nullable String name,
-    @Nullable Manufacturer manufacturer,
+    @With @Nullable Manufacturer manufacturer,
     @Nullable String type,
     @Nullable String subType,
     @Nullable Integer size,
     @Nullable Integer gradeRaw,
     @Nullable ShipComponentClass itemClass,
     @Nullable Double mass) {
+
+  /** What the item's columns hold. */
+  private static final P4kColumnLimits LIMITS = P4kColumnLimits.of(GameItem.class);
 
   /** No P4K value at all, the state of a row the P4K never matched. */
   static final P4kItemValues NONE =
@@ -103,7 +107,8 @@ record P4kItemValues(
 
   /**
    * Completes the values with the stored ones the record does not tell about: an attribute the
-   * catalogue cannot read or does not list keeps the P4K value the row holds.
+   * catalogue cannot read or does not list, or that its column does not hold, keeps the P4K value
+   * the row holds.
    *
    * @param item the record these values are read from
    * @param stored the row's P4K values
@@ -112,10 +117,14 @@ record P4kItemValues(
   @NotNull
   P4kItemValues orStored(@NotNull P4kItemDto item, @NotNull P4kItemValues stored) {
     return new P4kItemValues(
-        P4kLocalisedText.isUnreadable(item.name()) ? stored.name : name,
+        P4kLocalisedText.isUnreadable(item.name()) || !LIMITS.holds("p4k_name", name)
+            ? stored.name
+            : name,
         item.manufacturerGuid().keepsStored() ? stored.manufacturer : manufacturer,
-        item.type().keepsStored() ? stored.type : type,
-        item.subType().keepsStored() ? stored.subType : subType,
+        item.type().keepsStored() || !LIMITS.holds("p4k_type", type) ? stored.type : type,
+        item.subType().keepsStored() || !LIMITS.holds("p4k_sub_type", subType)
+            ? stored.subType
+            : subType,
         item.size().keepsStored() ? stored.size : size,
         item.grade().keepsStored() ? stored.gradeRaw : gradeRaw,
         item.itemClass().keepsStored() ? stored.itemClass : itemClass,

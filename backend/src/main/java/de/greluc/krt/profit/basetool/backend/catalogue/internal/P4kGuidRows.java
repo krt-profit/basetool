@@ -53,6 +53,9 @@ final class P4kGuidRows<E extends P4kKeyedRow> {
   /** The kind of the rows. */
   @NotNull private final P4kKind kind;
 
+  /** The column that holds a record's class name, which no row can do without. */
+  @NotNull private final String identityColumn;
+
   /** Saves a row the run adds. */
   @NotNull private final JpaRepository<E, UUID> repository;
 
@@ -63,13 +66,28 @@ final class P4kGuidRows<E extends P4kKeyedRow> {
   private final Map<UUID, UUID> guidById = new HashMap<>();
 
   /**
-   * Loads the stored rows of a kind.
+   * Loads the stored rows of a kind that keeps its class name in the column of that name.
    *
    * @param kind the kind
    * @param repository reads the stored rows and saves an added one
    */
   P4kGuidRows(@NotNull P4kKind kind, @NotNull JpaRepository<E, UUID> repository) {
+    this(kind, P4kReportColumns.CLASS_NAME, repository);
+  }
+
+  /**
+   * Loads the stored rows of a kind.
+   *
+   * @param kind the kind
+   * @param identityColumn the column that holds a record's class name
+   * @param repository reads the stored rows and saves an added one
+   */
+  P4kGuidRows(
+      @NotNull P4kKind kind,
+      @NotNull String identityColumn,
+      @NotNull JpaRepository<E, UUID> repository) {
     this.kind = kind;
+    this.identityColumn = identityColumn;
     this.repository = repository;
     for (E row : repository.findAll()) {
       UUID guid = row.getP4kUuid();
@@ -106,10 +124,11 @@ final class P4kGuidRows<E extends P4kKeyedRow> {
     for (R record : records) {
       UUID guid = record.parsedGuid();
       String className = record.className();
-      if (guid == null
-          || className == null
-          || className.isBlank()
-          || !P4kColumnLimits.of(kind).holds(P4kReportColumns.CLASS_NAME, className)) {
+      boolean held = P4kColumnLimits.of(kind).holds(identityColumn, className);
+      if (!held) {
+        context.getReport().unreadable(kind, record, identityColumn);
+      }
+      if (guid == null || className == null || className.isBlank() || !held) {
         context.getReport().unmatched(kind, record);
         if (guid != null) {
           nameless.add(guid);
@@ -272,10 +291,10 @@ final class P4kGuidRows<E extends P4kKeyedRow> {
   }
 
   /**
-   * Returns the id of a row of the run; call it in an APPLY only, where an added row is saved.
+   * Returns the id of a row of the run.
    *
    * @param guid a known GUID, or {@code null}
-   * @return the row id, or {@code null} for no link
+   * @return the row id, or {@code null} for no link and for a row a preview would add
    */
   @Nullable
   UUID idOf(@Nullable UUID guid) {
