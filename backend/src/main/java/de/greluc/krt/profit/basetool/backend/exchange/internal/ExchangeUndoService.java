@@ -73,6 +73,12 @@ public class ExchangeUndoService {
    */
   static final String GONE = "GONE";
 
+  /**
+   * The reason of an active mark whose earlier loadout does not exist any more; none is active
+   * then.
+   */
+  static final String ACTIVE_LOADOUT_GONE = "ACTIVE_LOADOUT_GONE";
+
   /** The reason of a ship the client created that holds a loadout or note of the member's own. */
   static final String HOLDS_OWN_LOADOUTS = "HOLDS_OWN_LOADOUTS";
 
@@ -408,8 +414,8 @@ public class ExchangeUndoService {
    *
    * @param journalEntryId the entry's newest journal entry
    * @param resource the entry's resource
-   * @param reason {@code CHANGED_AFTERWARDS}, {@code GONE}, {@code HOLDS_OWN_LOADOUTS} or {@code
-   *     STOCK_BOOKED}
+   * @param reason {@code CHANGED_AFTERWARDS}, {@code GONE}, {@code ACTIVE_LOADOUT_GONE}, {@code
+   *     HOLDS_OWN_LOADOUTS} or {@code STOCK_BOOKED}
    */
   public record Skipped(
       @NotNull UUID journalEntryId, @NotNull ExchangeResource resource, @NotNull String reason) {}

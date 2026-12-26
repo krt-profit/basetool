@@ -31,6 +31,7 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeUndoShips
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeUndoShips.Withdrawn;
 import de.greluc.krt.profit.basetool.backend.hangar.api.LeftOutPart;
 import de.greluc.krt.profit.basetool.backend.hangar.api.RestoredLoadout;
+import de.greluc.krt.profit.basetool.backend.loadout.api.ActiveLoadoutDto;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutAttempt;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutBatch;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutFormer;
@@ -367,11 +368,26 @@ class ExchangeLoadoutUndo {
       writes.marks().forEach(marked -> decide(marked, reason));
     }
 
+    /**
+     * Marks the loadout that was active before, or leaves none active when there was none or it
+     * does not exist any more.
+     *
+     * @param shipId the ship
+     * @param former the loadout by the id the journal knows, or {@code null} for none
+     * @param now the ids of the ship's loadouts now, by the id the journal knows
+     * @return {@code null} when the mark is as before, else why not
+     */
     private @Nullable String markAgain(
         @NotNull UUID shipId, @Nullable UUID former, @NotNull Map<UUID, UUID> now) {
-      return former == null
-          ? reasonToStay(loadoutMarks.set(scope.member(), shipId, null))
-          : reason(loadoutMarks.set(scope.member(), shipId, now.getOrDefault(former, former)));
+      if (former != null) {
+        LoadoutAttempt<ActiveLoadoutDto> marked =
+            loadoutMarks.set(scope.member(), shipId, now.getOrDefault(former, former));
+        if (!(marked instanceof LoadoutAttempt.Missing<?>)) {
+          return reason(marked);
+        }
+      }
+      String reason = reasonToStay(loadoutMarks.set(scope.member(), shipId, null));
+      return reason == null && former != null ? ExchangeUndoService.ACTIVE_LOADOUT_GONE : reason;
     }
 
     /**

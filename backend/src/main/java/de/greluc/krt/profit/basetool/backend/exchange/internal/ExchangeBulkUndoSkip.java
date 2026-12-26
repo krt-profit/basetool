@@ -68,8 +68,8 @@ public class ExchangeBulkUndoSkip {
   private ExchangeResource resource;
 
   /**
-   * {@code CHANGED_AFTERWARDS}, {@code GONE}, {@code HOLDS_OWN_LOADOUTS}, {@code STOCK_BOOKED}, or
-   * {@code FAILED} for a member not processed.
+   * {@code CHANGED_AFTERWARDS}, {@code GONE}, {@code ACTIVE_LOADOUT_GONE}, {@code
+   * HOLDS_OWN_LOADOUTS}, {@code STOCK_BOOKED}, or {@code FAILED} for a member not processed.
    */
   @Column(name = "reason", nullable = false, updatable = false, length = 24)
   private String reason;

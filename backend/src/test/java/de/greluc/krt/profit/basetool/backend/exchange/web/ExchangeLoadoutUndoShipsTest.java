@@ -252,6 +252,24 @@ class ExchangeLoadoutUndoShipsTest {
   }
 
   @Test
+  void theClientsMark_isCleared_andNamed_whenTheEarlierActiveLoadoutDoesNotReturn()
+      throws Exception {
+    UUID escort = stored("Escort");
+    applied(create(ship, "New"));
+    UUID created = linked();
+    mark(created, 0);
+    applied(delete(created));
+    applied(activate(escort, 2));
+
+    assertThat(undo().skipped())
+        .extracting(ExchangeUndoResultDto.Skipped::reason)
+        .containsExactly("ACTIVE_LOADOUT_GONE");
+
+    assertThat(names(ship)).containsExactly("Escort");
+    assertThat(active()).isNull();
+  }
+
+  @Test
   void theMark_returns_whenTheClientSetItBeforeAndAfterItsRetype() throws Exception {
     UUID cargo = stored("Cargo");
     UUID escort = stored("Escort");

@@ -39,8 +39,8 @@ public record ExchangeBulkUndoRunDetailDto(
    * @param resource {@code BLUEPRINT}, {@code STOCK} or {@code SHIP}, or {@code null} for a failed
    *     member
    * @param label the entry's name as the member's pages show it, or {@code null} when unknown
-   * @param reason {@code CHANGED_AFTERWARDS}, {@code GONE}, {@code HOLDS_OWN_LOADOUTS}, {@code
-   *     STOCK_BOOKED} or {@code FAILED}
+   * @param reason {@code CHANGED_AFTERWARDS}, {@code GONE}, {@code ACTIVE_LOADOUT_GONE}, {@code
+   *     HOLDS_OWN_LOADOUTS}, {@code STOCK_BOOKED} or {@code FAILED}
    */
   public record SkippedEntry(
       @Nullable String memberName,

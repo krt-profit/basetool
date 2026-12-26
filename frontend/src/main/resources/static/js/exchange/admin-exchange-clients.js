@@ -586,6 +586,7 @@ function initAdminExchangeClients() {
                 reasons: {
                     CHANGED_AFTERWARDS: text(data, 'reasonChangedAfterwards'),
                     GONE: text(data, 'reasonGone'),
+                    ACTIVE_LOADOUT_GONE: text(data, 'reasonActiveLoadoutGone'),
                     HOLDS_OWN_LOADOUTS: text(data, 'reasonHoldsOwnLoadouts'),
                     STOCK_BOOKED: text(data, 'reasonStockBooked'),
                     FAILED: text(data, 'reasonFailed'),
