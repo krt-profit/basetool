@@ -5,7 +5,7 @@
   zeigt Fracht, Preise, Flugzeiten und Umwege je Stopp.
 - **Handelsrouten.** Berechnete Routen lassen sich speichern, umbenennen und über einen Code oder
   Link teilen. Beim Öffnen zeigt die Seite, was sich seit dem Speichern geändert hat. Das
-  Startkapital reist beim Teilen nicht mit.
+  Startkapital reist weder beim Teilen noch in einen Einsatz mit.
 - **Handelsrouten in Einheiten.** Mitglieder legen Routen in die Liste ihrer Einheit. Offiziere und
   Einsatzleiter pflegen alle Einträge, jedes Mitglied seine eigenen.
 - **Handelsrouten in Einsätzen.** Ein Einsatz hat einen Tab „Routen“ für bis zu zehn Routen mit

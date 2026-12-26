@@ -172,12 +172,12 @@
         top: 0;
     }
 
-    .flight-adjust .route-stop--done,
+    .flight-adjust .trade-stop--done,
     .flight-adjust .route-index__chip[data-done] {
         color: var(--color-gray-2-text);
     }
 
-    .flight-adjust .route-stop--done {
+    .flight-adjust .trade-stop--done {
         background: none;
         border-style: dashed;
     }

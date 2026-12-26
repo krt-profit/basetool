@@ -6,8 +6,8 @@
     <div id="mission-routes-tab" class="mission-routes" th:data-mission-id="${missionId}" th:data-live-sync-topic="${liveSyncTopic}">
         <div class="card-head">
             <div>
-                <h2 class="section-title" th:text="#{traderoute.mission.title}">Routen des Einsatzes</h2>
-                <p class="text-muted"><span id="mission-routes-places" data-testid="mission-routes-places"></span> &middot; <span th:text="#{traderoute.mission.briefing}">Der gespeicherte Plan ist das Briefing.</span></p>
+                <h2 class="card-title" th:text="#{traderoute.mission.title}">Routen des Einsatzes</h2>
+                <p class="text-muted"><span id="mission-routes-places" class="mission-routes__places" data-testid="mission-routes-places"></span><span th:text="#{traderoute.mission.briefing}">Der gespeicherte Plan ist das Briefing.</span></p>
             </div>
             <div class="route-actions">
                 <button type="button" class="btn btn-ghost" id="mission-routes-search" hidden th:text="#{traderoute.mission.search}">Neue Suche f&uuml;r die Flotte</button>
@@ -23,7 +23,9 @@
             <div class="alert alert-info route-status" id="mission-routes-status" role="status" hidden></div>
             <div id="mission-routes-result" class="route-result"></div>
         </section>
-        <p id="mission-routes-empty" class="text-muted" hidden th:text="#{traderoute.mission.empty}">Dieser Einsatz hat noch keine Route.</p>
+        <div id="mission-routes-empty" hidden>
+            <th:block th:replace="~{kernel/fragments/components :: emptyState(titleKey='traderoute.mission.empty.title', textKey='traderoute.mission.empty.text')}"></th:block>
+        </div>
         <ol id="mission-routes-list" class="mission-routes__list" data-testid="mission-routes-list"></ol>
     </div>
 </section>

@@ -20,7 +20,7 @@
 /**
  * A small document for the node tests of page scripts that draw markup, find it again and keep the
  * focus. It parses the well-formed markup of the templates and scripts and matches selectors made of
- * tags, ids, classes, attributes, `:has()` and descendants.
+ * tags, ids, classes, attributes, `:has()`, `:not()`, `:disabled`, `:checked` and descendants.
  */
 
 const VOID_TAGS = new Set(['input', 'br', 'use', 'path', 'hr', 'img', 'link']);
@@ -29,7 +29,7 @@ const TOKEN =
     /<!--[\s\S]*?-->|<\/([\w:-]+)\s*>|<([\w:-]+)((?:\s+[^\s=>/]+(?:="[^"]*")?)*)\s*(\/?)>/g;
 const ATTRIBUTE = /([^\s=]+)(?:="([^"]*)")?/g;
 const SIMPLE =
-    /:has\(((?:[^()]|\([^()]*\))*)\)|\[([\w-]+)(?:="([^"]*)")?\]|\.([\w-]+)|#([\w-]+)|([\w-]+|\*)/gy;
+    /:(has|not)\(((?:[^()]|\([^()]*\))*)\)|:(disabled|checked|focus)|\[([\w-]+)(?:="([^"]*)")?\]|\.([\w-]+)|#([\w-]+)|([\w-]+|\*)/gy;
 
 const decode = (text) => text.replace(/&(\w+|#\w+);/g, (whole, name) => ENTITIES[name] ?? whole);
 const attributeOf = (name) =>
@@ -89,6 +89,7 @@ class MiniElement {
         this.childNodes = [];
         this.attributes = new Map();
         this.listeners = {};
+        this.style = {};
         this.dataset = new Proxy(
             {},
             {
@@ -111,6 +112,10 @@ class MiniElement {
 
     get children() {
         return this.childNodes.filter((node) => node.nodeType === 1);
+    }
+
+    get childElementCount() {
+        return this.children.length;
     }
 
     get parentElement() {
@@ -175,6 +180,13 @@ class MiniElement {
         }
     }
 
+    get selectedOptions() {
+        const { value } = this;
+        return this.querySelectorAll('option').filter(
+            (option) => (option.getAttribute('value') ?? '') === value,
+        );
+    }
+
     get textContent() {
         return this.childNodes.map((node) => node.textContent).join('');
     }
@@ -194,7 +206,10 @@ class MiniElement {
     }
 
     append(...nodes) {
-        for (const node of nodes) this.childNodes.push(this.adopt(node));
+        for (const node of nodes) {
+            this.adopt(node);
+            this.childNodes.push(node);
+        }
     }
 
     replaceChildren(...nodes) {
@@ -218,6 +233,12 @@ class MiniElement {
 
     remove() {
         this.parentNode?.drop(this);
+    }
+
+    before(node) {
+        const { parentNode } = this;
+        parentNode.adopt(node);
+        parentNode.childNodes.splice(parentNode.childNodes.indexOf(this), 0, node);
     }
 
     replaceWith(node) {
@@ -266,19 +287,25 @@ class MiniElement {
             const found = SIMPLE.exec(compound);
             if (!found) throw new Error(`Unsupported selector ${compound} at ${at}`);
             const next = SIMPLE.lastIndex;
-            const [, inner, attribute, value, name, id, tag] = found;
+            const [, test, inner, state, attribute, value, name, id, tag] = found;
             const fits =
-                inner !== undefined
+                test === 'has'
                     ? this.querySelector(inner) !== null
-                    : attribute
-                      ? value === undefined
-                          ? this.hasAttribute(attribute)
-                          : this.getAttribute(attribute) === value
-                      : name
-                        ? this.className.split(/\s+/).includes(name)
-                        : id
-                          ? this.id === id
-                          : tag === '*' || this.nodeName === tag.toUpperCase();
+                    : test === 'not'
+                      ? !this.matches(inner)
+                      : state
+                        ? state === 'focus'
+                            ? this.page.active === this
+                            : this[state]
+                        : attribute
+                          ? value === undefined
+                              ? this.hasAttribute(attribute)
+                              : this.getAttribute(attribute) === value
+                          : name
+                            ? this.className.split(/\s+/).includes(name)
+                            : id
+                              ? this.id === id
+                              : tag === '*' || this.nodeName === tag.toUpperCase();
             if (!fits) return false;
             SIMPLE.lastIndex = next;
         }
@@ -329,6 +356,24 @@ class MiniElement {
     }
 
     scrollIntoView() {}
+
+    /** Whether a box is ticked: as its attribute says until a script or a member ticks it. */
+    get checked() {
+        return this.ticked ?? this.hasAttribute('checked');
+    }
+
+    set checked(value) {
+        this.ticked = Boolean(value);
+    }
+
+    /** Takes back what was entered into the fields of a form. */
+    reset() {
+        for (const field of this.querySelectorAll('input, textarea')) {
+            field.typed = undefined;
+            field.ticked = undefined;
+        }
+        for (const option of this.querySelectorAll('option')) option.chosen = undefined;
+    }
 }
 
 for (const name of ['hidden', 'disabled', 'open']) {
@@ -358,11 +403,14 @@ class MiniPage {
         this.active = null;
         const page = this;
         const body = new MiniElement('body', this);
+        const heard = {};
         this.document = {
             body,
             documentElement: { lang: 'de' },
-            addEventListener() {},
-            dispatchEvent() {},
+            addEventListener: (type, hear) => (heard[type] ??= []).push(hear),
+            dispatchEvent: (event) => {
+                for (const hear of heard[event.type] ?? []) hear(event);
+            },
             createElement: (tag) => new MiniElement(tag, page),
             getElementById: (id) => body.querySelector(`#${id}`),
             querySelector: (selector) => body.querySelector(selector),

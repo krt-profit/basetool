@@ -41,12 +41,14 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipDrive;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipValues;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteStopTimes;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RandomRoutes;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteContent;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteWorld;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.ReopenedRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.RouteEcho;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.RouteEdits;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.RouteReopening;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.StoredRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
@@ -59,6 +61,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -82,9 +85,10 @@ class MissionRouteJobsTest {
   private final FleetBoards fleets = mock(FleetBoards.class);
   private final RouteReopening reopening = mock(RouteReopening.class);
   private final RouteSearches searches = mock(RouteSearches.class);
+  private final RouteEdits edits = mock(RouteEdits.class);
   private final ShipDrives drives = mock(ShipDrives.class);
   private final MissionRouteJobs jobs =
-      new MissionRouteJobs(routes, missions, fleets, reopening, searches, drives);
+      new MissionRouteJobs(routes, missions, fleets, reopening, searches, edits, drives);
 
   private final FleetShip alpha = ship("Alpha", HANGAR_SHIP, CRAFTED, null);
   private final FleetShip bravo = ship("Bravo", null, null, null);
@@ -202,9 +206,55 @@ class MissionRouteJobsTest {
     assertThat(asked.getValue().stopTimes()).isEqualTo(TIMES);
   }
 
+  @Test
+  void aFleetSearchWithPinnedStopsKeepsThemInTheRoute() {
+    manage();
+    TradeRoute plan = storedPlan();
+    Set<UUID> pinned = Set.of(plan.stops().getFirst().terminalId());
+
+    jobs.search(CALLER, MISSION, searchFor(bravo.unit().id(), pinned));
+
+    ArgumentCaptor<RouteRequest> asked = ArgumentCaptor.captor();
+    verify(edits).optimise(asked.capture(), eq(plan), eq(pinned), eq(CALLER));
+    assertThat(asked.getValue().ships()).containsExactly(bravo.entry(null, 0, null));
+    verify(searches, never()).search(any(), any());
+  }
+
+  @Test
+  void aPinnedTerminalThatIsNoStopOfTheRouteIsRefused() {
+    manage();
+    UUID elsewhere = UUID.randomUUID();
+
+    assertThatThrownBy(
+            () -> jobs.search(CALLER, MISSION, searchFor(bravo.unit().id(), Set.of(elsewhere))))
+        .isInstanceOf(TradeRouteProblemException.class)
+        .hasMessage("error.traderoute.unknown.terminal");
+    verify(edits, never()).optimise(any(), any(), any(), any());
+  }
+
+  @Test
+  void stopsCannotBePinnedWithoutARoute() {
+    MissionRouteSearchRequest request =
+        new MissionRouteSearchRequest(
+            List.of(new MissionFleetEntry(bravo.unit().id(), null, 0, null)),
+            null,
+            Set.of(UUID.randomUUID()));
+
+    assertThat(request.isPinnedOnRoute()).isFalse();
+    assertThat(searchFor(bravo.unit().id()).isPinnedOnRoute()).isTrue();
+  }
+
+  private TradeRoute storedPlan() {
+    return routes.findByIdAndMissionId(ROUTE, MISSION).orElseThrow().getContent().getRoute();
+  }
+
   private static MissionRouteSearchRequest searchFor(UUID unit) {
+    return searchFor(unit, null);
+  }
+
+  private static MissionRouteSearchRequest searchFor(UUID unit, @Nullable Set<UUID> pinned) {
     return new MissionRouteSearchRequest(
-        List.of(new MissionFleetEntry(unit, null, 0, null)), ROUTE);
+        List.of(new MissionFleetEntry(unit, null, 0, null)), ROUTE, pinned);
   }
 
   private void readAs(boolean seesEquipment) {

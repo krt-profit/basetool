@@ -19,11 +19,16 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.DamageByType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponAmmunitionRole;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponFireModeKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponModeDetails;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.AssertTrue;
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.PositiveOrZero;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.List;
@@ -60,7 +65,7 @@ import org.jetbrains.annotations.Unmodifiable;
  */
 public record P4kItemStats(
     @Nullable Double health,
-    @Nullable Weapon weapon,
+    @Valid @Nullable Weapon weapon,
     @Nullable Shield shield,
     @Nullable QuantumDrive quantumDrive,
     @Nullable PowerPlant powerPlant,
@@ -151,7 +156,7 @@ public record P4kItemStats(
   public record Weapon(
       @Nullable List<FireAction> fireActions,
       @Nullable Ammo ammo,
-      @Nullable List<FireMode> fireModes) {}
+      @Nullable List<@Valid FireMode> fireModes) {}
 
   /**
    * The base values of one fire mode and ammunition.
@@ -172,15 +177,15 @@ public record P4kItemStats(
    * @param details what the mode states besides, or {@code null} for nothing
    */
   public record FireMode(
-      int modeIndex,
-      @NotNull WeaponFireModeKind kind,
+      @PositiveOrZero int modeIndex,
+      @jakarta.validation.constraints.NotNull @NotNull WeaponFireModeKind kind,
       @Nullable WeaponAmmunitionRole ammunitionRole,
-      @Nullable Integer pellets,
-      @Nullable Double damagePerPellet,
-      @Nullable Double fireRate,
-      @Nullable Beam beam,
-      @Nullable Tool tool,
-      @Nullable Double flightDistance,
+      @Positive @Nullable Integer pellets,
+      @Positive @Nullable Double damagePerPellet,
+      @Positive @Nullable Double fireRate,
+      @Valid @Nullable Beam beam,
+      @Valid @Nullable Tool tool,
+      @Positive @Nullable Double flightDistance,
       @Nullable WeaponModeDetails details) {}
 
   /**
@@ -196,11 +201,11 @@ public record P4kItemStats(
    * @param collectionRate a gathering beam's {@code collectionRate}
    */
   public record Tool(
-      @Nullable Double healthRepairRate,
-      @Nullable Double damageMapRepairRate,
-      @Nullable Double materialEfficiency,
-      @Nullable Double healingDoseRate,
-      @Nullable Double collectionRate) {}
+      @Positive @Nullable Double healthRepairRate,
+      @Positive @Nullable Double damageMapRepairRate,
+      @Positive @Nullable Double materialEfficiency,
+      @Positive @Nullable Double healingDoseRate,
+      @Positive @Nullable Double collectionRate) {}
 
   /**
    * The values of one beam.
@@ -213,9 +218,23 @@ public record P4kItemStats(
    *     {@code fullDamageRange}, or {@code null} when unstated
    */
   public record Beam(
-      @Nullable Double damagePerSecond,
-      @Nullable Double fullDamageRange,
-      @Nullable Double zeroDamageRange) {}
+      @Positive @Nullable Double damagePerSecond,
+      @Positive @Nullable Double fullDamageRange,
+      @Positive @Nullable Double zeroDamageRange) {
+
+    /**
+     * Whether the beam loses its damage no nearer than it starts to fade.
+     *
+     * @return {@code false} when both ranges are stated and {@code zeroDamageRange} is the shorter
+     */
+    @AssertTrue(message = "zeroDamageRange must not be below fullDamageRange")
+    @JsonIgnore
+    public boolean isRangeOrdered() {
+      return fullDamageRange == null
+          || zeroDamageRange == null
+          || zeroDamageRange >= fullDamageRange;
+    }
+  }
 
   /**
    * One fire mode.

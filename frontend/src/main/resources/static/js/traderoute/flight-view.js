@@ -37,7 +37,7 @@ import { appendBarrier, isTicked, openAt, placeOf } from '/js/traderoute/flight-
 import { stopStep } from '/js/traderoute/flight-stop.js';
 import { FlightTicks } from '/js/traderoute/flight-ticks.js';
 import { FlightWriteBack } from '/js/traderoute/flight-write-back.js';
-import { afterPress } from '/js/traderoute/route-drawing.js';
+import { heldDraw } from '/js/traderoute/held-draw.js';
 import { RouteRatings } from '/js/traderoute/route-ratings.js';
 import { workingStatus } from '/js/traderoute/route-status.js';
 import { bindStopIndex } from '/js/traderoute/route-stop-index.js';
@@ -102,7 +102,7 @@ export class FlightView {
         /** Marks the stop at the top of the timeline after a redraw. */
         this.follow = bindStopIndex(host, this.part('body'));
         /** Draws the flight, after a press on it ended. */
-        this.draw = afterPress(host, () => this.drawNow());
+        this.draw = heldDraw(host, () => this.drawNow());
         this.ratings = new RouteRatings(host, ports.choices, ports.ratings, () => this.draw());
         this.news = new FlightNews();
         const draw = () => this.draw();

@@ -45,6 +45,7 @@ import de.greluc.krt.profit.basetool.frontend.kernel.model.PageResponse;
 import de.greluc.krt.profit.basetool.frontend.personalinventory.model.PersonalInventoryItemDto;
 import de.greluc.krt.profit.basetool.frontend.personalinventory.model.PersonalInventoryLocationType;
 import de.greluc.krt.profit.basetool.frontend.support.LocationFilterMarkup;
+import de.greluc.krt.profit.basetool.frontend.support.StarmapPlaces;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
@@ -331,5 +332,38 @@ class PersonalInventoryPageControllerMvcTest {
     verify(backendApiClient).get(uriCaptor.capture(), anyTypeRef(), qCaptor.capture(), eq(25));
     assertTrue(uriCaptor.getValue().contains("q={q}"), uriCaptor.getValue());
     assertEquals(term, qCaptor.getValue());
+  }
+
+  /** An entry links its place on the starmap, and none the starmap does not show. */
+  @Test
+  @WithMockUser
+  void anEntryLinksItsPlaceOnTheStarmap() throws Exception {
+    UUID place = UUID.randomUUID();
+    PersonalInventoryItemDto item =
+        new PersonalInventoryItemDto(
+            UUID.randomUUID(),
+            "Medpen",
+            "note",
+            place,
+            PersonalInventoryLocationType.CITY,
+            "Lorville",
+            3,
+            0L,
+            null,
+            null);
+    when(backendApiClient.get(
+            startsWith("/api/v1/personal-inventory?"), anyTypeRef(), any(Object[].class)))
+        .thenReturn(new PageResponse<>(List.of(item), 0, 50, 1, 1, List.of()));
+
+    mockMvc
+        .perform(get("/personal-inventory"))
+        .andExpect(content().string(containsString("Lorville")))
+        .andExpect(content().string(not(containsString(StarmapPlaces.SYMBOL))));
+
+    StarmapPlaces.show(backendApiClient, place);
+
+    mockMvc
+        .perform(get("/personal-inventory"))
+        .andExpect(content().string(containsString(StarmapPlaces.link(place, "stock"))));
   }
 }

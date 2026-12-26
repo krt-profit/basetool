@@ -214,22 +214,22 @@
                         <thead><tr><th scope="col" th:text="#{traderoute.times.place}">Ort</th><th scope="col" th:text="#{traderoute.times.overhead}">Grundzeit</th><th scope="col" th:text="#{traderoute.times.surcharge}">Zuschlag</th></tr></thead>
                         <tbody>
                             <tr>
-                                <th scope="row" th:text="#{traderoute.kind.spaceStation}">spaceStation</th>
+                                <td th:text="#{traderoute.kind.spaceStation}">spaceStation</td>
                                 <td th:attr="data-label=#{traderoute.times.overhead}"><input type="text" data-number-input inputmode="numeric" min="0" max="120" step="1" data-route-time="stopOverheads.spaceStation" th:aria-label="#{traderoute.kind.spaceStation} + ': ' + #{traderoute.times.overhead}"></td>
                                 <td th:attr="data-label=#{traderoute.times.surcharge}"><input type="text" data-number-input inputmode="numeric" min="0" max="120" step="1" data-route-time="convoySurcharges.spaceStation" th:aria-label="#{traderoute.kind.spaceStation} + ': ' + #{traderoute.times.surcharge}"></td>
                             </tr>
                             <tr>
-                                <th scope="row" th:text="#{traderoute.kind.city}">city</th>
+                                <td th:text="#{traderoute.kind.city}">city</td>
                                 <td th:attr="data-label=#{traderoute.times.overhead}"><input type="text" data-number-input inputmode="numeric" min="0" max="120" step="1" data-route-time="stopOverheads.city" th:aria-label="#{traderoute.kind.city} + ': ' + #{traderoute.times.overhead}"></td>
                                 <td th:attr="data-label=#{traderoute.times.surcharge}"><input type="text" data-number-input inputmode="numeric" min="0" max="120" step="1" data-route-time="convoySurcharges.city" th:aria-label="#{traderoute.kind.city} + ': ' + #{traderoute.times.surcharge}"></td>
                             </tr>
                             <tr>
-                                <th scope="row" th:text="#{traderoute.kind.outpost}">outpost</th>
+                                <td th:text="#{traderoute.kind.outpost}">outpost</td>
                                 <td th:attr="data-label=#{traderoute.times.overhead}"><input type="text" data-number-input inputmode="numeric" min="0" max="120" step="1" data-route-time="stopOverheads.outpost" th:aria-label="#{traderoute.kind.outpost} + ': ' + #{traderoute.times.overhead}"></td>
                                 <td th:attr="data-label=#{traderoute.times.surcharge}"><input type="text" data-number-input inputmode="numeric" min="0" max="120" step="1" data-route-time="convoySurcharges.outpost" th:aria-label="#{traderoute.kind.outpost} + ': ' + #{traderoute.times.surcharge}"></td>
                             </tr>
                             <tr>
-                                <th scope="row" th:text="#{traderoute.kind.other}">other</th>
+                                <td th:text="#{traderoute.kind.other}">other</td>
                                 <td th:attr="data-label=#{traderoute.times.overhead}"><input type="text" data-number-input inputmode="numeric" min="0" max="120" step="1" data-route-time="stopOverheads.other" th:aria-label="#{traderoute.kind.other} + ': ' + #{traderoute.times.overhead}"></td>
                                 <td th:attr="data-label=#{traderoute.times.surcharge}"><input type="text" data-number-input inputmode="numeric" min="0" max="120" step="1" data-route-time="convoySurcharges.other" th:aria-label="#{traderoute.kind.other} + ': ' + #{traderoute.times.surcharge}"></td>
                             </tr>

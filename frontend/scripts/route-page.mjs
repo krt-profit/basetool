@@ -32,8 +32,8 @@ const STUBS = {
     '/js/kernel/krt-fetch.js': 'export const krtFetch = window.krtFetch;',
     '/js/kernel/krt-live-sync.js': 'export const krtLiveSync = window.krtLiveSync;',
     '/js/kernel/krt-modal.js': 'export const krtModal = window.krtModal;',
-    '/js/kernel/krt-page-sections.js': 'export const krtPageSections = window.krtPageSections;',
-    '/js/kernel/krt-searchable-select.js': 'export const krtSearchableSelect = () => {};',
+    '/js/kernel/krt-searchable-select.js':
+        'export const krtSearchableSelect = (field, options) => { field.searchable = options; };',
     '/js/kernel/toast.js': ['showFrontendErrorToast', 'showFrontendSuccessToast', 'showKrtConfirm']
         .map((name) => `export const ${name} = window.toasts.${name};`)
         .join('\n'),
@@ -47,6 +47,13 @@ const template = (name) =>
     readFileSync(new URL(`${name}.html`, TEMPLATES), 'utf8')
         .replace(/<th:block (?=th:replace="[^"]*modalId='([^']+)')/g, '<th:block id="$1" ')
         .replace(/<th:block [^>]*titleId='([^']+)'[^>]*>/g, '$&<h2 id="$1"></h2>');
+
+/** Tells an input from another field, as the scripts ask a browser. */
+class InputElement {
+    static [Symbol.hasInstance](element) {
+        return element?.tagName === 'INPUT';
+    }
+}
 
 /** Waits until every promise that is due has run. */
 export const settle = async () => {
@@ -64,6 +71,7 @@ function rooms(topics) {
         topics[topic] = {
             onChanged: (sections) => all.forEach((one) => one.onChanged(sections)),
             onResync: () => all.forEach((one) => one.onResync?.()),
+            onDenied: () => all.forEach((one) => one.onDenied?.()),
         };
         return {
             unsubscribe: () => {
@@ -99,6 +107,10 @@ function storage() {
  * @param {string} [page.hash] the fragment of its address
  * @param {object} [page.work] the working state the tab kept
  * @param {object} [page.form] the form values the browser kept
+ * @param {string} [page.around] further markup of the page
+ * @param {boolean} [page.narrow] whether the page has the width of a phone
+ * @param {Record<string, Promise<any>>} [page.slow] the reads that wait, each with what it answers
+ * @param {boolean} [page.agrees] what the member answers when the page asks, until `say` changes it
  * @returns {Promise<any>} the document, what was asked and shown, and the exports of the scripts
  */
 export async function openPage({
@@ -111,8 +123,12 @@ export async function openPage({
     hash = '',
     work,
     form,
+    narrow = false,
+    slow = {},
+    agrees = true,
+    around = '',
 }) {
-    const document = miniDocument(templates.map(template).join(''));
+    const document = miniDocument(around + templates.map(template).join(''));
     for (const [key, value] of Object.entries(data)) {
         document.getElementById(root).dataset[key] = value;
     }
@@ -127,10 +143,10 @@ export async function openPage({
         timers: [],
         topics: {},
         heard: {},
-        drawn: [],
-        confirms: [],
-        sure: true,
-        phone: false,
+        receivers: {},
+        swapped: [],
+        observed: [],
+        questions: [],
     };
     const answer = (method, url, payload, sent = {}) => {
         did.asked.push({
@@ -146,6 +162,7 @@ export async function openPage({
         } = answers[`${method} ${url}`]?.(payload) ?? { status: 404, body: { code: 'NOT_FOUND' } };
         return { status, body: structuredClone(body), headers, ok: status < 400, after };
     };
+    let sure = agrees;
     const tab = storage();
     const browser = storage();
     if (work) tab.setItem('trade_route_work', JSON.stringify(work));
@@ -156,16 +173,16 @@ export async function openPage({
         addEventListener: (type, run) => (did.heard[type] ??= []).push(run),
         navigator: { onLine: true },
         matchMedia: (query) => ({
-            matches: !query.includes('max-width') || did.phone,
+            matches: narrow === query.includes('max-width'),
             addEventListener() {},
         }),
         sessionStorage: tab,
         localStorage: browser,
         location: {
             hash,
-            search: '',
             origin: 'https://basetool.test',
             pathname: '/trade-routes',
+            search: '',
             assign: (address) => did.addresses.push(address),
         },
         history: {
@@ -189,17 +206,23 @@ export async function openPage({
                     did.errors.push(body?.detail ?? errorMessage);
                 return { ok, status, body };
             },
+            swap: async ({ container }) => {
+                did.swapped.push(container);
+                return true;
+            },
             getJson: async (url) => {
+                if (slow[url]) return slow[url];
                 const { ok, status, body } = answer('GET', url);
                 if (ok) return body;
                 throw Object.assign(new Error('read'), { status, code: body?.code });
             },
         },
-        krtLiveSync: { subscribe: rooms(did.topics) },
-        krtPageSections: {
-            create: ({ sections }) => ({
-                refresh: (section) => did.drawn.push({ section, ...sections[section] }),
-            }),
+        krtLiveSync: {
+            subscribe: rooms(did.topics),
+            createReceiver: (receiver) => {
+                did.receivers[receiver.topic] = receiver;
+                return { apply() {}, retarget() {} };
+            },
         },
         krtModal: {
             open: (id) => did.opened.push(id),
@@ -208,14 +231,24 @@ export async function openPage({
         toasts: {
             showFrontendErrorToast: (text) => did.errors.push(text),
             showFrontendSuccessToast: (text) => did.successes.push(text),
-            showKrtConfirm: async (...texts) => {
-                did.confirms.push(texts);
-                return did.sure;
+            showKrtConfirm: async (_title, text) => {
+                did.questions.push(text);
+                return sure;
             },
         },
     };
-    Object.assign(globalThis, { document, window, Node: { ELEMENT_NODE: 1 } });
+    Object.assign(globalThis, {
+        document,
+        window,
+        location: window.location,
+        Node: { ELEMENT_NODE: 1 },
+        HTMLInputElement: InputElement,
+    });
     globalThis.MutationObserver = class {
+        constructor(changed) {
+            did.observed.push(changed);
+        }
+
         observe() {}
     };
     const module = vm.runInThisContext(
@@ -233,8 +266,11 @@ export async function openPage({
         asked: (call) => did.asked.filter((request) => request.call === call),
         kept: () => JSON.parse(tab.getItem('trade_route_work')),
         form: () => JSON.parse(browser.getItem('trade_route_request')),
-        say: (sure) => {
-            did.sure = sure;
+        say: (answered) => {
+            sure = answered;
+        },
+        resize: (phone) => {
+            narrow = phone;
         },
         press: async (selector) => {
             const button = document.querySelector(selector);

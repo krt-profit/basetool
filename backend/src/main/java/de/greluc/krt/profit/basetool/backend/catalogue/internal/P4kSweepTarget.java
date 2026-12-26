@@ -205,13 +205,25 @@ enum P4kSweepTarget {
 
   /**
    * The JPQL that reads the kind's live P4K-known rows, those no sweep stamped, as {@link
-   * P4kKnownRow}s: the base of the sweep and its mass guard (REQ-P4K-012).
+   * P4kKnownRow}s: the rows the sweep checks (REQ-P4K-011).
    *
    * @return the query text
    */
   @NotNull
   String liveRowsQuery() {
     return knownRowsQuery() + " AND e.p4kDeletedAt IS NULL";
+  }
+
+  /**
+   * The JPQL that counts the rows of {@link #liveRowsQuery()}.
+   *
+   * @return the query text, selecting one {@code Long}
+   */
+  @NotNull
+  String liveRowsCountQuery() {
+    return "SELECT COUNT(e) FROM "
+        + entity
+        + " e WHERE e.p4kUuid IS NOT NULL AND e.p4kDeletedAt IS NULL";
   }
 
   /**

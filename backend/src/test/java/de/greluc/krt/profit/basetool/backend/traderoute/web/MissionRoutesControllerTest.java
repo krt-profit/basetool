@@ -97,6 +97,7 @@ import org.springframework.web.context.WebApplicationContext;
 class MissionRoutesControllerTest {
 
   private static final UUID HANGAR_SHIP = UUID.randomUUID();
+  private static final long STARTING_CAPITAL = 917_352;
   private static final RouteShipValues HOLD = new RouteShipValues(64, List.of(), false, null);
 
   @Autowired private WebApplicationContext context;
@@ -175,34 +176,58 @@ class MissionRoutesControllerTest {
   }
 
   @Test
-  void aCopyHoldsNoHangarShipAndKeepsTheStartingCapitalAndTheStopTimes() throws Exception {
-    RouteBase source =
-        JobsForSaving.ended(
-            jobs,
-            new JobOwner(manager.getId(), RouteJobChannel.WEB),
-            made.route(),
-            JobsForSaving.REQUEST.withShips(
-                List.of(
-                    new RouteShipEntry(null, null, HANGAR_SHIP, null, 0, 917_352L, null, null))),
-            List.of(new RouteJobShip(hauler.getId(), HANGAR_SHIP, 64, HOLD, null)));
+  void aCopyOfAMembersRouteHoldsNoHangarShipAndNoStartingCapitalButItsStopTimes() throws Exception {
+    String computed = "\"source\":" + json(withStartingCapital(HANGAR_SHIP, null));
+    String saved =
+        created("/api/v1/trade-routes/saved", "{\"name\":\"Mine\"," + computed + "}", "$.id");
 
-    perform(
-            manager,
-            post(path("")),
-            "{\"source\":%s,\"name\":\"Ore\",\"routesVersion\":0}".formatted(json(source)))
-        .andExpect(status().isCreated())
-        .andExpect(jsonPath("$.routes[0].fleetSelected").value(false))
-        .andExpect(jsonPath("$.routes[0].ships[0].startingCapital").value(917_352))
-        .andExpect(jsonPath("$.routes[0].stopTimes.stopOverheads.city").isNumber());
+    int version = 0;
+    for (String source : List.of(computed, "\"savedRouteId\":\"" + saved + "\"")) {
+      perform(
+              manager,
+              post(path("")),
+              "{%s,\"name\":\"Ore\",\"routesVersion\":%d}".formatted(source, version))
+          .andExpect(status().isCreated())
+          .andExpect(jsonPath("$.routes[%d].fleetSelected".formatted(version)).value(false))
+          .andExpect(jsonPath("$.routes[%d].ships[0]".formatted(version)).exists())
+          .andExpect(
+              jsonPath("$.routes[%d].ships[0].startingCapital".formatted(version)).doesNotExist())
+          .andExpect(
+              jsonPath("$.routes[%d].stopTimes.stopOverheads.city".formatted(version)).isNumber());
+      version++;
+    }
 
     entityManager.flush();
     assertThat(
-            jdbc.queryForObject(
+            jdbc.queryForList(
                 "SELECT request::text || ships::text FROM trade_route_mission WHERE mission_id = ?",
                 String.class,
                 mission.getId()))
-        .contains(hauler.getId().toString())
-        .doesNotContain(HANGAR_SHIP.toString());
+        .hasSize(2)
+        .allSatisfy(stored ->
+            assertThat(stored)
+                .contains(hauler.getId().toString())
+                .doesNotContain(HANGAR_SHIP.toString(), String.valueOf(STARTING_CAPITAL)));
+  }
+
+  @Test
+  void aPlanStoredWithoutAFleetHoldsNoStartingCapitalAndOneForAFleetDoes() throws Exception {
+    String id = added();
+    String content = "{\"source\":%s,\"contentVersion\":%d%s}";
+    perform(
+            manager,
+            put(path("/" + id + "/content")),
+            content.formatted(json(withStartingCapital(null, hauler.getId())), 0, ""))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.summary.ships[0].startingCapital").doesNotExist());
+
+    String fleet = ",\"fleet\":[\"%s\"]".formatted(unit("Alpha").getId());
+    perform(
+            manager,
+            put(path("/" + id + "/content")),
+            content.formatted(json(withStartingCapital(null, hauler.getId())), 1, fleet))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.summary.ships[0].startingCapital").value(STARTING_CAPITAL));
   }
 
   @Test
@@ -395,6 +420,61 @@ class MissionRoutesControllerTest {
   }
 
   @Test
+  void aRecomputationForAFleetThatIsGoneIsRefusedAndLeavesThePlan() throws Exception {
+    String id = added();
+    MissionUnit alpha = unit("Alpha");
+    fly(id, 0, alpha).andExpect(status().isOk());
+    entityManager.flush();
+    jdbc.update("DELETE FROM mission_unit WHERE id = ?", alpha.getId());
+    entityManager.clear();
+    String before = row(id);
+
+    replace(id, 1, List.of())
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("TRADE_ROUTE_FLEET_CHANGED"));
+
+    entityManager.flush();
+    assertThat(row(id)).isEqualTo(before);
+  }
+
+  @Test
+  void aChangedFleetIsToldToTheUnitsThatLeftAndToThoseThatJoined() throws Exception {
+    String id = added();
+    User left = accounts.member("left");
+    User joined = accounts.member("joined");
+    MissionUnit alpha = unit("Alpha");
+    MissionUnit bravo = unit("Bravo");
+    crew(alpha, participant(left, null));
+    crew(bravo, participant(joined, null));
+    entityManager.flush();
+    entityManager.clear();
+    fly(id, 0, alpha).andExpect(status().isOk());
+
+    fly(id, 1, bravo).andExpect(status().isOk());
+
+    assertThat(notices(NotificationEventType.MISSION_ROUTE_PLAN_CHANGED))
+        .extracting(NoticeEvent::contextRecipientUserIds)
+        .containsExactly(Set.of(left.getId()), Set.of(left.getId(), joined.getId()));
+  }
+
+  @Test
+  void aMissionTheCallerMayNotSeeShowsNoRoute() throws Exception {
+    String id = added();
+    OrgUnit theirs =
+        OrgUnitFixtures.persistedSquadron(squadrons, "Own " + UUID.randomUUID(), "OWN", null);
+    mission.setIsInternal(true);
+    mission.setOwningOrgUnit(theirs);
+    missions.saveAndFlush(mission);
+    entityManager.clear();
+
+    list(reader).andExpect(status().isForbidden());
+    perform(reader, get(path("/" + id)), "").andExpect(status().isForbidden());
+    perform(reader, post(path("/" + id + "/open")), "").andExpect(status().isForbidden());
+    perform(reader, post(path("/" + id + "/copy")), "{\"name\":\"Mine\"}")
+        .andExpect(status().isForbidden());
+  }
+
+  @Test
   void aUnitWithoutAShipCannotJoinTheFleet() throws Exception {
     MissionUnit escort = new MissionUnit();
     escort.setMission(mission);
@@ -414,8 +494,8 @@ class MissionRoutesControllerTest {
     entityManager.flush();
     assertThat(routesInTheTable()).isEqualTo(1);
 
-    jdbc.update("DELETE FROM mission_managers WHERE mission_id = ?", mission.getId());
-    jdbc.update("DELETE FROM mission WHERE id = ?", mission.getId());
+    service.deleteMission(mission.getId());
+    entityManager.flush();
 
     assertThat(routesInTheTable()).isZero();
   }
@@ -468,6 +548,7 @@ class MissionRoutesControllerTest {
     entityManager.flush();
     assertThat(
             audits.findAll().stream()
+                .filter(event -> mission.getId().equals(event.getSubjectId()))
                 .map(AuditEvent::getEventType)
                 .filter(type -> type.name().startsWith("MISSION_ROUTE"))
                 .toList())
@@ -593,6 +674,19 @@ class MissionRoutesControllerTest {
     return new RouteShipEntry(shipType, null, null, null, 0, null, null, null);
   }
 
+  /** Computes a route of the manager whose one ship, own or of a type, starts with a set amount. */
+  private RouteBase withStartingCapital(@Nullable UUID hangarShip, @Nullable UUID shipType) {
+    return JobsForSaving.ended(
+        jobs,
+        new JobOwner(manager.getId(), RouteJobChannel.WEB),
+        made.route(),
+        JobsForSaving.REQUEST.withShips(
+            List.of(
+                new RouteShipEntry(
+                    shipType, null, hangarShip, null, 0, STARTING_CAPITAL, null, null))),
+        List.of(new RouteJobShip(hauler.getId(), hangarShip, 64, HOLD, null)));
+  }
+
   private RouteBase computed(User member, List<RouteShipEntry> ships) {
     JobOwner owner = new JobOwner(member.getId(), RouteJobChannel.WEB);
     return ships.isEmpty()
@@ -626,6 +720,15 @@ class MissionRoutesControllerTest {
         manager,
         put(path("/" + id + "/content")),
         "{\"source\":%s,\"contentVersion\":%d}".formatted(json(computed(manager, ships)), version));
+  }
+
+  private ResultActions fly(String id, long version, MissionUnit unit) throws Exception {
+    return perform(
+        manager,
+        put(path("/" + id + "/content")),
+        "{\"source\":%s,\"contentVersion\":%d,\"fleet\":[\"%s\"]}"
+            .formatted(
+                json(computed(manager, List.of(entry(hauler.getId())))), version, unit.getId()));
   }
 
   private static String label(long version) {

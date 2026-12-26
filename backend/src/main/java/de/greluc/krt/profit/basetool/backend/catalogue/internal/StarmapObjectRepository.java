@@ -229,11 +229,12 @@ public interface StarmapObjectRepository extends JpaRepository<StarmapObject, UU
 
   /**
    * Pages the objects for the admin list, filtered by star system folder, type and a fragment of
-   * the class name or either name, each filter skipped when {@code null}.
+   * the class name or either name compared without blanks, each filter skipped when {@code null}.
    *
    * @param starSystem the star system folder, lower-case, or {@code null}
    * @param type the type, lower-case, or {@code null}
-   * @param pattern a lower-case {@code LIKE} pattern with escaped wildcards, or {@code null}
+   * @param pattern a lower-case {@code LIKE} pattern without blanks and with escaped wildcards, or
+   *     {@code null}
    * @param pageable the page and its sort
    * @return the page of objects
    */
@@ -245,9 +246,9 @@ public interface StarmapObjectRepository extends JpaRepository<StarmapObject, UU
                  OR LOWER(o.starSystem) = cast(:starSystem as string))
             AND (cast(:type as string) IS NULL OR LOWER(o.type) = cast(:type as string))
             AND (cast(:pattern as string) IS NULL
-                 OR LOWER(o.className) LIKE cast(:pattern as string) ESCAPE '\\'
-                 OR LOWER(o.name) LIKE cast(:pattern as string) ESCAPE '\\'
-                 OR LOWER(o.nameDe) LIKE cast(:pattern as string) ESCAPE '\\')
+                 OR REPLACE(LOWER(o.className), ' ', '') LIKE cast(:pattern as string) ESCAPE '\\'
+                 OR REPLACE(LOWER(o.name), ' ', '') LIKE cast(:pattern as string) ESCAPE '\\'
+                 OR REPLACE(LOWER(o.nameDe), ' ', '') LIKE cast(:pattern as string) ESCAPE '\\')
           """,
       countQuery =
           """
@@ -256,9 +257,9 @@ public interface StarmapObjectRepository extends JpaRepository<StarmapObject, UU
                  OR LOWER(o.starSystem) = cast(:starSystem as string))
             AND (cast(:type as string) IS NULL OR LOWER(o.type) = cast(:type as string))
             AND (cast(:pattern as string) IS NULL
-                 OR LOWER(o.className) LIKE cast(:pattern as string) ESCAPE '\\'
-                 OR LOWER(o.name) LIKE cast(:pattern as string) ESCAPE '\\'
-                 OR LOWER(o.nameDe) LIKE cast(:pattern as string) ESCAPE '\\')
+                 OR REPLACE(LOWER(o.className), ' ', '') LIKE cast(:pattern as string) ESCAPE '\\'
+                 OR REPLACE(LOWER(o.name), ' ', '') LIKE cast(:pattern as string) ESCAPE '\\'
+                 OR REPLACE(LOWER(o.nameDe), ' ', '') LIKE cast(:pattern as string) ESCAPE '\\')
           """)
   Page<StarmapObject> search(
       @Param("starSystem") @Nullable String starSystem,

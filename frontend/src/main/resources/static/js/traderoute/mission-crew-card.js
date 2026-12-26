@@ -21,7 +21,7 @@
 
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { localisedName } from '/js/kernel/krt-localised-name.js';
-import { decimal, distance, duration } from '/js/traderoute/route-format.js';
+import { decimal, distance, estimatedDuration } from '/js/traderoute/route-format.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
 /** @typedef {ApiDto<'MissionRoutesResponse'>} MissionRoutes */
@@ -44,9 +44,17 @@ export function ownChains({ units = [], chains = [] }) {
  *
  * @param {Plan | undefined} plan the stored plan, left out until it is read
  * @param {number} ship the position of the ship in the plan
+ * @param {boolean} lost whether the plan could not be read
  * @returns {KrtHtml} a row per stop the ship trades at
  */
-function crewTrades(plan, ship) {
+function crewTrades(plan, ship, lost) {
+    if (lost) {
+        return krtHtml`<div class="alert alert-danger route-status" role="alert"><span>${routeText(
+            'mission.crew.failed',
+        )}</span><button type="button" class="btn btn-outline" data-mission-crew-retry>${routeText(
+            'retry',
+        )}</button></div>`;
+    }
     if (!plan) return krtHtml`<p class="form-hint">${routeText('mission.crew.loading')}</p>`;
     const rows = (plan.stops ?? []).flatMap(({ terminalName, trades: all = [] }) => {
         const own = all.filter(({ scuPerShip = [] }) => (scuPerShip[ship] ?? 0) > 0);
@@ -72,7 +80,7 @@ function transferLine(transfer) {
     const way = routeText('mission.crew.transfer', fromTerminalName, toTerminalName);
     return krtHtml`<li class="mission-crew__transfer text-muted">${[
         way,
-        `≈ ${duration(seconds)}`,
+        estimatedDuration(seconds),
         typeof metres === 'number' ? distance(metres) : '',
     ]
         .filter(Boolean)
@@ -84,9 +92,10 @@ function transferLine(transfer) {
  *
  * @param {MissionRoutes} routes the mission's routes
  * @param {Map<string, Plan>} plans the plans that are read, by their route
+ * @param {Set<string>} [lost] the routes whose plan could not be read
  * @returns {KrtHtml[]} the cards
  */
-export function crewCards(routes, plans) {
+export function crewCards(routes, plans, lost = new Set()) {
     return ownChains(routes).map(({ unitId, links = [], transfers = [], seconds }) => {
         const unit = routes.units?.find(({ id }) => id === unitId);
         const type = unit?.shipTypeName
@@ -96,11 +105,11 @@ export function crewCards(routes, plans) {
             <h3 class="card-title">${routeText('mission.crew.title', unit?.name ?? '', type)}</h3>
             <ol class="mission-crew__routes">${links.map(({ routeId = '', ship = 0 }, index) => {
                 const route = routes.routes?.find(({ id }) => id === routeId);
-                return krtHtml`<li><strong>${route?.name}</strong>${crewTrades(plans.get(routeId), ship)}</li>${transferLine(
+                return krtHtml`<li><strong>${route?.name}</strong>${crewTrades(plans.get(routeId), ship, lost.has(routeId))}</li>${transferLine(
                     transfers[index],
                 )}`;
             })}</ol>
-            <p>${routeText('mission.crew.total', duration(seconds))}</p>
+            <p>${routeText('mission.crew.total', estimatedDuration(seconds))}</p>
             <p class="form-hint">${routeText('mission.crew.hint')}</p>
         </section>`;
     });

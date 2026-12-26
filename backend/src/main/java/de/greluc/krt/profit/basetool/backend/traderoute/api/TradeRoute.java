@@ -43,7 +43,8 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param runsCovered how often today's stock and known demand cover the route, or {@code null}
  *     without data (REQ-TRADE-036)
  * @param oldestPriceAt when the oldest price it uses was reported, or {@code null} without cargo
- * @param estimated whether some value behind the duration is an estimate (REQ-TRADE-016)
+ * @param estimated whether the time of a leg or a stop is an estimate; the ships of the answer
+ *     carry reasons of their own (REQ-TRADE-016)
  * @param roundTrip whether the last stop is the return to the first one
  * @param stops the stops, a round trip's return included
  * @param legs the leg to each stop after the first

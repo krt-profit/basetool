@@ -165,9 +165,9 @@ export function askMarkup({ asks, values, picked }) {
                           }>${nameOf(object)}</option>`,
                   )}</select>`
                 : ''
-        }<div class="route-toggles">${STEPS[scale].map(
+        }<div class="krt-toggles">${STEPS[scale].map(
             (value) =>
-                krtHtml`<button type="button" class="route-toggle" aria-pressed="${values[index] === value}" data-rating-ask="${index}" data-rating-value="${value}">${
+                krtHtml`<button type="button" class="krt-toggle" aria-pressed="${values[index] === value}" data-rating-ask="${index}" data-rating-value="${value}">${
                     numbered ? `${value} · ${stepName(scale, value)}` : stepName(scale, value)
                 }</button>`,
         )}</div></fieldset>`;

@@ -943,9 +943,11 @@ design-system walk of every page on all six device classes):
   centred, transparent, positioned `::before` of `--touch-target`.
 - **A scrolling tab strip shows that it scrolls.** A `.tab-nav` whose tabs do not fit fades the edge
   behind which tabs are hidden (`mask-image`, `--space-8` wide) and drops the fade at the scroll end.
-  `kernel/krt-tab-scroll-cue.js` sets `is-clipped-start` / `is-clipped-end` from the scroll position
-  and a `ResizeObserver`; a scroll-driven animation would need no script but is not in Safari 18.4
-  or Firefox, both inside the browser floor. The guard fails a strip whose classes or mask disagree
+  The filter chips on the starmap fade the same way (REQ-MAP-012), and its measurement does at its upper
+  and lower edge (REQ-MAP-032).
+  `kernel/krt-scroll-cue.js` sets `is-clipped-start` / `is-clipped-end` from the scroll position,
+  a `ResizeObserver` and the parts that come and go; a scroll-driven animation would need no script
+  but is not in Safari 18.4 or Firefox, both inside the browser floor. The guard fails a strip whose classes or mask disagree
   with its scroll position.
 
 **Acceptance**
@@ -1268,14 +1270,13 @@ employee selection), Bank-Kontodetail chart range (both detail pages) and the Ko
 detail pages: `bank_account_tab_<user>`, `org_unit_bank_account_tab_<user>`), the bank request
 queue's status segment (one stored segment since 2026-10-03; a stored checkbox list migrates onto
 it, REQ-BANK-023),
-Sternenkarte (view, layers, star field, and for measuring the ship with its drive and *Gemiedenes
-beachten*, key `starmap_choices`, REQ-MAP-004/005/026/030/031), Admin: Audit-Log event-type (per domain), Missionsdaten + SK include-inactive toggles, and the
+Sternenkarte (view, kinds, equipment, layers, star field, and for measuring the ship with its drive and
+*Gemiedenes beachten*, key `starmap_choices`, REQ-MAP-004/005/023/026/030/031), Admin: Audit-Log event-type (per domain), Missionsdaten + SK include-inactive toggles, and the
 member selection of the personal-inventory/blueprints admin pages.
 
-**Specified, not built:** the starmap ([`starmap.md`](starmap.md)) remembers the kinds, the
-equipment filter and *Nur Orte mit Bestand*. Its **commodity or item filter is a named exception** and
-starts empty, because a forgotten one looks like an empty map; a stock source chosen from a celestial
-body is not remembered either.
+On the starmap ([`starmap.md`](starmap.md)) the **commodity or item filter is a named exception** and
+starts empty, because a forgotten one looks like an empty map; *Nur Orte mit Bestand* and a stock source
+chosen from a celestial body are not remembered either.
 
 **Acceptance**
 
@@ -2036,10 +2037,9 @@ quick access is extended by REQ-UI-033.
 **Counting rule.** A default is measured in clickable links with every group open; group headings
 do not count. Groups are cut by task, at most four for members.
 
-**Member default: 10 links in 4 task groups** (+1 group for bank staff). The tenth, „Sternenkarte", is
-specified, not built, and comes with the last slice of the base map (REQ-MAP-035); the admin page of
-the same name then reads „Sternenkarte verwalten". Each link opens one page;
-its former sibling pages become tabs of it.
+**Member default: 10 links in 4 task groups** (+1 group for bank staff). „Sternenkarte" opens the
+starmap (REQ-MAP-035); the admin page of its data is „Sternenkarte verwalten". Each link opens one
+page; its former sibling pages become tabs of it.
 
 | Group | Icon | Links (tabs) |
 |---|---|---|
@@ -2249,10 +2249,11 @@ krt-profit/design-system#6), and every work page follows one of three patterns.
    control whose popup is open stacks above the following rows. The chevron is Grau 1 at rest; on
    row hover outside a control and on keyboard focus of the row link it turns house orange and the
    `.cell-title` is underlined in house orange. On a phone the row's actions follow the meta line at
-   its end, never beside the title, which wraps only between words. A table whose rows carry
-   different numbers of icon actions takes `.data-table--wrap-actions`: on the tablet class
-   (769–1024 px) the actions wrap at two 44 px targets per line, so one row with three does not
-   widen every row's action column past the box. **A list of named groups, each with a small set of
+   its end, never beside the title, which wraps only between words. On a phone an empty cell takes no room.
+   A table whose rows carry several or different numbers of actions takes
+   `.data-table--wrap-actions`: on the tablet class (769–1024 px) the actions wrap at two 44 px
+   targets per line, so one row with three does not widen every row's action column past the box,
+   and on a phone they wrap as well. A technical key (`.cell-sub.data-value--mono`) wraps anywhere. **A list of named groups, each with a small set of
    its own fields or values, is not a table** but `.card.card--flush > .group-bands`: one
    `.group-band` tile per group with the name and an optional progress chip in its head and its
    fields (`.band-block`) or value lines (`.band-line`) side by side in its body; a value on a
@@ -2317,7 +2318,10 @@ pattern carries the same ids as its fragment — the bank's account filter is th
 `toolbar-search`.
 
 Rule 6 pins the row link's hit area and its hover and focus cue (krt-profit/design-system List
-table); `RowLinkHitAreaE2eTest` checks both at 375 and 1280 px.
+table); `RowLinkHitAreaE2eTest` checks both at 375 and 1280 px. `WrapActionsLayoutE2eTest` checks at
+375, 810 and 1280 px that every action of a `.data-table--wrap-actions` lies inside the box, that
+wrapped ones keep their gap and that an empty cell takes no room on a phone, and that a field with
+`.input-error` keeps its danger border.
 
 **Rollout.** Phase 0 (this requirement's foundation) ships the design-system update, the fragments,
 the scripts and the breakpoint gate; the list pages, the home page and the forms, the areas of the
@@ -2467,6 +2471,14 @@ Segment toggles, the filter button, the title count and row icon buttons stood a
    segments stand in one column at the full width of their line, so none is left alone on a
    wrapped line.
    On/off options are `label.krt-switch` with `role="switch"`.
+   Several choices that hold at once are `button.krt-toggle[aria-pressed]` in a `.krt-toggles`,
+   which is a `role="group"` with a name or sits in a `fieldset` with its `legend`. A button that
+   stays on („Messen" on the starmap, „Bearbeiten" on a mission, „Als Startseite") is a `.btn-ghost`
+   or `.btn-secondary` with `aria-pressed`. Pressed, both look like a selected segment, and hover
+   only lifts the fill; the favourite star shows its state by its filled icon instead.
+   A button with `aria-pressed` has the same name in both states: the star is called
+   „<page> als Favorit", the shield „Admin-Modus". A button whose name changes with the state
+   („Anpassen" / „Fertig") carries no `aria-pressed`, so no screen reader hears the state twice.
 4. **Lists.** The page head uses `.count-badge` for its count. A toolbar, filter chips, table
    and pagination share one `section.list-panel` with the Design 3.0 box radius. The toolbar
    is inset by the shared spacing tokens and carries the local view selector when there is one.
@@ -2482,7 +2494,8 @@ Segment toggles, the filter button, the title count and row icon buttons stood a
    up/down buttons sit `--space-2` away from the value.
 
 **Enforced by:** `PagePatternFragmentsRenderTest`, the per-page pattern render tests,
-`SegmentedControlLayoutTest`, `AccessibleTextTintTest`, `ColourTokenCopyTest`, `CustomPropertyExistenceTest`, Stylelint ·
+`SegmentedControlLayoutTest`, `PressedControlsTest`, `nav-toggle-names.test.mjs`,
+`nav-rail.test.mjs`, `AccessibleTextTintTest`, `ColourTokenCopyTest`, `CustomPropertyExistenceTest`, Stylelint ·
 **Code:** `static/css/kernel/styles.css`, `kernel/fragments/components.html`,
 `kernel/fragments/page-head.html`, `static/js/kernel/krt-filter-panel.js` ·
 **Related:** REQ-UI-001, REQ-UI-006, REQ-UI-027
@@ -2666,7 +2679,7 @@ never an entity or an action; one bar per mode.
 
 **Editing.** „Anpassen" at the top of the drawer, the pinned sidebar (the rail opens its overlay,
 REQ-UI-026) and the phone menu shows per link star, hide and up/down, and per group up/down.
-Outside edit mode every page and tab header carries a star and „Als Startseite festlegen"
+Outside edit mode every page and tab header carries a star and „Als Startseite"
 (REQ-UI-034). Admin mode works the same way. The edit controls are at least 44 × 44 px up to
 1024 px and 32 px above (REQ-UI-009).
 
@@ -2787,9 +2800,11 @@ materials from the visible catalogue, blueprints from the availability overview,
 the unit hangar overview, job orders from the scoped number lookup of REQ-ORDERS-048), so a hit is
 exactly an entity that page would show the caller. A type that fails or takes longer than 2 s yields no hits; a lost session still sends the
 caller to the login. An optional repeatable `kind` parameter (the type keys `mission`,
-`operation`, `material`, `blueprint`, `ship`, `job_order`) narrows the
-search; an unknown key asks no type. Each hit is `{kind, href, label, crumb, icon, status, date}`,
-with `crumb` the type's name and `status` localized.
+`operation`, `material`, `blueprint`, `ship`, `job_order`, `place`) narrows the
+search; an unknown key asks no type. Each hit is
+`{kind, href, label, crumb, foundBy, icon, status, date}`, with `crumb` the type's name, `foundBy`
+the terminal or shop whose name matched („Terminal: …") and `status` localized. Places are matched
+in the frontend over the cached map objects, by the names and in the order of the starmap's search.
 
 **Only the kinds the caller may read are asked.** The palette's prefix list names the kinds the page
 offers, and the entity search asks the backend for exactly those (`kind` repeated) — the
@@ -2806,7 +2821,7 @@ contributor's backend read (REQ-OBS-001). **Enforced by:** `NavigationRenderMvcT
 | Blueprint | name | blueprint detail |
 | Ship | ship type | hangar filtered to that type |
 | Job order | number (`displayId`, exact or prefix), through a scoped number lookup | job order detail |
-| Place (`place`; specified, not built) | what the starmap's search matches (REQ-MAP-022): celestial bodies, places, storage places without a marker, and terminals and shops as „Terminal: …" | starmap at that object |
+| Place (`place`) | what the starmap's search matches (REQ-MAP-022): celestial bodies, places, storage places without a marker, and terminals and shops as „Terminal: …" | starmap at that object |
 
 - A hit carries a slim projection (id, name, status, date); no search reveals more than the page it
   opens. A job order hit shows the number only (`#12`) with its status and creation date.
@@ -2832,7 +2847,7 @@ page does not offer asks nothing.
 | Materials | — | `material:` / `material:` |
 | Blueprints | — | `blueprint:` / `blueprint:` |
 | Ships | — | `schiff:` / `ship:` |
-| Places (specified, not built) | — | `ort:` / `place:` |
+| Places | — | `ort:` / `place:` |
 
 **Ranking.** One mixed list („Treffer"), scored by match quality plus the „Häufig" weight (pages
 and tabs only): a label that starts with the term, then one that contains it, then a breadcrumb
@@ -2878,7 +2893,8 @@ a star and says the result in a polite status line.
 **Monitoring:** `basetool_quick_access_search_total{kind,outcome}` (REQ-OBS-011); the p95 of
 `/quick-access/search` alerts above 1 s for 10 minutes (`QuickAccessSearchSlow`).
 
-**Enforced by:** `QuickAccessSearchControllerTest` (parallel contributors, fail closed per type,
+**Enforced by:** `PlaceQuickAccessSearchContributorTest`, `krt-palette-entity-search.test.mjs`,
+`QuickAccessSearchControllerTest` (parallel contributors, fail closed per type,
 limits, term not in the path, the MDC or a label) · `QuickAccessSearchMetricsTest` ·
 `MissionQuickAccessSearchContributorTest`, `OperationQuickAccessSearchContributorTest`,
 `MaterialQuickAccessSearchContributorTest`, `BlueprintQuickAccessSearchContributorTest`,
@@ -3046,7 +3062,7 @@ default. Dialogs follow REQ-UI-013; edit controls follow the size rule of REQ-UI
 **Start page.**
 
 - One per mode: any page or tab that can be a favourite, personal pages included. Chosen under
-  „Darstellung" in the profile and with „Als Startseite festlegen" next to the header star; stored
+  „Darstellung" in the profile and with „Als Startseite" next to the header star; stored
   in „Darstellung" (REQ-UI-032).
 - It opens after a plain login, on launching the installed app (REQ-UI-020) and, for the admin
   start page, on switching into admin mode. A deep link that triggered the login wins.
@@ -3060,8 +3076,8 @@ default. Dialogs follow REQ-UI-013; edit controls follow the size rule of REQ-UI
   list as before. The path comes from the entry registry, never from the request, and a key of the
   other mode is no start page of this one.
 - **The dashboard never redirects:** the logo, `/` and Alt+0 always open the dashboard.
-- **Header button.** „Als Startseite festlegen" sits next to the star on every page and tab that
-  can be a favourite; it turns into „Startseite entfernen" on the chosen page. A write is
+- **Header button.** „Als Startseite" sits next to the star on every page and tab that can be a
+  favourite; it is pressed on the chosen page, and a second press clears it. A write is
   `PUT /api/v1/navigation/preferences/appearance/start-page/{mode}` with the appearance version,
   which it bumps, so it conflicts with „Darstellung" writes and with nothing else.
 - **Profile select.** The select per mode lists the pages in `optgroup`s headed by their navigation

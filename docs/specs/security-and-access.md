@@ -2484,6 +2484,7 @@ family decides, so a sub-family can differ from its parent.
 | `/api/v1/orders/**` | **new** — assignee and requester handles, claims, handovers, blueprint owners, viewer `canEdit` |
 | `/api/v1/leadership/**` | **new** — the Leitung rosters and viewer-specific capability flags |
 | `/api/v1/special-commands/*/members/**`, `/api/v1/squadrons/*/members/**` | **new** — member rosters |
+| `/api/v1/starmap/matches/**` | the places where the caller has stock, and what a member filters the map by |
 | `/api/v1/starmap/places/**` | the caller's own and unit stock at a place, beside its details, trade and shops |
 | `/api/v1/terms/**` | **new** — `/terms/status` is the caller's own acceptance |
 | `/api/v1/starmap/measurements/**` | what a member measures, the ship they fly and their own ships |
@@ -2493,7 +2494,7 @@ Revalidatable: `announcements/current` (the public banner), `app`, `blueprints`,
 `job-types`, `kommando-groups`, `locations`, `manufacturers`, `material-categories`,
 `material-external-aliases`, `materials`, `missions`, `org-hierarchy`, `org-units`, `outposts`,
 `pois`, `quality-tiers`, `refining-methods`, the typed reads `orders/settings` and `refinery-orders/settings`, `ship-types`, `space-stations`, `special-commands`,
-`squadrons`, `star-systems`, `starmap` (the map objects alone, not what lies below the path),
+`squadrons`, `star-systems`, `starmap` (the map objects and `starmap/redirects`, not the other paths below),
 `terminals`, `uex`, and two
 catalogue sub-families inside a `no-store` parent: `/api/v1/exchange/catalog/**` and
 `/api/v1/terms/document`. The game-item catalogue (`/api/v1/game-items/**`) and the refinery yield
@@ -2776,7 +2777,7 @@ bucket map MUST be bounded so a flood of distinct subjects cannot grow it withou
 > `RateLimitRejectionRatioHigh` and the operations dashboard pick up without a change.
 
 **The starmap's reads have two buckets of their own**: measuring, 60 per minute (REQ-MAP-007), and the
-commodity and stock filters together, 120 per minute (REQ-MAP-035; specified, not built). Both are
+commodity and stock filters together, 120 per minute (REQ-MAP-035). Both are
 separate from the write and export buckets, keep the rejection contract above, are configurable per
 host and count under the bounded labels `bucket="subject_measure"` and `bucket="subject_map_filter"`.
 A module gives an operation such a bucket by contributing a `SubjectBudget` bean; the operation then
@@ -2786,7 +2787,8 @@ spends from it and never from the write bucket.
 
 - [x] A measurement spends from its own bucket and never from the write bucket
   (`SubjectRateLimitingFilterTest`, `RateLimitRuleCoverageTest`).
-- [ ] A filter read spends from its own bucket and never from the write bucket.
+- [x] A filter read spends from its own bucket and never from the write bucket
+  (`StarmapControllerTest`, `RateLimitRuleCoverageTest`).
 - [x] A second write beyond the budget from the same subject is refused with `429` and a retry hint.
 - [x] The `429` carries `Retry-After` equal to `X-Rate-Limit-Retry-After-Seconds` and a non-null
   `correlationId` equal to its `X-Correlation-Id` header, also through the real filter chain
@@ -3816,7 +3818,8 @@ A participant whose module's writers take a lock before they reference an accoun
 `PreparedUserReassignmentParticipant`, and the merge takes that lock before it locks the two
 account rows: the job-order money identity lock comes first, as in every money writer and money
 notice, so a merge never deadlocks against a writer of either account
-(`JobOrderAccountMergeLockOrderIntegrationTest`). Twenty-four participants take part; `UserReassignmentOrderTest` pins their order,
+(`JobOrderAccountMergeLockOrderIntegrationTest`). The route tool locks both members' saved, shared
+and unit routes there, ordered by id (REQ-TRADE-170, `RouteLockOrderIntegrationTest`). Twenty-four participants take part; `UserReassignmentOrderTest` pins their order,
 columns and conflict keys.
 
 **The classification is exhaustive by construction.** `UserAccountMergeCoverageTest` reads every
@@ -7607,7 +7610,7 @@ in the role hierarchy.
   places and storage proposals (REQ-P4K-034…038), item obtainability (REQ-P4K-048), the writes of
   materials (create and change) and locations, ship-type and
   manufacturer visibility and the concept-ship override; in the web, the pages *P4K-Import* (without the import
-  panels), *Sternenkarte*, *Shops*, *Items*, *Materialien* and *Orte*, the controls of *Schiffsdaten*
+  panels), *Sternenkarte verwalten*, *Shops*, *Items*, *Materialien* and *Orte*, the controls of *Schiffsdaten*
   and the live-sync room `catalogue-admin`.
 - **What stays Admin:** deleting a material, which removes every unit's minimum stock levels of it
   (REQ-ORG-028, REQ-INV-068); the P4K import (upload, preview, apply, mass guard, job list, the

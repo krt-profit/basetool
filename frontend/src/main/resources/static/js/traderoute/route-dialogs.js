@@ -28,13 +28,14 @@ import {
     showFrontendSuccessToast,
     showKrtConfirm,
 } from '/js/kernel/toast.js';
-import { storedRouteUrl } from '/js/traderoute/route-address.js';
-import { countSavedRoutes } from '/js/traderoute/route-reads.js';
+import { missionRoutesUrl, storedRouteUrl } from '/js/traderoute/route-address.js';
+import { countSavedRoutes, readUnitTargets } from '/js/traderoute/route-reads.js';
 import { clearState, liveOf, sourceOf, storeRoute } from '/js/traderoute/route-storing.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
 /** @import { LabelledKind } from '/js/traderoute/route-address.js' */
-/** @import { StorableRoute } from '/js/traderoute/route-storing.js' */
+/** @import { Beside } from '/js/traderoute/route-beside.js' */
+/** @import { StorableRoute, Storing } from '/js/traderoute/route-storing.js' */
 /** @import { ComputedRoute } from '/js/traderoute/route-work.js' */
 
 /** @typedef {ApiDto<'SavedRouteSummary'>} SavedRoute */
@@ -86,6 +87,41 @@ function prefill(field, title) {
 }
 
 /**
+ * Asks for a name and a note and stores a route.
+ *
+ * @param {string} title the suggested name
+ * @param {LabelledKind} kind the kind of stored route
+ * @param {Pick<Storing, 'url' | 'texts' | 'live'> & { payload: () => object }} target where it goes, and
+ *     what the request says besides the texts once the member sends it
+ * @param {Storing['onStored']} onStored hears of the answer
+ * @returns {HTMLElement} the line for the taken places, still empty
+ */
+function askForLabel(title, kind, { payload, ...target }, onStored) {
+    const name = /** @type {HTMLInputElement} */ (element('route-save-name'));
+    const note = /** @type {HTMLTextAreaElement} */ (element('route-save-note'));
+    prefill(name, title);
+    note.value = '';
+    element('route-save-note-hint').textContent = routeText(`note.${kind}`);
+    const count = element('route-save-count');
+    count.textContent = '';
+    count.classList.toggle('text-warning', false);
+    clearState('route-save');
+    onSubmit('route-save-form', (submitter) =>
+        storeRoute('route-save', {
+            ...target,
+            payload: { ...payload(), name: name.value.trim(), note: note.value.trim() || null },
+            submitter,
+            onStored: (stored) => {
+                krtModal.close('route-save-modal');
+                onStored(stored);
+            },
+        }),
+    );
+    krtModal.open('route-save-modal', { focus: name });
+    return count;
+}
+
+/**
  * Asks for a name and a note and saves a computed route or the one of a flight. The number of kept
  * routes is a hint, which is left out when it cannot be read.
  *
@@ -96,31 +132,17 @@ function prefill(field, title) {
  * @param {(route: SavedRoute) => void} onSaved hears of the saved route
  */
 export async function openSaveDialog(route, title, limit, onSaved) {
-    const name = /** @type {HTMLInputElement} */ (element('route-save-name'));
-    const note = /** @type {HTMLTextAreaElement} */ (element('route-save-note'));
-    prefill(name, title);
-    note.value = '';
-    const count = element('route-save-count');
-    count.textContent = '';
-    clearState('route-save');
-    onSubmit('route-save-form', async (submitter) => {
-        const { url, origin } =
-            'entryId' in route
-                ? { url: `${ROUTES}/flight-history/${route.entryId}/save`, origin: {} }
-                : { url: `${ROUTES}/saved`, origin: { source: sourceOf(route) } };
-        await storeRoute('route-save', {
-            url,
-            payload: { ...origin, name: name.value.trim(), note: note.value.trim() || null },
-            texts: { done: 'saved.done', failed: 'saved.failed' },
-            live: liveOf(route),
-            submitter,
-            onStored: (saved) => {
-                krtModal.close('route-save-modal');
-                onSaved(saved);
-            },
-        });
-    });
-    krtModal.open('route-save-modal', { focus: name });
+    const { url, payload } =
+        'entryId' in route
+            ? { url: `${ROUTES}/flight-history/${route.entryId}/save`, payload: () => ({}) }
+            : { url: `${ROUTES}/saved`, payload: () => ({ source: sourceOf(route) }) };
+    const texts = { done: 'saved.done', failed: 'saved.failed' };
+    const count = askForLabel(
+        title,
+        'saved',
+        { url, payload, texts, live: liveOf(route) },
+        onSaved,
+    );
     try {
         const saved = await countSavedRoutes();
         count.textContent = routeText('saved.places', saved, limit);
@@ -128,6 +150,33 @@ export async function openSaveDialog(route, title, limit, onSaved) {
     } catch (_ignored) {
         return;
     }
+}
+
+/**
+ * Asks for a name and a note and adds a computed route to a mission.
+ *
+ * @param {ComputedRoute} source the job result
+ * @param {string} title the suggested name
+ * @param {Extract<Beside, { kind: 'mission' }>} beside the mission's list
+ * @param {(route: ApiDto<'MissionRouteSummary'>) => void} onAdded hears of the mission route
+ */
+export function openMissionDialog(source, title, { missionId, routes, fleet }, onAdded) {
+    const { routesVersion, routes: held = [], limit } = routes;
+    const count = askForLabel(
+        title,
+        'mission',
+        {
+            url: missionRoutesUrl(missionId),
+            payload: () => ({ routesVersion, source, fleet }),
+            texts: { done: 'mission.added', failed: 'mission.failed' },
+            live: null,
+        },
+        (/** @type {ApiDto<'MissionRoutesResponse'>} */ stored) => {
+            const added = stored.routes?.at(-1);
+            if (added) onAdded(added);
+        },
+    );
+    count.textContent = routeText('mission.places', held.length, limit ?? 0);
 }
 
 /**
@@ -142,10 +191,9 @@ export async function openUnitDialog(route, title, unitId, onAdded) {
     const units = /** @type {HTMLSelectElement} */ (element('route-unit-unit'));
     const name = /** @type {HTMLInputElement} */ (element('route-unit-name'));
     const note = /** @type {HTMLTextAreaElement} */ (element('route-unit-note'));
-    /** @type {Required<ApiDto<'UnitRouteTarget'>>[]} */
     let targets;
     try {
-        targets = await krtFetch.getJson(`${ROUTES}/unit/targets`);
+        targets = await readUnitTargets(krtFetch);
     } catch (_ignored) {
         showFrontendErrorToast(routeText('unit.failed'));
         return;

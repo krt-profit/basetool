@@ -81,6 +81,7 @@ function site(answers = []) {
     const root = {
         hidden: true,
         addEventListener: () => {},
+        contains: () => false,
         querySelector: partOf,
         querySelectorAll: (selector) => [partOf(selector)],
         toggleAttribute: () => {},

@@ -20,6 +20,7 @@
 /** Tests of the member ratings on their pages and at the stops (REQ-TRADE-115 to REQ-TRADE-131). */
 
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { CHOICES, load, stop, trade } from './route-harness.mjs';
 
@@ -192,11 +193,13 @@ test('the shares of an availability follow each other in one bar', () => {
     );
 
     assert.deepEqual(
-        [...text.matchAll(/x="(\d+)" y="0" width="(\d+)"/g)].map(([, x, width]) => [x, width]),
+        [...text.matchAll(/meter__fill--(\w+)" data-krtm-width="(\d+)"/g)].map(
+            ([, tone, width]) => [tone, width],
+        ),
         [
-            ['0', '50'],
-            ['50', '20'],
-            ['70', '30'],
+            ['success', '50'],
+            ['warning', '20'],
+            ['danger', '30'],
         ],
     );
 });
@@ -378,4 +381,16 @@ test('a chosen terminal of the request leads to the page of its place, a commodi
         '#krt-icon-close',
     ]);
     assert.deepEqual(addresses(String(chips[1].innerHTML)), ['#krt-icon-close']);
+});
+
+test('a faulty commodity and the bug scale carry different names in both languages', () => {
+    for (const language of ['de', 'en']) {
+        const bundle = readFileSync(
+            new URL(`../src/main/resources/messages_${language}.properties`, import.meta.url),
+            'utf8',
+        );
+        const text = (key) => bundle.match(new RegExp(`^traderoute\\.page\\.${key}=(.+)$`, 'm'))[1];
+        assert.equal(text('scale\\.BUGS'), 'Bugs');
+        assert.doesNotMatch(text('warning\\.BUGGY'), /bug/i);
+    }
 });

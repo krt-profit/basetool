@@ -198,7 +198,7 @@ class P4kShipBaseRepairs {
       @NotNull Predicate<ShipType> retired,
       @NotNull P4kImportContext context) {
     UUID rowId = row.getId();
-    return !StringUtils.hasText(base.variantOf().value())
+    return base.headsGroup()
         && StringUtils.hasText(base.nameEn())
         && StringUtils.hasText(base.className())
         && P4kClosedSet.parse(P4kShipPlayability.class, base.playability())

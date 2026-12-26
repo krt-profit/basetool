@@ -81,21 +81,19 @@ test('deleting an entry asks first and draws the list again', async () => {
     const page = await openList({ [`DELETE ${ENTRY}`]: () => ({ status: 204 }) });
     page.say(false);
     await page.press('[data-route-row="delete-flight"]');
-    assert.match(page.did.confirms[0][1], new RegExp(TITLE));
+    assert.match(page.did.questions[0], new RegExp(TITLE));
     assert.deepEqual(page.asked(`DELETE ${ENTRY}`), []);
 
     page.say(true);
     await page.press('[data-route-row="delete-flight"]');
     assert.equal(page.asked(`DELETE ${ENTRY}`).length, 1);
-    assert.deepEqual(page.did.drawn, [
-        { section: 'flight-history', container: '#route-lists', fragmentValue: 'results' },
-    ]);
+    assert.deepEqual(page.did.swapped, ['#route-lists']);
 });
 
 test('an entry that could not be deleted stays', async () => {
     const page = await openList({ [`DELETE ${ENTRY}`]: () => ({ status: 503 }) });
     await page.press('[data-route-row="delete-flight"]');
-    assert.deepEqual(page.did.drawn, []);
+    assert.deepEqual(page.did.swapped, []);
     assert.equal(page.did.errors.length, 1);
 });
 
@@ -126,7 +124,7 @@ test('the route of an entry is saved under a name of its own', async () => {
     assert.equal(page.document.getElementById('route-save-name').value, TITLE);
     await save(page);
     assert.deepEqual(page.asked(`POST ${ENTRY}/save`).at(-1).payload, { name: 'Gold', note: null });
-    assert.equal(page.did.drawn.at(-1).section, 'saved');
+    assert.deepEqual(page.did.swapped, ['#route-lists']);
 
     await page.press('[data-testid="row-link"]');
     await page.part('save').onclick();

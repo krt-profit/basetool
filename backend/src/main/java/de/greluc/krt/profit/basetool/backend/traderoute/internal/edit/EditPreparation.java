@@ -24,6 +24,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteAlternativesReq
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteCandidatesRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteCargoMode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteEdit;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteEditStop;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteOptimiseRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteReplanRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
@@ -34,6 +35,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteChange;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteFigures;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteStop;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeSide;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.ResolvedRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteRequestResolver;
@@ -161,8 +163,39 @@ class EditPreparation {
   @NotNull
   PreparedEdit optimise(@NotNull RouteOptimiseRequest asked, @NotNull JobOwner owner) {
     EditDraft draft = draft(asked.edit(), owner);
-    requireRoute(draft);
     requireBase(draft);
+    return searchable(draft, owner);
+  }
+
+  /**
+   * Prepares the search for better stops around some of a stored route's.
+   *
+   * @param request the request to search with
+   * @param stored the stored route
+   * @param pinned the terminals of the route that keep their position
+   * @param owner who asks
+   * @return the checked edit
+   * @throws TradeRouteProblemException when the request names something that is gone, or the route
+   *     has more stops than a search plans
+   */
+  @NotNull
+  PreparedEdit optimise(
+      @NotNull RouteRequest request,
+      @NotNull TradeRoute stored,
+      @NotNull Set<UUID> pinned,
+      @NotNull JobOwner owner) {
+    List<RouteEditStop> stops =
+        stored.ownStops().stream()
+            .map(TradeRouteStop::terminalId)
+            .map(terminal -> new RouteEditStop(terminal, pinned.contains(terminal)))
+            .toList();
+    return searchable(
+        EditDraft.of(new RouteEdit(null, null, stops, null, null), request, stored), owner);
+  }
+
+  @NotNull
+  private PreparedEdit searchable(@NotNull EditDraft draft, @NotNull JobOwner owner) {
+    requireRoute(draft);
     int maxStops = Math.max(resolver.stopsOf(draft.request()), draft.stops().size());
     resolver.requireSearchable(maxStops);
     FlightCut cut = cutOf(draft);

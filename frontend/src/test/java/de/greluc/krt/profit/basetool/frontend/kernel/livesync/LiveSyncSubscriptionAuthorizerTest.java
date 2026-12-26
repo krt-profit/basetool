@@ -24,6 +24,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.ActiveSquadronRelayFilter;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendSideChannels;
 import de.greluc.krt.profit.basetool.frontend.kernel.livesync.LiveSyncSubscriptionAuthorizer.Decision;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
@@ -141,6 +142,30 @@ class LiveSyncSubscriptionAuthorizerTest {
     RecordedRequest request = server.takeRequest(2, TimeUnit.SECONDS);
     assertThat(request).isNotNull();
     assertThat(request.getPath()).isEqualTo("/api/v1/trade-routes/unit?orgUnitId=" + unit);
+  }
+
+  @Test
+  void theRoomOfAllUnitsRoutesAdmitsOnlyWhoReadsEveryUnit() throws Exception {
+    LiveSyncTopic topic = LiveSyncTopic.parse("traderoutes-units");
+    for (String body : List.of("{\"everyUnit\":true}", "{\"everyUnit\":false}", "{}")) {
+      server.enqueue(
+          new MockResponse()
+              .setResponseCode(200)
+              .setHeader("Content-Type", "application/json")
+              .setBody(body));
+    }
+    server.enqueue(new MockResponse().setResponseCode(403));
+
+    assertThat(authorizer.authorize(topic, TOKEN, PIN)).isEqualTo(Decision.ALLOW);
+    assertThat(authorizer.authorize(topic, TOKEN, PIN)).isEqualTo(Decision.DENY);
+    assertThat(authorizer.authorize(topic, TOKEN, PIN)).isNotEqualTo(Decision.ALLOW);
+    assertThat(authorizer.authorize(topic, TOKEN, PIN)).isEqualTo(Decision.DENY);
+
+    RecordedRequest request = server.takeRequest(2, TimeUnit.SECONDS);
+    assertThat(request).isNotNull();
+    assertThat(request.getPath()).isEqualTo("/api/v1/trade-routes/unit/reach");
+    assertThat(request.getHeader(ActiveSquadronRelayFilter.ACTIVE_ORG_UNIT_HEADER))
+        .isEqualTo(PIN.toString());
   }
 
   @Test

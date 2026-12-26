@@ -28,6 +28,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteOfferFilters;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeSide;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteQuery;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteShip;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.loading.BoxRate;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -66,6 +67,23 @@ class RoutePlanTest {
     assertThat(plan.profit()).isEqualTo(20 * 100 * 100);
     assertThat(plan.stops()).extracting(PlannedStop::loadingSeconds).containsExactly(120.0, 120.0);
     assertThat(plan.seconds()).hasValue(2 * OVERHEAD + LEG + 2 * 120);
+  }
+
+  @Test
+  void whatTheTerminalAsksForLoadingIsShownAndNotTakenFromTheProfit() {
+    HandMadeMarket market =
+        new HandMadeMarket()
+            .terminal(1, 11, AUTO)
+            .terminal(2, 12, AUTO)
+            .sells(1, ORE, 100, 50)
+            .buys(2, ORE, 200, 50);
+    long fee = 5_000 + 20 * 7;
+    market.asks(new BoxRate(5_000, Map.of(1, 7.0)));
+
+    RoutePlan plan = best(market, RouteObjective.MAX_PROFIT, 2, false, ship(20));
+
+    assertThat(plan.stops()).extracting(PlannedStop::autoLoadFee).containsExactly(fee, fee);
+    assertThat(plan.profit()).isEqualTo(20 * 100 * 100);
   }
 
   @Test

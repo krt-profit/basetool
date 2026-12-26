@@ -92622,6 +92622,374 @@
         "x-domain" : "starmap"
       }
     },
+    "/api/v1/starmap/matches/commodity" : {
+      "get" : {
+        "operationId" : "getCommodityOffers",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "query",
+          "name" : "side",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "BUY", "SELL" ]
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/StarmapOffersDto"
+                }
+              }
+            },
+            "description" : "OK",
+            "headers" : {
+              "Cache-Control" : {
+                "description" : "Caching policy: private, no-store",
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            }
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Too Many Requests: a rate limit was exceeded (RATE_LIMIT_EXCEEDED); Retry-After says how many seconds to wait",
+            "headers" : {
+              "Retry-After" : {
+                "$ref" : "#/components/headers/Retry-After"
+              },
+              "X-Rate-Limit-Limit" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Limit"
+              },
+              "X-Rate-Limit-Remaining" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Remaining"
+              },
+              "X-Rate-Limit-Retry-After-Seconds" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Retry-After-Seconds"
+              }
+            }
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "tags" : [ "starmap" ],
+        "x-domain" : "starmap"
+      }
+    },
+    "/api/v1/starmap/matches/item" : {
+      "get" : {
+        "operationId" : "getItemOffers",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/StarmapOffersDto"
+                }
+              }
+            },
+            "description" : "OK",
+            "headers" : {
+              "Cache-Control" : {
+                "description" : "Caching policy: private, no-store",
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            }
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Too Many Requests: a rate limit was exceeded (RATE_LIMIT_EXCEEDED); Retry-After says how many seconds to wait",
+            "headers" : {
+              "Retry-After" : {
+                "$ref" : "#/components/headers/Retry-After"
+              },
+              "X-Rate-Limit-Limit" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Limit"
+              },
+              "X-Rate-Limit-Remaining" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Remaining"
+              },
+              "X-Rate-Limit-Retry-After-Seconds" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Retry-After-Seconds"
+              }
+            }
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "tags" : [ "starmap" ],
+        "x-domain" : "starmap"
+      }
+    },
+    "/api/v1/starmap/matches/stock" : {
+      "get" : {
+        "operationId" : "getStockPlaces",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "block",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "OWN", "UNIT" ]
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/StarmapStockPlacesDto"
+                }
+              }
+            },
+            "description" : "OK",
+            "headers" : {
+              "Cache-Control" : {
+                "description" : "Caching policy: private, no-store",
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            }
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Too Many Requests: a rate limit was exceeded (RATE_LIMIT_EXCEEDED); Retry-After says how many seconds to wait",
+            "headers" : {
+              "Retry-After" : {
+                "$ref" : "#/components/headers/Retry-After"
+              },
+              "X-Rate-Limit-Limit" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Limit"
+              },
+              "X-Rate-Limit-Remaining" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Remaining"
+              },
+              "X-Rate-Limit-Retry-After-Seconds" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Retry-After-Seconds"
+              }
+            }
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "tags" : [ "starmap" ],
+        "x-domain" : "starmap"
+      }
+    },
     "/api/v1/starmap/measurements" : {
       "post" : {
         "operationId" : "measure",
@@ -93644,6 +94012,135 @@
                 }
               }
             }
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Too Many Requests: a rate limit was exceeded (RATE_LIMIT_EXCEEDED); Retry-After says how many seconds to wait",
+            "headers" : {
+              "Retry-After" : {
+                "$ref" : "#/components/headers/Retry-After"
+              },
+              "X-Rate-Limit-Limit" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Limit"
+              },
+              "X-Rate-Limit-Remaining" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Remaining"
+              },
+              "X-Rate-Limit-Retry-After-Seconds" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Retry-After-Seconds"
+              }
+            }
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "tags" : [ "starmap" ],
+        "x-domain" : "starmap"
+      }
+    },
+    "/api/v1/starmap/redirects/{id}" : {
+      "get" : {
+        "operationId" : "getRedirect",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/StarmapRedirectDto"
+                }
+              }
+            },
+            "description" : "OK",
+            "headers" : {
+              "Cache-Control" : {
+                "description" : "Caching policy: no-cache, must-revalidate",
+                "schema" : {
+                  "type" : "string"
+                }
+              },
+              "ETag" : {
+                "description" : "Entity Tag for conditional requests",
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            }
+          },
+          "304" : {
+            "description" : "Not Modified (ETag/If-None-Match)"
           },
           "400" : {
             "content" : {
@@ -104129,6 +104626,121 @@
           "bearer-jwt" : [ ]
         } ],
         "summary" : "Add a computed or a saved route to a unit's list.",
+        "tags" : [ "traderoute" ],
+        "x-domain" : "traderoute"
+      }
+    },
+    "/api/v1/trade-routes/unit/reach" : {
+      "get" : {
+        "operationId" : "readUnitRouteReach",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UnitRouteReach"
+                }
+              }
+            },
+            "description" : "The caller's reach.",
+            "headers" : {
+              "Cache-Control" : {
+                "description" : "Caching policy: private, no-store",
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            }
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Too Many Requests: a rate limit was exceeded (RATE_LIMIT_EXCEEDED); Retry-After says how many seconds to wait",
+            "headers" : {
+              "Retry-After" : {
+                "$ref" : "#/components/headers/Retry-After"
+              },
+              "X-Rate-Limit-Limit" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Limit"
+              },
+              "X-Rate-Limit-Remaining" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Remaining"
+              },
+              "X-Rate-Limit-Retry-After-Seconds" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Retry-After-Seconds"
+              }
+            }
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "security" : [ {
+          "bearer-jwt" : [ ]
+        } ],
+        "summary" : "Tell whether the caller reads the routes of every unit.",
         "tags" : [ "traderoute" ],
         "x-domain" : "traderoute"
       }
@@ -115394,6 +116006,22 @@
         },
         "required" : [ "keys", "version" ]
       },
+      "Hold" : {
+        "type" : "object",
+        "properties" : {
+          "dataset" : {
+            "type" : "string"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "MANUFACTURER", "ITEM", "SHIP", "COMMODITY", "BLUEPRINT", "STARMAP_OBJECT", "SHOP", "RESOURCE_GROUP", "BLUEPRINT_CATEGORY", "SHIP_PLEDGE", "REPUTATION_STANDING", "REPUTATION_SCOPE", "REPUTATION_CONTEXT", "FACTION_REPUTATION", "REPUTATION_PERK_LIST", "GAME_FACTION", "BLUEPRINT_POOL", "CONTRACT", "CONTRACT_SCENARIO", "RESOURCE_TYPE", "CARGO_LOADING_RULE" ]
+          },
+          "known" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
       "HomeLocationOptionDto" : {
         "type" : "object",
         "properties" : {
@@ -116407,7 +117035,7 @@
       "ItemShopAvailabilityDto" : {
         "type" : "object",
         "properties" : {
-          "entityName" : {
+          "name" : {
             "type" : "string"
           },
           "placeName" : {
@@ -116416,17 +117044,11 @@
           "placeNameDe" : {
             "type" : "string"
           },
-          "registryName" : {
-            "type" : "string"
-          },
           "shopId" : {
             "type" : "string",
             "format" : "uuid"
           },
           "starSystem" : {
-            "type" : "string"
-          },
-          "terminalName" : {
             "type" : "string"
           }
         }
@@ -120590,6 +121212,9 @@
       "MapShopFacts" : {
         "type" : "object",
         "properties" : {
+          "gameName" : {
+            "type" : "string"
+          },
           "id" : {
             "type" : "string",
             "format" : "uuid"
@@ -120601,6 +121226,19 @@
             "type" : "string"
           },
           "terminalId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }
+      },
+      "MapStockCount" : {
+        "type" : "object",
+        "properties" : {
+          "entries" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "placeId" : {
             "type" : "string",
             "format" : "uuid"
           }
@@ -123298,6 +123936,16 @@
             "maxItems" : 10,
             "minItems" : 1
           },
+          "pinnedTerminalIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            },
+            "maxItems" : 500,
+            "minItems" : 0,
+            "uniqueItems" : true
+          },
           "routeId" : {
             "type" : "string",
             "format" : "uuid"
@@ -125690,6 +126338,9 @@
       "P4kImportJobDto" : {
         "type" : "object",
         "properties" : {
+          "applied" : {
+            "type" : "boolean"
+          },
           "buildCheck" : {
             "$ref" : "#/components/schemas/BuildCheck"
           },
@@ -125702,6 +126353,10 @@
           },
           "errorMessage" : {
             "type" : "string"
+          },
+          "failureReason" : {
+            "type" : "string",
+            "enum" : [ "INTERRUPTED", "CATALOGUE_LOCKED", "OLDER_BUILD", "SAME_BUILD", "UNREADABLE", "TOO_LARGE", "UNSUPPORTED" ]
           },
           "fileSizeBytes" : {
             "type" : "integer",
@@ -125718,6 +126373,9 @@
           "kind" : {
             "type" : "string",
             "enum" : [ "PREVIEW", "APPLY" ]
+          },
+          "outdated" : {
+            "type" : "boolean"
           },
           "overrideAppliedBuild" : {
             "type" : "boolean"
@@ -125748,6 +126406,10 @@
       "P4kImportResultDto" : {
         "type" : "object",
         "properties" : {
+          "basedOnRunId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
           "blueprintCategories" : {
             "$ref" : "#/components/schemas/Counts"
           },
@@ -125794,6 +126456,10 @@
           "manufacturers" : {
             "$ref" : "#/components/schemas/Counts"
           },
+          "massGuardIgnored" : {
+            "type" : "string",
+            "enum" : [ "PREVIEW_OUTDATED", "PREVIEW_UNREADABLE", "REMOVAL_GREW" ]
+          },
           "massGuardPercent" : {
             "type" : "integer",
             "format" : "int32"
@@ -125828,6 +126494,12 @@
           },
           "shops" : {
             "$ref" : "#/components/schemas/Counts"
+          },
+          "standingHolds" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Hold"
+            }
           },
           "starmapObjects" : {
             "$ref" : "#/components/schemas/Counts"
@@ -132269,6 +132941,11 @@
             },
             "uniqueItems" : true
           },
+          "gameVersion" : {
+            "type" : "string",
+            "maxLength" : 32,
+            "minLength" : 0
+          },
           "itemId" : {
             "type" : "string",
             "format" : "uuid"
@@ -133980,6 +134657,10 @@
           "loaner" : {
             "type" : "boolean"
           },
+          "locationId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
           "locationName" : {
             "type" : "string"
           },
@@ -134381,6 +135062,43 @@
           }
         }
       },
+      "StarmapOfferDto" : {
+        "type" : "object",
+        "properties" : {
+          "age" : {
+            "type" : "string",
+            "enum" : [ "FRESH", "STALE", "EXPIRED" ]
+          },
+          "placeId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "price" : {
+            "type" : "number"
+          },
+          "reportedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "StarmapOffersDto" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "nameDe" : {
+            "type" : "string"
+          },
+          "offers" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/StarmapOfferDto"
+            }
+          }
+        }
+      },
       "StarmapPlaceDto" : {
         "type" : "object",
         "properties" : {
@@ -134505,6 +135223,15 @@
         },
         "required" : [ "starmapObjectGuid" ]
       },
+      "StarmapRedirectDto" : {
+        "type" : "object",
+        "properties" : {
+          "objectId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }
+      },
       "StarmapResponse" : {
         "type" : "object",
         "properties" : {
@@ -134538,6 +135265,10 @@
           },
           "name" : {
             "type" : "string"
+          },
+          "shopCount" : {
+            "type" : "integer",
+            "format" : "int32"
           },
           "terminalKind" : {
             "type" : "string",
@@ -134598,6 +135329,32 @@
             "items" : {
               "$ref" : "#/components/schemas/StarmapStockSectionDto"
             }
+          }
+        }
+      },
+      "StarmapStockPlacesDto" : {
+        "type" : "object",
+        "properties" : {
+          "sections" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/StarmapStockPlacesSectionDto"
+            }
+          }
+        }
+      },
+      "StarmapStockPlacesSectionDto" : {
+        "type" : "object",
+        "properties" : {
+          "places" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/MapStockCount"
+            }
+          },
+          "section" : {
+            "type" : "string",
+            "enum" : [ "OWN_LAGER", "OWN_INVENTORY", "OWN_SHIPS", "OWN_REFINERY_ORDERS", "UNIT_LAGER", "UNIT_REFINERY_ORDERS" ]
           }
         }
       },
@@ -135179,6 +135936,10 @@
             "enum" : [ "SWEPT", "SKIPPED_PARTIAL", "SKIPPED_EMPTY", "SKIPPED_DUPLICATE_GUID", "SKIPPED_MASS_GUARD" ]
           },
           "reappeared" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "stored" : {
             "type" : "integer",
             "format" : "int32"
           },
@@ -135872,6 +136633,9 @@
             "$ref" : "#/components/schemas/TradeRouteOnwardHop"
           },
           "overTimeLimit" : {
+            "type" : "boolean"
+          },
+          "pricesExpired" : {
             "type" : "boolean"
           },
           "rank" : {
@@ -136776,6 +137540,14 @@
           },
           "route" : {
             "$ref" : "#/components/schemas/UnitRouteSummary"
+          }
+        }
+      },
+      "UnitRouteReach" : {
+        "type" : "object",
+        "properties" : {
+          "everyUnit" : {
+            "type" : "boolean"
           }
         }
       },

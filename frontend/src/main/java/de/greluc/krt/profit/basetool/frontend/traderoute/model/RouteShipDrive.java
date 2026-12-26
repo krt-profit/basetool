@@ -33,6 +33,7 @@ import java.util.UUID;
  * @param crafted whether crafting changed its speed
  * @param estimates why the values are an estimate, empty when they are the drive's own
  * @param values the values the flight times follow from
+ * @param gameVersion the game version of the drive data, or {@code null} when nothing states it
  */
 @DtoMirror
 public record RouteShipDrive(
@@ -40,4 +41,5 @@ public record RouteShipDrive(
     @BackendEnumAsString String source,
     boolean crafted,
     Set<String> estimates,
-    QuantumDrive values) {}
+    QuantumDrive values,
+    String gameVersion) {}

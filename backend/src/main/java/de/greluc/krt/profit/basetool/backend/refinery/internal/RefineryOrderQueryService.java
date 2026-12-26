@@ -38,6 +38,7 @@ import de.greluc.krt.profit.basetool.backend.refinery.api.RefineryYieldBonusDto;
 import de.greluc.krt.profit.basetool.backend.scope.api.AccessGateService;
 import de.greluc.krt.profit.basetool.backend.scope.api.RequestScopeResolver;
 import de.greluc.krt.profit.basetool.backend.scope.api.ScopePredicate;
+import de.greluc.krt.profit.basetool.backend.starmap.api.MapStockCount;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.EnumSet;
@@ -110,6 +111,27 @@ public class RefineryOrderQueryService implements CraftabilityYieldSource {
     ScopePredicate scope = listScope(onlyMine);
     return refineryOrderRepository.findListLocations(
         onlyMine, userId, scope.adminAllScope(), scope.activeOrgUnitId(), scope.memberOrgUnitIds());
+  }
+
+  /**
+   * Counts the orders the list can show by their storage place (REQ-MAP-021).
+   *
+   * @param userId the caller's identifier
+   * @param onlyMine whether only the caller's own orders count
+   * @param statuses the statuses to count
+   * @return each place with an order once
+   */
+  @NotNull
+  public List<MapStockCount> countByLocation(
+      @NotNull UUID userId, boolean onlyMine, @NotNull List<RefineryOrderStatus> statuses) {
+    ScopePredicate scope = listScope(onlyMine);
+    return refineryOrderRepository.countByLocation(
+        onlyMine,
+        userId,
+        statuses,
+        scope.adminAllScope(),
+        scope.activeOrgUnitId(),
+        scope.memberOrgUnitIds());
   }
 
   /**

@@ -95,7 +95,7 @@ export function stopTime({
         surchargeSeconds > 0 && routeText('time.surcharge', duration(surchargeSeconds)),
     ].filter(Boolean);
     const reasons = estimates.map(estimateText).join(', ');
-    return krtHtml`<p class="route-stop__time">${routeText(
+    return krtHtml`<p class="trade-stop__time">${routeText(
         'time.stop',
         duration(overheadSeconds + surchargeSeconds + loadingSeconds),
     )}${parts.length > 0 ? krtHtml` <span class="text-muted">(${parts.join(' + ')})</span>` : ''} ${

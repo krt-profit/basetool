@@ -108,8 +108,7 @@ test('a reason for an estimate the page has no words for stands as another reaso
     const state = flight(['a', 'b'], { step: 1 });
     state.route.legs = [leg({ estimates: ['SUBSTITUTE_VALUES'] })];
     const { view, window, held, signal } = await openFlight(state);
-    const reason = () =>
-        view().querySelector('.flight-step__figures .route-mark').getAttribute('title');
+    const reason = () => view().querySelector('.flight-step__figures .chip').getAttribute('title');
     assert.match(reason(), /^estimate\.SUBSTITUTE_VALUES</);
     const texts = window.krtRouteI18n;
     window.krtRouteI18n = new Proxy(

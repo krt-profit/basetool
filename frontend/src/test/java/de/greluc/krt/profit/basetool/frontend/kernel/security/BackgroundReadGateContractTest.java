@@ -45,8 +45,11 @@ import org.junit.jupiter.api.Test;
  */
 class BackgroundReadGateContractTest {
 
-  /** The polled P4K import module. */
+  /** The P4K import page's module. */
   private static final String P4K_MODULE = "/static/js/catalogue/p4k-import.js";
+
+  /** The poll of the P4K import page's job list. */
+  private static final String P4K_POLL_MODULE = "/static/js/catalogue/p4k-job-poll.js";
 
   /** The notification bell + unread-badge module. */
   private static final String NOTIFICATIONS_MODULE = "/static/js/notification/notifications.js";
@@ -133,9 +136,9 @@ class BackgroundReadGateContractTest {
   private static final Pattern NOTIFICATIONS_GATE_BRANCH =
       Pattern.compile("if \\(!res\\) \\{(.*?)return fallback;", Pattern.DOTALL);
 
-  /** The gated-answer branch of the {@code p4k-import.js} reader. */
-  private static final Pattern P4K_GATE_BRANCH =
-      Pattern.compile("if \\(!resp\\) return gateTookOver\\(\\);");
+  /** The gate callback of the read helper in {@code p4k-import.js}. */
+  private static final Pattern P4K_GATE_CALLBACK =
+      Pattern.compile("\\.get\\(url, [^)]*onGate: gateTookOver\\b");
 
   /**
    * No script besides the transport and the beacon issues a raw request, and no template's inline
@@ -247,8 +250,8 @@ class BackgroundReadGateContractTest {
     assertThat(count(P4K_READ_CALL, module))
         .as("the list poll and the apply dialog's job read")
         .isEqualTo(2);
-    assertThat(P4K_GATE_BRANCH.matcher(module).find())
-        .as("a gated answer must reach gateTookOver(), which disarms the poll")
+    assertThat(P4K_GATE_CALLBACK.matcher(module).find())
+        .as("a gate that leaves the page must reach gateTookOver(), which disarms the poll")
         .isTrue();
   }
 
@@ -270,28 +273,31 @@ class BackgroundReadGateContractTest {
   }
 
   /**
-   * The P4K poll must be able to stop itself. {@code pollControl} is reached only on the success
-   * path, so the "not job data" branch is the single place an armed timer can be disarmed after a
-   * refusal — and a 3 s timer that cannot disarm is what turned one refusal into an endless loop.
+   * The P4K poll must be able to stop itself: on an answer that is not job data, of which it takes
+   * a bounded number, and for good when a gate takes the page over.
    *
    * @throws IOException if the module cannot be read from the classpath
    */
   @Test
   void theP4kPoll_disarmsItsOwnInterval() throws IOException {
-    String module = readResource(P4K_MODULE);
+    assertThat(readResource(P4K_MODULE))
+        .as("a gate that leaves the page must end the poll")
+        .contains("gated = true;\n    jobPoll.leave();")
+        .doesNotContain("setInterval(");
+    String module = readResource(P4K_POLL_MODULE);
 
     Matcher branch = NOT_JOB_DATA_BRANCH.matcher(module);
     assertThat(branch.find())
-        .as("the !Array.isArray(jobs) branch not found in %s (anchor renamed?)", P4K_MODULE)
+        .as("the !Array.isArray(jobs) branch not found in %s (anchor renamed?)", P4K_POLL_MODULE)
         .isTrue();
     assertThat(branch.group(1))
-        .as("an answer that is not job data must disarm the poll before bailing out")
+        .as("too many answers that are not job data must disarm the poll before bailing out")
         .contains("stopPolling()");
     assertThat(count(Pattern.compile("clearInterval\\("), module))
         .as("clearInterval must live in stopPolling alone, so every bail-out shares one disarm")
         .isEqualTo(1);
     assertThat(count(Pattern.compile("setInterval\\("), module))
-        .as("the poll must be armed in exactly one place (pollControl)")
+        .as("the poll must be armed in exactly one place (startPolling)")
         .isEqualTo(1);
   }
 

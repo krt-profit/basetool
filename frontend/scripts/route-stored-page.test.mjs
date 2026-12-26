@@ -130,7 +130,7 @@ test('a route revoked while it shows stays on the page', async () => {
 
     assert.equal(isUnknown(page), false);
     assert.deepEqual(page.did.opened, []);
-    assert.equal(page.document.querySelectorAll('.route-stop').length, 2);
+    assert.equal(page.document.querySelectorAll('.trade-stop').length, 2);
     assert.match(page.document.getElementById('route-status').textContent, /gone/);
 });
 

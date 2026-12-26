@@ -424,6 +424,7 @@ class RouteReopeningTest {
     when(jobs.start(any(), any())).thenAnswer(call -> run(call.getArgument(0)));
     RouteDescriber describer = new RouteDescriber(today);
     RouteDiffer differ = new RouteDiffer(market(1));
+    Clock clock = Clock.fixed(RouteWorld.NOW, ZoneOffset.UTC);
     return new RouteReopening(
         budget,
         fleet,
@@ -433,11 +434,11 @@ class RouteReopeningTest {
             new RouteComputation(properties),
             describer,
             differ,
-            new StopChoices(describer, differ, today)),
+            new StopChoices(describer, differ, today, clock)),
         new RouteDeviations(properties),
         today::data,
         jobs,
-        Clock.fixed(RouteWorld.NOW, ZoneOffset.UTC));
+        clock);
   }
 
   private RouteJob run(RouteTask task) {

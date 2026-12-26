@@ -140,6 +140,12 @@ class AdminP4kImportPageControllerMvcTest {
             "id=\"krt-p4k-review-reason\"",
             "id=\"krt-p4k-review-detail\"",
             "id=\"krt-p4k-mark-anyway\"",
+            "id=\"krt-p4k-mass-guard-outdated\"",
+            "id=\"krt-p4k-mass-guard-ignored\"",
+            "id=\"krt-p4k-result-holds\"",
+            "'massGuardIgnored.PREVIEW_OUTDATED': ",
+            "'massGuardIgnored.REMOVAL_GREW': ",
+            "'massGuardIgnored.PREVIEW_UNREADABLE': ",
             "/js/catalogue/p4k-report.js",
             "Trotzdem markieren und entfernen",
             "'table.cargoGrids': \"Frachtgitter\"",
@@ -211,8 +217,8 @@ class AdminP4kImportPageControllerMvcTest {
             "'reason.CORRECTION_SOURCE_FIXED': \"Korrektur: Spieldaten tragen jetzt den"
                 + " korrigierten Wert\"",
             "'reason.CORRECTION_RAW_CHANGED': \"Korrektur: Rohwert hat sich ge",
-            "'reason.CORRECTION_TARGET_MISSING': \"Korrektur: Feld im Datensatz nicht mehr"
-                + " vorhanden\"",
+            "'reason.CORRECTION_TARGET_MISSING': \"Korrektur in diesem Import nicht angewandt: Feld"
+                + " nicht sicher gefunden oder Wert nicht speicherbar\"",
             "'actionLift': \"Korrektur aufheben\"",
             "'toastLifted': \"Fall erledigt: Korrektur aufgehoben.\"");
   }
@@ -234,8 +240,8 @@ class AdminP4kImportPageControllerMvcTest {
             "'kind.STARMAP_OBJECT': \"Sternenkarten-Objekt\"",
             "'reason.STARMAP_LINK_AMBIGUOUS': \"UEX-Ort passt zu mehreren Sternenkarten-Objekten\"",
             "'reason.STARMAP_LINK_NOT_FOUND': \"UEX-Ort passt zu keinem Sternenkarten-Objekt\"",
-            "'reason.STARMAP_LINK_PROTECTED': \"UEX-Ort mit Lagerort: der Import w\\u00FCrde seine"
-                + " Verkn\\u00FCpfung \\u00E4ndern\"",
+            "'reason.STARMAP_LINK_PROTECTED': \"UEX-Ort mit Lagerort: passt nicht mehr eindeutig zu"
+                + " seinem Sternenkarten-Objekt\"",
             "'reason.STORAGE_REGISTRATION_GONE': \"Lagerort ohne Spielerlager im Spiel\"");
   }
 

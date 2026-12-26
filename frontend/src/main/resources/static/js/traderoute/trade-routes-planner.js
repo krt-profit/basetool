@@ -30,6 +30,7 @@ import { askAboutConflict } from '/js/traderoute/route-conflict-dialog.js';
 import { editDialogs } from '/js/traderoute/route-edit-dialogs.js';
 import {
     openCodeDialog,
+    openMissionDialog,
     openSaveDialog,
     openShareDialog,
     openUnitDialog,
@@ -48,7 +49,8 @@ import { openStopTimes } from '/js/traderoute/route-stop-times.js';
 import { readForm, readWork, storeForm, storeWork, workOf } from '/js/traderoute/route-work.js';
 
 /** @import { RouteEditor } from '/js/traderoute/route-editor.js' */
-/** @import { AddedToUnit, SavedAs } from '/js/traderoute/route-planner.js' */
+/** @import { Beside } from '/js/traderoute/route-beside.js' */
+/** @import { AddedToMission, AddedToUnit, SavedAs } from '/js/traderoute/route-planner.js' */
 /** @import { RouteView } from '/js/traderoute/route-view.js' */
 /** @import { RouteWork } from '/js/traderoute/route-work.js' */
 
@@ -100,7 +102,7 @@ async function showSavedCount() {
  * Lets the request box open and close on narrow pages.
  *
  * @param {boolean} collapsed whether it starts closed
- * @returns {() => void} closes it on a narrow page
+ * @returns {{ open: () => void, close: () => void }} opens it, and closes it on a narrow page
  */
 function bindRequestBox(collapsed) {
     const box = part('route-request');
@@ -119,8 +121,16 @@ function bindRequestBox(collapsed) {
         if (wide.matches) show(true);
     });
     show(wide.matches || !collapsed);
-    return () => {
-        if (!wide.matches) show(false);
+    return {
+        open: () => show(true),
+        close: () => {
+            if (wide.matches) return;
+            const focused = box.contains(document.activeElement);
+            show(false);
+            if (focused) {
+                /** @type {HTMLElement} */ (box.querySelector('[data-route-box="open"]')).focus();
+            }
+        },
     };
 }
 
@@ -164,6 +174,21 @@ async function toUnit(view, onAdded) {
     );
 }
 
+/**
+ * Opens the dialog that adds the shown route to the mission it came from.
+ *
+ * @param {RouteView} view the result
+ * @param {Extract<Beside, { kind: 'mission' }>} beside the mission's list
+ * @param {AddedToMission} onAdded hears of the mission route
+ */
+async function toMission(view, beside, onAdded) {
+    const { route } = (await view.storable()) ?? {};
+    if (!route) return;
+    openMissionDialog(route, view.work.source?.name ?? view.title(), beside, (added) =>
+        onAdded(added, route),
+    );
+}
+
 /** Takes the opened route out of the address, so a reload shows the working state of the tab. */
 function forgetOpened() {
     const { pathname, hash } = window.location;
@@ -190,7 +215,7 @@ async function start() {
     const result = part('route-result');
     const { savedRoute, flownFlight, liveSyncTopic } = page.dataset;
     const work = startingWork(choices.limits.historySteps);
-    const collapse = bindRequestBox(
+    const requestBox = bindRequestBox(
         window.location.hash !== SHIPS && (Boolean(savedRoute || flownFlight) || work.job !== null),
     );
     const planner = new RoutePlanner(
@@ -208,6 +233,7 @@ async function start() {
         {
             fetch: krtFetch,
             readDrives,
+            openRequest: requestBox.open,
             keepForm: (draft) => {
                 storeForm(browserStorage, draft);
                 storeRouteAvoidances(browserStorage, draft.avoided);
@@ -223,6 +249,7 @@ async function start() {
             fly: async (view) => {
                 if (await fly(view)) await openFlight();
             },
+            toMission,
             follow: bindStopIndex(result),
             ratings: { read: readRatings, report: openReportDialog },
         },
@@ -230,17 +257,15 @@ async function start() {
     const openFlight = () =>
         continueFlight(choices, async (request, terminalId) => {
             const built = await planner.buildOn(request, terminalId);
-            if (built) collapse();
+            if (built) requestBox.close();
             return built;
         });
     part('route-content').hidden = false;
-    part('route-search').addEventListener('click', () => {
-        collapse();
-        planner.search();
+    part('route-search').addEventListener('click', async () => {
+        if (await planner.search()) requestBox.close();
     });
-    part('route-build').addEventListener('click', () => {
-        if (work.draft.startTerminalId) collapse();
-        planner.build();
+    part('route-build').addEventListener('click', async () => {
+        if (await planner.build()) requestBox.close();
     });
     part('route-reset').addEventListener('click', () => planner.reset());
     part('route-times').addEventListener('click', () => openStopTimes());

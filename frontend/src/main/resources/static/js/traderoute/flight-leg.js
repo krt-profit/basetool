@@ -102,7 +102,7 @@ export function nextStops({ flight, ship }, all) {
         : stops.slice(0, NEXT_STOPS)
     ).map(
         ({ terminalName }, index) =>
-            krtHtml`<li class="flight-next__stop"><span class="route-stop__number" aria-hidden="true">${
+            krtHtml`<li class="flight-next__stop"><span class="trade-stop__number" aria-hidden="true">${
                 first + index + 1
             }</span><div><strong>${terminalName}</strong>${nextLoads(flight, first + index, ship)}</div></li>`,
     )}</ol>${

@@ -20,8 +20,10 @@
 /** The page of a place with its danger, its terminals and what the member reports (REQ-TRADE-129). */
 
 import { krtFetch } from '/js/kernel/krt-fetch.js';
-import { krtHtml } from '/js/kernel/krt-html.js';
+import { applyWidths } from '/js/kernel/inline-style-apply.js';
+import { patchHtml } from '/js/kernel/krt-patch.js';
 import { showFrontendSuccessToast, showKrtConfirm } from '/js/kernel/toast.js';
+import { heldDraw } from '/js/traderoute/held-draw.js';
 import { bugsOf, dangerOf, objectKey, placesOf } from '/js/traderoute/rating-objects.js';
 import { commoditySide, placeCards, placeFacts } from '/js/traderoute/rating-pages.js';
 import { openReportDialog } from '/js/traderoute/rating-report.js';
@@ -48,38 +50,90 @@ const page = placePart('page');
 let shown =
     /** @type {{ place: RatedPlace, choices: RouteChoices, ratings: StopRatings } | null} */ (null);
 
+/** Counts the reads, so that an older answer cannot replace a newer one. */
+let turn = 0;
+
+/** The object the member just reported on, whose line takes the focus with the next drawing. */
+let reported = /** @type {string | null} */ (null);
+
+/**
+ * Finds the buttons of an object, the one that has the focus first.
+ *
+ * @param {HTMLElement} cards the cards
+ * @returns {string[]} selectors; none while no object's button has the focus
+ */
+function focusedButtons(cards) {
+    const button = /** @type {HTMLElement | null} */ (document.activeElement);
+    if (!button || !cards.contains(button)) return [];
+    const { ratingReport, ratingReset } = button.dataset;
+    if (ratingReset) return [`[data-rating-reset="${ratingReset}"]`, reportButton(ratingReset)];
+    return ratingReport ? [reportButton(ratingReport)] : [];
+}
+
+/**
+ * Names the button that reports on an object.
+ *
+ * @param {string} key the name of the object
+ * @returns {string} its selector
+ */
+function reportButton(key) {
+    return `[data-rating-report="${key}"]`;
+}
+
+/**
+ * Keeps the focus at an object whose line may have moved. In a closed fold its summary stands for
+ * the line.
+ *
+ * @param {HTMLElement} cards the drawn cards
+ * @param {string[]} buttons the selectors of the object's buttons, the wanted one first
+ */
+function keepFocus(cards, buttons) {
+    const target = buttons.map((button) => cards.querySelector(button)).find(Boolean);
+    const summary = target?.closest('details:not([open])')?.querySelector('summary');
+    const next = /** @type {HTMLElement | null | undefined} */ (summary ?? target);
+    if (next !== document.activeElement) next?.focus();
+}
+
 /** Reads the place and draws it, or says that there is none or that reading failed. */
 async function start() {
     const lost = placePart('lost');
+    turn += 1;
+    const asked = turn;
     try {
         const choices = await readPlaceChoices();
+        if (asked !== turn) return;
         const place = placesOf(choices.terminals).find(({ key }) => key === page.dataset.place);
         placePart('unknown').hidden = place !== undefined;
         placePart('content').hidden = place === undefined;
         if (place) {
             const ratings = await readRatings(place.terminals.map(({ id = '' }) => id));
+            if (asked !== turn) return;
             shown = { place, choices, ratings };
             render();
         }
         lost.hidden = true;
     } catch (_ignored) {
-        lost.hidden = shown !== null;
+        if (asked !== turn) return;
+        reported = null;
+        lost.hidden = false;
     } finally {
-        placePart('loading').hidden = true;
+        if (asked === turn) placePart('loading').hidden = true;
     }
 }
 
-/** Draws the place. */
-function render() {
+/** Draws the place, after a press on its cards ended. */
+const render = heldDraw(placePart('cards'), () => {
     if (!shown) return;
     const { place, choices, ratings } = shown;
     placePart('title').textContent = place.name;
-    krtHtml.set(placePart('facts'), placeFacts(place));
-    krtHtml.set(
-        placePart('cards'),
-        placeCards(place, { choices, ratings, admin: page.dataset.admin === 'true' }),
-    );
-}
+    patchHtml(placePart('facts'), placeFacts(place));
+    const cards = placePart('cards');
+    const buttons = reported ? [reportButton(reported)] : focusedButtons(cards);
+    reported = null;
+    patchHtml(cards, placeCards(place, { choices, ratings, admin: page.dataset.admin === 'true' }));
+    applyWidths(cards);
+    keepFocus(cards, buttons);
+});
 
 /**
  * Finds what a button names.
@@ -116,7 +170,10 @@ function report(object) {
     openReportDialog(
         routeText(`report.title.${scale}`),
         [{ title: names[scale](), objects: [object] }],
-        start,
+        () => {
+            reported = objectKey(object);
+            start();
+        },
     );
 }
 

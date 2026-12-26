@@ -21,6 +21,7 @@
 
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { jobRow } from '/js/traderoute/flight-job.js';
+import { controlsOf } from '/js/traderoute/flight-source.js';
 import { appendBarrier, jobsAt, placeOf } from '/js/traderoute/flight-state.js';
 import { markRows } from '/js/traderoute/route-edit-controls.js';
 import { routeText } from '/js/traderoute/route-text.js';
@@ -54,16 +55,11 @@ function lastNote({ flight, choices }) {
  *     goes on
  */
 export function stopStep(scene) {
-    const { flight, choices, ratings, ship, rights, editing } = scene;
+    const { flight, choices, ratings, ship, rights } = scene;
     const { stop, stops, last } = placeOf(flight);
     const here = flight.route?.stops?.[stop] ?? {};
     const jobs = jobsAt(flight, stop, ship);
-    const marks = rights.fly
-        ? markRows(flight.route ?? {}, stop, SIDES, {
-              locked: editing.pending !== null,
-              nameOf: (id) => choices.commodity(id)?.name ?? routeText('chip.gone'),
-          })
-        : [];
+    const marks = rights.fly ? markRows(flight.route ?? {}, stop, SIDES, controlsOf(scene)) : [];
     return krtHtml`<section class="card flight-step" aria-labelledby="flight-step">
         <p class="text-muted">${routeText('flight.position', stop + 1, stops)}</p>
         <h3 class="flight-step__name" id="flight-step" tabindex="-1">${here.terminalName}</h3>

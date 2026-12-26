@@ -1,0 +1,88 @@
+rule_files:
+  - ../alerts/apps.yml
+
+evaluation_interval: 1m
+
+tests:
+  - name: fires - one in ten reads of a star system fails on the frontend
+    interval: 1m
+    input_series:
+      - series: 'http_server_requests_seconds_count{application="basetool-frontend", uri="/starmap/systems/{id}", status="200"}'
+        values: "0+18x40"
+      - series: 'http_server_requests_seconds_count{application="basetool-frontend", uri="/starmap/systems/{id}", status="502"}'
+        values: "0+2x40"
+    alert_rule_test:
+      - eval_time: 8m
+        alertname: StarmapErrors
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: StarmapErrors
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: "Starmap answering 5xx"
+              description: "More than 5 % of the requests to the starmap (/starmap* on the frontend, /api/v1/starmap* on the backend) failed with a 5xx for 10 minutes (REQ-MAP-036). The page keeps what it has read and offers to try again. Runbook: sum by (application, uri, status) (rate(http_server_requests_seconds_count{uri=~\"(/api/v1)?/starmap(/.*)?\", status=~\"5..\"}[10m])) names the failing route; check the backend log for the correlation id and the database connection pool."
+
+  - name: fires - the backend fails while the page still renders
+    interval: 1m
+    input_series:
+      - series: 'http_server_requests_seconds_count{application="basetool-frontend", uri="/starmap", status="200"}'
+        values: "0+5x40"
+      - series: 'http_server_requests_seconds_count{application="basetool-backend", uri="/api/v1/starmap", status="500"}'
+        values: "0+5x40"
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: StarmapErrors
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: "Starmap answering 5xx"
+              description: "More than 5 % of the requests to the starmap (/starmap* on the frontend, /api/v1/starmap* on the backend) failed with a 5xx for 10 minutes (REQ-MAP-036). The page keeps what it has read and offers to try again. Runbook: sum by (application, uri, status) (rate(http_server_requests_seconds_count{uri=~\"(/api/v1)?/starmap(/.*)?\", status=~\"5..\"}[10m])) names the failing route; check the backend log for the correlation id and the database connection pool."
+
+  - name: silent - one in fifty fails, and refusals and unknown places are no errors
+    interval: 1m
+    input_series:
+      - series: 'http_server_requests_seconds_count{application="basetool-frontend", uri="/starmap/overview", status="200"}'
+        values: "0+49x40"
+      - series: 'http_server_requests_seconds_count{application="basetool-frontend", uri="/starmap/overview", status="500"}'
+        values: "0+1x40"
+      - series: 'http_server_requests_seconds_count{application="basetool-backend", uri="/api/v1/starmap/matches/stock", status="429"}'
+        values: "0+30x40"
+      - series: 'http_server_requests_seconds_count{application="basetool-backend", uri="/api/v1/starmap/redirects/{id}", status="404"}'
+        values: "0+30x40"
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: StarmapErrors
+        exp_alerts: []
+
+  - name: silent - a single failure among a few requests
+    interval: 1m
+    input_series:
+      - series: 'http_server_requests_seconds_count{application="basetool-frontend", uri="/starmap", status="200"}'
+        values: "0+0.1x60"
+      - series: 'http_server_requests_seconds_count{application="basetool-frontend", uri="/starmap", status="502"}'
+        values: "0x20 1x40"
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: StarmapErrors
+        exp_alerts: []
+      - eval_time: 30m
+        alertname: StarmapErrors
+        exp_alerts: []
+      - eval_time: 35m
+        alertname: StarmapErrors
+        exp_alerts: []
+
+  - name: silent - the admin page fails, which is not the map
+    interval: 1m
+    input_series:
+      - series: 'http_server_requests_seconds_count{application="basetool-frontend", uri="/admin/starmap", status="500"}'
+        values: "0+10x40"
+      - series: 'http_server_requests_seconds_count{application="basetool-backend", uri="/api/v1/admin/starmap/objects", status="500"}'
+        values: "0+10x40"
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: StarmapErrors
+        exp_alerts: []

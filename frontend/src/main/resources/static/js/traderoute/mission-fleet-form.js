@@ -137,7 +137,7 @@ function numberField(attribute, name, value, placeholder = '') {
 }
 
 /**
- * Renders the fleet as a table of all units.
+ * Renders the fleet as a table of all units, and nothing for a mission without units.
  *
  * @param {FleetUnit[]} units the units of the mission
  * @param {MissionRoute | null} route the mission route, null for a new one
@@ -145,6 +145,7 @@ function numberField(attribute, name, value, placeholder = '') {
  * @returns {KrtHtml} the table with a field per choice of the manager
  */
 export function fleetTable(units, route, drives) {
+    if (units.length === 0) return krtHtml``;
     const chosen = startingFleet(units, route);
     const flying = new Map((route?.ships ?? []).map((ship) => [ship.unitId, ship]));
     const columns = ['unit', 'ship', 'capital', 'reserve', 'drive'].map((key) =>
@@ -160,9 +161,9 @@ export function fleetTable(units, route, drives) {
             const entry = flying.get(id);
             const of = (/** @type {string} */ key) =>
                 routeText('mission.of', routeText(`mission.column.${key}`), name);
-            return krtHtml`<tr data-fleet-unit="${id}"${obstacle ? krtHtml` class="mission-fleet--closed"` : ''}><th scope="row"><label><input type="checkbox" data-fleet-flies${
+            return krtHtml`<tr data-fleet-unit="${id}"${obstacle ? krtHtml` class="mission-fleet--closed"` : ''}><td><label><input type="checkbox" data-fleet-flies${
                 chosen.has(id) ? krtHtml` checked` : ''
-            }${obstacle ? krtHtml` disabled` : ''}> ${name}</label></th>${cell(1, shipOf(unit))}${
+            }${obstacle ? krtHtml` disabled` : ''}> ${name}</label></td>${cell(1, shipOf(unit))}${
                 obstacle
                     ? krtHtml`<td colspan="3"></td>`
                     : krtHtml`${cell(2, numberField('startingCapital', of('capital'), entry?.startingCapital, routeText('ship.unlimited')))}${cell(
@@ -188,7 +189,7 @@ export function plannedFleet({ ships = [] }) {
         'mission.fleet',
     )}</caption><thead><tr>${columns.map((name) => krtHtml`<th scope="col">${name}</th>`)}</tr></thead><tbody>${ships.map(
         (ship) =>
-            krtHtml`<tr><th scope="row">${ship.unitName ?? '–'}</th><td data-label="${columns[1]}">${localisedName(
+            krtHtml`<tr><td>${ship.unitName ?? '–'}</td><td data-label="${columns[1]}">${localisedName(
                 ship.shipTypeName,
                 ship.shipTypeNameDe,
             )} <span class="text-muted">${(ship.changes ?? [])
@@ -218,7 +219,7 @@ export function stopTimes(times, editable) {
     )}</th>${lists.map((list) => krtHtml`<th scope="col">${routeText(MINUTE_LISTS[list])}</th>`)}</tr></thead><tbody>${kinds.map(
         (kind) => {
             const place = routeText(`kind.${PLACE_KINDS[kind]}`);
-            return krtHtml`<tr><th scope="row">${place}</th>${lists.map((list) => {
+            return krtHtml`<tr><td>${place}</td>${lists.map((list) => {
                 const name = routeText(MINUTE_LISTS[list]);
                 const minutes = times?.[list]?.[kind];
                 return krtHtml`<td data-label="${name}">${
@@ -232,7 +233,7 @@ export function stopTimes(times, editable) {
                 }</td>`;
             })}</tr>`;
         },
-    )}</tbody></table></details>`;
+    )}</tbody></table>${editable ? krtHtml`<p class="form-hint">${routeText('mission.times.hint')}</p>` : ''}</details>`;
 }
 
 /**

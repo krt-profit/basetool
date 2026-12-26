@@ -21,7 +21,7 @@
 
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { amounts } from '/js/traderoute/flight-amounts.js';
-import { routeOf } from '/js/traderoute/flight-source.js';
+import { controlsOf, routeOf } from '/js/traderoute/flight-source.js';
 import { isTicked } from '/js/traderoute/flight-state.js';
 import { markButton } from '/js/traderoute/route-edit-controls.js';
 import { commodityMarkers } from '/js/traderoute/route-markers.js';
@@ -68,14 +68,16 @@ function valuesForm({ job, scu, price }) {
  * @param {FlightScene} scene the flight, which the member flies
  * @returns {KrtHtml} the traded values, and the mark of a job that is open and not marked
  */
-function jobButtons(job, { flight, desk, editing }) {
+function jobButtons(job, scene) {
+    const { desk } = scene;
+    const route = scene.flight.route ?? {};
     const { id = '', stop = 0, commodityId = '' } = job;
     /** @type {TradeAtStop} */
     const trade = { stop, commodityId, side: job.side === 'SALE' ? 'SALE' : 'PURCHASE' };
-    const marked = isMarked(flight.route ?? {}, trade);
+    const marked = isMarked(route, trade);
     return krtHtml`<div class="flight-job__acts"><button type="button" class="btn btn-ghost" data-flight-act="values" data-flight-about="${id}" aria-expanded="${desk.form?.job.id === id}">${routeText(
         'flight.values',
-    )}</button>${isTicked(job) || marked ? '' : markButton(trade, editing.pending !== null)}</div>`;
+    )}</button>${isTicked(job) || marked ? '' : markButton(route, trade, controlsOf(scene))}</div>`;
 }
 
 /**

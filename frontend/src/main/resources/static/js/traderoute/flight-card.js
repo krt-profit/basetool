@@ -20,7 +20,7 @@
 /** The card that tells what a new plan of the rest changed (REQ-TRADE-158). */
 
 import { krtHtml } from '/js/kernel/krt-html.js';
-import { routeOf } from '/js/traderoute/flight-source.js';
+import { controlsOf, routeOf } from '/js/traderoute/flight-source.js';
 import { unsoldOf } from '/js/traderoute/flight-state.js';
 import { changeBlock } from '/js/traderoute/route-changes.js';
 import { markButton } from '/js/traderoute/route-edit-controls.js';
@@ -38,7 +38,7 @@ import { routeText } from '/js/traderoute/route-text.js';
  * @returns {KrtHtml} the step, what the plan changed and what is left without a buyer
  */
 export function replannedCard({ what, change, ticked, short }, scene) {
-    const { flight, editing } = scene;
+    const { flight } = scene;
     const source = routeOf(scene);
     return krtHtml`<section class="card flight-card" aria-labelledby="flight-card" data-flight-card>
         <h3 class="section-title" id="flight-card">${routeText('flight.card')}</h3>
@@ -51,8 +51,9 @@ export function replannedCard({ what, change, ticked, short }, scene) {
         ${
             short
                 ? krtHtml`<div class="route-actions">${markButton(
+                      flight.route ?? {},
                       short,
-                      editing.pending !== null,
+                      controlsOf(scene),
                       'flight.card.soldOut',
                   )}</div>`
                 : ''

@@ -31,9 +31,7 @@ import org.jetbrains.annotations.Nullable;
  * names an item, shown to members as "available at" (REQ-P4K-044).
  *
  * @param shopId the shop
- * @param terminalName the linked UEX terminal's name, or {@code null} while unlinked
- * @param registryName the registry's shop name, or {@code null}
- * @param entityName the shop entity's name, or {@code null}
+ * @param name the shop's name
  * @param starSystem the star system, or {@code null}
  * @param placeName the English name of the shop's place, or {@code null}
  * @param placeNameDe the German name of the shop's place, or {@code null}
@@ -41,25 +39,10 @@ import org.jetbrains.annotations.Nullable;
 @DtoMirror
 public record ItemShopAvailabilityDto(
     UUID shopId,
-    @Nullable String terminalName,
-    @Nullable String registryName,
-    @Nullable String entityName,
+    String name,
     @Nullable String starSystem,
     @Nullable String placeName,
     @Nullable String placeNameDe) {
-
-  /**
-   * Returns the name a member reads: the UEX terminal's, else the registry's, else the entity's.
-   *
-   * @return the shop's name, or {@code null} when it has none
-   */
-  @Nullable
-  public String shopName() {
-    if (terminalName != null) {
-      return terminalName;
-    }
-    return registryName != null ? registryName : entityName;
-  }
 
   /**
    * Returns the place name in a locale: the German one for German when it is not blank, else the

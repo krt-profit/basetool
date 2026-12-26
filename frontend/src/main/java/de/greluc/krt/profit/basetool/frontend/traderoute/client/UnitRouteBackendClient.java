@@ -24,6 +24,7 @@ import de.greluc.krt.profit.basetool.frontend.traderoute.model.SavedRouteContent
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.SavedRouteLabelRequest;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.UnitRouteCreateRequest;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.UnitRouteOpened;
+import de.greluc.krt.profit.basetool.frontend.traderoute.model.UnitRouteReach;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.UnitRouteSummary;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.UnitRouteTarget;
 import java.util.List;
@@ -58,6 +59,16 @@ public class UnitRouteBackendClient {
   public List<UnitRouteSummary> list() {
     List<UnitRouteSummary> routes = backendApiClient.get(ROUTES, ROUTE_LIST);
     return routes == null ? List.of() : routes;
+  }
+
+  /**
+   * Tells whether the member reads the routes of every unit.
+   *
+   * @return {@code false} as well when the backend gives no answer
+   */
+  public boolean readsEveryUnit() {
+    UnitRouteReach reach = backendApiClient.get(ROUTES + "/reach", UnitRouteReach.class);
+    return reach != null && reach.everyUnit();
   }
 
   /**

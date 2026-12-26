@@ -57,7 +57,6 @@ function render() {
         const pressed =
             storedPage(state, button.dataset.mode || 'member') === (button.dataset.entryKey || '');
         button.setAttribute('aria-pressed', String(pressed));
-        button.textContent = (pressed ? button.dataset.labelRemove : button.dataset.labelAdd) || '';
         button.disabled = !loaded;
     });
     document.querySelectorAll(SELECT_SELECTOR).forEach((select) => {

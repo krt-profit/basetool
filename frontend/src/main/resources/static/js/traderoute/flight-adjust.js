@@ -20,7 +20,7 @@
 /** "Route anpassen": the timeline of a flight, whose part after the current stop can change (REQ-TRADE-159). */
 
 import { krtHtml } from '/js/kernel/krt-html.js';
-import { routeOf } from '/js/traderoute/flight-source.js';
+import { controlsOf, routeOf } from '/js/traderoute/flight-source.js';
 import { endAhead, isTicked, jobsAt, placeOf } from '/js/traderoute/flight-state.js';
 import {
     editButton,
@@ -67,17 +67,16 @@ function workBar({ flight: { undoSteps = 0, redoSteps = 0 }, editing }) {
  * @returns {EditMarkup} the controls
  */
 function flightMarkup(scene) {
-    const { flight, choices, editing } = scene;
+    const { flight, choices } = scene;
     const { route = {} } = flight;
     const { target } = placeOf(flight);
     const { searchStops, routeStops } = choices.limits;
     const free = target + 1;
     const state = {
-        locked: editing.pending !== null,
+        ...controlsOf(scene),
         searchStops,
         routeStops,
         endTerminalId: endAhead(flight),
-        nameOf: (/** @type {string} */ id) => choices.commodity(id)?.name ?? routeText('chip.gone'),
     };
     return {
         step: '',
@@ -96,7 +95,7 @@ function flightMarkup(scene) {
                 ({ commodityId, side, ...job }) =>
                     commodityId === trade.commodityId && side === trade.side && !isTicked(job),
             );
-            return trade.stop >= target && open ? markButton(trade, state.locked) : null;
+            return trade.stop >= target && open ? markButton(route, trade, state) : null;
         },
         marks: (index, sides) => (index < target ? [] : markRows(route, index, sides, state)),
         role: () => null,

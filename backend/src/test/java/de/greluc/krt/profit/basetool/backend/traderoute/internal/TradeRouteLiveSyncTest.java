@@ -86,7 +86,7 @@ class TradeRouteLiveSyncTest {
   }
 
   @Test
-  void aUnitsChangedRouteListIsAnnouncedInTheUnitsRoom() {
+  void aUnitsChangedRouteListIsAnnouncedInTheUnitsRoomAndInTheRoomOfAllUnits() {
     UUID unit = UUID.randomUUID();
     when(tool.isEnabled()).thenReturn(true);
 
@@ -95,6 +95,9 @@ class TradeRouteLiveSyncTest {
     verify(publisher)
         .publishAfterCommit(
             LiveSyncTopic.of(LiveSyncTopicClass.TRADE_ROUTES_UNIT, unit), List.of("list"));
+    verify(publisher)
+        .publishAfterCommit(
+            LiveSyncTopic.global(LiveSyncTopicClass.TRADE_ROUTES_UNITS), List.of("list"));
   }
 
   @Test

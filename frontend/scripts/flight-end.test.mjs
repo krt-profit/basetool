@@ -147,7 +147,7 @@ test('no stop can follow the return of a round trip', async () => {
 test('"Route abschließen" shows what the flight earned beside the plan of its start', async () => {
     const page = await openEnding(atEnd(['a', 'b']));
     await page.press('[data-flight-act="finish"]');
-    assert.deepEqual(page.did.confirms, []);
+    assert.deepEqual(page.did.questions, []);
     assert.deepEqual(page.asked(FINISH).at(-1).payload, { routeCounter: 7 });
     assert.equal(page.did.closed.length, 0);
     assert.match(page.text(), /entry\.outcome\.FINISHED/);
@@ -178,7 +178,7 @@ test('open loading jobs are named before the route ends', async () => {
     const page = await openEnding(state);
     page.say(false);
     await page.press('[data-flight-act="finish"]');
-    assert.match(page.did.confirms[0][1], /^flight\.finish\.text\.one<1/);
+    assert.match(page.did.questions[0], /^flight\.finish\.text\.one<1/);
     assert.deepEqual(page.asked(FINISH), []);
     page.say(true);
     await page.press('[data-flight-act="finish"]');
@@ -267,7 +267,7 @@ test('building on asks before it discards the steps of the planner', async () =>
     await page.press('[data-flight-act="finish"]');
     page.say(false);
     await page.press('[data-flight-end="on"]');
-    assert.equal(page.did.confirms.length, 1);
+    assert.equal(page.did.questions.length, 1);
     assert.equal(page.did.closed.length, 0);
     assert.equal(page.document.getElementById('route-begin').hidden, true);
 });

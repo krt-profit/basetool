@@ -45,7 +45,7 @@ const DIALOG = 'flight-entry-modal';
 export function entryStops({ route, ships = [], trades = [] }) {
     return krtHtml`<ol class="flight-entry">${(route?.stops ?? []).map((stop, index) => {
         const here = trades.filter((trade) => trade.stop === index);
-        return krtHtml`<li class="card card--inset"><h3 class="route-stop__name">${stop.terminalName}</h3>${
+        return krtHtml`<li class="card card--inset"><h3 class="trade-stop__name">${stop.terminalName}</h3>${
             here.length > 0
                 ? krtHtml`<ul class="flight-jobs">${here.map(
                       (trade) =>

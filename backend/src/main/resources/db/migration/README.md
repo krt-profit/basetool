@@ -188,12 +188,85 @@ so does an entry that a migration claims after all or that lies above the tip.
 - **V268** — second number of #2370; given up when #2439 took V269.
 - **V270** — third number of #2370; given up when V271–V281 had landed and the PR merged
   as V282.
-- **V555** — kept free for the import of the P4K catalogue 0.5.6, which ended below it; the
+- **V556** — kept free for the import of the P4K catalogue 0.5.6, which ended below it; the
   storage-place migrations of #4375 already started at V560.
-- **V556** — kept free and given up with V555.
-- **V557** — kept free and given up with V555.
-- **V558** — kept free and given up with V555.
-- **V559** — kept free and given up with V555.
+- **V557** — kept free and given up with V556.
+- **V558** — kept free and given up with V556.
+- **V559** — kept free and given up with V556.
+- **V565** — kept free for the storage-place migrations of #4375, which ended below it; the
+  starmap migrations already started at V570.
+- **V566** — kept free and given up with V565.
+- **V567** — kept free and given up with V565.
+- **V568** — kept free and given up with V565.
+- **V569** — kept free and given up with V565.
+- **V572** — kept free for the starmap migrations of #4376, which ended below it; the measuring
+  migrations already started at V590.
+- **V573** — kept free and given up with V572.
+- **V574** — kept free and given up with V572.
+- **V575** — kept free and given up with V572.
+- **V576** — kept free and given up with V572.
+- **V577** — kept free and given up with V572.
+- **V578** — kept free and given up with V572.
+- **V579** — kept free and given up with V572.
+- **V580** — kept free and given up with V572.
+- **V581** — kept free and given up with V572.
+- **V582** — kept free and given up with V572.
+- **V583** — kept free and given up with V572.
+- **V584** — kept free and given up with V572.
+- **V585** — kept free and given up with V572.
+- **V586** — kept free and given up with V572.
+- **V587** — kept free and given up with V572.
+- **V588** — kept free and given up with V572.
+- **V589** — kept free and given up with V572.
+- **V591** — kept free for the measuring migrations of #4377, which ended below it; the loadout
+  migrations already started at V600.
+- **V592** — kept free and given up with V591.
+- **V593** — kept free and given up with V591.
+- **V594** — kept free and given up with V591.
+- **V595** — kept free and given up with V591.
+- **V596** — kept free and given up with V591.
+- **V597** — kept free and given up with V591.
+- **V598** — kept free and given up with V591.
+- **V599** — kept free and given up with V591.
+- **V614** — kept free for the loadout migrations of #2820, which ended below it; the trade-route
+  migrations already started at V650.
+- **V615** — kept free and given up with V614.
+- **V616** — kept free and given up with V614.
+- **V617** — kept free and given up with V614.
+- **V618** — kept free and given up with V614.
+- **V619** — kept free and given up with V614.
+- **V620** — kept free and given up with V614.
+- **V621** — kept free and given up with V614.
+- **V622** — kept free and given up with V614.
+- **V623** — kept free and given up with V614.
+- **V624** — kept free and given up with V614.
+- **V625** — kept free and given up with V614.
+- **V626** — kept free and given up with V614.
+- **V627** — kept free and given up with V614.
+- **V628** — kept free and given up with V614.
+- **V629** — kept free and given up with V614.
+- **V630** — kept free and given up with V614.
+- **V631** — kept free and given up with V614.
+- **V632** — kept free and given up with V614.
+- **V633** — kept free and given up with V614.
+- **V634** — kept free and given up with V614.
+- **V635** — kept free and given up with V614.
+- **V636** — kept free and given up with V614.
+- **V637** — kept free and given up with V614.
+- **V638** — kept free and given up with V614.
+- **V639** — kept free and given up with V614.
+- **V640** — kept free and given up with V614.
+- **V641** — kept free and given up with V614.
+- **V642** — kept free and given up with V614.
+- **V643** — kept free and given up with V614.
+- **V644** — kept free and given up with V614.
+- **V645** — kept free and given up with V614.
+- **V646** — kept free and given up with V614.
+- **V647** — kept free and given up with V614.
+- **V648** — kept free and given up with V614.
+- **V649** — kept free and given up with V614.
+- **V661** — kept free for the stop ratings of #4175, which needed only V660; the unit routes
+  already took V662.
 
 A pull request that gives up a number after a higher one has merged adds the number here,
 with its reason, in the same change.

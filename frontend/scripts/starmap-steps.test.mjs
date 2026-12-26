@@ -23,7 +23,16 @@
  */
 
 import assert from 'node:assert/strict';
-import { AREA, SYSTEM, object, open } from './starmap-page-harness.mjs';
+import {
+    AREA,
+    OVERVIEW,
+    ROW_HEIGHT,
+    SYSTEM,
+    TWINS,
+    object,
+    open,
+    openIn,
+} from './starmap-page-harness.mjs';
 
 {
     const page = await open();
@@ -61,14 +70,46 @@ import { AREA, SYSTEM, object, open } from './starmap-page-harness.mjs';
 
     await page.click('starmap-list', { mapId: 'lorville' });
     assert.equal(page.voice(), 'hurston · place{0}. selectedlorville');
-    assert.deepEqual(
-        page.element('starmap-list').scrolled,
-        [0],
-        'the chosen place is brought into view from the top of the list',
-    );
     await page.click('starmap-crumbs', { mapLevel: '' });
     assert.match(page.crumbs(), /aria-current="true">overview/);
     assert.equal(page.voice(), 'overview{0}');
+}
+
+{
+    const page = await open();
+    const list = page.element('starmap-list');
+    list.clientHeight = ROW_HEIGHT;
+    const isShown = () => {
+        const { top, bottom } = list.currentRow();
+        return top >= 0 && bottom <= list.clientHeight;
+    };
+    await page.click('starmap-list', { mapId: 'hurston' });
+    await page.tap(page.markers('station')[0]);
+    assert.equal(page.voice(), 'selectedlorville');
+    assert.ok(list.scrollTop > 0 && isShown(), 'a place chosen on the map shows its row');
+    list.fire('wheel');
+    list.scrollTop = 0;
+    page.element('starmap-places').fire('wheel');
+    await page.wheel(100, [10, 10]);
+    assert.equal(list.scrollTop, 0, 'a member who scrolls the list keeps it where it is');
+    await page.type('twin');
+    await page.click('starmap-list', { mapId: 'twin-c' });
+    assert.ok(isShown(), 'so does a hit of the search');
+}
+
+for (const buttons of ['starmap-controls', 'starmap-measure-toggle']) {
+    const page = await open();
+    await page.click('starmap-list', { mapId: 'hurston' });
+    const [whole] = page.markers('station');
+    page.element(buttons).getBoundingClientRect = () => ({
+        left: AREA.width - 200,
+        top: 300,
+        right: AREA.width,
+        bottom: AREA.height,
+    });
+    await page.resize(AREA.width, AREA.height);
+    const [fitted] = page.markers('station');
+    assert.ok(fitted[0] < whole[0] - 50, 'the level leaves the buttons on the map their room');
 }
 
 {
@@ -270,8 +311,8 @@ import { AREA, SYSTEM, object, open } from './starmap-page-harness.mjs';
     assert.match(body.markup, /-2 %/);
     assert.match(
         body.markup,
-        /A &lt;b&gt;big&lt;&#x2F;b&gt; city/,
-        'the description comes last and is text',
+        /lang="en">A &lt;b&gt;big&lt;&#x2F;b&gt; city/,
+        'the description comes last, is text and names its language',
     );
     assert.doesNotMatch(body.markup, /unlinked/);
     assert.equal((tabs().match(/data-details-tab/g) || []).length, 1, 'nothing else to show');
@@ -359,6 +400,7 @@ import { AREA, SYSTEM, object, open } from './starmap-page-harness.mjs';
         page.element('starmap-details-tabs'),
         page.element('starmap-details-body'),
     ];
+    const stale = page.element('starmap-details-note');
     await page.click('starmap-list', { mapId: 'twin-a' });
     assert.doesNotMatch(tabs.markup, /stock/, 'nothing hints at stock before it is known');
     answers.shift().resolve(gold(5));
@@ -379,9 +421,16 @@ import { AREA, SYSTEM, object, open } from './starmap-page-harness.mjs';
     assert.equal(answers.length, 1, 'one read, whatever tells of the return');
     answers.shift().reject(new Error('down'));
     await page.rest();
-    assert.match(body.markup, /details\.failed[^]*data-details-retry/);
-    assert.match(tabs.markup, /data-details-tab="stock"/, 'a failed tab stays');
-    await page.click('starmap-details-body', { detailsRetry: '' });
+    assert.match(body.markup, /unit\.SCU6/, 'what was read stays');
+    assert.match(stale.markup, /details\.stale[^]*data-details-retry/, 'with a note beside it');
+    await page.click('starmap-details-note', { detailsRetry: '' });
+    assert.match(stale.markup, /aria-disabled="true" data-details-retry/);
+    await page.click('starmap-details-note', { detailsRetry: '' });
+    assert.equal(answers.length, 1, 'the button does nothing while it waits');
+    answers.shift().resolve(gold(6));
+    await page.rest();
+    assert.equal(stale.markup, '');
+    page.windowFocused();
     answers.shift().resolve({ entries: 0, sections: [] });
     await page.rest();
     assert.doesNotMatch(tabs.markup, /stock/, 'an empty tab is left out');
@@ -403,11 +452,19 @@ import { AREA, SYSTEM, object, open } from './starmap-page-harness.mjs';
     );
     answers.shift().reject(new Error('down'));
     await page.rest();
-    assert.match(body.markup, /details\.failed/);
-    await page.click('starmap-details-body', { detailsRetry: '' });
+    assert.match(stale.markup, /details\.stale/);
+    await page.click('starmap-list', { mapId: 'ruin' });
+    assert.match(body.markup, /unit\.SCU7/);
+    await page.click('starmap-details-note', { detailsRetry: '' });
     answers.shift().resolve(gold(8));
     await page.rest();
     assert.match(body.markup, /unit\.SCU8/);
+    page.windowFocused();
+    answers.shift().reject(new Error('down'));
+    await page.rest();
+    assert.match(stale.markup, /details\.stale/);
+    await page.click('starmap-crumbs', { mapLevel: 'stanton' });
+    assert.equal(stale.markup, '', 'closed details say nothing');
 }
 
 /** A drawing that keeps nothing, in place of the one that needs WebGL. */
@@ -592,4 +649,1241 @@ const loadGlobe = () =>
     assert.doesNotMatch(rows[2], /trade\.demand/, 'a side without a price has no amount');
     assert.match(rows[2], /Tin<[^]*trade\.stock40[^]*trade\.buy[^]*1\.234,50[^]*>vor 2 Tagen/);
     assert.match(body.markup, /TDD<\/h3>[^]*trade\.none/);
+}
+
+{
+    const moon = object('aberdeen', 'CELESTIAL_BODY', [10_500_000, 0, 0], {
+        body: 'MOON',
+        bodyId: 'hurston',
+        radius: 1e5,
+    });
+    const camp = object('camp', 'OUTPOST', [10_500_100, 0, 0], { bodyId: 'aberdeen' });
+    const readSystem = () =>
+        Promise.resolve({ ...SYSTEM, objects: [...SYSTEM.objects, moon, camp] });
+    const at = (section, ...places) => ({
+        sections: [{ section, places: places.map((placeId) => ({ placeId, entries: 2 })) }],
+    });
+    let answer = (what) =>
+        Promise.resolve(
+            what.endsWith('OWN') ? at('OWN_LAGER', 'camp') : at('UNIT_LAGER', 'twin-a'),
+        );
+    const reads = [];
+    const readMatches = (what) => {
+        reads.push(what);
+        return answer(what);
+    };
+    const signs = (text, sign) => text.split(`krt-map-stock-${sign}"`).length - 1;
+
+    const page = await open({ readSystem, readMatches });
+    await page.click('starmap-list', { mapId: 'stanton' });
+    page.windowFocused();
+    await page.rest();
+    assert.deepEqual(reads, [], 'with both layers off nobody asks for stock');
+    assert.match(page.layers(), /data-map-layer="stock-own"><[^]*data-map-layer="stock-unit"></);
+
+    await page.layer('stock-own', true);
+    assert.deepEqual(reads, ['stock?block=OWN']);
+    assert.equal(signs(page.drawing.markup, 'own'), 1, 'the planet carries what its moon holds');
+    assert.equal(signs(page.drawing.markup, 'unit'), 0);
+    for (const id of ['hurston', 'aberdeen', 'camp']) {
+        assert.match(page.row(id), /aria-label="sign\.stock-own\{0\}"/, `${id} in words`);
+    }
+    assert.doesNotMatch(page.row('lorville'), /map-stock/);
+
+    await page.layer('stock-unit', true);
+    assert.deepEqual(reads, ['stock?block=OWN', 'stock?block=UNIT']);
+    assert.equal(signs(page.drawing.markup, 'unit'), 1, 'the group of the twins carries it');
+    await page.click('starmap-crumbs', { mapLevel: '' });
+    assert.equal(signs(page.drawing.markup, 'own'), 1, 'a system carries what it holds');
+    assert.match(page.row('stanton'), /krt-map-stock-own"[^]*krt-map-stock-unit"/);
+
+    reads.length = 0;
+    answer = () => Promise.reject(new Error('down'));
+    page.windowFocused();
+    await page.rest();
+    assert.deepEqual(reads, ['stock?block=OWN', 'stock?block=UNIT'], 'a return reads both again');
+    const alerts = page.element('starmap-alerts');
+    assert.match(alerts.markup, /failedlayer\.stock-own[^]*data-map-retry="stock-own"/);
+    assert.match(page.row('stanton'), /krt-map-stock-own"/, 'the last state stays');
+    answer = () => Promise.resolve({ sections: [] });
+    await page.click('starmap-alerts', { mapRetry: 'stock-own' });
+    assert.doesNotMatch(alerts.markup, /stock-own/);
+    assert.doesNotMatch(page.row('stanton'), /krt-map-stock-own"/, 'what is gone loses its sign');
+    await page.layer('stock-unit', false);
+    assert.equal(alerts.markup, '', 'a layer that is off says nothing');
+    assert.doesNotMatch(page.row('stanton'), /map-stock/);
+
+    reads.length = 0;
+    let arrive = () => {};
+    answer = () => new Promise((resolve) => (arrive = resolve));
+    const later = await open({
+        readSystem,
+        readMatches,
+        stored: { layers: { 'stock-unit': true } },
+    });
+    assert.deepEqual(reads, ['stock?block=UNIT'], 'a remembered layer is read with the page');
+    assert.match(later.element('starmap-status').markup, /loadinglayer\.stock-unit/);
+    arrive(at('UNIT_LAGER', 'twin-a'));
+    await later.rest();
+    assert.equal(later.element('starmap-status').markup, '');
+    assert.match(later.row('stanton'), /krt-map-stock-unit"/);
+}
+{
+    const reads = [];
+    const refused = (retryAfter) => Object.assign(new Error('429'), { status: 429, retryAfter });
+    const sections = [{ section: 'OWN_LAGER', places: [{ placeId: 'lorville', entries: 1 }] }];
+    let answer = () => Promise.resolve({ sections });
+    const page = await open({
+        readMatches: (what) => {
+            reads.push(what);
+            return answer();
+        },
+    });
+    const alerts = page.element('starmap-alerts');
+    await page.layer('stock-own', true);
+    answer = () => Promise.reject(refused(42));
+    page.windowFocused();
+    await page.rest();
+    assert.match(alerts.markup, /limited\{0\}/);
+    assert.doesNotMatch(alerts.markup, /data-map-retry/, 'the map asks again by itself');
+    assert.match(page.row('stanton'), /krt-map-stock-own"/, 'the last state stays');
+    reads.length = 0;
+    await page.pass(41);
+    assert.deepEqual(reads, [], 'not before the time the backend named');
+    answer = () => Promise.resolve({ sections });
+    await page.pass(42);
+    assert.deepEqual(reads, ['stock?block=OWN']);
+    assert.equal(alerts.markup, '');
+
+    answer = () => Promise.reject(refused(null));
+    page.windowFocused();
+    await page.rest();
+    await page.layer('stock-own', false);
+    reads.length = 0;
+    await page.pass(600);
+    assert.deepEqual(reads, [], 'a layer that was switched off asks no more');
+
+    await page.layer('stock-own', true);
+    assert.equal(reads.length, 1);
+    await page.layer('stock-own', false);
+    await page.layer('stock-own', true);
+    page.windowFocused();
+    await page.rest();
+    assert.equal(reads.length, 1, 'neither a switch nor a return goes around the refusal');
+    assert.match(alerts.markup, /limited/);
+}
+
+{
+    const gear = {
+        lorville: ['CLINIC', 'REFUEL'],
+        derelict: ['CLINIC'],
+        'twin-a': ['REFUEL'],
+        'twin-b': ['REFUEL'],
+    };
+    const readSystem = () =>
+        Promise.resolve({
+            ...SYSTEM,
+            objects: SYSTEM.objects.map((entry) => ({
+                ...entry,
+                equipment: gear[entry.id] ?? [],
+            })),
+        });
+    const stores = [];
+    const page = await open({ readSystem, onStore: (choices) => stores.push(choices) });
+    const button = page.filter['[aria-controls]'];
+    const badge = page.filter['[data-map-filter-count]'];
+    const equipment = page.filter['[data-map-equipment]'];
+    const chips = page.element('starmap-chips');
+    const listed = () => [...page.list().matchAll(/data-map-id="([^"]+)"/g)].map(([, id]) => id);
+
+    await page.click('starmap-list', { mapId: 'stanton' });
+    const [everything, level] = [listed(), page.crumbs()];
+    assert.equal(button.getAttribute('aria-label'), 'filter{0}');
+    assert.equal(badge.hidden, true);
+    assert.equal(chips.markup, '');
+    assert.match(
+        equipment.markup,
+        /aria-pressed="false" data-map-filter="equipment:CLINIC"><span>equipment\.CLINIC\{0\}<\/span><span class="count-tile__count">2</,
+    );
+    assert.doesNotMatch(equipment.markup, /REFINERY/, 'what no place has is not offered');
+    assert.match(
+        page.filter['[data-map-kinds]'].markup,
+        /aria-pressed="false" data-map-filter="kind:INSTALLATION"><span>kinds\.INSTALLATION\{0\}<\/span><span class="count-tile__count">1</,
+    );
+
+    await page.step('equipment:CLINIC');
+    assert.deepEqual(listed(), ['stanton', 'hurston', 'lorville'], 'what holds no match leaves');
+    assert.equal(page.crumbs(), level, 'a filter changes no level');
+    assert.equal(page.voice(), 'Stanton · place{0}', 'and says what it leaves');
+    assert.doesNotMatch(page.drawing.markup, /krt-map-outpost/, 'the others leave the map');
+    assert.equal(button.getAttribute('aria-label'), 'filter.active1');
+    assert.ok(button.classes.has('is-filtered'));
+    assert.deepEqual([badge.hidden, badge.textContent], [false, '1']);
+    assert.match(
+        chips.markup,
+        /equipment\.CLINIC\{0\}<\/span> <button[^>]*data-map-filter="equipment:CLINIC"/,
+    );
+    assert.doesNotMatch(chips.markup, /filter\.reset/, 'one chip needs no way to remove all');
+    assert.match(equipment.markup, /aria-pressed="true" data-map-filter="equipment:CLINIC"/);
+    assert.deepEqual(stores.at(-1).filter, { kinds: {}, equipment: ['CLINIC'] });
+
+    assert.match(
+        page.list(),
+        /filter\.offKind\{0\} <button[^>]*data-map-filter="show:INSTALLATION"/,
+    );
+    await page.click('starmap-list', { mapFilter: 'show:INSTALLATION' });
+    assert.ok(listed().includes('derelict'), 'the match of a kind that was off is shown');
+    assert.doesNotMatch(page.list(), /filter\.offKind/);
+    assert.match(chips.markup, /filter\.kinds7[^]*filter\.reset/);
+    await page.step('equipment:REFUEL');
+    assert.deepEqual(listed(), ['stanton', 'hurston', 'lorville'], 'a place must have both');
+
+    await page.type('twin');
+    assert.match(page.list(), /filter\.outside3 <button[^>]*data-map-filter="clear"/);
+    assert.ok(!listed().includes('twin-a'), 'a hit outside the filter is counted, not listed');
+    await page.click('starmap-list', { mapFilter: 'clear' });
+    assert.deepEqual(listed().sort(), TWINS);
+    assert.doesNotMatch(page.list(), /filter\.outside/);
+    await page.type('');
+
+    await page.step('kind:INSTALLATION');
+    for (const kind of ['LANDING_ZONE', 'GATEWAY', 'STATION', 'LAGRANGE_POINT']) {
+        await page.step(`kind:${kind}`);
+    }
+    assert.match(chips.markup, /filter\.onlykinds\.OUTPOST/);
+    assert.ok(!listed().includes('lorville'));
+    const focused = button.focused;
+    chips.press('kinds');
+    await page.rest();
+    assert.deepEqual(listed(), everything);
+    assert.equal(chips.markup, '');
+    assert.equal(button.focused, focused + 1, 'the last chip hands its focus to the filter');
+
+    await page.step('equipment:REFINERY');
+    assert.match(page.list(), /filter\.none/, 'a filter nothing matches says so');
+    assert.doesNotMatch(page.list(), />empty\{0\}</, 'and says it once');
+    await page.step('reset');
+    assert.deepEqual(listed(), everything);
+    page.filter['.map-menu__panel'].hidden = true;
+    button.fire('click', {});
+    assert.equal(button.getAttribute('aria-expanded'), 'true');
+    await page.done();
+    assert.equal(button.getAttribute('aria-expanded'), 'false');
+
+    const later = await open({
+        readSystem,
+        stored: { filter: { kinds: {}, equipment: ['CLINIC'] } },
+    });
+    assert.match(later.element('starmap-chips').markup, /equipment\.CLINIC/, 'it is remembered');
+    assert.match(later.row('stanton'), />1</, 'the overview counts the matches');
+}
+
+{
+    const gold = { name: 'Gold', nameDe: null };
+    const offer = (placeId, price, age = 'FRESH', reportedAt = '2020-01-01T00:00:00Z') => ({
+        placeId,
+        price,
+        age,
+        reportedAt,
+    });
+    const reads = [];
+    let answer = () =>
+        Promise.resolve({
+            ...gold,
+            offers: [
+                offer('twin-b', 60),
+                offer('lorville', 55, 'STALE'),
+                offer('derelict', 50),
+                offer('twin-a', 90, 'EXPIRED'),
+                offer('twin-c', null, 'EXPIRED', null),
+                offer('unknown-place', 10),
+            ],
+        });
+    const page = await open({
+        readMatches: (what) => {
+            reads.push(what);
+            return answer(what);
+        },
+        goodSources: {
+            'remote-materials': async (query) => [{ value: 'g1', label: `Gold ${query}` }],
+            'remote-game-items': async () => [{ value: 'i1', label: 'Rifle' }],
+        },
+    });
+    const chips = page.element('starmap-chips');
+    const heading = page.element('starmap-list-heading');
+    const listed = () => [...page.list().matchAll(/data-map-id="([^"]+)"/g)].map(([, id]) => id);
+    assert.deepEqual(JSON.parse(JSON.stringify(await page.findGoods('x'))), [
+        { value: 'commodity:g1', label: 'Gold x' },
+        { value: 'item:i1', label: 'Rifle' },
+    ]);
+
+    await page.turn('SELL');
+    assert.deepEqual(reads, [], 'a direction without a commodity asks for nothing');
+    const panel = page.filter['.map-menu__panel'];
+    panel.hidden = false;
+    page.key('Escape', true);
+    assert.equal(panel.hidden, false, 'a key the list of goods took leaves the panel open');
+    page.key('Escape', false);
+    assert.equal(panel.hidden, true);
+    await page.pick('commodity:g1', 'Gold');
+    assert.deepEqual(reads, ['commodity?id=g1&side=SELL']);
+    assert.deepEqual(
+        listed(),
+        ['twin-b', 'lorville', 'twin-a', 'twin-c'],
+        'the list keeps the order of the backend, over all systems',
+    );
+    assert.equal(heading.textContent, 'good.places.SELL4');
+    assert.equal(page.voice(), 'good.places.SELL4', 'a new answer is said');
+    assert.match(
+        page.list(),
+        /class="place-facts form-hint">good\.hint\.SELL/,
+        'as small as any hint',
+    );
+    assert.match(page.row('lorville'), /auec55[^]*age\.STALE/);
+    assert.doesNotMatch(page.row('twin-b'), /text-muted/);
+    assert.match(page.row('twin-a'), /text-muted[^]*auec90[^]*age\.EXPIRED/);
+    assert.match(page.row('twin-c'), /text-muted">shop\.unpriced/);
+    assert.match(page.list(), /filter\.offKind\{0\}/, 'a match of a kind that is off is told');
+    assert.match(chips.markup, /good\.SELLGold<\/span> <button[^>]*data-map-filter="good"/);
+    await page.click('starmap-list', { mapId: 'lorville' });
+    assert.equal(heading.textContent, 'good.places.SELL4', 'a choice leaves the list');
+
+    reads.length = 0;
+    answer = () => Promise.reject(new Error('down'));
+    await page.turn('BUY');
+    assert.deepEqual(reads, ['commodity?id=g1&side=BUY']);
+    const alerts = page.element('starmap-alerts');
+    assert.match(alerts.markup, /failedgood\.searchGold[^]*data-map-retry="good"/);
+    assert.equal(listed().length, 4, 'a failed read keeps the last state');
+    assert.equal(heading.textContent, 'good.places.SELL4', 'and says whose it is');
+    answer = () => Promise.resolve({ ...gold, offers: [offer('lorville', 5)] });
+    await page.click('starmap-alerts', { mapRetry: 'good' });
+    assert.equal(alerts.markup, '');
+    assert.deepEqual(listed(), ['lorville']);
+    assert.equal(heading.textContent, 'good.place.BUYGold');
+    const said = page.voice();
+    page.element('starmap-voice').textContent = '';
+    page.windowFocused();
+    await page.rest();
+    assert.equal(reads.length, 2, 'a return leaves the prices alone');
+    await page.changed('catalogue', ['catalogue']);
+    assert.equal(reads.length, 3, 'a price sync reads them again');
+    assert.notEqual(page.voice(), said, 'without saying them again');
+
+    answer = () => Promise.resolve({ name: 'Rifle', offers: [offer('lorville', 5, 'EXPIRED')] });
+    await page.turn('SELL');
+    await page.pick('item:i1', 'Rifle');
+    assert.equal(reads.at(-1), 'item?id=i1');
+    assert.deepEqual([page.sides[0].checked, page.sides[1].disabled], [true, true]);
+    assert.match(page.row('lorville'), /shop\.old/);
+    assert.match(page.list(), /good\.hint\.item/);
+
+    await page.click('starmap-chips', { mapFilter: 'good' });
+    assert.equal(page.picked.value, '', 'the field follows the chip');
+    assert.equal(page.sides[1].disabled, false);
+    assert.doesNotMatch(page.list(), /good\.hint/);
+    assert.equal(chips.markup, '');
+    answer = () => Promise.resolve({ ...gold, offers: [] });
+    await page.pick('commodity:g1', 'Gold');
+    assert.match(page.list(), /noHits/);
+    await page.pick('');
+    assert.doesNotMatch(page.list(), /noHits/);
+}
+{
+    const at = (section, ...places) => ({
+        sections: [{ section, places: places.map((placeId) => ({ placeId, entries: 1 })) }],
+    });
+    let own = () => Promise.resolve(at('OWN_LAGER', 'lorville'));
+    let unit = () => Promise.reject(new Error('down'));
+    const page = await open({
+        readMatches: (what) => (what.endsWith('OWN') ? own() : unit()),
+    });
+    const withStock = page.filter['[data-map-with-stock]'];
+    const hint = page.filter['[data-map-stock-hint]'];
+    const chips = page.element('starmap-chips');
+    const alerts = page.element('starmap-alerts');
+    const listed = () => [...page.list().matchAll(/data-map-id="([^"]+)"/g)].map(([, id]) => id);
+    await page.click('starmap-list', { mapId: 'stanton' });
+    const everything = listed();
+    assert.deepEqual([withStock.disabled, hint.hidden], [true, false], 'without a stock it rests');
+
+    own = () => Promise.reject(new Error('down'));
+    await page.stock({ mapLayer: 'stock-own' }, true);
+    assert.deepEqual([withStock.disabled, hint.hidden], [false, true]);
+    assert.deepEqual(
+        page.stockSwitches.map(({ checked }) => checked),
+        [true, false],
+        'the switches follow the layers',
+    );
+    await page.stock({}, true);
+    assert.equal(withStock.checked, true);
+    assert.match(
+        chips.markup,
+        /filter\.withStock\{0\}<\/span> <button[^>]*data-map-filter="stock"/,
+    );
+    assert.match(alerts.markup, /data-map-retry="stock-own"/, 'a failed stock filter says so');
+    assert.deepEqual(listed(), everything, 'and leaves the map as it was');
+    assert.doesNotMatch(page.list(), /filter\.none|noHits/);
+
+    own = () => Promise.resolve(at('OWN_LAGER', 'lorville'));
+    await page.click('starmap-alerts', { mapRetry: 'stock-own' });
+    assert.deepEqual(listed(), ['stanton', 'hurston', 'lorville'], 'what holds no match leaves');
+    await page.stock({ mapLayer: 'stock-unit' }, true);
+    assert.deepEqual(
+        listed(),
+        ['stanton', 'hurston', 'lorville'],
+        'a block that was never read leaves the filter as it was',
+    );
+    unit = () => Promise.resolve(at('UNIT_LAGER', 'twin-a'));
+    await page.click('starmap-alerts', { mapRetry: 'stock-unit' });
+    assert.deepEqual(
+        listed()
+            .filter((id) => !['stanton', 'sun', 'hurston'].includes(id))
+            .sort(),
+        ['lorville', 'twin-a'],
+        'either of the blocks that are on',
+    );
+    own = () => Promise.reject(new Error('down'));
+    page.windowFocused();
+    await page.rest();
+    assert.ok(listed().includes('lorville'), 'a failed read keeps the last state');
+
+    await page.layer('stock-own', false);
+    assert.ok(!listed().includes('lorville'), 'the menu switches the same layer');
+    await page.layer('stock-unit', false);
+    assert.deepEqual(listed(), everything);
+    assert.deepEqual([withStock.checked, withStock.disabled], [false, true]);
+    assert.equal(chips.markup, '');
+
+    await page.layer('stock-unit', true);
+    await page.stock({}, true);
+    await page.step('reset');
+    assert.deepEqual(listed(), everything);
+    assert.equal(page.stockSwitches[1].checked, true, 'a reset leaves the layers');
+}
+
+{
+    const at = (section, places) => ({
+        section,
+        places: Object.entries(places).map(([placeId, entries]) => ({ placeId, entries })),
+    });
+    const offers = {
+        BUY: [
+            ['twin-a', 1, 'FRESH'],
+            ['lorville', 3, 'EXPIRED'],
+            ['derelict', 4, 'STALE'],
+        ],
+        SELL: [['lorville', null, 'FRESH']],
+    };
+    let readOffers = (side) =>
+        Promise.resolve({
+            name: 'Gold',
+            offers: offers[side].map(([placeId, price, age]) => ({ placeId, price, age })),
+        });
+    let readOwn = () =>
+        Promise.resolve({
+            sections: [
+                at('OWN_LAGER', { lorville: 13, derelict: 1, 'twin-a': 5 }),
+                at('OWN_SHIPS', { 'twin-a': 2 }),
+            ],
+        });
+    const remembered = [];
+    const page = await open({
+        readSystem: () =>
+            Promise.resolve({
+                ...SYSTEM,
+                objects: SYSTEM.objects.map((one) =>
+                    ['derelict', 'twin-a'].includes(one.id)
+                        ? { ...one, equipment: ['REFINERY'] }
+                        : one,
+                ),
+            }),
+        readMatches: (what) =>
+            what.startsWith('stock')
+                ? what.endsWith('OWN')
+                    ? readOwn()
+                    : Promise.resolve({ sections: [at('UNIT_LAGER', { lorville: 1 })] })
+                : readOffers(what.split('side=')[1]),
+        onStore: (choices) => remembered.push(choices),
+    });
+    const body = page.element('starmap-details-body');
+    const head = page.element('starmap-details-head');
+    const note = page.element('starmap-message');
+    const chips = page.element('starmap-chips');
+    const goods = page.element('starmap-area-goods');
+    const listed = () => [...page.list().matchAll(/data-map-id="([^"]+)"/g)].map(([, id]) => id);
+    const tile = (step) =>
+        new RegExp(`data-map-filter="${step}">.*?count-tile__count">(\\d+)<`).exec(
+            body.markup,
+        )?.[1];
+    const line = (section) =>
+        new RegExp(`data-map-filter="from:${section}"[^]*?</button>`).exec(body.markup)?.[0];
+    const reads = () => page.asked.filter((url) => url.includes('/matches/')).length;
+
+    await page.click('starmap-list', { mapId: 'stanton' });
+    assert.match(page.row('stanton'), /area\.aboutStanton/);
+    assert.equal(reads(), 0, 'nothing is read before somebody looks');
+    await page.click('starmap-list', { mapId: 'stanton' });
+    assert.match(head.markup, /Stanton.*body\.SYSTEM\{0\} · places5/s);
+    assert.equal(page.element('starmap-details').hidden, false);
+    assert.equal(page.element('starmap-details-tabs').hidden, true);
+    assert.equal(goods.hidden, false);
+    assert.deepEqual(
+        [tile('only:STATION'), tile('only:OUTPOST'), tile('only:INSTALLATION')],
+        ['1', '3', '1'],
+        'a kind that is off counts as well',
+    );
+    assert.equal(tile('only:GATEWAY'), undefined, 'what does not occur is left out');
+    assert.equal(tile('want:REFINERY'), '2');
+    assert.match(line('OWN,OWN_LAGER'), /area\.atarea\.entries19|area\.at/);
+    assert.match(line('OWN,OWN_SHIPS'), /area\.entries2/);
+
+    await page.click('starmap-list', { mapId: 'hurston' });
+    assert.equal(page.element('starmap-details').hidden, true, 'another level closes them');
+    assert.equal(goods.hidden, true);
+    await page.click('starmap-list', { mapId: 'hurston' });
+    assert.match(head.markup, /hurston.*body\.PLANET\{0\} · Stanton · places2/s);
+    assert.equal(tile('want:REFINERY'), '1');
+    assert.match(line('OWN,OWN_LAGER'), /area\.entries14/);
+    assert.equal(line('OWN,OWN_SHIPS'), undefined, 'a source without stock here is not named');
+    assert.match(line('UNIT,UNIT_LAGER'), /area\.entry/);
+
+    const before = listed();
+    await page.click('starmap-details-body', { mapFilter: 'want:REFINERY' });
+    assert.equal(page.element('starmap-details').hidden, true, 'a count leads back to the map');
+    assert.match(chips.markup, /filter-chip is-added">.*?equipment\.REFINERY/);
+    assert.match(note.markup, /filter\.setequipment\.REFINERY.*data-map-undo/s);
+    assert.ok(!listed().includes('lorville'));
+    await page.pass(3);
+    assert.match(chips.markup, /filter-chip">.*?equipment\.REFINERY/, 'the chip calms down');
+    assert.notEqual(note.markup, '', 'the note stays');
+    const button = page.filter['[aria-controls]'];
+    const { focused } = button;
+    await page.click('starmap-message', { mapUndo: '' });
+    assert.deepEqual([listed(), chips.markup, note.markup], [before, '', '']);
+    assert.equal(button.focused, focused + 1, 'the focus goes where a removed chip leaves it');
+
+    await page.click('starmap-list', { mapId: 'hurston' });
+    await page.click('starmap-details-body', { mapFilter: 'want:REFINERY' });
+    await page.click('starmap-list', { mapId: 'hurston' });
+    await page.click('starmap-details-body', { mapFilter: 'only:INSTALLATION' });
+    assert.equal(page.timersOf(3_000), 1, 'the chip of the last count stands out its full time');
+    await page.pass(3);
+    assert.doesNotMatch(chips.markup, /is-added/);
+    await page.step('reset');
+
+    await page.click('starmap-list', { mapId: 'hurston' });
+    await page.click('starmap-details-body', { mapFilter: 'only:INSTALLATION' });
+    assert.deepEqual(listed(), ['hurston', 'derelict']);
+    await page.step('reset');
+    assert.equal(note.markup, '', 'the next step takes the note away');
+
+    await page.click('starmap-list', { mapId: 'hurston' });
+    await page.click('starmap-details-body', { mapFilter: 'from:UNIT,UNIT_LAGER' });
+    assert.deepEqual(remembered.at(-1).layers, { 'stock-unit': true });
+    assert.match(chips.markup, /filter\.sourcestock\.UNIT_LAGER.*filter\.withStock/s);
+    assert.deepEqual(listed(), ['hurston', 'lorville']);
+    await page.click('starmap-message', { mapUndo: '' });
+    assert.deepEqual(remembered.at(-1).layers, { 'stock-unit': false }, 'its layer goes again');
+    await page.click('starmap-list', { mapId: 'hurston' });
+    await page.click('starmap-details-body', { mapFilter: 'from:UNIT,UNIT_LAGER' });
+    await page.click('starmap-chips', { mapFilter: 'source' });
+    assert.doesNotMatch(chips.markup, /filter\.source/);
+    await page.step('reset');
+    await page.layer('stock-unit', false);
+
+    await page.layer('stock-own', true);
+    await page.click('starmap-list', { mapId: 'hurston' });
+    await page.click('starmap-details-body', { mapFilter: 'from:UNIT,UNIT_LAGER' });
+    assert.match(chips.markup, /filter\.source/);
+    await page.layer('stock-unit', false);
+    assert.doesNotMatch(chips.markup, /filter\.source/, 'a source goes with its block');
+    assert.match(chips.markup, /filter\.withStock/, 'the other block still filters');
+    assert.ok(listed().includes('lorville'));
+    await page.step('reset');
+
+    await page.click('starmap-list', { mapId: 'stanton' });
+    await page.click('starmap-list', { mapId: 'stanton' });
+    await page.click('starmap-details-body', { mapFilter: 'from:OWN,OWN_SHIPS' });
+    assert.deepEqual(
+        listed().filter((id) => !['stanton', 'sun', 'hurston'].includes(id)),
+        ['twin-a'],
+        'only the places of the source match',
+    );
+    await page.click('starmap-message', { mapUndo: '' });
+    assert.deepEqual(remembered.at(-1).layers['stock-own'], true, 'a layer that was on stays on');
+    assert.ok(listed().includes('lorville'));
+
+    await page.click('starmap-list', { mapId: 'hurston' });
+    await page.click('starmap-list', { mapId: 'hurston' });
+    await page.price('commodity:g1', 'Gold');
+    assert.equal(page.picked.value, 'commodity:g1', 'the commodity filters the map');
+    assert.match(body.markup, /area\.pricesGold/);
+    assert.match(
+        body.markup,
+        /data-map-id="derelict"[^]*area\.BUY[^]*auec4[^]*age\.STALE/,
+        'the best price of the area, not of all systems and never an expired one',
+    );
+    assert.doesNotMatch(body.markup, /area\.SELL/, 'an unknown price is no best price');
+    await page.price('');
+    assert.equal(page.priced.value, '', 'an emptied field stays empty');
+    assert.equal(chips.markup, '');
+    assert.doesNotMatch(body.markup, /area\.prices/, 'the prices go with the commodity');
+    await page.price('commodity:g1', 'Gold');
+    await page.pick('');
+    assert.equal(page.priced.value, '', 'the field follows the filter of the map');
+    assert.doesNotMatch(body.markup, /area\.prices/);
+    await page.price('commodity:g1', 'Gold');
+    readOffers = () => Promise.reject(new Error('down'));
+    readOwn = () => Promise.reject(new Error('down'));
+    const prices = () => page.asked.filter((url) => url.includes('side=SELL')).length;
+    const askedPrices = prices();
+    page.windowFocused();
+    await page.rest();
+    assert.equal(prices(), askedPrices, 'a return leaves the prices alone');
+    await page.changed('catalogue', ['catalogue']);
+    assert.equal(prices(), askedPrices + 1, 'a price sync reads them again');
+    assert.match(body.markup, /data-map-id="derelict"/, 'a failed read keeps the last prices');
+    assert.match(body.markup, /details\.failed[^]*data-area-retry/);
+    await page.price('commodity:s1', 'Silver');
+    assert.match(body.markup, /area\.pricesSilver/);
+    assert.doesNotMatch(
+        body.markup,
+        /data-map-id="derelict"/,
+        'the price of the commodity before is not the one of the new',
+    );
+    assert.match(body.markup, /details\.failed[^]*data-area-retry/);
+    const asked = reads();
+    await page.click('starmap-details-body', { areaRetry: '' });
+    assert.ok(reads() > asked);
+    await page.click('starmap-details-body', { mapId: 'derelict' });
+    assert.match(head.markup, /derelict/);
+    assert.equal(goods.hidden, true);
+    assert.match(page.element('starmap-details-body').markup, /unlinked/);
+}
+
+{
+    const readMatches = (what) =>
+        Promise.resolve(what.startsWith('stock') ? { sections: [] } : { name: 'Gold', offers: [] });
+    const page = await open({ readMatches });
+    assert.deepEqual(page.visited, [''], 'the overview has no address of its own');
+    await page.click('starmap-list', { mapId: 'stanton' });
+    await page.click('starmap-list', { mapId: 'lorville' });
+    assert.deepEqual(page.visited, ['', '?object=stanton', '?object=lorville&tab=overview']);
+    await page.click('starmap-details-tabs', { detailsTab: 'overview' });
+    await page.step('want:CLINIC');
+    await page.step('kind:INSTALLATION');
+    await page.pick('commodity:g1', 'Gold');
+    await page.turn('SELL');
+    await page.type('Lorville');
+    await page.layer('stock-own', true);
+    await page.stock({}, true);
+    assert.equal(page.visited.length, 3, 'a filter is no step of the history');
+    assert.equal(
+        decodeURIComponent(page.visited.at(-1)),
+        '?object=lorville&tab=overview&show=INSTALLATION&equipment=CLINIC&commodity=g1&side=SELL',
+        'search text and stock stay out of the address',
+    );
+
+    const other = await open({ address: page.visited.at(-1), readMatches });
+    assert.match(other.element('starmap-details-head').markup, /lorville/);
+    assert.match(
+        other.element('starmap-chips').markup,
+        /good\.SELLGold[^]*equipment\.CLINIC[^]*filter\.kinds7/,
+    );
+    assert.deepEqual(other.visited, [page.visited.at(-1)], 'opening a link is no step');
+
+    await page.back();
+    assert.equal(page.element('starmap-details').hidden, true);
+    assert.match(page.crumbs(), /Stanton/);
+    assert.match(page.element('starmap-chips').markup, /equipment\.CLINIC/, 'filters stay');
+    await page.back();
+    assert.doesNotMatch(page.crumbs(), /Stanton/, 'the first entry is the overview');
+
+    const level = await open();
+    await level.click('starmap-list', { mapId: 'stanton' });
+    await level.click('starmap-list', { mapId: 'hurston' });
+    await level.click('starmap-list', { mapId: 'lorville' });
+    await level.back();
+    assert.equal(level.element('starmap-details').hidden, true, 'back to the level alone');
+    assert.match(level.crumbs(), /hurston/);
+}
+
+{
+    const remembered = { filter: { kinds: { STATION: false }, equipment: ['REFINERY'] } };
+    const stores = [];
+    const opened = (address) =>
+        open({ stored: remembered, address, onStore: (choices) => stores.push(choices.filter) });
+    const chips = (page) => page.element('starmap-chips').markup;
+
+    const plain = await opened('?object=hurston');
+    assert.match(chips(plain), /REFINERY/, 'a link without filters leaves the remembered ones');
+    assert.match(plain.visited.at(-1), /hide=STATION&equipment=REFINERY/);
+    assert.equal(plain.element('starmap-details').hidden, true, 'a level opens without details');
+
+    const filtered = await opened('?equipment=CLINIC,NONSENSE');
+    assert.doesNotMatch(chips(filtered), /REFINERY|filter\.kinds/);
+    assert.deepEqual(stores.at(-1), { kinds: {}, equipment: ['CLINIC'] });
+
+    const good = await opened('?commodity=g1');
+    assert.doesNotMatch(chips(good), /REFINERY|filter\.kinds/, 'every member sees the same places');
+    assert.deepEqual(stores.at(-1), remembered.filter, 'a commodity is not remembered');
+
+    for (const status of [404, 400]) {
+        const unknown = await open({
+            address: '?object=hurston&tab=overview&commodity=nonsense',
+            stored: remembered,
+            onStore: (choices) => stores.push(choices.filter),
+            readMatches: (what) =>
+                what.startsWith('stock')
+                    ? Promise.resolve({ sections: [] })
+                    : Promise.reject(Object.assign(new Error('unknown'), { status })),
+        });
+        assert.match(unknown.element('starmap-message').markup, /good\.notFound/);
+        assert.doesNotMatch(unknown.element('starmap-alerts').markup, /data-map-retry/);
+        assert.doesNotMatch(chips(unknown), /good/, 'an unknown commodity filters nothing');
+        assert.doesNotMatch(unknown.element('starmap-details-body').markup, /area\.prices/);
+        assert.doesNotMatch(unknown.visited.at(-1), /commodity/);
+        assert.deepEqual(stores.at(-1), remembered.filter);
+    }
+}
+
+{
+    const found = { id: 'lorville', systemId: 'stanton' };
+    let answer = () => Promise.reject(new Error('down'));
+    const page = await open({ address: '?object=old-id&tab=stock', readObject: () => answer() });
+    const alerts = page.element('starmap-alerts');
+    assert.match(alerts.markup, /failedtarget[^]*data-map-retry="target"/);
+    assert.deepEqual(page.visited, ['?object=old-id&tab=stock'], 'the link stays until it opens');
+    answer = () => Promise.resolve(found);
+    await page.click('starmap-alerts', { mapRetry: 'target' });
+    assert.match(page.element('starmap-details-head').markup, /lorville/, 'a moved id redirects');
+    assert.deepEqual(page.visited, ['?object=lorville&tab=overview'], 'under its present id');
+
+    const missing = await open({ address: '?object=nowhere' });
+    assert.match(missing.element('starmap-message').markup, /notFound/);
+    assert.deepEqual(missing.visited, ['']);
+    await missing.click('starmap-list', { mapId: 'stanton' });
+    assert.equal(missing.element('starmap-message').markup, '');
+
+    const area = await open({ address: '?object=hurston&tab=overview' });
+    assert.match(area.element('starmap-details-head').markup, /hurston[^]*body\.PLANET/);
+    assert.equal(area.element('starmap-area-goods').hidden, false);
+
+    await area.click('starmap-list', { mapId: 'lorville' });
+    await area.back();
+    assert.match(area.element('starmap-details-head').markup, /hurston/, 'back to its details');
+
+    const stock = await open({
+        address: '?object=lorville&tab=stock',
+        readStock: () =>
+            Promise.resolve({
+                entries: 1,
+                sections: [
+                    {
+                        section: 'OWN_LAGER',
+                        block: 'OWN',
+                        entries: 1,
+                        totalRows: 1,
+                        rows: [{ name: 'Gold', amount: 5, unit: 'SCU' }],
+                    },
+                ],
+            }),
+    });
+    assert.match(stock.element('starmap-details-body').markup, /Gold</, 'the tab opens once known');
+    assert.equal(stock.visited.at(-1), '?object=lorville&tab=stock');
+    assert.equal(stock.asked.filter((url) => url.endsWith('/stock')).length, 1);
+
+    const without = await open({ address: '?object=lorville&tab=stock' });
+    assert.equal(without.visited.at(-1), '?object=lorville&tab=overview');
+
+    const gone = await open({
+        address: '?object=lost',
+        readObject: () => Promise.resolve({ id: 'lost', systemId: 'stanton' }),
+    });
+    assert.match(gone.element('starmap-message').markup, /notFound/, 'its system came without it');
+
+    const limited = await open({
+        address: '?object=lost',
+        readObject: () => Promise.reject(Object.assign(new Error('slow'), { status: 429 })),
+    });
+    const searches = () => limited.asked.filter((url) => url.includes('/objects/')).length;
+    await limited.click('starmap-list', { mapId: 'stanton' });
+    await limited.pass(90);
+    assert.equal(searches(), 1, 'an object nobody waits for is not searched again');
+
+    let load = () => {};
+    const slow = await open({
+        address: '?object=lorville',
+        readObject: () => Promise.resolve(found),
+        readSystem: () => new Promise((resolve) => (load = resolve)),
+    });
+    assert.match(slow.crumbs(), /Stanton/, 'its system opens before it is loaded');
+    await slow.click('starmap-crumbs', { mapLevel: '' });
+    load(SYSTEM);
+    await slow.rest();
+    assert.equal(slow.element('starmap-details').hidden, true, 'who goes elsewhere stays there');
+    assert.equal(slow.visited.at(-1), '');
+}
+
+{
+    let checksum = 'a';
+    let objects = SYSTEM.objects;
+    let down = false;
+    const systems = () => ({ ...OVERVIEW, systems: [{ ...OVERVIEW.systems[0], checksum }] });
+    const placeReads = () => page.asked.filter((url) => url.endsWith('/places/lorville')).length;
+    const page = await open({
+        overview: systems,
+        readSystem: () =>
+            down
+                ? Promise.reject(new Error('down'))
+                : Promise.resolve({ ...SYSTEM, checksum, objects }),
+    });
+    const hint = page.element('starmap-updates');
+    const press = async () => {
+        hint.fire('click', {});
+        await page.rest();
+    };
+    await page.click('starmap-list', { mapId: 'hurston' });
+    await page.click('starmap-list', { mapId: 'lorville' });
+    await page.step('kind:INSTALLATION');
+    const place = page.visited.at(-1);
+
+    checksum = 'b';
+    await page.changed('catalogue', ['catalogue']);
+    assert.equal(hint.hidden, true, 'a price sync raises no hint');
+    checksum = 'a';
+    await page.changed('catalogue', ['catalogue', 'starmap']);
+    assert.equal(hint.hidden, true, 'nor does a write that changed no map object');
+
+    checksum = 'b';
+    objects = objects.map((one) => (one.id === 'derelict' ? { ...one, name: 'Renamed' } : one));
+    await page.changed('catalogue', ['starmap']);
+    assert.equal(hint.hidden, false);
+    assert.equal(page.voice(), 'updates{0}');
+    assert.doesNotMatch(page.list(), /Renamed/, 'the map waits for the member');
+    down = true;
+    await press();
+    assert.equal(hint.hidden, true);
+    const alerts = page.element('starmap-alerts');
+    assert.match(alerts.markup, /failedupdates\.name[^]*data-map-retry="updates"/);
+    down = false;
+    const placeBefore = placeReads();
+    await page.click('starmap-alerts', { mapRetry: 'updates' });
+    assert.equal(placeReads(), placeBefore + 1, 'the open details are read again');
+    assert.match(page.list(), /Renamed/);
+    assert.equal(alerts.markup, '');
+    assert.equal(hint.hidden, true);
+    assert.equal(page.visited.at(-1), place, 'selection, tab and filters stay');
+    assert.match(page.element('starmap-details-head').markup, /lorville/);
+
+    checksum = 'c';
+    objects = objects.filter(({ id }) => !['hurston', 'lorville'].includes(id));
+    const steps = page.visited.length;
+    await page.reconnected('catalogue');
+    assert.equal(hint.hidden, false, 'a lost connection compares as well');
+    await press();
+    assert.match(page.crumbs(), /Stanton/);
+    assert.equal(page.element('starmap-details').hidden, true, 'what is gone closes');
+    assert.equal(page.visited.at(-1).includes('object=stanton'), true);
+    assert.equal(page.visited.length, steps, 'the member took no step');
+}
+
+{
+    const named = (id) => ({ ...OVERVIEW.systems[0], id, name: id, counts: [] });
+    let answer = () => {
+        throw new Error('down');
+    };
+    let system = SYSTEM;
+    const page = await open({
+        overview: () => answer(),
+        readSystem: () => Promise.resolve({ ...system, checksum: 'a' }),
+    });
+    const hint = page.element('starmap-updates');
+    answer = () => ({ ...OVERVIEW, systems: [named('stanton')] });
+    await page.changed('catalogue', ['starmap']);
+    assert.equal(hint.hidden, true, 'a map that failed to load is not told to be old');
+    await page.click('starmap-alerts', { mapRetry: 'all' });
+    await page.type('lorville');
+    assert.match(page.list(), /data-map-id="lorville"/);
+
+    system = { ...SYSTEM, id: 'pyro', name: 'Pyro', objects: [] };
+    answer = () => ({ ...OVERVIEW, systems: [named('pyro')] });
+    await page.changed('catalogue', ['starmap']);
+    hint.fire('click', {});
+    await page.rest();
+    assert.doesNotMatch(page.list(), /data-map-id="lorville"/, 'a system that is gone leaves');
+    const systemReads = () => page.asked.filter((url) => url.includes('/systems/')).length;
+    const before = systemReads();
+    await page.type('');
+    await page.click('starmap-list', { mapId: 'pyro' });
+    assert.equal(systemReads(), before);
+    assert.doesNotMatch(page.list(), /loading/, 'a new system is there already');
+}
+
+{
+    const market = {
+        ...SYSTEM.objects.find(({ id }) => id === 'lorville'),
+        id: 'market',
+        name: 'Market',
+        tradeCount: 1,
+    };
+    const trades = [];
+    const stocks = [];
+    const page = await open({
+        address: '?object=market&tab=trade',
+        readObject: () => Promise.resolve({ id: 'market', systemId: 'stanton' }),
+        readSystem: () => Promise.resolve({ ...SYSTEM, objects: [...SYSTEM.objects, market] }),
+        readPlace: (what) =>
+            what.endsWith('/trade')
+                ? new Promise((resolve) => trades.push(resolve))
+                : Promise.resolve({}),
+        readStock: () => new Promise((resolve, reject) => stocks.push({ resolve, reject })),
+    });
+    const body = page.element('starmap-details-body');
+    const sells = (price) => ({
+        terminals: [
+            { id: 't', name: 'TDD', offers: [{ materialId: 'g', name: 'Gold', buyPrice: price }] },
+        ],
+    });
+    assert.equal(trades.length, 1);
+    await page.click('starmap-details-tabs', { detailsTab: 'overview' });
+    await page.changed('catalogue', ['catalogue']);
+    await page.click('starmap-details-tabs', { detailsTab: 'trade' });
+    trades[0](sells(1));
+    await page.rest();
+    assert.doesNotMatch(body.markup, /Gold</, 'an answer from before the change is dropped');
+    trades[1](sells(2));
+    await page.rest();
+    assert.match(body.markup, /place-list__price">[^<]*2</);
+
+    const stock = {
+        entries: 1,
+        sections: [
+            {
+                section: 'OWN_LAGER',
+                block: 'OWN',
+                entries: 1,
+                totalRows: 1,
+                rows: [{ name: 'Tin', amount: 5, unit: 'SCU' }],
+            },
+        ],
+    };
+    stocks.shift().resolve(stock);
+    await page.rest();
+    await page.click('starmap-details-tabs', { detailsTab: 'stock' });
+    await page.changed('inventory', ['stock']);
+    stocks.shift().reject(new Error('down'));
+    await page.rest();
+    assert.match(body.markup, /Tin</, 'a read that is due again keeps what is there');
+    stocks.shift().resolve(stock);
+    await page.rest();
+    assert.match(body.markup, /Tin</);
+}
+
+{
+    const row = (name, amount) => ({ name, amount, unit: 'SCU' });
+    let rows = [row('Gold', 5), row('Tin', 3)];
+    let offers = [
+        ['lorville', 5],
+        ['twin-a', 7],
+    ];
+    const page = await open({
+        readStock: () =>
+            Promise.resolve({
+                entries: 2,
+                sections: [{ section: 'OWN_LAGER', block: 'OWN', entries: 2, totalRows: 2, rows }],
+            }),
+        readMatches: (what) =>
+            Promise.resolve(
+                what.startsWith('stock')
+                    ? { sections: [] }
+                    : {
+                          name: 'Gold',
+                          offers: offers.map(([placeId, price]) => ({ placeId, price })),
+                      },
+            ),
+    });
+    const body = page.element('starmap-details-body');
+    const reads = (part) => page.asked.filter((url) => url.includes(part)).length;
+    const total = () => reads('/stock') + reads('/matches/');
+    let before = total();
+    for (const [topic, section] of [
+        ['inventory', 'stock'],
+        ['refinery', 'queue'],
+        ['hangar:me', 'ships'],
+    ]) {
+        await page.changed(topic, [section]);
+    }
+    assert.equal(total(), before, 'nothing about stock is on screen');
+
+    await page.layer('stock-own', true);
+    await page.layer('stock-unit', true);
+    before = [reads('block=OWN'), reads('block=UNIT')];
+    await page.changed('hangar:me', ['ships']);
+    assert.deepEqual([reads('block=OWN'), reads('block=UNIT')], [before[0] + 1, before[1]]);
+    await page.changed('inventory', ['stock-levels']);
+    assert.deepEqual([reads('block=OWN'), reads('block=UNIT')], [before[0] + 1, before[1]]);
+    await page.changed('refinery', ['queue']);
+    assert.deepEqual([reads('block=OWN'), reads('block=UNIT')], [before[0] + 2, before[1] + 1]);
+
+    await page.click('starmap-list', { mapId: 'stanton' });
+    await page.click('starmap-list', { mapId: 'lorville' });
+    await page.click('starmap-details-tabs', { detailsTab: 'stock' });
+    assert.match(page.visited.at(-1), /tab=stock/);
+    assert.doesNotMatch(body.markup, /is-updated/);
+    rows = [row('Tin', 9), row('Lamp', 1), row('Gold', 5)];
+    await page.changed('inventory', ['stock']);
+    assert.match(
+        body.markup,
+        /Gold<[^]*?place-list__value">[^]*Tin<[^]*?place-list__value is-updated">[^]*Lamp</,
+        'rows stay in place and the changed value stands out',
+    );
+    await page.pass(3);
+    assert.doesNotMatch(body.markup, /is-updated/);
+
+    await page.pick('commodity:g1', 'Gold');
+    const order = () => [...page.list().matchAll(/data-map-id="([^"]+)"/g)].map(([, id]) => id);
+    assert.deepEqual(order(), ['lorville', 'twin-a']);
+    offers = [
+        ['twin-a', 2],
+        ['lorville', 5],
+    ];
+    await page.changed('catalogue', ['catalogue']);
+    assert.deepEqual(order(), ['lorville', 'twin-a'], 'no row jumps');
+    assert.match(page.row('twin-a'), /is-updated/);
+    assert.doesNotMatch(page.row('lorville'), /is-updated/);
+    await page.pick('');
+    await page.pick('commodity:g1', 'Gold');
+    assert.deepEqual(order(), ['twin-a', 'lorville'], 'chosen anew it is sorted again');
+}
+
+for (const view of ['top', 'schema', 'globe']) {
+    const crowd = Array.from({ length: 60 }, (_, index) =>
+        object(`camp-${index}`, 'OUTPOST', [10_000_000 + index, 0, 900], { bodyId: 'hurston' }),
+    );
+    const page = await openIn(view, {
+        readSystem: () => Promise.resolve({ ...SYSTEM, objects: [...SYSTEM.objects, ...crowd] }),
+    });
+    await page.resize(375, 300);
+    await page.click('starmap-list', { mapId: 'stanton' });
+    await page.click('starmap-list', { mapId: 'hurston' });
+    const listed = () => (page.list().match(/data-map-id="camp-/g) ?? []).length;
+    assert.equal(listed(), crowd.length, `${view} lists the whole level`);
+    await page.drag(0, -200);
+    if (view === 'schema') assert.equal(listed(), crowd.length, 'wherever the tree stands');
+
+    const chips = page.element('starmap-chips');
+    const lorville = () => page.markers('station')[0][1];
+    await page.click('starmap-controls', { mapControl: 'reset' });
+    const before = lorville();
+    chips.getBoundingClientRect = () => ({ left: 12, top: 12, right: 363, bottom: 110 });
+    await page.click('starmap-controls', { mapControl: 'reset' });
+    assert.ok(lorville() > before, `${view} keeps out from under the chips`);
+
+    chips.getBoundingClientRect = () =>
+        chips.markup === '' || chips.markup === undefined
+            ? { left: 12, top: 12, right: 12, bottom: 12 }
+            : { left: 12, top: 12, right: 363, bottom: 110 };
+    await page.click('starmap-controls', { mapControl: 'reset' });
+    const drawn = [page.drawing.markup];
+    Object.defineProperty(page.drawing, 'markup', {
+        get: () => drawn.at(-1),
+        set: (markup) => {
+            drawn.push(markup);
+        },
+    });
+    await page.step('kind:OUTPOST');
+    assert.match(chips.markup, /data-map-filter="kinds"/);
+    assert.ok(drawn.length > 1);
+    assert.equal(new Set(drawn.slice(1)).size, 1, `${view} is drawn beside a new chip at once`);
+}
+
+for (const view of ['top', 'schema', 'globe']) {
+    const equipment = { lorville: ['CLINIC', 'REFUEL'], 'twin-a': ['CLINIC'] };
+    const own = [
+        () => Promise.reject(new Error('down')),
+        () =>
+            Promise.resolve({
+                sections: [{ section: 'OWN_LAGER', places: [{ placeId: 'twin-a', entries: 1 }] }],
+            }),
+    ];
+    const page = await openIn(view, {
+        readSystem: () =>
+            Promise.resolve({
+                ...SYSTEM,
+                objects: SYSTEM.objects.map((entry) => ({
+                    ...entry,
+                    equipment: equipment[entry.id] ?? [],
+                })),
+            }),
+        readMatches: () => own.shift()(),
+    });
+    assert.equal(page.view(), `view.${view}{0}`);
+    await page.click('starmap-list', { mapId: 'stanton' });
+    const drawnPlaces = () =>
+        page.markers('outpost').length + (page.drawing.markup.match(/"map-group/g) ?? []).length;
+    const everything = drawnPlaces();
+    assert.ok(everything > 0, view);
+    await page.step('equipment:CLINIC');
+    await page.click('starmap-controls', { mapControl: 'reset' });
+    assert.equal(page.markers('outpost').length, 1, `${view} draws the place with the first value`);
+    await page.step('equipment:REFUEL');
+    assert.equal(drawnPlaces(), 0, `${view} leaves out a place with one of two values`);
+    assert.notEqual(page.row('hurston'), '', `${view} keeps the body of the one that has both`);
+    await page.step('reset');
+
+    await page.layer('stock-own', true);
+    await page.stock({}, true);
+    const alerts = page.element('starmap-alerts');
+    assert.match(alerts.markup, /data-map-retry="stock-own"/, `${view} tells the failure`);
+    assert.equal(drawnPlaces(), everything, `${view} stays as it was after a failed stock filter`);
+    await page.click('starmap-alerts', { mapRetry: 'stock-own' });
+    assert.equal(page.markers('outpost').length, 1, `${view} follows the answer`);
+    assert.equal(alerts.markup, '');
+}
+
+for (const view of ['top', 'schema', 'globe']) {
+    const readSystem = () =>
+        Promise.resolve({
+            ...SYSTEM,
+            objects: SYSTEM.objects.map((entry) => ({
+                ...entry,
+                equipment: entry.id === 'lorville' ? ['CLINIC'] : [],
+            })),
+        });
+    const readMatches = () =>
+        Promise.resolve({
+            sections: [{ section: 'OWN_LAGER', places: [{ placeId: 'lorville', entries: 2 }] }],
+        });
+    const measure = ({ points }) =>
+        Promise.resolve({
+            ok: true,
+            status: 200,
+            body: {
+                sections: points.slice(1).map(() => ({ status: 'KNOWN', metres: 2_000_000 })),
+            },
+        });
+    const page = await openIn(view, { readSystem, readMatches, measure });
+    assert.equal(page.view(), `view.${view}{0}`);
+    await page.click('starmap-list', { mapId: 'stanton' });
+    const outposts = /map-group|krt-map-outpost/;
+    assert.match(page.drawing.markup, outposts, view);
+
+    await page.step('equipment:CLINIC');
+    assert.doesNotMatch(page.drawing.markup, outposts, `${view} leaves out the others`);
+
+    await page.layer('stock-own', true);
+    assert.match(page.drawing.markup, /krt-map-stock-own"/, `${view} signs the stock`);
+
+    await page.click('starmap-list', { mapId: 'lorville' });
+    assert.match(page.row('lorville'), /aria-current="true"/, view);
+    assert.match(page.drawing.markup, /is-selected[^]*krt-map-station/, `${view} marks the choice`);
+
+    page.element('starmap-measure-toggle').fire('click');
+    await page.click('starmap-list', { mapId: 'lorville' });
+    await page.click('starmap-crumbs', { mapLevel: 'stanton' });
+    await page.step('reset');
+    await page.click('starmap-list', { mapId: 'twin-a' });
+    await page.step('equipment:CLINIC');
+    await page.click('starmap-controls', { mapControl: 'reset' });
+    assert.match(page.drawing.markup, /krt-map-outpost"/, `${view} keeps the measuring point`);
+    assert.match(page.list(), /data-map-id="twin-a"/, `${view} lists it`);
+    assert.doesNotMatch(page.list(), /data-map-id="twin-b"/, `${view} filters the others`);
+    assert.match(
+        page.drawing.markup,
+        /map-path--measure[^]*map-path__label/,
+        `${view} draws the way`,
+    );
+    for (const letter of 'AB') {
+        assert.match(page.drawing.markup, new RegExp(`map-badge--measure[^]*>${letter}<`), view);
+    }
+}
+
+{
+    const page = await open({ address: '?equipment=REFINERY,CLINIC' });
+    const row = page.element('starmap-chips');
+    const names = () => row.seen.splice(0).map(({ name }) => name);
+    assert.deepEqual(names(), [], 'the filters of an address leave the row at its start');
+    const nearest = { block: 'nearest', inline: 'nearest' };
+
+    await page.step('kind:OUTPOST');
+    const [{ name, where }] = row.seen;
+    assert.match(name, /filter\.kinds/);
+    assert.deepEqual({ ...where }, nearest, 'the chip of a new filter comes into view');
+    assert.equal(names().length, 1, 'once');
+    await page.step('equipment:CLINIC');
+    assert.deepEqual(names(), [], 'nothing moves when a chip goes');
+
+    const focusOn = (visible) => {
+        const chip = row.partOf('chip');
+        row.fire('focusin', {
+            target: { ...row.partOf('button'), matches: () => visible, closest: () => chip },
+        });
+        return names();
+    };
+    assert.deepEqual(focusOn(true), ['chip'], 'a chip whose button has the focus by keyboard');
+    assert.deepEqual(focusOn(false), [], 'a tap moves nothing under the finger');
+    const reset = { ...row.partOf('reset'), matches: () => true, closest: () => null };
+    row.fire('focusin', { target: reset });
+    assert.deepEqual(names(), ['reset'], 'the button after the chips stands for itself');
+
+    await page.step('equipment:CLINIC');
+    await page.step('equipment:REFUEL');
+    const remove = async (step, focuses) => {
+        row.focusedChips = [];
+        row.press(step, focuses);
+        await page.rest();
+        const heirs = focuses === false ? row.focusedChips.slice(1) : row.focusedChips;
+        return heirs.map((name) => name.replace('{0}', ''));
+    };
+    const button = page.filter['[aria-controls]'];
+    const { focused } = button;
+    assert.deepEqual(await remove('equipment:CLINIC'), ['equipment.REFUEL'], 'the next chip');
+    assert.deepEqual(await remove('kinds'), ['equipment.REFUEL'], 'else the previous one');
+    assert.deepEqual(await remove('equipment:REFINERY'), ['equipment.REFUEL']);
+    assert.doesNotMatch(row.markup, /filter-chips__reset/, 'one chip needs no reset');
+    assert.equal(button.focused, focused);
+    assert.deepEqual(await remove('equipment:REFUEL'), []);
+    assert.deepEqual([button.focused, row.markup], [focused + 1, ''], 'at last the filter button');
+    assert.equal(row.hidden, true, 'a row without chips is gone');
+    await page.step('equipment:CLINIC');
+    await page.step('equipment:REFUEL');
+    assert.equal(row.hidden, false);
+    assert.match(row.markup, /filter\.resetAll/);
+    assert.deepEqual(await remove('reset'), []);
+    assert.equal(button.focused, focused + 2, 'so does the reset');
+
+    for (const step of ['CLINIC', 'REFUEL', 'REFINERY']) await page.step(`equipment:${step}`);
+    assert.deepEqual(
+        await remove('equipment:CLINIC', false),
+        ['equipment.REFUEL'],
+        'also where a browser gives a tapped button no focus',
+    );
+}
+
+{
+    const page = await open();
+    const row = page.element('starmap-chips');
+    const names = () => row.seen.splice(0).map(({ name }) => name.replace('{0}', ''));
+    const showRow = async (shown) => {
+        row.clientWidth = shown ? 400 : 0;
+        await page.resize(400, 400);
+        return names();
+    };
+    await page.step('equipment:CLINIC');
+    assert.deepEqual(names(), ['equipment.CLINIC']);
+
+    assert.deepEqual(await showRow(false), []);
+    await page.step('equipment:REFUEL');
+    await page.step('kind:OUTPOST');
+    await page.step('kind:OUTPOST');
+    assert.deepEqual(names(), [], 'a full sheet hides the row');
+    assert.deepEqual(await showRow(true), ['equipment.REFUEL'], 'the chip shows with the row');
+    assert.deepEqual(await showRow(true), [], 'once');
+
+    await showRow(false);
+    await page.step('equipment:REFUEL');
+    await page.step('equipment:REFUEL');
+    assert.deepEqual(await showRow(true), ['equipment.REFUEL'], 'also one that was there before');
 }

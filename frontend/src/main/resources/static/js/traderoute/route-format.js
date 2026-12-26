@@ -25,6 +25,7 @@ export const SECONDS_PER_MINUTE = 60;
 const MINUTES_PER_HOUR = 60;
 export const HOURS_PER_DAY = 24;
 const MILLIS_PER_MINUTE = 60_000;
+export const MILLIS_PER_DAY = HOURS_PER_DAY * MINUTES_PER_HOUR * MILLIS_PER_MINUTE;
 const METRES_PER_KILOMETRE = 1_000;
 const METRES_PER_GIGAMETRE = 1_000_000_000;
 /** From this distance on a way is written in Gm. */
@@ -78,6 +79,37 @@ export function duration(seconds) {
     const minutes = Math.round(seconds / SECONDS_PER_MINUTE);
     const hours = Math.floor(minutes / MINUTES_PER_HOUR);
     return hours === 0 ? `${minutes} min` : `${hours} h ${minutes % MINUTES_PER_HOUR} min`;
+}
+
+/**
+ * Writes a duration that is an estimate, as that of every route is (REQ-TRADE-009).
+ *
+ * @param {number | null | undefined} seconds the duration
+ * @returns {string} the duration with its mark, or that it is unknown
+ */
+export function estimatedDuration(seconds) {
+    return estimate(seconds, duration);
+}
+
+/**
+ * Writes the rate that follows from an estimated duration.
+ *
+ * @param {number | null | undefined} value the profit per hour in aUEC
+ * @returns {string} the rate with its mark, or a dash for none
+ */
+export function estimatedRate(value) {
+    return estimate(value, rate);
+}
+
+/**
+ * Marks a value as an estimate.
+ *
+ * @param {number | null | undefined} value the value
+ * @param {(value: number | null | undefined) => string} write writes it
+ * @returns {string} the marked value, or what stands for none
+ */
+function estimate(value, write) {
+    return value === null || value === undefined ? write(value) : `≈ ${write(value)}`;
 }
 
 /**
@@ -138,4 +170,15 @@ export function age(instant, now = Date.now()) {
     return hours < HOURS_PER_DAY
         ? routeText('age.hours', hours)
         : routeText('age.days', Math.floor(hours / HOURS_PER_DAY));
+}
+
+/**
+ * Counts the whole days since something was.
+ *
+ * @param {string} instant the ISO instant
+ * @param {number} [now] the current time in milliseconds
+ * @returns {number} the days, none for a time to come
+ */
+export function daysSince(instant, now = Date.now()) {
+    return Math.max(0, Math.floor((now - Date.parse(instant)) / MILLIS_PER_DAY));
 }

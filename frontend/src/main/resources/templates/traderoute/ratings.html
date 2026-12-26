@@ -25,12 +25,12 @@
 
         <th:block th:if="${activeTab == 'places'}">
             <div class="rating-filters">
-                <div class="route-toggles" role="group" th:aria-label="#{traderoute.form.systems}" id="rating-systems"></div>
-                <div class="route-toggles" role="group" th:aria-label="#{traderoute.form.kinds}">
-                <button type="button" class="route-toggle" aria-pressed="false" data-rating-kind="SPACE_STATION" th:text="#{traderoute.page.kind.SPACE_STATION}">SPACE_STATION</button>
-                <button type="button" class="route-toggle" aria-pressed="false" data-rating-kind="CITY" th:text="#{traderoute.page.kind.CITY}">CITY</button>
-                <button type="button" class="route-toggle" aria-pressed="false" data-rating-kind="OUTPOST" th:text="#{traderoute.page.kind.OUTPOST}">OUTPOST</button>
-                <button type="button" class="route-toggle" aria-pressed="false" data-rating-kind="OTHER" th:text="#{traderoute.page.kind.OTHER}">OTHER</button>
+                <div class="krt-toggles" role="group" th:aria-label="#{traderoute.form.systems}" id="rating-systems"></div>
+                <div class="krt-toggles" role="group" th:aria-label="#{traderoute.form.kinds}">
+                <button type="button" class="krt-toggle" aria-pressed="false" data-rating-kind="SPACE_STATION" th:text="#{traderoute.page.kind.SPACE_STATION}">SPACE_STATION</button>
+                <button type="button" class="krt-toggle" aria-pressed="false" data-rating-kind="CITY" th:text="#{traderoute.page.kind.CITY}">CITY</button>
+                <button type="button" class="krt-toggle" aria-pressed="false" data-rating-kind="OUTPOST" th:text="#{traderoute.page.kind.OUTPOST}">OUTPOST</button>
+                <button type="button" class="krt-toggle" aria-pressed="false" data-rating-kind="OTHER" th:text="#{traderoute.page.kind.OTHER}">OTHER</button>
                 </div>
             </div>
             <div class="card card--flush">
@@ -61,7 +61,9 @@
                     <tbody></tbody>
                 </table>
             </div>
-            <p id="rating-none" class="text-muted" role="status" hidden th:text="#{traderoute.ratings.mine.empty}">Du hast keine Meldung, die noch z&auml;hlt.</p>
+            <div id="rating-none" role="status" hidden>
+                <th:block th:replace="~{kernel/fragments/components :: emptyState(titleKey='traderoute.ratings.mine.empty.title', textKey='traderoute.ratings.mine.empty.text')}"></th:block>
+            </div>
         </th:block>
 
         <div class="form-hint rating-hint">

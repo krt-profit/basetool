@@ -74,7 +74,7 @@ test('"Losfliegen" names the shown job result and opens the flight', async () =>
         sourceKind: 'COMPUTED',
         replacesFlightId: null,
     });
-    assert.deepEqual(page.did.confirms, []);
+    assert.deepEqual(page.did.questions, []);
     assert.equal(page.layer(), true);
     assert.equal(page.bar.hidden, false);
 });
@@ -97,7 +97,7 @@ test('a running flight is only replaced once the member agrees', async () => {
     const page = await openPlanner(flight(['a', 'b'], { id: 'old' }));
     page.say(false);
     await page.fly();
-    assert.match(page.did.confirms[0][0], /^flight\.replace\.title/);
+    assert.match(page.did.questions[0], /^flight\.replace\.text/);
     assert.deepEqual(page.asked(START), []);
     assert.equal(page.layer(), false);
 

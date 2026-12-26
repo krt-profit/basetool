@@ -28,7 +28,7 @@ import org.junit.jupiter.api.Test;
 class ItemShopAvailabilityDtoTest {
 
   private static ItemShopAvailabilityDto at(String placeName, String placeNameDe) {
-    return new ItemShopAvailabilityDto(null, null, null, null, null, placeName, placeNameDe);
+    return new ItemShopAvailabilityDto(null, null, null, placeName, placeNameDe);
   }
 
   @Test

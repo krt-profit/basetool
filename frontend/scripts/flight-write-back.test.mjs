@@ -83,7 +83,7 @@ test('a saved route takes the route of the flight once the member agrees', async
     assert.deepEqual(page.ways(), ['update', 'save']);
     page.say(false);
     await page.store('update');
-    assert.match(page.did.confirms[0][1], /^flight\.store\.text<Gold/);
+    assert.match(page.did.questions[0], /^flight\.store\.text<Gold/);
     assert.deepEqual(page.asked(PUT), []);
 
     page.say(true);

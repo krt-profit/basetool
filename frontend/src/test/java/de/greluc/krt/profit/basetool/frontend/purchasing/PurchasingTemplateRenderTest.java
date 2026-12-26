@@ -46,6 +46,7 @@ import de.greluc.krt.profit.basetool.frontend.kernel.backend.CachedCatalog;
 import de.greluc.krt.profit.basetool.frontend.purchasing.client.PurchasingBackendClient;
 import de.greluc.krt.profit.basetool.frontend.purchasing.model.DealDto;
 import de.greluc.krt.profit.basetool.frontend.purchasing.model.DelegateDto;
+import de.greluc.krt.profit.basetool.frontend.purchasing.model.DeliveryDto;
 import de.greluc.krt.profit.basetool.frontend.purchasing.model.PartnerDto;
 import de.greluc.krt.profit.basetool.frontend.purchasing.model.PauseStateDto;
 import de.greluc.krt.profit.basetool.frontend.purchasing.model.PurchasingReportDto;
@@ -54,6 +55,7 @@ import de.greluc.krt.profit.basetool.frontend.purchasing.model.ReportMonthDto;
 import de.greluc.krt.profit.basetool.frontend.purchasing.model.ReportTotalsDto;
 import de.greluc.krt.profit.basetool.frontend.purchasing.model.UnitPause;
 import de.greluc.krt.profit.basetool.frontend.purchasing.web.PurchasingFeatureState;
+import de.greluc.krt.profit.basetool.frontend.support.StarmapPlaces;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -752,5 +754,18 @@ class PurchasingTemplateRenderTest {
     assertThat(render("/purchasing/delegates?fragment=results"))
         .doesNotContain("purchasing-delegate-row")
         .doesNotContain("data-table");
+  }
+
+  /** A delivery links the place it goes to on the starmap. */
+  @Test
+  void aDeliveryLinksItsPlaceOnTheStarmap() throws Exception {
+    DeliveryDto delivery = recordedDelivery(UUID.randomUUID(), true);
+    DealDto deal = deal().deliveries(List.of(delivery)).build();
+
+    assertThat(renderDeal(deal)).contains("Lorville").doesNotContain(StarmapPlaces.SYMBOL);
+
+    StarmapPlaces.show(backendApiClient, delivery.location().id());
+
+    assertThat(renderDeal(deal)).contains(StarmapPlaces.link(delivery.location().id(), "overview"));
   }
 }

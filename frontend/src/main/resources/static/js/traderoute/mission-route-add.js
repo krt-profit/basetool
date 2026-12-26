@@ -74,28 +74,37 @@ async function showKind() {
     dialogPart('code-group').hidden = kind !== 'code';
     dialogPart('route-group').hidden = kind === 'code';
     if (kind === 'code') return;
+    list.replaceChildren();
+    dialogPart('none').hidden = true;
     /** @type {{ id?: string, name?: string, title?: string }[]} */
     let routes;
     try {
         routes = await krtFetch.getJson(ROUTE_LISTS[kind], { key: 'mission-route-list' });
-    } catch (_ignored) {
-        showFrontendErrorToast(routeText('mission.add.failed'));
+    } catch (error) {
+        if (/** @type {Error} */ (error).name !== 'AbortError') {
+            showFrontendErrorToast(routeText('mission.add.failed'));
+        }
         return;
     }
     if (chosenKind() !== kind) return;
     krtHtml.set(
         list,
-        krtHtml`${routes.map(({ id, name, title }) => krtHtml`<option value="${id}">${name} · ${title}</option>`)}`,
+        krtHtml`${routes.map(({ id, name, title }) => krtHtml`<option value="${id}" data-name="${name}">${name} · ${title}</option>`)}`,
     );
     dialogPart('none').hidden = routes.length > 0;
     takeName();
 }
 
-/** Suggests the name of the chosen route. */
+/** The name the dialog suggested last. */
+let suggestion = '';
+
+/** Suggests the name of the chosen route, unless the member typed another one. */
 function takeName() {
     const list = /** @type {HTMLSelectElement} */ (dialogPart('route'));
-    const name = list.selectedOptions[0]?.textContent?.split(' · ')[0] ?? '';
-    /** @type {HTMLInputElement} */ (dialogPart('name')).value = name;
+    const name = /** @type {HTMLInputElement} */ (dialogPart('name'));
+    if (name.value !== suggestion) return;
+    suggestion = list.selectedOptions[0]?.dataset.name ?? '';
+    name.value = suggestion;
 }
 
 /**
@@ -118,7 +127,7 @@ function sourceOf(searched) {
  * @param {string} missionId the mission
  * @param {MissionRoutes} routes the mission's routes, for the version of their order
  * @param {SearchedRoute | null} searched the computed route to add, null to choose a stored one
- * @param {() => void} onDone hears that the routes changed
+ * @param {(stored: MissionRoutes) => void} onDone hears of the mission's routes with the new one
  */
 export function openAddDialog(missionId, { routesVersion }, searched, onDone) {
     const form = /** @type {HTMLFormElement} */ (dialogPart('form'));
@@ -127,7 +136,8 @@ export function openAddDialog(missionId, { routesVersion }, searched, onDone) {
     const longest = name.maxLength;
     dialogPart('source').hidden = searched !== null;
     form.reset();
-    name.value = (searched?.title ?? '').slice(0, longest);
+    suggestion = (searched?.title ?? '').slice(0, longest);
+    name.value = suggestion;
     if (!searched) void showKind();
     dialogPart('source').onchange = (event) => {
         const { id } = /** @type {HTMLElement} */ (event.target);
@@ -148,9 +158,9 @@ export function openAddDialog(missionId, { routesVersion }, searched, onDone) {
             successMessage: routeText('mission.added'),
             errorMessage: routeText('mission.failed'),
             submitter: event.submitter,
-            onSuccess: () => {
+            onSuccess: (stored) => {
                 krtModal.close(`${ADD_DIALOG}-modal`);
-                onDone();
+                onDone(stored);
             },
         });
     };

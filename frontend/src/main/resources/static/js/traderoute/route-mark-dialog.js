@@ -269,10 +269,10 @@ export class MarkDialog {
                         ' · ',
                     )}</span>`;
                     return sale
-                        ? krtHtml`<li class="route-candidate"><div class="route-candidate__what">${text}</div><button type="button" class="btn btn-outline" data-alternative="${index}">${routeText(
+                        ? krtHtml`<li class="route-candidate"><div class="route-candidate__what">${text}</div><button type="button" class="btn btn-outline" data-alternative="${index}" aria-label="${routeText('way.sellThere')}: ${sellTerminalName}">${routeText(
                               'way.sellThere',
                           )}</button></li>`
-                        : krtHtml`<li><label class="krt-check"><input type="checkbox" data-alternative="${index}"><span>${text}</span></label></li>`;
+                        : krtHtml`<li><label class="check-row"><input type="checkbox" data-alternative="${index}"><span>${text}</span></label></li>`;
                 },
             )}</ul>`,
         );

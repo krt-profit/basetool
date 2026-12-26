@@ -92,7 +92,7 @@ function sharesOf(token) {
 export class GlobeDrawing {
     /**
      * @param {HTMLCanvasElement} canvas what it draws on
-     * @param {Pick<WebGLRenderer, 'setPixelRatio' | 'setSize' | 'clear' | 'clearDepth' | 'render'>} [renderer]
+     * @param {Pick<WebGLRenderer, 'setPixelRatio' | 'setSize' | 'setClearAlpha' | 'clear' | 'clearDepth' | 'render'>} [renderer]
      *     the renderer, by default one on the canvas
      */
     constructor(canvas, renderer = rendererOn(canvas)) {
@@ -133,6 +133,7 @@ export class GlobeDrawing {
         this.showSpheres(scene.spheres);
         this.showRings(scene.rings);
         this.aim(scene);
+        this.renderer.setClearAlpha(0);
         this.renderer.clear();
         if (stars) {
             this.showStars(size);

@@ -20,17 +20,20 @@
 package de.greluc.krt.profit.basetool.frontend.e2e;
 
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
+import static org.awaitility.Awaitility.await;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.microsoft.playwright.Browser;
 import com.microsoft.playwright.BrowserContext;
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Playwright;
+import com.microsoft.playwright.options.BoundingBox;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.UUID;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.AfterAll;
-import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
@@ -54,8 +57,17 @@ class TradeRoutesE2eTest {
 
   private static final String SHIP_TYPE = "0e2e0000-0000-4000-8000-000000009250";
   private static final String SYSTEM = "0e2e0000-0000-4000-8000-000000009200";
+  private static final String MINE = "0e2e0000-0000-4000-8000-000000009201";
+  private static final String HAULER = "0e2e0000-0000-4000-8000-000000009250";
   private static final int PHONE_WIDTH = 360;
   private static final int PHONE_HEIGHT = 780;
+  private static final int WINDOW_HEIGHT = 800;
+  private static final int WIDE_FROM = 1025;
+  private static final Duration SWITCH_POLL = Duration.ofSeconds(2);
+  private static final Duration SWITCH_WAIT = Duration.ofSeconds(60);
+
+  /** A phone, a tablet and two desktops, the last width being the one the tests go on with. */
+  private static final int[] WINDOW_WIDTHS = {PHONE_WIDTH, 810, 1024, 1600};
 
   private static Playwright playwright;
   private static Browser browser;
@@ -69,7 +81,21 @@ class TradeRoutesE2eTest {
     BackendSeeder seeder = new BackendSeeder();
     seeder.ensureIridiumMembership(USERNAME, PASSWORD);
     seeder.seedSql("/trade-routes-e2e-seed.sql");
+    seeder.showSeededMapObject(USERNAME, PASSWORD, MINE);
     seeder.switchTradeRoutesOn(USERNAME, PASSWORD);
+    awaitTheTool();
+  }
+
+  /** Waits until the pages know the switch, whose last answer they keep for half a minute. */
+  private static void awaitTheTool() {
+    try (BrowserContext context = signedIn(new Browser.NewContextOptions())) {
+      Page page = context.newPage();
+      await("the route tool opens")
+          .pollInSameThread()
+          .pollInterval(SWITCH_POLL)
+          .atMost(SWITCH_WAIT)
+          .until(() -> E2eSupport.navigate(page, STACK.baseUrl() + "/trade-routes").ok());
+    }
   }
 
   /** Releases the browser and the Playwright driver process. */
@@ -94,11 +120,17 @@ class TradeRoutesE2eTest {
         E2eSupport.navigate(list, STACK.baseUrl() + "/trade-routes/routes");
         E2eSupport.navigate(page, STACK.baseUrl() + "/trade-routes");
         search(page);
+        PageLayout.assertTidyAt(page, WINDOW_HEIGHT, WINDOW_WIDTHS);
+        page.locator("[data-testid='route-times']").click();
+        assertThat(page.locator("#route-times-modal")).isVisible();
+        PageLayout.assertTidyAt(page, WINDOW_HEIGHT, WINDOW_WIDTHS);
+        page.keyboard().press("Escape");
 
         save(page, name);
 
         Locator row = list.locator("[data-testid='saved-route-row']").filter(named(name));
         assertThat(row).hasCount(1);
+        PageLayout.assertTidyAt(list, WINDOW_HEIGHT, WINDOW_WIDTHS);
 
         page.locator("[data-route-action='share']").click();
         page.locator("#route-share-name").fill(name);
@@ -112,7 +144,10 @@ class TradeRoutesE2eTest {
         page.locator("#route-open-code").fill(shared);
         page.locator("[data-testid='route-open-modal-submit']").click();
         assertThat(page.locator("#route-title")).containsText(name);
-        assertThat(page.locator(".route-stop")).hasCount(2);
+        assertThat(page.locator("[data-route-stop-tile]")).hasCount(2);
+        PageLayout.assertTidyAt(page, WINDOW_HEIGHT, WINDOW_WIDTHS);
+        E2eSupport.navigate(list, STACK.baseUrl() + "/trade-routes/routes?tab=shared");
+        PageLayout.assertTidyAt(list, WINDOW_HEIGHT, WINDOW_WIDTHS);
       } catch (RuntimeException | AssertionError failure) {
         E2eSupport.dump(page, "trade-routes");
         E2eSupport.dump(list, "trade-routes-list");
@@ -131,23 +166,47 @@ class TradeRoutesE2eTest {
         E2eSupport.navigate(page, STACK.baseUrl() + "/trade-routes");
         search(page);
         assertThat(page.locator("[data-testid='route-expand']")).isVisible();
-        Assertions.assertEquals(
-            true,
-            page.evaluate(
-                "document.documentElement.scrollWidth <= document.documentElement.clientWidth"));
+        PageLayout.assertTidy(page);
 
         Locator pin = page.locator("[data-route-edit='pin'][data-stop='0']");
         pin.click();
         assertThat(pin).hasAttribute("aria-pressed", "true");
 
         page.reload();
-        assertThat(page.locator(".route-stop")).hasCount(2);
+        assertThat(page.locator("[data-route-stop-tile]")).hasCount(2);
         assertThat(pin).hasAttribute("aria-pressed", "true");
       } catch (RuntimeException | AssertionError failure) {
         E2eSupport.dump(page, "trade-routes-phone");
         throw failure;
       }
     }
+  }
+
+  /** Puts the request beside the result from 1,025 px and above it below that (REQ-TRADE-072). */
+  @Test
+  void theRequestStandsBesideTheResultOnAWideWindowOnly() {
+    try (BrowserContext context = signedIn(new Browser.NewContextOptions())) {
+      Page page = context.newPage();
+      E2eSupport.navigate(page, STACK.baseUrl() + "/trade-routes");
+      search(page);
+      page.setViewportSize(WIDE_FROM, WINDOW_HEIGHT);
+      assertThat(page.locator("[data-testid='route-expand']")).isHidden();
+      assertTrue(resultTop(page) < requestBottom(page));
+
+      page.setViewportSize(WIDE_FROM - 1, WINDOW_HEIGHT);
+      assertThat(page.locator("[data-testid='route-expand']")).isVisible();
+      assertThat(page.locator("[data-route-line]")).containsText("3 Stopps");
+      assertTrue(resultTop(page) >= requestBottom(page));
+    }
+  }
+
+  private static double requestBottom(Page page) {
+    BoundingBox request = page.locator("#route-request").boundingBox();
+    return request.y + request.height;
+  }
+
+  private static double resultTop(Page page) {
+    return page.locator("#route-result").boundingBox().y;
   }
 
   /** Saves a route whose job is gone: the planner plans it anew first (REQ-TRADE-050). */
@@ -170,11 +229,11 @@ class TradeRoutesE2eTest {
             }
             """);
         page.reload();
-        assertThat(page.locator(".route-stop")).hasCount(2);
+        assertThat(page.locator("[data-route-stop-tile]")).hasCount(2);
 
         save(page, name);
 
-        assertThat(page.locator(".route-stop")).hasCount(2);
+        assertThat(page.locator("[data-route-stop-tile]")).hasCount(2);
         E2eSupport.navigate(page, STACK.baseUrl() + "/trade-routes/routes");
         assertThat(page.locator("[data-testid='saved-route-row']").filter(named(name))).hasCount(1);
       } catch (RuntimeException | AssertionError failure) {
@@ -205,7 +264,7 @@ class TradeRoutesE2eTest {
 
         openSaved(page, name);
         assertThat(source).containsText(name);
-        assertThat(page.locator(".route-stop")).hasCount(2);
+        assertThat(page.locator("[data-route-stop-tile]")).hasCount(2);
       } catch (RuntimeException | AssertionError failure) {
         E2eSupport.dump(page, "trade-routes-reopened");
         throw failure;
@@ -220,6 +279,11 @@ class TradeRoutesE2eTest {
     BackendSeeder seeder = new BackendSeeder();
     String operation = seeder.createOperation(USERNAME, PASSWORD, name);
     String mission = seeder.createMissionInOperation(USERNAME, PASSWORD, name, false, operation);
+    seeder.postBody(
+        USERNAME,
+        PASSWORD,
+        "/api/v1/missions/" + mission + "/units",
+        "{\"name\":\"Bravo Frachtsicherung\",\"shipTypeId\":\"" + HAULER + "\"}");
     String tab = STACK.baseUrl() + "/missions/" + mission + "?tab=routes";
     try (BrowserContext context = signedIn(new Browser.NewContextOptions())) {
       Page watching = context.newPage();
@@ -233,20 +297,22 @@ class TradeRoutesE2eTest {
         assertThat(watching.locator("#mission-routes-empty")).isVisible();
         E2eSupport.navigate(page, tab);
         page.locator("#mission-routes-add").click();
-        E2eSupport.selectComboboxByValue(
-            page.locator(".krt-combobox:has(#mission-route-add-route) .krt-combobox__input"),
-            page.locator("#mission-route-add-route option")
-                .filter(named(name))
-                .getAttribute("value"));
+        Locator saved = page.locator("#mission-route-add-route");
+        saved.selectOption(saved.locator("option").filter(named(name)).getAttribute("value"));
+        PageLayout.assertTidyAt(page, WINDOW_HEIGHT, WINDOW_WIDTHS);
         page.locator("[data-testid='mission-route-add-submit']").click();
 
         assertThat(page.locator("[data-mission-route]").filter(named(name))).hasCount(1);
         assertThat(watching.locator("[data-mission-route]").filter(named(name))).hasCount(1);
         page.locator("[data-mission-open]").click();
-        assertThat(page.locator("[data-mission-plan] .route-stop")).hasCount(2);
+        assertThat(page.locator("[data-mission-plan] [data-route-stop-tile]")).hasCount(2);
+        assertThat(page.locator("[data-fleet-drive]")).isVisible();
+        PageLayout.assertTidyAt(page, WINDOW_HEIGHT, WINDOW_WIDTHS);
 
         E2eSupport.navigate(page, STACK.baseUrl() + "/operations/" + operation);
         assertThat(page.locator("[data-testid='operation-routes']")).containsText(name);
+        page.locator("#optab-missions").click();
+        PageLayout.assertTidyAt(page, WINDOW_HEIGHT, WINDOW_WIDTHS);
       } catch (RuntimeException | AssertionError failure) {
         E2eSupport.dump(page, "mission-routes");
         E2eSupport.dump(watching, "mission-routes-watching");
@@ -273,9 +339,11 @@ class TradeRoutesE2eTest {
 
         Locator row = list.locator("[data-testid='unit-route-row']").filter(named(name));
         assertThat(row).hasCount(1);
+        PageLayout.assertTidyAt(list, WINDOW_HEIGHT, WINDOW_WIDTHS);
         row.locator("a").first().click();
         assertThat(list.locator("#route-title")).containsText(name);
-        assertThat(list.locator(".route-stop")).hasCount(2);
+        assertThat(list.locator("[data-route-stop-tile]")).hasCount(2);
+        PageLayout.assertTidyAt(list, WINDOW_HEIGHT, WINDOW_WIDTHS);
       } catch (RuntimeException | AssertionError failure) {
         E2eSupport.dump(page, "unit-routes");
         E2eSupport.dump(list, "unit-routes-list");
@@ -284,26 +352,41 @@ class TradeRoutesE2eTest {
     }
   }
 
-  /** Reports how dangerous a place is and finds the report among the member's own. */
+  /** Reports a danger and a commodity from the fold, and finds both among the own reports. */
   @Test
   void aReportAboutAPlaceShowsAmongTheOwnOnes() {
     try (BrowserContext context = signedIn(new Browser.NewContextOptions())) {
       Page page = context.newPage();
       try {
         E2eSupport.navigate(page, STACK.baseUrl() + "/trade-routes/ratings");
+        assertThat(page.locator("[data-testid='rated-place']").first()).isVisible();
+        PageLayout.assertTidyAt(page, WINDOW_HEIGHT, WINDOW_WIDTHS);
         page.locator("[data-testid='rated-place']")
             .filter(named("E2E Trade Mine"))
             .locator("a")
             .first()
             .click();
         page.locator("[data-testid='rated-danger'] [data-rating-report]").first().click();
+        PageLayout.assertTidyAt(page, WINDOW_HEIGHT, WINDOW_WIDTHS);
         page.locator("[data-rating-ask]").first().click();
         page.locator("[data-testid='rating-report-submit']").click();
         assertThat(page.locator("#rating-report-modal")).isHidden();
 
+        Locator fold = page.locator("[data-testid='rating-fold']").first();
+        fold.locator("summary").click();
+        Locator line = fold.locator("[data-rating-report]").first();
+        String goods = "[data-rating-report='" + line.getAttribute("data-rating-report") + "']";
+        line.click();
+        page.locator("[data-rating-ask]").first().click();
+        page.locator("[data-testid='rating-report-submit']").click();
+        assertThat(page.locator("[data-testid='rating-fold'] " + goods)).hasCount(0);
+        assertThat(page.locator(goods)).isFocused();
+        PageLayout.assertTidyAt(page, WINDOW_HEIGHT, WINDOW_WIDTHS);
+
         E2eSupport.navigate(page, STACK.baseUrl() + "/trade-routes/ratings?tab=mine");
         assertThat(page.locator("#rating-reports tbody tr").filter(named("E2E Trade Mine")))
-            .hasCount(1);
+            .hasCount(2);
+        PageLayout.assertTidyAt(page, WINDOW_HEIGHT, WINDOW_WIDTHS);
       } catch (RuntimeException | AssertionError failure) {
         E2eSupport.dump(page, "trade-ratings");
         throw failure;
@@ -335,7 +418,7 @@ class TradeRoutesE2eTest {
     page.locator("#route-search").click();
     assertThat(page.locator("[data-testid='route-status']"))
         .hasClass(Pattern.compile("alert-success"));
-    assertThat(page.locator(".route-stop")).hasCount(2);
+    assertThat(page.locator("[data-route-stop-tile]")).hasCount(2);
     assertThat(page.locator("[data-figure='profit']")).containsText(Pattern.compile("1[.,]500"));
   }
 

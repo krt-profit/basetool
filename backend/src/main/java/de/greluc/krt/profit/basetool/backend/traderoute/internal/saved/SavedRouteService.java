@@ -36,6 +36,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
@@ -75,6 +76,12 @@ public class SavedRouteService implements MemberRoutes {
   @Transactional(readOnly = true)
   public long countOf(@NotNull UUID memberId) {
     return routes.countByUserId(memberId);
+  }
+
+  @Override
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void lockOf(@NotNull Collection<UUID> memberIds) {
+    routes.lockAllOf(memberIds);
   }
 
   /**
@@ -265,7 +272,8 @@ public class SavedRouteService implements MemberRoutes {
    * @param memberId the member
    * @param opened the route as it was read
    * @param state how much of it still stands, or {@code null} when it was opened with other ships
-   * @return the saved route
+   * @return the saved route with the content counter of the opened content, which may be older than
+   *     the stored one
    */
   @NotNull
   @Transactional
@@ -277,7 +285,7 @@ public class SavedRouteService implements MemberRoutes {
       route.setLastOpen(state);
     }
     liveSync.savedChanged(memberId);
-    return summary(routes.saveAndFlush(route));
+    return summary(routes.saveAndFlush(route)).withContentVersion(opened.contentVersion());
   }
 
   /**

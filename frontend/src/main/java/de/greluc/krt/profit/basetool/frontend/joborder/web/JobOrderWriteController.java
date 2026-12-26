@@ -914,6 +914,7 @@ public class JobOrderWriteController {
               items);
 
       jobOrderClient.createHandover(id, dto);
+      liveSyncLocalBus.publishStockChanged();
       redirectAttributes.addFlashAttribute("successToast", "success.joborder.handover");
     } catch (BackendServiceException bse) {
       SectionFallback.rethrowHandOff(bse);
@@ -969,6 +970,7 @@ public class JobOrderWriteController {
               form.getRecipientHandle(),
               entries);
       jobOrderClient.createItemHandover(id, dto);
+      liveSyncLocalBus.publishStockChanged();
       redirectAttributes.addFlashAttribute("successToast", "success.joborder.handover");
     } catch (BackendServiceException bse) {
       SectionFallback.rethrowHandOff(bse);
@@ -1048,6 +1050,7 @@ public class JobOrderWriteController {
               form.getRecipientSquadron(),
               items);
       jobOrderClient.createHandover(id, dto);
+      liveSyncLocalBus.publishStockChanged();
       JobOrderDto order = jobOrderClient.order(id);
       return ResponseEntity.ok(order);
     } catch (BackendServiceException bse) {
@@ -1086,6 +1089,7 @@ public class JobOrderWriteController {
               form.getRecipientHandle(),
               entries);
       jobOrderClient.createItemHandover(id, dto);
+      liveSyncLocalBus.publishStockChanged();
       JobOrderDto order = jobOrderClient.order(id);
       return ResponseEntity.ok(order);
     } catch (BackendServiceException bse) {

@@ -308,3 +308,63 @@ test('the timeline marks what an edit changed and strikes what it lost', () => {
     assert.equal(text.match(/route-cargo--dropped/g).length, 2);
     assert.match(text, /change\.unsellable/);
 });
+
+test('an expired base of another tab is planned anew from its own route', async () => {
+    const { editor, work, asked } = desk(over(['a', 'b']), [EXPIRED, edited(['b', 'a'])]);
+    const ended = editor.ask({
+        mode: 'KEEP',
+        stops: [{ terminalId: 'b' }, { terminalId: 'a' }],
+        what: 'moved',
+    });
+    work.shown = 1;
+    await ended;
+
+    assert.equal(ids(asked[1].payload.edit.stops), 'ba');
+    const [step] = work.edits[0].steps;
+    assert.deepEqual(
+        step.job.result.deviations.stops.map(({ trades }) => trades.length),
+        [0, 0],
+    );
+    assert.equal(work.edits[1], undefined);
+});
+
+test('an expired base of another tab without changed stops keeps the stops of its own route', async () => {
+    const { editor, work, asked } = desk(over(['a', 'b']), [EXPIRED, edited(['a', 'b'])]);
+    const removed = editor.ask({ what: 'replanned' });
+    work.shown = 1;
+    editor.pending.edit = { ...editor.pending.edit, stops: undefined };
+    await removed;
+
+    assert.equal(ids(asked[1].payload.edit.stops), 'ab');
+});
+
+test('the buttons of a stop name the stop and the commodity they are about', () => {
+    const { editor } = desk(
+        route([stop('a', [trade('PURCHASE')]), stop('b', [trade('SALE')])], {
+            marks: [
+                { terminalId: 'a', commodityId: 'spice', side: 'PURCHASE', remainingScu: 1500 },
+            ],
+        }),
+    );
+    const { gap, marks, trade: mark } = editor.controls();
+
+    assert.match(String(gap(1)), /aria-label="insert[^"]*Terminal a/);
+    assert.match(
+        String(mark({ stop: 1, commodityId: 'gold', side: 'SALE' })),
+        /aria-label="[^"]*Gold, Terminal b"/,
+    );
+    const row = String(marks(0, ['PURCHASE']));
+    assert.equal(row.match(/aria-label="[^"]*Spice, Terminal a"/g).length, 2);
+    assert.match(row, /1\.500/);
+});
+
+test('the pin says by its state whether the stop stays, never by another label', () => {
+    const { editor } = desk(over(['a', 'b', 'c']));
+    const button = () =>
+        /<button[^>]*data-route-edit="pin".*?<\/button>/.exec(String(editor.controls().stop(1)))[0];
+    const free = button();
+    editor.act('pin', { stop: '1' });
+
+    assert.match(free, /aria-pressed="false"/);
+    assert.equal(button(), free.replace('aria-pressed="false"', 'aria-pressed="true"'));
+});

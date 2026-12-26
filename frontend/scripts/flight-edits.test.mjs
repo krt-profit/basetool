@@ -165,7 +165,7 @@ test('every write to the flight and every edit of it names the kind of device', 
     await page.press('[data-route-edit="check"]');
     assert.equal(device(REPLAN), 'DESKTOP');
 
-    page.did.phone = true;
+    page.resize(true);
     await page.press('[data-route-edit="mark"]');
     page.document.getElementById('route-mark-left').value = '3';
     page.document.getElementById('route-mark-form').onsubmit({ preventDefault() {} });
@@ -339,4 +339,10 @@ test('the dialogs of a page edit the route they were opened for last', async () 
     page.document.getElementById('route-mark-form').onsubmit({ preventDefault() {} });
     await page.settle();
     assert.deepEqual(marked, ['flight']);
+});
+
+test('the button that marks a loading job names its commodity and its terminal', async () => {
+    const page = await openFlight(flight(['a', 'b']));
+    const name = page.view().querySelector('[data-route-edit="mark"]').getAttribute('aria-label');
+    assert.match(name, /^mark\.set\.PURCHASE.*: Gold, Terminal a$/);
 });

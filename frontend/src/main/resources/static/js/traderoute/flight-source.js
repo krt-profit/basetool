@@ -23,6 +23,7 @@ import { routeText } from '/js/traderoute/route-text.js';
 import { shipName } from '/js/traderoute/route-timeline.js';
 
 /** @import { FlightScene } from '/js/traderoute/flight-state.js' */
+/** @import { EditState } from '/js/traderoute/route-edit-controls.js' */
 /** @import { PlannedShip, TimelineSource } from '/js/traderoute/route-timeline.js' */
 
 /**
@@ -55,5 +56,18 @@ export function routeOf(scene) {
         choices,
         ratings,
         fleet: shipsOf(scene),
+    };
+}
+
+/**
+ * Tells the controls of a flight's trades what they depend on.
+ *
+ * @param {FlightScene} scene the flight
+ * @returns {Pick<EditState, 'locked' | 'nameOf'>} whether an edit runs, and what names a commodity
+ */
+export function controlsOf({ choices, editing }) {
+    return {
+        locked: editing.pending !== null,
+        nameOf: (id) => choices.commodity(id)?.name ?? routeText('chip.gone'),
     };
 }
