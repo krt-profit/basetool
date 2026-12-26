@@ -1317,7 +1317,10 @@ metric names and the monitoring's view are in REQ-OBS-030.
 
 **Acceptance**
 
-- [ ] Every metric exists at zero before its first event.
+- [x] Every metric exists at zero before its first event; the last-success time of the daily cleanup
+  exists from its first run on.
+
+**Tests:** `LoadoutMetricsTest`
 
 #### REQ-LOADOUT-054 — Five warnings watch the calculator, the reports and the catalogue
 
