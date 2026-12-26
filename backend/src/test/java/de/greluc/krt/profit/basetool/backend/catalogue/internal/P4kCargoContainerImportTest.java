@@ -32,6 +32,8 @@ import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
@@ -156,6 +158,48 @@ class P4kCargoContainerImportTest {
     }
   }
 
+  @ParameterizedTest
+  @ValueSource(strings = {"loadoutRecordIndex", "portOrdinals"})
+  void aGridWhosePlaceNobodyCanRead_keepsTheSizesOfItsShip_andIsReported(@NotNull String part) {
+    ShipType titan = titan();
+    runs.apply(P4kTestCatalogues.bytes(withSmallGrid()), false);
+    ObjectNode root = withLargeGrid();
+    ObjectNode mount =
+        P4kReducedRecords.row(
+            root,
+            P4kReducedRecords.FACILITY_MOUNTS,
+            "shipGuid",
+            P4kTestCatalogues.PLAYER_SHIP.toString());
+    ((ObjectNode) mount.at("/source/position/value")).put(part, "somewhere");
+
+    assertThat(sizesReported(root)).isTrue();
+    assertThat(reload(titan).getCargoContainerScu()).containsExactly(1.0);
+  }
+
+  @Test
+  void aGridWhoseShipNobodyCanTell_keepsEverySize_andIsReportedOnceForTheFile() {
+    ShipType titan = titan();
+    runs.apply(P4kTestCatalogues.bytes(withSmallGrid()), false);
+    ObjectNode root = withLargeGrid();
+    P4kReducedRecords.row(
+            root,
+            P4kReducedRecords.FACILITY_MOUNTS,
+            "shipGuid",
+            P4kTestCatalogues.PLAYER_SHIP.toString())
+        .put("shipRecordIndex", "nobody");
+
+    UUID runId = runs.apply(P4kTestCatalogues.bytes(root), false).runId();
+
+    assertThat(reload(titan).getCargoContainerScu()).containsExactly(1.0);
+    assertThat(P4kImportRuns.report(changeRepository, runId))
+        .filteredOn(change -> change.getChangeType() == P4kChangeType.UNKNOWN_VALUE)
+        .filteredOn(change ->
+            "cargo_container_scu".equals(change.getFieldName())
+                || P4kReducedRecords.FACILITY_MOUNTS.equals(change.getClassName()))
+        .singleElement()
+        .satisfies(change -> assertThat(change.getGuid()).isNull());
+  }
+
   @Test
   void aLimitTheRowLacks_andAnUnlistedFacility_keepTheStoredSizes_unreported() {
     ShipType titan = titan();
@@ -271,7 +315,7 @@ class P4kCargoContainerImportTest {
     ObjectNode root = withLargeGrid();
     P4kReducedRecords.copyShip(root, P4kTestCatalogues.PLAYER_SHIP, UUID.randomUUID(), "KRTR_Copy");
 
-    UUID runId = runs.apply(P4kTestCatalogues.bytes(root), true).runId();
+    UUID runId = runs.apply(P4kTestCatalogues.bytes(root), false, true).runId();
 
     assertThat(reload(titan).getCargoContainerScu()).containsExactly(1.0);
     assertThat(reload(gone).getP4kDeletedAt()).isNotNull();

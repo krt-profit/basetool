@@ -123,6 +123,9 @@ final class P4kReducedCargoGrids {
   /** The placements at each loadout port, one entry per facility or gap. */
   private final Map<P4kReducedPortPosition, List<Mount>> placed = new HashMap<>();
 
+  /** The record numbers of the ships with a facility at a place nobody can read. */
+  private final Set<Long> misplaced = new HashSet<>();
+
   /**
    * The physical owner and component that address a facility configuration.
    *
@@ -248,10 +251,15 @@ final class P4kReducedCargoGrids {
       }
       return;
     }
-    JsonNode place = P4kReducedCells.child(row.get("source"), "position");
-    P4kReducedPortPosition position =
-        P4kReducedPortPosition.read(P4kReducedCells.whole(row.get("shipRecordIndex")), place);
+    JsonNode source = row.get("source");
+    JsonNode place = P4kReducedCells.child(source, "position");
+    Long ship = P4kReducedCells.whole(row.get("shipRecordIndex"));
+    P4kReducedPortPosition position = P4kReducedPortPosition.read(ship, place);
     if (position == null) {
+      if (ship != null
+          && (P4kReducedCells.isNoObject(source) || P4kReducedPortPosition.isUnreadable(place))) {
+        misplaced.add(ship);
+      }
       return;
     }
     List<Mount> here = placed.computeIfAbsent(position, _ -> new ArrayList<>());
@@ -314,8 +322,9 @@ final class P4kReducedCargoGrids {
    * @return the sizes in SCU, ascending and distinct, with the strictest origin of the mounts,
    *     grids and shapes they rest on; empty for a ship without a freight grid that holds
    *     containers; the gap of the freight grids, of the containers, of a placement the catalogue
-   *     cannot name or of a grid it cannot judge; {@link P4kGap#UNKNOWN} for a partial catalogue
-   *     and a freight mount that does not lead to exactly one listed grid
+   *     cannot name or of a grid it cannot judge; {@link P4kGap#UNREADABLE} for a ship with a
+   *     facility at a place nobody can read; {@link P4kGap#UNKNOWN} for a partial catalogue and a
+   *     freight mount that does not lead to exactly one listed grid
    */
   @NotNull
   P4kSourced<List<Double>> containerSizes(
@@ -357,10 +366,14 @@ final class P4kReducedCargoGrids {
    *
    * @param position the port, or {@code null}
    * @return the grid with the origin of its placement; the gap of a placement the catalogue does
-   *     not tell, {@link P4kGap#UNKNOWN} when it lists no grid there or several
+   *     not tell, {@link P4kGap#UNREADABLE} when another facility of the ship may be there, {@link
+   *     P4kGap#UNKNOWN} when it lists no grid there or several
    */
   @NotNull
   private P4kSourced<Facility> onlyGridAt(@Nullable P4kReducedPortPosition position) {
+    if (position != null && misplaced.contains(position.shipRecordIndex())) {
+      return P4kSourced.missing(P4kGap.UNREADABLE);
+    }
     P4kSourced<Facility> only = P4kSourced.missing(P4kGap.UNKNOWN);
     P4kGap open = null;
     for (Mount mount : placed.getOrDefault(position, List.of())) {

@@ -4622,7 +4622,8 @@ what the ship uses the grid at that port for, from `cargo.mounts[].purpose` of i
 (REQ-P4K-031). It belongs to the mount and never to the grid's item. A purpose the catalogue leaves
 open or cannot read, and every other one of a ship whose mounts cannot all be read, keeps the stored
 one without its origin while the port holds the same item, else it is `null`; the purposes that can be
-read are stored all the same; `null` means unknown, not freight. Most are ordinary words of the game for a place, a side or a
+read are stored all the same; a loadout of a stored ship whose record the catalogue lacks keeps them
+the same way; `null` means unknown, not freight. Most are ordinary words of the game for a place, a side or a
 body slot, which `P4kPortFlagWords` lists; every other word is one `UNKNOWN_VALUE` row per run and
 kind (field `mountFlags.unknownWords`, `new_value` the word, `old_value` the ports that carry it) on
 the first listed ship or item with such a port, whether the Basetool holds its row or not. A damaged
@@ -5770,8 +5771,11 @@ loadout record and port ordinals, and from there by owner GUID and component ord
   is reported. An export without purposes therefore states none.
 - **Unreadable.** The stored sizes stay and the report names the ship (REQ-P4K-003): with
   `cargo_container_scu` when the kind or owner of what a freight grid's port holds, its list of
-  configurations, or the kind, mining flag, interior or a limit of that grid has the wrong form, and
-  with `cargo.mounts` when the place or purpose of one of the ship's grids has. The occupancy of a
+  configurations, or the kind, mining flag, interior or a limit of that grid has the wrong form, also
+  when the place of any facility of the ship in `placements.facilityInstances` has, since it may sit
+  at the grid's port, and with `cargo.mounts` when the place or purpose of one of the ship's grids
+  has. A placement whose ship number cannot be read names no ship: every ship keeps its sizes, and
+  the file gets one row with the dataset and `shipRecordIndex`. The occupancy of a
   cargo item in the wrong form leaves open what a container is: it keeps the sizes of every ship.
   The unit `base` states no amount and is no wrong form.
 - **Record number.** A ship is named by its GUID; its record number (`shipRecordIndex`) only joins it

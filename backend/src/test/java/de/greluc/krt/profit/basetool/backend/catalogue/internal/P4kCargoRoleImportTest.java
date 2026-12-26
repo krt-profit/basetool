@@ -347,6 +347,20 @@ class P4kCargoRoleImportTest {
     assertThat(unreadable()).contains("cargo.mounts");
   }
 
+  @Test
+  void aShipWhoseRecordNobodyCanName_keepsTheStoredPurposes() {
+    ObjectNode known = cargo(null, null, null, 14.0);
+    P4kReducedRecords.cargoMount(known, SHIP, "crafting", NOSE, 0);
+    apply(known);
+    P4kReducedRecords.row(known, P4kReducedRecords.SHIPS, "guid", SHIP.toString())
+        .put("guid", "nobody");
+
+    apply(known);
+
+    assertThat(port("hardpoint_class_2").getCargoPurpose()).isEqualTo(CargoPurpose.CRAFTING);
+    assertThat(port("hardpoint_class_2").getCargoPurposeValueOrigin()).isNull();
+  }
+
   /** Lists the columns of the ship the reports call unreadable. */
   @NotNull
   private List<String> unreadable() {

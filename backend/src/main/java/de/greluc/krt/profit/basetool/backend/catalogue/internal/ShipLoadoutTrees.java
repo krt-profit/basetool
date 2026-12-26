@@ -26,6 +26,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGameTexts
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kPortPath;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kRecord;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipCargo;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import jakarta.persistence.EntityManager;
@@ -104,16 +105,14 @@ final class ShipLoadoutTrees extends LoadoutTrees<ShipTypeLoadoutPort> {
 
   /**
    * Sets the purposes of the ship's cargo grids. A purpose the catalogue does not state, and every
-   * other one of a ship whose mounts it does not tell in full, stays when the port still holds the
-   * same item, without its origin.
+   * other one of a ship whose mounts it does not tell in full or whose record it lacks, stays when
+   * the port still holds the same item, without its origin.
    */
   @Override
   void complete(
       @NotNull UUID ownerId, @NotNull P4kRecord owner, @NotNull List<ShipTypeLoadoutPort> ports) {
-    if (!(owner instanceof P4kShipDto ship)) {
-      return;
-    }
-    P4kSourced<List<P4kCargoMount>> mounts = ship.cargo().mounts();
+    P4kShipCargo cargo = owner instanceof P4kShipDto ship ? ship.cargo() : P4kShipCargo.UNSTATED;
+    P4kSourced<List<P4kCargoMount>> mounts = cargo.mounts();
     List<P4kCargoMount> read = Objects.requireNonNullElse(mounts.readable(), List.of());
     if (read.isEmpty() && !mounts.keepsStored()) {
       return;

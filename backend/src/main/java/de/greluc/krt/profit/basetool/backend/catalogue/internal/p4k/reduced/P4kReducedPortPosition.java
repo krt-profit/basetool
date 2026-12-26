@@ -60,4 +60,20 @@ record P4kReducedPortPosition(
         ? null
         : new P4kReducedPortPosition(shipRecordIndex, loadout, new P4kPortPath(ordinals));
   }
+
+  /**
+   * Whether a cell states a place nobody can read.
+   *
+   * @param cell the cell {@link #read} takes, or {@code null}
+   * @return {@code false} for a place that can be read and for one the row lacks or leaves out
+   */
+  static boolean isUnreadable(@Nullable JsonNode cell) {
+    JsonNode ordinals = P4kReducedCells.child(cell, "portOrdinals");
+    return P4kReducedCells.isNoObject(cell)
+        || P4kReducedCells.isNoList(ordinals)
+        || P4kReducedCells.isUnusable(
+            P4kReducedCells.child(cell, "loadoutRecordIndex"), P4kReducedCells::whole)
+        || P4kReducedCells.list(ordinals).stream()
+            .anyMatch(ordinal -> P4kReducedCells.integer(ordinal) == null);
+  }
 }
