@@ -181,9 +181,10 @@ The model is recorded in [ADR-0471](../adr/0471-route-durations-come-from-an-own
 #### REQ-TRADE-009 — A route's duration is the sum of its stops, legs and crossings
 
 Route duration = Σ stops (unloading + loading + stop overhead, plus the convoy terms of
-REQ-TRADE-038) + Σ legs (jump overheads + quantum travel) + Σ jump-tunnel crossings. Every time is
-shown as an estimate ("≈") with its breakdown. A round trip's return belongs to the first stop: it
-adds its unloading, with the convoy surcharge, and no second overhead, since the overhead covers
+REQ-TRADE-038) + Σ legs (jump overheads + quantum travel) + Σ jump-tunnel crossings. The duration
+is shown with its breakdown. "≈" stands before a route's duration and rate (REQ-TRADE-075), and before
+a leg's time when that is estimated (REQ-TRADE-076). A round trip's return belongs to the first stop:
+it adds its unloading, with the convoy surcharge, and no second overhead, since the overhead covers
 arrival and departure together.
 
 **Acceptance**

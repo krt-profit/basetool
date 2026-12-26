@@ -52174,7 +52174,7 @@
         "x-domain" : "traderoute"
       },
       "post" : {
-        "description" : "From a computed, a saved, a unit or a shared route. Hangar ships become their types, starting capitals stay. Guarded by routesVersion.",
+        "description" : "From a computed, a saved, a unit or a shared route. Hangar ships become their types. Only a computed route added with the units that fly it keeps starting capitals. Guarded by routesVersion.",
         "operationId" : "addMissionRoute",
         "parameters" : [ {
           "in" : "path",
