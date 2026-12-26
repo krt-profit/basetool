@@ -42,8 +42,8 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
 /**
- * Who may read the trade routes of an operation they can see (REQ-TRADE-104, REQ-TRADE-165). It mocks
- * the beans of {@link OperationPayoutPaidOutSecurityTest} to run in the same context.
+ * Who may read the trade routes of an operation they can see (REQ-TRADE-104, REQ-TRADE-165). It
+ * mocks the beans of {@link OperationPayoutPaidOutSecurityTest} to run in the same context.
  */
 @SpringBootTest
 class OperationRoutesControllerTest {
