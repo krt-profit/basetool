@@ -46,6 +46,7 @@ import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.authorization.AuthorizationDeniedException;
@@ -416,8 +417,8 @@ public class GlobalExceptionHandler {
 
   /**
    * Answers a request whose parameters Tomcat refused to parse (an empty parameter name, a
-   * percent-escape that fails to decode, too many parameters, or a malformed {@code POST} body) or
-   * a {@code @Valid} body that fails its constraints with a {@code 400}.
+   * percent-escape that fails to decode, too many parameters, or a malformed {@code POST} body), a
+   * body that cannot be read or a {@code @Valid} body that fails its constraints with {@code 400}.
    *
    * <p>Logged at DEBUG without the exception message, because the input is client-controlled
    * (REQ-OBS-001, REQ-OBS-004).
@@ -426,7 +427,11 @@ public class GlobalExceptionHandler {
    * @param model the model populated for the HTML error page
    * @return a {@code 400} JSON body for XHR callers, or the {@code error/error} view name otherwise
    */
-  @ExceptionHandler({InvalidParameterException.class, MethodArgumentNotValidException.class})
+  @ExceptionHandler({
+    InvalidParameterException.class,
+    MethodArgumentNotValidException.class,
+    HttpMessageNotReadableException.class
+  })
   @ResponseStatus(HttpStatus.BAD_REQUEST)
   public Object handleInvalidParameter(@NotNull HttpServletRequest request, @NotNull Model model) {
     Locale locale = LocaleContextHolder.getLocale();
