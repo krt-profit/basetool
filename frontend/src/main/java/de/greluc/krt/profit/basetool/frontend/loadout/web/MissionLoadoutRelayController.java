@@ -21,7 +21,6 @@ package de.greluc.krt.profit.basetool.frontend.loadout.web;
 
 import static de.greluc.krt.profit.basetool.frontend.kernel.web.BackendErrorResponses.relay;
 
-import de.greluc.krt.profit.basetool.frontend.kernel.security.Roles;
 import de.greluc.krt.profit.basetool.frontend.loadout.client.MissionLoadoutBackendClient;
 import de.greluc.krt.profit.basetool.frontend.loadout.model.MissionUnitLoadoutRequest;
 import jakarta.validation.Valid;
@@ -39,7 +38,7 @@ import org.springframework.web.bind.annotation.RestController;
 /** Relays the owner's choice of a loadout for a mission (REQ-MISSION-040). */
 @RestController
 @RequiredArgsConstructor
-@PreAuthorize("hasRole('" + Roles.ADMIN + "')")
+@PreAuthorize("isAuthenticated()")
 @Slf4j
 public class MissionLoadoutRelayController {
 
