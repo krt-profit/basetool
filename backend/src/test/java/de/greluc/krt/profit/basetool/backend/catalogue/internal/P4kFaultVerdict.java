@@ -110,6 +110,7 @@ final class P4kFaultVerdict {
           "blueprint_dismantle_return.order_index",
           "blueprint_dismantle_return.p4k_resource_guid",
           "blueprint_dismantle_return.quantity_scu",
+          "blueprint_dismantle_return.wiki_name_snapshot",
           "blueprint_ingredient.min_quality",
           "blueprint_ingredient.quantity_scu",
           "blueprint_ingredient.quantity_units",

@@ -212,7 +212,7 @@ class P4kShopImportTest {
     runs.apply(P4kTestCatalogues.bytes(root), false);
     final UUID dumpers = P4kShopFixtures.guid(root, P4kShopFixtures.DUMPERS_DEPOT);
     final int shops = shopRepository.findAll().size();
-    assertThat(availableAt(shield)).containsExactly(P4kShopFixtures.DUMPERS_DEPOT);
+    assertThat(availableAt(shield)).containsExactly("DumpersDepot Area18");
     assertThat(shop(dumpers).getP4kValueOrigins()).isNotEqualTo(P4kValueOrigins.NONE);
     assertThat(shopItemRepository.findAll())
         .isNotEmpty()
@@ -222,7 +222,7 @@ class P4kShopImportTest {
 
     runs.apply(P4kTestCatalogues.bytes(root), false);
 
-    assertThat(availableAt(shield)).containsExactly(P4kShopFixtures.DUMPERS_DEPOT);
+    assertThat(availableAt(shield)).containsExactly("DumpersDepot Area18");
     assertThat(shopRepository.findAll())
         .hasSize(shops)
         .allSatisfy(shop -> {
