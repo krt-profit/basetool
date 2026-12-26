@@ -134,21 +134,27 @@
 
     <div th:replace="${resolved != null and !resolved.dormant()} ? ~{loadout/fragments/editor :: table} : ~{}"></div>
 
-    <th:block th:if="${draftBar != null}">
-        <p th:if="${!#lists.isEmpty(draftBar.dropped())}" class="alert alert-warning" role="status" data-testid="loadout-dropped"
-           th:text="#{loadout.draft.dropped(${#strings.listJoin(draftBar.dropped(), ', ')})}">Passt nicht auf das neue Teil und entf&auml;llt: Attrition-3.</p>
-        <div id="loadout-conflict"></div>
-        <form id="loadout-draft" class="form-actions--sticky no-track" data-testid="loadout-draft"
-              th:data-state="${draftBar.state()}" th:data-changes="${draftBar.changes()}" th:data-loadout-id="${selectedId}"
-              th:hidden="${draftBar.changes() == 0}">
-            <span class="form-actions__summary" role="status"
-                  th:text="${draftBar.changes() == 1} ? #{loadout.draft.one} : #{loadout.draft.many(${draftBar.changes()})}">3 &Auml;nderungen, noch nicht gespeichert</span>
-            <button type="button" class="btn btn-ghost" data-trigger="loadout-draft-drop" data-testid="loadout-draft-drop"
-                    th:text="#{loadout.draft.drop}">Verwerfen</button>
-            <button type="submit" class="btn btn--cta" data-testid="loadout-draft-save" th:text="#{general.save}">Speichern</button>
-        </form>
+    <th:block th:if="${draftBar != null and (resolved == null or resolved.dormant())}">
+        <th:block th:replace="~{loadout/fragments/editor :: draftNotices}"></th:block>
+        <th:block th:replace="~{loadout/fragments/editor :: saveBar}"></th:block>
     </th:block>
 </th:block>
+
+<th:block th:fragment="draftNotices">
+    <p th:if="${!#lists.isEmpty(draftBar.dropped())}" class="alert alert-warning" role="status" data-testid="loadout-dropped"
+       th:text="#{loadout.draft.dropped(${#strings.listJoin(draftBar.dropped(), ', ')})}">Passt nicht auf das neue Teil und entf&auml;llt: Attrition-3.</p>
+    <div id="loadout-conflict"></div>
+</th:block>
+
+<form th:fragment="saveBar" id="loadout-draft" class="form-actions--sticky no-track" data-testid="loadout-draft"
+      th:data-state="${draftBar.state()}" th:data-changes="${draftBar.changes()}" th:data-loadout-id="${selectedId}"
+      th:hidden="${draftBar.changes() == 0}">
+    <span class="form-actions__summary" role="status"
+          th:text="${draftBar.changes() == 1} ? #{loadout.draft.one} : #{loadout.draft.many(${draftBar.changes()})}">3 &Auml;nderungen, noch nicht gespeichert</span>
+    <button type="button" class="btn btn-ghost" data-trigger="loadout-draft-drop" data-testid="loadout-draft-drop"
+            th:text="#{loadout.draft.drop}">Verwerfen</button>
+    <button type="submit" class="btn btn--cta" data-testid="loadout-draft-save" th:text="#{general.save}">Speichern</button>
+</form>
 
 <div th:fragment="table" class="lo-editor" th:classappend="${reading != null and comparison == null} ? 'lo-editor--compare-switch'">
     <div class="lo-editor__slots">
@@ -197,85 +203,89 @@
                 </select>
             </div>
         </section>
+        <th:block th:if="${draftBar != null}"><th:block th:replace="~{loadout/fragments/editor :: draftNotices}"></th:block></th:block>
     </div>
-    <aside class="lo-editor__values card" aria-labelledby="loadout-values-title" data-testid="loadout-values">
-        <button type="button" class="lo-phonebar" data-trigger="loadout-values-toggle" data-testid="loadout-values-toggle"
-                aria-expanded="false" aria-controls="loadout-values-all">
-            <strong th:text="#{loadout.values.title}">Werte</strong>
-            <th:block th:if="${values != null}"><th:block th:each="line : ${values.inBrief()}"><span th:replace="~{loadout/fragments/lines :: value(${line})}"></span></th:block></th:block>
-            <svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-chevron-down"/></svg>
-        </button>
-        <div id="loadout-values-all" class="lo-values-all">
-            <h2 class="card-title" id="loadout-values-title" th:text="#{loadout.values.title}">Werte</h2>
-            <p th:if="${values == null}" class="alert alert-danger" role="alert" data-testid="loadout-values-error"
-               th:text="#{loadout.error.values}">Die Werte konnten nicht berechnet werden.</p>
-            <div th:if="${comparison != null}" class="form-group" data-testid="loadout-comparison">
-                <label for="loadout-basis" th:text="#{loadout.basis.label}">Vergleich mit</label>
-                <select id="loadout-basis" data-testid="loadout-basis">
-                    <option value="" th:text="#{loadout.basis.none}">Kein Vergleich</option>
-                    <option th:each="option : ${comparison.options()}" th:value="${option.value()}"
-                            th:selected="${option.value() == comparison.chosen()}" th:text="${option.name()}">Standard-Loadout</option>
-                </select>
-                <p th:if="${comparison.storedLoadout() and !comparison.unavailable()}" class="form-hint" data-testid="loadout-basis-assignment"
-                   th:text="#{loadout.basis.assignment}">Auf beiden Seiten gilt, wer bei diesem Loadout welche Waffe abfeuert.</p>
-                <p th:if="${comparison.unavailable()}" class="alert alert-warning" role="status" data-testid="loadout-basis-unavailable"
-                   th:text="#{loadout.basis.unavailable}">Damit l&auml;sst sich gerade nicht vergleichen.</p>
-            </div>
-            <th:block th:if="${values != null}">
-                <section th:each="group : ${values.groups()}" class="lo-values" data-testid="loadout-value-group">
-                    <h3 th:text="#{__${'loadout.values.' + group.key()}__}">Schaden</h3>
-                    <dl><th:block th:each="line : ${group.lines()}"><div th:replace="~{loadout/fragments/editor :: valueLine(${line})}"></div></th:block></dl>
-                    <ul th:if="${!#lists.isEmpty(group.assumptions())}" class="lo-assumptions" data-testid="loadout-assumptions">
-                        <li th:each="assumption : ${group.assumptions()}"><strong th:text="|#{loadout.chip.estimated}:|">Gesch&auml;tzt:</strong>
-                            <span th:text="#{__${'loadout.assumption.' + assumption.name()}__}">Die Annahme.</span></li>
-                    </ul>
-                </section>
-                <section th:if="${!#lists.isEmpty(values.weaponGroups())}" class="lo-values" data-testid="loadout-weapon-groups">
-                    <h3 th:text="#{loadout.values.weaponGroups}">Schaden je Sch&uuml;tze</h3>
-                    <th:block th:each="fired : ${values.weaponGroups()}">
-                        <h4 class="lo-values__group" data-testid="loadout-weapon-group" th:text="${fired.name()}">Pilot</h4>
-                        <dl><th:block th:each="line : ${fired.lines()}"><div th:replace="~{loadout/fragments/editor :: valueLine(${line})}"></div></th:block></dl>
-                    </th:block>
-                </section>
-                <section th:if="${!#lists.isEmpty(values.powerPools())}" class="lo-values" data-testid="loadout-power-pools">
-                    <h3 th:text="#{loadout.values.powerPools}">Energie-Pools</h3>
-                    <dl><div th:each="pool : ${values.powerPools()}" class="lo-value"><dt th:text="${pool.label()}">Waffen</dt><dd th:text="${pool.text()}">4 Segmente</dd></div></dl>
-                </section>
-                <section th:if="${reading == null and !#lists.isEmpty(values.parts())}" class="lo-values" data-testid="loadout-part-values">
-                    <h3 th:text="#{loadout.values.parts}">Werte je Teil</h3>
-                    <details th:each="part : ${values.parts()}" class="lo-part-values" data-preserve-open data-testid="loadout-part-details"
-                             th:id="|loadout-part-values-${part.key()}|">
-                        <summary><span th:text="${part.count() == 1} ? ${part.name()} : |${part.count()}× ${part.name()}|">2&times; Attrition-3</span><svg
-                            class="krt-icon" aria-hidden="true"><use href="#krt-icon-chevron-down"/></svg></summary>
-                        <dl><div th:each="line : ${part.lines()}" class="lo-value">
-                            <dt><span th:text="${line.label()}">Flugweite</span>
-                                <span th:if="${line.estimated()}" class="chip chip--info" th:text="#{loadout.chip.estimated}">Gesch&auml;tzt</span></dt>
-                            <dd th:text="${line.text()}">2.400 m</dd></div></dl>
-                    </details>
-                    <ul th:if="${!#lists.isEmpty(values.partAssumptions())}" class="lo-assumptions">
-                        <li th:each="assumption : ${values.partAssumptions()}"><strong th:text="|#{loadout.chip.estimated}:|">Gesch&auml;tzt:</strong>
-                            <span th:text="#{__${'loadout.assumption.' + assumption.name()}__}">Die Annahme.</span></li>
-                    </ul>
-                </section>
-                <div class="lo-values">
-                    <p th:if="${!#lists.isEmpty(values.standIns())}" class="lo-assumptions" data-testid="loadout-stand-ins"
-                       th:text="#{loadout.values.standIns(${#strings.listJoin(values.standIns(), ', ')})}">Hier z&auml;hlt das Werksteil: Waffenplatz Nase.</p>
-                    <p th:if="${!#lists.isEmpty(values.withoutBlueprint())}" class="lo-assumptions" data-testid="loadout-without-blueprint"
-                       th:text="#{loadout.values.withoutBlueprint(${#strings.listJoin(values.withoutBlueprint(), ', ')})}">Ohne bekannten Blueprint, z&auml;hlt mit Werkswerten: Attrition-3.</p>
-                    <p class="lo-build" data-testid="loadout-values-source"
-                       th:text="${values.buildVersion() == null} ? #{loadout.values.formula(${values.formulaVersion()})} : #{loadout.values.source(${values.buildVersion()}, ${values.formulaVersion()})}">Spieldaten 4.8.0, Formeln Version 2</p>
-                    <th:block th:if="${draftBar != null and !#lists.isEmpty(values.reportable())}">
-                        <button type="button" class="btn btn-ghost btn-xs" data-trigger="loadout-value-report-open"
-                                data-testid="loadout-value-report-open" th:text="#{loadout.valueReport.title}">Wert stimmt nicht</button>
-                        <template id="loadout-reportable-values">
-                            <option th:each="line : ${values.reportable()}" th:value="${line.kind().name()}"
-                                    th:text="|#{__${'loadout.reportable.' + line.kind().name()}__}: ${line.text()}|">DPS: 1.234</option>
-                        </template>
-                    </th:block>
+    <div class="lo-dock" data-sticky-actions>
+        <aside class="lo-editor__values card" aria-labelledby="loadout-values-title" data-testid="loadout-values">
+            <button type="button" class="lo-phonebar" data-trigger="loadout-values-toggle" data-testid="loadout-values-toggle"
+                    aria-expanded="false" aria-controls="loadout-values-all">
+                <strong th:text="#{loadout.values.title}">Werte</strong>
+                <th:block th:if="${values != null}"><th:block th:each="line : ${values.inBrief()}"><span th:replace="~{loadout/fragments/lines :: value(${line})}"></span></th:block></th:block>
+                <svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-chevron-down"/></svg>
+            </button>
+            <div id="loadout-values-all" class="lo-values-all">
+                <h2 class="card-title" id="loadout-values-title" th:text="#{loadout.values.title}">Werte</h2>
+                <p th:if="${values == null}" class="alert alert-danger" role="alert" data-testid="loadout-values-error"
+                   th:text="#{loadout.error.values}">Die Werte konnten nicht berechnet werden.</p>
+                <div th:if="${comparison != null}" class="form-group" data-testid="loadout-comparison">
+                    <label for="loadout-basis" th:text="#{loadout.basis.label}">Vergleich mit</label>
+                    <select id="loadout-basis" data-testid="loadout-basis">
+                        <option value="" th:text="#{loadout.basis.none}">Kein Vergleich</option>
+                        <option th:each="option : ${comparison.options()}" th:value="${option.value()}"
+                                th:selected="${option.value() == comparison.chosen()}" th:text="${option.name()}">Standard-Loadout</option>
+                    </select>
+                    <p th:if="${comparison.storedLoadout() and !comparison.unavailable()}" class="form-hint" data-testid="loadout-basis-assignment"
+                       th:text="#{loadout.basis.assignment}">Auf beiden Seiten gilt, wer bei diesem Loadout welche Waffe abfeuert.</p>
+                    <p th:if="${comparison.unavailable()}" class="alert alert-warning" role="status" data-testid="loadout-basis-unavailable"
+                       th:text="#{loadout.basis.unavailable}">Damit l&auml;sst sich gerade nicht vergleichen.</p>
                 </div>
-            </th:block>
-        </div>
-    </aside>
+                <th:block th:if="${values != null}">
+                    <section th:each="group : ${values.groups()}" class="lo-values" data-testid="loadout-value-group">
+                        <h3 th:text="#{__${'loadout.values.' + group.key()}__}">Schaden</h3>
+                        <dl><th:block th:each="line : ${group.lines()}"><div th:replace="~{loadout/fragments/editor :: valueLine(${line})}"></div></th:block></dl>
+                        <ul th:if="${!#lists.isEmpty(group.assumptions())}" class="lo-assumptions" data-testid="loadout-assumptions">
+                            <li th:each="assumption : ${group.assumptions()}"><strong th:text="|#{loadout.chip.estimated}:|">Gesch&auml;tzt:</strong>
+                                <span th:text="#{__${'loadout.assumption.' + assumption.name()}__}">Die Annahme.</span></li>
+                        </ul>
+                    </section>
+                    <section th:if="${!#lists.isEmpty(values.weaponGroups())}" class="lo-values" data-testid="loadout-weapon-groups">
+                        <h3 th:text="#{loadout.values.weaponGroups}">Schaden je Sch&uuml;tze</h3>
+                        <th:block th:each="fired : ${values.weaponGroups()}">
+                            <h4 class="lo-values__group" data-testid="loadout-weapon-group" th:text="${fired.name()}">Pilot</h4>
+                            <dl><th:block th:each="line : ${fired.lines()}"><div th:replace="~{loadout/fragments/editor :: valueLine(${line})}"></div></th:block></dl>
+                        </th:block>
+                    </section>
+                    <section th:if="${!#lists.isEmpty(values.powerPools())}" class="lo-values" data-testid="loadout-power-pools">
+                        <h3 th:text="#{loadout.values.powerPools}">Energie-Pools</h3>
+                        <dl><div th:each="pool : ${values.powerPools()}" class="lo-value"><dt th:text="${pool.label()}">Waffen</dt><dd th:text="${pool.text()}">4 Segmente</dd></div></dl>
+                    </section>
+                    <section th:if="${reading == null and !#lists.isEmpty(values.parts())}" class="lo-values" data-testid="loadout-part-values">
+                        <h3 th:text="#{loadout.values.parts}">Werte je Teil</h3>
+                        <details th:each="part : ${values.parts()}" class="lo-part-values" data-preserve-open data-testid="loadout-part-details"
+                                 th:id="|loadout-part-values-${part.key()}|">
+                            <summary><span th:text="${part.count() == 1} ? ${part.name()} : |${part.count()}× ${part.name()}|">2&times; Attrition-3</span><svg
+                                class="krt-icon" aria-hidden="true"><use href="#krt-icon-chevron-down"/></svg></summary>
+                            <dl><div th:each="line : ${part.lines()}" class="lo-value">
+                                <dt><span th:text="${line.label()}">Flugweite</span>
+                                    <span th:if="${line.estimated()}" class="chip chip--info" th:text="#{loadout.chip.estimated}">Gesch&auml;tzt</span></dt>
+                                <dd th:text="${line.text()}">2.400 m</dd></div></dl>
+                        </details>
+                        <ul th:if="${!#lists.isEmpty(values.partAssumptions())}" class="lo-assumptions">
+                            <li th:each="assumption : ${values.partAssumptions()}"><strong th:text="|#{loadout.chip.estimated}:|">Gesch&auml;tzt:</strong>
+                                <span th:text="#{__${'loadout.assumption.' + assumption.name()}__}">Die Annahme.</span></li>
+                        </ul>
+                    </section>
+                    <div class="lo-values">
+                        <p th:if="${!#lists.isEmpty(values.standIns())}" class="lo-assumptions" data-testid="loadout-stand-ins"
+                           th:text="#{loadout.values.standIns(${#strings.listJoin(values.standIns(), ', ')})}">Hier z&auml;hlt das Werksteil: Waffenplatz Nase.</p>
+                        <p th:if="${!#lists.isEmpty(values.withoutBlueprint())}" class="lo-assumptions" data-testid="loadout-without-blueprint"
+                           th:text="#{loadout.values.withoutBlueprint(${#strings.listJoin(values.withoutBlueprint(), ', ')})}">Ohne bekannten Blueprint, z&auml;hlt mit Werkswerten: Attrition-3.</p>
+                        <p class="lo-build" data-testid="loadout-values-source"
+                           th:text="${values.buildVersion() == null} ? #{loadout.values.formula(${values.formulaVersion()})} : #{loadout.values.source(${values.buildVersion()}, ${values.formulaVersion()})}">Spieldaten 4.8.0, Formeln Version 2</p>
+                        <th:block th:if="${draftBar != null and !#lists.isEmpty(values.reportable())}">
+                            <button type="button" class="btn btn-ghost btn-xs" data-trigger="loadout-value-report-open"
+                                    data-testid="loadout-value-report-open" th:text="#{loadout.valueReport.title}">Wert stimmt nicht</button>
+                            <template id="loadout-reportable-values">
+                                <option th:each="line : ${values.reportable()}" th:value="${line.kind().name()}"
+                                        th:text="|#{__${'loadout.reportable.' + line.kind().name()}__}: ${line.text()}|">DPS: 1.234</option>
+                            </template>
+                        </th:block>
+                    </div>
+                </th:block>
+            </div>
+        </aside>
+        <th:block th:if="${draftBar != null}"><form th:replace="~{loadout/fragments/editor :: saveBar}"></form></th:block>
+    </div>
 </div>
 
 <div th:fragment="valueLine(line)" class="lo-value" data-testid="loadout-value">

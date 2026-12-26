@@ -152,6 +152,20 @@ class LoadoutPageActions {
   }
 
   /**
+   * Fails when something lies over the middle of a control.
+   *
+   * @param control the control, which is in view
+   */
+  static void assertUncovered(Locator control) {
+    assertEquals(
+        Boolean.TRUE,
+        control.evaluate(
+            "it => { const box = it.getBoundingClientRect(); return it.contains("
+                + "document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)); }"),
+        "nothing covers the middle of " + control);
+  }
+
+  /**
    * Fails when the page is wider than the window.
    *
    * @param page the page

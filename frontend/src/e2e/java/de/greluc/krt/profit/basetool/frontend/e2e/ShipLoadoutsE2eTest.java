@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.frontend.e2e;
 
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
 import static de.greluc.krt.profit.basetool.frontend.e2e.LoadoutPageActions.assertNoSidewaysScroll;
+import static de.greluc.krt.profit.basetool.frontend.e2e.LoadoutPageActions.assertUncovered;
 import static de.greluc.krt.profit.basetool.frontend.e2e.LoadoutPageActions.chooseByLetter;
 import static de.greluc.krt.profit.basetool.frontend.e2e.LoadoutPageActions.create;
 import static de.greluc.krt.profit.basetool.frontend.e2e.LoadoutPageActions.openMore;
@@ -73,6 +74,7 @@ class ShipLoadoutsE2eTest {
   private static final int MISSILES = 3;
   private static final String QUALITY = "640";
   private static final int TWO_LINES = 72;
+  private static final int ONE_LINE_BAR = 60;
   private static final int LONGEST_NAME = 60;
   private static final int LOADOUTS_BEYOND_THE_SCREEN = 5;
   private static final Duration SETTLED = Duration.ofSeconds(5);
@@ -310,6 +312,44 @@ class ShipLoadoutsE2eTest {
         assertNoSidewaysScroll(page);
       } catch (RuntimeException | AssertionError failure) {
         E2eSupport.dump(page, "ship-loadouts-part");
+        throw failure;
+      }
+    }
+  }
+
+  @ParameterizedTest
+  @ValueSource(ints = {375, 412})
+  void onAPhone_aValuesBarOfSeveralLinesLeavesTheSaveBarFree(int width) {
+    String name = "E2E Loadout Bars " + UUID.randomUUID().toString().substring(0, 8);
+    String shipId = seeder.seedShipWithSlots(USERNAME, PASSWORD, name);
+    try (BrowserContext context = context(width, PHONE_HEIGHT)) {
+      Page page = context.newPage();
+      try {
+        open(page, shipId);
+        create(page, "Eskorte");
+        press(page, openSlot(page, 0).getByTestId("loadout-slot-empty"));
+        Locator save = page.getByTestId("loadout-draft-save");
+        assertThat(save).isVisible();
+        Locator bar = page.getByTestId("loadout-values-toggle");
+        bar.evaluate(
+            "it => it.querySelectorAll('.lo-phonebar__value')"
+                + ".forEach(value => value.append(' 1.234.567 (geschätzt)'))");
+        assertTrue(bar.boundingBox().height > ONE_LINE_BAR, "the values take several lines");
+        assertUncovered(save);
+        assertUncovered(page.getByTestId("loadout-draft-drop"));
+        assertUncovered(bar);
+        E2eSupport.capture(page, "ship-loadouts-bars-" + width);
+
+        press(page, bar);
+        assertThat(bar).hasAttribute("aria-expanded", "true");
+        assertUncovered(save);
+        assertUncovered(bar);
+        E2eSupport.capture(page, "ship-loadouts-bars-open-" + width);
+        assertNoSidewaysScroll(page);
+        save.click();
+        assertThat(page.getByTestId("loadout-draft")).isHidden();
+      } catch (RuntimeException | AssertionError failure) {
+        E2eSupport.dump(page, "ship-loadouts-bars");
         throw failure;
       }
     }

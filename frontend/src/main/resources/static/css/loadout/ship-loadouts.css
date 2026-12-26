@@ -65,13 +65,25 @@
     .lo-orphans {
         margin-bottom: var(--space-4);
     }
+    /* Floats let the values stick at the top and the save bar at the bottom of one tall block. */
     .lo-editor {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) 370px;
-        gap: var(--space-4);
-        align-items: start;
+        --lo-values-width: 370px;
+
+        display: flow-root;
+    }
+    .lo-editor__slots {
+        float: left;
+        width: calc(100% - var(--lo-values-width) - var(--space-4));
+    }
+    .lo-dock {
+        display: contents;
+    }
+    .lo-dock > .form-actions--sticky {
+        clear: both;
     }
     .lo-editor__values {
+        float: right;
+        width: var(--lo-values-width);
         position: sticky;
         top: calc(var(--krt-header-height, 64px) + var(--space-3));
         max-height: calc(100vh - 170px);
@@ -381,30 +393,28 @@
     }
 
     @media (width <= 1024px) {
-        #loadout-workspace,
-        #shared-loadout {
-            --lo-bar-bottom: var(--krt-footer-height, 0px);
+        .lo-editor__slots,
+        .lo-editor__values {
+            float: none;
+            width: auto;
         }
-        #loadout-workspace {
+        .lo-dock {
+            position: sticky;
+            bottom: var(--krt-footer-height, 0);
+            z-index: 21;
             display: flex;
             flex-direction: column;
         }
-        #loadout-workspace > .lo-editor {
-            display: contents;
+        .lo-window .lo-dock {
+            bottom: 0;
         }
-        #loadout-workspace > .form-actions--sticky {
-            bottom: calc(var(--lo-bar-bottom) + 52px);
-            order: 1;
-        }
-        .lo-editor {
-            display: block;
+        .lo-dock > .form-actions--sticky {
+            position: static;
+            margin-top: 0;
         }
         .lo-editor__values {
-            position: sticky;
-            top: auto;
-            bottom: var(--lo-bar-bottom);
-            z-index: 21;
-            order: 2;
+            position: static;
+            order: 1;
             max-height: none;
             padding: 0;
             overflow: visible;
@@ -446,9 +456,8 @@
     }
 
     @media (width <= 768px) {
-        #loadout-workspace,
-        #shared-loadout {
-            --lo-bar-bottom: var(--krt-tabbar-height, 0px);
+        .lo-dock {
+            bottom: var(--krt-tabbar-height, 0);
         }
         .lo-bar {
             flex-flow: column nowrap;
