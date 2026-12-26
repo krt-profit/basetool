@@ -107245,7 +107245,7 @@
         "security" : [ {
           "bearer-jwt" : [ ]
         } ],
-        "summary" : "Show the danger of all rated places and the bugs of all rated terminals.",
+        "summary" : "Show the danger of the places and the bugs of the terminals enough members rated.",
         "tags" : [ "traderoute" ],
         "x-domain" : "traderoute"
       },
@@ -107588,7 +107588,7 @@
     },
     "/api/v1/trade-routes/ratings/reset" : {
       "post" : {
-        "description" : "Admins only. The aggregate follows with the next data version.",
+        "description" : "Admins only. The aggregate is gone with the next read.",
         "operationId" : "resetStopRatings",
         "requestBody" : {
           "content" : {

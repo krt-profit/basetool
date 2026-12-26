@@ -21,7 +21,13 @@
 
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { ownReport, rated } from '/js/traderoute/rating-markup.js';
-import { availabilityOf, bugsOf, dangerOf, placeAddress } from '/js/traderoute/rating-objects.js';
+import {
+    availabilityOf,
+    bugsOf,
+    dangerOf,
+    isAbove,
+    placeAddress,
+} from '/js/traderoute/rating-objects.js';
 import { asksOfStop } from '/js/traderoute/rating-report.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
@@ -31,6 +37,7 @@ import { routeText } from '/js/traderoute/route-text.js';
 
 /** @typedef {ApiDto<'TradeRoute'>} Route */
 /** @typedef {ApiDto<'TradeRouteStop'>} Stop */
+/** @typedef {ApiDto<'RouteOfferFilters'>} OfferFilters */
 
 /**
  * What the ratings of a route work with.
@@ -69,6 +76,8 @@ export class RouteRatings {
         this.redraw = redraw;
         this.stops = /** @type {Stop[]} */ ([]);
         this.asked = '';
+        /** How often the ratings were asked for; only the last answer counts. */
+        this.reads = 0;
         this.read = /** @type {StopRatings | null} */ (null);
         root.addEventListener('click', (event) => {
             const button = /** @type {Element} */ (event.target).closest('button');
@@ -94,10 +103,12 @@ export class RouteRatings {
     /** Reads the ratings anew. Without an answer the route shows no own report. */
     async refresh() {
         const { asked } = this;
+        this.reads += 1;
+        const turn = this.reads;
         if (asked === '') return;
         try {
             const read = await this.ports.read(asked.split(','));
-            if (asked !== this.asked) return;
+            if (turn !== this.reads) return;
             this.read = read;
         } catch (_ignored) {
             return;
@@ -110,27 +121,32 @@ export class RouteRatings {
      * rating limit only beside the rating that says so.
      *
      * @param {Route} route the route
+     * @param {OfferFilters} [limits] the limits of the request the route answers
      * @returns {Route} the route; a rating nobody knows yet stays undefined
      */
-    complete(route) {
-        return { ...route, stops: route.stops?.map((stop) => this.completeStop(stop)) };
+    complete(route, limits = {}) {
+        return { ...route, stops: route.stops?.map((stop) => this.completeStop(stop, limits)) };
     }
 
     /**
      * Completes a stop.
      *
      * @param {Stop} stop the stop
+     * @param {OfferFilters} limits the limits of the request
      * @returns {Stop} the stop with the ratings that are known, null where too few members reported as
      *     the backend sends it
      */
-    completeStop(stop) {
+    completeStop(stop, { maxDanger, maxBugs }) {
         const { terminalId = '', trades, violations } = stop;
         const placeId = this.choices.terminal(terminalId)?.placeId;
         const {
-            danger = placeId ? this.read?.of(dangerOf(placeId)) : null,
+            danger = placeId ? this.read?.of(dangerOf(placeId)) : undefined,
             bugs = this.read?.of(bugsOf(terminalId)),
         } = stop;
-        const unproven = [!danger && 'DANGER', !bugs && 'BUGS'];
+        const unproven = [
+            !stop.danger && !isAbove(danger, maxDanger) && 'DANGER',
+            !stop.bugs && !isAbove(bugs, maxBugs) && 'BUGS',
+        ];
         return /** @type {Stop} */ ({
             ...stop,
             danger,

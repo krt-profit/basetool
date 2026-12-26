@@ -201,7 +201,10 @@ async function start() {
             if (sections.includes('jobs')) view.jobs.signalled();
             if (sections.includes('reports')) view.ratings.refresh();
         },
-        onResync: () => view.jobs.signalled(),
+        onResync: () => {
+            view.jobs.signalled();
+            view.ratings.refresh();
+        },
         onData: () => view.showNews(),
     });
     await view.open(access.url, access.payload, (body) => {
