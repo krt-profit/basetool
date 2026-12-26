@@ -21,7 +21,15 @@
 
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { availabilityText } from '/js/traderoute/rating-markup.js';
-import { daysSince, decimal, duration, money, rate, signed } from '/js/traderoute/route-format.js';
+import {
+    daysSince,
+    decimal,
+    duration,
+    estimatedDuration,
+    estimatedRate,
+    money,
+    signed,
+} from '/js/traderoute/route-format.js';
 import { label, marker } from '/js/traderoute/route-markers.js';
 import { countText, routeText } from '/js/traderoute/route-text.js';
 
@@ -121,7 +129,9 @@ function reasons({ stop, onward, movedSales = [], addedPurchases = [], changedLi
             key === 'withOnwardFlight' && onward
                 ? krtHtml`<h5>${routeText('candidate.estimate')}</h5><p>${(onward.cargo ?? [])
                       .map(({ commodityName, scu = 0 }) => `${commodityName} ${decimal(scu)} SCU`)
-                      .join(', ')} → ${onward.terminalName} · ${money(onward.profit)} · ${duration(
+                      .join(
+                          ', ',
+                      )} → ${onward.terminalName} · ${money(onward.profit)} · ${estimatedDuration(
                       onward.seconds,
                   )}</p><p class="form-hint">${routeText('candidate.estimate.hint')}</p>`
                 : ''
@@ -185,7 +195,7 @@ function candidateLine(candidate, { now }, view, forced) {
         typeof now?.seconds === 'number' &&
             typeof figures.seconds === 'number' &&
             signed(figures.seconds - now.seconds, (by) => duration(by)),
-        unit === 'perHour' ? money(figures.profit) : rate(figures.profitPerHour),
+        unit === 'perHour' ? money(figures.profit) : estimatedRate(figures.profitPerHour),
         rating('danger'),
         rating('bugs'),
     ].filter(Boolean);
@@ -217,8 +227,10 @@ function candidateLine(candidate, { now }, view, forced) {
                   }</p>`
                 : ''
         }</div>
-        <div class="route-candidate__figures"><strong>${key === 'withOnwardFlight' ? '≈ ' : ''}${
-            unit === 'perHour' ? rate(value) : money(value)
+        <div class="route-candidate__figures"><strong>${
+            unit === 'perHour'
+                ? estimatedRate(value)
+                : `${key === 'withOnwardFlight' ? '≈ ' : ''}${money(value)}`
         }</strong> <span>${gains.join(' · ')}</span></div>
         <button type="button" class="btn btn-outline" data-route-take="${terminalId}" aria-label="${routeText(onRoute ? 'candidate.taken' : verb)}: ${terminalName}"${
             onRoute ? krtHtml` disabled title="${routeText('candidate.taken')}"` : ''

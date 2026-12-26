@@ -170,7 +170,7 @@ export function jobStatus(job, shortSearchStops, now) {
  * @param {{ dataAt?: string } | null | undefined} result the result
  * @returns {string} the time, or that nobody knows it
  */
-function dataTime(result) {
+export function dataTime(result) {
     return result?.dataAt ? time(result.dataAt) : routeText('data.unknown');
 }
 

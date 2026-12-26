@@ -20,8 +20,8 @@
 /** The controls that edit a route: the work bar, the pins and the buttons of a stop (REQ-TRADE-049). */
 
 import { krtHtml } from '/js/kernel/krt-html.js';
-import { decimal, time } from '/js/traderoute/route-format.js';
-import { secondsOf } from '/js/traderoute/route-status.js';
+import { decimal } from '/js/traderoute/route-format.js';
+import { dataTime, secondsOf } from '/js/traderoute/route-status.js';
 import { canInsert, canRemove, editStops, isAppended } from '/js/traderoute/route-stops.js';
 import { countText, routeText } from '/js/traderoute/route-text.js';
 
@@ -100,7 +100,7 @@ export function editedStatus(history, { job }) {
         markup: krtHtml`<span>${[
             routeText('edit.step', history.at, history.length, stepText(step)),
             step && howText(step),
-            routeText('status.data', time(job.createdAt)),
+            routeText('status.data', dataTime(job.result)),
             routeText('edit.tabOnly'),
         ]
             .filter(Boolean)
