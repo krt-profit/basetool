@@ -1177,7 +1177,7 @@ No notice carries a loadout's name, a code, a report's text or the reporter.
 | `mission-loadouts:{missionId}` | managers, registered participants and admins, until the mission ends | a loadout shown there changed |
 | `hangar-unit:{orgUnitId}`, `hangar-units` | as today | the existing section `ships` changed, also by a loadout of a ship's owner; **never by a note** |
 | `loadout-share:{id}` | signed-in members with the page open | the share changed or ended |
-| `loadout-admin` | admins | reports or bans changed |
+| `loadout-admin` | admins | reports or bans changed, or a reported loadout's name or share |
 
 - No signal carries data; each page fetches what its reader may see.
 - A mission has a room of its own because readers outside the circle listen to `mission:{id}` and would
@@ -1208,6 +1208,10 @@ No notice carries a loadout's name, a code, a report's text or the reporter.
   later share.
 - [x] A participant who left the roster is evicted from the mission's room by the next re-check
   (`MissionLoadoutReadsTest`, `LiveSyncSubscriptionAuthorizerTest`, `LiveSyncWebSocketHandlerTest`).
+- [x] The admin page hears a renamed or ended reported loadout, a deleted or merged account and a report
+  that is closed; a loadout without an open report is not announced there (`LoadoutAdminRoomTest`).
+- [x] Setting and settling a disputed value reaches the owners and the open shares of that ship type
+  (`LoadoutRoomsTest`).
 
 ### Data protection
 

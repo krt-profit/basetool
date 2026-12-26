@@ -91,6 +91,14 @@ public interface LoadoutShareReportRepository extends Repository<LoadoutShareRep
   boolean existsByLoadoutIdAndReporterIdAndClosedAtIsNull(UUID loadoutId, UUID reporterId);
 
   /**
+   * Tells whether one of some loadouts has an open report.
+   *
+   * @param loadoutIds the loadouts
+   * @return {@code true} when one is open
+   */
+  boolean existsByLoadoutIdInAndClosedAtIsNull(Collection<UUID> loadoutIds);
+
+  /**
    * Counts the open reports on a loadout.
    *
    * @param loadoutId the loadout

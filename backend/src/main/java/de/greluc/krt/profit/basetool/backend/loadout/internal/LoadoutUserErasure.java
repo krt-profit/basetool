@@ -23,6 +23,7 @@ import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
 import de.greluc.krt.profit.basetool.backend.audit.api.LoadoutAuditEventType;
 import de.greluc.krt.profit.basetool.backend.platform.api.UserErasureParticipant;
+import de.greluc.krt.profit.basetool.backend.sharing.api.ShareCodes;
 import java.util.Map;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -48,7 +49,9 @@ public class LoadoutUserErasure implements UserErasureParticipant {
   private final LoadoutShares shares;
   private final LoadoutShareReportRepository reports;
   private final LoadoutValueReportRepository valueReports;
+  private final ShareCodes shareCodes;
   private final AuditRecorder auditRecorder;
+  private final LoadoutLiveSync liveSync;
 
   @Override
   public @NotNull Phase phase() {
@@ -62,7 +65,8 @@ public class LoadoutUserErasure implements UserErasureParticipant {
 
   /**
    * Records one summary event when the member has loadouts. An open report the member made on
-   * another's share stays without reporter and text.
+   * another's share stays without reporter and text. The administrators' open page hears when
+   * reports or a ban go.
    *
    * @param userId the departing member's {@code app_user.id}
    * @param fallbackAdminId unused
@@ -70,9 +74,16 @@ public class LoadoutUserErasure implements UserErasureParticipant {
    */
   @Override
   public @NotNull Map<Erased, Integer> erase(@NotNull UUID userId, @NotNull UUID fallbackAdminId) {
-    reports.deleteAboutAndClosedBy(userId);
-    reports.anonymizeBy(userId);
-    valueReports.deleteBy(userId);
+    int touched =
+        reports.deleteAboutAndClosedBy(userId)
+            + reports.anonymizeBy(userId)
+            + valueReports.deleteBy(userId);
+    if (touched > 0) {
+      liveSync.reportsChanged();
+    }
+    if (shareCodes.isBanned(userId)) {
+      liveSync.bansChanged();
+    }
     long held = loadouts.countByOwnerId(userId);
     if (held > 0) {
       int ended = shares.endOfOwner(userId).size();

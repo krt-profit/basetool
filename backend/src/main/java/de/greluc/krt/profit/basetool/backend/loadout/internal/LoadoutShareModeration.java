@@ -150,7 +150,6 @@ public class LoadoutShareModeration {
         AuditDetails.of("endedBy", LoadoutShareEnd.ADMIN));
     eventPublisher.publishEvent(LoadoutNotices.shareEndedByAdmin(ownerId, shipType));
     liveSync.loadoutsChanged(ownerId);
-    liveSync.reportsChanged();
   }
 
   private @NotNull Map<UUID, ReportMemberDto> members(@NotNull List<LoadoutShareReport> found) {

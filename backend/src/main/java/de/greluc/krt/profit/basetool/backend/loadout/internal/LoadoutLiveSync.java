@@ -84,13 +84,14 @@ class LoadoutLiveSync {
   }
 
   /**
-   * Announces to the administrators that a report came or was closed, or a reported share ended.
+   * Announces to the administrators that a report came, was closed or went, or that a reported
+   * loadout reads differently.
    */
   void reportsChanged() {
     publisher.publishAfterCommit(LiveSyncTopic.global(LiveSyncTopicClass.LOADOUT_ADMIN), REPORTS);
   }
 
-  /** Announces to the administrators that a sharing ban was set or lifted. */
+  /** Announces to the administrators that a sharing ban was set, lifted, moved or went. */
   void bansChanged() {
     publisher.publishAfterCommit(LiveSyncTopic.global(LiveSyncTopicClass.LOADOUT_ADMIN), BANS);
   }

@@ -133,6 +133,5 @@ public class MemberLoadoutInspection {
     service.delete(memberId, loadoutId, null);
     eventPublisher.publishEvent(LoadoutNotices.deletedByAdmin(memberId, shipType));
     liveSync.loadoutsChanged(memberId);
-    liveSync.reportsChanged();
   }
 }

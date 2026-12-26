@@ -22,7 +22,9 @@ package de.greluc.krt.profit.basetool.backend.loadout.internal;
 import de.greluc.krt.profit.basetool.backend.platform.api.OwnedRows;
 import de.greluc.krt.profit.basetool.backend.platform.api.OwnedRowsMover;
 import de.greluc.krt.profit.basetool.backend.platform.api.OwnedRowsReassignment;
+import de.greluc.krt.profit.basetool.backend.sharing.api.ShareCodes;
 import java.util.List;
+import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
@@ -31,7 +33,8 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * The loadouts' part of the account merge: the reports about the member and the member's own follow
  * (REQ-LOADOUT-050). Two open reports of the merged accounts on one share become one. The loadouts
- * move with their ships.
+ * move with their ships. The administrators' open page hears when reports move, and the sharing
+ * ban, which moves after this participant ran.
  */
 @Component
 @Transactional(propagation = Propagation.MANDATORY)
@@ -42,12 +45,20 @@ public class LoadoutUserReassignment extends OwnedRowsReassignment {
   private static final String SHARE_REPORTS = "loadout_share_report";
   private static final String VALUE_REPORTS = "loadout_value_report";
 
+  private final ShareCodes shareCodes;
+  private final LoadoutLiveSync liveSync;
+
   /**
    * Declares the module's columns.
    *
    * @param mover the engine that runs the statements
+   * @param shareCodes tells whether the emptied account is banned from sharing
+   * @param liveSync announces what the merge moves
    */
-  public LoadoutUserReassignment(@NotNull OwnedRowsMover mover) {
+  LoadoutUserReassignment(
+      @NotNull OwnedRowsMover mover,
+      @NotNull ShareCodes shareCodes,
+      @NotNull LoadoutLiveSync liveSync) {
     super(
         mover,
         POSITION,
@@ -56,5 +67,20 @@ public class LoadoutUserReassignment extends OwnedRowsReassignment {
             OwnedRows.deduped(SHARE_REPORTS, "reporter_id", "loadout_id", "closed_at"),
             OwnedRows.of(VALUE_REPORTS, "reporter_id")),
         List.of());
+    this.shareCodes = shareCodes;
+    this.liveSync = liveSync;
+  }
+
+  @Override
+  public @NotNull List<Moved> reassign(@NotNull UUID source, @NotNull UUID target) {
+    List<Moved> moved = super.reassign(source, target);
+    if (!moved.isEmpty()) {
+      liveSync.reportsChanged();
+    }
+    if (shareCodes.isBanned(source)) {
+      liveSync.loadoutsChanged(target);
+      liveSync.bansChanged();
+    }
+    return moved;
   }
 }

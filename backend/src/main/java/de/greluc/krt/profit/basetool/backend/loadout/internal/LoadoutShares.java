@@ -39,7 +39,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * The running shares of loadouts, without access check or audit. Every end of one is announced to
- * its open pages. Callers hold a transaction.
+ * its open pages, and to the administrators when the loadout is reported. Callers hold a
+ * transaction.
  */
 @Component
 @RequiredArgsConstructor
@@ -47,6 +48,7 @@ class LoadoutShares {
 
   private final LoadoutRepository loadouts;
   private final ShareCodes shareCodes;
+  private final LoadoutShareReportRepository reports;
   private final LoadoutLiveSync liveSync;
 
   /**
@@ -114,7 +116,8 @@ class LoadoutShares {
   }
 
   /**
-   * Ends the share of a loadout.
+   * Ends the share of a loadout. The administrators hear of a reported one without a share too,
+   * because its deletion ends the share first.
    *
    * @param loadoutId the loadout
    * @return {@code true} when it was shared
@@ -172,6 +175,7 @@ class LoadoutShares {
   @Unmodifiable
   List<UUID> endOfOwner(@NotNull UUID ownerId) {
     Map<UUID, UUID> running = shareCodes.shareIdsOf(ShareKind.LOADOUT, ownerId);
+    reportedChanged(running.keySet());
     return announced(running, shareCodes.endAll(ShareKind.LOADOUT, ownerId));
   }
 
@@ -186,7 +190,20 @@ class LoadoutShares {
     }
   }
 
+  /**
+   * Announces to the administrators that some loadouts read differently, when one of them has an
+   * open report.
+   *
+   * @param loadoutIds the loadouts
+   */
+  void reportedChanged(@NotNull Collection<UUID> loadoutIds) {
+    if (!loadoutIds.isEmpty() && reports.existsByLoadoutIdInAndClosedAtIsNull(loadoutIds)) {
+      liveSync.reportsChanged();
+    }
+  }
+
   private @NotNull List<UUID> endAll(@NotNull Collection<UUID> loadoutIds) {
+    reportedChanged(loadoutIds);
     Map<UUID, UUID> running = shareCodes.shareIdsOf(ShareKind.LOADOUT, loadoutIds);
     return announced(running, shareCodes.endAll(ShareKind.LOADOUT, loadoutIds));
   }

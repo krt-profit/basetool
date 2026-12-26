@@ -111,7 +111,8 @@ public enum LiveSyncTopicClass {
 
   /**
    * Global admin room of the page „Loadout-Meldungen": the backend pokes {@code bans} when a
-   * sharing ban was set or lifted; only administrators may listen (REQ-LOADOUT-048).
+   * sharing ban changed and {@code reports} when a report or a reported loadout did; only
+   * administrators may listen (REQ-LOADOUT-048).
    */
   LOADOUT_ADMIN("loadout-admin", false, "loadout_admin"),
 

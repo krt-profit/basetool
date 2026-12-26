@@ -216,6 +216,7 @@ public class LoadoutService {
         AuditDetails.of("nameChanged", nameChanged).with("erkulLinkChanged", erkulUrlChanged));
     if (nameChanged) {
       shares.changed(List.of(loadoutId));
+      shares.reportedChanged(List.of(loadoutId));
     }
     return LoadoutDtos.loadout(loadout(loadoutId));
   }
