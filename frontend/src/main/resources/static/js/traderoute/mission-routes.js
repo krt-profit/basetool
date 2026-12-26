@@ -470,11 +470,20 @@ class MissionRoutesTab {
             this.panel?.view.jobs.signalled();
             this.search?.view.jobs.signalled();
         };
+        const rate = () => {
+            this.panel?.ratings.refresh();
+            this.panel?.view.ratings.refresh();
+            this.search?.view.ratings.refresh();
+        };
         hearRoutes(tabPart('tab').dataset.liveSyncTopic, {
             onOwn: (sections) => {
                 if (sections.includes('jobs')) signalled();
+                if (sections.includes('reports')) rate();
             },
-            onResync: signalled,
+            onResync: () => {
+                signalled();
+                rate();
+            },
             onData: refresh,
         });
     }

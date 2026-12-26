@@ -38,6 +38,7 @@ const FLOWN_ON = ['TRADE_ROUTE_FLIGHT_CHANGED', ...STALE];
  * The keys of what the dialog says.
  *
  * @typedef {object} StoringTexts
+ * @property {string} [running] while the request runs
  * @property {string} [done] after the route is stored
  * @property {string} [unknown] while nobody knows whether it is stored
  * @property {string} failed after a refusal
@@ -93,7 +94,7 @@ function wordsAfter({ added, isUnanswered }, { isRead, isRefused, isShown, unkno
  */
 export async function storeRoute(dialog, known, storing) {
     const { sent, url, payload, texts, submitter, renew, onStored, onFound } = storing;
-    const { done, unknown = 'store.unknown', failed } = texts;
+    const { running = 'store.running', done, unknown = 'store.unknown', failed } = texts;
     const finish = () => {
         if (storing.staysOpen) dialog.say('');
         else dialog.close();
@@ -117,7 +118,7 @@ export async function storeRoute(dialog, known, storing) {
         if (!news || news.own || news.isFresh) return;
     }
     known.isSent = true;
-    await dialog.work(workingStatus('store.running').markup, () =>
+    await dialog.work(workingStatus(running).markup, () =>
         routeFetch.write({
             method: 'POST',
             url,

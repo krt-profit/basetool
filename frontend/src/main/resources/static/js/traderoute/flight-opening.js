@@ -28,6 +28,7 @@ import { openFlight } from '/js/traderoute/flight-layer.js';
 import { flightTools } from '/js/traderoute/flight-tools.js';
 import { askLast, ReadFailure } from '/js/traderoute/last-wish.js';
 import { memberFlight } from '/js/traderoute/member-flight.js';
+import { FLIGHT_HASH } from '/js/traderoute/route-address.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
 /** @import { BuildOn } from '/js/traderoute/flight-end.js' */
@@ -64,8 +65,9 @@ async function toolsOf(prepare) {
 }
 
 /**
- * Opens the flight the member flies, unless the page takes another press until it is read. Asking again
- * while it is under way does nothing.
+ * Opens the flight the member flies, unless the page takes another press until it is read. The address
+ * then no longer names the flight, so that "Fortsetzen" changes it again. Asking again while it is under
+ * way does nothing.
  *
  * @param {() => OpeningTools | Promise<OpeningTools>} prepare gets what the page opens it with
  * @returns {Promise<void>} settles when the flight is open or the member heard why it is not
@@ -76,7 +78,10 @@ export async function continueFlight(prepare) {
         if (tools === null) throw new ReadFailure(routeText('flight.lost'));
         return { tools, read: await memberFlight.read() };
     });
-    if (!answer) return;
+    if (!answer) {
+        if (window.location.hash === FLIGHT_HASH) forgetFlight();
+        return;
+    }
     const { tools, read } = answer;
     const { choices, buildOn, onMap } = tools;
     if (!read || !memberFlight.flight) {

@@ -22,14 +22,18 @@
 import { krtI18nText } from '/js/kernel/krt-i18n.js';
 
 /**
- * Finds a text among those the page's fragments provide: the route's, the flight's and the bar's.
+ * Finds a text among those the page's fragments provide: the route's, that of a wait, the flight's and
+ * the bar's.
  *
  * @param {string} key the text's name
  * @returns {string | undefined} the text, or undefined when the page has none
  */
 function provided(key) {
     return (
-        window.krtRouteI18n?.[key] ?? window.krtFlightI18n?.[key] ?? window.krtFlightBarI18n?.[key]
+        window.krtRouteI18n?.[key] ??
+        window.krtRouteWaitI18n?.[key] ??
+        window.krtFlightI18n?.[key] ??
+        window.krtFlightBarI18n?.[key]
     );
 }
 

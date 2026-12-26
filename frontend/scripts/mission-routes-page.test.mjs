@@ -46,6 +46,38 @@ test('a route computed on an older plan is computed anew instead of stored', asy
     assert.equal(page.asked(`PUT ${ONE}/content`)[0].payload.contentVersion, 4);
 });
 
+test('an opened plan reads its ratings again after a gap and after an own report elsewhere', async () => {
+    const reads = laterEach();
+    const { page } = await tab({
+        answers: { 'GET /api/proxy/trade-routes/ratings?terminalId=a&terminalId=b': reads.next },
+    });
+    const { own } = page.did.topics;
+    own.onResync();
+    assert.equal(reads.count(), 0);
+
+    await page.press('[data-mission-open]');
+    const shown = ['the plan', 'the route of today'];
+    for (const read of shown.keys()) await reads.arrive(read, { status: 500, body: {} });
+    assert.equal(reads.count(), shown.length);
+    own.onResync();
+    assert.equal(reads.count(), 2 * shown.length);
+    own.onChanged(['jobs']);
+    assert.equal(reads.count(), 2 * shown.length);
+    own.onChanged(['reports']);
+    assert.equal(reads.count(), 3 * shown.length);
+});
+
+test('a route found for the fleet reads its ratings again after a gap', async () => {
+    const { page } = await tab({
+        answers: { [`POST ${ROUTES}/search`]: () => ({ body: job([PLAN]) }) },
+    });
+    const RATINGS = 'GET /api/proxy/trade-routes/ratings?terminalId=a&terminalId=b';
+    await page.press('#mission-routes-search');
+    assert.equal(page.asked(RATINGS).length, 1);
+    page.did.topics.own.onResync();
+    assert.equal(page.asked(RATINGS).length, 2);
+});
+
 test('another order shows at once and leaves an opened plan open', async () => {
     const routes = [summary(3), summary(1, 'm2')];
     const { page, signal } = await tab({ state: { routes } });

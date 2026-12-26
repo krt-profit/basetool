@@ -22,6 +22,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { combined, ratedFlight } from './flight-harness.mjs';
+import { elapse } from './flight-page.mjs';
 import { lostAnswers } from './lost-answers.mjs';
 import { job, route, stop } from './route-harness.mjs';
 import { laterEach, openPage, READS, settle } from './route-page.mjs';
@@ -135,6 +136,15 @@ test('an ended flight shows no rating, whoever stands for one', async () => {
     assert.doesNotMatch(page.part('stops').textContent, /rating\.|4,3/);
 });
 
+test('an entry nobody answers says so and can be pressed again', async () => {
+    const page = await openList({ [`GET ${ENTRY}`]: () => new Promise(() => {}) });
+    await page.press('[data-testid="row-link"]');
+    await elapse(page, 10_000);
+    assert.match(page.did.errors.join(), /^entry\.lost/);
+    await page.press('[data-testid="row-link"]');
+    assert.equal(page.asked(`GET ${ENTRY}`).length, 2);
+});
+
 test('a row opens what was traded at each stop', async () => {
     const page = await openList();
     await page.press('[data-testid="row-link"]');
@@ -147,6 +157,21 @@ test('a row opens what was traded at each stop', async () => {
     assert.match(stops[1].textContent, /flight\.job\.planned.*entry\.open/s);
     assert.match(stops[2].textContent, /entry\.nothing/);
     assert.equal(page.part('again').href, '/trade-routes?flown=e1');
+});
+
+test('only a finished flight has the colour of a success', async () => {
+    const { line } = ended();
+    let outcome = 'FINISHED';
+    const page = await openList({
+        [`GET ${ENTRY}`]: () => ({ body: ended({ line: { ...line, outcome } }) }),
+    });
+    const isGreen = async () => {
+        await page.press('[data-testid="row-link"]');
+        return page.part('outcome').matches('.chip--success');
+    };
+    assert.equal(await isGreen(), true);
+    outcome = 'ABANDONED';
+    assert.equal(await isGreen(), false);
 });
 
 test('an entry that cannot be read says so', async () => {

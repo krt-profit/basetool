@@ -38,7 +38,6 @@ import {
 import { openMissionFlight } from '/js/traderoute/mission-flight-layer.js';
 import { CREW } from '/js/traderoute/mission-flight-part.js';
 import { computeRoute } from '/js/traderoute/mission-route-jobs.js';
-import { oneAtATime } from '/js/traderoute/one-at-a-time.js';
 import { FLIGHT_PAGE, storedRouteUrl } from '/js/traderoute/route-address.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
@@ -77,7 +76,8 @@ export class MissionFlight {
         this.last = /** @type {EndedLine | null} */ (null);
         /** Whether the running flight shows in its layer, which shows its end afterwards. */
         this.shown = false;
-        this.alone = oneAtATime();
+        /** Whether a copy of the plan starts right now as a flight of the member's own. */
+        this.isCopying = false;
         /** Why the last press did nothing, with the unit whose card holds the button. */
         this.notice = /** @type {{ text: string, unitId: string | undefined } | null} */ (null);
         sayChanges(this.store, OF_MISSION, () => this.shown);
@@ -169,7 +169,7 @@ export class MissionFlight {
     }
 
     /**
-     * Does what a button asks for. A second press waits for nothing and does nothing.
+     * Does what a button asks for. A second press starts nothing twice.
      *
      * @param {string} action the action
      * @param {string} [unitId] the unit whose share shows first
@@ -177,7 +177,7 @@ export class MissionFlight {
      */
     act(action, unitId) {
         if (action === 'details') return this.showLast();
-        if (action === 'copy') return this.alone(() => this.copy(unitId));
+        if (action === 'copy') return this.copy(unitId);
         return action === 'start' ? this.start(unitId) : this.watch(unitId);
     }
 
@@ -187,9 +187,9 @@ export class MissionFlight {
      * @param {string} [unitId] the unit whose share shows first
      */
     async start(unitId) {
-        await this.show(unitId, async () => {
+        await this.show(unitId, async (_isDue, tell) => {
             const outcome = await this.store.startShared();
-            if (!outcome.ok) sayNotStarted(this.store, outcome, this.teller(unitId), OF_MISSION);
+            if (!outcome.ok) sayNotStarted(this.store, outcome, tell, OF_MISSION);
             return outcome.ok;
         });
     }
@@ -200,30 +200,43 @@ export class MissionFlight {
      * @param {string} [unitId] the unit whose share shows first
      */
     async watch(unitId) {
-        await this.show(unitId, async (isDue) => {
+        await this.show(unitId, async (isDue, tell) => {
             const read = await this.store.read();
             if (read && this.store.flight) return true;
             const over = this.store.hidden ? hiddenText() : routeText('mission.flight.over');
-            if (isDue()) this.teller(unitId)(read ? over : routeText('mission.flight.lost'));
+            if (isDue()) tell(read ? over : routeText('mission.flight.lost'));
             if (read) this.ports.onChanged();
             return false;
         });
     }
 
     /**
-     * Opens the layer once the flight runs, unless the page took another press until then.
+     * Opens the layer once the flight runs, unless the page took another press until then. The button
+     * pressed last says whose share shows and gets the reason.
      *
      * @param {string | undefined} unitId the unit whose share shows first
-     * @param {(isDue: () => boolean) => Promise<boolean>} isFlying makes sure that the flight runs, or says
-     *     why it does not
+     * @param {(isDue: () => boolean, tell: import('/js/traderoute/flight-start.js').Tell) =>
+     *     Promise<boolean>} isFlying makes sure that the flight runs, or says why it does not
      */
     async show(unitId, isFlying) {
-        const wish = { what: 'flight', of: this.routeId, from: unitId && CREW };
+        const wish = this.wish('flight', unitId);
         const choices = await askLast(wish, async (isDue) => {
             this.notice = null;
-            return (await isFlying(isDue)) ? this.ports.choices() : null;
+            const tell = (/** @type {string | null} */ text) => this.teller(wish.unitId)(text);
+            return (await isFlying(isDue, tell)) ? this.ports.choices() : null;
         });
-        if (choices) this.open(choices, unitId);
+        if (choices) this.open(choices, wish.unitId);
+    }
+
+    /**
+     * Names what a button waits for.
+     *
+     * @param {string} what what it opens
+     * @param {string | undefined} unitId the unit whose card holds the button, none for the opened plan
+     * @returns {import('/js/traderoute/last-wish.js').Wish} the wish
+     */
+    wish(what, unitId) {
+        return { what, of: this.routeId, from: unitId && CREW, unitId };
     }
 
     /**
@@ -257,18 +270,26 @@ export class MissionFlight {
 
     /**
      * Flies the stored plan as a flight of the member's own, unless the page takes another press until it can.
+     * A press while that flight starts does nothing.
      *
      * @param {string} [unitId] the unit whose card holds the button
      */
     async copy(unitId) {
+        if (this.isCopying) return;
         this.notice = null;
-        const found = await askLast({ what: 'fly', of: this.routeId }, async () => {
+        const wish = this.wish('fly', unitId);
+        const found = await askLast(wish, async () => {
             const { route } = await computeRoute(`${this.url}/copy`);
             return { route, isRead: await memberFlight.read() };
         });
         if (!found) return;
-        if (await flyRoute(found.route, null, found.isRead, this.teller(unitId))) {
-            window.location.assign(FLIGHT_PAGE);
+        this.isCopying = true;
+        try {
+            const { route, isRead } = found;
+            const isFlying = await flyRoute(route, null, isRead, this.teller(wish.unitId));
+            if (isFlying) window.location.assign(FLIGHT_PAGE);
+        } finally {
+            this.isCopying = false;
         }
     }
 

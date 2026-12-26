@@ -154,6 +154,23 @@ export function laterEach() {
     };
 }
 
+/**
+ * Reads the texts a page gives its scripts out of the fragment of the template that provides them.
+ *
+ * @param {string} name the template
+ * @param {string} fragment the name of the fragment
+ * @returns {Record<string, string>} each text as its name with its placeholders
+ */
+export function textsOf(name, fragment) {
+    const [, inside] = readFileSync(new URL(`${name}.html`, TEMPLATES), 'utf8').split(
+        `th:fragment="${fragment}"`,
+    );
+    const [block] = inside.split('</script>');
+    return Object.fromEntries(
+        [...block.matchAll(/'([\w.]+)': \/\*\[\[/g)].map(([, key]) => [key, `${key}<{0}|{1}>`]),
+    );
+}
+
 /** Waits until every promise that is due has run. */
 export const settle = async () => {
     for (let round = 0; round < 5; round += 1) {
@@ -213,6 +230,8 @@ function storage() {
  * @param {boolean} [page.narrow] whether the page has the width of a phone
  * @param {Record<string, Promise<any>>} [page.slow] the reads that wait, each with what it answers
  * @param {object} [page.map] what reads and draws the small maps
+ * @param {Record<string, Record<string, string>>} [page.texts] the dictionaries of the page by their
+ *     name, one with every text of the route tool when left out
  * @param {boolean} [page.real] whether requests and toasts go through the real modules of the kernel
  * @param {boolean} [page.agrees] what the member answers when the page asks, until `say` changes it to
  *     another answer or to the promise of one
@@ -236,6 +255,7 @@ export async function openPage({
     agrees = true,
     real = false,
     around = '',
+    texts = { krtRouteI18n: TEXTS },
 }) {
     const document = miniDocument(around + templates.map(template).join(''));
     for (const [key, value] of Object.entries(data)) {
@@ -301,8 +321,8 @@ export async function openPage({
     if (form) browser.setItem('trade_route_request', JSON.stringify(form));
     const window = {
         smallMap: map,
-        krtRouteI18n: TEXTS,
-        krtI18nText: (value) => value,
+        ...texts,
+        krtI18nText: (value, key) => value ?? key,
         addEventListener: (type, run) => (did.heard[type] ??= []).push(run),
         navigator: { onLine: true },
         matchMedia: (text) => {

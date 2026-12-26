@@ -390,6 +390,10 @@
         scroll-margin-top: calc(var(--touch-target) + var(--space-4));
     }
 
+    .trade-stop > .chip {
+        justify-self: start;
+    }
+
     .trade-stop--pinned {
         border-left: 3px solid var(--color-primary);
     }

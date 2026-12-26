@@ -50,6 +50,17 @@ export const STEPS = /** @type {const} */ ({
 });
 
 /**
+ * Tells whether a rating is worse than a limit allows.
+ *
+ * @param {RatingAggregate | null | undefined} rating the mean, none while too few members reported
+ * @param {number | null | undefined} most the highest mean that is allowed, none without a limit
+ * @returns {boolean} true for a mean above the limit
+ */
+export function isAbove(rating, most) {
+    return (rating?.value ?? 0) > (most ?? Infinity);
+}
+
+/**
  * Names the danger of a place.
  *
  * @param {string} placeId the place

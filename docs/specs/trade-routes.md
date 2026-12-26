@@ -2491,6 +2491,13 @@ Recorded in
   A route made from a saved, unit or shared route has no fleet. The drive of a loadout in it is for
   admins, managers and registered participants alone, who see the equipment of every planned ship;
   everybody else gets the route as with a concealed drive.
+- **The mark of an estimate gives no concealed drive away.** For a reader who does not get the
+  drive, the route is marked estimated (REQ-TRADE-016) only for another reason: a hold, a stop, a
+  leg or the drive of another ship. The answer tells that reason, except that the stored mission
+  route does not say when a hold is an estimate.
+- **Accepted limit: the times are for every reader.** The participants need them. From the time and
+  the length of a few legs a reader outside the circle can work out how fast the slowest ship flies
+  and, compared with the catalogue, probably which drive it has and whether that is a crafted one.
 - A crew member of a fleet unit sees their part highlighted (REQ-TRADE-113).
 - An operation shows the routes of its linked missions read only, under the operation's visibility
   (REQ-ORG-027); it has no routes of its own. A mission the reader may not see is left out, name
@@ -2503,11 +2510,14 @@ Recorded in
 - [x] A reader outside the circle gets no field for the loadout's drive or its marks, with a fleet
   and without one, in the list, the opened route, the flight and its history.
   *`MissionRouteViewsTest`, `MissionFlightDrivesTest`, `MissionRouteWithoutFleetTest`.*
+- [x] Where the concealed drive is the only estimate, the route, a job and the flight are marked
+  estimated within the circle alone, and the history, which conceals it from everybody, not at all.
+  *`TradeRouteTest`, `MissionRouteWithoutFleetTest`, `MissionFlightDrivesTest`.*
 - [x] An operation lists its missions' routes and offers no write.
 
 **Enforced by:** `MissionRouteViewsTest`, `MissionRouteJobsTest`, `MissionRoutesControllerTest`,
-`MissionRouteWithoutFleetTest`, `ConcealedDrivesTest`, `OperationRoutesServiceTest` · **Code:**
-`ConcealedDrives`
+`MissionRouteWithoutFleetTest`, `MissionFlightDrivesTest`, `ConcealedDrivesTest`, `TradeRouteTest`,
+`OperationRoutesServiceTest` · **Code:** `ConcealedDrives`, `TradeRoute.toldWith`
 
 #### REQ-TRADE-105 — A route copied out of a mission turns hangar ships into types
 
@@ -2675,6 +2685,9 @@ in both message bundles. Phone means up to 768 px.
 - A `404` or `409` is a refusal and is told as one. It is read after only when an earlier request for
   the same change got no answer, and only for a stale version or a missing object, because then the
   earlier request may have done the work.
+- A refusal with `Retry-After` says once when to try again, on every page of the route tool, the
+  settings page included: in seconds, from two minutes on in minutes. The time stands in place of the
+  server's "shortly" or "later".
 - A 404 TRADE_ROUTES_DISABLED tells nothing about a route or a computation: the page does not call
   either gone. It goes on asking for a running computation however long the tool is off, with pauses
   that grow from 2 to 30 seconds, and says that the tool is switched off: in the status line, in the
@@ -3033,8 +3046,14 @@ spec).
   therefore takes it out of every answer, stored copies included, with the next read. The violation
   of a danger or bugs threshold (REQ-TRADE-128) goes with the aggregate that caused it.
 - **The planner knows no value below the minimum.** The data version holds no such aggregate, so
-  nothing is excluded, weighed or marked by it. It follows a lost member with the next hourly build
-  (REQ-TRADE-127).
+  nothing is excluded, weighed or marked by it. It follows a lost member with the next build, which
+  is due after a quarter of an hour at the latest (REQ-TRADE-127).
+- **Two traces last a little longer than the value.** What a threshold decided with it stays until
+  the next build, and in a computed job as long as that can be read: the exclusion, the order of
+  the candidates and the mark `FILTERED_OUT`. It tells at most that the value was beyond the
+  reader's own threshold, never the value. And a repeated Exchange write under the same
+  `Idempotency-Key` gets its first answer again for up to an hour (REQ-XCH-020), with the aggregate
+  it held; only the client and member who already had it get it.
 - A member always sees their own reports.
 
 **Acceptance**
@@ -3175,6 +3194,8 @@ spec).
 - A stored route that is shown without being computed anew, a mission's stored plan or one that is
   "nicht berechenbar", carries **today's** ratings, not those it was stored with. What its stops
   break of the request by danger and bugs is judged with them; every other violation stays as stored.
+- A route view reads the ratings again once its connection is back and when the member reports from
+  another page or device.
 - The terminal picker of the request (forced and excluded terminals, REQ-TRADE-073) shows danger and
   bugs per option and links to the place page.
 - The price pages under `/materials/…` stay as they are.
@@ -3548,7 +3569,7 @@ Einkaufswert" beside it.
 **Acceptance**
 
 - [x] A tick on the phone updates the open flight view on the desktop without a reload.
-  *`flight-ticks.test.mjs`.*
+  *`flight-ticks.test.mjs`, `TradeFlightE2eTest`.*
 
 ### Edits in flight
 
@@ -3837,6 +3858,14 @@ label is in both message bundles. Phone means up to 768 px.
 - Of several presses the last one alone opens something, as in REQ-TRADE-112: "Losfliegen" starts nothing
   when the page took another press while it read whether a flight runs. A mission flight whose start was
   sent runs, but its view stays closed then.
+- When the plan of a mission route and a crew card ask for the same flight, or for the same own copy, the
+  button pressed last counts: its unit's share shows and it says why nothing opens.
+- An opening another press took back leaves the address without the flight, so "Fortsetzen" works again.
+- An ended flight, the units a route can go to and the actions of a mission route's plan wait ten seconds
+  for each answer. Then the page says that nothing could be read, and the button works again. A
+  computation may run longer, as long as the server tells its state.
+- A new step, "Route anpassen" and "Zurück zum Flug" show from their top with the focus on their heading. The
+  reason why a change did not count goes with the next change of the route.
 - A reader's view reads "Live · nur ansehen", with disabled checkboxes and no step buttons.
 - It shows the small map (REQ-TRADE-195) and "Auf der Sternenkarte" (REQ-TRADE-188).
 - A page shows one flight view at a time. Asking again while it opens waits for the same view; one that
@@ -3862,6 +3891,10 @@ label is in both message bundles. Phone means up to 768 px.
 - [x] A flight, an ended flight or a dialog that waits for a read stays closed once the page took another
   press.
   *`flight-start.test.mjs`, `flight-entry.test.mjs`, `flight-write-back.test.mjs`, `mission-flight.test.mjs`.*
+- [x] A press nobody answers for says so and can be repeated. *`flight-entry.test.mjs`,
+  `mission-flight.test.mjs`.*
+- [x] "Route anpassen" and the way back show from their top, pressed with a finger, a mouse or a key, and a
+  new edit takes the last reason away. *`flight-adjust.test.mjs`.*
 
 #### REQ-TRADE-156 — At a stop the flight view lists the loading jobs to tick
 
@@ -4121,7 +4154,7 @@ a reconnect; it hears the member's room while a flight runs.
 **Acceptance**
 
 - [x] Ending the flight on another device removes the bar in place.
-  *`flight-start.test.mjs`.*
+  *`flight-start.test.mjs`, `TradeFlightE2eTest`.*
 
 **Enforced by (the header):** `TradeRoutePageRenderTest` · **Code:** `FlightBarSlot`
 
@@ -4166,7 +4199,8 @@ a reconnect; it hears the member's room while a flight runs.
 - [x] A start nobody confirmed opens no flight that ended before it. *`mission-flight.test.mjs`.*
 - [x] The end of a mission flight that shows says nothing about the next flight. *`mission-flight.test.mjs`.*
 - [x] A start and an end by others show at once on every open page, and a tick reads no list.
-  *`mission-flight.test.mjs`, `MissionFlightAuditTest`, `TradeRouteLiveSyncTest`.*
+  *`mission-flight.test.mjs`, `MissionFlightAuditTest`, `TradeRouteLiveSyncTest`,
+  `TradeFlightE2eTest`.*
 - [x] A write without an answer is told with the view and the plan closed, and a flight the member may no
   longer see closes. *`mission-flight.test.mjs`, `mission-random.test.mjs`.*
 - [x] A mission flight shows no text that speaks of the member's own flight. *`mission-flight.test.mjs`.*
@@ -4195,8 +4229,8 @@ and the mission-flight card goes to one column.
 
 **Acceptance**
 
-- [ ] The flight view, the end screen and "Meine Flüge" render on a 360 px phone without sideways
-  scrolling.
+- [x] The flight view, the end screen and "Meine Flüge" render on a 360 px phone without sideways
+  scrolling, and the running-flight bar stays inside the page header. *`TradeFlightE2eTest`.*
 
 ### Access and the tool switch
 

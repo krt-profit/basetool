@@ -206,7 +206,10 @@ async function start() {
             if (sections.includes('reports')) view.ratings.refresh();
             if (sections.includes(FLIGHT_SECTION)) void memberFlight.read();
         },
-        onResync: () => view.jobs.signalled(),
+        onResync: () => {
+            view.jobs.signalled();
+            view.ratings.refresh();
+        },
         onData: () => view.showNews(),
     });
     await view.open(access.url, access.payload, (body) => {

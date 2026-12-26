@@ -81,6 +81,7 @@ export const conflictText = ({ what, lost }) =>
  *     otherWay: (editor: DialogEditor, trade: TradeAtStop) => void }} dialogs the dialogs that edit a
  *     route
  * @property {FlightNews} news hears of a new plan
+ * @property {() => void} started hears that something changes the route from now on
  * @property {() => void} draw draws the flight again
  * @property {(outcome: FlightOutcome) => boolean} settled takes the end of a write and tells whether
  *     it counts
@@ -151,7 +152,7 @@ export class FlightEditor {
     async write(send) {
         if (this.busy) return null;
         this.writing = true;
-        this.ports.draw();
+        this.ports.started();
         try {
             return await send();
         } finally {
@@ -259,7 +260,7 @@ export class FlightEditor {
             ...this.editOf(intent, flight, (now) => this.run(intent, now)),
             sent: this.store.follow(editAim(flight, wanted)),
         };
-        this.ports.draw();
+        this.ports.started();
         void this.jobs.start(kind, kind === 'replan' ? { edit, mode, taken } : { edit });
         return ended.promise;
     }

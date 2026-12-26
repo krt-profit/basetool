@@ -430,6 +430,28 @@ test('"Fortsetzen" on the planner opens the flight without a new page', async ()
     assert.equal(page.layer(), true);
 });
 
+test('"Fortsetzen" works again once another press took the opening back', async () => {
+    const page = await openPlanner(flight(['a', 'b']));
+    const reads = laterEach();
+    page.answers[`GET ${FLIGHT}`] = reads.next;
+    const goOn = async () => {
+        page.window.location.hash = '#flight';
+        page.did.heard.hashchange.forEach((run) => run());
+        await page.settle();
+    };
+    await goOn();
+    await page.press('#route-search');
+    await reads.arrive(0, { body: page.held.state });
+    assert.equal(page.layer(), false);
+    assert.deepEqual(page.did.addresses, ['/trade-routes']);
+
+    await goOn();
+    page.window.location.hash = '#other';
+    await page.press('#route-search');
+    await reads.arrive(1, { body: page.held.state });
+    assert.deepEqual(page.did.addresses, ['/trade-routes']);
+});
+
 test('a flight started on the phone shows on the open planner', async () => {
     const page = await openPlanner(null);
     page.held.state = flight(['a', 'b']);

@@ -53,6 +53,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.saved.SavedRout
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.saved.SavedRouteService;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.unit.UnitRouteCreateRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.unit.UnitRouteService;
+import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
@@ -108,6 +109,7 @@ class RatingDisclosureIntegrationTest {
   private UUID leaving;
   private UUID staying;
   private List<String> copies;
+  private final List<UUID> audited = new ArrayList<>();
 
   /** Rates terminal A with exactly the least number of members and stores a route over it. */
   @BeforeEach
@@ -116,6 +118,7 @@ class RatingDisclosureIntegrationTest {
     tool = new RouteToolSwitchRow(jdbc);
     settings.putSettingValue(RouteToolSwitchRow.KEY, "true");
     world = new MissionFlightWorld(context, committed);
+    audited.addAll(List.of(world.market.station, world.market.a));
     HangarFixtures accounts =
         HangarFixtures.of(context).withTag("Rated" + UUID.randomUUID()).withCommitted(committed);
     leaving = accounts.member("leaving").getId();
@@ -141,6 +144,8 @@ class RatingDisclosureIntegrationTest {
   void switchOff() {
     tool.restore();
     world.close();
+    audited.forEach(
+        subject -> jdbc.update("DELETE FROM audit_event WHERE subject_id = ?", subject));
   }
 
   @Test
@@ -230,11 +235,14 @@ class RatingDisclosureIntegrationTest {
     missionFlight(route);
     final UUID entry = abandoned(ownFlight(computed));
     ownFlight(computed);
+    final UUID saved = savedRoute(computed);
+    final UUID listed = unitRoute(computed);
+    audited.addAll(List.of(saved, listed));
     String mission = "/api/v1/missions/" + world.missionId + "/trade-routes/" + route;
     return List.of(
         TOOL + "/jobs/" + computed.jobId(),
-        TOOL + "/saved/" + savedRoute(computed),
-        TOOL + "/unit/" + unitRoute(computed),
+        TOOL + "/saved/" + saved,
+        TOOL + "/unit/" + listed,
         TOOL + "/flight",
         TOOL + "/flight-history/" + entry,
         mission,

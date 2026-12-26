@@ -211,12 +211,23 @@ test('a used-up budget says when the route can be stored', async () => {
         { sourceKind: 'SAVED', savedRouteId: 's1' },
         { [`POST ${ROUTES}/saved`]: refusal, [`PUT ${ROUTES}/saved/s1/content`]: refusal },
     );
+    const told = /^too many status\.again<17/;
     await page.store('update');
-    assert.match(page.did.errors.at(-1), /^too many status\.again<17/);
+    assert.match(page.did.errors.at(-1), told);
     await page.store('save');
     await page.submit('Mein Flug');
-    assert.match(page.did.errors.at(-1), /^too many status\.again<17/);
+    assert.match(page.did.errors.at(-1), told);
     assert.deepEqual([page.did.errors.length, page.did.closed], [2, []]);
+});
+
+test('closing the flight takes back what waits for its dialog', async () => {
+    const targets = laterEach();
+    const page = await ofUnit(true, { [`GET ${ROUTES}/unit/targets`]: targets.next });
+    await page.store('unit');
+    assert.equal(targets.count(), 1);
+    page.dismiss('flight-layer');
+    await targets.arrive(0, { body: [{ unit: { id: 'k', name: 'K' }, routes: 1, limit: 100 }] });
+    assert.deepEqual(page.did.opened, ['flight-layer']);
 });
 
 test('storing shows that it runs until the answer is there', async () => {
