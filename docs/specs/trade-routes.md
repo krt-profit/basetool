@@ -3060,8 +3060,8 @@ and channel shows the same state. The decision is recorded in
 - "Losfliegen" while a personal flight runs asks "Laufenden Flug abbrechen?" first; confirming
   ends the running flight as abandoned and starts the new one in one request that names the running
   flight. A start without that name while one runs answers `409` and changes nothing.
-- **A start lands once.** The page makes an id for each start (`startId`) and sends the same one when
-  it repeats the request, also with another route. While the flight with that id runs, the answer is
+- **A start lands once.** The page or client makes an id for each start (`startId`) and sends the
+  same one when it repeats the request, also with another route. While the flight with that id runs, the answer is
   that flight and nothing changes, whatever else the request says; `startedFrom` names the job and
   the route the flight was started with, so the page can tell which request landed. Once it has
   ended, the answer is `409 TRADE_ROUTE_FLIGHT_START_USED` and nothing starts, also while another
@@ -3480,6 +3480,8 @@ and mission routes:
   mission ends (REQ-TRADE-136). **Expired:** no write for 7 days (`traderoute.flight.expiry`).
 - An ended flight takes no write; its entry follows (REQ-TRADE-150, REQ-TRADE-152). Finishing and
   abandoning a personal flight answer with the id of that entry.
+- Accepted limit: steps and planned ticks do not move the route counter, so a "Flug abbrechen" whose
+  answer got lost and that lands late ends the flight, although its member flew on.
 - The flight books nothing: route profit stays outside the ledger.
 - Mission-flight state changes are audited in `MISSION` (REQ-TRADE-173); personal flights and the
   history are a documented exception to REQ-AUDIT-001 (REQ-TRADE-175).

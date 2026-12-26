@@ -804,6 +804,7 @@ public final class ExchangeSeam {
           "TRADE_ROUTE_SHARE_NOT_FOUND",
           "TRADE_ROUTE_NO_FLIGHT",
           "TRADE_ROUTE_FLIGHT_RUNNING",
+          "TRADE_ROUTE_FLIGHT_START_USED",
           "TRADE_ROUTE_TICK_OUT_OF_BOUNDS");
 
   /** The backend-wide codes the gateway translates into a code of the exchange registry. */

@@ -263,6 +263,76 @@ class ExchangeTradeFlightsTest {
   }
 
   @Test
+  void aRepeatedStartAnswersItsFlight_andStartsNothingOnceThatEnded() throws Exception {
+    UUID startId = UUID.randomUUID();
+    String start = start(startId, planned());
+    String afterTheJobExpired = start(startId, UUID.randomUUID().toString());
+    String flight = flight(world.send(FLIGHT, start, FLY), 201).path("id").asString();
+    JsonNode moved = flight(send("/position", step(flight, 0, 1, 0)), 200);
+
+    assertThat(flight(world.send(FLIGHT, start, FLY), 201)).isEqualTo(moved);
+    assertThat(flight(world.send(FLIGHT, afterTheJobExpired, FLY), 201)).isEqualTo(moved);
+    assertAnswers(send("/abandon", counter(moved)), 200);
+
+    assertRefused(world.send(FLIGHT, start, FLY), 409, "TRADE_ROUTE_FLIGHT_START_USED");
+    assertRefused(
+        world.send(FLIGHT, afterTheJobExpired, FLY), 409, "TRADE_ROUTE_FLIGHT_START_USED");
+    assertRefused(world.read(FLIGHT, FLY), 404, "TRADE_ROUTE_NO_FLIGHT");
+    assertThat(history().path("items").size()).isOne();
+  }
+
+  @Test
+  void aRefusedStartKeepsItsId() throws Exception {
+    JsonNode running = started();
+    UUID startId = UUID.randomUUID();
+    String start = start(startId, planned());
+    assertRefused(world.send(FLIGHT, start, FLY), 409, "TRADE_ROUTE_FLIGHT_RUNNING");
+    assertAnswers(send("/abandon", counter(running)), 200);
+
+    flight(world.send(FLIGHT, start, FLY), 201);
+
+    assertThat(changes.show(world.member()).startId()).isEqualTo(startId);
+  }
+
+  @Test
+  void whatLandsAfterAChangeBackChangesNothing() throws Exception {
+    JsonNode started = started();
+    JsonNode job = flight(tick(started, 0, ""), 200).path("loadingJobs").get(0);
+    flight(
+        send(
+            "/loading-jobs/" + job.path("id").asString(),
+            "{\"ticked\":false,\"version\":%d}".formatted(job.path("version").asLong())),
+        200);
+    JsonNode marked = flight(send("/marks", marks(started, 40)), 200);
+    JsonNode undone = flight(send("/undo", counter(marked)), 200);
+    JsonNode redone = flight(send("/redo", counter(undone)), 200);
+    JsonNode now = flight(send("/undo", counter(redone)), 200);
+
+    assertRefused(tick(started, 0, ""), 409, "OPTIMISTIC_LOCK");
+    assertRefused(send("/marks", marks(started, 40)), 409, "OPTIMISTIC_LOCK");
+    assertRefused(send("/undo", counter(marked)), 409, "OPTIMISTIC_LOCK");
+    assertRefused(send("/redo", counter(undone)), 409, "OPTIMISTIC_LOCK");
+    assertRefused(
+        world.send(JOBS + "replan", "{\"base\":" + counter(started) + "}", PLAN + "," + FLY),
+        409,
+        "TRADE_ROUTE_BASE_NOT_USABLE");
+
+    assertThat(flight(world.read(FLIGHT, FLY), 200)).isEqualTo(now);
+  }
+
+  @Test
+  void anAbandonThatLandsLateEndsAFlightThatWentOn() throws Exception {
+    JsonNode started = started();
+    flight(tick(started, 0, ""), 200);
+    flight(send("/position", step(started.path("id").asString(), 0, 1, 0)), 200);
+
+    assertAnswers(send("/abandon", counter(started)), 200);
+
+    assertThat(history().at("/items/0/outcome").asString()).isEqualTo("ABANDONED");
+    assertRefused(send("/abandon", counter(started)), 404, "TRADE_ROUTE_NO_FLIGHT");
+  }
+
+  @Test
   void aStaleCounterOrVersionIsAConflict() throws Exception {
     JsonNode started = started();
     JsonNode marked = flight(send("/marks", marks(started, 40)), 200);
@@ -412,6 +482,7 @@ class ExchangeTradeFlightsTest {
 
     assertThat(started.at("/request/ships/0/hangarShip").asString()).isEqualTo(ship);
     assertRefused(world.read(FLIGHT, FLY), 403, "SCOPE_MISSING");
+    assertRefused(world.send(FLIGHT, start, FLY), 403, "SCOPE_MISSING");
     assertRefused(send("/abandon", counter(started)), 403, "SCOPE_MISSING");
     assertRefused(
         world.send(JOBS + "replan", "{\"base\":" + counter(started) + "}", PLAN + "," + FLY),
@@ -683,7 +754,12 @@ class ExchangeTradeFlightsTest {
 
   @NotNull
   private static String start(@NotNull String job) {
-    return "{\"jobId\":\"%s\",\"routeIndex\":0}".formatted(job);
+    return start(UUID.randomUUID(), job);
+  }
+
+  @NotNull
+  private static String start(@NotNull UUID startId, @NotNull String job) {
+    return "{\"startId\":\"%s\",\"jobId\":\"%s\",\"routeIndex\":0}".formatted(startId, job);
   }
 
   @NotNull

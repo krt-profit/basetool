@@ -59,7 +59,7 @@ Every write takes an `Idempotency-Key` and one unit of the daily write quota
 
 | Route | Body | Answer |
 | --- | --- | --- |
-| `POST …/flight` | `jobId`, `routeIndex` | `201` with the flight |
+| `POST …/flight` | `startId`, `jobId`, `routeIndex` | `201` with the flight |
 | `POST …/flight/position` | `flightId`, `fromStep`, `toStep`, `stepCounter` | the flight |
 | `POST …/flight/loading-jobs/{id}` | `ticked`, optional `actualScu`, `actualPrice`, and `version` | the flight |
 | `POST …/flight/marks` | `flightId`, `marks`, `routeCounter` | the flight |
@@ -69,6 +69,15 @@ Every write takes an `Idempotency-Key` and one unit of the daily write quota
 
 - `jobId` names a job of the same client that ended at most 30 minutes ago. A flight that runs
   already is `409 TRADE_ROUTE_FLIGHT_RUNNING`; it is never replaced. Show it instead.
+- `startId` is an id your client makes: a new one for each time the member wants to fly, the same
+  one for every repeat of that start. Keep it until an answer with a flight or
+  `409 TRADE_ROUTE_FLIGHT_START_USED` has arrived; any other refusal does not end it. While the
+  flight runs, a repeat answers `201` with it as it stands, whatever job it names. Once the flight
+  has ended, a repeat is `409 TRADE_ROUTE_FLIGHT_START_USED` and starts nothing, as long as the
+  flight is in the history.
+- The `Idempotency-Key` replays the answer to one identical request for an hour; the `startId` keeps
+  one wish of the member from starting two flights, under any key. So a repeat after a `404` or
+  `409` keeps its `startId` and takes a new key.
 - `flightId` is the flight the client shows. When the member has started another one since, the
   write is `404 TRADE_ROUTE_NO_FLIGHT` and changes nothing.
 - The convoy moves one step at a time, back and forth between a stop and the leg after it. Sending a

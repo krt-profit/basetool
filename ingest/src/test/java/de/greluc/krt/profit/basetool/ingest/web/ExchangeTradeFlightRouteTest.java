@@ -201,6 +201,7 @@ class ExchangeTradeFlightRouteTest {
   @ParameterizedTest
   @CsvSource({
     "'', start/invalid/own-route.json",
+    "'', start/invalid/no-start-id.json",
     "/position, position/invalid/no-flight.json",
     "/position, position/invalid/no-step-counter.json",
     "/loading-jobs/8c2f3d4e-5a6b-4c7d-8e9f-0a1b2c3d4e5f, tick/invalid/negative-quantity.json",
@@ -271,6 +272,7 @@ class ExchangeTradeFlightRouteTest {
   @CsvSource({
     "404, TRADE_ROUTE_NO_FLIGHT",
     "409, TRADE_ROUTE_FLIGHT_RUNNING",
+    "409, TRADE_ROUTE_FLIGHT_START_USED",
     "400, TRADE_ROUTE_TICK_OUT_OF_BOUNDS",
     "403, SCOPE_MISSING",
     "409, VERSION_CONFLICT"

@@ -33,11 +33,13 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.saved.SavedRout
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.unit.UnitRouteService;
 import java.time.Clock;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /** Lets a member fly a computed route (REQ-TRADE-134, REQ-TRADE-135). */
@@ -70,13 +72,10 @@ public class FlightStarting {
   public MemberFlight start(@NotNull FlightWriter writer, @NotNull FlightStartRequest request) {
     JobOwner owner = writer.owner();
     UUID memberId = owner.memberId();
-    repository.lockStart(memberId);
-    Flight running = repository.lockByUserId(memberId).orElse(null);
-    if (running != null && request.startId().equals(running.getStartId())) {
-      return views.of(flights.loaded(running), null);
-    }
-    if (history.existsByUserIdAndStartId(memberId, request.startId())) {
-      throw RunningFlights.startUsed();
+    Flight running = lockRunning(memberId);
+    Optional<MemberFlight> landed = landedOf(running, memberId, request.startId());
+    if (landed.isPresent()) {
+      return landed.get();
     }
     Flight flight =
         flightOf(
@@ -90,6 +89,39 @@ public class FlightStarting {
       replace(running, request);
     }
     return views.of(flights.start(flight, writer), null);
+  }
+
+  /**
+   * Finds the flight a request with this start id started. No other start of the member goes on
+   * until the transaction ends.
+   *
+   * @param memberId the member
+   * @param startId the start id
+   * @return the running flight, or empty when no request with that id landed
+   * @throws TradeRouteProblemException when the flight with that start id has ended
+   */
+  @NotNull
+  @Transactional(propagation = Propagation.MANDATORY)
+  public Optional<MemberFlight> landed(@NotNull UUID memberId, @NotNull UUID startId) {
+    return landedOf(lockRunning(memberId), memberId, startId);
+  }
+
+  @Nullable
+  private Flight lockRunning(@NotNull UUID memberId) {
+    repository.lockStart(memberId);
+    return repository.lockByUserId(memberId).orElse(null);
+  }
+
+  @NotNull
+  private Optional<MemberFlight> landedOf(
+      @Nullable Flight running, @NotNull UUID memberId, @NotNull UUID startId) {
+    if (running != null && startId.equals(running.getStartId())) {
+      return Optional.of(views.of(flights.loaded(running), null));
+    }
+    if (history.existsByUserIdAndStartId(memberId, startId)) {
+      throw RunningFlights.startUsed();
+    }
+    return Optional.empty();
   }
 
   private void replace(@NotNull Flight running, @NotNull FlightStartRequest request) {

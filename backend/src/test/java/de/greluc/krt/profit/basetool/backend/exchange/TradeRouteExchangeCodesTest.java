@@ -47,7 +47,6 @@ class TradeRouteExchangeCodesTest {
   /** Refusals no route of the family can raise. */
   private static final Set<TradeRouteProblemCode> WEB_ONLY =
       EnumSet.of(
-          TradeRouteProblemCode.TRADE_ROUTE_FLIGHT_START_USED,
           TradeRouteProblemCode.TRADE_ROUTE_FLIGHT_CHANGED,
           TradeRouteProblemCode.TRADE_ROUTE_FLIGHT_CARGO_ABOARD,
           TradeRouteProblemCode.TRADE_ROUTE_FLIGHT_NOT_PLANNABLE,

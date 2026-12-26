@@ -508,7 +508,7 @@ Under `exchange.traderoutes.fly`, for the member's personal flight
 | --- | --- |
 | `GET …/flight` | the active flight with a strong `ETag` over the whole answer, so its three counters (position, loading-job rows, route) move it, and so do `pricesChanged` and a changed ship; `If-None-Match` answers `304`; no flight answers `404 TRADE_ROUTE_NO_FLIGHT` |
 | `GET …/flight/history` | the ended flights, newest first, at most 100 |
-| `POST …/flight` | start: `jobId`, `routeIndex` |
+| `POST …/flight` | start: `startId`, `jobId`, `routeIndex` |
 | `POST …/flight/position` | `flightId`, `fromStep`, `toStep`, `stepCounter` |
 | `POST …/flight/loading-jobs/{rowId}` | `ticked`, optional `actualScu` and `actualPrice`, row `version` |
 | `POST …/flight/marks` | `flightId`, the complete mark list, `routeCounter` |
@@ -518,8 +518,15 @@ Under `exchange.traderoutes.fly`, for the member's personal flight
 
 - **One flight per member, on every channel.** A start while a flight runs answers
   `409 TRADE_ROUTE_FLIGHT_RUNNING`; a client abandons it first. Mission flights stay off the
-  exchange. The server makes the start id of REQ-TRADE-135 itself; a client's `Idempotency-Key`
-  recognises the repeated request.
+  exchange.
+- **A start lands once.** The client makes the `startId` of REQ-TRADE-135, one per wish of the
+  member, and keeps it for every repeat, under any `Idempotency-Key` and also after a refusal. The
+  id counts before the job, so a repeat finds its flight after the job expired. Once the flight
+  with it has ended, the answer is `409 TRADE_ROUTE_FLIGHT_START_USED`.
+- **A command that lands late changes nothing** after a repeat of it was taken back, since each
+  names its state: the step counter, the row version, the route counter, the flight.
+- Accepted limit: an `abandon` without an answer that lands late ends its flight, although the member
+  flew on. It is what the member sent, and the flight stands in the history.
 - **A flight in which a stored loadout counts** answers `403 SCOPE_MISSING` without
   `exchange.loadouts.read`, for reads, writes and its history entry (REQ-LXCH-010).
 - **A flight with a hangar ship** needs `exchange.hangar.read` in the same places (REQ-TXCH-002).
@@ -552,6 +559,11 @@ Under `exchange.traderoutes.fly`, for the member's personal flight
   `409 TRADE_ROUTE_FLIGHT_RUNNING`. *`ExchangeTradeFlightsTest`.*
 - [x] Two clients ticking different rows both succeed; the same row twice gives one
   `409 VERSION_CONFLICT`; a repeated position step is `200`. *`ExchangeTradeFlightsTest`.*
+- [x] A repeated start answers its running flight, also after its job expired, and is
+  `409 TRADE_ROUTE_FLIGHT_START_USED` once that ended; one without `startId` is refused.
+  *`ExchangeTradeFlightsTest`, `ExchangeTradeFlightRouteTest`.*
+- [x] A tick, mark, undo, redo or edit that lands after it was repeated and taken back is refused and
+  changes nothing. *`ExchangeTradeFlightsTest`.*
 - [x] A position step that lands after the convoy went on and back is `409 VERSION_CONFLICT` and
   moves nothing, also under a new `Idempotency-Key`; one without `stepCounter` is refused.
   *`ExchangeTradeFlightsTest`, `ExchangeTradeFlightRouteTest`.*
@@ -646,6 +658,7 @@ Besides the exchange's gate contract (`404 NOT_FOUND`, `403 SCOPE_MISSING`, `403
 | `TRADE_ROUTE_SHARE_NOT_FOUND` | 404 | an unknown or revoked share code |
 | `TRADE_ROUTE_NO_FLIGHT` | 404 | no personal flight runs |
 | `TRADE_ROUTE_FLIGHT_RUNNING` | 409 | a start while a personal flight runs |
+| `TRADE_ROUTE_FLIGHT_START_USED` | 409 | a start whose `startId` belongs to an ended flight |
 | `TRADE_ROUTE_TICK_OUT_OF_BOUNDS` | 400 | an actual quantity or price beyond the hold, the cash or the cargo aboard (REQ-TRADE-139) |
 
 A hangar ship without `exchange.hangar.read` and a stored loadout without `exchange.loadouts.read` are

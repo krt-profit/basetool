@@ -39,6 +39,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.flight.FlightSt
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flight.FlightWriter;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Predicate;
 import lombok.RequiredArgsConstructor;
@@ -74,23 +75,23 @@ class ChannelFlights implements MemberFlights {
 
   @NotNull
   @Override
+  public Optional<FlightView> landed(@NotNull UUID memberId, @NotNull UUID startId) {
+    return starting.landed(memberId, startId).map(flight -> view(flight, memberId));
+  }
+
+  @NotNull
+  @Override
   public FlightView start(
       @NotNull UUID memberId,
       @NotNull RouteJobChannel channel,
+      @NotNull UUID startId,
       @NotNull UUID jobId,
       int routeIndex) {
     return view(
         starting.start(
             FlightWriter.of(new JobOwner(memberId, channel)),
             new FlightStartRequest(
-                UUID.randomUUID(),
-                jobId,
-                routeIndex,
-                FlightSourceKind.COMPUTED,
-                null,
-                null,
-                null,
-                null)),
+                startId, jobId, routeIndex, FlightSourceKind.COMPUTED, null, null, null, null)),
         memberId);
   }
 

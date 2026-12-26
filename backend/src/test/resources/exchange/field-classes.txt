@@ -1207,6 +1207,7 @@ trade-route-flight-write.schema.json#/$defs/position/properties/stepCounter FACT
 trade-route-flight-write.schema.json#/$defs/position/properties/toStep FACT_VALUE
 trade-route-flight-write.schema.json#/$defs/start/properties/jobId IDENTIFIER
 trade-route-flight-write.schema.json#/$defs/start/properties/routeIndex FACT_VALUE
+trade-route-flight-write.schema.json#/$defs/start/properties/startId IDENTIFIER
 trade-route-flight-write.schema.json#/$defs/tick/properties/actualPrice FACT_VALUE
 trade-route-flight-write.schema.json#/$defs/tick/properties/actualScu FACT_VALUE
 trade-route-flight-write.schema.json#/$defs/tick/properties/ticked FACT_VALUE

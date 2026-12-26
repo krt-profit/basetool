@@ -100,7 +100,8 @@ public class ExchangeTradeFlightService {
   }
 
   /**
-   * Starts a flight on a route a job of the client found.
+   * Starts a flight on a route a job of the client found. A repeated start answers its flight, also
+   * when the job is gone.
    *
    * @param caller the acting member and client
    * @param body the job's route
@@ -113,12 +114,26 @@ public class ExchangeTradeFlightService {
       @NotNull ExchangeCaller caller,
       @NotNull ExchangeTradeFlightStartDto body,
       @NotNull Authentication authentication) {
+    FlightView flown =
+        flights
+            .landed(caller.member(), body.startId())
+            .orElseGet(() -> begin(caller, body, authentication));
+    return shown(authentication, flown);
+  }
+
+  @NotNull
+  private FlightView begin(
+      @NotNull ExchangeCaller caller,
+      @NotNull ExchangeTradeFlightStartDto body,
+      @NotNull Authentication authentication) {
     RouteRequest _ =
         holdings.requestOf(new RouteBase(body.jobId(), body.routeIndex()), caller, authentication);
-    return shown(
-        authentication,
-        flights.start(
-            caller.member(), TradeRouteChannel.of(caller), body.jobId(), body.routeIndex()));
+    return flights.start(
+        caller.member(),
+        TradeRouteChannel.of(caller),
+        body.startId(),
+        body.jobId(),
+        body.routeIndex());
   }
 
   /**

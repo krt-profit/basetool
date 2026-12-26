@@ -12037,7 +12037,7 @@
         "x-domain" : "exchange"
       },
       "post" : {
-        "description" : "Gateway-only. A running flight is never replaced.",
+        "description" : "Gateway-only. A running flight is never replaced; a repeated startId answers its flight.",
         "operationId" : "start",
         "requestBody" : {
           "content" : {
@@ -19649,9 +19649,13 @@
             "type" : "integer",
             "format" : "int32",
             "minimum" : 0
+          },
+          "startId" : {
+            "type" : "string",
+            "format" : "uuid"
           }
         },
-        "required" : [ "jobId", "routeIndex" ]
+        "required" : [ "jobId", "routeIndex", "startId" ]
       },
       "ExchangeTradeFlightTickDto" : {
         "type" : "object",

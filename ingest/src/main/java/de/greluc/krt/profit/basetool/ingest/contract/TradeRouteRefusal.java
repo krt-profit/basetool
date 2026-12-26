@@ -109,6 +109,8 @@ public enum TradeRouteRefusal {
       HttpStatus.NOT_FOUND, "The member flies no such trade route; read the flight again."),
   TRADE_ROUTE_FLIGHT_RUNNING(
       HttpStatus.CONFLICT, "The member flies a trade route already; abandon it first."),
+  TRADE_ROUTE_FLIGHT_START_USED(
+      HttpStatus.CONFLICT, "The flight of this start has ended; a new start needs a new id."),
   TRADE_ROUTE_TICK_OUT_OF_BOUNDS(
       HttpStatus.BAD_REQUEST,
       "The quantity or price does not match the hold, the cash or the cargo aboard.");

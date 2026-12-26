@@ -58,6 +58,7 @@ class ExchangeTradeRouteGateTest {
   private static final String BODY =
       """
       {
+        "startId": "%1$s",
         "jobId": "%1$s", "routeIndex": 0, "contentVersion": 0, "labelVersion": 0, "name": "Ore run",
         "flightId": "%1$s", "routeCounter": 0, "marks": [], "fromStep": 0, "toStep": 1,
         "stepCounter": 0, "ticked": false, "version": 0,

@@ -429,7 +429,7 @@ class ExchangeTradeRouteHoldingsTest {
             new Call(held.openRoute().toString(), "{" + base + ",\"contentVersion\":0}")));
     calls.put("POST /saved-routes/{id}/delete", List.of(new Call(saved, "{\"contentVersion\":0}")));
     calls.put("GET /flight", List.of(new Call("", "")));
-    calls.put("POST /flight", bodies(base));
+    calls.put("POST /flight", bodies("\"startId\":\"%s\",%s".formatted(UUID.randomUUID(), base)));
     calls.put(
         "POST /flight/position",
         bodies(

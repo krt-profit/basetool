@@ -6554,7 +6554,7 @@
       "post": {
         "operationId": "trade_flight_start",
         "summary": "Start flying a computed trade route.",
-        "description": "The server takes the route from the job and freezes the ship values. A flight that runs, on whatever channel, is 409 TRADE_ROUTE_FLIGHT_RUNNING; it is never replaced.",
+        "description": "The server takes the route from the job and freezes the ship values. A repeated startId answers its running flight, or 409 TRADE_ROUTE_FLIGHT_START_USED once that ended. Another flight that runs, on whatever channel, is 409 TRADE_ROUTE_FLIGHT_RUNNING; it is never replaced.",
         "tags": [
           "trade-routes"
         ],
