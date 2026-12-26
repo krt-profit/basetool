@@ -3865,6 +3865,8 @@ label is in both message bundles. Phone means up to 768 px.
 - An ended flight, the units a route can go to and the actions of a mission route's plan wait ten seconds
   for each answer. Then the page says that nothing could be read, and the button works again. A
   computation may run longer, as long as the server tells its state.
+- A new step, "Route anpassen" and "Zurück zum Flug" show from their top with the focus on their heading. The
+  reason why a change did not count goes with the next change of the route.
 - A reader's view reads "Live · nur ansehen", with disabled checkboxes and no step buttons.
 - It shows the small map (REQ-TRADE-195) and "Auf der Sternenkarte" (REQ-TRADE-188).
 
@@ -3877,6 +3879,8 @@ label is in both message bundles. Phone means up to 768 px.
   *`flight-start.test.mjs`, `flight-entry.test.mjs`, `flight-write-back.test.mjs`, `mission-flight.test.mjs`.*
 - [x] A press nobody answers for says so and can be repeated. *`flight-entry.test.mjs`,
   `mission-flight.test.mjs`.*
+- [x] "Route anpassen" and the way back show from their top, pressed with a finger, a mouse or a key, and a
+  new edit takes the last reason away. *`flight-adjust.test.mjs`.*
 
 #### REQ-TRADE-156 — At a stop the flight view lists the loading jobs to tick
 
@@ -4208,8 +4212,8 @@ and the mission-flight card goes to one column.
 
 **Acceptance**
 
-- [ ] The flight view, the end screen and "Meine Flüge" render on a 360 px phone without sideways
-  scrolling.
+- [x] The flight view, the end screen and "Meine Flüge" render on a 360 px phone without sideways
+  scrolling, and the running-flight bar stays inside the page header. *`TradeFlightE2eTest`.*
 
 ### Access and the tool switch
 

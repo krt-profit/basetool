@@ -253,6 +253,7 @@ function open(seed) {
             cancel,
             dialogs: {},
             news: { tell: () => {} },
+            started: () => {},
             draw: () => {},
             settled: ({ ok }) => ok,
             failed: () => {},

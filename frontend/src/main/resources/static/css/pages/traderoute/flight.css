@@ -58,6 +58,9 @@
     }
 
     .flight-money {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0 var(--space-4);
         font-variant-numeric: tabular-nums;
     }
 
@@ -194,7 +197,7 @@
     }
 
     .flight-last {
-        margin: 0;
+        margin-block: 0;
         padding: var(--space-3) var(--space-4);
         border: 1px dashed var(--control-border);
         border-radius: var(--radius-tile);

@@ -142,6 +142,7 @@ export async function openEntry(url, own) {
         /** @type {HTMLElement} */ (document.getElementById(`flight-entry-${name}`));
     part('route').textContent = title;
     part('outcome').textContent = routeText(`entry.outcome.${outcome}`, stopReached);
+    part('outcome').classList.toggle('chip--success', outcome === 'FINISHED');
     part('money').textContent = routeText('entry.money', money(earned), money(planned));
     krtHtml.set(part('stops'), entryStops(entry));
     part('acts').hidden = own === null;

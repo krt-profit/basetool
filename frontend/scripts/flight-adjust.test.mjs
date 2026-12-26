@@ -171,3 +171,29 @@ test('"Zurück zum Flug" shows the step again', async () => {
     assert.ok(view().querySelector('[data-flight-tick]') !== null);
     assert.ok(view().querySelector('[data-route-stop-tile]') === null);
 });
+
+test('a press with a finger or a mouse goes to the heading of what it opens, from the top', async () => {
+    const page = await openFlight(flight(FIVE));
+    const tap = async (act) => {
+        const selector = `[data-flight-act="${act}"]`;
+        const body = page.view().querySelector('[data-flight-body]');
+        body.scrollTop = 300;
+        page.view().querySelector(selector).focus();
+        const finger = page.hold(selector);
+        await finger.release();
+        return [page.document.activeElement.id, body.scrollTop];
+    };
+    assert.deepEqual(await tap('adjust'), ['flight-adjust', 0]);
+    await page.elapse(500);
+    assert.deepEqual(await tap('adjusted'), ['flight-step', 0]);
+});
+
+test('a new edit takes the reason away why the last one did not start', async () => {
+    let answer = { status: 429, body: { code: 'TRADE_ROUTE_BUDGET_EXCEEDED', detail: 'budget' } };
+    const page = await adjust(flight(FIVE), { [REPLAN]: () => answer });
+    await page.edit('pin', 3);
+    assert.match(page.notice(), /^budget/);
+    answer = new Promise(() => {});
+    await page.edit('pin', 3);
+    assert.equal(page.notice(), '');
+});

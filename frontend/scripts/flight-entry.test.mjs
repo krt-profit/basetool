@@ -159,6 +159,21 @@ test('a row opens what was traded at each stop', async () => {
     assert.equal(page.part('again').href, '/trade-routes?flown=e1');
 });
 
+test('only a finished flight has the colour of a success', async () => {
+    const { line } = ended();
+    let outcome = 'FINISHED';
+    const page = await openList({
+        [`GET ${ENTRY}`]: () => ({ body: ended({ line: { ...line, outcome } }) }),
+    });
+    const isGreen = async () => {
+        await page.press('[data-testid="row-link"]');
+        return page.part('outcome').matches('.chip--success');
+    };
+    assert.equal(await isGreen(), true);
+    outcome = 'ABANDONED';
+    assert.equal(await isGreen(), false);
+});
+
 test('an entry that cannot be read says so', async () => {
     const page = await openList({ [`GET ${ENTRY}`]: () => ({ status: 503 }) });
     await page.press('[data-testid="row-link"]');

@@ -118,6 +118,8 @@ export class FlightView {
         this.drawn = /** @type {Flight | null} */ (null);
         /** What the buttons of the foot do and to what, as it was drawn last. */
         this.meaning = '';
+        /** Finds the heading the next drawing shows from its top. */
+        this.top = /** @type {'#flight-step' | '#flight-adjust' | null} */ (null);
         /** The timer of the buttons that rest. */
         this.resting = /** @type {number | null} */ (null);
         krtHtml.set(
@@ -137,6 +139,10 @@ export class FlightView {
         this.editor = new FlightEditor(ports.store, ports.choices, {
             ...ports.edit,
             news: this.news,
+            started: () => {
+                this.notices.forget('flight');
+                this.draw();
+            },
             draw,
             settled,
             failed: (text) => this.say(text),
@@ -303,7 +309,8 @@ export class FlightView {
         this.draw();
         const outcome = await this.ports.store.move(flight, by);
         this.sending = null;
-        if (this.settled(outcome)) this.showTop('#flight-step');
+        if (outcome.ok) this.top = '#flight-step';
+        this.settled(outcome);
     }
 
     /**
@@ -313,18 +320,17 @@ export class FlightView {
      */
     adjust(adjusting) {
         this.adjusting = adjusting;
+        this.top = adjusting ? '#flight-adjust' : '#flight-step';
         this.draw();
-        this.showTop(adjusting ? '#flight-adjust' : '#flight-step');
     }
 
-    /**
-     * Scrolls to the top and moves the focus to a heading.
-     *
-     * @param {string} heading finds the heading
-     */
-    showTop(heading) {
+    /** Scrolls to the top and moves the focus to the heading that waits for it. */
+    showTop() {
+        const { top } = this;
+        if (top === null) return;
+        this.top = null;
         this.part('body').scrollTop = 0;
-        /** @type {HTMLElement | null} */ (this.host.querySelector(heading))?.focus();
+        /** @type {HTMLElement | null} */ (this.host.querySelector(top))?.focus();
     }
 
     /**
@@ -429,6 +435,7 @@ export class FlightView {
             () => this.patch(scene, buttons),
             scene.adjusting ? '#flight-adjust' : '#flight-step',
         );
+        this.showTop();
         this.ratings.follow(flight.route?.stops ?? []);
         this.follow();
     }
