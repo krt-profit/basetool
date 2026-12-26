@@ -37,6 +37,7 @@ import java.util.UUID;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -88,4 +89,14 @@ public class SavedRoute extends AbstractEntity<UUID> {
 
   /** The request and the snapshot. */
   @Embedded private RouteContent content;
+
+  /**
+   * Replaces the request and the snapshot. A ship copied out of a mission or from a shared route
+   * keeps no word about its owner's loadout (REQ-TRADE-105).
+   *
+   * @param content the request and the snapshot
+   */
+  public void setContent(@NotNull RouteContent content) {
+    this.content = content.withoutForeignLoadoutReasons();
+  }
 }

@@ -108,7 +108,9 @@ public class MissionRouteJobs {
         manager,
         mission,
         route,
-        request.fleet() == null ? fleetToday(route, board) : fleetOf(request.fleet(), board),
+        request.fleet() == null
+            ? fleetToday(route, board)
+            : fleetOf(request.fleet(), board, mission.seesEquipment()),
         request.stopTimes() == null ? stopTimesOf(route) : request.stopTimes());
   }
 
@@ -151,7 +153,7 @@ public class MissionRouteJobs {
       @NotNull UUID missionId,
       @NotNull MissionRouteSearchRequest request) {
     RouteMission mission = missions.manageable(missionId);
-    Fleet fleet = fleetOf(request.fleet(), fleets.read(missionId));
+    Fleet fleet = fleetOf(request.fleet(), fleets.read(missionId), mission.seesEquipment());
     List<RouteShipEntry> ships = mission.seesEquipment() ? fleet.entries() : withTypeDrives(fleet);
     RouteRequest asked =
         request.routeId() == null
@@ -241,10 +243,11 @@ public class MissionRouteJobs {
   }
 
   @NotNull
-  private static Fleet fleetOf(@NotNull List<MissionFleetEntry> asked, @NotNull FleetBoard board) {
+  private static Fleet fleetOf(
+      @NotNull List<MissionFleetEntry> asked, @NotNull FleetBoard board, boolean seesEquipment) {
     List<FleetShip> ships =
         IntStream.range(0, asked.size())
-            .mapToObj(index -> joining(asked.get(index).unitId(), index, board))
+            .mapToObj(index -> joining(asked.get(index).unitId(), index, board, seesEquipment))
             .toList();
     return new Fleet(
         IntStream.range(0, asked.size())
@@ -259,7 +262,8 @@ public class MissionRouteJobs {
   }
 
   @NotNull
-  private static FleetShip joining(@NotNull UUID unitId, int index, @NotNull FleetBoard board) {
+  private static FleetShip joining(
+      @NotNull UUID unitId, int index, @NotNull FleetBoard board, boolean seesEquipment) {
     FleetShip ship =
         board
             .find(unitId)
@@ -267,8 +271,8 @@ public class MissionRouteJobs {
                 TradeRouteProblemException.unknownReference(
                     "error.traderoute.unknown.missionUnit", "/fleet/" + index + "/unitId", unitId));
     if (ship.obstacle() != null) {
-      throw TradeRouteProblemException.ship(
-          ship.obstacle().getProblemCode(), ship.obstacle().getMessageKey(), index);
+      FleetObstacle told = ship.obstacle().toldTo(seesEquipment);
+      throw TradeRouteProblemException.ship(told.getProblemCode(), told.getMessageKey(), index);
     }
     return ship;
   }

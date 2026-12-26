@@ -62,6 +62,8 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.RouteTask;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.RouteWork;
 import de.greluc.krt.profit.basetool.backend.travel.TestDrives;
 import de.greluc.krt.profit.basetool.backend.travel.api.AvoidedConnection;
+import de.greluc.krt.profit.basetool.backend.travel.api.DriveEstimate;
+import de.greluc.krt.profit.basetool.backend.travel.api.DriveSource;
 import de.greluc.krt.profit.basetool.backend.travel.api.RouteAvoidances;
 import java.time.Clock;
 import java.time.ZoneOffset;
@@ -182,6 +184,41 @@ class RouteReopeningTest {
         .returns(1, TradeRouteStopDeviation::stop)
         .returns(TradeRouteStopDeviation.Obstacle.TERMINAL_GONE, TradeRouteStopDeviation::obstacle);
     assertThat(refreshed).isEmpty();
+  }
+
+  @Test
+  void aCopyThatCannotBeComputedNamesNoReasonOfALoadout() {
+    RouteContent own = stored.content();
+    RouteShipDrive guessed =
+        new RouteShipDrive(
+            null,
+            DriveSource.FACTORY,
+            false,
+            Set.of(DriveEstimate.EMPTY_LOADOUT_SLOT),
+            TestDrives.TS_2);
+    RouteJobShip ship =
+        new RouteJobShip(
+            SHIP_TYPE, HANGAR_SHIP, 100, new RouteShipValues(104, List.of(), true, guessed), null);
+    stored =
+        new StoredRoute(
+            stored.id(),
+            7,
+            new RouteContent(own.getRequest(), List.of(ship), own.getRoute(), "before")
+                .withoutMemberShips());
+
+    RouteJob told = open(world("A", "C").sells("A", "ore", 100), true).job();
+
+    assertThat(Objects.requireNonNull(told.result()).refusal()).isNotNull();
+    assertThat(told.ships())
+        .singleElement()
+        .satisfies(answered -> {
+          assertThat(answered.values().scuEstimated()).isTrue();
+          assertThat(Objects.requireNonNull(answered.values().drive()).estimates())
+              .containsExactly(DriveEstimate.FACTORY_DRIVE_ASSUMED);
+        });
+    assertThat(told.request().ships())
+        .extracting(entry -> Objects.requireNonNull(entry.values()))
+        .containsExactly(told.ships().getFirst().values());
   }
 
   @Test

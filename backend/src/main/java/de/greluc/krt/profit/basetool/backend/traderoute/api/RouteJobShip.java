@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.traderoute.api;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.UUID;
+import lombok.With;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -40,7 +41,18 @@ public record RouteJobShip(
     @Nullable UUID hangarShipId,
     int plannedScu,
     @NotNull RouteShipValues values,
-    @Nullable RouteJobLoadout loadout) {
+    @With @Nullable RouteJobLoadout loadout) {
+
+  /**
+   * Replaces a hangar ship by its type, so that nothing leads to the ship or its loadout
+   * (REQ-TRADE-087).
+   *
+   * @return a ship of the type with the same hold and drive
+   */
+  @NotNull
+  public RouteJobShip asType() {
+    return new RouteJobShip(shipTypeId, null, plannedScu, values.withoutLoadoutReasons(), null);
+  }
 
   /**
    * Leaves out which drive the route counts with.
@@ -59,9 +71,7 @@ public record RouteJobShip(
    */
   @NotNull
   public RouteJobShip withLoadoutConcealed() {
-    return loadout == null
-        ? this
-        : new RouteJobShip(shipTypeId, hangarShipId, plannedScu, values, RouteJobLoadout.CONCEALED);
+    return loadout == null ? this : withLoadout(RouteJobLoadout.CONCEALED);
   }
 
   /**

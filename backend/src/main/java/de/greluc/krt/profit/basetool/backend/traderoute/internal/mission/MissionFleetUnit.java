@@ -53,7 +53,7 @@ public record MissionFleetUnit(
     @Nullable FleetObstacle obstacle) {
 
   @NotNull
-  static MissionFleetUnit of(@NotNull FleetShip ship) {
+  static MissionFleetUnit of(@NotNull FleetShip ship, boolean seesEquipment) {
     RouteUnit unit = ship.unit();
     return new MissionFleetUnit(
         unit.id(),
@@ -65,6 +65,6 @@ public record MissionFleetUnit(
         unit.hangarShipId() != null && ship.hangarShipId() == null,
         unit.aboard(),
         ship.scu(),
-        ship.obstacle());
+        ship.obstacle() == null ? null : ship.obstacle().toldTo(seesEquipment));
   }
 }

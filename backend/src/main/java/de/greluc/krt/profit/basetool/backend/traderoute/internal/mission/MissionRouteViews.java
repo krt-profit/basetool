@@ -81,7 +81,9 @@ public class MissionRouteViews {
         mission.routesVersion(),
         MissionRouteService.MAX_PER_MISSION,
         mission.manageable(),
-        board.ships().stream().map(MissionFleetUnit::of).toList(),
+        board.ships().stream()
+            .map(ship -> MissionFleetUnit.of(ship, mission.seesEquipment()))
+            .toList(),
         summaries(present, board, data, mission.seesEquipment()),
         RouteChains.of(present, data.geometry()));
   }
@@ -199,6 +201,7 @@ public class MissionRouteViews {
         entry.startingCapital(),
         entry.reservedScu(),
         planned.plannedScu(),
+        planned.values().scuEstimated(),
         entry.quantumDriveId(),
         concealed ? null : planned.values().drive(),
         member == null ? Set.of() : changes(planned, member, today, seesEquipment));

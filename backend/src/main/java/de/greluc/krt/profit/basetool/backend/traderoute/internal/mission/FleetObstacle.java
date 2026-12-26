@@ -45,7 +45,7 @@ public enum FleetObstacle {
   /** Nothing states how much the ship holds. */
   CARGO_UNKNOWN(NoHoldReason.CARGO_UNKNOWN),
 
-  /** The ship type has no cargo space. */
+  /** The ship has no cargo space. */
   NO_CARGO(NoHoldReason.NO_CARGO),
 
   /** The loadout leaves the ship no cargo space. */
@@ -74,5 +74,16 @@ public enum FleetObstacle {
       case NO_CARGO -> NO_CARGO;
       case NO_CARGO_IN_LOADOUT -> NO_CARGO_IN_LOADOUT;
     };
+  }
+
+  /**
+   * Leaves out what the obstacle says about a loadout (REQ-TRADE-104).
+   *
+   * @param seesEquipment whether the reader may see the loadouts of the mission's ships
+   * @return the obstacle as the reader is told it
+   */
+  @NotNull
+  FleetObstacle toldTo(boolean seesEquipment) {
+    return this == NO_CARGO_IN_LOADOUT && !seesEquipment ? NO_CARGO : this;
   }
 }

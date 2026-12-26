@@ -29,6 +29,10 @@ import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteBase;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobChannel;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipDrive;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipValues;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RandomRoutes;
@@ -38,8 +42,12 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.ReopenedRo
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.StoredRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.RouteJobs;
+import de.greluc.krt.profit.basetool.backend.travel.TestDrives;
+import de.greluc.krt.profit.basetool.backend.travel.api.DriveEstimate;
+import de.greluc.krt.profit.basetool.backend.travel.api.DriveSource;
 import jakarta.persistence.EntityManager;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -95,6 +103,38 @@ class SavedRouteServiceTest {
     assertThat(saved.title()).isEqualTo(found.title());
     assertThat(saved.stops()).isEqualTo(found.stops().size() - 1);
     assertThat(service.list(member)).containsExactly(saved);
+  }
+
+  @Test
+  void aSavedCopyOfAnothersShipTellsNothingOfItsLoadout() {
+    RouteShipValues theirs = guessed(DriveEstimate.EMPTY_LOADOUT_SLOT);
+    UUID type = JobsForSaving.SHIPS.getFirst().shipTypeId();
+    RouteBase source =
+        JobsForSaving.ended(
+            jobs,
+            owner,
+            made.route(),
+            JobsForSaving.REQUEST.withShips(
+                List.of(new RouteShipEntry(type, null, null, null, 0, null, null, theirs))),
+            List.of(new RouteJobShip(type, null, 96, theirs, null)));
+
+    SavedRouteSummary saved =
+        service.save(owner, new SavedRouteCreateRequest(source, "copy", null, null));
+
+    RouteContent content = service.read(member, saved.id()).content();
+    RouteShipValues told = guessed(DriveEstimate.FACTORY_DRIVE_ASSUMED);
+    assertThat(content.getShips()).extracting(RouteJobShip::values).containsExactly(told);
+    assertThat(content.getRequest().ships())
+        .extracting(RouteShipEntry::values)
+        .containsExactly(told);
+  }
+
+  private static RouteShipValues guessed(DriveEstimate reason) {
+    return new RouteShipValues(
+        96,
+        List.of(),
+        false,
+        new RouteShipDrive(null, DriveSource.FACTORY, false, Set.of(reason), TestDrives.TS_2));
   }
 
   @Test

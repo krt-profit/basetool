@@ -120540,7 +120540,7 @@
             "type" : "array",
             "items" : {
               "type" : "string",
-              "enum" : [ "SUBSTITUTE_VALUES", "STALE_LOADOUT_ENTRY", "EMPTY_LOADOUT_SLOT" ]
+              "enum" : [ "SUBSTITUTE_VALUES", "STALE_LOADOUT_ENTRY", "EMPTY_LOADOUT_SLOT", "FACTORY_DRIVE_ASSUMED" ]
             },
             "uniqueItems" : true
           },
@@ -121749,6 +121749,9 @@
           "reservedScu" : {
             "type" : "integer",
             "format" : "int32"
+          },
+          "scuEstimated" : {
+            "type" : "boolean"
           },
           "shipTypeId" : {
             "type" : "string",
@@ -130695,7 +130698,7 @@
             "type" : "array",
             "items" : {
               "type" : "string",
-              "enum" : [ "SUBSTITUTE_VALUES", "STALE_LOADOUT_ENTRY", "EMPTY_LOADOUT_SLOT" ]
+              "enum" : [ "SUBSTITUTE_VALUES", "STALE_LOADOUT_ENTRY", "EMPTY_LOADOUT_SLOT", "FACTORY_DRIVE_ASSUMED" ]
             },
             "uniqueItems" : true
           },

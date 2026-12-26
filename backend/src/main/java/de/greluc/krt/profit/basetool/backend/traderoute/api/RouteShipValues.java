@@ -51,4 +51,13 @@ public record RouteShipValues(
   public RouteShipValues {
     containerSizes = containerSizes == null ? List.of() : List.copyOf(containerSizes);
   }
+
+  /**
+   * Leaves out what the reasons of an estimated drive say about a loadout (REQ-TRADE-104).
+   *
+   * @return the same values, whose drive stays marked as an estimate
+   */
+  RouteShipValues withoutLoadoutReasons() {
+    return drive == null ? this : withDrive(drive.withoutLoadoutReasons());
+  }
 }

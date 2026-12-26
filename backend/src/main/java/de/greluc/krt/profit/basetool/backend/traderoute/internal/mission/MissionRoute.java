@@ -99,14 +99,15 @@ class MissionRoute extends AbstractEntity<UUID> {
   @Embedded private RouteContent content;
 
   /**
-   * Replaces the plan together with the fleet it was made for.
+   * Replaces the plan together with the fleet it was made for. Without a fleet no unit says who may
+   * see a loadout, so the plan tells nobody of one (REQ-TRADE-104).
    *
    * @param plan the request with its stop times and the route
    * @param members the units in the order of the plan's ships, or none
    * @param at when it is stored
    */
   void store(@NotNull RouteContent plan, @NotNull List<FleetMember> members, @NotNull Instant at) {
-    content = plan;
+    content = members.isEmpty() ? plan.withoutForeignLoadoutReasons() : plan;
     fleet = List.copyOf(members);
     snapshotAt = at;
   }

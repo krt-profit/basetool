@@ -124,7 +124,10 @@ public class RouteContent {
       position += entry.ships();
     }
     return new RouteContent(
-        request.withShips(List.copyOf(entries)), withoutLoadouts(), route, dataVersion);
+        request.withShips(List.copyOf(entries)),
+        ships.stream().map(RouteJobShip::asType).toList(),
+        route,
+        dataVersion);
   }
 
   /**
@@ -148,7 +151,24 @@ public class RouteContent {
       position += entry.ships();
     }
     return new RouteContent(
-        request.withShips(List.copyOf(entries)), withoutLoadouts(), route, dataVersion);
+        request.withShips(List.copyOf(entries)), hangarShipsAsTypes(), route, dataVersion);
+  }
+
+  /**
+   * Copies the content for somebody who may keep the reasons of their own hangar ships only: the
+   * types with explicit values are copies of other ships and tell nothing of a loadout
+   * (REQ-TRADE-104).
+   *
+   * @return the copy
+   */
+  @NotNull
+  public RouteContent withoutForeignLoadoutReasons() {
+    return new RouteContent(
+        request.withShips(
+            request.ships().stream().map(RouteShipEntry::withoutLoadoutReasons).toList()),
+        ships.stream().map(ship -> ship.hangarShipId() == null ? ship.asType() : ship).toList(),
+        route,
+        dataVersion);
   }
 
   /**
@@ -163,10 +183,9 @@ public class RouteContent {
   }
 
   @NotNull
-  private List<RouteJobShip> withoutLoadouts() {
+  private List<RouteJobShip> hangarShipsAsTypes() {
     return ships.stream()
-        .map(ship ->
-            new RouteJobShip(ship.shipTypeId(), null, ship.plannedScu(), ship.values(), null))
+        .map(ship -> ship.hangarShipId() == null ? ship.withLoadout(null) : ship.asType())
         .toList();
   }
 

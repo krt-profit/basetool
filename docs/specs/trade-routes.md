@@ -2037,7 +2037,8 @@ Recorded in [ADR-0476](../adr/0476-shared-routes-are-frozen-copies-behind-a-memb
   sharer name and no member data.
 - Each ship travels as its type with its effective drive (REQ-TRADE-019) and its capacity
   (REQ-TRADE-018) as explicit values, crafted ones included, never as a hangar ship and never with
-  the id, name, notes, acquisition or link of a loadout.
+  the id, name, notes, acquisition or link of a loadout. An estimated hold or drive stays marked, and
+  the reason names no loadout (REQ-TRADE-104).
 - The **starting capital** stays with the sharer. The frozen stops and amounts stay as they are; a
   recipient plans without a money limit until they enter their own amount, and the field is empty.
 - The content comes from a job result or a stored source, as in REQ-TRADE-080.
@@ -2049,6 +2050,8 @@ Recorded in [ADR-0476](../adr/0476-shared-routes-are-frozen-copies-behind-a-memb
 - [x] A share made from a convoy with a hangar ship holds only types with their effective values.
 - [x] Updating or deleting the source leaves the share unchanged.
 - [x] A recipient's response carries no sharer, note or hangar ship.
+- [x] A recipient learns that a drive is estimated but no reason that speaks of a loadout, also when
+  today's data cannot compute the route.
 - [x] A recipient's response carries no starting capital, whatever the share was made from.
 - [x] A share refused for a ban shows the reason in place of the form, and another refusal keeps the form.
 
@@ -2056,8 +2059,8 @@ The backend shares a job result or a saved route (`POST /api/v1/trade-routes/sha
 mission routes join with their sections. The refusal of a member under a sharing ban comes with the ban
 itself (REQ-LOADOUT-042).
 
-**Enforced by:** `RouteContentTest`, `SharedRouteServiceTest`, `SharedRoutesControllerTest`,
-`RouteShipResolverTest`, `:frontend:testRoutePlannerJs`
+**Enforced by:** `RouteContentTest`, `RouteReopeningTest`, `SharedRouteServiceTest`,
+`SharedRoutesControllerTest`, `RouteShipResolverTest`, `:frontend:testRoutePlannerJs`
 
 #### REQ-TRADE-088 — A share code of ten Crockford Base32 characters opens a shared route
 
@@ -2404,6 +2407,11 @@ Recorded in
   for every reader. The loadout's drive, its "crafted" mark and the reasons of a factory part standing
   in are for the ship's owner, admins, and managers and registered participants until the mission is
   `COMPLETED` or `CANCELLED`. A drive the mission manager chose is part of the plan and for everyone.
+- **Everybody else** may learn that a figure is estimated, never a reason that speaks of a loadout. The
+  mark "Frachtraum geschätzt" is for every reader: the capacity is public, and an unmarked figure would
+  claim too much. A drive's reason reads "Werksantrieb angenommen", and a ship that its loadout leaves
+  no room reads "kein Frachtraum". A plan without a fleet has no owner to ask, so it tells every reader
+  only that much.
 - A crew member of a fleet unit sees their part highlighted (REQ-TRADE-113).
 - An operation shows the routes of its linked missions read only, under the operation's visibility
   (REQ-ORG-027); it has no routes of its own. A mission the reader may not see is left out, name
@@ -2415,9 +2423,11 @@ Recorded in
 - [x] A fleet shows the same redaction as the crew board for the same reader.
 - [x] A reader outside the circle gets no field for the loadout's drive or its marks, and learns neither
   which loadout counts nor which parts stand in.
+- [x] A reader outside the circle sees an estimated hold marked, and neither a drive's reason nor a ship
+  without room names a loadout to them.
 - [x] An operation lists its missions' routes and offers no write.
 
-**Enforced by:** `MissionRouteViewsTest`, `MissionRouteJobsTest`, `RouteEchoTest`,
+**Enforced by:** `RouteContentTest`, `MissionRouteViewsTest`, `MissionRouteJobsTest`, `RouteEchoTest`,
 `MissionRoutesControllerTest`, `OperationRoutesServiceTest`
 
 #### REQ-TRADE-105 — A route copied out of a mission turns hangar ships into types
@@ -2426,14 +2436,17 @@ Any reader saves a unit or mission route as their own saved route, into a unit, 
 copy out of a mission turns each hangar ship into its type with its effective drive and capacity. For
 a reader who may not see the loadout's drive (REQ-TRADE-104), the copy has the type's default drive and
 a recomputed duration; the capacity stays. The copy carries no stop times of the mission; its
-  reader's own apply.
+  reader's own apply. Once stored, it says why a drive is estimated as REQ-TRADE-104 tells it outside the
+  circle, whoever stores it, since it leaves the mission.
 
 **Acceptance**
 
 - [x] A copy out of a mission holds no hangar ship.
+- [x] A stored copy names no reason of another member's loadout.
 - [x] A copy by a reader outside the circle holds neither the loadout's drive nor its duration.
 
-**Enforced by:** `MissionRoutesControllerTest`, `MissionRouteJobsTest`
+**Enforced by:** `MissionRoutesControllerTest`, `MissionRouteJobsTest`, `RouteContentTest`,
+`SavedRouteServiceTest`
 
 ### Writing back an edited route
 

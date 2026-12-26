@@ -29,6 +29,7 @@ import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotNull;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
@@ -84,6 +85,22 @@ public record RouteShipDrive(
    */
   public ShipDrive.Known known() {
     return new ShipDrive.Known(values, itemId, source, crafted, estimates);
+  }
+
+  /**
+   * Leaves out what the reasons of an estimate say about a loadout.
+   *
+   * @return the same drive, still marked as an estimate
+   */
+  RouteShipDrive withoutLoadoutReasons() {
+    return new RouteShipDrive(
+        itemId,
+        source,
+        crafted,
+        estimates.stream()
+            .map(DriveEstimate::withoutLoadout)
+            .collect(Collectors.toUnmodifiableSet()),
+        values);
   }
 
   /**

@@ -31,6 +31,7 @@ import de.greluc.krt.profit.basetool.backend.support.BoundProperties;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.KindMinutes;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipDrive;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipValues;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteStopTimes;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RandomRoutes;
@@ -40,11 +41,14 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteWorld;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteProperties;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.deviation.RouteDeviations;
 import de.greluc.krt.profit.basetool.backend.travel.TestDrives;
+import de.greluc.krt.profit.basetool.backend.travel.api.DriveEstimate;
+import de.greluc.krt.profit.basetool.backend.travel.api.DriveSource;
 import de.greluc.krt.profit.basetool.backend.travel.api.QuantumDrive;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -74,10 +78,10 @@ class MissionRouteViewsTest {
           Clock.fixed(RouteWorld.NOW, ZoneOffset.UTC));
 
   private final FleetShip stored = ship(SHIP_TYPE, HANGAR_SHIP, 74, TestDrives.TS_2);
+  private final MissionRoute route = new MissionRoute();
 
   @BeforeEach
   void setUp() {
-    MissionRoute route = new MissionRoute();
     route.setId(UUID.randomUUID());
     route.setMissionId(MISSION);
     route.store(
@@ -121,6 +125,69 @@ class MissionRouteViewsTest {
     assertThat(shipFor(false).changes()).isEmpty();
   }
 
+  @Test
+  void everyReaderLearnsThatTheHoldIsEstimated() {
+    today(stored);
+    assertThat(shipFor(false).scuEstimated()).isFalse();
+
+    RouteContent plan = route.getContent();
+    RouteShipValues guessed = new RouteShipValues(74, List.of(1, 8), true, null);
+    route.store(
+        new RouteContent(
+            plan.getRequest(),
+            List.of(new RouteJobShip(SHIP_TYPE, null, 74, guessed, null)),
+            plan.getRoute(),
+            "before"),
+        route.getFleet(),
+        Instant.EPOCH);
+
+    assertThat(shipFor(false).scuEstimated()).isTrue();
+    assertThat(shipFor(true).scuEstimated()).isTrue();
+  }
+
+  @Test
+  void onlyTheCircleSeesThatALoadoutLeavesNoRoom() {
+    today(ship(SHIP_TYPE, HANGAR_SHIP, 0, TestDrives.TS_2, FleetObstacle.NO_CARGO_IN_LOADOUT));
+
+    assertThat(unitFor(true).obstacle()).isEqualTo(FleetObstacle.NO_CARGO_IN_LOADOUT);
+    assertThat(unitFor(false).obstacle()).isEqualTo(FleetObstacle.NO_CARGO);
+
+    today(ship(null, null, 0, TestDrives.TS_2, FleetObstacle.NO_SHIP));
+    assertThat(unitFor(false).obstacle()).isEqualTo(FleetObstacle.NO_SHIP);
+  }
+
+  @Test
+  void aPlanWithoutAFleetTellsNobodyOfALoadout() {
+    RouteContent plan = route.getContent();
+    RouteShipDrive guessed =
+        new RouteShipDrive(
+            null,
+            DriveSource.FACTORY,
+            false,
+            Set.of(DriveEstimate.STALE_LOADOUT_ENTRY),
+            TestDrives.TS_2);
+    RouteShipValues values = new RouteShipValues(74, List.of(1, 8), false, guessed);
+    RouteContent found =
+        new RouteContent(
+            plan.getRequest()
+                .withShips(
+                    List.of(
+                        new RouteShipEntry(SHIP_TYPE, null, null, null, 0, null, null, values))),
+            List.of(new RouteJobShip(SHIP_TYPE, null, 74, values, null)),
+            plan.getRoute(),
+            "before");
+    today(stored);
+
+    route.store(found, route.getFleet(), Instant.EPOCH);
+    assertThat(shipFor(true).drive()).isEqualTo(guessed);
+
+    route.store(found, List.of(), Instant.EPOCH);
+    assertThat(shipFor(false).drive().estimates())
+        .containsExactly(DriveEstimate.FACTORY_DRIVE_ASSUMED);
+    assertThat(route.getContent().getRequest().ships().getFirst().values().drive().estimates())
+        .containsExactly(DriveEstimate.FACTORY_DRIVE_ASSUMED);
+  }
+
   private void today(FleetShip ship) {
     when(fleets.read(MISSION)).thenReturn(new FleetBoard(List.of(ship)));
   }
@@ -131,12 +198,23 @@ class MissionRouteViewsTest {
     return views.list(MISSION).routes().getFirst().ships().getFirst();
   }
 
+  private MissionFleetUnit unitFor(boolean seesEquipment) {
+    when(missions.readable(MISSION))
+        .thenReturn(new RouteMission(MISSION, "Haul", null, 0, false, seesEquipment));
+    return views.list(MISSION).units().getFirst();
+  }
+
   private static RouteShipValues hold(int scu, QuantumDrive drive) {
     return new RouteShipValues(
         scu, List.of(1, 8), false, RouteShipDrive.of(TestDrives.known(drive)));
   }
 
   private static FleetShip ship(UUID type, UUID hangarShip, int scu, QuantumDrive drive) {
+    return ship(type, hangarShip, scu, drive, null);
+  }
+
+  private static FleetShip ship(
+      UUID type, UUID hangarShip, int scu, QuantumDrive drive, FleetObstacle obstacle) {
     return new FleetShip(
         new RouteUnit(UNIT, "Alpha", type, hangarShip, null, hangarShip != null, false, false),
         "Hauler",
@@ -144,6 +222,6 @@ class MissionRouteViewsTest {
         hangarShip,
         hangarShip == null ? null : hold(scu, drive),
         scu,
-        null);
+        obstacle);
   }
 }

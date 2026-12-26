@@ -191,6 +191,28 @@ class MissionRouteJobsTest {
   }
 
   @Test
+  void onlyTheCircleHearsThatALoadoutLeavesNoRoom() {
+    FleetShip bomber = ship("Bomber", HANGAR_SHIP, CRAFTED, FleetObstacle.NO_CARGO_IN_LOADOUT);
+    when(fleets.read(MISSION)).thenReturn(new FleetBoard(List.of(bomber)));
+
+    manage(true);
+    assertThatThrownBy(() -> jobs.search(CALLER, MISSION, searchFor(bomber.unit().id())))
+        .isInstanceOf(TradeRouteProblemException.class)
+        .hasMessage("error.traderoute.ship.noCargoInLoadout");
+
+    manage(false);
+    MissionRoutePlanRequest asked =
+        new MissionRoutePlanRequest(
+            List.of(new MissionFleetEntry(bomber.unit().id(), null, 0, null)), null);
+    assertThatThrownBy(() -> jobs.search(CALLER, MISSION, searchFor(bomber.unit().id())))
+        .isInstanceOf(TradeRouteProblemException.class)
+        .hasMessage("error.traderoute.ship.noCargo");
+    assertThatThrownBy(() -> jobs.plan(CALLER, MISSION, ROUTE, asked))
+        .isInstanceOf(TradeRouteProblemException.class)
+        .hasMessage("error.traderoute.ship.noCargo");
+  }
+
+  @Test
   void aFleetSearchTakesTheRoutesRequestWithTheFleetAsShips() {
     manage();
 
@@ -213,8 +235,12 @@ class MissionRouteJobsTest {
   }
 
   private void manage() {
+    manage(true);
+  }
+
+  private void manage(boolean seesEquipment) {
     when(missions.manageable(MISSION))
-        .thenReturn(new RouteMission(MISSION, "Haul", null, 0, true, true));
+        .thenReturn(new RouteMission(MISSION, "Haul", null, 0, true, seesEquipment));
   }
 
   private StoredRoute opened() {
