@@ -29,6 +29,7 @@ import {
 } from '/js/traderoute/route-dialogs.js';
 import { NOT_FOUND } from '/js/kernel/krt-share-code.js';
 import { factList, sharedFacts, unitFacts } from '/js/traderoute/route-facts.js';
+import { PLANNER_PAGE } from '/js/traderoute/route-address.js';
 import { isEnded } from '/js/traderoute/route-job.js';
 import { hearRoutes } from '/js/traderoute/route-live.js';
 import { openReportDialog } from '/js/traderoute/rating-report.js';
@@ -61,9 +62,6 @@ import { storeWork, workOf } from '/js/traderoute/route-work.js';
  * @property {unknown} payload the body of the request
  * @property {(body: any) => Opened} read reads the answer
  */
-
-/** The page of the planner. */
-const PLANNER = '/trade-routes';
 
 /** The address of the stored routes. */
 const ROUTES = '/api/proxy/trade-routes';
@@ -157,8 +155,8 @@ async function start() {
                     view.markSaved(route),
                 ),
             ),
-        edit: () => toPlanner(PLANNER),
-        ship: () => toPlanner(`${PLANNER}#ships`),
+        edit: () => toPlanner(PLANNER_PAGE),
+        ship: () => toPlanner(`${PLANNER_PAGE}#ships`),
         share: () => withRoute((source) => openShareDialog({ source }, name())),
         unit: () => withRoute((route) => openUnitDialog(route, name(), null, () => {})),
     };
@@ -172,6 +170,7 @@ async function start() {
             fetch: krtFetch,
             keepWork: () => {},
             buttons: pageButtons,
+            pageAddress: () => window.location.pathname,
             onAction: (action) => actions[action]?.(),
             follow: bindStopIndex(result),
             ratings: { read: readRatings, report: openReportDialog },

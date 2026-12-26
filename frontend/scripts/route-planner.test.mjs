@@ -394,3 +394,39 @@ test('a stop that fails says so and leaves the search running', async () => {
 
     assert.deepEqual(page.did.errors, ['status.stop.failed<{0}|{1}>']);
 });
+
+test('the shown routes go to the starmap as they are, without a link', async () => {
+    const body = found('old', { result: { routes: [TWO_BUYS, TWO_BUYS] } });
+    const page = await planner({
+        work: kept({ job: body, shown: 1 }),
+        answers: { [`GET ${JOBS}/old`]: () => ({ body }) },
+    });
+    await page.press('[data-route-action="map"]');
+
+    assert.equal(page.did.addresses.at(-1), '/starmap');
+    const {
+        routes,
+        names,
+        shown,
+        name,
+        page: back,
+    } = JSON.parse(globalThis.window.sessionStorage.getItem('starmap_tab_routes'));
+    assert.deepEqual(routes, [TWO_BUYS, TWO_BUYS]);
+    assert.equal(names.length, 2);
+    assert.deepEqual([shown, name, back], [1, null, '/trade-routes']);
+});
+
+test('a browser that keeps nothing says so instead of opening the starmap', async () => {
+    const body = found('old', { result: { routes: [TWO_BUYS] } });
+    const page = await planner({
+        work: kept({ job: body }),
+        answers: { [`GET ${JOBS}/old`]: () => ({ body }) },
+    });
+    globalThis.window.sessionStorage.setItem = () => {
+        throw new Error('full');
+    };
+    await page.press('[data-route-action="map"]');
+
+    assert.ok(!page.did.addresses.includes('/starmap'));
+    assert.match(page.did.errors.at(-1), /map\.unkept/);
+});

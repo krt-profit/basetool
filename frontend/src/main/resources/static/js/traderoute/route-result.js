@@ -56,7 +56,7 @@ const FIGURE_OF = {
  * @param {boolean} built whether the member builds it stop by stop
  * @returns {string} the member's own route, the best route or a numbered alternative
  */
-function tabName(index, built) {
+export function tabName(index, built) {
     if (built) return routeText('tab.built');
     return index === 0 ? routeText('tab.best') : routeText('tab.other', index);
 }

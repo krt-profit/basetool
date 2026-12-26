@@ -4001,7 +4001,9 @@ backend's registry where the backend publishes, under the section-map parity of 
 - [x] A foreign and a deleted route id give the same answer (`route-on-map.test.mjs`).
 - [x] A link to a stored route starts no job and does not count as opening it
   (`SavedRouteServiceTest`, `route-on-map.test.mjs`).
-- [ ] No address of the map contains a share code.
+- [x] No address of the map contains a share code (`route-on-map.test.mjs`).
+- [x] A computed or shared route survives a reload of the map and is gone once it is closed
+  (`route-on-map.test.mjs`).
 
 #### REQ-TRADE-194 — A running flight moves on the map and can be stepped there
 

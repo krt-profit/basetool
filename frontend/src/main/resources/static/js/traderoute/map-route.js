@@ -18,99 +18,43 @@
  */
 
 /**
- * A route on the starmap (REQ-TRADE-188 to REQ-TRADE-193): it opens the stored route the address names,
- * supplies it to the map as a layer and lists it in the panel.
+ * A route on the starmap (REQ-TRADE-188 to REQ-TRADE-193): it opens the stored route the address names or
+ * the computed ones of the tab, supplies the shown one to the map as a layer and lists it in the panel.
  */
 
-import { krtFetch } from '/js/kernel/krt-fetch.js';
-import {
-    isRouteAddress,
-    readMapRoute,
-    routePageUrl,
-    writeMapRoute,
-} from '/js/traderoute/map-route-address.js';
+import { readMapRoute, writeMapRoute } from '/js/traderoute/map-route-address.js';
 import { routeLayer, spotsOf } from '/js/traderoute/map-route-layer.js';
 import { renderMapRoute } from '/js/traderoute/map-route-list.js';
-import { hearRoute } from '/js/traderoute/map-route-live.js';
-import { storedRouteUrl } from '/js/traderoute/route-address.js';
-import { age } from '/js/traderoute/route-format.js';
-import { keep, readKept } from '/js/traderoute/route-storage.js';
+import { RETRY_ROUTE, StoredOnMap } from '/js/traderoute/map-route-stored.js';
+import { keepTabRoutes, noteOpen, readTabRoutes, TabOnMap } from '/js/traderoute/map-route-tab.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
 /** @import { MapExtension, MapPort } from '/js/starmap/starmap-extensions.js' */
 /** @import { ReadNote } from '/js/starmap/starmap-notes.js' */
-/** @import { MapRead } from '/js/starmap/starmap-read.js' */
-/** @import { MapRouteAddress } from '/js/traderoute/map-route-address.js' */
 /** @import { Route } from '/js/traderoute/map-route-layer.js' */
 
 /**
- * A stored route as the server hands it out.
+ * A route the map has open, wherever it comes from.
  *
- * @typedef {object} StoredRoute
- * @property {RouteSummary} summary what its list says about it
- * @property {Route} plan the stored state
+ * @typedef {object} OpenRoute
+ * @property {Route | null} plan the shown state, or null while it is not there
+ * @property {string} name what it is called
+ * @property {string} note which state it is
+ * @property {string} page the page it leads back to
+ * @property {Record<string, string>} address what stands for it in the address
+ * @property {ReadNote[]} notes what the map says while it is read
+ * @property {string[]} choices the names of the routes that can take its place, itself among them
+ * @property {number} chosen its position among them
+ * @property {(index: number) => void} choose shows another of them
+ * @property {() => void} load reads it, also again
+ * @property {() => void} leave stops following it
  */
-
-/**
- * What the lists of saved, unit and mission routes say alike.
- *
- * @typedef {object} RouteSummary
- * @property {string} [name] its name
- * @property {string} [snapshotAt] when its state was stored
- * @property {number} [contentVersion] the counter of that state
- * @property {{ id?: string }} [unit] the unit that keeps it
- */
-
-/**
- * The route the address names.
- *
- * @typedef {object} WantedRoute
- * @property {MapRouteAddress} address the route
- * @property {MapRead<RouteAnswer>} reading its state
- * @property {boolean} fresh whether this tab did not have it open before
- * @property {boolean} placed whether the address names an object, which decides the level
- * @property {number | undefined} version the counter of the state on screen
- * @property {(() => void) | null} leave ends hearing of its changes, or null before it is there
- */
-
-/** @typedef {{ stored: StoredRoute } | { lost: 'map.notFound' | 'map.off' }} RouteAnswer */
 
 /** The layer of a route; a measurement lies above it. */
 const LAYER = { id: 'route', order: 50 };
 
-/** The `data-map-retry` value that reads the route again. */
-const RETRY_ROUTE = 'route';
-
-/** The key of the route this tab has open. */
-const OPEN_KEY = 'starmap_route';
-
-/** The refusal of the route tool while its switch is off. */
-const SWITCHED_OFF = 'TRADE_ROUTES_DISABLED';
-
-/** The answers to a route that is no id, that the member may not read and that does not exist. */
-const LOST = [400, 403, 404];
-
-/** Opens the storage of the tab. */
-const tab = () => window.sessionStorage;
-
-/**
- * Reads a stored route.
- *
- * @param {MapRouteAddress} address the route
- * @returns {Promise<RouteAnswer>} the route, or why there is none
- */
-async function readRoute(address) {
-    if (!isRouteAddress(address)) return { lost: 'map.notFound' };
-    try {
-        return { stored: await krtFetch.getJson(storedRouteUrl(address.kind, address)) };
-    } catch (error) {
-        const { status, problem } = /** @type {KrtReadError} */ (error);
-        const code = /** @type {{ code?: string } | null} */ (problem)?.code;
-        if (code === SWITCHED_OFF) return { lost: 'map.off' };
-        if (LOST.includes(status)) return { lost: 'map.notFound' };
-        throw error;
-    }
-}
+/** The name of the computed routes among what a tab can have open. */
+const OF_TAB = 'tab';
 
 /**
  * The route the map shows.
@@ -125,8 +69,8 @@ export class MapRoute {
     constructor(parts, map) {
         this.parts = parts;
         this.map = map;
-        /** @type {WantedRoute | null} */
-        this.wanted = null;
+        /** @type {OpenRoute | null} */
+        this.opened = null;
         /** Whether the map still has to go to the level the route opens on. */
         this.entering = false;
         map.addLayer({
@@ -135,112 +79,103 @@ export class MapRoute {
             order: LAYER.order,
             on: true,
             fixed: true,
-            supply: (model) =>
-                this.stored ? routeLayer(this.stored.plan, model, map.measuring()) : {},
+            supply: (model) => (this.plan ? routeLayer(this.plan, model, map.measuring()) : {}),
         });
         parts.body.addEventListener('click', (event) => this.act(event));
     }
 
-    /** @returns {StoredRoute | null} the open route, or null while none is there */
-    get stored() {
-        const answer = this.wanted?.reading.answer ?? null;
-        return answer !== null && 'stored' in answer ? answer.stored : null;
+    /** @returns {Route | null} the shown route, or null while none is there */
+    get plan() {
+        return this.opened?.plan ?? null;
     }
 
     /** @returns {Record<string, string>} the route in the address */
     get address() {
-        return writeMapRoute(this.wanted?.address ?? null);
+        return this.opened?.address ?? {};
     }
 
     /** @returns {string | null} the route in one line, for the grip of the sheet */
     get heading() {
-        return this.stored ? `${routeText('map.title')} · ${this.stored.summary.name}` : null;
+        return this.plan ? `${routeText('map.title')} · ${this.opened?.name}` : null;
     }
 
     /** @returns {ReadNote[]} what the map says while the route is read */
     get notes() {
-        const state = this.wanted?.reading.news ?? null;
-        return state === null ? [] : [{ name: routeText('map.route'), retry: RETRY_ROUTE, state }];
+        return this.opened?.notes ?? [];
     }
 
     /**
-     * Opens the route of an address. One this tab already had open leaves level and measurement alone.
+     * Opens the route of an address, else the routes of the tab.
      *
      * @param {URLSearchParams} params the query
      */
     arrive(params) {
         const address = readMapRoute(params);
-        const name = JSON.stringify(writeMapRoute(address));
-        if (address !== null && name === JSON.stringify(this.address)) return;
-        this.drop();
+        const placed = params.has('object');
         if (address === null) {
-            keep(tab, OPEN_KEY, null);
+            this.arriveInTab(placed);
             return;
         }
-        /** @type {MapRead<RouteAnswer>} */
-        const reading = this.map.reading(
-            () => readRoute(address),
-            () => {
-                if (this.wanted?.reading !== reading) return;
-                if (reading.state === 'ready') this.take(this.wanted);
-                this.map.render();
+        const name = JSON.stringify(writeMapRoute(address));
+        if (name === JSON.stringify(this.address)) return;
+        this.drop();
+        keepTabRoutes(null);
+        const { liveSyncTopic } = this.parts.section.dataset;
+        const opened = new StoredOnMap(address, this.map, liveSyncTopic, {
+            onState: () => this.map.render(),
+            onReady: () => this.begin(name, placed),
+            onLost: (text) => {
+                this.forget();
+                this.map.show(text);
             },
-        );
-        this.wanted = {
-            address,
-            reading,
-            fresh: readKept(tab, OPEN_KEY) !== name,
-            placed: params.has('object'),
-            version: undefined,
-            leave: null,
-        };
-        reading.load();
+            onChanged: () => this.map.say(routeText('map.changed')),
+        });
+        this.opened = opened;
+        opened.load();
     }
 
     /**
-     * Takes an answer over. The first one opens the route, a later one follows a change.
+     * Opens the computed routes of the tab, or none.
      *
-     * @param {WantedRoute} wanted the route
+     * @param {boolean} placed whether the address names an object, which decides the level
      */
-    take(wanted) {
-        const { answer } = wanted.reading;
-        if (answer === null) return;
-        if ('lost' in answer) {
+    arriveInTab(placed) {
+        const kept = readTabRoutes();
+        if (kept === null) {
             this.forget();
-            this.map.show(routeText(answer.lost));
             return;
         }
-        const { contentVersion, unit } = answer.stored.summary;
-        const before = wanted.version;
-        wanted.version = contentVersion;
-        if (wanted.leave !== null) {
-            if (before !== contentVersion) this.map.say(routeText('map.changed'));
-            return;
-        }
-        wanted.leave = hearRoute(
-            this.map.join,
-            wanted.address,
-            unit?.id ?? '',
-            this.parts.section.dataset.liveSyncTopic,
-            () => wanted.reading.again(),
-        );
-        keep(tab, OPEN_KEY, JSON.stringify(this.address));
-        this.entering = wanted.fresh && !wanted.placed;
-        if (wanted.fresh && this.map.measuring()) this.map.endMeasuring();
+        if (this.opened instanceof TabOnMap) return;
+        this.drop();
+        this.opened = new TabOnMap(kept, () => this.map.render());
+        this.begin(OF_TAB, placed);
+    }
+
+    /**
+     * Begins with a route that is there. One this tab already had open leaves level and measurement
+     * alone.
+     *
+     * @param {string} name what stands for it among what a tab can have open
+     * @param {boolean} placed whether the address names an object, which decides the level
+     */
+    begin(name, placed) {
+        const fresh = noteOpen(name);
+        this.entering = fresh && !placed;
+        if (fresh && this.map.measuring()) this.map.endMeasuring();
     }
 
     /** Takes the route off the map. */
     drop() {
-        this.wanted?.reading.rest();
-        this.wanted?.leave?.();
-        this.wanted = null;
+        this.opened?.leave();
+        this.opened = null;
         this.entering = false;
     }
 
     /** Takes the route off the map and forgets that the tab had it open. */
     forget() {
         this.drop();
-        keep(tab, OPEN_KEY, null);
+        noteOpen(null);
+        keepTabRoutes(null);
     }
 
     /** Closes the route; level, selection, filters and layers stay. */
@@ -259,7 +194,7 @@ export class MapRoute {
      */
     retry(what) {
         if (what !== RETRY_ROUTE) return false;
-        this.wanted?.reading.load();
+        this.opened?.load();
         return true;
     }
 
@@ -270,8 +205,8 @@ export class MapRoute {
 
     /** Goes to the star system of the route, or to the overview when it crosses systems. */
     enter() {
-        if (!this.entering || !this.stored) return;
-        const { plan } = this.stored;
+        const { plan } = this;
+        if (!this.entering || !plan) return;
         const { model } = this.map;
         const spots = spotsOf(plan, model);
         if (spots.includes(null) && !this.map.complete()) return;
@@ -287,18 +222,21 @@ export class MapRoute {
     /** Renders the route, which gives way to a measurement. */
     render() {
         const { section, title, body } = this.parts;
-        const { stored, wanted } = this;
-        section.hidden = !stored || this.map.measuring();
-        if (!stored || !wanted) return;
-        title.textContent = `${routeText('map.title')} · ${stored.summary.name}`;
+        const { opened, plan } = this;
+        section.hidden = !plan || this.map.measuring();
+        if (!plan || !opened) return;
+        title.textContent = `${routeText('map.title')} · ${opened.name}`;
+        const { choices, chosen, note, page } = opened;
         this.map.write(
             body,
             renderMapRoute({
-                route: stored.plan,
-                spots: spotsOf(stored.plan, this.map.model),
+                route: plan,
+                spots: spotsOf(plan, this.map.model),
                 complete: this.map.complete(),
-                age: routeText('map.snapshot', age(stored.summary.snapshotAt)),
-                page: routePageUrl(wanted.address),
+                choices,
+                chosen,
+                note,
+                page,
             }),
         );
         this.enter();
@@ -311,13 +249,13 @@ export class MapRoute {
      */
     act(event) {
         const control = /** @type {Element} */ (event.target).closest('button');
-        if (!control || !this.stored) return;
-        const { mapRouteStop, mapRouteClose } = control.dataset;
-        if (mapRouteClose !== undefined) {
-            this.close();
-            return;
-        }
-        const spot = spotsOf(this.stored.plan, this.map.model)[Number(mapRouteStop)];
+        const { opened, plan } = this;
+        if (!control || !opened || !plan) return;
+        const { mapRouteStop, mapRouteChoice, mapRouteClose } = control.dataset;
+        if (mapRouteClose !== undefined) this.close();
+        if (mapRouteChoice !== undefined) opened.choose(Number(mapRouteChoice));
+        if (mapRouteStop === undefined) return;
+        const spot = spotsOf(plan, this.map.model)[Number(mapRouteStop)];
         if (spot?.exact) this.map.open(spot.on);
         else if (spot) this.map.look(spot.on);
     }

@@ -88,6 +88,13 @@
         justify-self: start;
         margin-top: var(--space-1);
     }
+    .map-section__choices {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--space-2);
+        margin-block-end: var(--space-2);
+    }
+
     .map-section__actions,
     .measure__actions {
         display: flex;

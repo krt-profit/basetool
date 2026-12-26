@@ -26,12 +26,13 @@ import { krtHtml } from '/js/kernel/krt-html.js';
 import { patchHtml } from '/js/kernel/krt-patch.js';
 import { applyWidths } from '/js/kernel/inline-style-apply.js';
 import { heldDraw } from '/js/traderoute/held-draw.js';
+import { openOnMap } from '/js/traderoute/map-route-tab.js';
 import { keepFocus } from '/js/traderoute/route-focus.js';
 import { showFrontendErrorToast } from '/js/kernel/toast.js';
 import { time } from '/js/traderoute/route-format.js';
 import { isEnded, isHeld, jobsUrl, RouteJobs } from '/js/traderoute/route-job.js';
 import { RouteRatings } from '/js/traderoute/route-ratings.js';
-import { routeCard, routeTabs } from '/js/traderoute/route-result.js';
+import { routeCard, routeTabs, tabName } from '/js/traderoute/route-result.js';
 import {
     jobStatus,
     openedStatus,
@@ -79,9 +80,14 @@ const TICK = 1_000;
  * @property {() => PlannedShip[]} [fleet] names the ships of the shown route, left out where the
  *     choices name them
  * @property {() => void} [onDrawn] hears that the result was drawn
+ * @property {() => string} [pageAddress] names the page the starmap leads back to, left out where the map
+ *     shows the stored route
  * @property {(refusal: JobRefusal) => boolean} [onRefused] hears why a job did not start; true when
  *     it said so itself
  */
+
+/** The action that shows the routes on the starmap. */
+const MAP_ACTION = 'map';
 
 /** Follows the job of a working state and draws what it finds. */
 export class RouteView {
@@ -139,7 +145,8 @@ export class RouteView {
             const button = /** @type {Element} */ (event.target).closest('button');
             const { routeTab, routeAction, routeEdit } = button?.dataset ?? {};
             if (routeTab !== undefined) this.showTab(Number(routeTab));
-            if (routeAction !== undefined) this.ports.onAction(routeAction);
+            if (routeAction === MAP_ACTION) this.openMap();
+            else if (routeAction !== undefined) this.ports.onAction(routeAction);
             if (routeEdit !== undefined) this.ports.editor?.act(routeEdit, button?.dataset);
         });
         result.addEventListener('keydown', (event) => this.moveTab(event));
@@ -174,6 +181,38 @@ export class RouteView {
         if (computed) return computed.map((route, tab) => shownAt(tab) ?? route);
         const built = work.built && shownAt(0);
         return built ? [built] : [];
+    }
+
+    /** @returns {RouteButton[]} the actions of the shown route, the main one first */
+    buttons() {
+        const { job } = stateOf(this.work) ?? {};
+        return [
+            ...this.ports.buttons(this.work),
+            ...(this.ports.pageAddress
+                ? [
+                      {
+                          id: MAP_ACTION,
+                          key: 'map.open',
+                          kind: /** @type {const} */ ('btn-ghost'),
+                          disabled: !job || !isEnded(job),
+                      },
+                  ]
+                : []),
+        ];
+    }
+
+    /** Shows the routes on the starmap as they are here, edits included (REQ-TRADE-188). */
+    openMap() {
+        const { work } = this;
+        const routes = this.routes();
+        const shown = openOnMap({
+            routes,
+            names: routes.map((_route, index) => tabName(index, work.built !== null)),
+            shown: work.shown,
+            name: work.source?.name ?? null,
+            page: this.ports.pageAddress?.() ?? '',
+        });
+        if (!shown) showFrontendErrorToast(routeText('map.unkept'));
     }
 
     /** @returns {string} the stop sequence of the shown route */
@@ -464,7 +503,7 @@ export class RouteView {
                             editing: editor?.controls(),
                             fleet: this.ports.fleet?.(),
                         },
-                        this.ports.buttons(this.work),
+                        this.buttons(),
                         tabs && shown,
                     )}`,
                 ),

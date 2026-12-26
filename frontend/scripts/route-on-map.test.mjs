@@ -410,3 +410,73 @@ const listOf = (page) =>
     assert.ok(!strange.asked.some((url) => url.startsWith('/api/proxy/')));
     assert.match(strange.element('starmap-message').markup, /map\.notFound/);
 }
+
+/** The storage of a tab that opened computed routes on the map. */
+const tabWith = (extra = {}) =>
+    new Map([
+        [
+            'starmap_tab_routes',
+            JSON.stringify({
+                routes: [PLAN, route([stop('Other', [], { placeId: 'twin-b' })])],
+                names: ['Best', 'Alternative 1'],
+                shown: 0,
+                name: null,
+                page: '/trade-routes/code/R7KQ2M9XPD',
+                ...extra,
+            }),
+        ],
+    ]);
+
+{
+    const tab = tabWith();
+    const page = await openRoute({ tab, address: '' });
+    assert.ok(!page.asked.some((url) => url.startsWith('/api/proxy/')), 'nothing is computed anew');
+    assert.equal(page.element(ROUTE).hidden, false);
+    assert.match(page.element('starmap-list-heading').textContent, /Stanton/);
+    assert.match(listOf(page), /Terminal Lorville/);
+    assert.match(listOf(page), /href="\/trade-routes\/code\/R7KQ2M9XPD"/);
+    assert.match(listOf(page), /map\.fromPage/);
+
+    await page.click(BODY, { mapRouteChoice: '1' });
+    assert.match(listOf(page), /Terminal Other/);
+    assert.match(listOf(page), /aria-pressed="true" data-map-route-choice="1"/);
+    assert.ok(
+        page.visited.every((address) => !/R7KQ2M9XPD|[Rr]oute/.test(address)),
+        'neither a link nor the share code stands in the address',
+    );
+
+    const again = await openRoute({ tab, address: '' });
+    assert.match(listOf(again), /Terminal Other/, 'a reload keeps the shown one');
+    await again.click(BODY, { mapRouteClose: '' });
+    const closed = await openRoute({ tab, address: '' });
+    assert.equal(closed.element(ROUTE).hidden, true, 'a closed one stays closed');
+}
+
+{
+    const tab = tabWith();
+    const page = await openRoute({ tab });
+    assert.match(page.element('starmap-route-title').textContent, /Morning/, 'a link comes first');
+    const later = await openRoute({ tab, address: '' });
+    assert.equal(later.element(ROUTE).hidden, true, 'and one route is open at a time');
+    const broken = await openRoute({ tab: tabWith({ shown: 7 }), address: '' });
+    assert.equal(broken.element(ROUTE).hidden, true);
+}
+
+{
+    const other = route([stop('Second', [], { placeId: 'twin-c' })]);
+    const readRoute = (url) =>
+        url.endsWith('/trade-routes')
+            ? Promise.resolve({
+                  routes: [
+                      { id: ONE, name: 'First run' },
+                      { id: TWO, name: 'Second run' },
+                  ],
+              })
+            : stored(url.endsWith(TWO) ? other : PLAN);
+    const page = await openRoute({ readRoute, address: `?mission=${TWO}&missionRoute=${ONE}` });
+    assert.match(listOf(page), /First run[^]*Second run/);
+    await page.click(BODY, { mapRouteChoice: '1' });
+    assert.match(listOf(page), /Terminal Second/);
+    assert.ok(page.visited.at(-1).includes(`missionRoute=${TWO}`));
+    assert.doesNotMatch(page.voice(), /map\.changed/, 'another route is no change of the open one');
+}

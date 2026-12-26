@@ -481,6 +481,8 @@
       "traderoute/map-route-layer.js",
       "traderoute/map-route-list.js",
       "traderoute/map-route-live.js",
+      "traderoute/map-route-stored.js",
+      "traderoute/map-route-tab.js",
       "traderoute/map-route.js",
       "traderoute/mission-crew-card.js",
       "traderoute/mission-fleet-form.js",

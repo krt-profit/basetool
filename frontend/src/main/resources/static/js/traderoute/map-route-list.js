@@ -40,7 +40,9 @@ import { isDangerous } from '/js/traderoute/route-warnings.js';
  * @property {Route} route the route
  * @property {(StopSpot | null)[]} spots where its stops stand
  * @property {boolean} complete whether every star system is loaded, so a missing spot is a fact
- * @property {string} age how old the shown state is
+ * @property {string[]} choices the names of the routes that can take its place, itself among them
+ * @property {number} chosen its position among them
+ * @property {string} note which state it is
  * @property {string} page the page of the route
  */
 
@@ -141,14 +143,28 @@ function legMarkup(leg) {
 }
 
 /**
+ * Renders the switch between the routes of a source.
+ *
+ * @param {MapRouteView} view what the list shows
+ * @returns {KrtHtml | string} a button per route, or nothing for a single one
+ */
+function choicesMarkup({ choices, chosen }) {
+    if (choices.length < 2) return '';
+    return krtHtml`<div class="map-section__choices" role="group" aria-label="${routeText('tabs')}">${choices.map(
+        (name, index) =>
+            krtHtml`<button type="button" class="krt-toggle" aria-pressed="${index === chosen}" data-map-route-choice="${index}">${name}</button>`,
+    )}</div>`;
+}
+
+/**
  * Renders the route.
  *
  * @param {MapRouteView} view what the list shows
- * @returns {KrtHtml} the age, the stops with the legs between them, and the ways out
+ * @returns {KrtHtml} the state, the switch, the stops with the legs between them, and the ways out
  */
 export function renderMapRoute(view) {
     const { stops = [], legs = [] } = view.route;
-    return krtHtml`<p class="map-section__note">${view.age}</p><ol class="route-list">${stops.map(
+    return krtHtml`<p class="map-section__note">${view.note}</p>${choicesMarkup(view)}<ol class="route-list">${stops.map(
         (stop, index) =>
             krtHtml`<li>${stopMarkup(stop, index, view)}${legs[index] ? legMarkup(legs[index]) : ''}</li>`,
     )}</ol><div class="map-section__actions"><a class="btn btn-ghost" href="${view.page}">${routeText(

@@ -29,7 +29,7 @@ import { MissionRoutePanel } from '/js/traderoute/mission-route-panel.js';
 import { routeTile } from '/js/traderoute/mission-route-tile.js';
 import { missionView, showComputed } from '/js/traderoute/mission-route-view.js';
 import { oneAtATime } from '/js/traderoute/one-at-a-time.js';
-import { missionRoutesUrl, storedRouteUrl } from '/js/traderoute/route-address.js';
+import { missionPageUrl, missionRoutesUrl, storedRouteUrl } from '/js/traderoute/route-address.js';
 import { isEnded } from '/js/traderoute/route-job.js';
 import { hearRoutes } from '/js/traderoute/route-live.js';
 import { readRouteChoices } from '/js/traderoute/route-reads.js';
@@ -259,6 +259,7 @@ class MissionRoutesTab {
         this.search ??= {
             fleet: flying,
             view: missionView(tabPart('status'), tabPart('result'), choices, {
+                pageAddress: () => missionPageUrl({ missionId: this.missionId }),
                 buttons: ({ job }) => [
                     {
                         id: 'adopt',

@@ -39,6 +39,8 @@ import { workOf } from '/js/traderoute/route-work.js';
  * @property {(work: RouteWork) => RouteButton[]} buttons names the actions of the shown route
  * @property {(action: string) => void} onAction hears a pressed action
  * @property {() => PlannedShip[]} fleet names the ships of the routes
+ * @property {() => string} [pageAddress] names the page the starmap leads back to, left out where the map
+ *     shows the stored route
  */
 
 /**

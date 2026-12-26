@@ -23,7 +23,7 @@
  */
 
 import { krtHtml } from '/js/kernel/krt-html.js';
-import { missionPageUrl } from '/js/traderoute/route-address.js';
+import { missionPageUrl, PLANNER_PAGE } from '/js/traderoute/route-address.js';
 import { RouteEditor } from '/js/traderoute/route-editor.js';
 import { oneAtATime } from '/js/traderoute/one-at-a-time.js';
 import { RouteForm } from '/js/traderoute/route-form.js';
@@ -152,6 +152,7 @@ export class RoutePlanner {
             fetch: ports.fetch,
             keepWork: ports.keepWork,
             buttons: plannerButtons,
+            pageAddress: () => PLANNER_PAGE,
             onAction: (action) => this.act(action),
             follow: ports.follow,
             ratings: ports.ratings,

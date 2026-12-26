@@ -33,7 +33,7 @@ import { computeRoute } from '/js/traderoute/mission-route-jobs.js';
 import { plannedShips } from '/js/traderoute/mission-route-tile.js';
 import { missionView, showComputed } from '/js/traderoute/mission-route-view.js';
 import { oneAtATime } from '/js/traderoute/one-at-a-time.js';
-import { missionRoutesUrl, storedRouteUrl } from '/js/traderoute/route-address.js';
+import { missionRoutesUrl, PLANNER_PAGE, storedRouteUrl } from '/js/traderoute/route-address.js';
 import {
     openRenameDialog,
     openSaveDialog,
@@ -69,9 +69,6 @@ import { stateOf, storeWork, workOf } from '/js/traderoute/route-work.js';
 
 /** The answer to a write that is based on an older state. */
 const OUT_OF_DATE = 409;
-
-/** The page of the planner. */
-const PLANNER_PAGE = '/trade-routes';
 
 /** The actions of every reader and those of a manager, each with the name of its text. */
 const READER_ACTIONS = { save: 'action.saveOwn', unit: 'action.unit', share: 'action.share' };

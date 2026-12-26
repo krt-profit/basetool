@@ -25,6 +25,9 @@
  * @typedef {'saved' | 'unit' | 'mission'} LabelledKind
  */
 
+/** The page of the planner. */
+export const PLANNER_PAGE = '/trade-routes';
+
 /**
  * Names the address of a mission's routes.
  *
