@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.frontend.traderoute.web;
 
 import static de.greluc.krt.profit.basetool.frontend.kernel.web.BackendErrorResponses.relay;
 
+import de.greluc.krt.profit.basetool.frontend.traderoute.client.FlightDevice;
 import de.greluc.krt.profit.basetool.frontend.traderoute.client.RouteJobBackendClient;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.RouteAlternativesRequest;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.RouteCandidatesRequest;
@@ -33,6 +34,7 @@ import java.util.function.Supplier;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -42,6 +44,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -105,24 +108,30 @@ public class RouteJobProxyController {
    * Plans the cargo of a given stop order.
    *
    * @param request the route and what happens to its cargo
+   * @param device the kind of device it comes from, or {@code null}
    * @return the job, or the backend's refusal with its {@code Retry-After}
    */
   @PostMapping("/jobs/replan")
   @NotNull
-  public ResponseEntity<Object> replan(@RequestBody @NotNull RouteReplanRequest request) {
-    return start("Planning a route's cargo", () -> jobs.replan(request));
+  public ResponseEntity<Object> replan(
+      @RequestBody @NotNull RouteReplanRequest request,
+      @RequestHeader(name = FlightDevice.HEADER, required = false) @Nullable FlightDevice device) {
+    return start("Planning a route's cargo", () -> jobs.replan(request, device));
   }
 
   /**
    * Searches better stops around the pinned ones.
    *
    * @param request the route
+   * @param device the kind of device it comes from, or {@code null}
    * @return the job, or the backend's refusal with its {@code Retry-After}
    */
   @PostMapping("/jobs/optimise")
   @NotNull
-  public ResponseEntity<Object> optimise(@RequestBody @NotNull RouteOptimiseRequest request) {
-    return start("Optimising a route", () -> jobs.optimise(request));
+  public ResponseEntity<Object> optimise(
+      @RequestBody @NotNull RouteOptimiseRequest request,
+      @RequestHeader(name = FlightDevice.HEADER, required = false) @Nullable FlightDevice device) {
+    return start("Optimising a route", () -> jobs.optimise(request, device));
   }
 
   /**
