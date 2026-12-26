@@ -25,7 +25,9 @@ import de.greluc.krt.profit.basetool.backend.kernel.Roles;
 import de.greluc.krt.profit.basetool.backend.scope.api.RequestScopeResolver;
 import java.time.Duration;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
@@ -34,6 +36,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 import org.awaitility.Awaitility;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -59,8 +62,24 @@ public final class LockRace implements AutoCloseable {
   /** How long a step may take to reach its lock wait or its end. */
   private static final Duration STEP_TIMEOUT = Duration.ofSeconds(30);
 
-  /** How often the lock-wait probe looks at {@code pg_stat_activity}. */
+  /** How often the lock-wait probe asks which sessions are blocked. */
   private static final Duration PROBE_INTERVAL = Duration.ofMillis(20);
+
+  /** The database sessions of the transactions all races hold open, by their process ids. */
+  private static final Set<Integer> HELD_SESSIONS = ConcurrentHashMap.newKeySet();
+
+  /** Counts the sessions a held one blocks, directly or through another blocked session. */
+  private static final String SESSIONS_BEHIND_THE_HELD_ONES =
+      """
+      WITH RECURSIVE behind (pid) AS (
+        SELECT pid FROM pg_stat_activity
+         WHERE datname = current_database() AND pg_blocking_pids(pid) && CAST(? AS int[])
+        UNION
+        SELECT waiting.pid FROM behind
+          JOIN pg_stat_activity waiting ON behind.pid = ANY (pg_blocking_pids(waiting.pid))
+      )
+      SELECT count(*) FROM behind
+      """;
 
   private final TransactionTemplate transactions;
   private final JdbcTemplate jdbc;
@@ -70,7 +89,7 @@ public final class LockRace implements AutoCloseable {
    * Creates a race over the test's transaction manager and database.
    *
    * @param transactions the template that opens the held transaction
-   * @param jdbc the template that reads {@code pg_stat_activity}
+   * @param jdbc the template that reads which session blocks which
    */
   public LockRace(@NotNull TransactionTemplate transactions, @NotNull JdbcTemplate jdbc) {
     this.transactions = transactions;
@@ -176,17 +195,23 @@ public final class LockRace implements AutoCloseable {
             caller,
             () ->
                 transactions.execute(status -> {
-                  T value;
+                  Integer session = jdbc.queryForObject("SELECT pg_backend_pid()", Integer.class);
+                  HELD_SESSIONS.add(session);
                   try {
-                    value = step.get();
+                    T value;
+                    try {
+                      value = step.get();
+                    } finally {
+                      returned.countDown();
+                    }
+                    await(commit);
+                    if (rollBack) {
+                      status.setRollbackOnly();
+                    }
+                    return value;
                   } finally {
-                    returned.countDown();
+                    HELD_SESSIONS.remove(session);
                   }
-                  await(commit);
-                  if (rollBack) {
-                    status.setRollbackOnly();
-                  }
-                  return value;
                 }));
     await(returned);
     if (result.isDone()) {
@@ -208,9 +233,9 @@ public final class LockRace implements AutoCloseable {
   }
 
   /**
-   * Starts work on a worker thread and returns once one more session of the database waits for a
-   * lock than before; fails the test when the work ends first or no session waits within the step
-   * timeout.
+   * Starts work on a worker thread and returns once one more session than before waits for a held
+   * transaction, directly or behind another waiting one; fails the test when the work ends first or
+   * no session waits within the step timeout.
    *
    * @param caller the member the work runs as, or {@code null} for none
    * @param work the work, which opens its own transaction
@@ -220,14 +245,14 @@ public final class LockRace implements AutoCloseable {
   public <T> @NotNull Future<T> startWaiting(@Nullable Caller caller, @NotNull Supplier<T> work) {
     int waitingBefore = lockWaiters();
     Future<T> result = submit(caller, work);
-    Awaitility.await("the second transaction waits for a lock")
+    Awaitility.await("the second transaction waits for the held one")
         .pollDelay(Duration.ZERO)
         .pollInterval(PROBE_INTERVAL)
         .atMost(STEP_TIMEOUT)
         .until(() -> lockWaiters() > waitingBefore || result.isDone());
     assertThat(result.isDone()).as("the second transaction ended without waiting").isFalse();
     assertThat(lockWaiters())
-        .as("the second transaction waits for a lock")
+        .as("the second transaction waits for the held one")
         .isGreaterThan(waitingBefore);
     return result;
   }
@@ -374,16 +399,15 @@ public final class LockRace implements AutoCloseable {
   }
 
   /**
-   * Counts the sessions of this database that wait for a lock.
+   * Counts the sessions that wait for a transaction a race holds open, so an unrelated session of
+   * the test context that waits for a lock does not count.
    *
    * @return the waiting sessions
    */
   private int lockWaiters() {
-    Integer count =
-        jdbc.queryForObject(
-            "SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock'"
-                + " AND datname = current_database()",
-            Integer.class);
+    String held =
+        HELD_SESSIONS.stream().map(String::valueOf).collect(Collectors.joining(",", "{", "}"));
+    Integer count = jdbc.queryForObject(SESSIONS_BEHIND_THE_HELD_ONES, Integer.class, held);
     return count == null ? 0 : count;
   }
 
