@@ -39,7 +39,7 @@ import java.util.stream.Collectors;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
-/** Tests which places a member can rate (REQ-TRADE-116). */
+/** Tests which places and terminals a member can rate (REQ-TRADE-116). */
 class StopRatingRulesTest {
 
   private static final UUID PORT = UUID.randomUUID();
@@ -58,6 +58,18 @@ class StopRatingRulesTest {
 
     RatingObject jumpPoint = RatingObject.danger(UUID.randomUUID());
     assertThatThrownBy(() -> rules.require(jumpPoint))
+        .isInstanceOf(TradeRouteProblemException.class);
+  }
+
+  @Test
+  void aReportIsTakenForAListedTerminalOnly() {
+    UUID known = rules.catalogue().terminals().keySet().iterator().next();
+    UUID oreSales = UUID.randomUUID();
+
+    assertThat(rules.terminalsAmong(Set.of(known, oreSales))).containsExactly(known);
+    assertThatCode(() -> rules.require(RatingObject.bugs(known))).doesNotThrowAnyException();
+    RatingObject unknown = RatingObject.bugs(oreSales);
+    assertThatThrownBy(() -> rules.require(unknown))
         .isInstanceOf(TradeRouteProblemException.class);
   }
 

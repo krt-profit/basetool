@@ -37,6 +37,7 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param reportable the commodity sides the asked terminals trade, whose availability can be
  *     reported
  * @param rules how the reports of each scale count
+ * @param terminals those of the asked terminals that can be reported on, in a fixed order
  */
 public record StopRatings(
     @NotNull String dataVersion,
@@ -44,4 +45,5 @@ public record StopRatings(
     @NotNull @Unmodifiable List<@NotNull UUID> places,
     @NotNull @Unmodifiable List<@NotNull RatingAggregate> ratings,
     @NotNull @Unmodifiable List<@NotNull RatingObject> reportable,
-    @NotNull @Unmodifiable List<@NotNull RatingRule> rules) {}
+    @NotNull @Unmodifiable List<@NotNull RatingRule> rules,
+    @NotNull @Unmodifiable List<@NotNull UUID> terminals) {}

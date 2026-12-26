@@ -33,6 +33,7 @@ import java.util.UUID;
  * @param reportable the commodity sides the asked terminals trade, whose availability can be
  *     reported
  * @param rules how the reports of each scale count
+ * @param terminals those of the asked terminals that can be reported on, in a fixed order
  */
 @DtoMirror
 public record StopRatings(
@@ -41,4 +42,5 @@ public record StopRatings(
     List<UUID> places,
     List<RatingAggregate> ratings,
     List<RatingObject> reportable,
-    List<RatingRule> rules) {}
+    List<RatingRule> rules,
+    List<UUID> terminals) {}

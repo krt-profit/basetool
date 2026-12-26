@@ -4061,8 +4061,9 @@ backend's registry where the backend publishes, under the section-map parity of 
 - The member's own newest report stands beside each aggregate (REQ-TRADE-127). A place without a
   commodity terminal has no ratings. An object that stands in for the unlinked place of a terminal, such
   as a planet or a jump point, is no rated place (REQ-TRADE-116): it shows no danger and offers no
-  danger report. The answer with the ratings lists the rated places, by the rule a report is checked
-  with. Without an answer the details stand as they are.
+  danger report. A terminal the route tool does not know, such as one that only buys raw ore, shows no
+  ratings and offers no report. The answer with the ratings lists the rated places and terminals, by
+  the rule a report is checked with. Without an answer the details stand as they are.
 - They show to whoever may use the route tool (REQ-TRADE-165), and only while the switch is on
   (REQ-TRADE-168).
 
@@ -4071,5 +4072,5 @@ backend's registry where the backend publishes, under the section-map parity of 
 - [x] A member without access to the route tool, and any member while the switch is off, sees no rating
   on the map (`route-ratings-on-map.test.mjs`).
 - [x] A sent report shows at once as "deine Meldung" (`route-ratings-on-map.test.mjs`).
-- [x] The map offers a danger report only for an object the server takes one for
+- [x] The map offers a report only for a place and a terminal the server takes one for
   (`route-ratings-on-map.test.mjs`, `StopRatingRulesTest`).

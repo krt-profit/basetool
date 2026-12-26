@@ -80,6 +80,18 @@ record StopRatingRules(@NotNull RouteCatalogue catalogue) {
   }
 
   /**
+   * Picks the terminals a member can report on.
+   *
+   * @param terminals some terminals
+   * @return those the route tool knows
+   */
+  @NotNull
+  @Unmodifiable
+  Set<UUID> terminalsAmong(@NotNull Set<UUID> terminals) {
+    return terminals.stream().filter(this::isKnown).collect(Collectors.toUnmodifiableSet());
+  }
+
+  /**
    * Lists the commodity sides whose availability a member can report.
    *
    * @param terminals the terminals
@@ -97,6 +109,10 @@ record StopRatingRules(@NotNull RouteCatalogue catalogue) {
         .collect(Collectors.toUnmodifiableSet());
   }
 
+  private boolean isKnown(@NotNull UUID terminalId) {
+    return catalogue.terminals().containsKey(terminalId);
+  }
+
   private void requirePlace(@NotNull UUID placeId) {
     if (!places().contains(placeId)) {
       throw TradeRouteProblemException.unknownReference(
@@ -105,7 +121,7 @@ record StopRatingRules(@NotNull RouteCatalogue catalogue) {
   }
 
   private void requireTerminal(@NotNull UUID terminalId) {
-    if (!catalogue.terminals().containsKey(terminalId)) {
+    if (!isKnown(terminalId)) {
       throw TradeRouteProblemException.unknownReference(
           "error.traderoute.unknown.terminal", "/object/terminalId", terminalId);
     }

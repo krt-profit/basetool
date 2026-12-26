@@ -96,7 +96,8 @@ public class StopRatingService {
             .sorted(Comparator.comparing(RatingAggregate::object, FIXED_ORDER))
             .toList(),
         rules.tradedAt(availabilityAt).stream().sorted(FIXED_ORDER).toList(),
-        Arrays.stream(RatingScale.values()).map(this::rule).toList());
+        Arrays.stream(RatingScale.values()).map(this::rule).toList(),
+        rules.terminalsAmong(availabilityAt).stream().sorted().toList());
   }
 
   @NotNull

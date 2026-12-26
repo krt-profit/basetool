@@ -61,6 +61,7 @@ const ANSWER = {
     reportable: [GOLD, { ...GOLD, commodityId: 'untraded' }],
     rules: [],
     places: ['market', 'bazaar'],
+    terminals: ['tdd', 'market', 'bazaar'],
 };
 
 /** Refuses a read. */
@@ -261,7 +262,7 @@ test('a terminal shows no ratings before its own are read', async () => {
         ...MARKETS,
         readPlace: (what) =>
             Promise.resolve(what.endsWith('/trade') ? seller(what.split('/')[0]) : {}),
-        readRoute: () => (late ? read() : Promise.resolve(ANSWER)),
+        readRoute: () => (late ? read() : Promise.resolve({ ...ANSWER, terminals: ['market'] })),
     });
     late = true;
     await page.click('starmap-list', { mapId: 'bazaar' });
@@ -332,4 +333,14 @@ test('a jump point with a terminal of an unlinked gateway shows no danger', asyn
     await page.click(BODY, { mapReport: 'tdd' });
     const [[, asks]] = page.window.reports;
     assert.equal(asks.map(({ objects }) => objects[0].scale).join(), 'BUGS,AVAILABILITY');
+});
+
+test('a terminal the route tool does not know shows no ratings and takes no report', async () => {
+    const page = await openMarket({
+        readRoute: () => Promise.resolve({ ...ANSWER, terminals: [] }),
+    });
+    const { markup } = page.element(BODY);
+    assert.match(markup, /Gold/, 'its prices stand as before');
+    assert.doesNotMatch(markup, /rating\.|data-map-report/);
+    assert.match(page.element(HEAD).markup, /rating\.danger/);
 });

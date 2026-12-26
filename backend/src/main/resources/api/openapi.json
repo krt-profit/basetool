@@ -133758,6 +133758,13 @@
             "items" : {
               "$ref" : "#/components/schemas/RatingRule"
             }
+          },
+          "terminals" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            }
           }
         }
       },

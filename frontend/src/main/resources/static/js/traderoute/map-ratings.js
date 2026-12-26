@@ -75,8 +75,6 @@ export class MapRatings {
         this.place = /** @type {MapObject | null} */ (null);
         this.terminals = /** @type {Terminal[]} */ ([]);
         this.ratings = /** @type {StopRatings | null} */ (null);
-        /** The terminals whose availability `ratings` holds. */
-        this.covered = /** @type {Set<string>} */ (new Set());
         this.refused = false;
         /** Counts the reads, so that an older answer cannot replace a newer one. */
         this.turn = 0;
@@ -121,7 +119,6 @@ export class MapRatings {
             const ratings = await readRatings(ids);
             if (turn !== this.turn) return;
             this.ratings = ratings;
-            this.covered = new Set(ids);
         } catch (error) {
             const { status } = /** @type {KrtReadError} */ (error);
             if (turn !== this.turn || !REFUSED.includes(status)) return;
@@ -154,11 +151,12 @@ export class MapRatings {
      * Renders the bugs of a terminal.
      *
      * @param {Terminal} terminal the terminal
-     * @returns {KrtHtml | null} the bugs with the button that reports, or null before they are read
+     * @returns {KrtHtml | null} the bugs with the button that reports, or null before they are read and
+     *     for a terminal the route tool does not know
      */
     terminal({ id = '', name = '' }) {
         const { ratings } = this;
-        if (ratings === null || !this.covered.has(id)) return null;
+        if (!ratings?.isTerminal(id)) return null;
         const bugs = bugsOf(id);
         return krtHtml`<div class="place-rating" data-testid="terminal-bugs"><p>${rated(
             'bugs',
@@ -174,11 +172,11 @@ export class MapRatings {
      *
      * @param {Terminal} terminal the terminal
      * @param {Offer} offer the commodity
-     * @returns {KrtHtml | null} a line per side, or null before they are read
+     * @returns {KrtHtml | null} a line per side, or null where the terminal shows no bugs either
      */
     offer(terminal, offer) {
         const { ratings } = this;
-        if (ratings === null || !this.covered.has(terminal.id ?? '')) return null;
+        if (!ratings?.isTerminal(terminal.id ?? '')) return null;
         return krtHtml`<div class="place-rating" data-testid="offer-availability">${sidesOf(
             terminal,
             offer,

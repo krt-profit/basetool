@@ -94,7 +94,14 @@ export function objectKey({ scale, placeId, terminalId, commodityId, side }) {
 /** The aggregates of one data version beside the member's own newest reports. */
 export class StopRatings {
     /** @param {ApiDto<'StopRatings'>} ratings what the backend shows */
-    constructor({ ratings = [], own = [], reportable = [], places = [], rules = [] }) {
+    constructor({
+        ratings = [],
+        own = [],
+        reportable = [],
+        places = [],
+        rules = [],
+        terminals = [],
+    }) {
         this.aggregates = ratings;
         this.byKey = new Map(ratings.map((rating) => [objectKey(rating.object ?? {}), rating]));
         this.ownByKey = /** @type {Map<string, OwnReport>} */ (new Map());
@@ -104,6 +111,7 @@ export class StopRatings {
         }
         this.reportable = reportable;
         this.places = new Set(places);
+        this.terminals = new Set(terminals);
         this.rules = rules;
     }
 
@@ -135,6 +143,16 @@ export class StopRatings {
      */
     isPlace(id) {
         return this.places.has(id);
+    }
+
+    /**
+     * Whether members can rate a terminal these ratings were read for.
+     *
+     * @param {string} id the terminal
+     * @returns {boolean} true for one the route tool knows
+     */
+    isTerminal(id) {
+        return this.terminals.has(id);
     }
 
     /**
