@@ -294,10 +294,15 @@ const isArrived = ({ write, name, like }, { flight }) =>
 /** Whether the change of others would look like a write of which the server told nothing. */
 const isVague = ({ write }, { flight }) => !write?.told && Boolean(write?.aim.vague?.(flight));
 
+/** Whether a flight that was hidden while an edit ran shows its change. */
+const isBackAgain = ({ forgotten, isEdit, like }, { flight }) =>
+    forgotten && isEdit === true && like(flight);
+
 /** The writes a toast can be about, by its text. */
 const MEANT = {
     'flight.late': (act, { store }) => isArrived(act, store) && !isVague(act, store),
-    'flight.vague.route': (act, { store }) => isArrived(act, store) && isVague(act, store),
+    'flight.vague.route': (act, { store }) =>
+        (isArrived(act, store) && isVague(act, store)) || isBackAgain(act, store),
     'flight.not.ended': ({ write, name, on }, { server }) =>
         write?.state === 'lost' && name !== 'start' && !server.runs(on),
 };
@@ -368,7 +373,7 @@ function checkWord({ store, asked, faults }) {
 
 /** Lets the member do something. */
 function act(page) {
-    const { store, editor, luck, line, asked } = page;
+    const { store, server, editor, luck, line, asked } = page;
     const seen = store.flight;
     if (luck.chance(0.1)) store.note();
     const starts = seen === null || luck.chance(0.05);
@@ -383,8 +388,8 @@ function act(page) {
     void mine.send().then(({ ok, reason, write }) => {
         mine.write ??= write;
         mine.ended = true;
-        if (mine.forgotten) return;
-        if (ok) counts(page, mine);
+        if (ok) counts(page, { ...mine, liked: mine.liked || mine.like(server.flight) });
+        else if (mine.forgotten) return;
         else if (['changed', 'ended', 'refused'].includes(reason)) deny(page, mine);
     });
     if (mine.isEdit) mine.write = editor.pending?.sent;

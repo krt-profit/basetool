@@ -550,6 +550,26 @@ test('a lost edit that others may have made says once that the route changed', a
     }
 });
 
+test('a changed route told for one lost edit is not told again for the next one', async () => {
+    const page = await opened(undefined, {
+        [OPTIMISE]: () =>
+            page.asked(OPTIMISE).length === 1
+                ? { status: 504 }
+                : { status: 202, body: job([], { status: 'RUNNING' }) },
+        'GET /api/proxy/trade-routes/jobs/job': () => ({ status: 404 }),
+    });
+    await page.press('[data-flight-act="adjust"]');
+    for (let press = 0; press < 2; press += 1) {
+        await page.press('[data-route-edit="optimise"]');
+        await page.settle();
+    }
+    page.held.state = later(page.held.state, { routeCounter: 1 });
+    await page.signal();
+    assert.match(page.toasts().join(), /^flight\.vague\.route[^,]*$/);
+    await page.elapse(ASK_AFTER);
+    assert.equal(page.toasts().length, 1);
+});
+
 test('an edit that showed before its job got lost says so only on its own flight', async () => {
     for (const isOver of [false, true]) {
         const page = await opened(undefined, {

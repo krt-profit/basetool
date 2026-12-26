@@ -742,6 +742,38 @@ test('a flight that is over or hidden while nobody can read is told by one sente
     }
 });
 
+test('two writes to a hidden flight say so once, and the card shows that none runs', async () => {
+    const net = { read: { status: 200, body: shared({ manages: true }) } };
+    const over = () => {
+        net.read = { status: 503 };
+        return { status: 404, body: { code: 'TRADE_ROUTE_NO_FLIGHT', detail: 'over' } };
+    };
+    const page = await opened({
+        flown: net.read.body,
+        answers: {
+            [TICK]: over,
+            [`POST ${OWN}/flight-1/abandon`]: over,
+            [`GET ${FLIGHT}`]: () => net.read,
+        },
+    });
+    await page.act('join');
+    void page.tick();
+    await page.page.press('[data-flight-act="abandon"]');
+    await settle();
+    assert.equal(page.page.asked(`POST ${OWN}/flight-1/abandon`).length, 1);
+    assert.deepEqual(page.did.successes, []);
+    assert.equal(page.did.errors.length, 1);
+    assert.match(page.did.errors[0], /^flight\.not\.hidden/);
+
+    page.held.flown = null;
+    page.mission.routes = page.mission.routes.map((one) => ({ ...one, flown: false }));
+    net.read = { status: 204 };
+    await elapse(page, READ_AGAIN);
+    await settle();
+    assert.deepEqual(page.actions(), ['start']);
+    assert.equal(page.did.errors.length + page.did.successes.length, 1);
+});
+
 test('a start nobody confirmed is no longer unclear once the mission is hidden', async () => {
     const net = { status: 503 };
     const page = await opened({

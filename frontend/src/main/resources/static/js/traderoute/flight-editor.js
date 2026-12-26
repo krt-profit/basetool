@@ -282,15 +282,15 @@ export class FlightEditor {
      * @param {ApiDto<'TradeRouteChange'> | null} [change] what the plan changed
      */
     settle(told, change) {
-        const { vaguesTold } = this.store;
         return this.close((edit, flight) => {
             edit.sent.told = told;
             const verdict = this.store.conclude(edit.sent, flight);
             if (verdict === 'counts') {
-                const { flight: now } = this.store;
+                const { flight: now, vaguesTold } = this.store;
                 const isSame = now?.id === edit.before.id;
+                const isTold = vaguesTold > edit.sent.vaguesTold;
                 this.tell(isSame ? now : null, edit.what, change);
-                if (isSame && this.store.vaguesTold === vaguesTold) this.store.tellVague(edit.sent);
+                if (isSame && !isTold) this.store.tellVague(edit.sent);
                 return true;
             }
             if (verdict === 'open') return false;
@@ -337,10 +337,7 @@ export class FlightEditor {
      */
     deny(edit, say) {
         if (this.store.flight?.id === edit.before.id) say();
-        else {
-            const isTold = this.store.toldEnd(edit.sent);
-            this.ports.settled({ ok: false, reason: 'ended', isTold });
-        }
+        else this.ports.settled(this.store.endedFor(edit.sent));
         return false;
     }
 

@@ -100,7 +100,7 @@ function isRefused(status, code) {
  *     `earlier` for a start whose attempt flies another route already, `used` for one whose attempt started a
  *     flight that is over, `unknown` while it may still count
  * @property {string | null} [message] the localized reason of the server
- * @property {boolean} [isTold] whether the page told already that the flight of the write is over
+ * @property {boolean} [isTold] whether the page told already that the flight of the write is over or hidden
  * @property {any} [body] what the server answered
  * @property {OpenWrite} [write] the write whose end is unknown
  */
@@ -134,9 +134,10 @@ function isRefused(status, code) {
 /**
  * A write on its way.
  *
- * @typedef {OpenWrite & { refused: boolean, used: boolean, isOver: boolean, message: string | null }} SentWrite
- *     with whether the server refused it for a reason of its own, as a start whose flight is over or as a
- *     write to a flight that is over, and that reason
+ * @typedef {OpenWrite & { refused: boolean, used: boolean, isOver: boolean, message: string | null,
+ *     hidesTold: number }} SentWrite with whether the server refused it for a reason of its own, as a start
+ *     whose flight is over or as a write to a flight that is over, that reason, and how often the page had
+ *     told that a flight is hidden
  */
 
 /**
@@ -187,6 +188,8 @@ export class FlightStore {
         this.confirmed = /** @type {Set<OpenWrite>} */ (new Set());
         /** How often the page told that the flight of a write is over. */
         this.endsTold = 0;
+        /** How often it told that the flight of a write is hidden. */
+        this.hidesTold = 0;
         /** How often it told what came about, whoever did it. */
         this.vaguesTold = 0;
         /** Whether nobody read yet what runs after a flight that is over. */
@@ -248,7 +251,8 @@ export class FlightStore {
         news.late ||= started && foreign && !first;
         const own = news.late || news.vague !== null;
         const told = own || news.lost || news.missed || news.gone;
-        if (!first && !told && this.word === this.said && alike(before, flight)) return;
+        const isSame = !isBack && alike(before, flight);
+        if (!first && !told && this.word === this.said && isSame) return;
         const changed = before?.id !== flight?.id || before?.lastWriteAt !== flight?.lastWriteAt;
         const edited = editing && before?.routeCounter !== flight?.routeCounter;
         const isNews = foreign && !first && !isBack && changed;
@@ -337,7 +341,7 @@ export class FlightStore {
     }
 
     /**
-     * Describes a write that is about to be sent.
+     * Describes a write the member asks for, which is about to be sent or waits for the ones before it.
      *
      * @param {Aim} aim what tells its end
      * @param {string | null} url its address, null for the job of an edit
@@ -354,6 +358,8 @@ export class FlightStore {
             noted: false,
             replaced: false,
             endsTold: this.endsTold,
+            hidesTold: this.hidesTold,
+            vaguesTold: this.vaguesTold,
             refused: false,
             used: false,
             isOver: false,
@@ -362,13 +368,29 @@ export class FlightStore {
     }
 
     /**
-     * Whether the page told since a write was sent that its flight is over.
+     * Ends a write whose flight is over. The page tells that once for all writes the member made before.
      *
      * @param {OpenWrite} write the write
-     * @returns {boolean} true once the same would be told twice
+     * @param {string | null} [message] the reason of the server
+     * @returns {FlightOutcome} says that the flight is over, and whether the page told that already
      */
-    toldEnd({ endsTold }) {
-        return this.endsTold > endsTold;
+    endedFor({ endsTold }, message = null) {
+        const isTold = this.endsTold > endsTold;
+        if (!isTold) this.endsTold += 1;
+        return { ok: false, reason: 'ended', message, isTold };
+    }
+
+    /**
+     * Ends a write to a flight that is hidden, which the page tells once like an end.
+     *
+     * @param {SentWrite} write the write
+     * @returns {FlightOutcome} says that the member no longer sees the flight, and whether the page told
+     *     that already
+     */
+    hiddenFor({ hidesTold }) {
+        const isTold = this.hidesTold > hidesTold;
+        if (!isTold) this.hidesTold += 1;
+        return { ok: false, reason: 'hidden', isTold };
     }
 
     /**
@@ -507,13 +529,14 @@ export class FlightStore {
      * @returns {Promise<FlightOutcome>} how it ended
      */
     write(method, url, payload, aim, flightOf = (body) => body) {
+        const sent = this.sending(aim, url);
         /** @returns {Promise<FlightOutcome>} */
         const run = async () => {
             if (!this.online) {
                 return { ok: false, reason: 'offline' };
             }
             this.overtaken = true;
-            const sent = this.sending(aim, url);
+            sent.sentAt = this.ports.now();
             const answer = this.ports.fetch.write({
                 method,
                 url,
@@ -566,13 +589,14 @@ export class FlightStore {
         const refusal = { ok: false, reason: 'refused', message };
         if (hidden) {
             this.takeRead(reading, false);
-            return refused ? refusal : { ok: false, reason: 'hidden' };
+            return refused ? refusal : this.hiddenFor(sent);
         }
         const isDenied = refused || (isOver && sent.aim.starts === true);
         if (isDenied && flight === undefined) return refusal;
         if (used && flight === undefined) return this.dropStarts();
         const isUnseen = flight === undefined && isOver && isAbout(sent, this.flight);
-        if (isUnseen && this.flight?.mission) return this.loseSight();
+        const isHidden = flight === undefined && this.hidden && !sent.aim.starts;
+        if (isHidden || (isUnseen && this.flight?.mission)) return this.loseSight(sent);
         const verdict = this.conclude(sent, isUnseen ? null : flight);
         if (isUnseen) {
             this.unseen = true;
@@ -583,22 +607,23 @@ export class FlightStore {
         if (isDenied) return refusal;
         if (verdict === 'open') return { ok: false, reason: 'unknown', write: sent };
         if (!sent.aim.starts && !isAbout(sent, this.flight)) {
-            return { ok: false, reason: 'ended', message, isTold: this.toldEnd(sent) };
+            return this.endedFor(sent, message);
         }
         return { ok: false, reason: sent.told === false ? 'changed' : 'lost', message };
     }
 
     /**
-     * Takes that a mission flight is over or hidden from the member, which the server answers alike to a
-     * write, and reads which of them holds.
+     * Takes that the flight of a write is hidden from the member, or over, which the server answers alike
+     * for a mission flight, and reads which of them holds.
      *
+     * @param {SentWrite} sent the write
      * @returns {FlightOutcome} says that the member no longer sees it
      */
-    loseSight() {
+    loseSight(sent) {
         this.takeRead({ flight: null, hidden: true }, false);
         this.unseen = true;
         this.askAgain();
-        return { ok: false, reason: 'hidden' };
+        return this.hiddenFor(sent);
     }
 
     /**

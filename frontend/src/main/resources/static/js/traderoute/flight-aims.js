@@ -119,16 +119,39 @@ const marksText = (marks = []) =>
         .join();
 
 /**
+ * Whether a route has the stops an edit asked for. The server fixes one stop more, the one the convoy was at
+ * or flew to when the edit was applied, which neither the state before nor the one after has to tell.
+ *
+ * @param {EditStop[]} now the stops of the route
+ * @param {EditStop[]} asked the stops the edit asked for
+ * @param {EditStop[]} before the stops the member saw
+ * @param {number} ahead the first position the member can fix
+ * @returns {boolean} true for the same terminals and the same fixed stops, one more that was not fixed
+ *     before left aside
+ */
+function hasTaken(now, asked, before, ahead) {
+    const fixed = before.filter(({ pinned }) => pinned).map(({ terminalId }) => terminalId);
+    const isSameWay =
+        now.length === asked.length &&
+        now.every(({ terminalId }, index) => terminalId === asked[index].terminalId);
+    if (!isSameWay) return false;
+    const others = now.filter(
+        ({ pinned }, index) => index >= ahead && pinned !== asked[index].pinned,
+    );
+    return (
+        others.length <= 1 &&
+        others.every(({ pinned, terminalId }) => pinned && !fixed.includes(terminalId))
+    );
+}
+
+/**
  * Writes the stops of a route.
  *
  * @param {EditStop[]} stops the stops
- * @param {number} ahead the first position the member can fix; the server fixes the stop before it itself
  * @returns {string} their terminals in flying order and which of them are fixed
  */
-const stopsText = (stops, ahead) =>
-    stops
-        .map(({ terminalId, pinned }, index) => `${terminalId} ${pinned && index >= ahead}`)
-        .join();
+const stopsText = (stops) =>
+    stops.map(({ terminalId, pinned }) => `${terminalId} ${pinned}`).join();
 
 /**
  * Whether the route of a flight has given stops, fixed or not as given.
@@ -137,7 +160,7 @@ const stopsText = (stops, ahead) =>
  * @param {EditStop[]} stops the stops
  * @returns {boolean} true where all of them are the same
  */
-const hasStops = ({ route = {} }, stops) => stopsText(editStops(route), 0) === stopsText(stops, 0);
+const hasStops = ({ route = {} }, stops) => stopsText(editStops(route)) === stopsText(stops);
 
 /**
  * Describes a start.
@@ -270,7 +293,7 @@ export const editAim = (seen, stops) => ({
         const kept = seen.route?.marks?.filter(({ terminalId = '' }) => stays.has(terminalId));
         return (
             routeCounter !== seen.routeCounter &&
-            (stops === null || stopsText(now, ahead) === stopsText(stops, ahead)) &&
+            (stops === null || hasTaken(now, stops, editStops(seen.route ?? {}), ahead)) &&
             marksText(route.marks) === marksText(kept)
         );
     }),

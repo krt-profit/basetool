@@ -56,8 +56,9 @@ export const OPEN_FOR = 60_000;
  * @property {'running' | 'arrived' | Word} state how it stands
  * @property {boolean} noted whether the member put away what the page says about it
  * @property {boolean} replaced whether the member wrote to the same address again
- * @property {number} endsTold how often the page had told, when it was sent, that a write came after the
- *     end of its flight
+ * @property {number} endsTold how often the page had told, when the member asked for it, that the flight of
+ *     a write is over
+ * @property {number} vaguesTold how often it had told then what came about, whoever did it
  */
 
 /**

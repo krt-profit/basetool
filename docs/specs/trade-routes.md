@@ -3690,8 +3690,8 @@ label is in both message bundles. Phone means up to 768 px.
 
   "Nicht gespeichert" is said only of a write the server refused and one that was not sent. After a lost
   answer the page cannot know whether a write counted before the flight changed
-  or ended. Two that did count are told like that: an undo after which a tick emptied the steps, and an
-  edit made on a leg the convoy flew back from, as the server fixed the stop ahead itself.
+  or ended. One that did count is told like that: an undo after which a tick emptied the steps. An edit
+  counts with one more fixed stop than it asked for, as the server fixes the stop the convoy was at itself.
 
   What the page says about such a write stands until the member puts it away, the server confirms the
   next write, an edit of the route included, or the flight is over. Another write that counts does not
@@ -3720,7 +3720,8 @@ label is in both message bundles. Phone means up to 768 px.
   as when they lost the right to see its mission, the page says "Du kannst diesen Flug nicht mehr sehen"
   where it shows the flight or waits for the end of a write to it, and waits for none any more. A write to a
   mission flight is answered alike whether the flight is over or hidden (REQ-TRADE-137). While the read after
-  it fails, the page says that same sentence, which holds for both, and nothing about the end. A 404 reads
+  it fails, the page says that same sentence, which holds for both, and nothing about the end. It says it
+  once for all writes that were under way. A 404 reads
   like the answer that no flight runs, whether the flight, its route or its mission is gone (REQ-TRADE-137).
   While the route tool is switched off, and after a 5xx, the page keeps what it knows. A write the server
   refused keeps the server's reason, and the refusal of a write to a flight that is over holds whatever the
