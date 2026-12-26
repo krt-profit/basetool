@@ -574,7 +574,7 @@ Authority: [REQ-CATX-001…027](../specs/catalogue-exchange.md),
 [ADR-0465](../adr/0465-the-catalogue-reaches-clients-in-a-member-and-a-public-variant.md),
 [ADR-0466](../adr/0466-catalogue-domains-are-delivered-as-versioned-snapshots.md).
 
-## 6.21 A member computes a trade route (specified, not built)
+## 6.21 A member computes a trade route
 
 1. **The gate.** The planner's request passes the member gate and the tool switch; while the switch
    is off it answers `404 TRADE_ROUTES_DISABLED` (REQ-TRADE-165, REQ-TRADE-168).

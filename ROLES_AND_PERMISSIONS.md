@@ -1262,9 +1262,9 @@ of the selection (ADR-0329, REQ-PUR-023).
 > far: the switch with its state read, the data jobs, the pages `/trade-routes`,
 > `/trade-routes/routes`, `/trade-routes/unit/{id}` and `/trade-routes/code/{code}` with route jobs, the
 > own stop overheads, saved routes, shares, unit routes, the routes of missions with their tab and the
-> operation's list, and, without a page of their own, the stop ratings and flights. The other rows below are the
-> target the implementing slices pin in the authorization golden (`authorization-matrix.txt`,
-> REQ-SEC-074).
+> operation's list, the stop ratings, and personal flights with their full-screen view, the bar on every
+> page and the tab „Meine Flüge". The other rows below are the target the implementing slices pin in the
+> authorization golden (`authorization-matrix.txt`, REQ-SEC-074).
 
 The route tool (`/trade-routes/...`, group „Handel", and the exchange family
 `/exchange/v1/trade-routes/**`) is off until an admin sets `traderoutes.enabled` on
