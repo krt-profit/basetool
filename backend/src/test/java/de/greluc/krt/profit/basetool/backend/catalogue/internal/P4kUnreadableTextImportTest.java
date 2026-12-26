@@ -89,7 +89,7 @@ class P4kUnreadableTextImportTest {
     COMMODITY_DENSITY(
         "material",
         P4kTestCatalogues.ASLARITE,
-        "density_gram_per_cc",
+        "density_g_per_cc",
         "densityGramsPerCubicCentimetre",
         P4kReducedRecords::commodityPresentation),
     COMMODITY_GROUP(
@@ -104,6 +104,8 @@ class P4kUnreadableTextImportTest {
         "description_en",
         "description",
         P4kReducedRecords::itemLocalization),
+    ITEM_NAME(
+        "game_item", P4kTestCatalogues.SHIELD, "name", "name", P4kReducedRecords::itemLocalization),
     CATEGORY_NAME("blueprint_category", CATEGORY, "name", "name", Cell::category),
     GROUP_NAME("material_category", GROUP, "name", "name", Cell::group);
 

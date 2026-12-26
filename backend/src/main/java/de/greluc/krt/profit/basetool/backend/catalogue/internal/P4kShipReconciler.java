@@ -380,7 +380,7 @@ public class P4kShipReconciler {
 
   /**
    * Creates an unmatched ship when the run's checkbox and the seeding rule allow it and its name is
-   * free, else reports it unmatched.
+   * free, else reports it unmatched, with a name the catalogue cannot give.
    *
    * @param ship the record
    * @param guid the record's GUID, or {@code null}
@@ -392,14 +392,16 @@ public class P4kShipReconciler {
       @Nullable UUID guid,
       @NotNull P4kSeeding seeding,
       @NotNull P4kImportContext context) {
+    if (guid == null || !context.isCreateItemsAndShips() || seeding != P4kSeeding.CREATE) {
+      seeding.notCreated(P4kKind.SHIP, ship, guid, context);
+      return;
+    }
     String name = StringNormalization.blankToNull(ship.nameEn());
-    if (guid == null
-        || !context.isCreateItemsAndShips()
-        || seeding != P4kSeeding.CREATE
-        || name == null
+    if (name == null
         || context.isRepeatedName(P4kKind.SHIP, name)
         || !context.shipRows().byName(name.strip()).isEmpty()) {
-      seeding.notCreated(P4kKind.SHIP, ship, guid, context);
+      context.getReport().ifUnreadable(P4kKind.SHIP, ship, P4kReportColumns.NAME, ship.name());
+      context.getReport().unmatched(P4kKind.SHIP, ship);
       return;
     }
     ShipType row = newRow(ship, name.strip());

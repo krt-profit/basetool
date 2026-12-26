@@ -438,7 +438,8 @@ public class P4kItemReconciler {
 
   /**
    * Creates an unmatched item when the run's checkbox and the seeding rule allow it, else reports
-   * it unmatched; an item without a usable name is only counted.
+   * it unmatched; an item without a usable name is only counted, one whose name the catalogue
+   * cannot give reported as well.
    *
    * @param item the record
    * @param guid the record's GUID, or {@code null}
@@ -450,12 +451,14 @@ public class P4kItemReconciler {
       @Nullable UUID guid,
       @NotNull P4kSeeding seeding,
       @NotNull P4kImportContext context) {
-    if (P4kItemValues.usableName(item.nameEn()) == null) {
-      P4kSeeding.COUNT_ONLY.notCreated(P4kKind.ITEM, item, guid, context);
+    boolean named = P4kItemValues.usableName(item.nameEn()) != null;
+    if (guid == null || !context.isCreateItemsAndShips() || seeding != P4kSeeding.CREATE) {
+      (named ? seeding : P4kSeeding.COUNT_ONLY).notCreated(P4kKind.ITEM, item, guid, context);
       return;
     }
-    if (guid == null || !context.isCreateItemsAndShips() || seeding != P4kSeeding.CREATE) {
-      seeding.notCreated(P4kKind.ITEM, item, guid, context);
+    if (!named) {
+      context.getReport().ifUnreadable(P4kKind.ITEM, item, P4kReportColumns.NAME, item.name());
+      context.getReport().unmatched(P4kKind.ITEM, item);
       return;
     }
     P4kItemValues values = values(item, context);

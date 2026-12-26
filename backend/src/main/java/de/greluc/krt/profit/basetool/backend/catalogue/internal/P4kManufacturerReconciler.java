@@ -254,6 +254,9 @@ public class P4kManufacturerReconciler {
     UUID parsed = brand.primary().guid();
     String name = stripped(held.nameEn());
     if (name == null) {
+      context
+          .getReport()
+          .ifUnreadable(P4kKind.MANUFACTURER, held, P4kReportColumns.NAME, held.name());
       context.getReport().unmatched(P4kKind.MANUFACTURER, held);
       reportSiblings(brand, context.getReport()::unmatched);
       return;
