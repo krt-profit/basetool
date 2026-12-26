@@ -224,13 +224,13 @@ class ShipLoadoutPage {
             : loader.loadAsync(() ->
                 SectionFallback.load(
                     log, "loadout-notes", () -> notes.notes(reads.loadoutId()), null));
-    model.addAttribute("paints", paints.join());
     CompletableFuture<List<ComparableLoadoutDto>> stored =
         reads.editable()
             ? loader.loadAsync(() -> comparisons.stored(shipId))
             : CompletableFuture.completedFuture(List.of());
     CompletableFuture<LoadoutValuesDto> basis =
         loader.loadAsync(() -> comparisons.values(shipId, reads.basis(), state));
+    model.addAttribute("paints", paints.join());
     LoadoutPreviewDto resolved = slots.join();
     LoadoutCalculationDto calculated = calculation.join();
     LoadoutValuesDto values = calculated == null ? null : calculated.values();
