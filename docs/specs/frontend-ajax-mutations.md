@@ -1313,8 +1313,8 @@ progress**, and writes once the press has ended:
 - a press outside the container holds nothing.
 
 **Text an input method composes inside the container holds the write in the same way**, from
-`compositionstart` until the macrotask after `compositionend`: replacing the field would break the
-composition off.
+`compositionstart` until the macrotask after `compositionend` or after the field lost the focus, and no
+longer than the field is on the page: replacing the field would break the composition off.
 
 `krtFetch.place(container, html)` writes markup a page already holds, such as the answer to a write,
 under the same hold. Both raise `krt:swapping` on the document right before the write and `krt:swapped`
@@ -1331,6 +1331,8 @@ after it, so a page can carry the focus and the caret over.
 - [ ] A swap superseded during the hold performs no write and no `krt:swapped` dispatch.
 - [x] A swap that arrives while an input method composes inside the container writes after the text is
   confirmed; a composition elsewhere holds nothing.
+- [x] A composition whose field lost the focus or was removed holds nothing, also without a
+  `compositionend`.
 
 **Enforced by:** `:frontend:testKrtFetchSwapPressJs` (`scripts/krt-fetch-swap-press.test.mjs`) ·
 `FragmentSwapPressE2eTest` · `scripts/ship-loadout-hands.test.mjs` (a composed note) ·
