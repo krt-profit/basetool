@@ -98,11 +98,12 @@ function mover(way, icon, { name }, possible) {
  * Renders the content of a mission route's tile.
  *
  * @param {MissionRoute} route the mission route
- * @param {{ index: number, count: number, manageable: boolean, open: boolean }} place its position
- *     among the routes, whether the member may move it and whether its plan shows
+ * @param {{ index: number, count: number, manageable: boolean, open: boolean, notice?: KrtHtml | null }} place
+ *     its position among the routes, whether the member may move it, whether its plan shows and what the page
+ *     has to say about its flight
  * @returns {KrtHtml} the content with an empty place for its plan
  */
-export function routeTile(route, { index, count, manageable, open }) {
+export function routeTile(route, { index, count, manageable, open, notice = null }) {
     const { name, note, title, ships = [], profit, seconds, profitPerHour } = route;
     return krtHtml`<div class="mission-route__head"><span class="trade-stop__number">${index + 1}</span>
         <div class="mission-route__what"><h3 class="card-title">${name}</h3><p>${title}</p>${
@@ -116,7 +117,7 @@ export function routeTile(route, { index, count, manageable, open }) {
             (ship) =>
                 krtHtml`<li class="chip${ship.aboard ? ' chip--data' : ''}">${unitShipName(ship)}</li>`,
         )}</ul>
-        <div class="route-marks">${tileMarks(route)}</div>
+        <div class="route-marks">${tileMarks(route)}</div>${notice}
         <div class="route-bar"><strong>${money(profit)}</strong><span>${estimatedDuration(seconds)}</span><span>${estimatedRate(
             profitPerHour,
         )}</span><button type="button" class="btn btn-outline mission-route__open" data-mission-open aria-expanded="${open}">${routeText(

@@ -582,7 +582,6 @@
       "traderoute/route-warnings.js",
       "traderoute/route-way.js",
       "traderoute/route-work.js",
-      "traderoute/spaced-runs.js",
       "traderoute/start-attempt.js",
       "traderoute/trade-rating-place.js",
       "traderoute/trade-ratings.js",

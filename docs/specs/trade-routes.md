@@ -3910,13 +3910,14 @@ a reconnect; it hears the member's room while a flight runs.
   watching a running flight and flying an own copy stay.
 - Every rule for the writes to a personal flight holds for a mission flight (REQ-TRADE-144, REQ-TRADE-156):
   the page follows the flight while its view or its plan is open and while a write to it may still count.
-  With the view closed the plan and the crew card say what became of that write.
+  With the view closed the plan says what became of that write, with the plan closed the crew card or, for
+  a member without one, the tile of the route.
 - The texts of a mission flight speak of the fleet, never of the member's own flight, hangar or "Meine
   Flüge". Abandoning it says that it ends for the whole fleet and that the entry stays with the mission
   route (REQ-TRADE-152).
 - A signal of the flight reads the flights that show or are waited for, also while the list of the routes
-  cannot be read. As it does not tell a start or an end from a tick, it has the list read as well, at most
-  once in 30 seconds.
+  cannot be read, and leaves that list alone. The list shows only the start and the end of a flight, which
+  the server announces to it (REQ-TRADE-185), so every open page shows them at once.
 - An ended mission flight: "Letzter Einsatzflug: <outcome> <date> · verdient n von geplant m aUEC"
   with "Details" (stop, side, commodity, planned and actual quantity, actual price).
 
@@ -3927,6 +3928,8 @@ a reconnect; it hears the member's room while a flight runs.
 - [x] The opened plan shows where the convoy is and how far each ship is, and follows the flight without a
   reload. *`mission-flight.test.mjs`.*
 - [x] A start nobody confirmed opens no flight that ended before it. *`mission-flight.test.mjs`.*
+- [x] A start and an end by others show at once on every open page, and a tick reads no list.
+  *`mission-flight.test.mjs`, `MissionFlightAuditTest`, `TradeRouteLiveSyncTest`.*
 - [x] A write without an answer is told with the view and the plan closed, and a flight the member may no
   longer see closes. *`mission-flight.test.mjs`, `mission-random.test.mjs`.*
 - [x] A mission flight shows no text that speaks of the member's own flight. *`mission-flight.test.mjs`.*

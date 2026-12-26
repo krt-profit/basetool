@@ -27,6 +27,7 @@ import { openEntry } from '/js/traderoute/flight-entry.js';
 import { sayChanges } from '/js/traderoute/flight-following.js';
 import { openFlight } from '/js/traderoute/flight-layer.js';
 import { flyRoute, sayNotStarted } from '/js/traderoute/flight-start.js';
+import { hiddenText, wordText } from '/js/traderoute/flight-text.js';
 import { flightTools } from '/js/traderoute/flight-tools.js';
 import {
     crewedShips,
@@ -107,13 +108,14 @@ export class MissionFlight {
      * Renders why the last press on a button did nothing, or else what the page has to say about a write to
      * the running flight, whose view may be closed.
      *
-     * @param {string} [unitId] the unit whose card holds the button, none for the opened plan
+     * @param {string} [unitId] the unit whose card holds the button, none for the plan
+     * @param {boolean} [tellsWrites] whether this is a place that tells of the writes
      * @returns {KrtHtml | null} the notice, or null without one
      */
-    noticeAt(unitId) {
+    noticeAt(unitId, tellsWrites = true) {
         if (this.notice && this.notice.unitId === unitId) return flightNotice(this.notice.text);
-        const { word, flight } = this.store;
-        return word && flight && flightNotice(routeText(`flight.not.${word}`));
+        const text = tellsWrites && this.store.flight && wordText(this.store);
+        return text ? flightNotice(text) : null;
     }
 
     /** @returns {boolean} whether the routes tell that the flight started or ended since it was read */
@@ -203,8 +205,8 @@ export class MissionFlight {
             await this.open(unitId);
             return;
         }
-        const over = this.store.hidden ? 'flight.not.hidden' : 'mission.flight.over';
-        this.teller(unitId)(routeText(read ? over : 'mission.flight.lost'));
+        const over = this.store.hidden ? hiddenText() : routeText('mission.flight.over');
+        this.teller(unitId)(read ? over : routeText('mission.flight.lost'));
         if (read) this.ports.onChanged();
     }
 

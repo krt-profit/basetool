@@ -34,9 +34,8 @@ import { settle } from './route-page.mjs';
 const SEQUENCES = 100;
 const ACTIONS = 12;
 
-/** How long the buttons that move the convoy and the list of the routes rest, in milliseconds. */
+/** How long the buttons that move the convoy rest, in milliseconds. */
 const REST = 500;
-const LIST_REST = 30_000;
 
 const FLIGHT = `${ONE}/flight`;
 const LAYER = 'flight-layer';
@@ -56,11 +55,15 @@ const WRITES = [
 const LOST = { status: 503 };
 const DENIED = { status: 403, body: { code: 'ACCESS_DENIED', detail: 'denied' } };
 const OVER = { status: 404, body: { code: 'TRADE_ROUTE_NO_FLIGHT', detail: 'over' } };
+const OFF = { status: 404, body: { code: 'TRADE_ROUTES_DISABLED', detail: 'off' } };
+
+/** The answers to a member who may not see the mission, which can read like a mission without a flight. */
+const HIDDEN = [DENIED, { status: 404 }, { status: 204 }];
 
 /** What the page says while nobody knows what became of a write, and what ends that. */
 const UNCLEAR = /flight\.(not|start)\.unknown/;
 const RESOLVED =
-    /flight\.(late|vague|over)|flight\.not\.(ended|lost|missed|hidden|changed)|flight\.start\.(missed|refused|other|used)|denied/;
+    /flight\.(late|vague|over)|flight\.not\.(ended|lost|missed|hidden|changed)|flight\.start\.(missed|refused|other|used)|denied|off/;
 
 /** What the member can press in the flight, and on the tab. */
 const FLYING = ['on', 'back', 'finish', 'abandon', 'adjust', 'noted', 'again', 'drop']
@@ -76,14 +79,50 @@ const FOR_FLIERS = ['on', 'back', 'finish', 'adjust', 'again']
     .map((act) => `[data-flight-act="${act}"]`)
     .concat(['[data-route-edit]', '[data-flight-tick]']);
 
+/** What tells, by the last part of its address, whether a flight is as a write to it wants it. */
+const WANTED = {
+    position:
+        ({ toStep }) =>
+        ({ step }) =>
+            step === toStep,
+    'loading-jobs':
+        ({ scu = null }, id) =>
+        ({ loadingJobs }) =>
+            loadingJobs.find((one) => one.id === id).actualScu === scu,
+    undo:
+        ({ routeCounter }) =>
+        (now) =>
+            now.routeCounter !== routeCounter,
+};
+
+/** Writes the stops of a route or an edit, and which of them are fixed. */
+const stopsOf = ({ stops }) =>
+    stops.map(({ terminalId, pinned }) => `${terminalId} ${pinned === true}`).join();
+
 /** The flight of the mission on the server, which the member may lose the right to fly or to see. */
 class MissionServer extends Server {
     constructor() {
         super();
         this.flies = true;
-        this.hidden = false;
+        /** What a member reads who may not see the mission, null for one who may. */
+        this.hidden = null;
+        /** Whether the route tool is switched off. */
+        this.off = false;
         this.ended = [];
+        /** How often others changed the flight. */
+        this.foreign = 0;
+        /** The flights that are over. */
+        this.over = new Set();
         this.flight = null;
+    }
+
+    get flight() {
+        return this.states?.at(-1) ?? null;
+    }
+
+    /** Keeps every state the flight had. */
+    set flight(state) {
+        (this.states ??= []).push(state);
     }
 
     /** Starts the flight of the fleet, or finds the one that runs. */
@@ -125,14 +164,23 @@ class MissionServer extends Server {
             planned: 1000,
         };
         this.ended.unshift(line);
+        this.over.add(id);
         this.flight = null;
         return line.id;
     }
 
-    /** What a member reads of something. */
-    show(body) {
-        if (this.hidden) return DENIED;
+    /** What a member reads of something, given what they read of it in a hidden mission. */
+    show(body, hidden = DENIED) {
+        if (this.off) return OFF;
+        if (this.hidden) return hidden;
         return body === null ? { status: 204 } : { status: 200, body };
+    }
+
+    /** Why the member can write nothing, or null. */
+    refusal() {
+        if (this.off) return OFF;
+        if (this.hidden) return this.hidden === DENIED ? DENIED : OVER;
+        return this.flies ? null : DENIED;
     }
 
     /** The flight as the member sees it. */
@@ -148,15 +196,24 @@ async function open(luck, met) {
     const net = { good: true, listOut: false };
     /**
      * The flight as the page knows it, null for none and while that is unsure, what it was told about the
-     * flight since, and the starts of the member whose answer got lost.
+     * flight since, the starts of the member whose answer got lost, every edit and every write that got no answer
+     * or came after the end of its flight, and how many the server refused.
      */
-    const held = { known: null, told: [], lostStarts: new Set() };
+    const held = { known: null, told: [], lostStarts: new Set(), lostWrites: [], refusals: 0 };
     const bad = (share) => !net.good && luck.chance(share);
     /** The writes that are still under way although their answer got lost. */
     const late = [];
     /** Sends a write, whose answer or which itself may get lost, or which arrives later. */
-    const send = (run) => {
-        const allowed = () => (server.flies && !server.hidden ? run() : DENIED);
+    const send = (run, about) => {
+        const lost = { ...about, since: server.states.length - 1, arrived: false };
+        const allowed = () => {
+            const answer = server.refusal() ?? run();
+            lost.arrived = answer.status < 300;
+            const isUnclear = about.isEdit || answer.body?.code === OVER.body.code;
+            if (isUnclear && !held.lostWrites.includes(lost)) held.lostWrites.push(lost);
+            if (answer.status >= 300) held.refusals += 1;
+            return answer;
+        };
         if (!bad(0.5)) {
             const answer = allowed();
             if (answer.body?.mission) held.told.push(answer);
@@ -165,9 +222,10 @@ async function open(luck, met) {
         const fate = luck.oneOf(['lost there', 'lost back', 'late']);
         if (fate === 'lost back') allowed();
         if (fate === 'late') late.push(allowed);
+        if (!held.lostWrites.includes(lost)) held.lostWrites.push(lost);
         return LOST;
     };
-    const read = (body, share = 0.3) => (bad(share) ? LOST : server.show(body()));
+    const read = (body, hidden) => (bad(0.3) ? LOST : server.show(body(), hidden));
     const list = () => ({
         routesVersion: 1,
         limit: 10,
@@ -184,24 +242,33 @@ async function open(luck, met) {
                 return answer;
             },
             [`GET ${FLIGHT}`]: () => {
-                const answer = read(() => server.seen());
+                const answer = read(() => server.seen(), server.hidden);
                 held.told.push(answer);
                 return answer;
             },
             [`GET ${FLIGHT}s`]: () => read(() => server.ended),
             [`POST ${FLIGHT}`]: (payload) => {
                 const known = held.known;
-                const answer = send(() => server.start(payload));
+                const answer = send(() => server.start(payload), { on: null });
                 if (answer === LOST) held.lostStarts.add(payload.startId);
                 if (answer === LOST && known) met.add('a start was lost on a flight that is over');
                 return answer;
             },
-            'POST /api/proxy/trade-routes/jobs/replan': ({ edit }) =>
-                send(() => {
-                    const { status, body } = server.edit(edit);
-                    if (status !== 200) return { status, body };
-                    return { status: 200, body: job([body.route]) };
-                }),
+            'POST /api/proxy/trade-routes/jobs/replan': ({ edit }) => {
+                const { flightId, routeCounter } = edit.base;
+                const seen = server.states.find(
+                    (now) => now?.id === flightId && now.routeCounter === routeCounter,
+                );
+                const isVague = !edit.stops || stopsOf(edit) === stopsOf(seen.route);
+                return send(
+                    () => {
+                        const { status, body } = server.edit(edit);
+                        if (status !== 200) return { status, body };
+                        return { status: 200, body: job([body.route]) };
+                    },
+                    { on: flightId, wanted: WANTED.undo(edit.base), isVague, isEdit: true },
+                );
+            },
         },
     });
     const register = () => {
@@ -210,14 +277,22 @@ async function open(luck, met) {
             for (const write of WRITES) {
                 const [method, what] = write.split(' ');
                 const url = `/api/proxy/trade-routes/flight/${flight.id}/${what}`;
-                answers[`${method} ${url}`] ??= (payload) => send(() => server.write(url, payload));
+                const [kind, id] = what.split('/');
+                answers[`${method} ${url}`] ??= (payload) =>
+                    send(() => server.write(url, payload), {
+                        on: flight.id,
+                        wanted: (WANTED[kind] ?? WANTED.undo)(payload, id),
+                        ends: kind === 'finish' || kind === 'abandon',
+                    });
             }
         }
         for (const line of ended) {
             answers[`GET ${FLIGHT}s/${line.id}`] ??= () => read(() => ({ line, route: PLAN }));
         }
     };
-    return { luck, met, server, net, late, held, page, register, closed: 0, opened: 0, faults: [] };
+    const said = { over: 0, foreign: 0, hidden: false };
+    const at = { luck, met, server, net, late, held, page, register, said, faults: [] };
+    return { ...at, closed: 0, opened: 0 };
 }
 
 /** Waits until the page did what it can, closing the layer like a browser. */
@@ -257,12 +332,75 @@ function notices({ page: { document } }) {
 }
 
 /**
+ * Whether the flight was as a write wants it since that was sent, whoever did it. A hidden mission reads as one
+ * whose flight is over.
+ */
+const isAsWanted = ({ states, hidden }, { on, wanted, ends, since }) =>
+    (ends && hidden !== null) ||
+    states.slice(since).some((now) => (now?.id === on ? !ends && wanted(now) : ends === true));
+
+/** The toasts about a write, each with whether it is true of one. */
+const ABOUT_WRITES = {
+    'flight.late': (server, write) =>
+        write.arrived || (write.on !== null && !write.isVague && isAsWanted(server, write)),
+    'flight.vague.route': (server, write) => write.isVague === true && isAsWanted(server, write),
+    'flight.vague.flight': (server, { on }) => on === null,
+    'flight.not.ended': (server, { on, ends, arrived }) =>
+        on !== null && !(ends && arrived) && (server.over.has(on) || server.hidden !== null),
+};
+
+/** The toasts about the flight or the page, each with whether it is news. */
+const ABOUT_FLIGHT = {
+    'mission.flight.over': ({ server, said }) => {
+        const isNews = server.hidden !== null || server.over.size > said.over;
+        said.over = server.over.size;
+        return isNews;
+    },
+    'mission.flight.foreign': ({ server, said }) => {
+        const isNews = server.foreign > said.foreign;
+        said.foreign = server.foreign;
+        return isNews;
+    },
+    'flight.not.hidden': ({ server, said }) => {
+        const isNews = server.hidden === DENIED && !said.hidden;
+        said.hidden = true;
+        return isNews;
+    },
+};
+
+/** What the server gave as the reason of a refusal, and what the page says of one without a reason. */
+const REASONS = ['denied', 'off', 'over', 'flight.not.changed'];
+
+/** Checks that every toast is true and that nothing is told twice. */
+function checkToasts(at, toasts) {
+    const { server, held, said, faults } = at;
+    if (server.hidden !== DENIED) said.hidden = false;
+    for (const toast of toasts) {
+        const text = toast.replace(/<.*/s, '');
+        let isTrue = false;
+        if (text in ABOUT_WRITES) {
+            const meant = held.lostWrites.filter(
+                (write) => !write.told && ABOUT_WRITES[text](server, write),
+            );
+            for (const write of meant) write.told = true;
+            isTrue = meant.length > 0;
+        } else if (text in ABOUT_FLIGHT) isTrue = ABOUT_FLIGHT[text](at);
+        else if (REASONS.includes(text)) {
+            isTrue = held.refusals > 0;
+            held.refusals = 0;
+        }
+        if (!isTrue) faults.push(`"${text}" is not true or told twice`);
+    }
+}
+
+/**
  * Notes what the page says now, and checks what it offers. What the member does themselves may put a word away,
  * everything else has to replace it by another one.
  */
 function look(at, isOwn = false) {
     const { page, held, shown, faults } = at;
     const { did, document } = page;
+    checkToasts(at, [...did.errors, ...did.successes]);
     const toasts = [...did.errors, ...did.successes].join(' ');
     did.errors.length = 0;
     did.successes.length = 0;
@@ -286,7 +424,7 @@ function look(at, isOwn = false) {
 }
 
 /** Tells the page that the flight changed. */
-async function signal({ page }, sections = ['flight']) {
+async function signal({ page }, sections) {
     page.document.dispatchEvent({ type: 'krt:mission-changed', detail: { sections } });
     await settle();
 }
@@ -342,7 +480,10 @@ async function interfere(at) {
             if (!server.flies && isAdjusting) met.add('the right was lost while adjusting');
         },
         () => {
-            server.hidden = luck.chance(0.3);
+            server.hidden = luck.chance(0.3) ? luck.oneOf(HIDDEN) : null;
+        },
+        () => {
+            server.off = luck.chance(0.3);
         },
         () => {
             net.listOut = !net.listOut;
@@ -350,8 +491,10 @@ async function interfere(at) {
         () => server.start({ startId: `other-${server.writes}` }),
     ];
     luck.oneOf(flight ? [...fly, ...others] : others)();
+    if (server.flight !== flight) server.foreign += 1;
     await rest(at);
-    if (luck.chance(0.7)) await signal(at);
+    const isNews = server.flight?.id !== id;
+    if (luck.chance(0.7)) await signal(at, isNews ? ['routes', 'flight'] : ['flight']);
     await rest(at);
 }
 
@@ -396,6 +539,7 @@ async function run(seed, timeIsUp, met) {
         look(at);
     }
     net.good = true;
+    server.off = false;
     while (late.length > 0) late.shift()();
     await rest(at);
     await signal(at, ['routes', 'flight']);
@@ -405,7 +549,6 @@ async function run(seed, timeIsUp, met) {
         await page.press('[data-mission-open]');
     }
     await timeIsUp({ elapse: (span) => pass(at, span) });
-    await pass(at, LIST_REST);
     look(at);
     checkEnd(at);
     assert.deepEqual(at.faults, []);
