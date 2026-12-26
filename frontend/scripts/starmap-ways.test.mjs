@@ -204,7 +204,7 @@ for (const [name, View] of [
     const struck = (moving) => {
         const { scene, overlay } = draw(twoSystems(), 'stanton', across, {
             view,
-            names: { kept, moving },
+            names: { kept, moving, now: 0 },
         });
         assert.equal(scene.labels.length, 4, `${name}: every name shows`);
         const { points } = overlay.paths[0].runs[0];
@@ -239,6 +239,30 @@ for (const [name, View] of [
     const station = { ...node, type: 'place' };
     const near = placeLabels([station], SIZE, state, left, { kept, moving: true, now: 0 });
     assert.deepEqual(near.labels, [], 'that of a place gives way to it');
+
+    const chip = [x + 20, y - 14, x + 100, y + 14];
+    const nothing = { marks: [], ways: [] };
+    const underChip = (one, chosen) => {
+        const chosenState = { ...state, selected: chosen };
+        const rest = { kept: null, moving: false, now: 0 };
+        const before = placeLabels([one], SIZE, chosenState, nothing, rest);
+        assert.equal(before.labels[0].anchor, 'start', 'the chip comes over the name');
+        const names = { kept: before.kept, moving: true, now: 0 };
+        return placeLabels([one], { ...SIZE, chips: [chip] }, chosenState, nothing, names).labels;
+    };
+    assert.deepEqual(underChip(station, null), [], 'the name of a place goes under a chip');
+    const [clear] = underChip(station, 'hurston');
+    assert.ok(clear && !covers(clear.box, chip), 'the chosen name moves clear of a chip');
+
+    const first = kept.get('hurston');
+    const apart = { ...first, anchor: 'start', across: 60, down: 0, place: null };
+    const led = { kept: new Map([['hurston', apart]]), moving: true, now: 0 };
+    const between = [x + 30, y - 4, x + 38, y + 4];
+    const onLine = (size, marks) =>
+        placeLabels([node], size, state, { marks, ways: [] }, led).labels;
+    const [passed] = onLine(SIZE, [{ node: null, box: between }]);
+    assert.ok(passed && runsThrough(passed.leader, between), 'a moving line passes under a badge');
+    assert.deepEqual(onLine({ ...SIZE, chips: [between] }, []), [], 'but not under a chip');
 }
 {
     const at = { id: 'gate', x: 500, y: 400, r: 8, through: false, dot: false, seen: true };
