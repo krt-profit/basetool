@@ -197,6 +197,19 @@ for (const [name, arrivals] of [
     });
 }
 
+test('of several searches asked for while the plan is read a later one that finds a route shows', async () => {
+    const it = await tile();
+    await it.page.press('[data-mission-open]');
+    await it.page.press(OPTIMISE);
+    await it.arrive('/drives');
+    await it.page.press(OPTIMISE);
+    await it.arrive('/search', BUSY);
+    await it.arrive('/search');
+
+    assert.match(it.label(), /mission\.tab\.search/);
+    assert.equal(it.backend.open.length, 0);
+});
+
 test('a fleet whose computation expired says so', async () => {
     const it = await openedTile();
     swapUnits(it);
