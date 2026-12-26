@@ -51,6 +51,7 @@ import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
 import javax.sql.DataSource;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -187,6 +188,67 @@ class ExchangeLoadoutUndoShipsTest {
     ship = onlyShip();
     assertThat(names(ship)).containsExactlyInAnyOrder("Cargo", "Escort");
     assertThat(active()).isEqualTo(named("Cargo"));
+  }
+
+  @Test
+  void theLoadoutTheMemberMarkedBetweenTwoClientWrites_isActiveAgain() throws Exception {
+    UUID cargo = stored("Cargo");
+    applied(rename(cargo, "Renamed"));
+    mark(cargo, 0);
+    applied(delete(cargo, 1));
+
+    assertThat(undo().skipped()).isEmpty();
+
+    assertThat(names(ship)).containsExactly("Cargo");
+    assertThat(active()).isEqualTo(named("Cargo"));
+  }
+
+  @Test
+  void theLoadoutTheMemberUnmarkedBetweenTwoClientWrites_staysInactive() throws Exception {
+    UUID cargo = stored("Cargo");
+    mark(cargo, 0);
+    applied(rename(cargo, "Renamed"));
+    mark(null, 1);
+    applied(delete(cargo, 1));
+
+    assertThat(undo().skipped()).isEmpty();
+
+    assertThat(names(ship)).containsExactly("Cargo");
+    assertThat(active()).isNull();
+  }
+
+  @Test
+  void theLoadoutTheMemberReplacedBetweenTwoClientWrites_leavesTheirChoiceActive()
+      throws Exception {
+    UUID cargo = stored("Cargo");
+    UUID escort = stored("Escort");
+    mark(cargo, 0);
+    applied(rename(cargo, "Renamed"));
+    mark(escort, 1);
+    applied(delete(cargo, 1));
+
+    assertThat(undo().skipped()).isEmpty();
+
+    assertThat(names(ship)).containsExactlyInAnyOrder("Cargo", "Escort");
+    assertThat(active()).isEqualTo(escort);
+  }
+
+  @Test
+  void theDeletedActiveLoadout_staysInactive_whenTheMemberClearedTheMarkAfterwards()
+      throws Exception {
+    UUID cargo = stored("Cargo");
+    UUID escort = stored("Escort");
+    applied(activate(cargo, 0));
+    applied(delete(cargo));
+    mark(escort, 2);
+    mark(null, 3);
+
+    assertThat(undo().skipped())
+        .extracting(ExchangeUndoResultDto.Skipped::reason)
+        .containsExactly(CHANGED);
+
+    assertThat(names(ship)).containsExactlyInAnyOrder("Cargo", "Escort");
+    assertThat(active()).isNull();
   }
 
   @Test
@@ -489,7 +551,7 @@ class ExchangeLoadoutUndoShipsTest {
     return id;
   }
 
-  private void mark(@NotNull UUID loadout, long version) {
+  private void mark(@Nullable UUID loadout, long version) {
     commands.changeActive(member, ship, new ActiveLoadoutRequest(loadout, version));
   }
 
@@ -507,9 +569,18 @@ class ExchangeLoadoutUndoShipsTest {
         .formatted(on, loadout, version);
   }
 
+  private static @NotNull String rename(@NotNull UUID loadout, @NotNull String name) {
+    return "{\"op\":\"update\",\"loadoutId\":\"%s\",\"version\":0,\"name\":\"%s\"}"
+        .formatted(loadout, name);
+  }
+
   private static @NotNull String delete(@NotNull UUID loadout) {
-    return "{\"op\":\"delete\",\"loadoutId\":\"%s\",\"version\":0,\"slotsVersion\":0}"
-        .formatted(loadout);
+    return delete(loadout, 0);
+  }
+
+  private static @NotNull String delete(@NotNull UUID loadout, long version) {
+    return "{\"op\":\"delete\",\"loadoutId\":\"%s\",\"version\":%d,\"slotsVersion\":0}"
+        .formatted(loadout, version);
   }
 
   private void note(@NotNull UUID loadout) {

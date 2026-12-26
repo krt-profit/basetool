@@ -238,7 +238,8 @@ The ports of the catalogue domains `loadouts` (REQ-CATX-025) and `items` (REQ-CA
 - **The active mark is journaled on its own and set back last,** to the recreated loadout when the marked
   one was deleted. The client's own delete of the active loadout and its own retype of the ship are no change
   by someone else. A retype journals the mark it clears, so the mark returns with the ship's type; one the
-  member set since stays.
+  member set since stays. Whether a deleted loadout returns active is taken from its delete, not from the
+  client's first write to it, so a mark the member set or cleared in between counts.
 - **An undo never deletes the member's own work.** A ship the client created stays as `HOLDS_OWN_LOADOUTS`
   while it holds a loadout or note the client did not create, or that someone else changed since. A loadout
   the client created stays the same way while it has such a note.

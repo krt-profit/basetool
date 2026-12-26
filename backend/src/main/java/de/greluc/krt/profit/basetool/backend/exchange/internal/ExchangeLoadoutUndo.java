@@ -39,6 +39,7 @@ import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutRestorer;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutState;
 import de.greluc.krt.profit.basetool.backend.loadout.api.StoredLoadout;
 import de.greluc.krt.profit.basetool.backend.loadout.api.StoredShipLoadouts;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -147,6 +148,26 @@ class ExchangeLoadoutUndo {
       @NotNull Map<UUID, StoredLoadout> held,
       @Nullable Long activeVersion,
       boolean setBack) {
+
+    /**
+     * Tells whether someone else moved the mark after the client's last write to it.
+     *
+     * @param writes the client's writes, which moved the mark
+     * @return whether the mark is somebody else's now
+     */
+    private boolean movedSince(@NotNull ShipWrites writes) {
+      return activeVersion != null && !activeVersion.equals(writes.lastActiveVersion());
+    }
+
+    /**
+     * Tells whether the mark is as the delete of the active loadout left it, one counter further.
+     *
+     * @param deleted the loadout as the client deleted it
+     * @return whether nobody moved the mark since
+     */
+    private boolean isAsLeftBy(@NotNull LoadoutState deleted) {
+      return activeVersion == null || activeVersion == deleted.counters().activeMark() + 1;
+    }
 
     private static @NotNull Target of(@NotNull Recreated ship) {
       List<RestoredLoadout> loadouts = ship.loadouts().identified();
@@ -264,12 +285,17 @@ class ExchangeLoadoutUndo {
       for (Changed changed : writes.loadoutsNewestFirst()) {
         LoadoutState before = changed.before();
         LoadoutState after = changed.after();
+        LoadoutState deleted = changed.deleted();
         StoredLoadout held = after == null ? null : target.held().get(after.id());
         if (after != null && (held == null || !held.isAt(after.counters()))) {
           decide(changed, ExchangeUndoService.CHANGED_AFTERWARDS);
         } else if (before != null) {
           returning.put(before.id(), changed);
-          formers.add(new LoadoutFormer(held == null ? null : held.id(), before));
+          formers.add(
+              deleted == null
+                  ? new LoadoutFormer(held == null ? null : held.id(), before)
+                  : new LoadoutFormer(
+                      null, before.withActiveSince(activeAgain(target, writes, deleted))));
         } else {
           decide(changed, held == null ? null : takeAway(held.id()));
         }
@@ -284,6 +310,25 @@ class ExchangeLoadoutUndo {
             }
           });
       restoreMark(target, writes, now);
+    }
+
+    /**
+     * Tells since when a deleted loadout is active once it returns: its delete decides, since the
+     * member can have moved the mark after the client's first write to the loadout.
+     *
+     * @param target the ship
+     * @param writes the client's writes
+     * @param deleted the loadout as the client deleted it
+     * @return the time of the mark, or {@code null} when the loadout returns inactive
+     */
+    private @Nullable Instant activeAgain(
+        @NotNull Target target, @NotNull ShipWrites writes, @NotNull LoadoutState deleted) {
+      FormerMark former = writes.formerMark(target.setBack());
+      boolean active =
+          (former == null || target.movedSince(writes))
+              ? target.isAsLeftBy(deleted)
+              : deleted.id().equals(former.loadoutId());
+      return active ? deleted.activeSince() : null;
     }
 
     private @Nullable String takeAway(@NotNull UUID loadoutId) {
@@ -315,11 +360,8 @@ class ExchangeLoadoutUndo {
       if (former == null) {
         return;
       }
-      boolean moved =
-          target.activeVersion() != null
-              && !target.activeVersion().equals(writes.lastActiveVersion());
       String reason =
-          moved
+          target.movedSince(writes)
               ? ExchangeUndoService.CHANGED_AFTERWARDS
               : markAgain(target.shipId(), former.loadoutId(), now);
       writes.marks().forEach(marked -> decide(marked, reason));

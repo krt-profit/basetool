@@ -24,6 +24,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
+import lombok.With;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
@@ -52,7 +53,7 @@ public record LoadoutState(
     @Nullable UUID paintItemId,
     @Nullable String buildVersion,
     @NotNull LoadoutCounters counters,
-    @Nullable Instant activeSince,
+    @With @Nullable Instant activeSince,
     @NotNull @Unmodifiable List<SlotEntryDto> entries,
     @NotNull @Unmodifiable List<SlotAssignmentDto> assignments,
     @NotNull @Unmodifiable List<ItemName> itemNames) {
