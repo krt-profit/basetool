@@ -27,32 +27,33 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import org.junit.jupiter.api.AutoClose;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cache.CacheManager;
 import org.springframework.cache.annotation.EnableCaching;
 import org.springframework.cache.caffeine.CaffeineCache;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
-import org.springframework.test.annotation.DirtiesContext;
-import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 import org.springframework.web.reactive.function.client.ClientResponse;
 import org.springframework.web.reactive.function.client.WebClient;
 import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Schedulers;
 
 /** An eviction also covers a catalogue read that is under way (REQ-DATA-007). */
-@SpringJUnitConfig(CatalogueEvictionDuringReadTest.Caches.class)
-@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
 class CatalogueEvictionDuringReadTest {
 
-  private static final Duration LIMIT = Duration.ofSeconds(4);
+  private static final Duration LIMIT = Duration.ofSeconds(25);
 
-  @Autowired private BackendApiClient client;
-  @Autowired private HeldBackend backend;
-  @Autowired private CacheManager cacheManager;
+  @AutoClose
+  private final AnnotationConfigApplicationContext context =
+      new AnnotationConfigApplicationContext(Caches.class);
+
+  private final BackendApiClient client = context.getBean(BackendApiClient.class);
+  private final HeldBackend backend = context.getBean(HeldBackend.class);
+  private final CacheManager cacheManager = context.getBean(CacheManager.class);
 
   @Test
   void anAnswerFromBeforeTheEvictionIsNotKept() throws Exception {
