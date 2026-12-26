@@ -281,13 +281,14 @@ async function shareWith(answers) {
     });
     const form = page.document.getElementById('route-share-form');
     const shows = (id) => page.document.getElementById(`route-share-${id}`).hidden === false;
+    const open = () => page.press('[data-route-action="share"]');
     const send = async () => {
-        await page.press('[data-route-action="share"]');
         form.fire('submit', { submitter: null });
         await settle();
     };
+    await open();
     await send();
-    return { ...page, shows, send };
+    return { ...page, shows, open, send };
 }
 
 test('a member who may not share reads why in place of the form', async () => {
@@ -315,10 +316,11 @@ test('once the ban has ended the dialog shares again', async () => {
                 : { body: { id: 's', code: 'ABC' } },
     });
     banned = false;
-    await page.send();
+    await page.open();
+    assert.deepEqual(['form', 'done', 'banned'].filter(page.shows), ['form']);
 
-    assert.equal(page.shows('banned'), false);
-    assert.equal(page.shows('done'), true);
+    await page.send();
+    assert.deepEqual(['form', 'done', 'banned'].filter(page.shows), ['done']);
 });
 
 test('any other refusal leaves the form of the share dialog open', async () => {

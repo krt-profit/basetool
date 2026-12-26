@@ -67,9 +67,7 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class RouteShipResolver {
 
-  /** The slots whose part changes the drive or the hold. */
   private final ShipTypeRepository shipTypes;
-
   private final ShipRepository hangarShips;
   private final QuantumDriveCatalogue quantumDrives;
   private final ShipDrives shipDrives;

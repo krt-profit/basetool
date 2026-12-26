@@ -2452,7 +2452,8 @@ Recorded in
   `COMPLETED` or `CANCELLED`. A drive the mission manager chose is part of the plan and for everyone.
 - **Everybody else** may learn that a figure is estimated, never a reason that speaks of a loadout. The
   mark "Frachtraum geschätzt" is for every reader: the capacity is public, and an unmarked figure would
-  claim too much. A drive's reason reads "Werksantrieb angenommen", and a ship that its loadout leaves
+  claim too much. The "≈" of a duration stands for them as well, also where the drive is withheld. A
+  drive's reason reads "Werksantrieb angenommen", and a ship that its loadout leaves
   no room reads "kein Frachtraum". A plan without a fleet has no owner to ask, so it tells every reader
   only that much.
 - A crew member of a fleet unit sees their part highlighted (REQ-TRADE-113).
@@ -2466,12 +2467,13 @@ Recorded in
 - [x] A fleet shows the same redaction as the crew board for the same reader.
 - [x] A reader outside the circle gets no field for the loadout's drive or its marks, and learns neither
   which loadout counts nor which parts stand in.
+- [x] A reader outside the circle sees "≈" at the duration of a withheld drive, and no reason.
 - [x] A reader outside the circle sees an estimated hold marked, and neither a drive's reason nor a ship
   without room names a loadout to them.
 - [x] An operation lists its missions' routes and offers no write.
 
 **Enforced by:** `RouteContentTest`, `MissionRouteViewsTest`, `MissionRouteJobsTest`, `RouteEchoTest`,
-`MissionRoutesControllerTest`, `OperationRoutesServiceTest`
+`MissionRoutesControllerTest`, `OperationRoutesServiceTest`, `:frontend:testMissionRoutesPageJs`
 
 #### REQ-TRADE-105 — A route copied out of a mission turns hangar ships into types
 

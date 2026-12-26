@@ -149,6 +149,31 @@ test('the stored plan marks what it guesses about its ships', async () => {
     assert.doesNotMatch(await planOf(summary(3)), /mark\.|estimate\./);
 });
 
+test('a reader who sees no drive sees an estimated duration without a reason', async () => {
+    const values = { scu: 46, containerSizes: [], scuEstimated: false, drive: null };
+    const withheld = summary(3);
+    Object.assign(withheld.ships[0], { scuEstimated: false, drive: null });
+    const { page } = await tab({
+        state: { manageable: false, routes: [withheld] },
+        answers: {
+            [`GET ${JOB}`]: () => ({
+                body: job([PLAN], { ships: [{ shipTypeId: 'hull', plannedScu: 46, values }] }),
+            }),
+        },
+    });
+    const shown = () => page.document.getElementById('route-card').textContent;
+    const neutral = () => {
+        assert.match(shown(), /≈ 15 min/);
+        assert.doesNotMatch(shown(), /mark\.|estimate\./);
+    };
+    await page.press('[data-mission-open]');
+    neutral();
+
+    await page.press('[data-mission-tab="today"]');
+    assert.equal(page.asked(`POST ${ONE}/open`).length, 1);
+    neutral();
+});
+
 test('another order shows at once and leaves an opened plan open', async () => {
     const routes = [summary(3), summary(1, 'm2')];
     const { page, signal } = await tab({ state: { routes } });
