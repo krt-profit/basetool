@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.loadout.api;
 import de.greluc.krt.profit.basetool.backend.platform.api.ObserverSpi;
 import java.util.Collection;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
@@ -47,6 +48,17 @@ public interface ChosenLoadoutObserver {
   @NotNull
   @Unmodifiable
   List<LoadoutMissionDto> unfinishedMissions(@NotNull Collection<UUID> loadoutIds);
+
+  /**
+   * Picks the loadouts that an unfinished mission has chosen, with one query and inside the
+   * caller's transaction.
+   *
+   * @param loadoutIds the loadouts
+   * @return those that are chosen
+   */
+  @NotNull
+  @Unmodifiable
+  Set<UUID> chosenAmong(@NotNull Collection<UUID> loadoutIds);
 
   /**
    * Takes back every choice of a loadout before it is deleted, inside the caller's transaction and

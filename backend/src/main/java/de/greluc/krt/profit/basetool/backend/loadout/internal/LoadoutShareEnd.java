@@ -29,5 +29,8 @@ enum LoadoutShareEnd {
   ADMIN,
 
   /** The sharing ban of the owner. */
-  BAN
+  BAN,
+
+  /** The undo of a connected application's writes. */
+  UNDO
 }
