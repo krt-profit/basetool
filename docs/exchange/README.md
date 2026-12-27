@@ -44,7 +44,7 @@ the registry grants it to the client.
 | `exchange.joborders.read` | reading orders the member relates to through their units or as an assignee |
 | `exchange.joborders.write` | reading create options and creating, cancelling, retargeting or commenting on aUEC orders within the member's authority |
 | `exchange.patch.read` / `.write` | reading the latest patch change with its wipe list and the member's home-location prompt, and making the member's home-location choice; `.write` only with `.read` |
-| `exchange.traderoutes.plan` | searching trade routes and reading the catalogue and the member's stop times for them |
+| `exchange.traderoutes.plan` | searching trade routes and reading the catalogue and the member's stop times for them; also tells what kind of thing a share code opens |
 | `exchange.traderoutes.read` / `.write` | reading the member's saved trade routes, and saving, renaming, replacing and deleting them; `.write` only with `.read` |
 | `exchange.traderoutes.fly` | reading, starting, changing and ending the trade route the member flies, and reading and deleting from their flight history |
 | `exchange.stopratings.read` / `.write` | reading the stop ratings and the member's own reports, and reporting and deleting one's own; `.write` only with `.read` |

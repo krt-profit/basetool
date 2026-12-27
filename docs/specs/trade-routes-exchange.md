@@ -80,7 +80,7 @@ The guiding rules:
 
 | Scope | What a client may do | Consent line (DE) |
 | --- | --- | --- |
-| `exchange.traderoutes.plan` | start, poll and stop route jobs (searches, edit steps, opening saved and shared routes), read the route catalogue and the member's stored stop overheads and convoy surcharges | „Handelsrouten berechnen und bearbeiten, mit deinen gespeicherten Stopp-Zuschlägen" |
+| `exchange.traderoutes.plan` | start, poll and stop route jobs (searches, edit steps, opening saved and shared routes), read the route catalogue and the member's stored stop overheads and convoy surcharges, and learn what kind of thing a share code opens (REQ-LXCH-009) | „Handelsrouten berechnen und bearbeiten, mit deinen gespeicherten Stopp-Zuschlägen" |
 | `exchange.traderoutes.read` | read the member's saved routes | „Deine gespeicherten Handelsrouten lesen" |
 | `exchange.traderoutes.write` | save routes, change their label, replace their content, delete them | „Deine gespeicherten Handelsrouten anlegen, ändern und löschen" |
 | `exchange.traderoutes.fly` | read and write the member's personal flight and flight history | „Deinen laufenden Flug und deine Flüge lesen und fortschreiben" |

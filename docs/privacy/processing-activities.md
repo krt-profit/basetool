@@ -398,10 +398,20 @@ and a granted erasure request clears matching names (REQ-SEC-062).
   Basetool. The client keeps job-order data of every kind at most 7 days, outside cloud-synced
   folders, never in a backup or diagnostics and never forwarded, as its approval requires
   (REQ-OXCH-010).
+  For loadouts (ADR-0495, REQ-LXCH-001…013), a client approved for `exchange.loadouts.read`
+  receives the member's own loadouts with name, link, parts, how the member got each part, the
+  qualities of a crafted one, paint, weapon assignment, active mark and whether a share runs, and
+  the content of a loadout another member shared by code, which names nobody; with
+  `exchange.loadouts.write` it changes the member's loadouts and copies shared ones, with
+  `exchange.loadouts.notes` it reads and changes the member's private notes, and with
+  `exchange.loadouts.share` it receives the codes and starts and ends shares. Without the notes
+  scope no answer tells that notes exist.
   For trade routes (ADR-0475, REQ-TXCH-001…021), a client approved for `exchange.traderoutes.plan`
-  computes and edits routes for the member and reads the member's own stop times and convoy
-  surcharges; with `exchange.traderoutes.read` it receives the member's saved routes with name and
-  note and opens a route by a share code, which names nobody; with `exchange.traderoutes.write` it
+  computes and edits routes for the member, reads the member's own stop times and convoy
+  surcharges, opens a route by a share code, which names nobody, and learns what kind of thing a
+  share code opens; with `exchange.traderoutes.read` it receives the member's saved routes with
+  name and note. For a client with `exchange.loadouts.read` jobs, saved routes and flights carry
+  the loadout that counts for each of the member's ships. With `exchange.traderoutes.write` it
   saves, renames, replaces and deletes the member's saved routes, audited with the client's id
   and without name or note. With `exchange.stopratings.read` it receives the stop ratings as
   aggregates that name nobody, none below 3 members and no distribution below 5, and the member's

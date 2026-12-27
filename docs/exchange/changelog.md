@@ -9,8 +9,12 @@ the one narrowing on a transition named in [versioning](versioning.md).
   route counts with its active, its default or a stored loadout, the active one when `loadout` is left
   out. Jobs, saved routes and flights in which a stored loadout counts open with that scope, and
   `ships[].loadout` tells what it means: the loadout, `chosenGone`, `craftedDrive` and `standIns`
-  ([trade routes](resources/trade-routes.md#the-result)). Without the scope everything stays as it is.
-  Additive: one optional field.
+  ([trade routes](resources/trade-routes.md#the-result)). Additive: one optional field.
+- **Changed: two refusals of trade routes.** Without `exchange.loadouts.read` a job whose chosen
+  loadout is gone answers `403 SCOPE_MISSING`, like one whose loadout exists; it was readable before.
+  A step, a save or a flight start on a job without a route answers `403 SCOPE_MISSING` instead of
+  `409 TRADE_ROUTE_BASE_NOT_USABLE` when the client may not read a ship or loadout of the job, so also
+  without `exchange.hangar.read`.
 - **Changed: `POST /exchange/v1/share-codes/open` also opens with `exchange.traderoutes.plan`.** Without
   `exchange.loadouts.read` the answer names the kind only, also for a loadout
   ([sharing by code](resources/loadouts.md#sharing-by-code)).

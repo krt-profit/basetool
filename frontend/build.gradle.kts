@@ -3108,7 +3108,7 @@ val testUndoLeftOutJs =
 val testUndoOutcomeJs =
   registerNodeScriptTest(
     "testUndoOutcomeJs",
-    "Regression tests for the failed answers of an undo: an open outcome offers to reload, a refusal shows its own text.",
+    "Regression tests for the failed answers of an undo: an open outcome is told on the page, a refusal shows its own text.",
     "scripts/connected-apps-undo-outcome.test.mjs",
     "npmSetup",
   ) {

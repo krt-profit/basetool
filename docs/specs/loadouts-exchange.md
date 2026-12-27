@@ -412,7 +412,8 @@ The ports of the catalogue domains `loadouts` (REQ-CATX-025) and `items` (REQ-CA
   share of a ship. A client can end it.
 - **Opening** answers the kind of the code. A shared loadout comes with the content of REQ-LOADOUT-038
   for a client with `.read`, and as its kind only for one without. For a route only the kind comes; the
-  client opens it through REQ-TXCH-014.
+  client opens it through REQ-TXCH-014. With the route tool switched off (REQ-TXCH-001) the kind `ROUTE` still
+  comes, while opening the route is refused.
 - **Taking over** names the code, an own ship or loaner, and optionally a name, under the rules of
   REQ-LOADOUT-039.
 - **A repeated take-over copies nothing twice.** The gateway relays the `Idempotency-Key`, and
