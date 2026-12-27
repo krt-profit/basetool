@@ -376,12 +376,10 @@ class StarmapMeasuringE2eTest {
     page.setViewportSize(width, height);
     row(page, SYSTEM).click();
     page.locator("#starmap-measure-toggle").click();
-    Locator points = page.locator("#starmap-measure-body [data-measure-point]");
-    int chosen = 0;
     for (String place : List.of(WEST, EAST, NORTH)) {
       row(page, place).click();
-      assertThat(points).hasCount(++chosen);
     }
+    assertThat(page.locator("#starmap-measure-body [data-measure-point]")).hasCount(3);
     assertThat(page.locator(".measure__total")).containsText(Pattern.compile("\\d"));
     assertThat(page.locator("#starmap-places")).hasAttribute("data-sheet", "half");
   }

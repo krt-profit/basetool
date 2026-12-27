@@ -32,7 +32,7 @@ const TEXTS = new Proxy({}, { get: (_target, key) => `${String(key)}{0}` });
 
 const page = { activeElement: null };
 const context = vm.createContext({
-    window: { krtMapI18n: TEXTS, krtI18nText: (value) => value },
+    window: { addEventListener() {}, krtMapI18n: TEXTS, krtI18nText: (value) => value },
     document: page,
 });
 

@@ -569,6 +569,9 @@ accepted this.
   or the part itself, never to a button that does something else, so a second Enter does nothing. A part
   that becomes empty hands it to the next control or to the area around the map. There Enter does
   nothing, and the next Tab leads to the map.
+- A part that changes while a control in it is pressed changes only after the click, or when the press
+  ends without one, and then shows the newest state (REQ-FE-038). What the click does refers to what was
+  on screen: the flight, the route or the message its control stood for.
 - There is one exception. Closing the details while the place has no row on screen puts the focus on the
   map, so Escape and the arrow keys go on from there. Enter then chooses what the map cursor stands on,
   which can open the details again.
@@ -580,6 +583,8 @@ accepted this.
 - [x] A member selects a place, opens a tab, filters and measures without the drawing, by keyboard
   alone (`StarmapMeasuringE2eTest`).
 - [x] A change of a part of the page puts the focus on no other button (`starmap-region.test.mjs`).
+- [x] A press on a list that changes meanwhile still counts (`starmap-region.test.mjs`,
+  `flight-on-map.test.mjs`, `route-on-map.test.mjs`, `starmap-focus.test.mjs`).
 - [x] Trying something again hands the focus to the area around the map (`starmap-steps.test.mjs`,
   `starmap-focus.test.mjs`).
 

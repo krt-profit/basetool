@@ -28,6 +28,7 @@ import { routeText } from '/js/traderoute/route-text.js';
 import { withoutRatings } from '/js/traderoute/route-work.js';
 
 /** @import { ReadNote } from '/js/starmap/starmap-notes.js' */
+/** @import { RouteChoice } from '/js/traderoute/map-route-list.js' */
 /** @import { OpenRoute } from '/js/traderoute/map-route.js' */
 /** @import { Route } from '/js/traderoute/map-route-layer.js' */
 
@@ -122,22 +123,23 @@ export class TabOnMap {
         return this.kept.page;
     }
 
-    /** @returns {string[]} the names of the routes */
+    /** @returns {RouteChoice[]} the routes, each with its position as the key */
     get choices() {
-        return this.kept.names;
+        return this.kept.names.map((name, index) => ({ key: String(index), name }));
     }
 
-    /** @returns {number} the position of the shown one */
+    /** @returns {string} the key of the shown one */
     get chosen() {
-        return this.kept.shown;
+        return String(this.kept.shown);
     }
 
     /**
      * Shows another route.
      *
-     * @param {number} index its position
+     * @param {string} key its key
      */
-    choose(index) {
+    choose(key) {
+        const index = Number(key);
         if (!this.kept.routes[index]) return;
         this.kept = { ...this.kept, shown: index };
         keepTabRoutes(this.kept);

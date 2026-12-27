@@ -24,9 +24,10 @@
 const PRESS_CLICK_GRACE_MS = 100;
 
 /**
- * The press of the primary pointer's main button, from its `pointerdown` until it settles.
+ * The press of the primary pointer's main button, from its `pointerdown` until it settles. It is `heard`
+ * from its `click`, or from the `change` of the native select it opened.
  *
- * @typedef {{ target: Node, ended: boolean }} PointerPress
+ * @typedef {{ target: Node, ended: boolean, heard: boolean }} PointerPress
  */
 
 /** @type {PointerPress | null} */
@@ -43,6 +44,17 @@ let composition = null;
 const waiters = new Set();
 
 /**
+ * Tells whether something began inside the element and its target is still in the document.
+ *
+ * @param {{ target: Node } | null} begun the press or the composition, or null for none
+ * @param {Element} element the element
+ * @returns {boolean} true while it can hold the element
+ */
+function isWithin(begun, element) {
+    return begun !== null && begun.target.isConnected && element.contains(begun.target);
+}
+
+/**
  * Tells whether a press or a composition that began inside the element has not settled yet. One whose
  * target left the document holds nothing.
  *
@@ -50,8 +62,19 @@ const waiters = new Set();
  * @returns {boolean} true while one of them holds the element
  */
 export function isHeld(element) {
-    return [pointerPress, composition].some(
-        (held) => held?.target.isConnected && element.contains(held.target),
+    return isWithin(pointerPress, element) || isWithin(composition, element);
+}
+
+/**
+ * Tells whether the element still waits for what a press or a composition inside it leads to. Unlike
+ * {@link isHeld} it lets the listeners of the `click` itself draw the element anew.
+ *
+ * @param {Element} element the element
+ * @returns {boolean} true until the press was heard and the text confirmed
+ */
+export function awaitsInput(element) {
+    return (
+        isWithin(composition, element) || (isWithin(pointerPress, element) && !pointerPress?.heard)
     );
 }
 
@@ -94,7 +117,7 @@ window.addEventListener(
     'pointerdown',
     (event) => {
         if (event.isPrimary && event.button === 0 && event.target instanceof Node) {
-            pointerPress = { target: event.target, ended: false };
+            pointerPress = { target: event.target, ended: false, heard: false };
         }
     },
     true,
@@ -121,6 +144,7 @@ window.addEventListener(
     'click',
     () => {
         if (pointerPress && pointerPress.ended) {
+            pointerPress.heard = true;
             endPress(0);
         }
     },
@@ -131,6 +155,7 @@ window.addEventListener(
     'change',
     (event) => {
         if (event.target instanceof HTMLSelectElement && event.target === pointerPress?.target) {
+            pointerPress.heard = true;
             endPress(0);
         }
     },

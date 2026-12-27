@@ -39,7 +39,6 @@ import { updateRegion } from '/js/starmap/starmap-region.js';
 import { objectRow, pathOf, systemRow } from '/js/starmap/starmap-rows.js';
 import { STOCK_BLOCKS } from '/js/starmap/starmap-stock-places.js';
 import { countText, mapText } from '/js/starmap/starmap-text.js';
-import { applyTones } from '/js/starmap/starmap-tones.js';
 import { priceText, reportText } from '/js/starmap/starmap-values.js';
 
 /** @import { FoundGood } from '/js/starmap/starmap-good-field.js' */
@@ -156,7 +155,7 @@ export class AreaDetails {
             (object) => isPlace(object) && model.liesIn(object.id, id),
         );
         tabs.hidden = true;
-        if (updateRegion(head, areaHead(model, id, places.length))) applyTones(head);
+        updateRegion(head, areaHead(model, id, places.length));
         const { wanted } = this.prices.BUY;
         this.field.show(wanted);
         body.setAttribute('aria-busy', 'false');

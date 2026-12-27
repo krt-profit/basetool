@@ -75,6 +75,21 @@ test('the jobs of the whole convoy count', () => {
     assert.match(String(flightSteps(convoy, FREE)), /map\.flight\.jobs&lt;2\|/);
 });
 
+test('a step pressed while the convoy moves is that of the flight on screen', async () => {
+    const page = await openFlight(ticked(flying()));
+    const before = page.list();
+    const { stepCounter } = page.backend.state;
+    const release = page.hold(BODY, page.drawn('on'));
+    page.backend.state = later(page.backend.state, { step: 1 });
+    await page.signal();
+    assert.equal(page.list(), before, 'the pressed button stays');
+    await release();
+    assert.deepEqual(page.backend.steps, ['0>1']);
+    assert.deepEqual(page.backend.counters, [stepCounter]);
+    assert.notEqual(page.list(), before, 'then the list follows');
+    assert.match(page.list(), /data-map-flight="back"/);
+});
+
 /** Rates the danger at the first stop of a flight. */
 const endangered = (state, danger) => {
     const [first, ...others] = state.route.stops;

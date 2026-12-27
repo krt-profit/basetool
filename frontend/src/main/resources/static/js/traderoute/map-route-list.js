@@ -35,14 +35,22 @@ import { isDangerous } from '/js/traderoute/route-warnings.js';
 /** @import { Leg, Route, Stop, StopSpot } from '/js/traderoute/map-route-layer.js' */
 
 /**
+ * A route that can take the place of the shown one.
+ *
+ * @typedef {object} RouteChoice
+ * @property {string} key what tells it from the others, also after their order changed
+ * @property {string} name what it is called
+ */
+
+/**
  * What the list shows.
  *
  * @typedef {object} MapRouteView
  * @property {Route} route the route
  * @property {(StopSpot | null)[]} spots where its stops stand
  * @property {boolean} complete whether every star system is loaded, so a missing spot is a fact
- * @property {string[]} choices the names of the routes that can take its place, itself among them
- * @property {number} chosen its position among them
+ * @property {RouteChoice[]} choices the routes that can take its place, itself among them
+ * @property {string} chosen its key among them
  * @property {string} note which state it is
  * @property {string | null} page the page of the route, null for a flight that is over
  * @property {number | null} step the step of a running flight, null for a route nobody flies
@@ -199,8 +207,8 @@ function legMarkup(leg, own, view) {
 function choicesMarkup({ choices, chosen }) {
     if (choices.length < 2) return '';
     return krtHtml`<div class="map-section__choices" role="group" aria-label="${routeText('tabs')}">${choices.map(
-        (name, index) =>
-            krtHtml`<button type="button" class="krt-toggle" aria-pressed="${index === chosen}" data-map-route-choice="${index}">${name}</button>`,
+        ({ key, name }) =>
+            krtHtml`<button type="button" class="krt-toggle" aria-pressed="${key === chosen}" data-map-route-choice="${key}">${name}</button>`,
     )}</div>`;
 }
 

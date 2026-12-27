@@ -153,7 +153,7 @@ export function renderFilter({ menu, chips: row }, filter, model, system, stockL
     const badge = find('[data-map-filter-count]');
     badge.hidden = chips.length === 0;
     badge.textContent = String(chips.length);
-    updateRegion(row, chipRow(chips, added), chipHeir(row, button));
+    updateRegion(row, chipRow(chips, added), { nameHeir: chipHeir(row, button) });
     row.hidden = chips.length === 0;
     for (const input of /** @type {NodeListOf<HTMLInputElement>} */ (
         menu.querySelectorAll('[data-map-layer]')

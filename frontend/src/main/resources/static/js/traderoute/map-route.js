@@ -34,6 +34,7 @@ import { keepTabRoutes, readTabRoutes, TabOnMap } from '/js/traderoute/map-route
 import { routeText } from '/js/traderoute/route-text.js';
 
 /** @import { MapExtension, MapPort } from '/js/starmap/starmap-extensions.js' */
+/** @import { RouteChoice } from '/js/traderoute/map-route-list.js' */
 /** @import { ReadNote } from '/js/starmap/starmap-notes.js' */
 /** @import { Flight } from '/js/traderoute/flight-state.js' */
 /** @import { MapFlightPorts } from '/js/traderoute/map-flight.js' */
@@ -55,9 +56,9 @@ import { routeText } from '/js/traderoute/route-text.js';
  * @property {string | null} page the page it leads back to, null for a flight that is over
  * @property {Record<string, string>} address what stands for it in the address
  * @property {ReadNote[]} notes what the map says while it is read
- * @property {string[]} choices the names of the routes that can take its place, itself among them
- * @property {number} chosen its position among them
- * @property {(index: number) => void} choose shows another of them
+ * @property {RouteChoice[]} choices the routes that can take its place, itself among them
+ * @property {string} chosen its key among them
+ * @property {(key: string) => void} choose shows another of them
  * @property {number | null} [step] the step of a running flight, left out for a route nobody flies
  * @property {KrtHtml | null} [controls] the buttons that step the flight and what there is to say about
  *     the last step, null without either
@@ -310,12 +311,15 @@ export class MapRoute {
                 convoy: Boolean(opened.flight?.mission),
                 controls,
             }),
-            () =>
-                /** @type {HTMLElement | null} */ (body.querySelector('[data-map-flight-buttons]')),
+            {
+                nameHeir: () => body.querySelector('[data-map-flight-buttons]'),
+                onShown: () => {
+                    this.room.fit();
+                    this.follow();
+                    this.drawn = opened.flight ?? null;
+                },
+            },
         );
-        this.room.fit();
-        this.follow();
-        this.drawn = opened.flight ?? null;
         this.enter();
     }
 
@@ -364,7 +368,7 @@ export class MapRoute {
         const { mapFlight } = control.dataset;
         if (mapFlight !== undefined && this.drawn) opened.act?.(mapFlight, this.drawn);
         if (mapRouteClose !== undefined) this.close();
-        if (mapRouteChoice !== undefined) opened.choose(Number(mapRouteChoice));
+        if (mapRouteChoice !== undefined) opened.choose(mapRouteChoice);
         if (mapRouteStop === undefined) return;
         const at = (plan.stops ?? []).findIndex(({ terminalId }) => terminalId === mapRouteStop);
         const spot = spotsOf(plan, this.map.model)[at];

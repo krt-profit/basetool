@@ -19,8 +19,9 @@
 
 /**
  * Tests of the parts of the starmap page that follow its state (REQ-MAP-028): a part is written only
- * when it changed, its fields show what the state says even when the markup stays, and a redraw never
- * puts the keyboard focus on a button that does something else than the one it was on.
+ * when it changed, its fields show what the state says even when the markup stays, a redraw never
+ * puts the keyboard focus on a button that does something else than the one it was on, and it waits for
+ * a press on the part (REQ-FE-038).
  */
 
 import assert from 'node:assert/strict';
@@ -30,6 +31,15 @@ import { miniDocument } from './mini-dom.mjs';
 
 const source = flattenModule('starmap/starmap-region.js');
 globalThis.window = globalThis;
+/** What the page listens to on its window. */
+const heard = {};
+globalThis.addEventListener = (type, hear) => (heard[type] = hear);
+globalThis.HTMLSelectElement = class {};
+globalThis.Node = class {
+    static [Symbol.hasInstance](value) {
+        return value !== null && typeof value === 'object';
+    }
+};
 globalThis.document = { activeElement: null };
 const { updateRegion, krtHtml } = vm.runInThisContext(
     `(() => { ${source}\nreturn { updateRegion, krtHtml }; })()`,
@@ -46,18 +56,20 @@ function regionOf(fields) {
             writes += 1;
         },
         writes: () => writes,
-        querySelectorAll: () => fields,
+        querySelectorAll: (selector) => (selector === '[data-map-tone]' ? [] : fields),
+        contains: () => false,
     };
 }
 
 {
     const field = { type: 'checkbox', defaultChecked: true, checked: true };
     const region = regionOf([field]);
-    assert.equal(updateRegion(region, 'a'), true);
-    assert.equal(updateRegion(region, 'a'), false);
+    updateRegion(region, 'a');
+    updateRegion(region, 'a');
     assert.equal(region.writes(), 1, 'equal markup is written once');
     field.checked = false;
-    assert.equal(updateRegion(region, 'a'), false);
+    updateRegion(region, 'a');
+    assert.equal(region.writes(), 1);
     assert.equal(field.checked, true, 'a switch goes back to what the state says');
 }
 
@@ -83,7 +95,7 @@ function heirAfter(before, focused, after, { attributes = '', nameHeir = undefin
     const region = page.getElementById('region');
     updateRegion(region, before);
     (focused === null ? page.getElementById('other') : page.querySelector(focused)).focus();
-    updateRegion(region, after, nameHeir && (() => page.querySelector(nameHeir)));
+    updateRegion(region, after, nameHeir && { nameHeir: () => page.querySelector(nameHeir) });
     const { activeElement } = page;
     return activeElement === region ? 'region' : activeElement;
 }
@@ -226,6 +238,85 @@ const ON = krtHtml`<button data-act="on" data-step="1">On</button>`;
         'also beside a current entry',
     );
     assert.equal(heirAfter(before, 'button', krtHtml``).nodeName, 'BODY', 'nothing holds none');
+}
+
+/** Lets the timers and promises that are due run. */
+const settle = (delay = 0) => new Promise((resolve) => setTimeout(resolve, delay));
+
+/** A part with a button *Back* that is pressed, and what the part has shown since. */
+function pressedRegion() {
+    const page = miniDocument('<div id="region"></div><button id="other">x</button>');
+    globalThis.document = page;
+    const region = page.getElementById('region');
+    updateRegion(region, BACK);
+    const target = page.querySelector('[data-act="back"]');
+    heard.pointerdown({ isPrimary: true, button: 0, target });
+    const shown = [];
+    const show = (markup, name) =>
+        updateRegion(region, markup, { onShown: () => shown.push(name) });
+    return { page, region, target, shown, show };
+}
+
+const release = () => heard.pointerup({ isPrimary: true });
+
+{
+    const { region, target, shown, show } = pressedRegion();
+    show(ON, 'older');
+    show(krtHtml`${ON}<p>new</p>`, 'newest');
+    assert.ok(region.contains(target), 'a redraw leaves a pressed button where it is');
+    assert.deepEqual(shown, [], 'and nothing acts on what is not shown');
+    release();
+    heard.click({ target });
+    assert.ok(region.contains(target), 'its click finds it');
+    await settle();
+    assert.equal(region.textContent, 'Onnew', 'then the newest state shows');
+    assert.deepEqual(shown, ['newest'], 'once');
+}
+
+{
+    const { region, target, shown, show } = pressedRegion();
+    show(ON, 'waits');
+    release();
+    heard.click({ target });
+    show(krtHtml`<p>answer</p>`, 'answer');
+    assert.equal(region.textContent, 'answer', 'what the click itself leads to shows at once');
+    await settle();
+    assert.equal(region.textContent, 'answer');
+    assert.deepEqual(shown, ['answer'], 'and replaces the redraw that waited');
+}
+
+{
+    const { region, shown, show } = pressedRegion();
+    show(ON, 'on');
+    show(BACK, 'back');
+    release();
+    await settle(150);
+    assert.equal(region.textContent, 'Back', 'a press without a click ends the wait as well');
+    assert.deepEqual(shown, ['back'], 'also with the markup that is there');
+}
+
+{
+    const { page, region, show } = pressedRegion();
+    heard.pointercancel({ isPrimary: true });
+    await settle();
+    heard.pointerdown({ isPrimary: true, button: 0, target: page.getElementById('other') });
+    show(ON, 'on');
+    assert.equal(region.textContent, 'On', 'a press elsewhere holds nothing');
+    release();
+    await settle(150);
+}
+
+{
+    const { region, target, show } = pressedRegion();
+    release();
+    heard.click({ target });
+    await settle();
+    heard.compositionstart({ target });
+    show(ON, 'on');
+    assert.equal(region.textContent, 'Back', 'text an input method composes waits like a press');
+    heard.compositionend();
+    await settle();
+    assert.equal(region.textContent, 'On');
 }
 
 console.log('ok - the parts of the starmap page');

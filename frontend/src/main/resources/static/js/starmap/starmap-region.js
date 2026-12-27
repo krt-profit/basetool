@@ -20,13 +20,33 @@
 /**
  * Writes the parts of the starmap page that follow its state. A part is written only when it
  * changed, so a screen reader hears a note once, and the keyboard focus stays on the same entry. A
- * redraw never puts it on a button that does something else than the one it was on.
+ * redraw never puts it on a button that does something else than the one it was on, and it waits for a
+ * press on the part, so the pressed control hears its click (REQ-FE-038).
  */
 
 import { krtHtml } from '/js/kernel/krt-html.js';
+import { awaitsInput, pressSettled } from '/js/kernel/krt-press.js';
+import { applyTones } from '/js/starmap/starmap-tones.js';
 
 /** @type {WeakMap<Element, string>} */
 const shownMarkup = new WeakMap();
+
+/**
+ * The newest redraw of each region that waits for a press on it.
+ *
+ * @type {WeakMap<Element, () => void>}
+ */
+const waitingRedraws = new WeakMap();
+
+/**
+ * What goes with a change of a region.
+ *
+ * @typedef {object} RegionChange
+ * @property {() => HTMLElement | null} [nameHeir] names, after the change, the element that takes the
+ *     focus of an entry that is gone, or null for none
+ * @property {() => void} [onShown] runs each time the region shows the markup, also when it stayed the
+ *     same; what reads the region or acts on what it shows belongs here
+ */
 
 /**
  * The entry that held the focus before a change.
@@ -136,24 +156,46 @@ function restoreFields(region) {
 }
 
 /**
- * Shows markup in a region. Its options, switches and radios show what the markup says afterwards,
- * also when it stays the same.
+ * Writes the markup of a region unless it is there.
  *
  * @param {HTMLElement} region the region
  * @param {KrtHtml} markup the markup
- * @param {() => HTMLElement | null} [nameHeir] names, after the change, the element that takes the focus
- *     of an entry that is gone, or null for none
- * @returns {boolean} whether the region changed
+ * @param {RegionChange['nameHeir']} nameHeir names the element that takes the focus of an entry that is
+ *     gone
  */
-export function updateRegion(region, markup, nameHeir) {
+function writeRegion(region, markup, nameHeir) {
     const text = String(markup);
     if (shownMarkup.get(region) === text) {
         restoreFields(region);
-        return false;
+        return;
     }
     const held = heldEntry(region);
     shownMarkup.set(region, text);
     krtHtml.set(region, markup);
+    applyTones(region);
     if (held) heirOf(region, held, nameHeir)?.focus({ preventScroll: true });
-    return true;
+}
+
+/**
+ * Shows markup in a region, at once or after a press on it. Of several redraws that wait only the newest
+ * is drawn. The options, switches and radios of the region show what the markup says afterwards, also when
+ * it stays the same.
+ *
+ * @param {HTMLElement} region the region
+ * @param {KrtHtml} markup the markup
+ * @param {RegionChange} [change] what goes with the change
+ */
+export function updateRegion(region, markup, { nameHeir, onShown } = {}) {
+    const redraw = () => {
+        waitingRedraws.delete(region);
+        writeRegion(region, markup, nameHeir);
+        onShown?.();
+    };
+    if (!awaitsInput(region)) {
+        redraw();
+        return;
+    }
+    const isWaiting = waitingRedraws.has(region);
+    waitingRedraws.set(region, redraw);
+    if (!isWaiting) void pressSettled(region).then(() => waitingRedraws.get(region)?.());
 }

@@ -27,7 +27,6 @@ import { renderHead } from '/js/starmap/starmap-details-head.js';
 import { retryNote, staleNote, waitNote } from '/js/starmap/starmap-load-notes.js';
 import { updateRegion } from '/js/starmap/starmap-region.js';
 import { mapText } from '/js/starmap/starmap-text.js';
-import { applyTones } from '/js/starmap/starmap-tones.js';
 
 /** @import { DetailsAdditions } from '/js/starmap/starmap-additions.js' */
 /** @import { LoadState } from '/js/starmap/starmap-loader.js' */
@@ -301,18 +300,19 @@ export class PlaceDetails {
         const current = this.current();
         const facts = this.loadOf(FIRST_TAB).data;
         const added = this.additions.head(object);
-        if (updateRegion(head, krtHtml`${renderHead(this.model, object, facts)}${added}`)) {
-            applyTones(head);
-        }
+        updateRegion(head, krtHtml`${renderHead(this.model, object, facts)}${added}`);
         tabs.hidden = shown.length === 0;
         updateRegion(
             tabs,
             krtHtml`${shown.map(({ tab, count }) => tabButton(tab.id, count, tab === current))}`,
         );
         body.setAttribute('aria-busy', String(this.loadOf(current?.id ?? '').state === 'loading'));
-        updateRegion(body, current ? this.content(current, object) : krtHtml``);
         const { data } = this.loadOf(current?.id ?? '');
-        if (data !== null) current?.fill?.(body, data);
+        updateRegion(body, current ? this.content(current, object) : krtHtml``, {
+            onShown: () => {
+                if (data !== null) current?.fill?.(body, data);
+            },
+        });
         const tab = current?.id ?? null;
         if (tab === this.shown) return;
         this.shown = tab;
@@ -329,9 +329,9 @@ export class PlaceDetails {
         const { note, body } = this.parts;
         const { state, data, pressed } = this.loadOf(tab?.id ?? '');
         const stale = data !== null && (state === 'failed' || pressed);
-        const held = note.contains(document.activeElement);
-        updateRegion(note, stale ? staleNote(RETRY, pressed) : krtHtml``);
-        if (held && !stale) body.focus({ preventScroll: true });
+        updateRegion(note, stale ? staleNote(RETRY, pressed) : krtHtml``, {
+            nameHeir: () => body,
+        });
     }
 
     /**

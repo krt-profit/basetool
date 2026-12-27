@@ -1343,6 +1343,9 @@ longer than the field is on the page: replacing the field would break the compos
 under the same hold. Both raise `krt:swapping` on the document right before the write and `krt:swapped`
 after it, so a page can carry the focus and the caret over.
 
+The starmap writes its parts itself and holds them in the same way (`updateRegion`). It ends the hold
+with the `click`, so what the click handlers draw shows at once.
+
 **Acceptance**
 
 - [ ] A press on a control inside a container, held while a swap of that container receives its
@@ -1359,7 +1362,9 @@ after it, so a page can carry the focus and the caret over.
 
 **Enforced by:** `:frontend:testKrtFetchSwapPressJs` (`scripts/krt-fetch-swap-press.test.mjs`) ·
 `FragmentSwapPressE2eTest` · `scripts/ship-loadout-hands.test.mjs` (a composed note) ·
-**Code:** `krt-fetch.js` (`swap`, `place`), `krt-press.js` (`pressSettled`) ·
+`scripts/starmap-region.test.mjs` (the parts of the starmap) ·
+**Code:** `krt-fetch.js` (`swap`, `place`), `krt-press.js` (`pressSettled`, `awaitsInput`),
+`starmap-region.js` (`updateRegion`) ·
 **ADR:** ADR-0405
 
 ### REQ-FE-039 — A fragment swap keeps the scroll position it finds at its write

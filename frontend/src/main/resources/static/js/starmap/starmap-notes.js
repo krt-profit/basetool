@@ -99,6 +99,6 @@ export function renderNotes(regions, loader, model, reads) {
                 ? krtHtml`<p class="alert alert-warning map-note">${mapText('limited')}</p>`
                 : ''
         }`,
-        () => regions.map,
+        { nameHeir: () => regions.map },
     );
 }

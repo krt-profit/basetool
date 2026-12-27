@@ -44,6 +44,15 @@ const source = flattenModule(
     },
 );
 globalThis.window = globalThis;
+/** What the page listens to on its window. */
+const heard = {};
+globalThis.addEventListener = (type, hear) => (heard[type] = hear);
+globalThis.HTMLSelectElement = class {};
+globalThis.Node = class {
+    static [Symbol.hasInstance](value) {
+        return value !== null && typeof value === 'object';
+    }
+};
 globalThis.krtMapI18n = new Proxy({}, { get: (_target, key) => String(key) });
 globalThis.krtI18nText = (value) => value;
 const {
@@ -151,6 +160,22 @@ test('taking a step back on the map hands the focus to the map', () => {
     page.getElementById('region').blur?.();
     message.clear();
     assert.equal(page.activeElement, map, 'a message without the focus moves none');
+});
+
+test('a pressed button takes back what its message tells, not what came after it', async () => {
+    const { page, region } = pageOf('map');
+    const message = new MapMessage(region, page.getElementById('map'));
+    const undone = [];
+    message.show('first', () => undone.push('first'));
+    const target = page.querySelector('[data-map-undo]');
+    heard.pointerdown({ isPrimary: true, button: 0, target });
+    message.show('second', () => undone.push('second'));
+    assert.match(region.textContent, /first/);
+    heard.pointerup({ isPrimary: true });
+    heard.click({ target });
+    target.click();
+    await new Promise((resolve) => setTimeout(resolve));
+    assert.deepEqual(undone, ['first']);
 });
 
 test('the area of the map takes a focus, and the next Tab leads to the map', () => {

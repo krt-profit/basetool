@@ -33,7 +33,11 @@ export class MapMessage {
     constructor(region, map) {
         this.region = region;
         this.map = map;
-        /** @type {(() => void) | null} */
+        /**
+         * Takes back what the shown message tells.
+         *
+         * @type {(() => void) | null}
+         */
         this.undo = null;
         region.addEventListener('click', (event) => {
             const { undo } = this;
@@ -51,17 +55,19 @@ export class MapMessage {
      * @param {(() => void) | null} [undo] takes it back, or null when nothing can
      */
     show(text, undo = null) {
-        this.undo = undo;
         const back = krtHtml` <button type="button" class="map-note__action" data-map-undo>${mapText('undo')}</button>`;
         updateRegion(
             this.region,
             krtHtml`<p class="map-note">${text}${undo === null ? '' : back}</p>`,
+            { onShown: () => (this.undo = undo) },
         );
     }
 
     /** Takes the message away. */
     clear() {
-        this.undo = null;
-        updateRegion(this.region, krtHtml``, () => this.map);
+        updateRegion(this.region, krtHtml``, {
+            nameHeir: () => this.map,
+            onShown: () => (this.undo = null),
+        });
     }
 }
