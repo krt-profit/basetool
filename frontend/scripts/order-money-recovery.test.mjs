@@ -37,7 +37,12 @@ function fixture(command = 'provisions') {
     const retry = new Control();
     const check = new Control();
     const root = {
-        dataset: { orderId: 'order', refused: 'Refused', provideError: 'Check the amount' },
+        dataset: {
+            orderId: 'order',
+            refused: 'Refused',
+            unchecked: 'Not checked',
+            provideError: 'Check the amount',
+        },
         querySelector: (selector) =>
             ({
                 '[data-money-recovery]': banner,
@@ -204,15 +209,15 @@ for (const code of ['PESSIMISTIC_LOCK', 'OPTIMISTIC_LOCK', 'DATA_INTEGRITY_VIOLA
     });
 }
 
-for (const answer of [
-    { status: 403, body: { code: 'ACCESS_DENIED' } },
-    { status: 409, body: { code: 'BUSINESS_CONFLICT' } },
+for (const [status, code, text] of [
+    [403, 'ACCESS_DENIED', 'Not checked'],
+    [409, 'BUSINESS_CONFLICT', 'Refused'],
 ]) {
-    test(`a check answered ${answer.status} ${answer.body.code} ends the replacement`, async () => {
-        const { state, resolved, shown } = await checkReplacement(answer);
+    test(`a check answered ${status} ${code} ends the replacement and says "${text}"`, async () => {
+        const { state, resolved, shown } = await checkReplacement({ status, body: { code } });
         assert.equal(resolved, true);
         assert.equal(state.draft, null);
-        assert.deepEqual(shown, ['Refused']);
+        assert.deepEqual(shown, [text]);
     });
 }
 

@@ -285,7 +285,8 @@ export function bindMoneyRecovery(root, restoreRefused) {
             result.status === 403 ||
             conflictsWith(result.status, result.body, REPLACEMENT_OVERTAKEN)
         ) {
-            if (await forget(terms)) showFrontendErrorToast(root.dataset.refused || '');
+            const text = result.status === 403 ? root.dataset.unchecked : root.dataset.refused;
+            if (await forget(terms)) showFrontendErrorToast(text || '');
             const [moneyRefreshed] = (await refresh()) || [];
             return moneyRefreshed === true;
         }
