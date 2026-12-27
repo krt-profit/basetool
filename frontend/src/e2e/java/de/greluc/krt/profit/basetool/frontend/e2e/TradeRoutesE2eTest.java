@@ -77,6 +77,12 @@ class TradeRoutesE2eTest {
   /** The list of the member's saved routes, which also takes a new one. */
   private static final Pattern SAVED = Pattern.compile("/api/proxy/trade-routes/saved$");
 
+  /** The ships a member can plan with. */
+  private static final Pattern SHIPS = Pattern.compile("/api/proxy/trade-routes/choices/ships$");
+
+  /** The longest thing the card of a ship says about it. */
+  private static final String LONGEST_MARK = "kein Frachtraum mit diesem Loadout";
+
   /** The widest window in which a table stacks its cells. */
   private static final int STACKED_UP_TO = 768;
 
@@ -233,6 +239,37 @@ class TradeRoutesE2eTest {
         throw failure;
       }
     }
+  }
+
+  /** Keeps the longest mark of a ship inside its card (REQ-TRADE-072). */
+  @Test
+  void theLongestMarkOfAShipStaysInsideItsCard() {
+    try (BrowserContext context = planner.signedIn(new Browser.NewContextOptions())) {
+      Page page = context.newPage();
+      try {
+        planner.findRoute(page);
+        page.route(SHIPS, TradeRoutesE2eTest::answerWithShipsThatCarryNothing);
+        page.reload();
+        assertThat(page.locator("[data-route-ship] .chip").filter(named(LONGEST_MARK))).isVisible();
+        PageLayout.assertTidyAt(page, WINDOW_HEIGHT, WIDE_FROM);
+        page.setViewportSize(PHONE_WIDTH, WINDOW_HEIGHT);
+        page.locator("[data-testid='route-expand']").click();
+        PageLayout.assertTidyAt(page, WINDOW_HEIGHT, PHONE_WIDTH, TABLET_WIDTH);
+      } catch (RuntimeException | AssertionError failure) {
+        E2eSupport.dump(page, "trade-routes-longest-mark");
+        throw failure;
+      }
+    }
+  }
+
+  /** Answers with the real ships, none of whose types carries anything with its loadout. */
+  private static void answerWithShipsThatCarryNothing(Route route) {
+    APIResponse real = route.fetch();
+    JsonObject ships = JsonParser.parseString(real.text()).getAsJsonObject();
+    for (JsonElement type : ships.getAsJsonArray("types")) {
+      type.getAsJsonObject().addProperty("refusal", "NO_CARGO_IN_LOADOUT");
+    }
+    route.fulfill(new Route.FulfillOptions().setResponse(real).setBody(ships.toString()));
   }
 
   /** Draws a route of the most stops a search allows on a phone and jumps to one of them. */

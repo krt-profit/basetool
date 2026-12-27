@@ -1760,7 +1760,8 @@ label is in both message bundles. Phone means up to 768 px.
   Orte, Terminals, Sprungpunkte, Waren, Daten & Bewertungen; the first three open by default.
 - **Ships:** one tile per entry (name, hangar ship or catalogue type, SCU, "≈ Antrieb geschätzt"
   for a substitute drive, "Antrieb unbekannt" without one; the marks follow the chosen drive, else
-  the one a shared route froze, else the ship's), the drive select, reserve and starting capital, a
+  the one a shared route froze, else the ship's, and wrap inside the tile), the drive select, reserve
+  and starting capital, a
   count for a type, "+ Katalogtyp", "+ Hangarschiff", "n von höchstens 10 Schiffen", and "Konvoi:
   eine Stoppfolge für alle" from two ships.
 - **Stops:** "Stopps, höchstens" as one segment per value from 2 to the search limit, 3 in a fresh
