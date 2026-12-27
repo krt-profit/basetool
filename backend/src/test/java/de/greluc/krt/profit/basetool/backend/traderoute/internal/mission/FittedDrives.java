@@ -33,6 +33,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.springframework.context.ApplicationContext;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -123,9 +124,9 @@ final class FittedDrives {
    * Marks a loadout active that puts a drive into the slot.
    *
    * @param ship the hangar ship
-   * @param drive the drive
+   * @param drive the drive, or {@code null} to leave the slot empty
    */
-  void fit(@NotNull UUID ship, @NotNull UUID drive) {
+  void fit(@NotNull UUID ship, @Nullable UUID drive) {
     UUID loadout = UUID.randomUUID();
     jdbc.update(
         "INSERT INTO ship_loadout (id, ship_id, place, name) VALUES (?, ?, 1, 'Fitted')",
@@ -133,11 +134,12 @@ final class FittedDrives {
         ship);
     jdbc.update(
         "INSERT INTO ship_loadout_entry (id, loadout_id, slot_path, item_id, acquisition)"
-            + " VALUES (?, ?, ?, ?, 'UNKNOWN')",
+            + " VALUES (?, ?, ?, ?, ?)",
         UUID.randomUUID(),
         loadout,
         SLOT,
-        drive);
+        drive,
+        drive == null ? null : "UNKNOWN");
     jdbc.update(
         "INSERT INTO ship_active_loadout (ship_id, loadout_id, marked_at) VALUES (?, ?, now())",
         ship,

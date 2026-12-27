@@ -62,7 +62,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationContext;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -290,7 +289,7 @@ class MissionEndLocksTest {
     MemberFlight flight = started(world.routeId);
 
     assertThat(together(flight.id(), deletingTheMission(), reordering()))
-        .containsExactly(DONE, ObjectOptimisticLockingFailureException.class.getSimpleName());
+        .containsExactly(DONE, NotFoundException.class.getSimpleName());
   }
 
   /** Lets the first call wait for the mission unit before the second one starts. */
@@ -422,7 +421,7 @@ class MissionEndLocksTest {
                 routes.reorder(
                     world.missionId, new MissionRouteOrderRequest(1L, List.of(world.routeId)));
                 return DONE;
-              } catch (ObjectOptimisticLockingFailureException refusal) {
+              } catch (NotFoundException refusal) {
                 return refusal.getClass().getSimpleName();
               }
             });

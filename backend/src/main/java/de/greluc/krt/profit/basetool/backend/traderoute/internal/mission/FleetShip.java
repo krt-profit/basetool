@@ -19,7 +19,9 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.mission;
 
+import de.greluc.krt.profit.basetool.backend.mission.api.LoadoutSight;
 import de.greluc.krt.profit.basetool.backend.mission.api.RouteUnit;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipDrive;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipValues;
@@ -85,9 +87,39 @@ record FleetShip(
     if (values == null || asked == null) {
       return values == null && asked == null;
     }
-    return holdsLike(asked)
-        && (entry.quantumDriveId() != null
-            || RouteShipDrive.flySame(values.drive(), asked.drive()));
+    return entry.quantumDriveId() == null ? values.performsLike(asked) : holdsLike(asked);
+  }
+
+  /**
+   * Restates an entry this ship {@link #isIn} with what the ship itself brings, so that nothing is
+   * left of the loadout the entry was computed with. A chosen drive hides the ship's own one.
+   *
+   * @param computed the entry
+   * @return the entry a plan is stored with
+   */
+  @NotNull
+  RouteShipEntry restated(@NotNull RouteShipEntry computed) {
+    RouteShipEntry today = computed.withValues(values);
+    return computed.quantumDriveId() == null ? today : today.withoutOwnDrive();
+  }
+
+  /**
+   * Restates what a plan counts with for this ship: the hold is the ship's own, and so is a drive
+   * out of its loadout. A chosen drive stays, and so does the type's where the own one is unknown.
+   *
+   * @param planned the ship as the plan was computed
+   * @param computed its entry, which this ship {@link #isIn}
+   * @return the ship a plan is stored with
+   */
+  @NotNull
+  RouteJobShip restated(@NotNull RouteJobShip planned, @NotNull RouteShipEntry computed) {
+    if (values == null) {
+      return planned;
+    }
+    return planned.withValues(
+        computed.quantumDriveId() != null || values.drive() == null
+            ? values.withDrive(planned.values().drive())
+            : values);
   }
 
   /**
@@ -97,9 +129,7 @@ record FleetShip(
    * @return {@code false} when the size of the hold or the box sizes differ
    */
   boolean holdsLike(@NotNull RouteShipValues planned) {
-    return values == null
-        || (values.scu() == planned.scu()
-            && values.containerSizes().equals(planned.containerSizes()));
+    return values == null || values.withDrive(planned.drive()).performsLike(planned);
   }
 
   /**
@@ -110,6 +140,16 @@ record FleetShip(
    */
   boolean fliesLike(@NotNull RouteShipValues planned) {
     return values == null || RouteShipDrive.flySame(values.drive(), planned.drive());
+  }
+
+  /**
+   * Whether the caller may see the loadout the ship counts with today (REQ-TRADE-104).
+   *
+   * @param sight which loadouts they may see
+   * @return {@code true} as well for a ship that counts as its type
+   */
+  boolean showsLoadout(@NotNull LoadoutSight sight) {
+    return hangarShipId == null || sight.shows(hangarShipId, hangarShipId);
   }
 
   /**

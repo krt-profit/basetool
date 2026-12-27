@@ -31,6 +31,8 @@ import jakarta.validation.constraints.Size;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
+import lombok.AccessLevel;
 import lombok.With;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
@@ -50,9 +52,9 @@ public record RouteShipDrive(
     @Nullable UUID itemId,
     @NotNull DriveSource source,
     boolean crafted,
-    @NotNull @Unmodifiable Set<@NotNull DriveEstimate> estimates,
+    @With(AccessLevel.PRIVATE) @NotNull @Unmodifiable Set<@NotNull DriveEstimate> estimates,
     @NotNull QuantumDrive values,
-    @With @Nullable @Size(max = RouteShipDrive.MAX_VERSION_LENGTH) String gameVersion) {
+    @Nullable @Size(max = RouteShipDrive.MAX_VERSION_LENGTH) String gameVersion) {
 
   /** The longest name of a game version. */
   static final int MAX_VERSION_LENGTH = 32;
@@ -112,6 +114,18 @@ public record RouteShipDrive(
       return one == null && other == null;
     }
     return Objects.equals(one.itemId, other.itemId) && one.values.equals(other.values);
+  }
+
+  /**
+   * Leaves out what the reasons of an estimate say about a loadout.
+   *
+   * @return the same drive, still marked as an estimate
+   */
+  RouteShipDrive withoutLoadoutReasons() {
+    return withEstimates(
+        estimates.stream()
+            .map(DriveEstimate::withoutLoadout)
+            .collect(Collectors.toUnmodifiableSet()));
   }
 
   /**

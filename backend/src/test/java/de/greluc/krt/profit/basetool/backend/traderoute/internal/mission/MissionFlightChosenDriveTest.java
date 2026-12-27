@@ -22,29 +22,25 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal.mission;
 import static de.greluc.krt.profit.basetool.backend.traderoute.internal.mission.MissionFlightWorld.as;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
-import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
-import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightLoadingJob;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightTickRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.MemberFlight;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteBase;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteEdit;
-import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobStatus;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipDrive;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flight.FlightChanges;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flight.FlightEnding;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flight.FlightProgress;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flight.FlightWriter;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
-import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.RouteJobs;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.saved.SavedRouteCreateRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.saved.SavedRouteService;
 import de.greluc.krt.profit.basetool.backend.travel.TestDrives;
-import java.util.List;
+import de.greluc.krt.profit.basetool.backend.travel.api.DriveSource;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
-import org.awaitility.Awaitility;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -65,15 +61,10 @@ class MissionFlightChosenDriveTest {
 
   @Autowired private ApplicationContext context;
   @Autowired private MissionFlights flights;
-  @Autowired private MissionRouteJobs plans;
-  @Autowired private MissionRouteService routes;
-  @Autowired private RouteJobs jobs;
   @Autowired private FlightChanges changes;
   @Autowired private FlightProgress progress;
   @Autowired private FlightEnding ending;
   @Autowired private SavedRouteService saved;
-  @Autowired private UserRepository users;
-  @Autowired private ShipTypeRepository shipTypes;
   @Autowired private JdbcTemplate jdbc;
   @Autowired private JsonMapper json;
   @RegisterExtension private final CommittedRows committed = new CommittedRows();
@@ -84,7 +75,10 @@ class MissionFlightChosenDriveTest {
   private UUID chosen;
   private MemberFlight flight;
 
-  /** Plans, stores and starts the route with a chosen drive; the reader leads the unit. */
+  /**
+   * Plans, stores and starts the route with a chosen drive; the reader leads the unit. The flight
+   * then holds the ship's own drive beside it.
+   */
   @BeforeEach
   void setUp() {
     world = new MissionFlightWorld(context, committed);
@@ -92,22 +86,28 @@ class MissionFlightChosenDriveTest {
     own = drives.drive(ownName, TestDrives.TS_2);
     chosen = drives.drive("Chosen drive " + UUID.randomUUID(), TestDrives.BEACON);
     jdbc.update(
-        "UPDATE mission_unit SET responsible_user_id = ?, ship_id = ? WHERE id = ?",
+        "UPDATE mission_unit SET responsible_user_id = ? WHERE id = ?",
         world.reader.memberId(),
-        hangarShipWith(drives),
         world.unitId);
-    storePlanWithChosenDrive();
+    world.flyPilotsShip(drives, own);
+    world.storePlan(chosen);
     flight =
         as(
             world.pilot,
             () -> flights.start(world.pilot, world.missionId, world.routeId, UUID.randomUUID()));
     assertThat(
             jdbc.queryForObject(
-                "SELECT request #>> '{ships,0,values,drive,itemId}' FROM trade_route_flight"
-                    + " WHERE id = ?",
+                "SELECT request::text || ships::text FROM trade_route_flight WHERE id = ?",
                 String.class,
                 flight.id()))
-        .isEqualTo(own.toString());
+        .contains(chosen.toString())
+        .doesNotContain(own.toString());
+    jdbc.update(
+        "UPDATE trade_route_flight"
+            + " SET request = jsonb_set(request, '{ships,0,values,drive}', ?::jsonb) WHERE id = ?",
+        json.writeValueAsString(
+            new RouteShipDrive(own, DriveSource.LOADOUT, false, Set.of(), TestDrives.TS_2, null)),
+        flight.id());
   }
 
   @AfterEach
@@ -179,58 +179,6 @@ class MissionFlightChosenDriveTest {
 
   private void concealsTheOwnDrive(@NotNull String answer) {
     assertThat(answer).contains(chosen.toString()).doesNotContain(own.toString(), ownName);
-  }
-
-  private void storePlanWithChosenDrive() {
-    UUID job =
-        as(
-            world.manager,
-            () ->
-                plans
-                    .plan(
-                        world.manager,
-                        world.missionId,
-                        world.routeId,
-                        new MissionRoutePlanRequest(
-                            List.of(new MissionFleetEntry(world.unitId, null, 0, chosen)), null))
-                    .id());
-    as(
-        world.manager,
-        () ->
-            Awaitility.await()
-                .pollInSameThread()
-                .until(
-                    () -> jobs.read(job, world.manager).status(),
-                    status -> status == RouteJobStatus.COMPLETED));
-    as(
-        world.manager,
-        () -> {
-          routes.replaceContent(
-              world.manager,
-              world.missionId,
-              world.routeId,
-              new MissionRouteContentRequest(
-                  new RouteBase(job, 0), 0L, List.of(world.unitId), null));
-          return true;
-        });
-  }
-
-  /** Puts a ship of the unit's type into the pilot's hangar, whose loadout brings the own drive. */
-  @NotNull
-  private UUID hangarShipWith(@NotNull FittedDrives drives) {
-    UUID type =
-        jdbc.queryForObject(
-            "SELECT ship_type_id FROM mission_unit WHERE id = ?", UUID.class, world.unitId);
-    drives.slotIn(type);
-    UUID ship =
-        HangarFixtures.of(context)
-            .ship(
-                users.findById(world.pilot.memberId()).orElseThrow(),
-                shipTypes.findById(type).orElseThrow())
-            .getId();
-    drives.fit(ship, own);
-    world.market.publish();
-    return ship;
   }
 
   @NotNull

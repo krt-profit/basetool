@@ -50,16 +50,11 @@ class FlightShips {
   private final MissionFlightDesk missions;
 
   /**
-   * Finds the ships that are gone or changed; a ship that cannot fly any more counts as changed.
+   * Finds the ships of a member's own flight that are gone or changed; a ship that cannot fly any
+   * more counts as changed.
    */
   @NotNull
   Today today(@NotNull Flight flight) {
-    if (flight.isOfMission()) {
-      List<MissionFlightDesk.ShipToday> units = unitsToday(flight);
-      return new Today(
-          positionsOf(units, MissionFlightDesk.ShipToday::gone),
-          positionsOf(units, MissionFlightDesk.ShipToday::changed));
-    }
     UUID memberId = flight.pilotId();
     List<RouteShipEntry> entries = flight.getPlan().getRequest().ships();
     Set<UUID> owned = resolver.ownedShips(entries, memberId);
@@ -78,21 +73,6 @@ class FlightShips {
       ship += entry.ships();
     }
     return new Today(gone, changed);
-  }
-
-  @NotNull
-  private List<MissionFlightDesk.ShipToday> unitsToday(@NotNull Flight flight) {
-    return missions.shipsToday(flight.flownRouteId(), flight.getFleet(), flight.getShips());
-  }
-
-  @NotNull
-  private static Set<Integer> positionsOf(
-      @NotNull List<MissionFlightDesk.ShipToday> units,
-      @NotNull Predicate<MissionFlightDesk.ShipToday> wanted) {
-    return IntStream.range(0, units.size())
-        .filter(position -> wanted.test(units.get(position)))
-        .boxed()
-        .collect(Collectors.toUnmodifiableSet());
   }
 
   @NotNull
@@ -131,11 +111,13 @@ class FlightShips {
     RouteRequest request = flight.getPlan().getRequest();
     List<RouteShipEntry> entries = new ArrayList<>(request.ships());
     List<RouteJobShip> ships = new ArrayList<>(flight.getShips());
-    List<MissionFlightDesk.ShipToday> units = unitsToday(flight);
+    List<MissionFlightDesk.ShipToday> units =
+        missions.shipsToday(flight.flownRouteId(), flight.getFleet(), flight.getShips());
     for (int ship = 0; ship < units.size(); ship++) {
       RouteShipValues values = units.get(ship).values();
       if (values != null) {
-        RouteShipEntry entry = entries.get(ship).withValues(values);
+        RouteShipEntry today = entries.get(ship).withValues(values);
+        RouteShipEntry entry = today.quantumDriveId() == null ? today : today.withoutOwnDrive();
         entries.set(ship, entry);
         ships.set(ship, resolver.describe(List.of(entry), memberId).getFirst());
       }
@@ -186,6 +168,29 @@ class FlightShips {
     Today {
       gone = Set.copyOf(gone);
       changed = Set.copyOf(changed);
+    }
+
+    /**
+     * Reads the numbers off the units of a mission flight.
+     *
+     * @param units one entry per ship
+     * @return what became of them
+     */
+    @NotNull
+    static Today of(@NotNull List<MissionFlightDesk.ShipToday> units) {
+      return new Today(
+          positionsOf(units, MissionFlightDesk.ShipToday::gone),
+          positionsOf(units, MissionFlightDesk.ShipToday::changed));
+    }
+
+    @NotNull
+    private static Set<Integer> positionsOf(
+        @NotNull List<MissionFlightDesk.ShipToday> units,
+        @NotNull Predicate<MissionFlightDesk.ShipToday> wanted) {
+      return IntStream.range(0, units.size())
+          .filter(position -> wanted.test(units.get(position)))
+          .boxed()
+          .collect(Collectors.toUnmodifiableSet());
     }
   }
 }

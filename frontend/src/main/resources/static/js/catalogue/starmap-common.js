@@ -17,6 +17,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { busyWhile } from '/js/kernel/krt-busy.js';
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { localisedName } from '/js/kernel/krt-localised-name.js';
 import { byId as $, dictionaryLabels, jsonReader } from '/js/catalogue/catalogue-link-admin.js';
@@ -36,13 +37,6 @@ export const t = dictionaryLabels(() => window.krtStarmapI18n, 'krtStarmapI18n')
 export const readJson = jsonReader(() => t('loadError'));
 
 /**
- * The current read owning each list's loading state.
- *
- * @type {WeakMap<HTMLElement, object>}
- */
-const pendingListReads = new WeakMap();
-
-/**
  * Announces a list's current read until its result has rendered or failed.
  *
  * @param {string} target the result container's id
@@ -50,17 +44,7 @@ const pendingListReads = new WeakMap();
  */
 export function readList(target, read) {
     const body = $(target);
-    const ticket = {};
-    if (body) {
-        pendingListReads.set(body, ticket);
-        body.setAttribute('aria-busy', 'true');
-    }
-    read().finally(() => {
-        if (body && pendingListReads.get(body) === ticket) {
-            pendingListReads.delete(body);
-            body.setAttribute('aria-busy', 'false');
-        }
-    });
+    void (body ? busyWhile(body, read) : read());
 }
 
 /**

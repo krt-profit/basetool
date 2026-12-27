@@ -93,10 +93,7 @@ public class MissionFlights implements MissionEndObserver {
     UUID routeId = route.getId();
     List<FlownUnit> fleet = route.flyingUnits();
     desk.requireFlyer(routeId, fleet, owner.memberId());
-    if (mission.finished()) {
-      throw new TradeRouteProblemException(
-          TradeRouteProblemCode.TRADE_ROUTE_BASE_NOT_USABLE, "error.traderoute.mission.over");
-    }
+    MissionRouteFreeze.requireOpen(mission);
     return flights.start(owner, routeId, startId, route.getContent(), fleet);
   }
 
