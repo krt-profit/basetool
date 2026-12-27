@@ -21,6 +21,7 @@
 
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtHtml } from '/js/kernel/krt-html.js';
+import { krtModal } from '/js/kernel/krt-modal.js';
 import { showFrontendErrorToast } from '/js/kernel/toast.js';
 import { KnownRoutes } from '/js/traderoute/known-routes.js';
 import { missionList } from '/js/traderoute/mission-list.js';
@@ -139,6 +140,11 @@ function sourceOf(searched) {
     return kind === 'code'
         ? { shareCode: /** @type {HTMLInputElement} */ (dialogPart('code')).value.trim() }
         : { [NAMED[kind]]: /** @type {HTMLSelectElement} */ (dialogPart('route')).value };
+}
+
+/** Closes the dialog without adding a route. */
+export function closeAddDialog() {
+    krtModal.close(`${ADD_DIALOG}-modal`);
 }
 
 /**

@@ -60,6 +60,8 @@ const FLOWN_ON = ['TRADE_ROUTE_FLIGHT_CHANGED', STALE];
  * @property {HTMLButtonElement | null} submitter the pressed button
  * @property {(stored: Stored) => void} onStored hears of the answer
  * @property {(own: Line) => void} onFound hears of the stored route when its answer was lost
+ * @property {(code: string | undefined) => boolean} [onRefused] hears why the route is not stored; true
+ *     when the dialog says so itself
  */
 
 /**
@@ -135,6 +137,7 @@ export async function storeRoute(dialog, known, storing) {
                 return look(false);
             },
             onError: async (_status, body) => {
+                if (storing.onRefused?.(body?.code)) return true;
                 if (renew && FLOWN_ON.includes(body?.code)) {
                     const reason = await renew();
                     if (known.isUnanswered) await look(false);

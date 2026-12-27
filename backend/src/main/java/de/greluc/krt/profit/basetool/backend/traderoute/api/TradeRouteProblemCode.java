@@ -152,7 +152,12 @@ public enum TradeRouteProblemCode implements ProblemCode {
   TRADE_ROUTE_FLEET_UNIT_WITHOUT_SHIP(HttpStatus.BAD_REQUEST),
 
   /** The fleet's ships are no longer the ones the route was computed for (REQ-TRADE-099). */
-  TRADE_ROUTE_FLEET_CHANGED(HttpStatus.CONFLICT);
+  TRADE_ROUTE_FLEET_CHANGED(HttpStatus.CONFLICT),
+
+  /**
+   * The mission is over, so its routes are neither computed, added to nor flown (REQ-TRADE-197).
+   */
+  TRADE_ROUTE_MISSION_FINISHED(HttpStatus.CONFLICT);
 
   /** The status the code is answered with. */
   private final HttpStatus status;

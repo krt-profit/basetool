@@ -66,6 +66,12 @@ const LONGEST_NAME = 80;
 /** The status of a refused budget. */
 const TOO_MANY_REQUESTS = 429;
 
+/** The refusal of a member who is banned from sharing (REQ-LOADOUT-042). */
+const SHARING_BANNED = 'SHARING_BANNED';
+
+/** The faces of the share dialog, of which it shows one. */
+const SHARE_FACES = ['form', 'done', 'banned'];
+
 /**
  * Finds an element the page's template provides.
  *
@@ -441,21 +447,22 @@ export async function deleteRoute(kind, route, onDone) {
 }
 
 /**
- * Shows one of the two views of the share dialog, which takes the line for the messages along.
+ * Shows one face of the share dialog, which takes the line for the messages along.
  *
- * @param {boolean} isShared whether it shows the code and no longer asks for a name
+ * @param {'form' | 'done' | 'banned'} face the face
  */
-function showShareView(isShared) {
+function showShareFace(face) {
     const line = document.querySelector('#route-share-modal [data-dialog-notice]');
-    for (const [view, isShown] of Object.entries({ form: !isShared, done: isShared })) {
-        const part = element(`route-share-${view}`);
-        part.hidden = !isShown;
-        if (line && isShown) part.querySelector('.krt-modal-body')?.append(line);
+    for (const name of SHARE_FACES) {
+        const part = element(`route-share-${name}`);
+        part.hidden = name !== face;
+        if (line && name === face) part.querySelector('.krt-modal-body')?.append(line);
     }
 }
 
 /**
- * Asks for a name, shares a route and then shows its code and link.
+ * Asks for a name, shares a route and then shows its code and link. A member who is banned from
+ * sharing reads that in place of the form.
  *
  * @param {{ source: ComputedRoute } | { savedRouteId: string }} origin what is shared
  * @param {string} title the suggested name
@@ -463,7 +470,7 @@ function showShareView(isShared) {
  */
 export function openShareDialog(origin, title, content) {
     const name = /** @type {HTMLInputElement} */ (element('route-share-name'));
-    showShareView(false);
+    showShareFace('form');
     prefill(name, title);
     const known = new KnownRoutes(sharedList());
     const show = (/** @type {SharedRoute} */ route) => {
@@ -471,7 +478,7 @@ export function openShareDialog(origin, title, content) {
             showFrontendSuccessToast(routeText('share.done'));
             return;
         }
-        showShareView(true);
+        showShareFace('done');
         showShare(/** @type {Required<SharedRoute>} */ (route), dialog);
     };
     const alone = oneAtATime();
@@ -487,6 +494,12 @@ export function openShareDialog(origin, title, content) {
                 submitter,
                 onStored: show,
                 onFound: show,
+                onRefused: (code) => {
+                    if (code !== SHARING_BANNED || !dialog.isShown()) return false;
+                    showShareFace('banned');
+                    element('route-share-banned-close').focus();
+                    return true;
+                },
             });
         }),
     );

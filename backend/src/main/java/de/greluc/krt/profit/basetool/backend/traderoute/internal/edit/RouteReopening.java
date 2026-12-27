@@ -114,7 +114,7 @@ public class RouteReopening {
   /**
    * Plans the cargo of a stored route on today's data and stores nothing.
    *
-   * @param stored the stored route
+   * @param stored the stored route, its ships without the drives the owner of the job may not see
    * @param owner who asks
    * @param echo what the job tells about the ships
    * @return the job
@@ -150,7 +150,10 @@ public class RouteReopening {
     } catch (TradeRouteProblemException refused) {
       return new ReopenedRoute(
           started(
-              notComputable(stored, request, gone, refused, owner), stored, owner, echo, admission),
+              echo.ofStored(notComputable(stored, request, gone, refused, owner)),
+              stored,
+              owner,
+              admission),
           ReopenedRoute.State.NOT_COMPUTABLE);
     }
     Inputs inputs =
@@ -172,7 +175,7 @@ public class RouteReopening {
             inputs,
             (_, stopped) -> compute(edit, inputs, content.getRequest(), refreshed, stopped));
     return new ReopenedRoute(
-        started(task, stored, owner, echo, admission),
+        started(echo.of(task), stored, owner, admission),
         gone.isEmpty() ? ReopenedRoute.State.COMPUTABLE : ReopenedRoute.State.SHIP_AS_TYPE);
   }
 
@@ -261,14 +264,13 @@ public class RouteReopening {
   /** Starts the job once it is admitted, so that a refused one leaves no computation behind. */
   @NotNull
   private RouteJob started(
-      @NotNull RouteTask task,
+      @NotNull RouteTask told,
       @NotNull StoredRoute stored,
       @NotNull JobOwner owner,
-      @NotNull RouteEcho echo,
       @NotNull Consumer<MemberHoldings> admission) {
-    RouteTask told = echo.of(task.withBasedOn(stored.basedOn()));
-    admission.accept(told.holdings());
-    return jobs.start(told, owner);
+    RouteTask task = told.withBasedOn(stored.basedOn());
+    admission.accept(task.holdings());
+    return jobs.start(task, owner);
   }
 
   @NotNull

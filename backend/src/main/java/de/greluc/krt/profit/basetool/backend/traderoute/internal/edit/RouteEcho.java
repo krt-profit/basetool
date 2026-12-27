@@ -48,21 +48,39 @@ public record RouteEcho(@NotNull RouteJobKind kind, @NotNull ConcealedDrives con
    */
   @NotNull
   RouteTask of(@NotNull RouteTask task) {
+    return told(task, shipsOf(task.request(), task.ships()));
+  }
+
+  /**
+   * Hides the concealed drives in the request of a job that answers with the stored plan. Its ships
+   * may be others than those of the request, and their reader gets them without what they may not
+   * see.
+   *
+   * @param task the job's task with the ships of the stored plan
+   * @return the task to start
+   */
+  @NotNull
+  RouteTask ofStored(@NotNull RouteTask task) {
+    return told(task, task.ships());
+  }
+
+  @NotNull
+  private RouteTask told(@NotNull RouteTask task, @NotNull List<RouteJobShip> ships) {
     return new RouteTask(
             kind,
             task.stops(),
             task.fingerprint(),
             task.currentUntil(),
             concealed.without(task.request()),
-            shipsOf(task.request(), task.ships()),
+            ships,
             task.vanished(),
             task.work())
         .withBasedOn(task.basedOn());
   }
 
   /**
-   * Leaves the drives of concealed loadouts out of what a route counts with. A drive chosen for the
-   * route is part of the plan and stays.
+   * Leaves concealed loadouts and their drives out of what a route counts with. A drive chosen for
+   * the route is part of the plan and stays.
    *
    * @param request the request the ships belong to
    * @param ships the ships

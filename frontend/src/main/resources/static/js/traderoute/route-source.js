@@ -57,10 +57,14 @@ import { computedRoute, isStored, keyOf, stateOf } from '/js/traderoute/route-wo
  */
 
 /**
- * The conflicts whose stored route is as the page knows it: the mission's units bring
- * other ships, or today's data cannot plan the route of the flight.
+ * The conflicts whose stored route is as the page knows it: the mission's units bring other ships, the
+ * mission is over, or today's data cannot plan the route of the flight.
  */
-const NO_CONFLICT = ['TRADE_ROUTE_FLEET_CHANGED', 'TRADE_ROUTE_FLIGHT_NOT_PLANNABLE'];
+const NO_CONFLICT = [
+    'TRADE_ROUTE_FLEET_CHANGED',
+    'TRADE_ROUTE_MISSION_FINISHED',
+    'TRADE_ROUTE_FLIGHT_NOT_PLANNABLE',
+];
 
 /**
  * Finds the shown route.

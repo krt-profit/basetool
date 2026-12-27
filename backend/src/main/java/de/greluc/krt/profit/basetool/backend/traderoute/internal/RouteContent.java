@@ -44,7 +44,8 @@ import org.jetbrains.annotations.Nullable;
 /**
  * What a stored route consists of: the request, the snapshot of the route and, copied out of it,
  * what a list shows (REQ-TRADE-080). The member's marks and the comparison with an earlier state
- * belong to the planner and are left out.
+ * belong to the planner and are left out. The route is marked as an estimate only as far as the
+ * ships tell a reason, whoever reads it (REQ-TRADE-104).
  */
 @Embeddable
 @Getter
@@ -99,7 +100,7 @@ public class RouteContent {
       @NotNull String dataVersion) {
     this.request = request;
     this.ships = List.copyOf(ships);
-    this.route = route.withMarks(List.of()).withChange(null);
+    this.route = route.toldWith(this.ships).withMarks(List.of()).withChange(null);
     this.dataVersion = dataVersion;
     this.title = route.title();
     this.stopCount = route.ownStops().size();
@@ -130,7 +131,7 @@ public class RouteContent {
   public RouteContent withoutMemberShips() {
     return new RouteContent(
         withEntries((entry, ship) -> entry.frozen(ship.shipTypeId(), ship.values())),
-        withoutLoadouts(),
+        ships.stream().map(RouteJobShip::asType).toList(),
         route,
         dataVersion);
   }
@@ -146,7 +147,7 @@ public class RouteContent {
   public RouteContent withoutHangarShips() {
     return new RouteContent(
         withEntries((entry, ship) -> entry.hangarShipId() == null ? entry : frozen(entry, ship)),
-        withoutLoadouts(),
+        hangarShipsAsTypes(),
         route,
         dataVersion);
   }
@@ -182,6 +183,23 @@ public class RouteContent {
   }
 
   /**
+   * Copies the content for somebody who may keep the loadouts of their own hangar ships only: the
+   * types with explicit values are copies of other ships and tell nothing of a loadout
+   * (REQ-TRADE-104).
+   *
+   * @return the copy
+   */
+  @NotNull
+  public RouteContent withoutForeignLoadouts() {
+    return new RouteContent(
+        request.withShips(
+            request.ships().stream().map(RouteShipEntry::withoutForeignLoadout).toList()),
+        ships.stream().map(ship -> ship.hangarShipId() == null ? ship.asType() : ship).toList(),
+        route,
+        dataVersion);
+  }
+
+  /**
    * Copies the content for a mission without a fleet: as {@link #withoutHangarShips()}, and the
    * starting capital stays with the member who set it (REQ-TRADE-097). The planned amounts stay.
    *
@@ -207,10 +225,9 @@ public class RouteContent {
   }
 
   @NotNull
-  private List<RouteJobShip> withoutLoadouts() {
+  private List<RouteJobShip> hangarShipsAsTypes() {
     return ships.stream()
-        .map(ship ->
-            new RouteJobShip(ship.shipTypeId(), null, ship.plannedScu(), ship.values(), null))
+        .map(ship -> ship.hangarShipId() == null ? ship.withLoadout(null) : ship.asType())
         .toList();
   }
 

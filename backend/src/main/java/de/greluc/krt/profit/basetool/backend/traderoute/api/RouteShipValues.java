@@ -73,4 +73,13 @@ public record RouteShipValues(
         && containerSizes.equals(other.containerSizes)
         && RouteShipDrive.flySame(drive, other.drive);
   }
+
+  /**
+   * Leaves out what the reasons of an estimated drive say about a loadout (REQ-TRADE-104).
+   *
+   * @return the same values, whose drive stays marked as an estimate
+   */
+  RouteShipValues withoutLoadoutReasons() {
+    return drive == null ? this : withDrive(drive.withoutLoadoutReasons());
+  }
 }

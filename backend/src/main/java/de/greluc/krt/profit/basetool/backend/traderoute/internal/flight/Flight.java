@@ -184,6 +184,16 @@ class Flight extends AbstractEntity<UUID> {
   }
 
   /**
+   * Takes over a plan. Its route is marked as an estimate only as far as the ships tell a reason
+   * (REQ-TRADE-104), so they are set first.
+   *
+   * @param plan the plan
+   */
+  void setPlan(@NotNull FlightPlan plan) {
+    this.plan = plan.toldWith(ships);
+  }
+
+  /**
    * Names the computed route it was started with.
    *
    * @return the job and the place of the route, or {@code null} for a mission flight

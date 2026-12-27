@@ -1857,6 +1857,9 @@ val testCatalogueAdminJs =
     inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
     inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/catalogue"))
     inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-busy.js"),
+    )
+    inputs.file(
       layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-localised-name.js"),
     )
     inputs.file(
