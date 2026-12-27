@@ -295,7 +295,7 @@
     }
 
     .mission-routes .data-table select {
-        min-width: 10rem;
+        min-width: 11.5rem;
     }
 
     /* The dialog is narrower than the headings on one line. */
@@ -710,10 +710,6 @@
 
         .mission-route__fleet [data-fleet-field='reservedScu'] {
             width: 4.5rem;
-        }
-
-        .mission-route__fleet select[data-fleet-drive] {
-            min-width: 9.5rem;
         }
     }
 

@@ -86,6 +86,19 @@ class TradeRoutesE2eTest {
           .map(field => Math.round(field.getBoundingClientRect().width))).size
       """;
 
+  /** Tells how many pixels the drive of a fleet entry has beyond its chosen text. */
+  private static final String FLEET_DRIVE_SPARE =
+      """
+      () => {
+        const select = document.querySelector('[data-fleet-drive]');
+        const { font, paddingLeft, paddingRight } = getComputedStyle(select);
+        const pen = document.createElement('canvas').getContext('2d');
+        pen.font = font;
+        const text = pen.measureText(select.selectedOptions[0].textContent.trim()).width;
+        return select.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight) - text;
+      }
+      """;
+
   /** Tells, while both show, whether the page's line stands clear below the maintenance banner. */
   private static final String LINE_BESIDE_BANNER =
       """
@@ -431,6 +444,15 @@ class TradeRoutesE2eTest {
         assertThat(page.locator("[data-testid='operation-routes']")).containsText(name);
         page.locator("#optab-missions").click();
         PageLayout.assertTidyAt(page, WINDOW_HEIGHT, WINDOW_WIDTHS);
+
+        E2eSupport.navigate(watching, tab + "&lang=de");
+        watching.locator("[data-mission-open]").click();
+        assertThat(watching.locator("[data-fleet-drive]")).isVisible();
+        for (int width : WINDOW_WIDTHS) {
+          watching.setViewportSize(width, WINDOW_HEIGHT);
+          double spare = ((Number) watching.evaluate(FLEET_DRIVE_SPARE)).doubleValue();
+          assertTrue(spare >= 0, "the drive lacks " + -spare + " px at " + width);
+        }
       } catch (RuntimeException | AssertionError failure) {
         E2eSupport.dump(page, "mission-routes");
         E2eSupport.dump(watching, "mission-routes-watching");
