@@ -51,7 +51,7 @@
     }
     .material-grid {
         display: grid;
-        --remove-col: var(--touch-target-dense);
+        --remove-col: var(--icon-button-width);
         grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) var(--remove-col);
         gap: var(--space-3);
         align-items: center;

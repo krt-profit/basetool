@@ -230,6 +230,24 @@ const lists = (answers = {}) =>
         answers,
     });
 
+test('the routes of an operation are busy until they are read or cannot be read', async () => {
+    for (const answer of [{ body: [] }, { status: 500 }]) {
+        const read = later();
+        const page = await openPage({
+            templates: [],
+            around: '<div id="operation-routes" data-operation-id="o"><p id="operation-routes-lost"></p><div id="operation-routes-list"></div></div>',
+            entry: 'operation-routes',
+            root: 'operation-routes',
+            answers: { 'GET /api/proxy/operations/o/trade-routes': () => read.answer },
+        });
+        const list = page.document.getElementById('operation-routes-list');
+        assert.equal(list.getAttribute('aria-busy'), 'true');
+
+        await read.arrive(answer);
+        assert.equal(list.getAttribute('aria-busy'), 'false');
+    }
+});
+
 test('a changed mission draws the routes of an operation around the link in use', async () => {
     const missions = [
         { missionId: 'm', missionName: 'Convoy', routes: [{ id: 'r', name: 'Gold', ships: 1 }] },

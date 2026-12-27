@@ -365,7 +365,9 @@ class ExchangeSavedTradeRoutesTest {
     assertRefused(world.read(SAVED, READ), 404, "TRADE_ROUTES_DISABLED");
   }
 
+  /** Reads the list once uncounted first, so that the count meets no kept data past its age. */
   private long statementsOfTheList() throws Exception {
+    assertAnswers(world.read(SAVED, READ), 200);
     return StatementCounter.preparedBy(() -> assertAnswers(world.read(SAVED, READ), 200));
   }
 

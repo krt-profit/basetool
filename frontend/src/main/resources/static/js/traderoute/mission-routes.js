@@ -19,6 +19,7 @@
 
 /** The tab "Routen" of a mission (REQ-TRADE-112, REQ-TRADE-113, REQ-TRADE-185). */
 
+import { busyWhile } from '/js/kernel/krt-busy.js';
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { patchHtml } from '/js/kernel/krt-patch.js';
@@ -127,7 +128,8 @@ class MissionRoutesTab {
 
     /** Reads the mission's routes and draws them in place, and the flights that show, also without them. */
     async refresh() {
-        if (await this.readRoutes()) await this.readFlights();
+        const isNewest = await busyWhile(tabPart('crew'), () => this.readRoutes());
+        if (isNewest) await this.readFlights();
     }
 
     /**
@@ -139,7 +141,9 @@ class MissionRoutesTab {
         /** @type {MissionRoutes} */
         let routes;
         try {
-            routes = await krtFetch.getJson(this.url, { key: 'mission-routes' });
+            routes = await busyWhile(tabPart('list'), () =>
+                krtFetch.getJson(this.url, { key: 'mission-routes' }),
+            );
         } catch (error) {
             const lost = /** @type {Error} */ (error).name !== 'AbortError';
             tabPart('lost').hidden = !lost;
@@ -426,7 +430,7 @@ class MissionRoutesTab {
         });
         tabPart('crew').addEventListener('click', (event) => {
             const button = /** @type {HTMLElement} */ (event.target).closest('button');
-            if (button?.hasAttribute('data-mission-crew-retry')) void this.readPlans();
+            if (button?.hasAttribute('data-mission-crew-retry')) void this.refresh();
             const { missionFlight, missionFlown } = button?.dataset ?? {};
             const card = /** @type {HTMLElement | null | undefined} */ (
                 button?.closest('[data-mission-crew]')
