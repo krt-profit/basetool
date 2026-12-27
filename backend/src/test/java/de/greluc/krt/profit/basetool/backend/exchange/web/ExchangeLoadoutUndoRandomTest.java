@@ -59,10 +59,10 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.web.context.WebApplicationContext;
 
 /**
- * Random writes of a member and two clients to one ship and its loadouts, then random undos of the
- * member and an administrator, each compared with {@link ExchangeLoadoutUndoModel}; and undos run
- * by run compared with one undo of all runs, without a model (REQ-LXCH-008). A seed always makes
- * the same writes. Writes commit.
+ * Random writes of a member and two clients to one ship, its loadouts and their shares, then random
+ * undos of the member and an administrator, each compared with {@link ExchangeLoadoutUndoModel};
+ * and undos run by run compared with one undo of all runs, without a model (REQ-LXCH-008). A seed
+ * always makes the same writes. Writes commit.
  */
 @SpringBootTest
 class ExchangeLoadoutUndoRandomTest {
@@ -78,6 +78,9 @@ class ExchangeLoadoutUndoRandomTest {
   /** One scenario in this many starts with the undo of a lost mark. */
   private static final int LOSES_THE_MARK_EVERY = 5;
 
+  /** One write in this many is followed by the start or the end of a share. */
+  private static final int SHARES_EVERY = 3;
+
   /** How often {@link #everyUndo_endsAsTheSpecificationSays} meets each case at least. */
   private static final Map<Case, Integer> AT_LEAST =
       Map.ofEntries(
@@ -91,13 +94,16 @@ class ExchangeLoadoutUndoRandomTest {
           entry(Case.BOTH_CLIENTS, 25),
           entry(Case.OLDER_FIRST, 7),
           entry(Case.SEVERAL_OPS, 36),
-          entry(Case.SHIPS_ONLY, 3));
+          entry(Case.SHIPS_ONLY, 2),
+          entry(Case.SHARE_ENDED, 11),
+          entry(Case.SHARE_LEFT, 3),
+          entry(Case.KEPT_FOR_SHARE, 6));
 
   /**
    * How often {@link #undoneRunByRun_theMarkEndsAsAfterOneUndoOfAllRuns} meets each case at least.
    */
   private static final Map<Case, Integer> RUN_BY_RUN_AT_LEAST =
-      Map.of(Case.ENDS_ACTIVE, 18, Case.TYPE_BACK, 53, Case.MARK_BACK, 122);
+      Map.of(Case.ENDS_ACTIVE, 18, Case.TYPE_BACK, 53, Case.MARK_BACK, 122, Case.SHARE_ENDED, 54);
 
   private static final List<Write> MEMBER_WRITES =
       List.of(Write.CREATE, Write.RENAME, Write.DELETE, Write.MARK, Write.MARK, Write.MARK);
@@ -234,7 +240,16 @@ class ExchangeLoadoutUndoRandomTest {
     SEVERAL_OPS,
 
     /** An administrator takes back the client's writes to ships alone. */
-    SHIPS_ONLY
+    SHIPS_ONLY,
+
+    /** An undo ends a share the client started. */
+    SHARE_ENDED,
+
+    /** An undo ends one share and leaves another. */
+    SHARE_LEFT,
+
+    /** A loadout the client created stays because somebody else shares it. */
+    KEPT_FOR_SHARE
   }
 
   /** What a write does. */
@@ -251,6 +266,10 @@ class ExchangeLoadoutUndoRandomTest {
 
     private final int seed;
     private final Random random;
+
+    /** Decides about shares alone, so that they leave the other writes of a seed as they are. */
+    private final Random sharing;
+
     private final ExchangeLoadoutUndoScene scene;
     private final ExchangeLoadoutUndoModel model = new ExchangeLoadoutUndoModel(stage.type);
 
@@ -272,6 +291,7 @@ class ExchangeLoadoutUndoRandomTest {
     private Scenario(int seed) {
       this.seed = seed;
       random = new Random(seed);
+      sharing = new Random(~seed);
       scene =
           new ExchangeLoadoutUndoScene(
               context,
@@ -466,6 +486,7 @@ class ExchangeLoadoutUndoRandomTest {
       if (last != null) {
         ids.put(last, scene.named(last.name()));
       }
+      shareOrEnd(client, run);
     }
 
     private void write(@NotNull Actor by, int run, @NotNull List<Write> choice) throws Exception {
@@ -477,6 +498,36 @@ class ExchangeLoadoutUndoRandomTest {
         case MARK -> mark(by, run, random.nextInt(4) == 0 ? null : pick(stored));
         case RETYPE -> retype(by, run);
       }
+      if (set == null) {
+        shareOrEnd(by, run);
+      }
+    }
+
+    /** Shares one of the loadouts now and then, or ends its share when one runs. */
+    private void shareOrEnd(@NotNull Actor by, int run) throws Exception {
+      List<Loadout> stored = model.stored();
+      if (stored.isEmpty() || sharing.nextInt(SHARES_EVERY) != 0) {
+        return;
+      }
+      Loadout loadout = stored.get(sharing.nextInt(stored.size()));
+      UUID id = ids.get(loadout);
+      if (loadout.isShared()) {
+        trace.add(by + " ends the share of " + loadout.name());
+        if (by == Actor.MEMBER) {
+          scene.memberEndsShare(id);
+        } else {
+          scene.clientEndsShare(stageOf(by), id);
+        }
+        model.endShare(loadout);
+        return;
+      }
+      trace.add(by + " shares " + loadout.name());
+      if (by == Actor.MEMBER) {
+        scene.memberShares(id);
+      } else {
+        scene.clientShares(stageOf(by), id);
+      }
+      model.share(by, run, loadout);
     }
 
     /** Lists the loadouts, the active one and the one active before it more often. */
@@ -609,8 +660,10 @@ class ExchangeLoadoutUndoRandomTest {
               : undoneByMember(stageOf(client), starts.get(run));
       Expected expected = model.undo(client, run, shipsOnly);
       Map<String, UUID> stored = scene.loadouts();
-      String wanted = describe(expected.answer(), guns(model), nameOf(model.active()));
-      String found = describe(answer, new TreeMap<>(scene.guns()), activeName());
+      String wanted =
+          describe(expected.answer(), guns(model), nameOf(model.active()), sharedNames(model));
+      String found =
+          describe(answer, new TreeMap<>(scene.guns()), activeName(), scene.sharedNames());
       List<String> misplaced = misplacedNames(stored);
       if (!wanted.equals(found) || !misplaced.isEmpty()) {
         return "seed %d%n  %s%n  expected %s%n  found    %s%n  names on another loadout %s"
@@ -635,6 +688,10 @@ class ExchangeLoadoutUndoRandomTest {
       count(Case.TYPE_BACK, expected.typeReturned());
       count(Case.MARK_BACK, expected.markReturned());
       count(Case.SHIPS_ONLY, shipsOnly && expected.answer().restored() > 0);
+      boolean sharesEnded = expected.answer().endedShares() > 0;
+      count(Case.SHARE_ENDED, sharesEnded);
+      count(Case.SHARE_LEFT, sharesEnded && !sharedNames(model).isEmpty());
+      count(Case.KEPT_FOR_SHARE, expected.keptForShare());
     }
 
     /**
@@ -661,7 +718,8 @@ class ExchangeLoadoutUndoRandomTest {
               .map(skipped -> skipped(skipped.resource(), skipped.label(), skipped.reason()))
               .sorted()
               .toList(),
-          result.inactiveLoadouts());
+          result.inactiveLoadouts(),
+          result.endedShares());
     }
 
     private @NotNull Answer undoneByAdministrator(
@@ -684,7 +742,8 @@ class ExchangeLoadoutUndoRandomTest {
                       skipped.reason().name()))
               .sorted()
               .toList(),
-          labels.restoredLoadouts(outcome.inactive()).values().stream().sorted().toList());
+          labels.restoredLoadouts(outcome.inactive()).values().stream().sorted().toList(),
+          outcome.endedShares());
     }
 
     private @Nullable String activeName() {
@@ -728,12 +787,19 @@ class ExchangeLoadoutUndoRandomTest {
         .collect(Collectors.toMap(Loadout::name, Loadout::gun, (one, _) -> one, TreeMap::new));
   }
 
+  private static @NotNull List<String> sharedNames(@NotNull ExchangeLoadoutUndoModel model) {
+    return model.stored().stream().filter(Loadout::isShared).map(Loadout::name).sorted().toList();
+  }
+
   private static @Nullable String nameOf(@Nullable Loadout loadout) {
     return loadout == null ? null : loadout.name();
   }
 
   private static @NotNull String describe(
-      @NotNull Answer answer, @NotNull TreeMap<String, UUID> guns, @Nullable String active) {
-    return "%s, loadouts %s, active %s".formatted(answer, guns, active);
+      @NotNull Answer answer,
+      @NotNull TreeMap<String, UUID> guns,
+      @Nullable String active,
+      @NotNull List<String> shared) {
+    return "%s, loadouts %s, active %s, shared %s".formatted(answer, guns, active, shared);
   }
 }

@@ -19,6 +19,8 @@
 
 package de.greluc.krt.profit.basetool.backend.exchange.web;
 
+import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeLoadoutStage.LOADOUTS;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -32,6 +34,7 @@ import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCommands;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCreateRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutDraft;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutLabelRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutSharing;
 import de.greluc.krt.profit.basetool.backend.loadout.api.SlotEntryRequest;
 import java.sql.Timestamp;
 import java.time.Duration;
@@ -67,6 +70,7 @@ final class ExchangeLoadoutUndoScene {
 
   private final MockMvc mockMvc;
   private final LoadoutCommands commands;
+  private final LoadoutSharing sharing;
   private final ExchangeUndoService undoService;
   private final ExchangeClientRepository clients;
   private final TransactionTemplate transactions;
@@ -98,6 +102,7 @@ final class ExchangeLoadoutUndoScene {
             .addFilters(context.getBean(FilterChainProxy.class))
             .build();
     commands = context.getBean(LoadoutCommands.class);
+    sharing = context.getBean(LoadoutSharing.class);
     undoService = context.getBean(ExchangeUndoService.class);
     clients = context.getBean(ExchangeClientRepository.class);
     transactions = context.getBean(TransactionTemplate.class);
@@ -108,18 +113,25 @@ final class ExchangeLoadoutUndoScene {
   }
 
   /**
-   * Starts the next run. The writes journaled since the last call move to an hour of their own in
-   * the past, so a step of the database's clock never puts one on the wrong side of a run's start.
+   * Starts the next run. The writes journaled and the shares started since the last call move to an
+   * hour of their own in the past, so a step of the database's clock never puts one on the wrong
+   * side of a run's start.
    *
    * @return a time after every write so far and before the next one
    */
   @NotNull
   Instant now() {
-    jdbc.update(
-        "UPDATE exchange_journal SET recorded_at = ? WHERE user_id = ? AND recorded_at > ?",
-        Timestamp.from(lastStart.plus(HALF_A_RUN)),
-        member,
-        Timestamp.from(firstStart.plus(LONGEST_SCENE)));
+    for (String update :
+        List.of(
+            "UPDATE exchange_journal SET recorded_at = ? WHERE user_id = ? AND recorded_at > ?",
+            "UPDATE exchange_share_origin SET created_at = ?"
+                + " WHERE user_id = ? AND created_at > ?")) {
+      jdbc.update(
+          update,
+          Timestamp.from(lastStart.plus(HALF_A_RUN)),
+          member,
+          Timestamp.from(firstStart.plus(LONGEST_SCENE)));
+    }
     lastStart = lastStart.plus(HALF_A_RUN).plus(HALF_A_RUN);
     return lastStart;
   }
@@ -183,6 +195,68 @@ final class ExchangeLoadoutUndoScene {
    */
   void memberMarks(@Nullable UUID loadout) {
     commands.changeActive(member, ship, new ActiveLoadoutRequest(loadout, markVersion()));
+  }
+
+  /**
+   * Lets the member share a loadout.
+   *
+   * @param loadout the loadout
+   */
+  void memberShares(@NotNull UUID loadout) {
+    sharing.share(member, loadout);
+  }
+
+  /**
+   * Lets the member end the share of a loadout.
+   *
+   * @param loadout the loadout
+   */
+  void memberEndsShare(@NotNull UUID loadout) {
+    sharing.end(member, loadout);
+  }
+
+  /**
+   * Lets a client share a loadout.
+   *
+   * @param by the client's stage
+   * @param loadout the loadout
+   * @throws Exception when the request cannot be performed
+   */
+  void clientShares(@NotNull ExchangeLoadoutStage by, @NotNull UUID loadout) throws Exception {
+    clientPosts(by, loadout, "/share");
+  }
+
+  /**
+   * Lets a client end the share of a loadout.
+   *
+   * @param by the client's stage
+   * @param loadout the loadout
+   * @throws Exception when the request cannot be performed
+   */
+  void clientEndsShare(@NotNull ExchangeLoadoutStage by, @NotNull UUID loadout) throws Exception {
+    clientPosts(by, loadout, "/share/end");
+  }
+
+  private void clientPosts(
+      @NotNull ExchangeLoadoutStage by, @NotNull UUID loadout, @NotNull String route)
+      throws Exception {
+    mockMvc
+        .perform(by.relayed(post(LOADOUTS + "/" + loadout + route), member))
+        .andExpect(status().isOk());
+  }
+
+  /**
+   * Reads which of the ship's loadouts are shared.
+   *
+   * @return their names, sorted
+   */
+  @NotNull
+  List<String> sharedNames() {
+    return jdbc.queryForList(
+        "SELECT l.name FROM ship_loadout l JOIN share_code s ON s.target_id = l.id"
+            + " WHERE l.ship_id = ? ORDER BY l.name",
+        String.class,
+        ship);
   }
 
   /**

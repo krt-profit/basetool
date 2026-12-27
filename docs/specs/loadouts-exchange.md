@@ -320,6 +320,9 @@ The ports of the catalogue domains `loadouts` (REQ-CATX-025) and `items` (REQ-CA
   the locks of the loaners and ships. Disconnecting a client ends none, but names their number.
 - **An admin's undo never shows note entries:** not in its counts, the installation picker or the list of
   skipped entries (REQ-XCH-034).
+- **Setting a ship back to its earlier type ends every share of the loadouts on it,** also one the member
+  started, since a change of a ship's type does so wherever it comes from (REQ-LOADOUT-040). Whether the
+  member shared a loadout the client created is decided before that, so such a loadout still stays.
 
 **Acceptance**
 
@@ -347,14 +350,16 @@ The ports of the catalogue domains `loadouts` (REQ-CATX-025) and `items` (REQ-CA
   *`ExchangeLoadoutUndoMarkTest`*
 - [x] A deleted loadout is named as inactive also when the client later deleted one of its own that was
   active. *`ExchangeLoadoutUndoMarkTest`*
-- [x] Random writes of a member and two clients, retypes and change sets with several ops included, and random
-  undos of the member and an administrator, in either order and also for ships alone, end as a model of these
-  rules says. *`ExchangeLoadoutUndoRandomTest`*
+- [x] Random writes of a member and two clients, retypes, shares and change sets with several ops included, and
+  random undos of the member and an administrator, in either order and also for ships alone, end as a model of
+  these rules says: loadouts, marks, running shares and the number of shares ended.
+  *`ExchangeLoadoutUndoRandomTest`*
 - [x] Without a write of the member after the first run, a loadout the undo brings back and a second retype,
   the mark ends on the same loadout whether the runs are undone one by one or at once.
   *`ExchangeLoadoutUndoRandomTest`*
 - [x] A created loadout stays while the member's own share of it runs or an unfinished mission uses it; one
-  only the client shared goes. *`ExchangeLoadoutUndoSharesTest`*
+  only the client shared goes. It stays as well when the undo sets the ship's type back, which ends that share.
+  *`ExchangeLoadoutUndoSharesTest`*
 - [x] An undo ends the shares the client started in the span and no other, and a ban at the same moment
   ends each share once. *`ExchangeLoadoutUndoSharesTest`*
 - [x] An undo waits for the lowest ship or loaner before it locks a higher one.

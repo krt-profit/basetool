@@ -28,7 +28,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
-import java.util.function.Supplier;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -41,7 +40,7 @@ import org.jetbrains.annotations.Nullable;
 final class ExchangeUndoShips {
 
   private final Map<UUID, StoredShipLoadouts> stored;
-  private final Supplier<OthersWork> othersWork;
+  private final OthersWork othersWork;
   private final Map<UUID, Outcome> outcomes = new HashMap<>();
 
   /**
@@ -50,7 +49,7 @@ final class ExchangeUndoShips {
    * @return the ships
    */
   static @NotNull ExchangeUndoShips none() {
-    return new ExchangeUndoShips(Map.of(), () -> OthersWork.NONE);
+    return new ExchangeUndoShips(Map.of(), OthersWork.NONE);
   }
 
   /**
@@ -97,7 +96,7 @@ final class ExchangeUndoShips {
     return loadouts != null
         && loadouts.loadouts().stream()
             .map(StoredLoadout::id)
-            .anyMatch(othersWork.get().loadouts()::contains);
+            .anyMatch(othersWork.loadouts()::contains);
   }
 
   /**
@@ -108,7 +107,7 @@ final class ExchangeUndoShips {
    * @return whether it does
    */
   boolean isUsedByOthers(@NotNull UUID loadoutId) {
-    return othersWork.get().kept().contains(loadoutId);
+    return othersWork.kept().contains(loadoutId);
   }
 
   /**

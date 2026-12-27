@@ -30,13 +30,14 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
  * What REQ-LXCH-008 says about one ship whose loadouts a member and two clients name and mark in
- * turn, told from who did what when. The clients also give the ship another type. It knows neither
- * counters nor journal rows.
+ * turn, told from who did what when. All three share loadouts and end shares, and the clients also
+ * give the ship another type. It knows neither counters nor journal rows.
  */
 final class ExchangeLoadoutUndoModel {
 
@@ -82,6 +83,12 @@ final class ExchangeLoadoutUndoModel {
     private final UUID gun;
     private boolean stored = true;
 
+    /** Who started the running share, or {@code null} while none runs. */
+    private Actor sharedBy;
+
+    /** The client's run that started it. */
+    private int sharedIn;
+
     private Loadout(@NotNull String name, @NotNull UUID gun) {
       this.name = name;
       this.gun = gun;
@@ -95,6 +102,15 @@ final class ExchangeLoadoutUndoModel {
     @NotNull
     String name() {
       return name;
+    }
+
+    /**
+     * Tells whether a share of the loadout runs.
+     *
+     * @return whether it does
+     */
+    boolean isShared() {
+      return sharedBy != null;
     }
 
     /**
@@ -176,8 +192,13 @@ final class ExchangeLoadoutUndoModel {
    * @param restored how many entries it sets back
    * @param skipped each entry it leaves alone with the reason, sorted
    * @param inactive the name of the deleted loadout that came back but is not active again, or none
+   * @param endedShares how many shares it ends, each of them a restored entry
    */
-  record Answer(int restored, @NotNull List<String> skipped, @NotNull List<String> inactive) {}
+  record Answer(
+      int restored,
+      @NotNull List<String> skipped,
+      @NotNull List<String> inactive,
+      int endedShares) {}
 
   /**
    * What an undo does.
@@ -186,9 +207,14 @@ final class ExchangeLoadoutUndoModel {
    * @param activeReturned whether a deleted loadout that came back is active
    * @param typeReturned whether the ship has its earlier type again
    * @param markReturned whether a mark the client set is back where it was
+   * @param keptForShare whether a loadout the client created stays because somebody else shares it
    */
   record Expected(
-      @NotNull Answer answer, boolean activeReturned, boolean typeReturned, boolean markReturned) {}
+      @NotNull Answer answer,
+      boolean activeReturned,
+      boolean typeReturned,
+      boolean markReturned,
+      boolean keptForShare) {}
 
   private static final String LOADOUT = "LOADOUT";
   private static final String SHIP = "SHIP";
@@ -283,7 +309,28 @@ final class ExchangeLoadoutUndoModel {
   }
 
   /**
-   * Deletes a loadout and with it the mark it has.
+   * Shares a loadout that is not shared.
+   *
+   * @param by who
+   * @param run the client's run
+   * @param loadout the loadout
+   */
+  void share(@NotNull Actor by, int run, @NotNull Loadout loadout) {
+    loadout.sharedBy = by;
+    loadout.sharedIn = run;
+  }
+
+  /**
+   * Ends the share of a loadout, whoever started it.
+   *
+   * @param loadout the loadout
+   */
+  void endShare(@NotNull Loadout loadout) {
+    loadout.sharedBy = null;
+  }
+
+  /**
+   * Deletes a loadout and with it the mark and the share it has.
    *
    * @param by who
    * @param run the client's run
@@ -293,6 +340,7 @@ final class ExchangeLoadoutUndoModel {
     changes.add(new Change(++clock, run, by, loadout, loadout.name, null));
     loadout.stored = false;
     stored.remove(loadout);
+    endShare(loadout);
     if (active == loadout) {
       moves.add(new Move(clock, run, by, loadout, Cause.DELETE, clock));
       active = null;
@@ -313,7 +361,7 @@ final class ExchangeLoadoutUndoModel {
   }
 
   /**
-   * Gives the ship another type, which leaves no loadout active.
+   * Gives the ship another type, which leaves no loadout active and ends every share.
    *
    * @param by who
    * @param run the client's run
@@ -322,6 +370,7 @@ final class ExchangeLoadoutUndoModel {
   void retype(@NotNull Actor by, int run, @NotNull UUID to) {
     retypes.add(new Retype(++clock, run, by, type, to));
     type = to;
+    stored.forEach(this::endShare);
     if (active != null) {
       moves.add(new Move(clock, run, by, active, Cause.RETYPE, clock));
       active = null;
@@ -339,6 +388,11 @@ final class ExchangeLoadoutUndoModel {
   @NotNull
   Expected undo(@NotNull Actor client, int run, boolean shipsOnly) {
     final List<String> reasons = new ArrayList<>();
+    final Set<Loadout> sharedByOthers =
+        stored.stream()
+            .filter(loadout -> loadout.isShared() && loadout.sharedBy != client)
+            .collect(Collectors.toSet());
+    final int endedShares = shipsOnly ? 0 : endShares(client, run);
     List<Retype> retyped =
         retypes.stream()
             .filter(retype -> retype.by == client && retype.run >= run && !retype.undone)
@@ -361,7 +415,8 @@ final class ExchangeLoadoutUndoModel {
             .filter(move -> move.by == client && move.run >= run && !move.undone)
             .filter(move -> !shipsOnly || move.cause == Cause.RETYPE)
             .toList();
-    int restored = typeReturns ? 1 : 0;
+    int restored = endedShares + (typeReturns ? 1 : 0);
+    boolean keptForShare = false;
     Set<Loadout> own = new HashSet<>();
     List<List<Change>> returning = new ArrayList<>();
     for (List<Change> group :
@@ -374,6 +429,9 @@ final class ExchangeLoadoutUndoModel {
         reasons.add(skipped(LOADOUT, last.name(), CHANGED));
       } else if (!created) {
         returning.add(group);
+      } else if (sharedByOthers.contains(last.loadout)) {
+        reasons.add(skipped(LOADOUT, last.name(), CHANGED));
+        keptForShare = true;
       } else {
         if (last.after != null) {
           delete(Actor.UNDO, run, last.loadout);
@@ -397,10 +455,22 @@ final class ExchangeLoadoutUndoModel {
         inactiveAgain(others, moved, typeReturns, own, again).stream().map(Loadout::name).toList();
     int marksReturned = returnMark(others, moved, typeReturns, again, reasons);
     return new Expected(
-        new Answer(restored + marksReturned, reasons.stream().sorted().toList(), inactive),
+        new Answer(
+            restored + marksReturned, reasons.stream().sorted().toList(), inactive, endedShares),
         active != null && again.containsValue(active),
         typeReturns,
-        marksReturned > 0);
+        marksReturned > 0,
+        keptForShare);
+  }
+
+  /** Ends the shares a client started from one run on and tells how many there were. */
+  private int endShares(@NotNull Actor client, int run) {
+    List<Loadout> shared =
+        stored.stream()
+            .filter(loadout -> loadout.sharedBy == client && loadout.sharedIn >= run)
+            .toList();
+    shared.forEach(this::endShare);
+    return shared.size();
   }
 
   /**
@@ -532,6 +602,7 @@ final class ExchangeLoadoutUndoModel {
     if (!type.equals(to)) {
       retypes.add(new Retype(++clock, 0, Actor.UNDO, type, to));
       type = to;
+      stored.forEach(this::endShare);
     }
   }
 

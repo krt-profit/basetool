@@ -33,7 +33,6 @@ import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.stereotype.Component;
-import org.springframework.util.function.SingletonSupplier;
 
 /** Locks every ship an undo touches at its start, so that no later step waits for one. */
 @Component
@@ -49,7 +48,9 @@ class ExchangeUndoShipLocks {
 
   /**
    * Takes the member's loaner locks, then the ships, their mission units and their active marks,
-   * each in ascending id order, and reads what loadouts the ships hold.
+   * each in ascending id order, and reads what loadouts the ships hold and which of them others
+   * wrote or use. That is read here because setting a ship's type back ends the shares that tell
+   * it.
    *
    * @param member the member
    * @param clientId the client whose writes are undone
@@ -86,10 +87,9 @@ class ExchangeUndoShipLocks {
     Map<UUID, StoredShipLoadouts> stored = loadouts.onShips(member, held);
     return new ExchangeUndoShips(
         stored,
-        SingletonSupplier.of(() ->
-            clientWork.othersOf(
-                member,
-                clientId,
-                stored.values().stream().flatMap(ship -> ship.loadouts().stream()).toList())));
+        clientWork.othersOf(
+            member,
+            clientId,
+            stored.values().stream().flatMap(ship -> ship.loadouts().stream()).toList()));
   }
 }

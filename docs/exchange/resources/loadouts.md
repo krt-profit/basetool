@@ -219,8 +219,9 @@ comes back under a new `loadoutId` with its slots, without its notes and its sha
 when it was active, unless somebody else moved the ship's active mark since.
 Loadouts you created go, unless the member shared one or chose it for an open mission, and names you
 gave from one loadout to another go back. **The shares you started in that span end**, so their codes
-stop working; a share the member started stays. A ship you deleted
-returns with its loadouts as they were before your first write to them.
+stop working; a share the member started stays. Only when the undo sets a ship back to its earlier
+type does every share of the loadouts on it end, as with every change of a ship's type. A ship you
+deleted returns with its loadouts as they were before your first write to them.
 
 ## Private notes — `GET` and `POST /exchange/v1/me/loadouts/{id}/notes`
 
@@ -287,7 +288,8 @@ diagnostics. The feed carries the code of a running share with `exchange.loadout
 
 Sharing and ending take no body. Sharing a loadout that is shared already answers with the running
 code. That share stays the member's when the member started it, and an undo of your writes leaves it
-alone. Ending a share that does not run succeeds and changes nothing.
+alone, unless it sets the ship back to its earlier type. Ending a share that does not run succeeds
+and changes nothing.
 
 `open` takes `{"code": "k7m2p-q9xwb"}` and answers `{kind, loadout?}`. For `LOADOUT` the `loadout`
 carries `name`, `shipTypeBt`, `buildVersion`, `dormant`, `paint`, `slots` and `weaponGroups` as in the
