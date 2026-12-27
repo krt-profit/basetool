@@ -31,6 +31,10 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeClientSta
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeSettings;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeSettingsRepository;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.KnownExchangeClients;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCommands;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCreateRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutDraft;
+import de.greluc.krt.profit.basetool.backend.loadout.api.SlotEntryRequest;
 import de.greluc.krt.profit.basetool.backend.platform.api.ActingMemberHeader;
 import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import java.util.EnumSet;
@@ -74,6 +78,7 @@ final class ExchangeLoadoutStage {
           ExchangeCapability.LOADOUTS_SHARE);
 
   private final JdbcTemplate jdbc;
+  private final LoadoutCommands commands;
   private final ExchangeSettingsRepository settings;
   private final CommittedRows committed;
   private final boolean wasEnabled;
@@ -97,6 +102,7 @@ final class ExchangeLoadoutStage {
   ExchangeLoadoutStage(@NotNull ApplicationContext context, @NotNull CommittedRows committed) {
     this.committed = committed;
     jdbc = context.getBean(JdbcTemplate.class);
+    commands = context.getBean(LoadoutCommands.class);
     settings = context.getBean(ExchangeSettingsRepository.class);
     ExchangeClient registered = new ExchangeClient();
     registered.setClientId(client);
@@ -252,6 +258,60 @@ final class ExchangeLoadoutStage {
         ship,
         ship,
         name);
+  }
+
+  /**
+   * Creates a loadout as its owner.
+   *
+   * @param owner the member
+   * @param ship the ship
+   * @param name its name
+   * @param gun the gun in its nose, or {@code null} for an empty loadout
+   * @return its id
+   */
+  @NotNull
+  UUID armed(@NotNull UUID owner, @NotNull UUID ship, @NotNull String name, @Nullable UUID gun) {
+    List<SlotEntryRequest> entries =
+        gun == null ? List.of() : List.of(new SlotEntryRequest(NOSE, gun, null, null, null));
+    return commands
+        .createFilled(
+            owner,
+            ship,
+            new LoadoutDraft(new LoadoutCreateRequest(name, null), null, entries, List.of()))
+        .id();
+  }
+
+  /**
+   * Builds the op that sets the gun in the nose of a loadout as it is stored now.
+   *
+   * @param loadout the loadout
+   * @param gun the gun, or {@code null} to reset the slot
+   * @return the op
+   */
+  @NotNull
+  String noseOp(@NotNull UUID loadout, @Nullable UUID gun) {
+    return "{\"op\":\"slots\",\"loadoutId\":\"%s\",\"slotsVersion\":%d,\"slots\":[%s]}"
+        .formatted(
+            loadout,
+            jdbc.queryForObject(
+                "SELECT equipment_version FROM ship_loadout WHERE id = ?", Long.class, loadout),
+            "{\"slot\":\"%s\",\"itemBt\":%s}"
+                .formatted(NOSE, gun == null ? null : "\"" + gun + "\""));
+  }
+
+  /**
+   * Lists the guns in the loadouts of a ship.
+   *
+   * @param ship the ship
+   * @return the items, by the names of their loadouts
+   */
+  @NotNull
+  List<UUID> guns(@NotNull UUID ship) {
+    return jdbc.queryForList(
+        "SELECT e.item_id FROM ship_loadout_entry e JOIN ship_loadout l ON l.id = e.loadout_id"
+            + " WHERE l.ship_id = ? ORDER BY l.name",
+        UUID.class,
+        ship);
   }
 
   /**

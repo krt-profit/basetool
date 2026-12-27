@@ -192,8 +192,9 @@ The ports of the catalogue domains `loadouts` (REQ-CATX-025) and `items` (REQ-CA
   other set takes the ships and marks alone. Each ship is waited for at most 1.5 s as well. Past either
   bound the set answers `409 HANGAR_LOANERS_BUSY` and changes nothing.
 - **After the marks a set holds every item its ops name,** in one statement in ascending order of the ids. A
-  catalogue merge locks its two items in that order (REQ-LOADOUT-020), so the set waits for it before it holds
-  one of them.
+  catalogue merge locks its two items in that order (REQ-LOADOUT-020) and gives way to a write it has to wait
+  for (REQ-DATA-034). The set waits for a held item at most 1.5 s, since it keeps the member's ships locked
+  meanwhile. Past that, as during a P4K import, it answers `409 PESSIMISTIC_LOCK` and changes nothing.
 - Moving an entry has no op: a client sets the target and resets the source.
 - A first sync links before it creates, as for ships (REQ-XCH-017). It may span several sets, and then
   links across all of them before it creates. It never sets the active mark.
@@ -217,6 +218,10 @@ The ports of the catalogue domains `loadouts` (REQ-CATX-025) and `items` (REQ-CA
   *`ExchangeLoadoutWriteControllerTest`*
 - [x] A set that names two items of a merge, the one the merge locks last first, waits for the merge and then
   writes both loadouts. *`ExchangeLoadoutItemRaceTest`*
+- [x] A set behind a merge refuses the op that names the retired item and stores the others.
+  *`ExchangeLoadoutItemMergeTest`*
+- [x] A set whose item stays locked is refused after 1.5 s with `409 PESSIMISTIC_LOCK`, stores nothing and frees
+  the ships; sent again once the item is free, it is stored. *`ExchangeLoadoutItemMergeTest`*
 
 #### REQ-LXCH-007 — Notes are read and written on their own
 
@@ -245,21 +250,23 @@ The ports of the catalogue domains `loadouts` (REQ-CATX-025) and `items` (REQ-CA
   loadouts it sets back at its start, in the ascending order of REQ-LXCH-006. When it sets a ship or a
   loaner back, it locks every ship of the member and then their mission units, since the end of the undo can
   end or change any loaner. The marks of the locked ships follow in the same order.
-- **An undo holds the items it can write once, before every other row:** those of the loadouts that can
-  return and those of the personal and shared stock it sets back, in one statement by id, right after the
-  member's undo lock (REQ-XCH-022). A catalogue item merge locks its two items in that order. A change
+- **An undo takes the locks that are not rows first:** the member's undo lock (REQ-XCH-022), then the
+  Profit hierarchy's shared lock when it ends shares or sets stock, shared stock or refinery orders back
+  (REQ-PATCH-065), then the member's sharing lock (REQ-LOADOUT-042) when it ends shares. While it waits for
+  one of them it holds no item, so it keeps no merge and no import away.
+- **Then an undo holds the items it can write once, before every other row:** those of the loadouts that can
+  return and those of the personal and shared stock it sets back, in one statement by id. A change
   set holds its items after its ships instead (REQ-LXCH-006). The two orders never wait for each other,
-  since both only keep a merge away; beside a merge of two of these items one of the three can be
-  cancelled as a deadlock, and it then changes nothing.
+  since both only keep a merge away. A merge that waits for an undo or a change set gives way and is tried
+  again, so both go on beside it but for the narrow case REQ-DATA-034 names.
 - **An undo moves nothing to the item another was merged into.** A loadout that names the item at the
   merge follows it to the item that stays (REQ-LOADOUT-020), so an undo leaves it alone as
   `CHANGED_AFTERWARDS`, even one the client only renamed; a loadout the client created stays, and a
   ship it created stays with it as `HOLDS_OWN_LOADOUTS`. A loadout that comes back from the journal
   returns without the part. Stock is left alone as `GONE` or `CHANGED_AFTERWARDS`, named by the
   item or material that stays.
-- **An undo locks the refinery orders it sets back before any stock row or ship,** after the items, the
-  Profit hierarchy's shared lock (REQ-PATCH-065), since a patch change takes stock and ships under its
-  exclusive one, and the member's sharing lock (REQ-LOADOUT-042) when it ends shares.
+- **An undo locks the refinery orders it sets back before any stock row or ship,** after the items, since a
+  patch change takes stock and ships under the exclusive hierarchy lock (REQ-PATCH-065).
 - **The loadouts of a ship are set back together:** first the client's own go, then the others return in the
   reverse order of its writes. Names that went from one loadout to another go back, swapped ones included.
   A loadout that finds its name or place taken stays as it is, and so does each one that waits for it.
@@ -373,6 +380,10 @@ The ports of the catalogue domains `loadouts` (REQ-CATX-025) and `items` (REQ-CA
 - [x] An undo of several loadouts, one that brings several ships with loadouts back, and one of a loadout
   beside personal or shared stock waits for a merge of two of their items and then restores them.
   *`ExchangeLoadoutItemRaceTest`*
+- [x] An undo that waits for the Profit hierarchy or for the member's sharing lock holds no item meanwhile, and
+  neither does an administrator's undo of stock alone. *`ExchangeLoadoutItemRaceTest`*
+- [x] A merge beside an undo and a change set on one ship gives way, and both finish; so does a merge beside an
+  undo that waits for a patch change. *`ExchangeLoadoutItemMergeTest`*
 - [x] The loadouts of a loaner the undo ends are named to the member who undoes, and announced to the
   member when an administrator does; a loaner that is still granted keeps them. *`ExchangeUndoLoanersTest`*
 - [x] A delete counts whatever counters it sends, and two sets at once do not pass the guard together.

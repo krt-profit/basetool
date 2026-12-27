@@ -51,8 +51,11 @@ public interface LoadoutBatch {
   /**
    * Holds the items several attempts name against a merge until the transaction ends, all in one
    * pass by id as a merge takes them (REQ-LOADOUT-020). One that no longer exists is passed over.
+   * Each is waited for at most 1.5 s, because the caller holds the member's ships meanwhile.
    *
    * @param itemIds the items
+   * @throws org.springframework.dao.PessimisticLockingFailureException when another transaction
+   *     held an item past the bound; the transaction can only roll back
    */
   void holdItems(@NotNull Collection<UUID> itemIds);
 

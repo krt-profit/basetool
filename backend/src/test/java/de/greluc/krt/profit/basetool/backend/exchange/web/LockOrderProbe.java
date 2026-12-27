@@ -57,6 +57,9 @@ final class LockOrderProbe {
   /** Locks the active mark of a ship. */
   static final String MARK = "SELECT ship_id FROM ship_active_loadout WHERE ship_id = ? FOR UPDATE";
 
+  /** Locks an item as a merge does. */
+  static final String ITEM = "SELECT id FROM game_item WHERE id = ? FOR UPDATE";
+
   private static final Duration LOCK_WAIT = Duration.ofSeconds(30);
 
   private final DataSource dataSource;
@@ -139,6 +142,29 @@ final class LockOrderProbe {
       throws Exception {
     return holding(
         sql, id, work, (_, running) -> running.get(LOCK_WAIT.toSeconds(), TimeUnit.SECONDS));
+  }
+
+  /**
+   * Tells whether nobody holds a row at the moment.
+   *
+   * @param sql locks a row by its id
+   * @param id the row
+   * @return whether it could be locked at once
+   * @throws SQLException when the database cannot be asked
+   */
+  boolean isFree(@NotNull String sql, @NotNull UUID id) throws SQLException {
+    try (Connection asker = dataSource.getConnection()) {
+      asker.setAutoCommit(false);
+      try (PreparedStatement lock = asker.prepareStatement(sql + " SKIP LOCKED")) {
+        lock.setObject(1, id);
+        try (var row = lock.executeQuery()) {
+          return row.next();
+        }
+      } finally {
+        asker.rollback();
+        asker.setAutoCommit(true);
+      }
+    }
   }
 
   private <T> T holding(

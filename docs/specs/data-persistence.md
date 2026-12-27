@@ -2053,7 +2053,8 @@ checks as the chosen one, and an item order is refused as changed; elsewhere the
 with `409 DATA_INTEGRITY_VIOLATION` and nothing is stored. A new Lager, stock level, supply,
 purchasing or Materialbörse entry, an item order and a write of a loadout wait for a held item, also
 behind a P4K APPLY, at most as long as a member's write waits for a lock
-(`LockWaitBound#MEMBER_WRITE`; a loadout write's wait for its ship counts towards it), which is
+(`LockWaitBound#MEMBER_WRITE`; a loadout write's wait for its ship counts towards it, except in a
+change set of a connected application, REQ-LXCH-006), which is
 shorter than the frontend waits for the answer; past it the answer is `409 PESSIMISTIC_LOCK` and
 nothing is stored, so the member can safely repeat the write (`SupplyDonationBusyItemTest`). The
 concurrency guide names the narrow case and the writers of each kind

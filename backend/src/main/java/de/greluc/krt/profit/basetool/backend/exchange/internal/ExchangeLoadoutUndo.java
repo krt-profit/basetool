@@ -99,7 +99,8 @@ class ExchangeLoadoutUndo {
   }
 
   /**
-   * Holds the items of every loadout and stock entry the undo can bring back, before it writes one.
+   * Holds the items of every loadout and stock entry the undo can bring back. Call it after the
+   * Profit hierarchy's lock and before the undo writes a row.
    *
    * @param writes the client's writes
    * @param captured the loadouts captured with the ships the client deleted

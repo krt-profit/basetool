@@ -3,6 +3,13 @@
 Changes to the Exchange API contract, newest first. Every change within `v1` is additive, except
 the one narrowing on a transition named in [versioning](versioning.md).
 
+## 2026-12-27
+
+- **Clarified: a loadout change set can answer `409 PESSIMISTIC_LOCK`.** It waits at most 1.5 seconds
+  for a part or paint that another change, such as a catalogue import, holds, and is then refused;
+  nothing was written. Retry the same request under the same key
+  ([loadout errors](resources/loadouts.md#errors)). No schema changes.
+
 ## 2026-12-26
 
 - **New: sharing loadouts by code.** `POST /exchange/v1/me/loadouts/{id}/share` and `…/share/end` start

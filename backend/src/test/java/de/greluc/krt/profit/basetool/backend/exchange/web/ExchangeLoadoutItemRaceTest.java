@@ -28,16 +28,16 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemReassignmentParticipant;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeCaller;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeClientRepository;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeOrgStockWriteService;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeResource;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeStockWriteService;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeUndoResultDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeUndoService;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeOrgStockChangeSet;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeStockChangeSet;
-import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCommands;
-import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCreateRequest;
-import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutDraft;
-import de.greluc.krt.profit.basetool.backend.loadout.api.SlotEntryRequest;
+import de.greluc.krt.profit.basetool.backend.orgunit.api.ProfitHierarchyService;
+import de.greluc.krt.profit.basetool.backend.sharing.api.SharingBans;
 import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
 import de.greluc.krt.profit.basetool.backend.support.LockRace;
@@ -86,12 +86,14 @@ class ExchangeLoadoutItemRaceTest {
   private static final String CHANGED = "CHANGED_AFTERWARDS";
 
   @Autowired private WebApplicationContext context;
-  @Autowired private LoadoutCommands commands;
   @Autowired private ExchangeUndoService undoService;
   @Autowired private ExchangeStockWriteService stockWrites;
   @Autowired private ExchangeOrgStockWriteService orgStockWrites;
   @Autowired private ObjectMapper objectMapper;
   @Autowired private GameItemRepository items;
+  @Autowired private ProfitHierarchyService hierarchy;
+  @Autowired private SharingBans bans;
+  @Autowired private ExchangeClientRepository clients;
   @Autowired private List<GameItemReassignmentParticipant> participants;
   @Autowired private TransactionTemplate transactions;
   @Autowired private JdbcTemplate jdbc;
@@ -136,15 +138,15 @@ class ExchangeLoadoutItemRaceTest {
     String ops =
         String.join(
             ",",
-            slot(loadout(ship, "First", null), high),
-            slot(loadout(ship, "Second", null), low));
+            stage.noseOp(loadout(ship, "First", null), high),
+            stage.noseOp(loadout(ship, "Second", null), low));
 
     besideAMerge(() -> {
       applied(ops, 2);
       return null;
     });
 
-    assertThat(guns(ship)).containsExactly(high, low);
+    assertThat(stage.guns(ship)).containsExactly(high, low);
   }
 
   @Test
@@ -152,11 +154,11 @@ class ExchangeLoadoutItemRaceTest {
     UUID ship = stage.ship(member, false);
     UUID first = loadout(ship, "First", high);
     UUID second = loadout(ship, "Second", low);
-    applied(slot(second, null) + "," + slot(first, null), 2);
+    applied(stage.noseOp(second, null) + "," + stage.noseOp(first, null), 2);
 
     assertThat(besideAMerge(this::undone)).isEqualTo(2);
 
-    assertThat(guns(ship)).containsExactly(high, low);
+    assertThat(stage.guns(ship)).containsExactly(high, low);
   }
 
   @Test
@@ -188,11 +190,11 @@ class ExchangeLoadoutItemRaceTest {
     UUID ship = stage.ship(member, false);
     UUID loadout = loadout(ship, "First", low);
     takeOut(pool, entry, PIECES);
-    applied(slot(loadout, null), 1);
+    applied(stage.noseOp(loadout, null), 1);
 
     assertThat(besideAMerge(this::undone)).isEqualTo(2);
 
-    assertThat(guns(ship)).containsExactly(low);
+    assertThat(stage.guns(ship)).containsExactly(low);
     assertThat(pieces(high)).isEqualTo(PIECES);
   }
 
@@ -202,11 +204,41 @@ class ExchangeLoadoutItemRaceTest {
     UUID ship = stage.ship(member, false);
     UUID loadout = loadout(ship, "First", high);
     assertThat(stockWrites.applyConfirmed(caller(), emptied(low, lot)).applied()).isEqualTo(1);
-    applied(slot(loadout, null), 1);
+    applied(stage.noseOp(loadout, null), 1);
 
     assertThat(besideAMerge(this::undone)).isEqualTo(2);
 
-    assertThat(guns(ship)).containsExactly(high);
+    assertThat(stage.guns(ship)).containsExactly(high);
+    assertThat(pieces(low)).isEqualTo(PIECES);
+  }
+
+  @Test
+  void anUndoWaitsForTheHierarchy_beforeItHoldsAnItem() throws Exception {
+    UUID ship = stage.ship(member, false);
+    applied(stage.noseOp(loadout(ship, "First", low), null), 1);
+
+    assertThat(holdingNoItemBehind(this::lockHierarchy, this::undone)).isEqualTo(1);
+
+    assertThat(stage.guns(ship)).containsExactly(low);
+  }
+
+  @Test
+  void anUndoWaitsForTheSharingLock_beforeItHoldsAnItem() throws Exception {
+    UUID ship = stage.ship(member, false);
+    applied(stage.noseOp(loadout(ship, "First", low), null), 1);
+
+    assertThat(holdingNoItemBehind(this::lockSharing, this::undone)).isEqualTo(1);
+
+    assertThat(stage.guns(ship)).containsExactly(low);
+  }
+
+  @Test
+  void anUndoOfStockAlone_waitsForTheHierarchy_beforeItHoldsAnItem() throws Exception {
+    UUID lot = stock(low, null);
+    assertThat(stockWrites.applyConfirmed(caller(), emptied(low, lot)).applied()).isEqualTo(1);
+
+    assertThat(holdingNoItemBehind(this::lockHierarchy, this::undoneStock)).isEqualTo(1);
+
     assertThat(pieces(low)).isEqualTo(PIECES);
   }
 
@@ -245,7 +277,7 @@ class ExchangeLoadoutItemRaceTest {
   void anUndoOfALoadoutWhoseItemWasMergedAwaySince_bringsItBackWithoutThePart() throws Exception {
     UUID ship = stage.ship(member, false);
     UUID loadout = loadout(ship, "First", low);
-    applied(slot(loadout, null), 1);
+    applied(stage.noseOp(loadout, null), 1);
     String part = name(low);
     mergeLowIntoHigh();
 
@@ -256,18 +288,18 @@ class ExchangeLoadoutItemRaceTest {
         .extracting(
             ExchangeUndoResultDto.LeftOutItem::loadout, ExchangeUndoResultDto.LeftOutItem::part)
         .containsExactly(tuple("First", part));
-    assertThat(guns(ship)).isEmpty();
+    assertThat(stage.guns(ship)).isEmpty();
   }
 
   @Test
   void anUndoOfAPartWhoseItemWasMergedAwaySince_leavesTheLoadoutWithTheItemThatStays()
       throws Exception {
     UUID ship = stage.ship(member, false);
-    applied(slot(loadout(ship, "First", null), low), 1);
+    applied(stage.noseOp(loadout(ship, "First", null), low), 1);
     mergeLowIntoHigh();
 
     assertLeftAlone(undo(), tuple("LOADOUT", "First", CHANGED));
-    assertThat(guns(ship)).containsExactly(high);
+    assertThat(stage.guns(ship)).containsExactly(high);
   }
 
   @Test
@@ -281,7 +313,7 @@ class ExchangeLoadoutItemRaceTest {
     mergeLowIntoHigh();
 
     assertLeftAlone(undo(), tuple("LOADOUT", "Second", CHANGED));
-    assertThat(guns(ship)).containsExactly(high);
+    assertThat(stage.guns(ship)).containsExactly(high);
   }
 
   @Test
@@ -296,7 +328,7 @@ class ExchangeLoadoutItemRaceTest {
 
     assertLeftAlone(
         undo(), tuple("LOADOUT", "New", CHANGED), tuple("SHIP", typeName(), "HOLDS_OWN_LOADOUTS"));
-    assertThat(guns(ship)).containsExactly(high);
+    assertThat(stage.guns(ship)).containsExactly(high);
   }
 
   private static void assertLeftAlone(
@@ -349,6 +381,49 @@ class ExchangeLoadoutItemRaceTest {
             "SELECT ship_id FROM exchange_ship_link WHERE user_id = ? AND external_id = 'vk-new'",
             UUID.class,
             member));
+  }
+
+  /**
+   * Runs a write that has to wait for a lock, and fails when it holds the item meanwhile.
+   *
+   * @param lock takes the lock
+   * @param write the write, which names the item a merge locks first
+   * @param <T> what it answers
+   * @return its answer once the lock is free
+   */
+  private <T> T holdingNoItemBehind(@NotNull Supplier<?> lock, @NotNull Supplier<T> write)
+      throws Exception {
+    try (LockRace race = new LockRace(transactions, jdbc)) {
+      LockRace.Held<?> held = race.hold(null, lock);
+      Future<T> waiting = race.startWaiting(null, write);
+      assertThat(new LockOrderProbe(context).isFree(LockOrderProbe.ITEM, low)).isTrue();
+      held.commit();
+      return LockRace.finish(waiting);
+    }
+  }
+
+  private @Nullable Void lockHierarchy() {
+    hierarchy.lockExclusively();
+    return null;
+  }
+
+  private @Nullable Void lockSharing() {
+    bans.ban(member);
+    return null;
+  }
+
+  /** Undoes the client's writes to stock alone, as an administrator's run does. */
+  private int undoneStock() {
+    return Objects.requireNonNull(
+            transactions.execute(_ ->
+                undoService.undoWithinRun(
+                    member,
+                    clients.findWithCapabilitiesByClientId(stage.client).orElseThrow(),
+                    Instant.now().minus(1, ChronoUnit.HOURS),
+                    null,
+                    ExchangeResource.STOCK,
+                    UUID.randomUUID())))
+        .restored();
   }
 
   /**
@@ -409,26 +484,7 @@ class ExchangeLoadoutItemRaceTest {
   }
 
   private @NotNull UUID loadout(@NotNull UUID ship, @NotNull String name, @Nullable UUID gun) {
-    List<SlotEntryRequest> entries =
-        gun == null
-            ? List.of()
-            : List.of(new SlotEntryRequest(ExchangeLoadoutStage.NOSE, gun, null, null, null));
-    return commands
-        .createFilled(
-            member,
-            ship,
-            new LoadoutDraft(new LoadoutCreateRequest(name, null), null, entries, List.of()))
-        .id();
-  }
-
-  private @NotNull String slot(@NotNull UUID loadout, @Nullable UUID gun) {
-    return "{\"op\":\"slots\",\"loadoutId\":\"%s\",\"slotsVersion\":%d,\"slots\":[%s]}"
-        .formatted(
-            loadout,
-            jdbc.queryForObject(
-                "SELECT equipment_version FROM ship_loadout WHERE id = ?", Long.class, loadout),
-            "{\"slot\":\"%s\",\"itemBt\":%s}"
-                .formatted(ExchangeLoadoutStage.NOSE, gun == null ? null : "\"" + gun + "\""));
+    return stage.armed(member, ship, name, gun);
   }
 
   private @NotNull ExchangeCaller caller() {
@@ -529,14 +585,6 @@ class ExchangeLoadoutItemRaceTest {
     } catch (Exception failure) {
       throw new IllegalStateException(failure);
     }
-  }
-
-  private @NotNull List<UUID> guns(@NotNull UUID ship) {
-    return jdbc.queryForList(
-        "SELECT e.item_id FROM ship_loadout_entry e JOIN ship_loadout l ON l.id = e.loadout_id"
-            + " WHERE l.ship_id = ? ORDER BY l.name",
-        UUID.class,
-        ship);
   }
 
   private static @NotNull List<UUID> ascending(@NotNull UUID one, @NotNull UUID other) {

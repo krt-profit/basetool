@@ -91,7 +91,7 @@ class LoadoutBatchService implements LoadoutBatch {
   @Override
   @Transactional(propagation = Propagation.MANDATORY)
   public void holdItems(@NotNull Collection<UUID> itemIds) {
-    itemHold.hold(Set.copyOf(itemIds));
+    itemHold.holdForBatch(Set.copyOf(itemIds));
   }
 
   @Override

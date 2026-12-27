@@ -21,7 +21,6 @@ package de.greluc.krt.profit.basetool.backend.exchange.internal;
 
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutSharing;
 import de.greluc.krt.profit.basetool.backend.loadout.api.SharedOnShip;
-import de.greluc.krt.profit.basetool.backend.orgunit.api.ProfitHierarchyService;
 import de.greluc.krt.profit.basetool.backend.sharing.api.ShareCodes;
 import java.time.Instant;
 import java.util.List;
@@ -39,20 +38,17 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 class ExchangeShareUndo {
 
-  private final ProfitHierarchyService profitHierarchy;
   private final ShareCodes shareCodes;
   private final ExchangeShareOriginRepository origins;
   private final LoadoutSharing sharing;
 
   /**
-   * Takes the member's sharing lock after the undo holds its items and before it locks any other
-   * row, in the order an account merge takes its locks: the Profit hierarchy, which the stock
-   * writes need too, comes first.
+   * Takes the member's sharing lock. Call it after the Profit hierarchy's lock and before the undo
+   * holds an item or locks a row, in the order an account merge takes its locks.
    *
    * @param member the member
    */
   void lock(@NotNull UUID member) {
-    profitHierarchy.lockForOrderWrite();
     shareCodes.lockForShare(member);
   }
 

@@ -45,6 +45,7 @@ import de.greluc.krt.profit.basetool.backend.sharing.api.SharingBans;
 import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
 import de.greluc.krt.profit.basetool.backend.support.LockRace;
+import java.sql.SQLException;
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
@@ -311,7 +312,7 @@ class ExchangeLoadoutUndoSharesTest {
                 return null;
               });
       Future<ExchangeUndoResultDto> undo = race.startWaiting(null, this::undo);
-      assertThat(isFree(ship)).isTrue();
+      assertThat(isShipFree()).isTrue();
       ban.commit();
 
       assertThat(LockRace.finish(undo).endedShares()).isZero();
@@ -376,6 +377,28 @@ class ExchangeLoadoutUndoSharesTest {
   }
 
   @Test
+  void aShareTheMemberEndsBesideAnUndo_waitsForIt_andFindsItEnded() throws Exception {
+    UUID escort = stored("Escort");
+    shareAsClient(escort);
+    try (LockRace race = new LockRace(transactions, jdbc)) {
+      LockRace.Held<ExchangeUndoResultDto> undo = race.hold(null, this::undo);
+      Future<?> end =
+          race.startWaiting(
+              null,
+              () -> {
+                sharing.end(member, escort);
+                return null;
+              });
+
+      assertThat(undo.commit().endedShares()).isEqualTo(1);
+      LockRace.finish(end);
+    }
+
+    assertThat(isShared(escort)).isFalse();
+    assertThat(endings()).containsExactly("endedBy=UNDO");
+  }
+
+  @Test
   void anUndoWaitsForTheHierarchy_beforeItLocksAShip() throws Exception {
     UUID escort = stored("Escort");
     shareAsClient(escort);
@@ -388,19 +411,15 @@ class ExchangeLoadoutUndoSharesTest {
                 return null;
               });
       Future<ExchangeUndoResultDto> undo = race.startWaiting(null, this::undo);
-      assertThat(isFree(ship)).isTrue();
+      assertThat(isShipFree()).isTrue();
       merge.commit();
 
       assertThat(LockRace.finish(undo).endedShares()).isEqualTo(1);
     }
   }
 
-  private boolean isFree(@NotNull UUID shipId) {
-    return Boolean.TRUE.equals(
-        transactions.execute(_ ->
-            !jdbc.queryForList(
-                    "SELECT id FROM ship WHERE id = ? FOR UPDATE SKIP LOCKED", UUID.class, shipId)
-                .isEmpty()));
+  private boolean isShipFree() throws SQLException {
+    return new LockOrderProbe(context).isFree(LockOrderProbe.SHIP, ship);
   }
 
   private static void assertSkipped(

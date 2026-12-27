@@ -76,6 +76,7 @@ public class ExchangeUndoService {
       Collections.unmodifiableSet(EnumSet.of(ExchangeResource.SHIP, ExchangeResource.LOANER));
 
   private final ExchangeUndoLock undoLock;
+  private final ExchangeUndoHierarchy hierarchy;
   private final ExchangeJournalRepository journalRepository;
   private final ExchangeClientRepository clientRepository;
   private final ExchangeBlueprintJournal blueprintJournal;
@@ -225,12 +226,13 @@ public class ExchangeUndoService {
     List<List<ExchangeJournalEntry>> ships = of(groups, EnumSet.of(ExchangeResource.SHIP));
     ExchangeLoadoutWrites loadouts =
         loadoutUndo.read(of(groups, EnumSet.of(ExchangeResource.LOADOUT)), ships);
-    loadoutUndo.holdItems(
-        loadouts, shipJournal.capturedLoadouts(ships), stockRestoration.itemsOf(groups.values()));
     boolean coversShares = resource == null || resource == ExchangeResource.LOADOUT;
+    hierarchy.lockFor(coversShares, groups.values());
     if (coversShares) {
       shareUndo.lock(member);
     }
+    loadoutUndo.holdItems(
+        loadouts, shipJournal.capturedLoadouts(ships), stockRestoration.itemsOf(groups.values()));
     refineryOrderJournal.lock(member, of(groups, EnumSet.of(ExchangeResource.REFINERY_ORDER)));
     ExchangeStockRestoration.Action stock =
         stockRestoration.prepare(member, groups.values(), pools);
