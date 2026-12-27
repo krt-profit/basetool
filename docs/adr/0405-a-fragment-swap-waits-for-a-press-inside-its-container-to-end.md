@@ -82,3 +82,15 @@ page, so a browser that reports no `compositionend` cannot hold an update for go
 - On-screen keyboards that compose every word hold an update until the word ends or the field loses the
   focus. Pressing any button does the latter, so a press never works on a state that waits.
 - A search box composes outside the list it filters, so its results are not held.
+
+## Amendment 2 (2026-12-27) — a press also ends when its release goes unheard
+
+Two releases never reach the page: WebKit sends neither `pointerup` nor `pointercancel` for a press that
+became the drag of a link, and Firefox may send nothing for a release outside the window. Such a press
+held its container until the next one. It therefore also ends on `dragend`, and on a `pointermove` of the
+mouse that began it with no button down. The move keeps the grace period of a `pointerup`.
+
+- Only the mouse counts for the move: a touch or a pen always reports its end, and a mouse that moves
+  during a touch says nothing about the touch.
+- A press on a native `<select>` ignores the move, because its open dropdown can have consumed the
+  `pointerup` and a write would close it.

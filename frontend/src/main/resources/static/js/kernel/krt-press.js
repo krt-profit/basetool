@@ -27,7 +27,7 @@ const PRESS_CLICK_GRACE_MS = 100;
  * The press of the primary pointer's main button, from its `pointerdown` until it settles. It is `heard`
  * from its `click`, or from the `change` of the native select it opened.
  *
- * @typedef {{ target: Node, ended: boolean, heard: boolean }} PointerPress
+ * @typedef {{ target: Node, pointerId: number, ended: boolean, heard: boolean }} PointerPress
  */
 
 /** @type {PointerPress | null} */
@@ -117,7 +117,8 @@ window.addEventListener(
     'pointerdown',
     (event) => {
         if (event.isPrimary && event.button === 0 && event.target instanceof Node) {
-            pointerPress = { target: event.target, ended: false, heard: false };
+            const { target, pointerId } = event;
+            pointerPress = { target, pointerId, ended: false, heard: false };
         }
     },
     true,
@@ -136,6 +137,35 @@ window.addEventListener(
     (event) => {
         if (event.isPrimary) {
             endPress(0);
+        }
+    },
+    true,
+);
+// WebKit tells neither a pointerup nor a pointercancel for a press that became a drag.
+window.addEventListener('dragend', () => endPress(0), true);
+/**
+ * Tells whether a move shows that the mouse was released where the page heard nothing of it. The press
+ * that opened a native select is left to its dropdown.
+ *
+ * @param {PointerEvent} event the move
+ * @returns {boolean} true when the press is over without a `pointerup`
+ */
+function showsLostRelease({ pointerType, pointerId, buttons }) {
+    return (
+        pointerPress !== null &&
+        !pointerPress.ended &&
+        pointerType === 'mouse' &&
+        pointerId === pointerPress.pointerId &&
+        buttons === 0 &&
+        !(pointerPress.target instanceof HTMLSelectElement)
+    );
+}
+
+window.addEventListener(
+    'pointermove',
+    (event) => {
+        if (showsLostRelease(event)) {
+            endPress(PRESS_CLICK_GRACE_MS);
         }
     },
     true,

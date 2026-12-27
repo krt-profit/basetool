@@ -1327,6 +1327,9 @@ progress**, and writes once the press has ended:
 - the press starts on `pointerdown` and ends on `pointerup`, `pointercancel` or `blur` of the
   window, and a press on a native `<select>` also on that select's `change`, because its dropdown can
   consume the `pointerup`;
+- a press whose release the page never hears of ends on `dragend`, or once the mouse that began it
+  moves over the page without a button down. A touch, a pen or a move of another pointer ends nothing
+  this way, nor does a move while the dropdown of a pressed `<select>` is open;
 - an ended press settles in the macrotask after its `click`, so the pressed control's click
   handlers run against the markup the user pressed; a press without a `click` settles a short
   grace period after its `pointerup`;
@@ -1353,6 +1356,8 @@ with the `click`, so what the click handlers draw shows at once.
   re-rendered right after.
 - [ ] A choice in a pressed native `<select>` ends the press without a `pointerup`; a `change` of
   another control does not.
+- [x] A press on a link that is dragged away ends with the drag, and a press released outside the window
+  ends when the mouse comes back; moves with the button down end nothing.
 - [ ] A press outside the container does not hold its swap.
 - [ ] A swap superseded during the hold performs no write and no `krt:swapped` dispatch.
 - [x] A swap that arrives while an input method composes inside the container writes after the text is
