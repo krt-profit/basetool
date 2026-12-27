@@ -421,7 +421,7 @@
             100dvh - var(--krt-header-height, 0px) - var(--krt-footer-height, 0px) -
                 var(--krt-tabbar-height)
         );
-        min-height: 18rem;
+        min-height: 13.5rem;
         background-color: var(--surface-canvas);
         container: map-page / size;
     }
@@ -1027,7 +1027,7 @@
             max-width: calc(100% + 2 * var(--space-2) - 2 * var(--clip-fade));
         }
     }
-    @container map-page (width < 768px) and (height < 520px) {
+    @container map-page ((width < 768px) and (height < 520px)) or (height < 272px) {
         .map-top {
             top: var(--space-1);
         }

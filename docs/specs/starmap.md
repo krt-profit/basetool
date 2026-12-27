@@ -716,7 +716,8 @@ accepted this.
 - The map fills the window between the header and the pinned footer, on a phone the tab bar, and the
   page does not scroll. In a low window, where the footer follows the content (REQ-UI-009), the map
   reaches the lower edge and the page scrolls only to the footer. In a window too low for its least
-  height the end of the map comes to lie above the footer or the tab bar.
+  height of 216 px the end of the map comes to lie above the footer or the tab bar. Where the column of
+  the controls does not fit, they lie side by side.
 
 **Acceptance**
 

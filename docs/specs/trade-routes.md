@@ -4288,10 +4288,16 @@ Up to 768 px the flight head stacks, the actual-value fields go two per row with
 the running-flight bar wraps, "Nächsten Stopp anhängen" and "Route abschließen" share the width,
 and the mission-flight card goes to one column.
 
+In a window up to 500 px high the running-flight bar is one line as high as its button, 44 px, at every
+width. The route name shortens with an ellipsis, then the place. What became of a write without an answer
+keeps a line of its own below.
+
 **Acceptance**
 
 - [x] The flight view, the end screen and "Meine Flüge" render on a 360 px phone without sideways
   scrolling, and the running-flight bar stays inside the page header. *`TradeFlightE2eTest`.*
+- [x] On a phone held sideways, 844 x 390 and 667 x 375 px, the bar is one line, and the button of the
+  next step shows on the starmap without scrolling the page. *`TradeRoutesE2eTest`.*
 
 ### Access and the tool switch
 

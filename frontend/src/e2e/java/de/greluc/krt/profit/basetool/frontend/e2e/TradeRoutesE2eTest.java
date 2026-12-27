@@ -80,8 +80,23 @@ class TradeRoutesE2eTest {
           && entry.bottom <= box('[data-map-flight-buttons]').top + 1;
       }
       """;
+  private static final String STEP_IS_IN_SIGHT =
+      """
+      () => {
+        const step = document.querySelector("[data-map-flight='on']");
+        const { left, top, right, bottom } = step.getBoundingClientRect();
+        const middle = (left + right) / 2;
+        return window.scrollY === 0
+          && [top + 2, bottom - 2].every(y => step.contains(document.elementFromPoint(middle, y)));
+      }
+      """;
   private static final int PHONE_WIDTH = 360;
   private static final int PHONE_HEIGHT = 780;
+  private static final int SIDEWAYS_WIDTH = 844;
+  private static final int SIDEWAYS_HEIGHT = 390;
+  private static final int SMALL_SIDEWAYS_WIDTH = 667;
+  private static final int SMALL_SIDEWAYS_HEIGHT = 375;
+  private static final int LOW_BAR_HEIGHT = 46;
   private static final int TABLET_WIDTH = 810;
   private static final int WINDOW_HEIGHT = 800;
   private static final int WIDE_FROM = 1025;
@@ -543,6 +558,11 @@ class TradeRoutesE2eTest {
         assertThat(other.locator("[data-testid='flight-bar']")).isVisible();
         assertCurrentEntryIsClear(other);
         assertFocusLeavesTheList(other);
+        other.setViewportSize(SIDEWAYS_WIDTH, SIDEWAYS_HEIGHT);
+        assertFlightFitsALowWindow(other);
+        other.setViewportSize(SMALL_SIDEWAYS_WIDTH, SMALL_SIDEWAYS_HEIGHT);
+        assertFlightFitsALowWindow(other);
+        other.setViewportSize(PHONE_WIDTH, PHONE_HEIGHT);
 
         other.locator("[data-map-flight='on']").click();
         assertThat(view).hasAttribute("data-map-flight-step", "2");
@@ -571,6 +591,15 @@ class TradeRoutesE2eTest {
   private static void assertCurrentEntryIsClear(Page page) {
     assertThat(page.locator(CURRENT_ENTRY)).hasCount(1);
     page.waitForFunction(ENTRY_IS_CLEAR);
+  }
+
+  /** Checks the one line of the flight's bar and the step that shows without scrolling the page. */
+  private static void assertFlightFitsALowWindow(Page page) {
+    page.evaluate("() => window.scrollTo(0, 0)");
+    page.waitForFunction(STEP_IS_IN_SIGHT);
+    double bar = page.locator("[data-testid='flight-bar']").boundingBox().height;
+    assertTrue(bar <= LOW_BAR_HEIGHT, () -> "the bar is " + bar + "px high");
+    PageLayout.assertTidy(page);
   }
 
   /** Checks that the focus on a button of the flight does not scroll the list under it. */
