@@ -42,12 +42,10 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
-import java.util.function.Function;
 import java.util.function.LongSupplier;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -160,7 +158,7 @@ public class ExchangeRelay {
    * contract code not listed here passes only below {@code 500}.
    */
   static final Map<String, Integer> FIXED_STATUSES =
-      withTradeRoutes(
+      CodeFamilies.withTradeRoutes(
           Map.of(
               CATALOG_VERSION_EXPIRED,
               HttpStatus.GONE.value(),
@@ -201,7 +199,7 @@ public class ExchangeRelay {
    * every {@link AreaSwitch} adds its code with the status of its refusal.
    */
   static final Map<String, Integer> GATE_STATUSES =
-      withAreaSwitches(
+      CodeFamilies.withAreaSwitches(
           Map.ofEntries(
               Map.entry(ExchangeRefusals.EXCHANGE_DISABLED, HttpStatus.SERVICE_UNAVAILABLE.value()),
               Map.entry(
@@ -219,7 +217,7 @@ public class ExchangeRelay {
    * every {@link AreaSwitch} adds its code with its detail.
    */
   static final Map<String, String> DETAILS =
-      withFamilies(
+      CodeFamilies.withFamilies(
           Map.ofEntries(
               Map.entry(
                   "TERMS_NOT_ACCEPTED",
@@ -694,7 +692,8 @@ public class ExchangeRelay {
             null,
             exchangeCode,
             detail,
-            fromTradeRoutes(exchangeCode) || ExchangeRefusals.RATE_LIMITED.equals(exchangeCode)
+            CodeFamilies.fromTradeRoutes(exchangeCode)
+                    || ExchangeRefusals.RATE_LIMITED.equals(exchangeCode)
                 ? RefusalHints.of(node, raw.retryAfter())
                 : RefusalHints.NONE);
       }
@@ -779,69 +778,6 @@ public class ExchangeRelay {
   private static @Nullable Integer fixedStatus(@NotNull String code) {
     Integer gateStatus = GATE_STATUSES.get(code);
     return gateStatus != null ? gateStatus : FIXED_STATUSES.get(code);
-  }
-
-  /**
-   * Adds the area switches and the trade-route refusals to values by code.
-   *
-   * @param others the other codes' values
-   * @param areaValue the value of an area switch
-   * @param refusalValue the value of a trade-route refusal
-   * @param <V> the value's type
-   * @return the values of every code
-   */
-  private static <V> @NotNull Map<String, V> withFamilies(
-      @NotNull Map<String, V> others,
-      @NotNull Function<AreaSwitch, V> areaValue,
-      @NotNull Function<TradeRouteRefusal, V> refusalValue) {
-    return withTradeRoutes(withAreaSwitches(others, areaValue), refusalValue);
-  }
-
-  /**
-   * Adds the trade-route refusals to values by code (REQ-TXCH-021).
-   *
-   * @param others the other codes' values
-   * @param value the value of a trade-route refusal
-   * @param <V> the value's type
-   * @return the values of every code
-   */
-  private static <V> @NotNull Map<String, V> withTradeRoutes(
-      @NotNull Map<String, V> others, @NotNull Function<TradeRouteRefusal, V> value) {
-    return Stream.concat(
-            others.entrySet().stream(),
-            Arrays.stream(TradeRouteRefusal.values())
-                .map(refusal -> Map.entry(refusal.name(), value.apply(refusal))))
-        .collect(Collectors.toUnmodifiableMap(Map.Entry::getKey, Map.Entry::getValue));
-  }
-
-  /**
-   * Tells whether a code belongs to the trade-route family.
-   *
-   * @param code the code
-   * @return {@code true} for a code of {@link TradeRouteRefusal}
-   */
-  private static boolean fromTradeRoutes(@NotNull String code) {
-    return Arrays.stream(TradeRouteRefusal.values())
-        .anyMatch(refusal -> refusal.name().equals(code));
-  }
-
-  /**
-   * Adds one entry per {@link AreaSwitch}, keyed by its problem code, to the entries of every other
-   * code.
-   *
-   * @param others the entries of every other code
-   * @param value the value of an area switch's entry
-   * @param <V> the value type
-   * @return the combined map
-   * @throws IllegalStateException when an area switch's code is among the others
-   */
-  private static <V> @NotNull Map<String, V> withAreaSwitches(
-      @NotNull Map<String, V> others, @NotNull Function<AreaSwitch, V> value) {
-    return Stream.concat(
-            others.entrySet().stream(),
-            Arrays.stream(AreaSwitch.values())
-                .map(area -> Map.entry(area.getCode(), value.apply(area))))
-        .collect(Collectors.toUnmodifiableMap(Map.Entry::getKey, Map.Entry::getValue));
   }
 
   /**
