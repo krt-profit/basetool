@@ -34,5 +34,5 @@ import lombok.With;
 public record SearchEffort(@With int answers, int finalists, int width, int climbs, int pairs) {
 
   /** Five answers, found with the effort the quality corpus holds the search to. */
-  public static final SearchEffort THOROUGH = new SearchEffort(5, 48, 24, 3, 24);
+  public static final SearchEffort THOROUGH = new SearchEffort(5, 32, 24, 3, 24);
 }

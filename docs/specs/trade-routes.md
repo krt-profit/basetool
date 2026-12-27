@@ -915,8 +915,9 @@ Recorded in [ADR-0474](../adr/0474-convoy-routes-share-one-stop-sequence-with-ca
   is divided by capacity instead, which loses nothing to rounding.
 - **Search:** a stop order is scored with the combined hold and the summed budgets as one pool;
   the beam's candidates and the alternatives are then re-planned with the exact per-ship LP and
-  ranked again. With a minimum profit a route becomes a candidate only once each ship's own cash
-  reaches it. Only exact plans are shown.
+  ranked again. A stop order is a candidate once, however often the search meets it. With a minimum
+  profit a route becomes a candidate only once each ship's own cash reaches it. Only exact plans are
+  shown.
 - The result shows per ship the shopping list per stop, the capital it needs (peak outlay),
   revenue, profit and aUEC/h (its profit ÷ the convoy duration), and the convoy total.
 - A ship with an unknown leg time makes that leg unknown; an estimated ship makes the route
@@ -1155,7 +1156,8 @@ each ranking are still planned exactly, so the answer holds what was found.
   distribution), single ships and convoys of 2–3 ships; no UEX data in the repository.
 - Up to 4 stops among 10 terminals and 3 stops among 60, with start, end, forced stops, planned runs
   and round trips, trying every order is the reference: the heuristic reaches at least 99 % of the
-  optimum on every instance and the optimum on at least 90 %.
+  optimum on every instance and the optimum on at least 90 %. Convoys short of cash whose best
+  route many orders beat with the common purse are among the instances.
 - A second reference shares no code with the engine: every order with every cargo in whole 32 SCU
   boxes, for one ship and convoys, every loading mode, limited cash and time limits. The heuristic
   reaches at least 99 % of it, and the profit and duration it states are recomputed from its trades.

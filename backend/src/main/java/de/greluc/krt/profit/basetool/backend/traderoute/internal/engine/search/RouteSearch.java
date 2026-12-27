@@ -404,8 +404,9 @@ public final class RouteSearch {
   private void answerWith(@NotNull EvaluatedRoute route) {
     StopOrder busy = withoutIdleStops(route);
     if (busy.size() == route.order().size()) {
-      offered.add(busy);
-      offer(route);
+      if (offered.add(busy)) {
+        offer(route);
+      }
     } else if (busy.size() >= StopRules.SMALLEST_ROUTE
         && !offered.contains(busy)
         && evaluator.bound(busy).orElse(RouteGoal.NO_ANSWER) >= answerThreshold()) {

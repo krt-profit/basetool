@@ -94,6 +94,24 @@ class SearchQualityTest {
     tally.assertGood();
   }
 
+  @ParameterizedTest(name = "{0}, {1} ships, instance {2}")
+  @CsvSource({
+    "MAX_PROFIT, 2, 1043",
+    "MAX_PROFIT, 2, 1874",
+    "MAX_PROFIT, 3, 808",
+    "MAX_PROFIT, 3, 1741"
+  })
+  @DisplayName("a convoy short of cash gets the route its common purse rates too low")
+  void aConvoyShortOfCashGetsTheRouteItsCommonPurseRatesTooLow(
+      RouteObjective objective, int ships, int instance) {
+    Tally tally = new Tally();
+    RouteQuery query = RouteInstances.query(fleet(instance, ships, true), 4, false, objective);
+
+    tally.compare("instance " + instance, query, RouteInstances.market(instance, 10, 12));
+
+    tally.assertGood();
+  }
+
   @ParameterizedTest
   @EnumSource
   @DisplayName("among sixty terminals three stops come close to trying every order")
