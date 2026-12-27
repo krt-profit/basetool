@@ -80,5 +80,7 @@ change would have waited for the hierarchy, and every order write of the organis
 3. **A member still busy at the last attempt is recorded as `BUSY`,** apart from `FAILED`, so the administrator
    sees that a later run can undo it.
 
-**Consequences.** A run gives up a member after about 8 s when one row stays locked. One that runs beside a
-long import can end `FAILED` with several busy members and has to be started again, which undoes nothing twice.
+**Consequences.** A run gives up a member after about 8 s when one row stays locked. Behind a held Profit
+hierarchy one member takes up to about two minutes, five waits of 25 s, and the run holds only its undo lock
+meanwhile. A run beside a long import can end `FAILED` with several busy members and has to be started again,
+which undoes nothing twice.

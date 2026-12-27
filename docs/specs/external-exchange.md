@@ -3095,7 +3095,8 @@ A member whose undo throws is rolled back alone and recorded as `FAILED`. **A me
 locked** past the bounds of REQ-XCH-022 is rolled back as well and tried again in a new transaction, five times
 in all, with pauses of 50 to 400 ms in which the run holds no lock (`BusyRetry`). Only then is the member
 recorded, as `BUSY`: the run's details say that a later run can undo it. Both count as failed members. An
-attempt that was rolled back leaves no audit row, notice, skipped entry or count. At the end the run is
+attempt that was rolled back leaves no audit row, notice or skipped entry and does not count in
+`basetool_exchange_undo_total`. At the end the run is
 `COMPLETED`, or `FAILED` when a member failed, and `EXCHANGE_BULK_UNDO_FINISHED` records the status
 and the totals. A run left `RUNNING` by a restart is marked `FAILED` (`interrupted=true`) at the next
 start; the admin starts it again, which touches only what is not undone yet. A run the executor

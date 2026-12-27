@@ -4997,8 +4997,11 @@ alerts never carry `source="P4K"`.
   describes the loaner locks, and a statement over many ships waits for each of them. Neither
   refusal is a `PESSIMISTIC_LOCK` in `basetool_http_error_total`.
   `LoanerWritesRefused` (`warning`) fires on more than 5 refusals of both together within 15
-  minutes, a catalogue trigger or a patch change holding a lock that long; panels 23 and 26 show the
-  refusals and the p95 and maximum wait. **Enforced by:** `LoanerLocksIntegrationTest`,
+  minutes, a catalogue trigger or a patch change holding a lock that long. A bulk undo counts up to
+  five for one member, because it tries a locked one five times (REQ-XCH-034); the rule compares with
+  5.5, since `increase()` reads five as up to 5.17, so one such member never raises it and six
+  refusals always do. Panels 23 and 26 show the refusals and the p95 and maximum wait.
+  **Enforced by:** `LoanerLocksIntegrationTest`,
   `BusyShipRefusalTest`, `tests/loaner_writes_refused_test.yml`.
 - **Refused uploads.** `basetool_p4k_import_rejected_total{reason}` counts every upload the
   synchronous gate refuses, and every PREVIEW or APPLY the Build order refuses, with `reason` one of
