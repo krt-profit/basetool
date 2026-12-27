@@ -373,11 +373,14 @@ class TradeRouteRequestMapper {
             : new ExchangeTradeShipLoadoutDto(loadout.kind(), loadout.loadoutId()));
   }
 
+  /** Names the drive a ship flies with; a chosen one counts before the one it was shared with. */
   @Nullable
   private static UUID driveOf(@NotNull RouteShipEntry ship) {
     RouteShipValues values = ship.values();
     RouteShipDrive frozen = values == null ? null : values.drive();
-    return frozen == null ? ship.quantumDriveId() : frozen.itemId();
+    return ship.quantumDriveId() != null || frozen == null
+        ? ship.quantumDriveId()
+        : frozen.itemId();
   }
 
   @NotNull

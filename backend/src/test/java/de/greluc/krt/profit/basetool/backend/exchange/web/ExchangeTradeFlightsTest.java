@@ -24,7 +24,9 @@ import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRo
 import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRouteWorld.PLAN;
 import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRouteWorld.READ;
 import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRouteWorld.assertAnswers;
+import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRouteWorld.assertNamesFlownDrives;
 import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRouteWorld.assertRefused;
+import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRouteWorld.frozenShips;
 import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRouteWorld.hangarRequest;
 import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRouteWorld.hangarShips;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -225,6 +227,25 @@ class ExchangeTradeFlightsTest {
         route,
         unit);
     return route;
+  }
+
+  @Test
+  void aFlightNamesTheDriveAShipFliesWith_theChosenOneFirst() throws Exception {
+    UUID own = UUID.randomUUID();
+    UUID chosen = UUID.randomUUID();
+    List<RouteShipEntry> ships = frozenShips(hauler, own, chosen);
+    RouteJob plan = jobs.read(UUID.fromString(planned(client(), ships.size())), client());
+    RouteBase frozen =
+        JobsForSaving.ended(
+            jobs,
+            client(),
+            plan.result().routes().getFirst(),
+            plan.request().withShips(ships),
+            plan.ships());
+
+    flight(world.send(FLIGHT, start(frozen.jobId().toString()), FLY), 201);
+
+    assertNamesFlownDrives(flight(world.read(FLIGHT, FLY), 200), own, chosen);
   }
 
   @Test
