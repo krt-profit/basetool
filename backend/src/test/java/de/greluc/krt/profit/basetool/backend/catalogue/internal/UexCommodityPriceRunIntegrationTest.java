@@ -34,6 +34,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -121,13 +122,41 @@ class UexCommodityPriceRunIntegrationTest {
     assertThat(reader.pricesSyncedAt()).isAfter(firstTime);
   }
 
+  @Test
+  @DisplayName("a run keeps each report of a row once")
+  void aRunKeepsEachReportOnce() {
+    Instant reported = Instant.now().minusSeconds(7_200).truncatedTo(ChronoUnit.SECONDS);
+    for (Instant at : List.of(reported, reported, reported.plusSeconds(60))) {
+      when(uexClient.getCommoditiesPricesAll())
+          .thenReturn(
+              UexClient.FetchResult.of(
+                  List.of(price(KNOWN_COMMODITY, "Price-Run-Known", KNOWN_TERMINAL, at))));
+      run();
+    }
+
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT COUNT(*) FROM trade_price_report r"
+                    + " JOIN material_price p ON p.id = r.material_price_id"
+                    + " JOIN terminal t ON t.id = p.terminal_id WHERE t.id_terminal = ?",
+                Integer.class,
+                KNOWN_TERMINAL))
+        .isEqualTo(2);
+  }
+
   private SyncRunService.Result run() {
     return runs.run(
         SyncSourceSystem.UEX, SyncAggregate.COMMODITY_PRICE, null, prices::syncCommodityPrices);
   }
 
   private static UexCommodityPriceDto price(int commodity, String name, int terminal) {
+    return price(commodity, name, terminal, null);
+  }
+
+  private static UexCommodityPriceDto price(
+      int commodity, String name, int terminal, @Nullable Instant reportedAt) {
     return UexCommodityPriceDto.builder()
+        .dateModified(reportedAt == null ? null : reportedAt.getEpochSecond())
         .idCommodity(commodity)
         .commodityName(name)
         .idTerminal(terminal)

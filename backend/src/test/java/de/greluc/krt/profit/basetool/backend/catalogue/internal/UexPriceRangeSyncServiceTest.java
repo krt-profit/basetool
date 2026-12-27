@@ -54,6 +54,7 @@ class UexPriceRangeSyncServiceTest {
   @Mock private MaterialRedirectRepository redirects;
   @Mock private TerminalRepository terminals;
   @Mock private MaterialPriceRepository prices;
+  @Mock private TradePriceReports priceReports;
   @Mock private UexCallPause pause;
   @Mock private PriceRangeGauges gauges;
 
@@ -86,6 +87,17 @@ class UexPriceRangeSyncServiceTest {
     calls.verify(uexClient).getCommodityPriceRanges(List.of(21));
     calls.verify(gauges).refresh();
     calls.verifyNoMoreInteractions();
+  }
+
+  @Test
+  void expiredReportsAreDeletedEvenWhenUexDoesNotAnswer() {
+    when(uexClient.getLiveGameVersion()).thenReturn(null);
+
+    ranges.syncPriceRanges();
+
+    InOrder steps = inOrder(priceReports, uexClient);
+    steps.verify(priceReports).deleteExpired();
+    steps.verify(uexClient).getLiveGameVersion();
   }
 
   @Test

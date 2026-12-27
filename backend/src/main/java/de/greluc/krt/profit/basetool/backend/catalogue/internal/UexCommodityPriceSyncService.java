@@ -80,6 +80,7 @@ public class UexCommodityPriceSyncService {
 
   private final SyncReportService reports;
   private final MasterDataCacheEvictionService caches;
+  private final TradePriceReports priceReports;
 
   /** Tells the route engine's data about stored prices. */
   private final ApplicationEventPublisher events;
@@ -270,7 +271,8 @@ public class UexCommodityPriceSyncService {
 
   /**
    * Writes one chunk of price rows inside its transaction, updating existing rows and creating the
-   * missing ones; rows with an unknown terminal or material are skipped.
+   * missing ones, and keeps their last reports (REQ-TRADE-199); rows with an unknown terminal or
+   * material are skipped.
    *
    * <p>Created pairs are recorded in {@code lookups}, so later chunks and replays update them
    * instead of inserting duplicates.
@@ -337,6 +339,7 @@ public class UexCommodityPriceSyncService {
       lookups.rememberRow(entry.getKey().parentId(), entry.getKey().terminalId(), id);
       ids.add(id);
     }
+    priceReports.keepLastReportsOf(ids);
     return ids;
   }
 

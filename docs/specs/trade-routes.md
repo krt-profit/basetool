@@ -125,6 +125,48 @@ hint for the member (REQ-TRADE-199); no price, search or profit is computed from
 `UexPriceRangeSchedulerTest`, `UexClientTest` · **Code:** `UexPriceRangeScheduler`,
 `UexPriceRangeSyncService`, `PriceRangeProperties`, `MaterialPrice`, V800
 
+#### REQ-TRADE-199 — A price range spans UEX's month and the reports kept here, never a patch
+
+`trade_price_report` keeps every report of a commodity price the hourly price run saw: the price row, its
+report time and both prices, for 30 days. A report without a price is not kept. The reports go with their
+price row, and each range run first deletes those older than 30 days, whether UEX answers or not.
+
+`TradePriceRanges` answers for some terminals, per commodity and side, between which prices the side moved:
+
+- UEX's range (REQ-TRADE-198) counts while the game version of the row is the live one, which is the one the
+  last range run named.
+- A kept report counts when it names a price and is not older than the latest of: 30 days ago, the time the
+  last recorded patch went live, and the row's first report of the live version. For a row of another version
+  the time a range run first saw the live version takes that last place. So prices from before a patch never
+  count, whether an admin has recorded it or not.
+- The range goes from the lowest to the highest price of both sources.
+
+| State | When | Range |
+| --- | --- | --- |
+| `MOVED` | lowest and highest differ | both |
+| `UNMOVED` | they are equal and at least three kept reports count | both |
+| `UNKNOWN` | otherwise: no range, or one price reported too rarely to call it unmoved | none |
+
+- A row is from **before the patch** when its last report names another version than the live one and is older
+  than the first range run that saw the live version.
+- Before the first range run no live version is known: the kept reports count alone, and no row is from before
+  a patch.
+- The ranges are read when asked for. They are not part of the snapshot, so a new range changes no data
+  version and starts no search anew.
+
+**Acceptance**
+
+- [x] The same report is kept once, a later one beside it, and none older than 30 days.
+- [x] UEX's range and the kept reports join to one range.
+- [x] Reports from before the recorded patch, from before the live version and older than 30 days do not count.
+- [x] A price is called unmoved from the third kept report on.
+- [x] A row nobody reported since the patch has no range and says that it is from before it; the first report
+  after the patch ends that before the next range run.
+
+**Enforced by:** `StoredTradePriceRangesTest`, `TradePriceReportsTest`, `UexCommodityPriceRunIntegrationTest`,
+`UexPriceRangeSyncServiceTest` · **Code:** `TradePriceRanges`, `StoredTradePriceRanges`,
+`TradePriceReports`, `TradePriceReportRepository`, V801
+
 #### REQ-TRADE-004 — A price is fresh, stale or expired by its UEX report time
 
 A price's age is UEX's report time of the row (`date_modified`, stored as `uexUpdatedAt`), not the

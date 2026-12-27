@@ -53,16 +53,18 @@ public class UexPriceRangeSyncService {
   private final MaterialRedirectRepository redirects;
   private final TerminalRepository terminals;
   private final MaterialPriceRepository prices;
+  private final TradePriceReports priceReports;
   private final UexCallPause pause;
   private final PriceRangeGauges gauges;
 
   /**
-   * Reads the live game version and the ranges of every priced terminal and stores them. Belongs
-   * into a recorded attempt, which keeps the live version.
+   * Deletes the expired price reports, then reads the live game version and the ranges of every
+   * priced terminal and stores them. Belongs into a recorded attempt, which keeps the live version.
    *
    * @return the number of price rows whose range was stored
    */
   public int syncPriceRanges() {
+    priceReports.deleteExpired();
     String liveVersion = uexClient.getLiveGameVersion();
     if (liveVersion == null) {
       log.warn("UEX named no live game version; the stored price ranges stay.");

@@ -42,6 +42,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.SyncFinding;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.SyncReportService;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.SyncRunProgress;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.TerminalRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.TradePriceReports;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.UexClient;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.UexCommodityPriceSyncService;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.uex.UexCommodityPriceDto;
@@ -87,6 +88,8 @@ class UexCommodityPriceSyncServiceTest {
   @Mock private SyncReportService reports;
 
   @Mock private MasterDataCacheEvictionService caches;
+
+  @Mock private TradePriceReports priceReports;
 
   @Mock private ApplicationEventPublisher events;
 
