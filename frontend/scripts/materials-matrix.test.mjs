@@ -85,8 +85,11 @@ const VIEW = { width: 260, height: 300 };
 const HEAD = { width: 100, height: 80 };
 const CELL = { width: 100, height: 52 };
 
-/** Lays an element of the table out by its line, its column and how far the table is scrolled. */
-function boxOf(element, scroller) {
+/**
+ * Lays an element of the table out by its line, its column, how high a line is and how far the table
+ * is scrolled.
+ */
+function boxOf(element, scroller, lineHeight) {
     const box = (left, top, width, height) => ({
         left,
         top,
@@ -99,14 +102,14 @@ function boxOf(element, scroller) {
     if (element.matches('.mtx-corner')) return box(0, 0, HEAD.width, HEAD.height);
     const line = Number(element.closest('tr')?.getAttribute('data-line') ?? 0);
     const col = Number(element.getAttribute('data-col') ?? -1);
-    const top = HEAD.height + line * CELL.height - scroller.scrollTop;
+    const top = HEAD.height + line * lineHeight - scroller.scrollTop;
     return col < 0
-        ? box(0, top, HEAD.width, CELL.height)
-        : box(HEAD.width + col * CELL.width - scroller.scrollLeft, top, CELL.width, CELL.height);
+        ? box(0, top, HEAD.width, lineHeight)
+        : box(HEAD.width + col * CELL.width - scroller.scrollLeft, top, CELL.width, lineHeight);
 }
 
 /** Loads the page's script and waits for its first grid. */
-async function open(grid = GRID) {
+async function open(grid = GRID, lineHeight = CELL.height) {
     const document = miniDocument(PAGE);
     const MiniElement = document.body.constructor;
     const proto = MiniElement.prototype;
@@ -117,7 +120,7 @@ async function open(grid = GRID) {
         clientHeight: VIEW.height,
     });
     proto.getBoundingClientRect = function boxOfThis() {
-        return boxOf(this, scroller);
+        return boxOf(this, scroller, lineHeight);
     };
     const shown = [];
     proto.scrollIntoView = function showThis(how) {
@@ -321,6 +324,21 @@ const textOf = (element, selector) => element.querySelector(selector)?.textConte
     assert.ok(bubble.matches('.is-open'));
     document.dispatchEvent({ type: 'keydown', key: 'Escape' });
     assert.ok(!bubble.matches('.is-open'), 'Escape closes a hovered hint too');
+}
+
+{
+    const lineHeight = 65.6;
+    const { document, cell, scroll, at } = await open(LONG_GRID, lineHeight);
+    const spacers = () =>
+        document
+            .querySelectorAll('[data-krtm-height]')
+            .map((spacer) => Number(spacer.getAttribute('data-krtm-height')));
+    const drawn = () => document.querySelectorAll('tr[data-line], tr.row-kind').length;
+    cell(1, 0).focus();
+    scroll(40 * lineHeight);
+    assert.equal(at(), '40:0', 'the lines are counted with their real height');
+    const [above, below] = spacers();
+    assert.ok(Math.abs(above + below + (drawn() - 61) * lineHeight) < 0.01, 'to the fraction');
 }
 
 {

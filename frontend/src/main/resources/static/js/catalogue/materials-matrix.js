@@ -121,7 +121,6 @@ function initMaterialsMatrix() {
 
     const BUFFER = 8;
     const HEAD_LINES = 2;
-    const ASSUMED_ROW_HEIGHT = 52;
     const ASSUMED_VIEWPORT = 600;
     /** @type {Record<string, boolean>} */
     const collapsed = {};
@@ -131,8 +130,8 @@ function initMaterialsMatrix() {
     let grouped = true;
     let onlyWithBuy = false;
 
-    let rowHeight = 0;
-    let calibrated = false;
+    /** The height of a line in pixels as drawn, 0 before the first draw. */
+    let lineHeight = 0;
     /** @type {{ terminals: MatrixColumn[], groups: MatrixGroup[] } | null} */
     let grid = null;
     /** @type {MatrixColumn[]} */
@@ -150,19 +149,14 @@ function initMaterialsMatrix() {
     const cellHints = initMatrixCellHints(bodyEl, hintBubble, {
         lines: () => flat.length,
         cols: () => cols.length,
-        page: () => Math.max(1, Math.floor(viewportHeight() / lineHeight()) - 1),
+        page: () => Math.max(1, Math.floor(viewportHeight() / lineHeight) - 1),
         isRow: (line) => flat[line].type === 'row',
         reveal: (line) => {
-            scroll.scrollTop = line * lineHeight();
+            scroll.scrollTop = line * lineHeight;
             renderBody();
         },
         sight: pricesInSight,
     });
-
-    /** @returns {number} the measured height of a line in pixels, or the assumed one */
-    function lineHeight() {
-        return rowHeight || ASSUMED_ROW_HEIGHT;
-    }
 
     /** @returns {number} the visible height of the grid in pixels, or the assumed one */
     function viewportHeight() {
@@ -632,8 +626,27 @@ function initMaterialsMatrix() {
         return NUM.format(value);
     }
 
-    /** Renders the visible window of lines, with spacer rows for the rest. */
+    /**
+     * The lines on screen.
+     *
+     * @returns {{ first: number, last: number }} their range, empty before the first draw
+     */
+    function linesOnScreen() {
+        if (lineHeight === 0) return { first: 0, last: 0 };
+        return {
+            first: Math.floor(scroll.scrollTop / lineHeight),
+            last: Math.ceil((scroll.scrollTop + viewportHeight()) / lineHeight),
+        };
+    }
+
+    /** Renders the lines, once more when they turn out to have another height. */
     function renderBody() {
+        drawLines();
+        if (measureLine()) drawLines();
+    }
+
+    /** Draws the visible window of lines, with spacer rows for the rest. */
+    function drawLines() {
         /** @type {KrtHtml[]} */
         const bodyHtml = [];
         const span = cols.length + 1;
@@ -737,15 +750,12 @@ function initMaterialsMatrix() {
             bodyHtml.push(krtHtml`</tr>`);
         }
 
-        const rh = lineHeight();
-        const viewport = viewportHeight();
-        const firstVisible = Math.floor(scroll.scrollTop / rh);
-        const lastVisible = Math.ceil((scroll.scrollTop + viewport) / rh);
-        const start = Math.max(0, firstVisible - BUFFER);
-        const end = Math.min(flat.length, lastVisible + BUFFER);
+        const { first, last } = linesOnScreen();
+        const start = Math.max(0, first - BUFFER);
+        const end = Math.min(flat.length, last + BUFFER);
 
         if (start > 0) {
-            appendSpacer(start * rh);
+            appendSpacer(start * lineHeight);
         }
         for (let i = start; i < end; i++) {
             if (flat[i].type === 'kind') {
@@ -755,7 +765,7 @@ function initMaterialsMatrix() {
             }
         }
         if (end < flat.length) {
-            appendSpacer((flat.length - end) * rh);
+            appendSpacer((flat.length - end) * lineHeight);
         }
         tableEl.setAttribute('aria-rowcount', String(flat.length + HEAD_LINES));
         cellHints.renderWith(() => {
@@ -764,10 +774,6 @@ function initMaterialsMatrix() {
         });
         renderedStart = start;
         renderedEnd = end;
-
-        if (!calibrated) {
-            calibrate();
-        }
     }
 
     /** Sizes the spacer rows through the CSSOM, which the CSP allows. */
@@ -780,20 +786,17 @@ function initMaterialsMatrix() {
         }
     }
 
-    /** Measures one rendered row once and re-renders when the assumed height was off. */
-    function calibrate() {
-        const sample =
-            bodyEl.querySelector('tr.row-material') || bodyEl.querySelector('tr.row-kind');
-        calibrated = true;
-        if (!sample) {
-            return;
-        }
-        const h = Math.round(sample.getBoundingClientRect().height);
-        if (h > 0 && Math.abs(h - rowHeight) > 1) {
-            rowHeight = h;
-            renderedStart = -1;
-            renderBody();
-        }
+    /**
+     * Measures a drawn line; the stylesheet gives all of them the same height.
+     *
+     * @returns {boolean} whether the height differs from the one the lines were drawn with
+     */
+    function measureLine() {
+        const line = bodyEl.querySelector('tr.row-material, tr.row-kind');
+        const height = line?.getBoundingClientRect().height ?? 0;
+        if (height === 0 || height === lineHeight) return false;
+        lineHeight = height;
+        return true;
     }
 
     /** Re-renders on the next frame when scrolling leaves the rendered window. */
@@ -807,11 +810,8 @@ function initMaterialsMatrix() {
             if (!flat.length) {
                 return;
             }
-            const rh = lineHeight();
-            const viewport = viewportHeight();
-            const firstVisible = Math.floor(scroll.scrollTop / rh);
-            const lastVisible = Math.ceil((scroll.scrollTop + viewport) / rh);
-            if (firstVisible - BUFFER < renderedStart || lastVisible + BUFFER > renderedEnd) {
+            const { first, last } = linesOnScreen();
+            if (first - BUFFER < renderedStart || last + BUFFER > renderedEnd) {
                 renderBody();
             }
         });

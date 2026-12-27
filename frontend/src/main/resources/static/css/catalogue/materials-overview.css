@@ -148,6 +148,7 @@
 
     .table-wrapper {
         --mtx-name-width: 220px;
+        --mtx-line-height: 3.25rem;
 
         overflow: auto;
         max-height: max(20rem, calc(var(--krt-panel-viewport-rest) - 16rem));
@@ -384,7 +385,7 @@
 
     .matrix-table tbody th,
     .matrix-table tbody td {
-        height: 52px;
+        height: var(--mtx-line-height);
         box-sizing: border-box;
         vertical-align: middle;
         font-variant-numeric: tabular-nums;
@@ -466,13 +467,17 @@
         min-width: 0;
     }
 
-    .mtx-name__text {
+    .mtx-name__text,
+    .mtx-kind-toggle > span {
         display: -webkit-box;
         -webkit-box-orient: vertical;
         -webkit-line-clamp: 2;
         overflow: hidden;
         white-space: normal;
-        line-height: 1.25;
+        line-height: 1.2;
+    }
+
+    .mtx-name__text {
         color: var(--color-text-strong);
         font-size: var(--fs-sm);
         font-weight: var(--fw-bold);
@@ -480,6 +485,7 @@
 
     .mtx-spread {
         display: block;
+        line-height: 1.2;
         color: var(--color-success-text);
         font-size: var(--fs-xs);
         font-weight: var(--fw-bold);
@@ -530,7 +536,6 @@
     }
 
     .matrix-table tbody tr.row-kind td.mtx-kind-cell {
-        height: 40px;
         padding: 0;
         background-color: var(--color-surface-input);
         text-align: left;
@@ -542,6 +547,7 @@
         display: inline-flex;
         align-items: center;
         gap: 0.5rem;
+        max-width: 100%;
         min-height: 40px;
         padding: 0 var(--space-4);
         background: none;
@@ -551,11 +557,13 @@
         font-size: var(--fs-xs);
         font-weight: var(--fw-bold);
         letter-spacing: 0.06em;
+        text-align: left;
         text-transform: uppercase;
         cursor: pointer;
     }
 
     .mtx-kind-toggle .krt-icon {
+        flex: none;
         width: 14px;
         height: 14px;
     }

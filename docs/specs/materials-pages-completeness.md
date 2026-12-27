@@ -25,9 +25,10 @@ The rule applies to both the grouped and flat card lists.
 
 „Min. Einkaufspreis" and „Max. Verkaufspreis" are the lowest and highest expected prices across the
 visible terminals (REQ-DATA-030; decided by the owner on 2026-12-27) with up to two decimals like the
-material page's figures, and a line below the cards says so. `GET /api/v1/materials/prices-overview` reads one row per material and trading terminal in
-a single query, then condenses, orders and pages them in memory, so an order by either price follows
-the shown price; materials without that price come last.
+material page's figures, and a line below the cards says so. `GET /api/v1/materials/prices-overview`
+reads one row per material and trading terminal in a single query, then condenses, orders and pages
+them in memory, so an order by either price follows the shown price; materials without that price
+come last.
 
 **Acceptance**
 
@@ -83,7 +84,8 @@ text sits visually hidden in the cell, so a screen reader reads it with the cell
 move between the cells, left of the first terminal to the name, and pass over the category heads.
 Home and End go to the first and last terminal, Page Up and Page Down move by a screenful. A cell
 the keys reach is scrolled fully into view, clear of the head and the name column, and a row outside
-the drawn window is drawn first. When scrolling removes the focused row, the focus goes to the first
+the drawn window is drawn first. Material rows and category heads have one height, `--mtx-line-height`,
+which grows with the text size and which the script measures. When scrolling removes the focused row, the focus goes to the first
 row in sight. While a cell has the focus, only a moved pointer takes the hint away from it. Decided
 by the owner on 2026-12-27.
 
@@ -112,6 +114,7 @@ control (orange tint and border).
   last reported prices of the sides the terminal trades.
 - [ ] Every cell and every material name is reachable by keyboard from one tab stop and fully in view
   then; a cell's hint opens on focus and closes on Escape and out of sight.
+- [ ] Every line of the table is equally high (`MaterialsOverviewMatrixRendersE2eTest`).
 
 **Enforced by:** `MaterialMatrixQueryDataTest` (JPQL filters + intersection + hidden/active-side,
 averages) · `scripts/materials-matrix.test.mjs` (shown and last prices, rings, spread, keyboard) ·

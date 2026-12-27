@@ -133,9 +133,10 @@
 
     <div class="filter-chips mtx-active-chips" id="mtxActiveChips" data-testid="filter-chips"></div>
 
-    <div class="card card--flush" id="matrixResult" aria-busy="true">
+    <div class="card card--flush">
     <div id="matrixLoading" class="matrix-loading" role="status" th:text="#{materials.matrix.loading}">Lade Matrix...</div>
 
+    <div id="matrixResult" aria-busy="true">
     <div id="matrixEmpty" class="card card--flush" hidden>
         <th:block th:replace="~{kernel/fragments/components :: emptyState(titleKey='materials.matrix.noResults', textKey='materials.matrix.noResults.text')}"></th:block>
     </div>
@@ -148,6 +149,7 @@
                 <tbody id="matrixBody"></tbody>
             </table>
         </div>
+    </div>
     </div>
     </div>
 
