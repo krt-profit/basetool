@@ -38,6 +38,7 @@ import { leastCovered, roomCost } from '/js/starmap/starmap-room.js';
  *
  * @typedef {object} BadgeGround
  * @property {MapNode[]} nodes all nodes on screen
+ * @property {ScreenBox[]} names the boxes of the texts that stand already
  * @property {MapSize} size the map area
  * @property {ScreenPoint[][]} ways the lines of the ways
  * @property {boolean} arranged whether the view arranges its nodes in rows
@@ -173,7 +174,7 @@ function badgeSpots(anchor, outer, width, further, { ways, arranged }) {
  * @returns {(T & { box: ScreenBox })[]} the placed badges with their boxes
  */
 export function placeBadges(badges, ground, state) {
-    const { nodes, size } = ground;
+    const { nodes, names, size } = ground;
     const markers = markerBoxes(nodes, state);
     const isOwn = (/** @type {T} */ { anchor }) => anchor.node?.own === true;
     /** @type {(T & { box: ScreenBox })[]} */
@@ -190,6 +191,7 @@ export function placeBadges(badges, ground, state) {
         const further = before ? [outward(before.box, anchor.x, width)] : [];
         const cost = roomCost(size, [
             ...markers.filter((other) => other.node !== node).map(({ box }) => box),
+            ...names,
             ...placed.map(({ box }) => box),
         ]);
         const { box } = leastCovered(badgeSpots(anchor, outer, width, further, ground), cost);

@@ -159,7 +159,8 @@ planet, moon, city, station, outpost or point of interest of UEX linked to it. A
   the object for such a spot; a name that stands apart keeps its place. In *Schema* the ways run
   beside the names.
 - The badges and signs of a layer stand at a corner of their marker, the upper right one first, or
-  beside it, where they cover no other marker, badge, sign or button. Badges take their spot first. A
+  beside it, where they cover no other marker, badge, sign or button, and in the overview no name of a
+  system and no number of places under it. Badges take their spot first. A
   second badge of one place may stand beyond the first. A name keeps clear of them and starts beyond
   its own; the moving name of a celestial body or of the chosen object that meets them lies over the
   signs and under the badges. In *Schema* the badges stand left of the marker, or right of it where
@@ -225,6 +226,8 @@ planet, moon, city, station, outpost or point of interest of UEX linked to it. A
   three views.
 - [x] In all three views, a badge beside signs, beside another badge or near a neighbour lies on no
   name, sign, badge or foreign marker (`starmap-ways.test.mjs`).
+- [x] In the overview, badges and signs lie on no name and no number under a system, also with a long name
+  (`starmap-ways.test.mjs`).
 - [x] In *Aufsicht* and *3D*, on a phone and a desktop, the badge of the level's own body stands beside
   the end of the way, also with places around it, and on no way (`starmap-ways.test.mjs`).
 - [x] While the level is dragged, that badge moves with the body without trembling, and it goes once the

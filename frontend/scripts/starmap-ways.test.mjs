@@ -762,6 +762,48 @@ for (const [name, View] of Object.entries(VIEWS)) {
 const badge = (on, text, look = 'measure') => ({ on, text, state: 'planned', look });
 const crate = (on) => ({ on, sign: 'stock-own' });
 
+/** The two systems and two more around them, one with a long name. */
+function fourSystems(wide) {
+    const model = twoSystems();
+    for (const id of ['nyx', 'oya']) {
+        model.systems.set(id, { ...model.systems.get('pyro'), id, name: id });
+    }
+    model.systems.get(wide).name = 'E2E Measuring System';
+    return model;
+}
+
+for (const [name, View] of Object.entries(VIEWS)) {
+    for (const [width, height] of [
+        [375, 301],
+        [464, 269],
+        [844, 390],
+    ]) {
+        for (const wide of ['nyx', 'oya', 'pyro', 'stanton']) {
+            const on = ['ruin', 'lorville'];
+            const data = {
+                badges: on.map((id) => badge(id, '1 · 2 · 3', 'route')),
+                signs: on.map(crate),
+            };
+            const { overlay, markup } = draw(fourSystems(wide), null, data, {
+                view: new View(),
+                size: { width, height, touch: true },
+            });
+            assert.equal(overlay.badges.length, 2);
+            const marks = drawnBoxes(markup, 'class="map-(?:badge|stock)[^"]*"');
+            assert.equal(marks.length, 4);
+            const texts = systemTexts(markup);
+            assert.equal(texts.length, 8);
+            assert.deepEqual(
+                texts
+                    .filter(({ box }) => marks.some((mark) => covers(mark, box)))
+                    .map(({ text }) => text),
+                [],
+                `${name}, overview at ${width} x ${height}: badges and signs are off the texts`,
+            );
+        }
+    }
+}
+
 for (const [name, View] of Object.entries(VIEWS)) {
     const at = (data, model = twoSystems()) => draw(model, 'hurston', data, { view: new View() });
 
@@ -924,7 +966,13 @@ for (const size of [SIZE, PHONE]) {
             const at = nodes.find(({ id }) => id === on);
             return { anchor: { ...at, through: false, dot: false, seen: true, node: at }, text };
         });
-        const ground = { nodes, size: { width: 464, height: 269 }, ways, arranged: false };
+        const ground = {
+            nodes,
+            names: [],
+            size: { width: 464, height: 269 },
+            ways,
+            arranged: false,
+        };
         const placed = placeBadges(badges, ground, { selected: null, cursor: null });
         return new Map(placed.map(({ text, box }) => [text, [...box]]));
     };

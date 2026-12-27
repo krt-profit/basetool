@@ -186,6 +186,18 @@ export function systemTexts(node) {
 }
 
 /**
+ * Lists the room of the texts below the systems of the overview.
+ *
+ * @param {MapNode[]} nodes the nodes on screen
+ * @returns {ScreenBox[]} the boxes of their names and numbers, none on another level
+ */
+export function systemTextBoxes(nodes) {
+    return nodes
+        .filter(({ type }) => type === 'system')
+        .flatMap((node) => Object.values(systemTexts(node)).map(({ box }) => box));
+}
+
+/**
  * Lists the spots of a name around its node. One that a badge or sign of the node is in the way of
  * lies beyond it.
  *
