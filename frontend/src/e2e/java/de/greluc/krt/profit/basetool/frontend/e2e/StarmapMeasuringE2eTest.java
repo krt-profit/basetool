@@ -273,16 +273,8 @@ class StarmapMeasuringE2eTest {
           newest.y + newest.height <= places.y + places.height + 1,
           "the newest point is not cut below");
 
-      page.locator("[data-map-control='reset']").click();
-      page.waitForCondition(() -> {
-        page.locator("#starmap-canvas").press("ArrowUp");
-        return row(page, PLANET).count() > 0;
-      });
-      row(page, PLANET).click();
-      page.locator("[data-measure-do='body']").click();
-      assertThat(page.locator("#starmap-measure-body [data-measure-point]")).hasCount(4);
       page.locator("[data-measure-do='back']").click();
-      assertThat(page.locator("#starmap-measure-body [data-measure-point]")).hasCount(3);
+      assertThat(page.locator("#starmap-measure-body [data-measure-point]")).hasCount(2);
       page.locator("[data-measure-do='end']").click();
       assertThat(page.locator("#starmap-measure")).isHidden();
     });

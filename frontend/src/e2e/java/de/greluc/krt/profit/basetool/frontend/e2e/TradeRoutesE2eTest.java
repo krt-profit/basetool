@@ -754,6 +754,7 @@ class TradeRoutesE2eTest {
     assertThat(list).isVisible();
     page.evaluate("() => new Promise(done => requestAnimationFrame(() => setTimeout(done)))");
     assertEquals(scrolled, list.evaluate("list => list.scrollTop"));
+    list.evaluate("list => { list.scrollTop = 0; }");
   }
 
   /** Checks that the focus on a button of the flight does not scroll the list under it. */
