@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.operation.web;
 
 import de.greluc.krt.profit.basetool.backend.operation.internal.OperationMissionRoutesDto;
 import de.greluc.krt.profit.basetool.backend.operation.internal.OperationRoutesService;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.ClosesWithRouteTool;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
@@ -37,6 +38,7 @@ import org.springframework.web.bind.annotation.RestController;
 /** Shows the trade routes of an operation's missions, for reading only (REQ-TRADE-104). */
 @RestController
 @RequestMapping("/api/v1/operations/{id}/trade-routes")
+@ClosesWithRouteTool
 @RequiredArgsConstructor
 @Tag(name = "Operations")
 public class OperationRoutesController {
@@ -57,7 +59,10 @@ public class OperationRoutesController {
   @ApiResponses({
     @ApiResponse(responseCode = "200", description = "The missions with their routes."),
     @ApiResponse(responseCode = "401", description = "Authentication required."),
-    @ApiResponse(responseCode = "403", description = "The caller may not see the operation.")
+    @ApiResponse(responseCode = "403", description = "The caller may not see the operation."),
+    @ApiResponse(
+        responseCode = "404",
+        description = "The tool is off or there is no such operation.")
   })
   public List<OperationMissionRoutesDto> listOperationRoutes(@PathVariable UUID id) {
     return service.routesOf(id);
