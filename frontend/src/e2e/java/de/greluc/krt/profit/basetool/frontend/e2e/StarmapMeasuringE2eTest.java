@@ -265,8 +265,8 @@ class StarmapMeasuringE2eTest {
       sheet.evaluate("places => { places.scrollTop = 0; }");
       BoundingBox places = sheet.boundingBox();
       BoundingBox grip = sheet.locator(".map-page__grip").boundingBox();
-      BoundingBox newest =
-          page.locator("#starmap-measure-body [data-measure-point]").last().boundingBox();
+      Locator points = page.locator("#starmap-measure-body [data-measure-point]");
+      BoundingBox newest = points.last().boundingBox();
       Assertions.assertTrue(
           newest.y >= grip.y + grip.height - 1, "the newest point is not cut above");
       Assertions.assertTrue(
@@ -274,9 +274,14 @@ class StarmapMeasuringE2eTest {
           "the newest point is not cut below");
 
       page.locator("[data-measure-do='back']").click();
-      assertThat(page.locator("#starmap-measure-body [data-measure-point]")).hasCount(2);
+      assertThat(points).hasCount(2);
       page.locator("[data-measure-do='end']").click();
       assertThat(page.locator("#starmap-measure")).isHidden();
+
+      E2eSupport.navigate(page, STACK.baseUrl() + "/starmap?object=" + PLANET);
+      page.locator("#starmap-measure-toggle").click();
+      page.locator("[data-measure-do='body']").click();
+      assertThat(points).hasCount(1);
     });
   }
 
