@@ -92,7 +92,7 @@ public final class ExchangeSeam {
   /** The base capability every client holds. */
   public static final String CONNECT = "exchange.connect";
 
-  /** The relay operations outside the trade-route family. */
+  /** The relay operations outside the trade-route and the loadout family. */
   private static final @Unmodifiable List<RelayOperation> SHARED_OPERATIONS =
       List.of(
           new RelayOperation(
@@ -402,78 +402,6 @@ public final class ExchangeSeam {
               "change-result.schema.json"),
           new RelayOperation(
               "GET",
-              "/me/loadouts",
-              "/me/loadouts",
-              "exchange.loadouts.read",
-              true,
-              null,
-              "page.schema.json#/$defs/loadoutPage"),
-          new RelayOperation(
-              "GET",
-              "/me/loadouts/{id}/resolved",
-              "/me/loadouts/{id}/resolved",
-              "exchange.loadouts.read",
-              false,
-              null,
-              "resolved-loadout.schema.json"),
-          new RelayOperation(
-              "POST",
-              "/me/loadouts/changes",
-              "/me/loadouts/changes",
-              "exchange.loadouts.write",
-              false,
-              "change-set.schema.json#/$defs/loadoutChangeSet",
-              "change-result.schema.json"),
-          new RelayOperation(
-              "GET",
-              "/me/loadouts/{id}/notes",
-              "/me/loadouts/{id}/notes",
-              "exchange.loadouts.notes",
-              false,
-              null,
-              "loadout-notes.schema.json"),
-          new RelayOperation(
-              "POST",
-              "/me/loadouts/{id}/notes/changes",
-              "/me/loadouts/{id}/notes/changes",
-              "exchange.loadouts.notes",
-              false,
-              "change-set.schema.json#/$defs/loadoutNoteChangeSet",
-              "change-result.schema.json"),
-          new RelayOperation(
-              "POST",
-              "/me/loadouts/{id}/share",
-              "/me/loadouts/{id}/share",
-              "exchange.loadouts.share",
-              false,
-              null,
-              "loadout-share.schema.json#/$defs/share"),
-          new RelayOperation(
-              "POST",
-              "/me/loadouts/{id}/share/end",
-              "/me/loadouts/{id}/share/end",
-              "exchange.loadouts.share",
-              false,
-              null,
-              "loadout-share.schema.json#/$defs/share"),
-          new RelayOperation(
-              "POST",
-              "/me/loadouts/take-over",
-              "/me/loadouts/take-over",
-              "exchange.loadouts.write",
-              false,
-              "loadout-share.schema.json#/$defs/takeOver",
-              "loadout-share.schema.json#/$defs/takenOver"),
-          new RelayOperation(
-              "POST",
-              "/share-codes/open",
-              "/share-codes/open",
-              "exchange.loadouts.read",
-              false,
-              "loadout-share.schema.json#/$defs/code",
-              "loadout-share.schema.json#/$defs/opened"),
-          new RelayOperation(
-              "GET",
               "/me/org-demand",
               "/me/org-demand",
               "exchange.demand.read",
@@ -702,7 +630,9 @@ public final class ExchangeSeam {
    * capability both sides demand and the published schemas of its body and answer.
    */
   public static final @Unmodifiable List<RelayOperation> OPERATIONS =
-      Stream.concat(SHARED_OPERATIONS.stream(), ExchangeTradeRouteSeam.OPERATIONS.stream())
+      Stream.of(
+              SHARED_OPERATIONS, ExchangeLoadoutSeam.OPERATIONS, ExchangeTradeRouteSeam.OPERATIONS)
+          .flatMap(List::stream)
           .toList();
 
   /** The query parameters a paged relay operation passes on. */
