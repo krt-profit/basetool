@@ -97,8 +97,14 @@ class JobTally {
     ended(ticket, outcomeOf(run));
   }
 
+  /**
+   * Tells how a computation counts by the state it shows. An aborted one counts as lost.
+   *
+   * @param run the computation
+   * @return the outcome of its jobs
+   */
   @NotNull
-  private static RouteJobOutcome outcomeOf(@NotNull RouteRun run) {
+  static RouteJobOutcome outcomeOf(@NotNull RouteRun run) {
     return switch (run.status()) {
       case QUEUED, RUNNING, DISCARDED -> RouteJobOutcome.DISCARDED;
       case STOPPED -> RouteJobOutcome.STOPPED;

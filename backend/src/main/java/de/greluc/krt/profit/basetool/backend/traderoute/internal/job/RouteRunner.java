@@ -369,7 +369,7 @@ class RouteRunner implements SmartLifecycle {
     try {
       for (LocalRun local : runs.values()) {
         if (end(local, run -> run.aborted(clock.instant()))) {
-          tally.ended(() -> store.ticketsOf(local.id()), RouteJobOutcome.LEASE_EXPIRED);
+          tally.ended(() -> store.ticketsOf(local.id()), JobTally.outcomeOf(local.last()));
           tellEnd(local);
         }
       }

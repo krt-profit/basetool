@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal.job;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobStatus;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobsUnavailableException;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteResult;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Predicate;
@@ -128,6 +129,16 @@ final class LocalRun {
     }
     over = stored(last, store);
     return over;
+  }
+
+  /**
+   * Returns the last state, which {@link #end} has settled.
+   *
+   * @return the state
+   */
+  @NotNull
+  synchronized RouteRun last() {
+    return Objects.requireNonNull(last);
   }
 
   private boolean stored(@NotNull RouteRun next, @NotNull Predicate<RouteRun> store) {

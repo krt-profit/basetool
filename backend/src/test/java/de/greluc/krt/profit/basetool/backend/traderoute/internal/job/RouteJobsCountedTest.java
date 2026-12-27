@@ -315,6 +315,24 @@ class RouteJobsCountedTest {
   }
 
   @Test
+  void aFinishedJobWhoseEndOnlyTheShutdownCanStoreCountsAsCompleted() {
+    Thread stopping = Thread.currentThread();
+    redis.fail(
+        Trouble.LOST,
+        (command, key) ->
+            Thread.currentThread() != stopping
+                && command.equals("claim")
+                && key.startsWith("end:"));
+    RouteJob job = here.jobs.start(TestTasks.search("a", ANSWER), MEMBER);
+    await().until(() -> !redis.refused.isEmpty());
+
+    here.runner.stop();
+
+    assertThat(there.jobs.read(job.id(), MEMBER).status()).isEqualTo(RouteJobStatus.COMPLETED);
+    assertThat(counted()).containsExactly("web search search short completed");
+  }
+
+  @Test
   void aCountThatFailsCostsNoResult() {
     redis.fail(Trouble.LOST, (command, key) -> command.equals("claim") && isOwnCount(key));
 

@@ -4679,8 +4679,8 @@ whose row for the admin page cannot be stored stays a success and is logged.
     be written counts as `failed`.
   - A job whose replica shuts down counts as `lease_expired`; one whose replica died does so once
     somebody reads it.
-  - A job its member keeps no longer counts when it is forgotten, as `discarded` while its
-    computation still runs.
+  - A job pushed out by the member's newer ones is counted then, unless it was counted already: as
+    `discarded` while its computation still runs, else by its end.
   - Three gaps are accepted: a job whose replica died and that nobody reads again is not counted, and
     neither is an end whose storing or claim Redis never confirmed; and one start counts twice, as
     `discarded` and as `joined` or `cache_hit`, when a newer search of the member replaces it in the
