@@ -32,6 +32,7 @@ import org.jetbrains.annotations.NotNull;
  * @param purchasePrice the price of one SCU paid
  * @param salePrice the price of one SCU received
  * @param profit what it adds
+ * @param cautiousProfit what it adds with the safety margin
  */
 public record ExchangeTradeAlternativeDto(
     @NotNull ExchangeTradeNamedDto commodity,
@@ -41,4 +42,5 @@ public record ExchangeTradeAlternativeDto(
     int scu,
     long purchasePrice,
     long salePrice,
-    long profit) {}
+    long profit,
+    long cautiousProfit) {}

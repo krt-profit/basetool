@@ -30,6 +30,8 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightView;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.MemberFlight;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.MemberFlights;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobChannel;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.AnswerPriceRanges;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.AnswerStops;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RatedAnswers;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RatingDisclosure;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteContent;
@@ -63,6 +65,7 @@ class ChannelFlights implements MemberFlights {
   private final FlightHistory history;
   private final CountingLoadouts loadouts;
   private final RatingDisclosure disclosure;
+  private final AnswerPriceRanges ranges;
 
   @NotNull
   @Override
@@ -73,7 +76,7 @@ class ChannelFlights implements MemberFlights {
   @NotNull
   @Override
   public FlightView lock(@NotNull UUID memberId) {
-    return view(changes.lock(memberId), memberId);
+    return held(changes.lock(memberId), memberId);
   }
 
   @NotNull
@@ -203,6 +206,16 @@ class ChannelFlights implements MemberFlights {
 
   @NotNull
   private FlightView view(@NotNull MemberFlight flight, @NotNull UUID memberId) {
+    FlightView held = held(flight, memberId);
+    return new FlightView(
+        ranges.in(
+            held.flight(),
+            (whole, change) -> whole.withRoute(AnswerStops.route(whole.route(), change))),
+        held.loadoutCounting());
+  }
+
+  @NotNull
+  private FlightView held(@NotNull MemberFlight flight, @NotNull UUID memberId) {
     RouteContent content =
         new RouteContent(flight.request(), flight.ships(), flight.route(), flight.dataVersion());
     return new FlightView(

@@ -121,6 +121,9 @@ class ExchangeTradeFlightsTest {
     String flight = started.path("id").asString();
     assertThat(started.path("source").asString()).isEqualTo("COMPUTED");
     assertThat(started.at("/route/profit").asLong()).isEqualTo(7_000);
+    assertThat(started.at("/route/cautious/profit").asLong()).isEqualTo(5_650);
+    assertThat(started.path("planned").asLong()).isEqualTo(7_000);
+    assertThat(started.path("cautiousPlanned").asLong()).isEqualTo(5_650);
     assertThat(started.path("loadingJobs").size()).isEqualTo(2);
     assertThat(started.at("/loadingJobs/0/commodity/bt").asString())
         .isEqualTo(market.ore.toString());
@@ -139,6 +142,7 @@ class ExchangeTradeFlightsTest {
     assertThat(arrived.path("step").asInt()).isEqualTo(2);
     JsonNode sold = flight(tick(arrived, 1, ""), 200);
     assertThat(sold.path("earned").asLong()).isEqualTo(7_000);
+    assertThat(sold.path("cautiousPlanned").asLong(-1)).isZero();
     JsonNode ended = assertAnswers(send("/finish", counter(sold)), 200);
 
     assertRefused(world.read(FLIGHT, FLY), 404, "TRADE_ROUTE_NO_FLIGHT");
@@ -167,6 +171,29 @@ class ExchangeTradeFlightsTest {
         UUID.fromString(flight));
 
     assertThat(flight(world.read(FLIGHT, FLY), 200).has("dataAt")).isFalse();
+  }
+
+  @Test
+  void jobAndFlightTellHowThePricesMoved() throws Exception {
+    CommittedTradeMarket.reported(jdbc, market.a, market.ore, "90", "110");
+
+    String planned = planned();
+    JsonNode job = assertAnswers(world.read(JOBS + planned, PLAN), 200);
+    JsonNode started = flight(world.send(FLIGHT, start(planned), FLY), 201);
+    JsonNode seen = flight(world.read(FLIGHT, FLY), 200);
+
+    for (JsonNode route :
+        List.of(job.at("/result/routes/0"), started.path("route"), seen.path("route"))) {
+      JsonNode moved = route.at("/stops/0/trades/0/priceRange");
+      assertThat(moved.path("state").asString()).isEqualTo("MOVED");
+      assertThat(moved.path("low").asLong()).isEqualTo(90);
+      assertThat(moved.path("high").asLong()).isEqualTo(110);
+      assertThat(moved.path("beforePatch").asBoolean(true)).isFalse();
+      JsonNode unknown = route.at("/stops/1/trades/0/priceRange");
+      assertThat(unknown.path("state").asString()).isEqualTo("UNKNOWN");
+      assertThat(unknown.path("low").isNull()).isTrue();
+      assertThat(unknown.path("high").isNull()).isTrue();
+    }
   }
 
   @Test

@@ -90,7 +90,8 @@ discards the client's older search of the member.
 terminals that buy one commodity, and `priorCargo` works as above when the stop is appended.
 
 - `upToHere` ranks by the route with the stop, `withOnwardFlight` by that and the best flight after
-  it; `onward` describes that flight and is always an estimate. `forced` holds the forced terminals
+  it, both by the [cautious figures](trade-routes.md#the-result); `onward` describes that flight and
+  is always an estimate. `forced` holds the forced terminals
   the route does not visit yet.
 - `movedSales`, `addedPurchases` and `changedLines` tell what the stop changes before it.
 - Take a candidate with `replan` and the longer `stops`.
@@ -103,5 +104,5 @@ A position outside the route is `400 TRADE_ROUTE_POSITION_INVALID`.
 ## Loading more at a stop
 
 `alternatives` needs a base and the index of the `stop`. Each entry names a commodity, the later
-stop that buys it, how much fits beside the plan and what it adds, the one that adds most first and
-at most 1000. Take some with `replan` and `taken`.
+stop that buys it, how much fits beside the plan and what it adds. The one with the highest
+`cautiousProfit` comes first, at most 1000. Take some with `replan` and `taken`.

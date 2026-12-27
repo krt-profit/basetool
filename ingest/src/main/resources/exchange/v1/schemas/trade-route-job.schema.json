@@ -243,7 +243,7 @@
         },
         "profit": {
           "type": "integer",
-          "description": "The profit in aUEC."
+          "description": "The expected profit in aUEC."
         },
         "duration": {
           "$ref": "#/$defs/duration",
@@ -258,11 +258,15 @@
         },
         "capital": {
           "type": "integer",
-          "description": "The money it needs."
+          "description": "The money it needs at the start, at the cautious prices."
         },
         "revenue": {
           "type": "integer",
           "description": "What it sells for."
+        },
+        "cautious": {
+          "$ref": "#/$defs/cautious",
+          "description": "What it earns with the safety margin of the request."
         },
         "runsCovered": {
           "type": [
@@ -361,6 +365,7 @@
         "profitPerHour",
         "capital",
         "revenue",
+        "cautious",
         "runsCovered",
         "oldestPriceAt",
         "roundTrip",
@@ -372,6 +377,32 @@
         "removedTerminalBts",
         "missingForcedTerminalBts",
         "change"
+      ]
+    },
+    "cautious": {
+      "type": "object",
+      "description": "What some cargo earns when purchases are dearer and sales cheaper by the safety margin of the request.",
+      "properties": {
+        "profit": {
+          "type": "integer",
+          "description": "The profit in aUEC; it can be negative."
+        },
+        "revenue": {
+          "type": "integer",
+          "description": "What it sells for."
+        },
+        "profitPerHour": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "description": "The profit per hour; null without a duration."
+        }
+      },
+      "required": [
+        "profit",
+        "revenue",
+        "profitPerHour"
       ]
     },
     "duration": {
@@ -593,7 +624,22 @@
         },
         "price": {
           "type": "integer",
-          "description": "The price of one SCU, in aUEC."
+          "description": "The expected price of one SCU, in aUEC."
+        },
+        "cautiousPrice": {
+          "type": "integer",
+          "description": "That price made worse by the safety margin of the request, in aUEC."
+        },
+        "priceRange": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/priceRange"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Between which prices the offer moved since the last patch; null when the terminal no longer lists the commodity."
         },
         "offeredScu": {
           "type": [
@@ -636,11 +682,49 @@
         "scu",
         "scuPerShip",
         "price",
+        "cautiousPrice",
+        "priceRange",
         "offeredScu",
         "priceAge",
         "priceReportedAt",
         "likely",
         "availability"
+      ]
+    },
+    "priceRange": {
+      "type": "object",
+      "description": "A hint for the member; no figure is computed from it.",
+      "properties": {
+        "state": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "MOVED (between `low` and `high`), UNMOVED (every report named the same price) or UNKNOWN (too few reports). Read a value you do not know as UNKNOWN."
+        },
+        "low": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "description": "The lowest price of one SCU; null while unknown."
+        },
+        "high": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "description": "The highest price of one SCU; null while unknown."
+        },
+        "beforePatch": {
+          "type": "boolean",
+          "description": "Whether the last report is from before the last patch."
+        }
+      },
+      "required": [
+        "state",
+        "low",
+        "high",
+        "beforePatch"
       ]
     },
     "rating": {
@@ -899,7 +983,7 @@
         },
         "capital": {
           "type": "integer",
-          "description": "The money it needs."
+          "description": "The money it needs at the start, at the cautious prices."
         },
         "revenue": {
           "type": "integer",
@@ -915,6 +999,10 @@
             "null"
           ],
           "description": "Its profit per hour; null without a duration."
+        },
+        "cautious": {
+          "$ref": "#/$defs/cautious",
+          "description": "What it earns with the safety margin of the request."
         }
       },
       "required": [
@@ -922,7 +1010,8 @@
         "capital",
         "revenue",
         "profit",
-        "profitPerHour"
+        "profitPerHour",
+        "cautious"
       ]
     },
     "mark": {
@@ -1012,13 +1101,18 @@
             "type": "integer"
           },
           "description": "The profit of each ship."
+        },
+        "cautious": {
+          "$ref": "#/$defs/cautious",
+          "description": "What it earns with the safety margin of the request."
         }
       },
       "required": [
         "profit",
         "seconds",
         "profitPerHour",
-        "profitPerShip"
+        "profitPerShip",
+        "cautious"
       ]
     },
     "changeLine": {
@@ -1462,6 +1556,10 @@
           "type": "integer",
           "description": "Its profit in aUEC."
         },
+        "cautiousProfit": {
+          "type": "integer",
+          "description": "Its profit with the safety margin of the request, in aUEC."
+        },
         "seconds": {
           "type": [
             "integer",
@@ -1479,6 +1577,7 @@
         "terminal",
         "cargo",
         "profit",
+        "cautiousProfit",
         "seconds",
         "estimated"
       ]
@@ -1520,6 +1619,10 @@
         "profit": {
           "type": "integer",
           "description": "What it adds."
+        },
+        "cautiousProfit": {
+          "type": "integer",
+          "description": "What it adds with the safety margin of the request."
         }
       },
       "required": [
@@ -1530,7 +1633,8 @@
         "scu",
         "purchasePrice",
         "salePrice",
-        "profit"
+        "profit",
+        "cautiousProfit"
       ]
     }
   }

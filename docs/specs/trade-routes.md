@@ -178,8 +178,8 @@ price row, and each range run first deletes those older than 30 days, whether UE
   a patch.
 - The ranges are read when asked for. They are not part of the snapshot, so a new range changes no data
   version and starts no search anew.
-- Every answer of the web pages with a route that can still be flown tells today's range at each trade: a
-  job's routes and candidates, a running flight, and saved, unit, opened and mission routes. One read
+- Every answer of the web pages and of the exchange with a route that can still be flown tells today's range
+  at each trade: a job's routes and candidates, a running flight, and saved, unit, opened and mission routes. One read
   answers for all terminals of an answer. A trade whose price row is gone has none. A route of an ended
   flight, or of a mission that is over, has none either: it shows what was planned then.
 

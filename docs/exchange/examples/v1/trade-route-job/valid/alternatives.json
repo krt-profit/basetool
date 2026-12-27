@@ -81,7 +81,8 @@
       ],
       "starSystems": []
     },
-    "plannedRuns": 3
+    "plannedRuns": 3,
+    "safetyMarginPercent": 5
   },
   "ships": [
     {
@@ -123,7 +124,8 @@
         "scu": 20,
         "purchasePrice": 2000,
         "salePrice": 2400,
-        "profit": 8000
+        "profit": 8000,
+        "cautiousProfit": 3600
       }
     ],
     "deviations": null

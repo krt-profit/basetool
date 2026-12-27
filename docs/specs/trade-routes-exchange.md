@@ -322,7 +322,7 @@ capital per ship; per hangar ship optionally the loadout: the active one, the de
 one by its id), n from 2 to the search limit, round trip, start and end terminal, the objective
 with its time limit or minimum profit, the place and commodity filters, forced and excluded
 terminals, avoided jump connections and systems, illegal and warning commodities, probably
-available, the rating thresholds and planned runs. A field left out takes the value of a fresh form
+available, the rating thresholds, planned runs and the safety margin (REQ-TRADE-200). A field left out takes the value of a fresh form
 (REQ-TRADE-027), never the browser's last values. For the loadout that is the active one with
 `exchange.loadouts.read` and the default one without (REQ-LXCH-010).
 
@@ -343,6 +343,10 @@ hint, each route with its index
 (0 for the best). It also carries how the ships load at a stop with the fee of automatic loading,
 the place of a waiting job in its queue, the number of better results of a running one, and for an
 opened route that cannot be computed the id that names nothing any more. It carries no member data.
+Beside every expected figure and price it carries the cautious one of the safety margin (REQ-TRADE-200):
+per route, ship and trade, for the figures before an edit, a candidate, the onward flight and an
+alternative. Each trade tells its price range of today (REQ-TRADE-199), read with every answer, so a job, a
+saved route and a flight tell it alike.
 For a client with `exchange.loadouts.read` it carries the marks that come from a loadout; for one
 without, that hangar ships count with their default loadout (REQ-LXCH-010).
 
@@ -356,6 +360,10 @@ A saved route and a flight carry `dataAt` while the data they were computed on i
 
 - [x] For one request the exchange result and the web's result carry the same routes and figures.
   *`ExchangeTradeRouteJobsTest`.*
+- [x] A result carries the cautious figures and prices of the web beside the expected ones.
+  *`ExchangeTradeRouteJobsTest`, `ExchangeTradeRouteEditTest`.*
+- [x] A job, a saved route and a flight tell how a price moved.
+  *`ExchangeTradeFlightsTest`, `ExchangeSavedTradeRoutesTest`.*
 - [x] A job, a saved route and a flight tell the last price sync of their data, and leave it out when
   nobody knows.
   *`ExchangeTradeFlightsTest`, `ExchangeSavedTradeRoutesTest`.*
@@ -455,7 +463,7 @@ one search), `…/jobs/candidates` (candidates for a position, optionally for on
 
 | Route | Scope | Body |
 | --- | --- | --- |
-| `GET …/saved-routes` | `.read` | summaries, at most 50: name, note, stop sequence, ship list in short, profit, duration, aUEC/h, data version, last opened, `labelVersion`, `contentVersion` |
+| `GET …/saved-routes` | `.read` | summaries, at most 50: name, note, stop sequence, ship list in short, expected and cautious profit and aUEC/h, duration, data version, last opened, `labelVersion`, `contentVersion` |
 | `GET …/saved-routes/{id}` | `.read` | the full request and snapshot |
 | `POST …/saved-routes` | `.write` | `jobId`, `routeIndex`, name, note |
 | `POST …/saved-routes/{id}/label` | `.write` | name, note, `labelVersion` |
@@ -515,7 +523,7 @@ Under `exchange.traderoutes.fly`, for the member's personal flight
 
 | Route | Body or answer |
 | --- | --- |
-| `GET …/flight` | the active flight with a strong `ETag` over the whole answer, so its three counters (position, loading-job rows, route) move it, and so do `pricesChanged` and a changed ship; `If-None-Match` answers `304`; no flight answers `404 TRADE_ROUTE_NO_FLIGHT` |
+| `GET …/flight` | the active flight with a strong `ETag` over the whole answer, so its three counters (position, loading-job rows, route) move it, and so do `pricesChanged`, a new price range and a changed ship; `If-None-Match` answers `304`; no flight answers `404 TRADE_ROUTE_NO_FLIGHT` |
 | `GET …/flight/history` | the ended flights, newest first, at most 100 |
 | `POST …/flight` | start: `startId`, `jobId`, `routeIndex` |
 | `POST …/flight/position` | `flightId`, `fromStep`, `toStep`, `stepCounter` |

@@ -152,12 +152,18 @@ class ExchangeTradeRouteEditTest {
 
   @Test
   void candidatesCarryBothKeysAndAreNoBase() throws Exception {
+    market.buyAt(market.d, market.gas, "40");
     JsonNode planned = planned(market.a, market.b);
 
     JsonNode offered = step("candidates", base(planned) + ",\"position\":2");
 
     JsonNode candidates = offered.at("/result/candidates");
     assertThat(candidates.at("/now/profit").asLong()).isEqualTo(5_000);
+    assertThat(candidates.at("/now/cautious/profit").asLong()).isEqualTo(3_750);
+    JsonNode onward = candidates.at("/withOnwardFlight/0/onward");
+    assertThat(onward.path("cautiousProfit").asLong())
+        .isPositive()
+        .isLessThan(onward.path("profit").asLong());
     assertThat(candidates.path("upToHere").size()).isPositive();
     assertThat(candidates.path("withOnwardFlight").isArray()).isTrue();
     assertThat(candidates.path("forced").size()).isZero();
@@ -206,6 +212,7 @@ class ExchangeTradeRouteEditTest {
     assertThat(first.at("/commodity/bt").asString()).isEqualTo(market.gas.toString());
     assertThat(first.path("scu").asInt()).isEqualTo(60);
     assertThat(first.path("profit").asLong()).isEqualTo(1_800);
+    assertThat(first.path("cautiousProfit").asLong()).isEqualTo(1_410);
     JsonNode taken =
         step(
             "replan",

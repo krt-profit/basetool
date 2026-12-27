@@ -139,7 +139,8 @@ class TradeRouteRequestMapper {
         avoided(asked.avoided(), at + "/avoided", references),
         Objects.requireNonNullElse(asked.plannedRuns(), 1),
         stopTimes(asked.stopTimes()),
-        RouteRequestLimits.DEFAULT_SAFETY_MARGIN_PERCENT);
+        Objects.requireNonNullElse(
+            asked.safetyMarginPercent(), RouteRequestLimits.DEFAULT_SAFETY_MARGIN_PERCENT));
   }
 
   /**
@@ -343,7 +344,8 @@ class TradeRouteRequestMapper {
             connections(request.avoided().connections()),
             references(request.avoided().starSystemIds())),
         request.plannedRuns(),
-        shown(request.stopTimes()));
+        shown(request.stopTimes()),
+        request.safetyMarginPercent());
   }
 
   @Nullable

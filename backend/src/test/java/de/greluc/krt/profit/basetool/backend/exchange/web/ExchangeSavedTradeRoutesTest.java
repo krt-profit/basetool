@@ -35,6 +35,7 @@ import de.greluc.krt.profit.basetool.backend.exchange.ExchangePublishedSchemas;
 import de.greluc.krt.profit.basetool.backend.kernel.Roles;
 import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import de.greluc.krt.profit.basetool.backend.support.StatementCounter;
+import de.greluc.krt.profit.basetool.backend.traderoute.CommittedTradeMarket;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.PriceSyncReader;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteBase;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobChannel;
@@ -118,6 +119,9 @@ class ExchangeSavedTradeRoutesTest {
     assertThat(item.path("note").asString()).isEqualTo("By night");
     assertThat(item.path("figuresWithheld").asBoolean()).isFalse();
     assertThat(item.path("profit").asLong()).isEqualTo(profit);
+    long cautious = found.cautious().profit().setScale(0, RoundingMode.HALF_UP).longValueExact();
+    assertThat(item.at("/cautious/profit").asLong()).isEqualTo(cautious);
+    assertThat(route.at("/route/cautious/profit").asLong()).isEqualTo(cautious);
     assertThat(item.path("stops").size()).isEqualTo(found.stops().size());
     assertThat(item.at("/ships/0/count").asInt()).isEqualTo(1);
     assertThat(route.at("/route/profit").asLong()).isEqualTo(profit);
@@ -171,6 +175,30 @@ class ExchangeSavedTradeRoutesTest {
   }
 
   @Test
+  void aSavedRouteTellsHowThePricesMovedToday() throws Exception {
+    TradeRoute found = made.route();
+    UUID terminal = committed.terminal(found.stops().getFirst().terminalId());
+    UUID commodity = committed.material(found.stops().getFirst().trades().getFirst().commodityId());
+    jdbc.update("INSERT INTO terminal (id, name) VALUES (?, ?)", terminal, "Desk " + terminal);
+    jdbc.update(
+        "INSERT INTO material (id, name, type, quantity_type) VALUES (?, ?, 'RAW', 'SCU')",
+        commodity,
+        "Ore " + commodity);
+    jdbc.update(
+        "INSERT INTO material_price (id, material_id, terminal_id, price_sell, date_modified)"
+            + " VALUES (?, ?, ?, 160, now())",
+        UUID.randomUUID(),
+        commodity,
+        terminal);
+    CommittedTradeMarket.reported(jdbc, terminal, commodity, "160", "175");
+    String id = saved(job(found));
+
+    JsonNode route = assertAnswers(world.read(SAVED + "/" + id, READ), 200);
+
+    assertThat(route.at("/route/stops/0/trades/0/priceRange/state").asString()).isEqualTo("MOVED");
+  }
+
+  @Test
   void aRouteWithAHangarShipIsReadOnlyWithTheHangarScope() throws Exception {
     RouteRequest request = hangarRequest();
     UUID id =
@@ -184,7 +212,9 @@ class ExchangeSavedTradeRoutesTest {
     MockHttpServletResponse list = world.read(SAVED, READ);
     ExchangePublishedSchemas.assertMatches(
         "saved-trade-route-list.schema.json", list.getContentAsString(), "the list");
-    assertThat(assertAnswers(list, 200).at("/items/0/figuresWithheld").asBoolean()).isTrue();
+    JsonNode withheld = assertAnswers(list, 200).at("/items/0");
+    assertThat(withheld.path("figuresWithheld").asBoolean()).isTrue();
+    assertThat(withheld.path("cautious").isNull()).isTrue();
     assertThat(list.getContentAsString())
         .doesNotContain(String.valueOf(request.ships().getFirst().hangarShipId()));
   }

@@ -59,6 +59,7 @@ import org.jetbrains.annotations.Nullable;
  * @param avoided the travel it avoids
  * @param plannedRuns how often it is to be flown
  * @param stopTimes the minutes a stop costs, or {@code null} for the member's own
+ * @param safetyMarginPercent how much dearer purchases and cheaper sales are planned, in percent
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record ExchangeTradeRouteRequestDto(
@@ -80,7 +81,8 @@ public record ExchangeTradeRouteRequestDto(
     @Nullable @Valid ExchangeTradeOfferFiltersDto offers,
     @Nullable @Valid ExchangeTradeAvoidancesDto avoided,
     @Nullable Integer plannedRuns,
-    @Nullable @Valid ExchangeTradeStopTimesDto stopTimes) {
+    @Nullable @Valid ExchangeTradeStopTimesDto stopTimes,
+    @Nullable Integer safetyMarginPercent) {
 
   /**
    * The minutes to compute with instead of the member's own. What is left out has the default.

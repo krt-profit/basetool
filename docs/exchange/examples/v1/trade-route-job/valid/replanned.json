@@ -81,7 +81,8 @@
       ],
       "starSystems": []
     },
-    "plannedRuns": 3
+    "plannedRuns": 3,
+    "safetyMarginPercent": 5
   },
   "ships": [
     {
@@ -114,8 +115,13 @@
           ]
         },
         "profitPerHour": 128780,
-        "capital": 440000,
+        "capital": 462000,
         "revenue": 528000,
+        "cautious": {
+          "profit": 39600,
+          "revenue": 501600,
+          "profitPerHour": 57951
+        },
         "runsCovered": null,
         "oldestPriceAt": "2026-12-20T18:00:00Z",
         "roundTrip": false,
@@ -160,6 +166,13 @@
                   110
                 ],
                 "price": 2000,
+                "cautiousPrice": 2100,
+                "priceRange": {
+                  "state": "MOVED",
+                  "low": 1950,
+                  "high": 2080,
+                  "beforePatch": false
+                },
                 "offeredScu": 400,
                 "priceAge": "FRESH",
                 "priceReportedAt": "2026-12-20T18:00:00Z",
@@ -215,6 +228,13 @@
                   110
                 ],
                 "price": 2400,
+                "cautiousPrice": 2280,
+                "priceRange": {
+                  "state": "UNKNOWN",
+                  "low": null,
+                  "high": null,
+                  "beforePatch": false
+                },
                 "offeredScu": null,
                 "priceAge": "FRESH",
                 "priceReportedAt": "2026-12-20T18:00:00Z",
@@ -287,17 +307,27 @@
         "ships": [
           {
             "shipTypeBt": "4d9fd150-6e72-4f81-a093-0e1f2a3b4c05",
-            "capital": 220000,
+            "capital": 231000,
             "revenue": 264000,
             "profit": 44000,
-            "profitPerHour": 64390
+            "profitPerHour": 64390,
+            "cautious": {
+              "profit": 19800,
+              "revenue": 250800,
+              "profitPerHour": 28976
+            }
           },
           {
             "shipTypeBt": "4d9fd150-6e72-4f81-a093-0e1f2a3b4c05",
-            "capital": 220000,
+            "capital": 231000,
             "revenue": 264000,
             "profit": 44000,
-            "profitPerHour": 64390
+            "profitPerHour": 64390,
+            "cautious": {
+              "profit": 19800,
+              "revenue": 250800,
+              "profitPerHour": 28976
+            }
           }
         ],
         "marks": [],
@@ -312,7 +342,12 @@
             "profitPerShip": [
               44000,
               44000
-            ]
+            ],
+            "cautious": {
+              "profit": 36000,
+              "revenue": 456000,
+              "profitPerHour": 52683
+            }
           },
           "lines": [
             {

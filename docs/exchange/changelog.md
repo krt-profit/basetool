@@ -3,6 +3,20 @@
 Changes to the Exchange API contract, newest first. Every change within `v1` is additive, except
 the one narrowing on a transition named in [versioning](versioning.md).
 
+## 2026-12-27
+
+- **Added: safety margin of trade routes.** A request may carry `safetyMarginPercent`, 0 to 25; left
+  out, it is 5. Routes, candidates and alternatives are chosen and ranked by prices that much worse
+  than expected. The results carry both: `cautious` beside the figures, `cautiousPrice` beside
+  `price`, `cautiousProfit` and `cautiousPlanned`
+  ([searching](resources/trade-routes.md#searching),
+  [the result](resources/trade-routes.md#the-result)).
+- **Changed: `capital` of a trade route is planned at the cautious prices.** The starting capital
+  lasts even when the purchases are dearer by the margin. Send `safetyMarginPercent: 0` for the
+  former figure.
+- **Added: `priceRange` of a trade.** Between which prices an offer moved since the last patch, as a
+  hint ([the result](resources/trade-routes.md#the-result)).
+
 ## 2026-12-26
 
 - **Fixed: a repeated org-stock change set is booked once.** Until now a repeat under the same

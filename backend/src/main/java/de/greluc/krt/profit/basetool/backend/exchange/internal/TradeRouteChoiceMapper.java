@@ -100,6 +100,7 @@ final class TradeRouteChoiceMapper {
                     names.commodity(cargo.commodityId(), cargo.commodityName()), cargo.scu()))
             .toList(),
         TradeRouteMapper.auec(hop.profit()),
+        TradeRouteMapper.auec(hop.cautiousProfit()),
         TradeRouteMapper.secondsOrNull(hop.seconds()),
         true);
   }
@@ -124,7 +125,8 @@ final class TradeRouteChoiceMapper {
                 alternative.scu(),
                 TradeRouteMapper.auec(alternative.purchasePrice()),
                 TradeRouteMapper.auec(alternative.salePrice()),
-                TradeRouteMapper.auec(alternative.profit())))
+                TradeRouteMapper.auec(alternative.profit()),
+                TradeRouteMapper.auec(alternative.cautiousProfit())))
         .toList();
   }
 }

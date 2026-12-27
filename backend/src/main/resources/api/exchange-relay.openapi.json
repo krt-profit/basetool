@@ -18487,6 +18487,9 @@
       "ExchangeSavedTradeRouteItemDto" : {
         "type" : "object",
         "properties" : {
+          "cautious" : {
+            "$ref" : "#/components/schemas/ExchangeTradeCautiousDto"
+          },
           "contentVersion" : {
             "type" : "integer",
             "format" : "int64"
@@ -19027,6 +19030,10 @@
             "type" : "integer",
             "format" : "int32"
           },
+          "cautiousProfit" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
           "commodity" : {
             "$ref" : "#/components/schemas/ExchangeTradeNamedDto"
           },
@@ -19171,6 +19178,23 @@
           "parentBt" : {
             "type" : "string",
             "format" : "uuid"
+          }
+        }
+      },
+      "ExchangeTradeCautiousDto" : {
+        "type" : "object",
+        "properties" : {
+          "profit" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "profitPerHour" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "revenue" : {
+            "type" : "integer",
+            "format" : "int64"
           }
         }
       },
@@ -19328,6 +19352,10 @@
           "availability" : {
             "$ref" : "#/components/schemas/ExchangeTradeRatingDto"
           },
+          "cautiousPrice" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
           "commodity" : {
             "$ref" : "#/components/schemas/ExchangeTradeNamedDto"
           },
@@ -19345,6 +19373,9 @@
           "priceAge" : {
             "type" : "string",
             "enum" : [ "FRESH", "STALE", "EXPIRED" ]
+          },
+          "priceRange" : {
+            "$ref" : "#/components/schemas/ExchangeTradePriceRangeDto"
           },
           "priceReportedAt" : {
             "type" : "string",
@@ -19459,6 +19490,9 @@
       "ExchangeTradeFiguresDto" : {
         "type" : "object",
         "properties" : {
+          "cautious" : {
+            "$ref" : "#/components/schemas/ExchangeTradeCautiousDto"
+          },
           "profit" : {
             "type" : "integer",
             "format" : "int64"
@@ -19499,6 +19533,10 @@
         "type" : "object",
         "properties" : {
           "aboardValue" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "cautiousPlanned" : {
             "type" : "integer",
             "format" : "int64"
           },
@@ -19974,6 +20012,10 @@
               "$ref" : "#/components/schemas/ExchangeTradeOnwardCargoDto"
             }
           },
+          "cautiousProfit" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
           "estimated" : {
             "type" : "boolean"
           },
@@ -20046,6 +20088,26 @@
             },
             "maxItems" : 500,
             "minItems" : 0
+          }
+        }
+      },
+      "ExchangeTradePriceRangeDto" : {
+        "type" : "object",
+        "properties" : {
+          "beforePatch" : {
+            "type" : "boolean"
+          },
+          "high" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "low" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "state" : {
+            "type" : "string",
+            "enum" : [ "MOVED", "UNMOVED", "UNKNOWN" ]
           }
         }
       },
@@ -20275,6 +20337,9 @@
           "capital" : {
             "type" : "integer",
             "format" : "int64"
+          },
+          "cautious" : {
+            "$ref" : "#/components/schemas/ExchangeTradeCautiousDto"
           },
           "change" : {
             "$ref" : "#/components/schemas/ExchangeTradeChangeDto"
@@ -20579,6 +20644,10 @@
           "roundTrip" : {
             "type" : "boolean"
           },
+          "safetyMarginPercent" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
           "ships" : {
             "type" : "array",
             "items" : {
@@ -20735,6 +20804,9 @@
           "capital" : {
             "type" : "integer",
             "format" : "int64"
+          },
+          "cautious" : {
+            "$ref" : "#/components/schemas/ExchangeTradeCautiousDto"
           },
           "profit" : {
             "type" : "integer",

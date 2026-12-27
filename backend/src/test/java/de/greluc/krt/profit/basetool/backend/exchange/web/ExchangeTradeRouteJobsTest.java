@@ -33,6 +33,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import de.greluc.krt.profit.basetool.backend.exchange.ExchangePublishedSchemas;
 import de.greluc.krt.profit.basetool.backend.kernel.Roles;
 import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.CautiousEarnings;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.KindMinutes;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.LoadingMode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteBase;
@@ -45,6 +46,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.RandomRoutes;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.RouteJobs;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.saved.JobsForSaving;
+import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.Objects;
 import java.util.UUID;
@@ -103,11 +105,22 @@ class ExchangeTradeRouteJobsTest {
     assertThat(ended.at("/request/roundTrip").asBoolean()).isFalse();
     assertThat(ended.path("request").has("objective")).isFalse();
     assertThat(ended.at("/request/places/locationKinds").size()).isEqualTo(4);
+    assertThat(ended.at("/request/safetyMarginPercent").asInt(-1)).isEqualTo(5);
     assertThat(ended.at("/ships/0/shipTypeBt").asString()).isEqualTo(hauler.toString());
     assertThat(ended.path("defaultLoadouts").asBoolean()).isTrue();
     assertThat(ended.path("ahead").asInt(-1)).isZero();
     assertThat(ended.path("improvements").asInt(-1)).isNotNegative();
     assertThat(ended.at("/result/dataVersion").asString()).isNotBlank();
+  }
+
+  @ParameterizedTest
+  @ValueSource(ints = {0, 12, 25})
+  void aSearchPlansWithTheSafetyMarginItAsksFor(int margin) throws Exception {
+    JsonNode job =
+        assertAnswers(
+            search("{\"ships\":[%s],\"safetyMarginPercent\":%d}".formatted(ship(), margin)), 202);
+
+    assertThat(job.at("/request/safetyMarginPercent").asInt(-1)).isEqualTo(margin);
   }
 
   @Test
@@ -159,8 +172,12 @@ class ExchangeTradeRouteJobsTest {
     JsonNode route = assertAnswers(answer, 200).at("/result/routes/0");
     ExchangePublishedSchemas.assertMatches(JOB_SCHEMA, answer.getContentAsString(), "the job");
     assertThat(route.path("index").asInt()).isZero();
-    assertThat(route.path("profit").asLong())
-        .isEqualTo(found.profit().setScale(0, RoundingMode.HALF_UP).longValueExact());
+    assertThat(route.path("profit").asLong()).isEqualTo(whole(found.profit()));
+    assertCautious(route, found.cautious());
+    for (int index = 0; index < found.ships().size(); index++) {
+      assertCautious(route.path("ships").path(index), found.ships().get(index).cautious());
+    }
+    assertCautious(route.at("/change/before"), found.change().before().cautious());
     assertThat(route.path("stops").size()).isEqualTo(found.stops().size());
     assertThat(route.path("legs").size()).isEqualTo(found.legs().size());
     assertThat(route.path("lots").size()).isEqualTo(found.lots().size());
@@ -169,7 +186,10 @@ class ExchangeTradeRouteJobsTest {
       JsonNode shown = route.path("stops").path(index);
       assertThat(shown.at("/terminal/bt").asString()).isEqualTo(stop.terminalId().toString());
       assertThat(shown.at("/terminal/name").asString()).isEqualTo(stop.terminalName());
-      assertThat(shown.path("trades").size()).isEqualTo(stop.trades().size());
+      assertThat(shown.path("trades").valueStream())
+          .extracting(trade -> trade.path("cautiousPrice").asLong())
+          .containsExactlyElementsOf(
+              stop.trades().stream().map(trade -> whole(trade.cautiousPrice())).toList());
       assertThat(shown.path("violations").size()).isEqualTo(stop.violations().size());
       assertThat(shown.path("loadingModes").values().stream().map(JsonNode::asString))
           .containsExactlyElementsOf(
@@ -178,6 +198,17 @@ class ExchangeTradeRouteJobsTest {
           .isEqualTo(Objects.requireNonNullElse(stop.autoLoadFee(), -1L));
     }
     assertThat(answer.getContentAsString()).doesNotContain("nameDe", "title");
+  }
+
+  private static void assertCautious(JsonNode shown, CautiousEarnings found) {
+    assertThat(shown.at("/cautious/profit").asLong()).isEqualTo(whole(found.profit()));
+    assertThat(shown.at("/cautious/revenue").asLong()).isEqualTo(whole(found.revenue()));
+    assertThat(shown.at("/cautious/profitPerHour").asLong())
+        .isEqualTo(whole(found.profitPerHour()));
+  }
+
+  private static long whole(BigDecimal amount) {
+    return amount.setScale(0, RoundingMode.HALF_UP).longValueExact();
   }
 
   @Test
@@ -196,6 +227,8 @@ class ExchangeTradeRouteJobsTest {
         "{\"ships\":[]}",
         "{\"ships\":[%s],\"maxStops\":1}",
         "{\"ships\":[%s],\"plannedRuns\":0}",
+        "{\"ships\":[%s],\"safetyMarginPercent\":-1}",
+        "{\"ships\":[%s],\"safetyMarginPercent\":26}",
         "{\"ships\":[%s],\"objective\":\"FASTEST\"}",
         "{\"ships\":[%s],\"timeLimitMinutes\":30}",
         "{\"ships\":[%s],\"offers\":{\"maxDanger\":2.3}}",

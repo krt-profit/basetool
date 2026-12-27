@@ -112,6 +112,9 @@ the value of a fresh form in the Basetool, never of the member's last one.
   place. It replaces **all** of the member's own: what it leaves out has the Basetool's default, so
   start from the [member's times](#the-members-times) to change a single one. It is stored with a
   flight, never with a saved route.
+- `safetyMarginPercent`, 0 to 25, plans every purchase that much dearer and every sale that much
+  cheaper than expected. Routes are chosen and ranked by these cautious prices. Left out, it is 5.
+  Send 0 to rank by the expected prices.
 - `maxStops` is 2 up to the search limit, 10 by default; above it a search is
   `400 TRADE_ROUTE_N_ABOVE_SEARCH_LIMIT`, while [optimising](trade-route-editing.md#optimising)
   lowers it. Above 100 it is `400 SCHEMA_INVALID`.
@@ -195,6 +198,18 @@ filters simply leave no trade.
 - `result.dataAt` tells when the prices were last synced. Show it beside the route. It is absent when
   nobody knows.
 - Money is an integer of whole aUEC, a time whole seconds, a distance whole metres.
+- `profit`, `revenue`, `profitPerHour` and `price` are the expected figures. `cautious` and
+  `cautiousPrice` hold the same with the safety margin of the request. Routes, candidates and
+  alternatives are ranked by the cautious ones, so a lower rank can show a higher expected profit.
+  Show both; with a margin of 0 they are equal. A cautious profit can be negative.
+- `capital` is the money the ships need at the start. It is planned at the cautious prices, so it
+  can exceed `revenue` minus `profit`.
+- `stops[].trades[].priceRange` tells between which prices the offer moved since the last patch, at
+  most 30 days back: `MOVED` with `low` and `high`, `UNMOVED` when several reports named one price,
+  `UNKNOWN` with too few reports. After a patch most are `UNKNOWN` for some weeks. It is a hint,
+  read anew with every answer; no figure is computed from it. `beforePatch` marks an offer nobody is
+  known to have reported since the patch. `priceRange` is `null` when the terminal no longer lists
+  the commodity.
 - `duration.seconds` is `null` when the duration is unknown; `estimated` marks one that rests on an
   estimate. `reasons` holds the codes for either: `ORBIT_DISTANCE`, `SURROUNDING_POSITION`,
   `BODY_CENTRE`, `SURFACE_ARC`, `NO_DISTANCE`, `NO_PATH`, `NO_TUNNEL`, `DEFAULT_LOADING_VALUES`,
