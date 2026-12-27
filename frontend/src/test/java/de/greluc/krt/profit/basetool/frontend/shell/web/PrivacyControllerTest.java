@@ -251,4 +251,56 @@ class PrivacyControllerTest {
         .andExpect(content().string(containsString(window)))
         .andExpect(content().string(containsString(bank)));
   }
+
+  /**
+   * The policy names what a connected application reads, shares and keeps of loadouts
+   * (REQ-LXCH-011), in both languages.
+   *
+   * @param lang the language requested through the {@code lang} parameter
+   * @param pledge the phrase about the origin of a part
+   * @param notes the phrase about the readers of the private notes
+   * @param shared the phrase about what a shared code opens
+   * @param stored the phrase about the application that started a share
+   * @param ended the phrase about the shares an undo ends
+   * @param row the retention row of the matched entries
+   * @throws Exception if the request fails
+   */
+  @ParameterizedTest
+  @CsvSource(
+      delimiter = '|',
+      value = {
+        "de|ob ein Schiff oder ein Teil eines Loadouts aus einem Pledge stammt"
+            + "|und verbundene Anwendungen, denen Sie das eigens erlauben"
+            + "|erhält sie das geteilte Loadout ohne den Namen des Mitglieds, das es teilt"
+            + "|Zu einem Loadout, das eine Anwendung für Sie per Code freigibt"
+            + "|Loadout-Freigaben, die die Anwendung darin gestartet hat, enden"
+            + "|Zuordnung Ihrer Schiffe und Loadouts zu Einträgen einer verbundenen Anwendung",
+        "en|whether a ship or a part of a loadout came from a pledge"
+            + "|and connected applications you specifically allow to"
+            + "|it receives the shared loadout without the name of the member who shares it"
+            + "|For a loadout an application shares for you by a code"
+            + "|loadout shares the application started within it end"
+            + "|Matching of your ships and loadouts to entries of a connected application"
+      })
+  void namesWhatAConnectedApplicationDoesWithLoadouts(
+      String lang,
+      String pledge,
+      String notes,
+      String shared,
+      String stored,
+      String ended,
+      String row)
+      throws Exception {
+    String html =
+        mockMvc
+            .perform(get("/privacy").param("lang", lang))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+    assertThat(html)
+        .contains(pledge, notes, shared, stored, ended, row)
+        .doesNotContain("??privacy.");
+  }
 }
