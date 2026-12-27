@@ -331,7 +331,7 @@ it held before your client's first change to it within the guard's 24 hours — 
 | `400 SCHEMA_INVALID` | The change set, `limit` or a parameter breaks the contract, for example a `PIECE` amount that is not whole. |
 | `400 IDEMPOTENCY_KEY_MISSING` | A change set without a well-formed `Idempotency-Key`. |
 | `409 MASS_CHANGE_CONFIRMATION_REQUIRED` | The batch removes too much; the member confirms it. |
-| `409 PESSIMISTIC_LOCK` | A patch change is being recorded right now, and the set changes stored stock; nothing is written. A set of rises alone goes through. Retry the same request under the same key after a few seconds. |
+| `409 PESSIMISTIC_LOCK` | A patch change is being recorded right now; nothing is written. Only a set of nothing but rises of materials counted in `SCU` goes through; a rise in `PIECE`, of a game item or a material, is refused as well. Retry the same request under the same key after a few seconds. |
 | `410 CURSOR_EXPIRED` | The cursor is older than the tombstones, or not one the server issued. |
 | `413 BATCH_TOO_LARGE` | More than 500 ops, or too large to hold for the member's confirmation. |
 
