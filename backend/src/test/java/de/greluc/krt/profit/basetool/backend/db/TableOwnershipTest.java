@@ -488,9 +488,7 @@ class TableOwnershipTest {
           "Reads and writes the starmap link of the nine UEX location tables, all of catalogue.",
           "de.greluc.krt.profit.basetool.backend.catalogue.internal.StarmapObjectMover",
           "Moves a GUID between two starmap objects and re-points the fixed list of columns that"
-              + " name one, all of catalogue (REQ-P4K-116).",
-          "de.greluc.krt.profit.basetool.backend.platform.api.LockWaitBound",
-          "Reads and sets the transaction's lock_timeout; names no table (ADR-0421).");
+              + " name one, all of catalogue (REQ-P4K-116).");
 
   private static final String BASE_PACKAGE = "de.greluc.krt.profit.basetool.backend";
 

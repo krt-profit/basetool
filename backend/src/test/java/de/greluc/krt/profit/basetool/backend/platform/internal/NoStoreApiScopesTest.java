@@ -211,7 +211,7 @@ class NoStoreApiScopesTest {
         .as(
             "the number of no-store families. Raise it here when you add one, and add the path to"
                 + " sensitiveFamiliesMatch in the same change")
-        .isEqualTo(47);
+        .isEqualTo(45);
     assertThat(NoStoreApiScopes.revalidateFamilies()).hasSize(30);
   }
 }
