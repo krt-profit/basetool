@@ -472,7 +472,9 @@ The ports of the catalogue domains `loadouts` (REQ-CATX-025) and `items` (REQ-CA
   *`ExchangeTradeRouteLoadoutsTest`.*
 - [x] A flight with a stored loadout's drive is refused as a whole, never shown with fields removed.
   *`ExchangeTradeRouteHoldingsTest`.*
-- [x] Without the scope, a job whose chosen loadout is gone answers like one whose loadout exists.
+- [x] Without the scope, a job whose chosen loadout is gone answers like one whose loadout exists, for
+  reading, stopping, a step, a save and a flight start; without `exchange.hangar.read` a job answers
+  alike with and without a route.
   *`ExchangeTradeRouteLoadoutsTest`, `ExchangeTradeRouteHoldingsTest`.*
 
 ### Contract

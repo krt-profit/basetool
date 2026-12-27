@@ -22,19 +22,24 @@ package de.greluc.krt.profit.basetool.backend.exchange.web;
 import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRouteWorld.HANGAR;
 import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRouteWorld.LOADOUTS;
 import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRouteWorld.PLAN;
+import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRouteWorld.READ;
+import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRouteWorld.WRITE;
 import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRouteWorld.assertAnswers;
 import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRouteWorld.assertRefused;
+import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRouteWorld.json;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
 import de.greluc.krt.profit.basetool.backend.exchange.ExchangePublishedSchemas;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeCapability;
 import de.greluc.krt.profit.basetool.backend.kernel.Roles;
 import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import de.greluc.krt.profit.basetool.backend.traderoute.CommittedTradeMarket;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.mission.FittedDrives;
 import de.greluc.krt.profit.basetool.backend.travel.TestDrives;
-import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.AfterEach;
@@ -56,6 +61,9 @@ class ExchangeTradeRouteLoadoutsTest {
   private static final String JOB_SCHEMA = "trade-route-job.schema.json";
   private static final String SEARCH = "/jobs/search";
   private static final String WITHOUT = PLAN + "," + HANGAR;
+  private static final String FAMILY =
+      String.join(",", PLAN, READ, WRITE, ExchangeCapability.TRADE_ROUTES_FLY.getScope());
+  private static final String REFUSED = "403 SCOPE_MISSING ";
   private static final String WITH = WITHOUT + "," + LOADOUTS;
   private static final String ACTIVE = "{\"kind\":\"ACTIVE\"}";
   private static final String DEFAULT = "{\"kind\":\"DEFAULT\"}";
@@ -194,44 +202,31 @@ class ExchangeTradeRouteLoadoutsTest {
 
   @Test
   void withoutTheScopeAChoiceThatIsGoneAnswersLikeOneThatExists() throws Exception {
-    List<List<String>> answers = new ArrayList<>();
-    for (UUID choice : List.of(stored, UUID.randomUUID())) {
-      String job = started(ship, stored(choice), WITH).path("id").asString();
-      String step =
-          "{\"base\":{\"jobId\":\"%s\",\"routeIndex\":0},\"mode\":\"KEEP\"}".formatted(job);
-      List<String> told = new ArrayList<>();
-      for (MockHttpServletResponse refused :
-          List.of(
-              world.read("/jobs/" + job, WITHOUT),
-              world.send("/jobs/" + job + "/stop", "", WITHOUT),
-              world.send("/jobs/replan", step, WITHOUT))) {
-        ObjectNode problem = (ObjectNode) assertRefused(refused, 403, "SCOPE_MISSING").deepCopy();
-        problem.remove("correlationId");
-        told.add(problem.toString().replace(job, "job"));
-      }
-      answers.add(told);
-    }
+    String scopes = FAMILY + "," + HANGAR;
+    String existing = started(ship, stored(stored), WITH).path("id").asString();
+    String gone = started(ship, stored(UUID.randomUUID()), WITH).path("id").asString();
 
-    assertThat(answers.getLast()).isEqualTo(answers.getFirst());
+    Map<String, String> refusals = answers(existing, scopes);
+
+    assertThat(refusals.values()).allMatch(answer -> answer.startsWith(REFUSED));
+    assertThat(answers(gone, scopes)).isEqualTo(refusals);
+    assertThat(answers(routeJob(stored(stored)), scopes)).isEqualTo(refusals);
+  }
+
+  @Test
+  void withoutTheHangarScopeAJobWithoutARouteAnswersLikeOneWithARoute() throws Exception {
+    String scopes = FAMILY + "," + LOADOUTS;
+
+    Map<String, String> refusals = answers(routeJob(DEFAULT), scopes);
+
+    assertThat(refusals.values()).allMatch(answer -> answer.startsWith(REFUSED));
+    assertThat(answers(started(ship, DEFAULT, WITH).path("id").asString(), scopes))
+        .isEqualTo(refusals);
   }
 
   @Test
   void aStepKeepsTheChoiceOfItsBase_andTheDefaultOneWithoutTheScope() throws Exception {
-    CommittedTradeMarket market = new CommittedTradeMarket(context, committed);
-    String base =
-        assertAnswers(
-                world.send(
-                    "/jobs/replan",
-                    "{\"mode\":\"REPLAN\",\"request\":{\"ships\":[%s]},\"stops\":[%s,%s]}"
-                        .formatted(
-                            entry(ship, stored(stored)),
-                            "{\"terminal\":{\"bt\":\"" + market.a + "\"}}",
-                            "{\"terminal\":{\"bt\":\"" + market.c + "\"}}"),
-                    WITH),
-                202)
-            .path("id")
-            .asString();
-    awaitRoute(base);
+    String base = routeJob(stored(stored));
     String step =
         "{\"base\":{\"jobId\":\"%s\",\"routeIndex\":0},\"mode\":\"KEEP\"}".formatted(base);
 
@@ -275,6 +270,60 @@ class ExchangeTradeRouteLoadoutsTest {
     JsonNode job = assertAnswers(started, 202);
     ExchangePublishedSchemas.assertMatches(JOB_SCHEMA, started.getContentAsString(), "the start");
     return job;
+  }
+
+  /** Computes a route over two stops with the ship and waits for it. */
+  @NotNull
+  private String routeJob(@NotNull String loadout) throws Exception {
+    CommittedTradeMarket market = new CommittedTradeMarket(context, committed);
+    String job =
+        assertAnswers(
+                world.send(
+                    "/jobs/replan",
+                    "{\"mode\":\"REPLAN\",\"request\":{\"ships\":[%s]},\"stops\":[%s,%s]}"
+                        .formatted(
+                            entry(ship, loadout),
+                            "{\"terminal\":{\"bt\":\"" + market.a + "\"}}",
+                            "{\"terminal\":{\"bt\":\"" + market.c + "\"}}"),
+                    WITH),
+                202)
+            .path("id")
+            .asString();
+    awaitRoute(job);
+    return job;
+  }
+
+  /** Names a job in every operation that takes one and keeps what each answers. */
+  @NotNull
+  private Map<String, String> answers(@NotNull String job, @NotNull String scopes)
+      throws Exception {
+    String route = "\"jobId\":\"%s\",\"routeIndex\":0".formatted(job);
+    Map<String, MockHttpServletResponse> responses =
+        Map.of(
+            "read",
+            world.read("/jobs/" + job, scopes),
+            "stop",
+            world.send("/jobs/" + job + "/stop", "", scopes),
+            "replan",
+            world.send("/jobs/replan", "{\"base\":{" + route + "},\"mode\":\"KEEP\"}", scopes),
+            "save",
+            world.send("/saved-routes", "{" + route + ",\"name\":\"Copy\"}", scopes),
+            "fly",
+            world.send(
+                "/flight", "{\"startId\":\"" + UUID.randomUUID() + "\"," + route + "}", scopes));
+    Map<String, String> answers = new TreeMap<>();
+    for (Map.Entry<String, MockHttpServletResponse> response : responses.entrySet()) {
+      ObjectNode body = (ObjectNode) json(response.getValue());
+      body.remove("correlationId");
+      answers.put(
+          response.getKey(),
+          response.getValue().getStatus()
+              + " "
+              + body.path("code").asString()
+              + " "
+              + body.toString().replace(job, "job"));
+    }
+    return answers;
   }
 
   private void awaitRoute(@NotNull String job) {
