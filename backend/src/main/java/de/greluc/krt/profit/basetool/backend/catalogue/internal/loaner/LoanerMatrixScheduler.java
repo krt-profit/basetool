@@ -82,11 +82,6 @@ public class LoanerMatrixScheduler implements SchedulingConfigurer {
     job.register(registrar, this::read);
   }
 
-  /** Reads the article when the read is due. */
-  void readIfDue() {
-    job.runIfDue(this::read);
-  }
-
   private void read() {
     taskMetrics.recordCounting(ScheduledJob.LOANER_MATRIX_SYNC, () -> reader.read().rows());
   }

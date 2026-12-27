@@ -112,8 +112,9 @@ hint for the member (REQ-TRADE-199); no price, search or profit is computed from
 - A failed or empty call keeps the ranges of its terminals and leaves the run `PARTIAL`: each terminal it
   asks for has a price, so UEX has a row for it. Without the live version the run reads no price. A side
   without a range, or with a contradicting one, stores none.
-- The attempt records the live version only when every call was answered, so a version counts as the live
-  one from the first run on that read every terminal.
+- The attempt records the live version as soon as UEX names it. A price call that fails says nothing
+  against it, so the version counts as the live one even while no run reads every terminal. The log names the
+  terminals of a call without a row.
 - At a terminal that lists a commodity twice, the range of a merged listing yields to that of the
   commodity's own (REQ-DATA-046).
 - UEX starts lowest, highest and average anew with the first report of a new game version. A row nobody
@@ -125,7 +126,8 @@ hint for the member (REQ-TRADE-199); no price, search or profit is computed from
 
 - [x] A run stores the range of both sides and records the live game version with its attempt.
 - [x] The first report of a version stays its start until the row gets another version.
-- [x] A failed or empty call keeps the stored ranges, leaves the run incomplete and names no live version.
+- [x] A failed or empty call keeps the stored ranges and leaves the run incomplete; the live version the run
+  got counts all the same.
 - [x] The range of a merged listing does not replace that of the commodity's own.
 - [x] The terminals are asked ten at a time with a pause between two calls.
 - [x] The next run falls five to seven hours after the last complete one, an overdue one within the hour,
@@ -145,16 +147,16 @@ price row, and each range run first deletes those older than 30 days, whether UE
 `TradePriceRanges` answers for some terminals, per commodity and side, between which prices the side moved:
 
 - UEX's range (REQ-TRADE-198) counts while the game version of the row is the live one, which is the one the
-  last range run that read every terminal named. The live version was first seen by the first of the runs
+  last range run named, complete or not. The live version was first seen by the first of the runs
   that name it without another version in between; a version UEX names too early and again later counts
   from the later time.
 - A kept report counts when it names a price and is not older than the latest of: 30 days ago, the time the
   last recorded patch went live, the row's first report of its game version, and for a row of another
   version than the live one the time that was first seen.
-- So once a range run has read every terminal after a patch, prices from before it no longer count, whether
-  an admin has recorded it or not. Until then, up to seven hours or longer while runs stay incomplete, the
-  old version still counts as the live one: UEX's old ranges stay, and kept reports from before the patch
-  join with new ones unless an admin has recorded it.
+- So from the first range run after UEX names a new version, prices from before the patch no longer count,
+  whether an admin has recorded it or not. Until then, up to seven hours, the old version still counts as the
+  live one: UEX's old ranges stay, and kept reports from before the patch join with new ones unless an admin
+  has recorded it.
 - The range goes from the lowest to the highest price of both sources.
 
 | State | When | Range |
@@ -163,8 +165,10 @@ price row, and each range run first deletes those older than 30 days, whether UE
 | `UNMOVED` | they are equal and at least three kept reports count | both |
 | `UNKNOWN` | otherwise: no range, or one price reported too rarely to call it unmoved | none |
 
-- A row is from **before the patch** when its last report names another version than the live one and is older
-  than the time the live version was first seen.
+- A row is current when its last known version is the live one or when it was reported since the live version
+  was first seen; every other row is from **before the patch**. That is the safe side in the one case nobody
+  can decide: a row reported between the last run of the old version and the first of the new one whose
+  terminal has not been read since. The next read of the terminal or the next report settles it.
 - Before the first range run no live version is known: the kept reports count alone, and no row is from before
   a patch.
 - The ranges are read when asked for. They are not part of the snapshot, so a new range changes no data
@@ -179,9 +183,10 @@ price row, and each range run first deletes those older than 30 days, whether UE
 - [x] A price is called unmoved from the third kept report on.
 - [x] A row nobody reported since the patch has no range and says that it is from before it; the first report
   after the patch ends that before the next range run.
+- [x] One call that keeps failing after a patch does not hold the old version as the live one.
 
-**Enforced by:** `StoredTradePriceRangesTest`, `TradePriceReportsTest`, `UexCommodityPriceRunIntegrationTest`,
-`UexPriceRangeSyncServiceTest` · **Code:** `TradePriceRanges`, `StoredTradePriceRanges`,
+**Enforced by:** `StoredTradePriceRangesTest`, `LiveGameVersionTest`, `TradePriceReportsTest`,
+`UexCommodityPriceRunIntegrationTest`, `UexPriceRangeSyncServiceTest` · **Code:** `TradePriceRanges`, `StoredTradePriceRanges`,
 `TradePriceReports`, `TradePriceReportRepository`, `LiveGameVersions`, V801
 
 #### REQ-TRADE-004 — A price is fresh, stale or expired by its UEX report time

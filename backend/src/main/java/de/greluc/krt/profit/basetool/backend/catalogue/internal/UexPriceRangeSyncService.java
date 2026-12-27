@@ -61,7 +61,7 @@ public class UexPriceRangeSyncService {
   /**
    * Deletes the expired price reports, then reads the live game version and the ranges of every
    * priced terminal and stores them. Belongs into a recorded attempt, which keeps the live version
-   * once every terminal was read.
+   * whether or not every terminal can be read.
    *
    * @return the number of price rows whose range was stored
    */
@@ -72,26 +72,23 @@ public class UexPriceRangeSyncService {
       log.warn("UEX named no live game version; the stored price ranges stay.");
       return 0;
     }
+    syncRuns.recordGameVersion(liveVersion);
     UexMergedListings listings = chunkWriter.inNewTransaction(this::loadListings);
     List<Integer> terminalIds = prices.findPricedTerminalUexIds();
     int stored = 0;
-    boolean everyTerminalRead = true;
     for (int from = 0; from < terminalIds.size(); from += UexClient.MAX_TERMINALS_PER_CALL) {
       if (from > 0) {
         pause.betweenCalls();
       }
       int to = Math.min(terminalIds.size(), from + UexClient.MAX_TERMINALS_PER_CALL);
-      UexClient.FetchResult<UexCommodityPriceRangeDto> answer =
-          uexClient.getCommodityPriceRanges(terminalIds.subList(from, to));
-      if (answer.data().isEmpty()) {
+      List<Integer> asked = terminalIds.subList(from, to);
+      List<UexCommodityPriceRangeDto> answer = uexClient.getCommodityPriceRanges(asked).data();
+      if (answer.isEmpty()) {
+        log.warn("UEX sent no price ranges for the terminals {}; the stored ones stay.", asked);
         progress.invalidateCensus();
       } else {
-        stored += store(answer.data(), listings);
+        stored += store(answer, listings);
       }
-      everyTerminalRead &= answer.complete() && !answer.data().isEmpty();
-    }
-    if (everyTerminalRead) {
-      syncRuns.recordGameVersion(liveVersion);
     }
     gauges.refresh();
     log.info("Stored the price ranges of {} commodity price row(s).", stored);

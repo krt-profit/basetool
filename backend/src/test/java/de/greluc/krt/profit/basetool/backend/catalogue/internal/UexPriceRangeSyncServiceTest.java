@@ -79,8 +79,9 @@ class UexPriceRangeSyncServiceTest {
 
     assertThat(ranges.syncPriceRanges()).isZero();
 
-    verify(syncRuns, never()).recordGameVersion(any());
-    InOrder calls = inOrder(uexClient, pause, gauges);
+    InOrder calls = inOrder(uexClient, syncRuns, pause, gauges);
+    calls.verify(uexClient).getLiveGameVersion();
+    calls.verify(syncRuns).recordGameVersion(LIVE_VERSION);
     calls.verify(uexClient).getCommodityPriceRanges(IntStream.rangeClosed(1, 10).boxed().toList());
     calls.verify(pause).betweenCalls();
     calls.verify(uexClient).getCommodityPriceRanges(IntStream.rangeClosed(11, 20).boxed().toList());
@@ -100,7 +101,7 @@ class UexPriceRangeSyncServiceTest {
     assertThat(ranges.syncPriceRanges()).isZero();
 
     verify(progress).invalidateCensus();
-    verify(syncRuns, never()).recordGameVersion(any());
+    verify(syncRuns).recordGameVersion(LIVE_VERSION);
   }
 
   @Test

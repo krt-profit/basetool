@@ -31,7 +31,7 @@ class LiveGameVersions {
   private final ExternalSyncRunRepository runs;
 
   /**
-   * Returns the version the last run that read every terminal named.
+   * Returns the version the last run named, whether it read every terminal or not.
    *
    * @return the version, {@link LiveGameVersion#UNKNOWN} before the first such run
    */

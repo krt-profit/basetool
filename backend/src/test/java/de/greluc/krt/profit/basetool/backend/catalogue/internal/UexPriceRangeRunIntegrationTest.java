@@ -212,7 +212,7 @@ class UexPriceRangeRunIntegrationTest {
   }
 
   @Test
-  @DisplayName("a failed read keeps the stored ranges and leaves the run incomplete")
+  @DisplayName("a failed read keeps the stored ranges, but the new version is live at once")
   void aFailedReadKeepsTheStoredRanges() {
     answer(
         row(COMMODITY, LIVE_VERSION, FIRST_REPORT)
@@ -231,7 +231,9 @@ class UexPriceRangeRunIntegrationTest {
 
     assertThat(stored().getRangeBuyLow()).isEqualByComparingTo("9");
     assertThat(stored().getGameVersion()).isEqualTo(LIVE_VERSION);
-    assertThat(liveVersions.current().name()).isEqualTo(LIVE_VERSION);
+    LiveGameVersion live = liveVersions.current();
+    assertThat(live.name()).isEqualTo("5.1.0");
+    assertThat(live.outdates(stored().getGameVersion(), startedAt.minusSeconds(1))).isTrue();
   }
 
   @Test

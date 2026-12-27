@@ -80,8 +80,8 @@ public interface ExternalSyncRunRepository extends JpaRepository<ExternalSyncRun
       SyncSourceSystem sourceSystem, SyncAggregate aggregate, List<SyncRunStatus> statuses);
 
   /**
-   * Reads the game version the last price range runs named, with the start of their unbroken row. A
-   * run that did not read every terminal names none.
+   * Reads the game version the last price range runs named, with the start of their unbroken row.
+   * An incomplete run counts as well, one that did not get the version does not.
    *
    * @return the version, or empty before the first run that named one
    */

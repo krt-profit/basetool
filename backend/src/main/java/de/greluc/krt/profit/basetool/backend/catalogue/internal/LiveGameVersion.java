@@ -26,7 +26,7 @@ import org.jetbrains.annotations.Nullable;
 /**
  * The live game version as the price range runs know it (REQ-TRADE-199).
  *
- * @param name the version, or {@code null} before the first run that read every terminal
+ * @param name the version, or {@code null} before the first run that named one
  * @param seenAt when the runs first named it without another version since, or {@code null} with
  *     the name
  */
@@ -47,17 +47,15 @@ record LiveGameVersion(@Nullable String name, @Nullable Instant seenAt) {
   }
 
   /**
-   * Whether a price row was last reported before this version.
+   * Whether a price row counts as last reported before this version. A row of another or an unknown
+   * version does until a report since this version was first seen, even when that is in doubt.
    *
    * @param version the game version of the row's last report, or {@code null} while it is unknown
    * @param reportedAt the time of the row's last report, or {@code null} when UEX sent none
-   * @return {@code true} for another version whose last report came before this one was first seen
+   * @return {@code true} unless the row is of this version, was reported since this one was first
+   *     seen, or no version is known yet
    */
   boolean outdates(@Nullable String version, @Nullable Instant reportedAt) {
-    return version != null
-        && !is(version)
-        && seenAt != null
-        && reportedAt != null
-        && reportedAt.isBefore(seenAt);
+    return seenAt != null && !is(version) && (reportedAt == null || reportedAt.isBefore(seenAt));
   }
 }

@@ -204,6 +204,22 @@ class StoredTradePriceRangesTest {
   }
 
   @Test
+  @DisplayName("a version counts as the live one although no run that names it read every terminal")
+  void incompleteRunsNameTheLiveVersionToo() {
+    rangeRun(OLD_VERSION, daysAgo(10));
+    rangeRun(LIVE_VERSION, daysAgo(0).minusSeconds(3_600), SyncRunStatus.PARTIAL);
+    rangeRun(LIVE_VERSION, daysAgo(0).minusSeconds(1_800), SyncRunStatus.PARTIAL);
+    uexRange(LIVE_VERSION, daysAgo(1), "95", "105");
+
+    assertThat(range(null).sell().low()).isEqualByComparingTo("95");
+
+    uexRange(OLD_VERSION, daysAgo(20), "80", "120");
+
+    assertThat(range(null).sell()).isEqualTo(Side.UNKNOWN);
+    assertThat(range(null).beforePatch()).isTrue();
+  }
+
+  @Test
   @DisplayName("a version named too early and again later counts from the later time")
   void aVersionNamedAgainCountsFromItsLastReturn() {
     rangeRun(OLD_VERSION, daysAgo(10));
@@ -226,7 +242,7 @@ class StoredTradePriceRangesTest {
   }
 
   @Test
-  @DisplayName("reports from before a version that no complete reading named yet do not count")
+  @DisplayName("reports from before a version that no run named yet do not count")
   void reportsFromBeforeANewerVersionOfTheRowDoNotCount() {
     rangeRun(OLD_VERSION, daysAgo(20));
     uexRange(LIVE_VERSION, daysAgo(2), "95", "105");
@@ -277,13 +293,18 @@ class StoredTradePriceRangesTest {
   }
 
   private void rangeRun(@NotNull String version, @NotNull Instant startedAt) {
+    rangeRun(version, startedAt, SyncRunStatus.SUCCESS);
+  }
+
+  private void rangeRun(
+      @NotNull String version, @NotNull Instant startedAt, @NotNull SyncRunStatus status) {
     ExternalSyncRun run = new ExternalSyncRun();
     run.setId(UUID.randomUUID());
     run.setSourceSystem(SyncSourceSystem.UEX);
     run.setAggregate(SyncAggregate.COMMODITY_PRICE_RANGE);
     run.setGameVersion(version);
     run.setStartedAt(startedAt);
-    run.setStatus(SyncRunStatus.SUCCESS);
+    run.setStatus(status);
     run.setSweepOutcome(SyncSweepOutcome.NOT_REQUIRED);
     runs.saveAndFlush(run);
   }
