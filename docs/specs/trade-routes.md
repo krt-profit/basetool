@@ -1129,11 +1129,11 @@ each ranking are still planned exactly, so the answer holds what was found.
 - [x] A block on an expired base fails with "unknown or expired job"; re-plan cargo then runs
   without one.
 - [x] A convoy's comparison stopped at any point answers with exactly planned candidates.
-- [ ] The fixed prefix is never changed by a block.
+- [x] The fixed prefix is never changed by a block.
 
 **Enforced by:** `EditedCargoTest`, `RouteEditorTest`, `CandidateSearchTest`, `RouteReplanTest`,
-`RouteChoicesTest`, `RouteJobsControllerTest` · **Code:** `RouteEdits`, `EditPreparation`,
-`RouteEditComputation`
+`RouteChoicesTest`, `FlightEditTest`, `RouteJobsControllerTest` · **Code:** `RouteEdits`,
+`EditPreparation`, `RouteEditComputation`
 
 #### REQ-TRADE-045 — A seeded corpus gates the search quality; a benchmark reports run times
 
@@ -2152,7 +2152,7 @@ shared routes and shared loadouts alike ([ADR-0494](../adr/0494-shared-loadouts-
 
 - [x] Codes are unique, ten characters long and from the Crockford alphabet.
 - [x] A code typed in lower case, with hyphens or spaces, or with I, L or O opens the same route.
-- [ ] A signed-out visitor of a link reaches the route after sign-in.
+- [x] A signed-out visitor of a link reaches the route after sign-in.
 - [x] A loadout's code entered on the planner opens the loadout.
 - [x] A route's code entered in „Meine Schiffe" or on the page of a lost loadout leads to the route's
   link.
@@ -2162,7 +2162,7 @@ never comes back. The code is stored as it is, because its owner sees it again.
 
 **Tests:** `ShareCodeTest`, `ShareCodeGeneratorTest`, `ShareCodeServiceTest`, `ShareCodeConcurrencyTest`,
 `ShareCodeProxyControllerTest`, `HangarLoadoutWaysMvcTest`, `open-code.test.mjs`,
-`route-stored-page.test.mjs`
+`route-stored-page.test.mjs`, `TradeRoutesE2eTest`
 
 > Built: "Code öffnen" in „Meine Schiffe" and on the page of a lost loadout. The form is the fragment
 > `sharing/open-code`, and `kernel/krt-share-code.js` alone turns a kind into its address.
@@ -2662,7 +2662,9 @@ in both message bundles. Phone means up to 768 px.
 
 **Acceptance**
 
-- [ ] Each source shows exactly the actions of the viewer's right, before and after an edit.
+- [x] Each source shows exactly the actions of the viewer's right, before and after an edit.
+
+**Enforced by:** `:frontend:testRouteSourceJs`
 
 #### REQ-TRADE-111 — Dialogs save, rename, share, open a code and copy into a unit or mission
 
@@ -3934,10 +3936,10 @@ label is in both message bundles. Phone means up to 768 px.
   computation may run longer, as long as the server tells its state.
 - A new step, "Route anpassen" and "Zurück zum Flug" show from their top with the focus on their heading. The
   reason why a change did not count goes with the next change of the route.
-- A reader's view reads "Live · nur ansehen", with disabled checkboxes and no step buttons.
-- It shows the small map (REQ-TRADE-195) and "Auf der Sternenkarte" (REQ-TRADE-188).
 - In a window up to 500 px high the route name, "Route anpassen", the progress and the money line scroll
   with the step. The step buttons stay at the lower edge, whole and pressable, down to 270 px.
+- A reader's view reads "Live · nur ansehen", with disabled checkboxes and no step buttons.
+- It shows the small map (REQ-TRADE-195) and "Auf der Sternenkarte" (REQ-TRADE-188).
 
 **Acceptance**
 
@@ -3950,10 +3952,10 @@ label is in both message bundles. Phone means up to 768 px.
   `mission-flight.test.mjs`.*
 - [x] "Route anpassen" and the way back show from their top, pressed with a finger, a mouse or a key, and a
   new edit takes the last reason away. *`flight-adjust.test.mjs`.*
-
-#### REQ-TRADE-156 — At a stop the flight view lists the loading jobs to tick
 - [x] At 667 x 270 and 568 x 320 every step button lies whole in the window and can be pressed, and the step
   and its last control can be scrolled to. *`TradeFlightE2eTest`.*
+
+#### REQ-TRADE-156 — At a stop the flight view lists the loading jobs to tick
 
 - "Stopp n von m", the terminal large, its symbols and the ratings of REQ-TRADE-131 with "Stopp
   bewerten" (REQ-TRADE-130).

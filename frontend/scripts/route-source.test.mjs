@@ -120,7 +120,18 @@ test('each source offers its own actions before an edit', () => {
         'action.optimise',
     ]);
     assert.deepEqual(named(opened(SHARED)), ['action.saveOwn cta', 'action.fly', 'action.unit']);
-    assert.deepEqual(named(opened(UNIT)), ['action.fly cta', 'action.saveOwn', 'action.share']);
+    for (const manageable of [true, false]) {
+        assert.deepEqual(named(opened({ ...UNIT, manageable })), [
+            'action.fly cta',
+            'action.saveOwn',
+            'action.share',
+        ]);
+    }
+    assert.deepEqual(named(opened(MISSION)), [
+        'action.updateMission cta',
+        'action.saveOwn',
+        'action.share',
+    ]);
 });
 
 test('the page of a unit or shared route offers the flight, a copy, the planner and the own ship', () => {

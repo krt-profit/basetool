@@ -200,6 +200,7 @@ class TradeRoutesE2eTest {
         PageLayout.assertTidyAt(page, WINDOW_HEIGHT, WINDOW_WIDTHS);
         E2eSupport.navigate(list, STACK.baseUrl() + "/trade-routes/routes?tab=shared");
         PageLayout.assertTidyAt(list, WINDOW_HEIGHT, WINDOW_WIDTHS);
+        assertLinkOpensAfterSignIn(shared.replace("-", ""), name);
       } catch (RuntimeException | AssertionError failure) {
         E2eSupport.dump(page, "trade-routes");
         E2eSupport.dump(list, "trade-routes-list");
@@ -554,6 +555,20 @@ class TradeRoutesE2eTest {
       Page page = context.newPage();
       E2eSupport.navigate(page, STACK.baseUrl() + "/trade-routes/code/0000000000");
       assertThat(page.locator("#route-unknown")).isVisible();
+    }
+  }
+
+  /** Follows the link of a shared route signed out, signs in and expects the route. */
+  private static void assertLinkOpensAfterSignIn(String code, String name) {
+    String link = STACK.baseUrl() + "/trade-routes/code/" + code;
+    try (BrowserContext signedOut =
+        browser.newContext(new Browser.NewContextOptions().setIgnoreHTTPSErrors(true))) {
+      E2eSupport.assertLoginRedirect(signedOut, link);
+      Page page = signedOut.newPage();
+      E2eSupport.login(page, STACK.baseUrl(), USERNAME, PASSWORD);
+      assertThat(page).hasURL(Pattern.compile("^" + Pattern.quote(link) + "(\\?.*)?$"));
+      assertThat(page.locator("#route-title")).containsText(name);
+      assertThat(page.locator("[data-route-stop-tile]")).hasCount(2);
     }
   }
 
