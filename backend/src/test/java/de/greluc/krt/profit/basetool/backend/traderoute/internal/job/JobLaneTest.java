@@ -151,6 +151,25 @@ class JobLaneTest {
   }
 
   @Test
+  void aMemberAtTheLimitHearsSoOnEveryChannelBeforeAnythingElseIsAsked() {
+    lane = new JobLane("test-lane", new JobLane.Rules(1, 2, ALL, false, false, 2));
+    JobOwner member = web();
+    JobOwner onExchange = new JobOwner(member.memberId(), exchange().channel());
+    start(member, "running", gate);
+    JobLane.Place waiting = start(onExchange, "waiting", gate);
+
+    assertThat(lane.take(member)).isEqualTo(JobLane.Refusal.MEMBER_LIMIT);
+    assertThat(lane.take(onExchange)).isEqualTo(JobLane.Refusal.MEMBER_LIMIT);
+    JobLane.Place other = place(web());
+    assertThat(lane.take(member)).isEqualTo(JobLane.Refusal.MEMBER_LIMIT);
+    assertThat(lane.take(web())).isEqualTo(JobLane.Refusal.FULL);
+
+    other.giveUp();
+    waiting.giveUp();
+    assertThat(lane.take(member)).isInstanceOf(JobLane.Place.class);
+  }
+
+  @Test
   void aRunningJobKeepsItsSlotAndADroppedOneNeverStarts() {
     lane = lane(1, 2, ALL, false, false);
     JobLane.Place running = start(web(), "running", gate);

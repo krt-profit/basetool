@@ -29,6 +29,7 @@ import static de.greluc.krt.profit.basetool.frontend.loadout.web.LoadoutPageFixt
 import static de.greluc.krt.profit.basetool.frontend.loadout.web.LoadoutPageFixtures.ship;
 import static de.greluc.krt.profit.basetool.frontend.loadout.web.LoadoutPageFixtures.slot;
 import static de.greluc.krt.profit.basetool.frontend.loadout.web.LoadoutPageFixtures.values;
+import static de.greluc.krt.profit.basetool.frontend.loadout.web.LoadoutPageFixtures.withUnstatedHold;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -201,7 +202,30 @@ class ShipLoadoutPageMvcTest {
         .contains(
             "warten nach jedem Schuss die Pause aus den Spieldaten ab, auch nach dem letzten.")
         .contains("etwa Displays oder Scheiben, verbrauchen nichts.")
-        .contains("Ohne Wert: MSD-322 Rack");
+        .contains("Ohne Wert: MSD-322 Rack")
+        .doesNotContain("data-testid=\"loadout-hold-unstated\"");
+  }
+
+  @Test
+  void aCargoHoldOfUnstatedUse_saysWhyItHasNoNumber() throws Exception {
+    when(backendApiClient.post(
+            eq(OF_SHIP + "/calculation"), any(), eq(LoadoutCalculationDto.class), eq(SHIP)))
+        .thenReturn(
+            new LoadoutCalculationDto(
+                SHIP,
+                SHIP,
+                null,
+                1,
+                false,
+                List.of(),
+                List.of(),
+                Set.of(),
+                withUnstatedHold(values("hardpoint_nose"))));
+
+    assertThat(render(get(PAGE)))
+        .contains("Ohne Wert: Unbekanntes Teil")
+        .containsOnlyOnce("data-testid=\"loadout-hold-unstated\"")
+        .contains("Die Spieldaten sagen nicht, wie viel normale Fracht hier hineinpasst.");
   }
 
   @Test

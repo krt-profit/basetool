@@ -23,7 +23,16 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { job, route, stop, trade } from './route-harness.mjs';
 import { lostAnswers } from './lost-answers.mjs';
-import { EDGE, later, laterEach, openPage, READ_RATINGS, READS, settle } from './route-page.mjs';
+import {
+    EDGE,
+    later,
+    laterEach,
+    openPage,
+    READ_RATINGS,
+    READS,
+    settle,
+    wideStrip,
+} from './route-page.mjs';
 
 const JOBS = '/api/proxy/trade-routes/jobs';
 const RATINGS = '/api/proxy/trade-routes/ratings';
@@ -224,7 +233,7 @@ async function addingToMission({ mission, add }, plan = SHOWN) {
     const page = await savedAnewInMission(null, {
         [`GET ${IN_THE_MISSION}`]: () => ({ body: mission }),
         [`POST ${IN_THE_MISSION}`]: add,
-        [`GET ${IN_THE_MISSION}/r-For the mission`]: () => ({ body: { plan } }),
+        [`GET ${IN_THE_MISSION}/r-For%20the%20mission`]: () => ({ body: { plan } }),
         [`GET ${IN_THE_MISSION}/late`]: () => ({ body: { plan } }),
     });
     const part = (name) => page.document.getElementById(`route-save-${name}`);
@@ -1251,6 +1260,36 @@ test('a drawn route leaves the focus on the button of the same stop', async () =
 
     const { stop: at, commodity } = page.document.activeElement.dataset;
     assert.deepEqual([at, commodity], ['1', 'gold']);
+});
+
+test('a chosen route brings its tab into view, and a redraw leaves the strip where it was moved', async () => {
+    const body = found('old', { result: { routes: [SHOWN, TWO_BUYS] } });
+    let searches = 0;
+    const page = await planner({
+        work: kept({ job: body }),
+        form: REQUEST,
+        answers: {
+            [`GET ${JOBS}/old`]: () => ({ body }),
+            [`POST ${JOBS}/search`]: () => ({ body: { ...body, id: `new${(searches += 1)}` } }),
+        },
+    });
+    const strip = wideStrip(page.document.querySelector('.route-tabs'));
+
+    await page.press('[data-route-tab="1"]');
+    assert.equal(strip.scrollLeft, 250);
+
+    strip.scrollLeft = 0;
+    page.did.topics.own?.onChanged(['reports']);
+    await settle();
+    assert.ok(page.document.querySelector('.route-tabs') === strip);
+    assert.equal(strip.scrollLeft, 0);
+
+    for (const search of [1, 2]) {
+        strip.scrollLeft = 250;
+        await page.press('#route-search');
+        assert.equal(searches, search);
+        assert.equal(strip.scrollLeft, 100);
+    }
 });
 
 test('the request stays open on a phone when nothing was searched, and closes with a search', async () => {

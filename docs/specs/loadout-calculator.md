@@ -110,7 +110,7 @@ rule of the preset (REQ-LCALC-006).
 | Signatures | EM and IR per part | stored |
 | Flight | speeds and rotation, `SCM` and `NAV` side by side | stored |
 | Quantum drive | speed, spool-up and cooldown | stored |
-| Cargo | cargo installed | formula version 2 |
+| Cargo | capacity of the normal cargo hold | formula version 2 |
 
 - A value with a crafting rule is computed at the qualities of the entry (REQ-INV-074); any other
   value of a crafted part is its stored value.
@@ -174,6 +174,8 @@ number.
   stated use is left out when it takes nothing but mined goods; any other has no value and is named.
 - A part of unknown type on a port that takes a grid may be one and is named; a part known to be
   none is not.
+- Where a part is missing in the cargo sum, the page adds that the game data does not say how much normal
+  cargo fits in.
 
 **Acceptance**
 
@@ -194,10 +196,12 @@ number.
 - [x] A part that draws an unstated amount and one the export names without a GUID leave the drawn sum
   incomplete, and each is named once.
 - [x] An undefined part on a port that takes a grid is named in the cargo sum.
+- [x] A cargo hold of unstated use has no number, and the page says why; another incomplete sum does
+  not carry that sentence.
 - [x] An assumption stays with a sum that has no known value.
 
 **Tests:** `InstalledSumTest`, `WeaponValuesTest`, `LoadoutCalculationServiceTest`,
-`LoadoutFormulaParityTest`, `CargoGridsTest`, `LoadoutPortForestTest`
+`LoadoutFormulaParityTest`, `CargoGridsTest`, `LoadoutPortForestTest`, `ShipLoadoutPageMvcTest`
 
 #### REQ-LCALC-005 — The calculator works on the resolved loadout
 

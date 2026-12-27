@@ -33,6 +33,8 @@ before changing a template, a stylesheet, a script tag, a DOM write or a dialog.
 
 - **No plain HTML comment and no `<style>` in a template** (REQ-UI-023); page CSS goes into
   `static/css/pages/<domain>/<page>.css`; colours and stacking go through tokens (REQ-UI-001).
+  One column is a flex column, and at most four grids stand inside each other: WebKit freezes on
+  deeper ones (REQ-UI-009).
 - **Every stylesheet puts every rule into a cascade layer** (`base, components, page, utilities`;
   REQ-UI-024): no specificity bumps or `!important` to win, no new `krtm-*` class.
 - **Every external script is a module** except `krt-client-error.js`; **an inline script is a data

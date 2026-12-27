@@ -28,6 +28,7 @@ import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtEvents } from '/js/kernel/event-delegation.js';
 import { krtPageSections } from '/js/kernel/krt-page-sections.js';
 import { krtI18nText } from '/js/kernel/krt-i18n.js';
+import { revealTab } from '/js/kernel/krt-tab-strips.js';
 import { operationHooks } from '/js/operation/operation-hooks.js';
 
 /**
@@ -157,6 +158,7 @@ function initOperationDetail2() {
             t.setAttribute('aria-selected', on ? 'true' : 'false');
             t.setAttribute('tabindex', on ? '0' : '-1');
         });
+        revealTab(tab);
         panes.forEach((p) => p.classList.toggle('on', p.id === `pane-op-${shown}`));
         try {
             localStorage.setItem(STORAGE_KEY, shown || '');

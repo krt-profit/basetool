@@ -80,6 +80,8 @@ Die Suite liegt im Source-Set `e2e` des Moduls `frontend` (`frontend/src/e2e/jav
 | [UC-54 — Spieldaten-Katalog: P4K-Importbericht & Quellanreicherung](UC-54-spieldaten-katalog-p4k-anreicherung.md) | `e2e` | `P4kImportReportE2eTest`, `CatalogueEnrichmentE2eTest`, `P4kCorrectionsE2eTest` |
 | [UC-55 — Restore an unsaved form in the same tab](UC-55-form-drafts.md) | `browser-sensitive`, `e2e` | `BankDialogDraftE2eTest`, `BankManageDialogDraftE2eTest`, `HangarDialogDraftE2eTest`, `JobOrderCreateDraftE2eTest`, `JobOrderHandoverDraftE2eTest`, `MemberEditDraftE2eTest`, `MissionDialogDraftE2eTest`, `MissionEditDraftE2eTest`, `OperationDialogDraftE2eTest`, `PersonalInventoryDialogDraftE2eTest`, `ProfileDraftE2eTest`, `PurchasingDialogDraftE2eTest`, `RefineryOrderEditDraftE2eTest`, `SupplyDialogDraftE2eTest` |
 | [UC-56 — Sternenkarte](UC-56-sternenkarte.md) | `browser-sensitive`, `e2e` | `StarmapE2eTest`, `StarmapFocusFrameE2eTest`, `StarmapMeasuringE2eTest` |
+| [UC-57 — Loadouts: anlegen, bearbeiten, teilen & im Einsatz wählen](UC-57-loadouts.md) | `browser-sensitive`, `e2e` | `ShipLoadoutsE2eTest`, `ShipLoadoutTypingE2eTest`, `LoadoutSharingE2eTest` |
+| [UC-58 — Handelsrouten: planen, teilen, bewerten & fliegen](UC-58-handelsrouten.md) | `browser-sensitive`, `e2e` | `TradeRoutesE2eTest`, `TradeFlightE2eTest` |
 
 ### Ad-hoc-Prüfharnische (kein Use Case)
 
@@ -131,7 +133,7 @@ Die Suite liegt im Source-Set `e2e` des Moduls `frontend` (`frontend/src/e2e/jav
 
 **Lokale Läufe unter Windows.** Ein vollständiger Lauf öffnet sehr viele Verbindungen; eine einzelne Navigation kann dann mit `net::ERR_NO_BUFFER_SPACE` scheitern (Socket-Puffer des Hosts erschöpft). Das ist kein Befund der App: den betroffenen Test einzeln wiederholen.
 
-**Browser und Geräteklassen.** Chromium (Default), Firefox und WebKit — wählbar via `-Pe2e.browser`. `-Pe2e.layoutDevices=<BxH>,…` beschränkt den Layout-Sweep auf die genannten Geräteklassen; ohne die Angabe misst er alle sechs. `-Pe2e.tag=browser-sensitive` führt nur die Tests aus, deren Ergebnis von der Engine abhängt (`@Tag("browser-sensitive")`): gemessene Geometrie, Touch, Zeiger und Tastatur, Cookies und Navigation, native Formularfelder, Zwischenablage, Skript-Ladefolge. Wann ein Test das Tag bekommt, steht in [`docs/agents/testing.md`](../agents/testing.md).
+**Browser und Geräteklassen.** Chromium (Default), Firefox und WebKit — wählbar via `-Pe2e.browser`. Alle drei laufen lokal ohne Eintrag in der Hosts-Datei: Chromium und Firefox bilden `host.docker.internal` beim Start selbst auf `127.0.0.1` ab, für WebKit startet die Suite einen kleinen Proxy (`LoopbackHostProxy`). `-Pe2e.layoutDevices=<BxH>,…` beschränkt den Layout-Sweep auf die genannten Geräteklassen; ohne die Angabe misst er alle sechs. `-Pe2e.tag=browser-sensitive` führt nur die Tests aus, deren Ergebnis von der Engine abhängt (`@Tag("browser-sensitive")`): gemessene Geometrie, Touch, Zeiger und Tastatur, Cookies und Navigation, native Formularfelder, Zwischenablage, Skript-Ladefolge. Wann ein Test das Tag bekommt, steht in [`docs/agents/testing.md`](../agents/testing.md).
 
 **Ausführen.**
 

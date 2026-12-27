@@ -1513,6 +1513,16 @@ val testTabStripsJs =
     )
   }
 
+val testTabStripPagesJs =
+  registerNodeScriptTest(
+    "testTabStripPagesJs",
+    "Tests that every page which chooses its tab in the browser brings it into view (REQ-UI-009).",
+    "scripts/tab-strip-pages.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js"))
+  }
+
 val testInventoryNoteModalJs =
   registerNodeScriptTest(
     "testInventoryNoteModalJs",
@@ -2157,6 +2167,26 @@ val testFlightStoreJs =
     inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
   }
 
+val testFlightTakeOffJs =
+  registerNodeScriptTest(
+    "testFlightTakeOffJs",
+    "Tests that a flight can be started again on every page once none shows (REQ-TRADE-135).",
+    "scripts/flight-take-off.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/mini-dom.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/flight-harness.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/flight-page.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/mission-page.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/route-harness.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/route-page.mjs"))
+    inputs.file(layout.projectDirectory.file("src/test/resources/security/route-gate-snapshot.txt"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/traderoute"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/templates/traderoute"))
+  }
+
 val testFlightTicksJs =
   registerNodeScriptTest(
     "testFlightTicksJs",
@@ -2605,6 +2635,19 @@ val testRouteSourceJs =
     "testRouteSourceJs",
     "Tests of writing an edited route back to its source.",
     "scripts/route-source.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/route-harness.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/traderoute"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+  }
+
+val testRouteAddressJs =
+  registerNodeScriptTest(
+    "testRouteAddressJs",
+    "Tests that an id stays one part of every address of the route tool.",
+    "scripts/route-address.test.mjs",
     "npmSetup",
   ) {
     inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
@@ -3360,6 +3403,7 @@ tasks.named("check").configure {
     testLocalisedNameJs,
     testRowFocusJs,
     testTabStripsJs,
+    testTabStripPagesJs,
     testShipLoadoutsJs,
     testShipLoadoutDraftJs,
     testShipLoadoutHandsJs,
@@ -3402,6 +3446,7 @@ tasks.named("check").configure {
     testFlightSeenJs,
     testFlightStartJs,
     testFlightStoreJs,
+    testFlightTakeOffJs,
     testFlightTicksJs,
     testFlightWriteBackJs,
     testFlightViewJs,
@@ -3434,6 +3479,7 @@ tasks.named("check").configure {
     testRouteOnMapJs,
     testRouteRatingsOnMapJs,
     testRouteSourceJs,
+    testRouteAddressJs,
     testRouteStopsJs,
     testStarmapDataJs,
     testStarmapExtensionsJs,

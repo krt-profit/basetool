@@ -29,30 +29,36 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 /**
- * Bounds how long a transaction waits for locks, for a write someone waits for in a browser: it is
- * refused while its sender still listens, and cannot commit unseen (ADR-0421).
+ * Bounds how long a transaction waits for locks: for a write someone waits for in a browser, which
+ * is refused while its sender still listens and cannot commit unseen (ADR-0421), and for a
+ * background write that gives way to the others (REQ-DATA-034).
  */
 @Component
 @RequiredArgsConstructor
 public class LockWaitBound {
 
   /**
-   * How long a member's own write waits for the loaner locks, for each ship it locks and for the
-   * patch-change history. It stays well under the frontend's 3 s socket read timeout.
+   * How long a member's own write waits for the loaner locks, for each ship it locks, for the items
+   * it newly names and for the patch-change history. It stays well under the frontend's 3 s socket
+   * read timeout.
    */
   public static final Duration MEMBER_WRITE = Duration.ofMillis(1500);
 
   /** The shortest wait PostgreSQL can be given; its {@code 0} stands for an unbounded one. */
   private static final long SHORTEST_WAIT_MILLIS = 1;
 
+  /** What a lock still waits when the transaction used its bound up, enough for a short write. */
+  private static final Duration LAST_WAIT = Duration.ofMillis(100);
+
   private final JdbcTemplate jdbc;
 
   /**
    * Takes locks one after the other in the running transaction and waits at most {@code bound} for
-   * all of them together, then puts the transaction's own {@code lock_timeout} back.
+   * all of them together, then puts the transaction's own {@code lock_timeout} back. A statement
+   * that locks several rows may wait for each of them as long as the locks before it left.
    *
    * @param bound the longest wait of all locks together
-   * @param locks the locks, each one statement that takes one lock
+   * @param locks the locks, each with one statement that takes them
    * @throws org.springframework.dao.PessimisticLockingFailureException when the bound ran out; the
    *     transaction can only roll back
    */
@@ -84,6 +90,44 @@ public class LockWaitBound {
     T read = lock.get();
     waitAtMost(own);
     return read;
+  }
+
+  /**
+   * Does what {@link #reading} does for a write that may have waited for other locks before: the
+   * bound counts from the start of the running transaction, so all those waits share it. A short
+   * wait is always left.
+   *
+   * @param bound the longest wait since the transaction began
+   * @param lock the statement
+   * @param <T> what the statement reads
+   * @return what the statement read
+   * @throws org.springframework.dao.PessimisticLockingFailureException when the bound ran out; the
+   *     transaction can only roll back
+   */
+  public <T> T readingSinceStart(@NotNull Duration bound, @NotNull Supplier<T> lock) {
+    Duration left = bound.minus(transactionAge());
+    return reading(left.compareTo(LAST_WAIT) < 0 ? LAST_WAIT : left, lock);
+  }
+
+  /**
+   * Bounds each lock wait from here to the end of the running transaction, the ones of its commit
+   * included.
+   *
+   * @param bound the longest wait for one lock; a statement that needs longer fails with a {@link
+   *     org.springframework.dao.PessimisticLockingFailureException}, and the transaction can only
+   *     roll back
+   */
+  public void untilTransactionEnds(@NotNull Duration bound) {
+    waitAtMost(bound.toMillis() + "ms");
+  }
+
+  private @NotNull Duration transactionAge() {
+    return Duration.ofMillis(
+        Objects.requireNonNull(
+            jdbc.queryForObject(
+                "SELECT CAST(1000 * EXTRACT(EPOCH FROM clock_timestamp() - transaction_timestamp())"
+                    + " AS bigint)",
+                Long.class)));
   }
 
   private @NotNull String ownSetting() {

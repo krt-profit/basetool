@@ -30,6 +30,7 @@ import { timers } from '/js/traderoute/browser-flight.js';
 import { amounts } from '/js/traderoute/flight-amounts.js';
 import { isTicked } from '/js/traderoute/flight-state.js';
 import { lossOf } from '/js/traderoute/lost-answer.js';
+import { addressPart } from '/js/traderoute/route-address.js';
 import { money } from '/js/traderoute/route-format.js';
 import { routeText } from '/js/traderoute/route-text.js';
 import { routeFetch } from '/js/traderoute/route-write.js';
@@ -77,7 +78,7 @@ export function entryStops({ route, ships = [], trades = [] }) {
  * @returns {string} the address
  */
 export function flownAgain(id) {
-    return `/trade-routes?flown=${id}`;
+    return `/trade-routes?flown=${addressPart(id)}`;
 }
 
 /**
@@ -106,7 +107,7 @@ export async function entryOf({ lastWriteAt = '' }, url = ENTRIES) {
  * @returns {string} the address
  */
 export function ownEntryUrl(id) {
-    return `${ENTRIES}/${id}`;
+    return `${ENTRIES}/${addressPart(id)}`;
 }
 
 /**

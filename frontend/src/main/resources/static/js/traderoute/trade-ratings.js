@@ -26,6 +26,7 @@ import { showKrtConfirm } from '/js/kernel/toast.js';
 import { heldDraw } from '/js/traderoute/held-draw.js';
 import { placesOf, shownPlaces, sortValue } from '/js/traderoute/rating-objects.js';
 import { placeCells, reportRows } from '/js/traderoute/rating-pages.js';
+import { addressPart } from '/js/traderoute/route-address.js';
 import { decimal, HOURS_PER_DAY } from '/js/traderoute/route-format.js';
 import { hearRoutes } from '/js/traderoute/route-live.js';
 import { showPlaceSymbols } from '/js/traderoute/route-place-symbols.js';
@@ -209,7 +210,7 @@ async function deleteReport(id) {
     if (!sure) return;
     await routeFetch.write({
         method: 'DELETE',
-        url: `${RATINGS}/mine/${id}`,
+        url: `${RATINGS}/mine/${addressPart(id)}`,
         successMessage: routeText('mine.deleted'),
         errorMessage: routeText('mine.delete.failed'),
         submitter: false,

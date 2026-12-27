@@ -103,14 +103,24 @@ export function estimatedRate(value) {
 }
 
 /**
- * Marks a value as an estimate.
+ * Writes an amount of money that is an estimate.
+ *
+ * @param {number | null | undefined} value the amount in aUEC
+ * @returns {string} the amount with its mark, or a dash for none
+ */
+export function estimatedMoney(value) {
+    return estimate(value, money);
+}
+
+/**
+ * Marks a value as an estimate; the mark never stands at the end of a line without its value.
  *
  * @param {number | null | undefined} value the value
  * @param {(value: number | null | undefined) => string} write writes it
  * @returns {string} the marked value, or what stands for none
  */
 function estimate(value, write) {
-    return value === null || value === undefined ? write(value) : `≈ ${write(value)}`;
+    return value === null || value === undefined ? write(value) : `≈\u00a0${write(value)}`;
 }
 
 /**

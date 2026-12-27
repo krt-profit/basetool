@@ -24,7 +24,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * The installed power, cooling and cargo of a loadout (REQ-LCALC-003).
+ * The installed power and cooling and the cargo hold of a loadout (REQ-LCALC-003).
  *
  * @param power the power generated and drawn
  * @param cooling the coolant generated and drawn

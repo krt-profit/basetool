@@ -90,13 +90,16 @@ test('each key shows its own list, the onward flight marked as an estimate', () 
     assert.match(here, /Terminal a/);
     assert.doesNotMatch(here, /Terminal b|candidate\.onward/);
     assert.match(further, /Terminal b.*candidate\.onward&lt;500 aUEC\|Far/s);
-    assert.match(further, /candidate\.estimate.*≈ 30 min/s);
-    assert.match(here, /<strong>≈ 1\.000 aUEC&#x2F;h<\/strong>/);
-    assert.match(further, /<strong>≈ 1\.000 aUEC&#x2F;h<\/strong>/);
+    assert.match(further, /candidate\.estimate.*≈\u00a030 min/s);
+    assert.match(here, /<strong>≈\u00a01\.000 aUEC&#x2F;h<\/strong>/);
+    assert.match(further, /<strong>≈\u00a01\.000 aUEC&#x2F;h<\/strong>/);
     const byProfit = { request: { objective: 'MAX_PROFIT' } };
-    assert.match(list(found(), byProfit), /<strong>1\.000 aUEC<\/strong>.*≈ 1\.000 aUEC&#x2F;h/s);
+    assert.match(
+        list(found(), byProfit),
+        /<strong>1\.000 aUEC<\/strong>.*≈\u00a01\.000 aUEC&#x2F;h/s,
+    );
     const onwards = list(found(), { key: 'withOnwardFlight', ...byProfit });
-    assert.match(onwards, /<strong>≈ 1\.500 aUEC<\/strong>/);
+    assert.match(onwards, /<strong>≈\u00a01\.500 aUEC<\/strong>/);
 });
 
 test('a line names what the route gains and what the stop sells', () => {

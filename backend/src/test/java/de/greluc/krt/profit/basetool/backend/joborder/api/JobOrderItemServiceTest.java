@@ -23,6 +23,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Blueprint;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintIngredient;
@@ -50,6 +53,9 @@ import de.greluc.krt.profit.basetool.backend.joborder.internal.JobOrderItemPlanR
 import de.greluc.krt.profit.basetool.backend.joborder.internal.JobOrderItemPlans;
 import de.greluc.krt.profit.basetool.backend.joborder.internal.JobOrderItemServiceImpl;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
+import de.greluc.krt.profit.basetool.backend.kernel.BusinessConflictException;
+import de.greluc.krt.profit.basetool.backend.support.GrantedLocks;
+import de.greluc.krt.profit.basetool.backend.support.HeldGameItems;
 import de.greluc.krt.profit.basetool.backend.support.QualityTierFixtures;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -57,6 +63,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -92,6 +99,7 @@ class JobOrderItemServiceTest {
 
   @BeforeEach
   void setUp() {
+    HeldGameItems.holdableIn(gameItemRepository);
     service =
         new JobOrderItemServiceImpl(
             blueprintRepository,
@@ -104,7 +112,8 @@ class JobOrderItemServiceTest {
                 qualityTierService,
                 gameItemRepository,
                 tiers,
-                keptReads),
+                keptReads,
+                new GrantedLocks()),
             messageSource);
     givenQuality(QualityTierFixtures.none());
     givenQuality(QualityTierFixtures.good());
@@ -854,6 +863,23 @@ class JobOrderItemServiceTest {
     assertThat(existing.getBlueprint()).isSameAs(corrected);
     assertThat(existing.getManufacturedAmount()).isEqualTo(6);
     assertThat(existing.getDeliveredAmount()).isEqualTo(2);
+    verify(gameItemRepository, never()).holdAgainstMerge(any());
+  }
+
+  @Test
+  void buildItemLineRefusesAnItemAMergeRetiredSinceThePlan() {
+    GameItem weapon = gameItem("Ballista", GameItemKind.WEAPON);
+    Blueprint blueprint = blueprint(weapon);
+    givenGameItem(weapon);
+    givenRecipe(blueprint);
+    when(gameItemRepository.holdAgainstMerge(Set.of(weapon.getId()))).thenReturn(List.of());
+
+    assertThatThrownBy(() ->
+            service.buildItemLine(
+                new CreateJobOrderItemLineDto(
+                    null, weapon.getId(), blueprint.getId(), 1, List.of(), null, null)))
+        .isInstanceOf(BusinessConflictException.class)
+        .hasMessage("error.inventory.concurrent_scope_changed");
   }
 
   @Test

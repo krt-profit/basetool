@@ -35,6 +35,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteTakenTrade;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRoute;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteAlternative;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteCandidate;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
@@ -114,6 +115,43 @@ class FlightEditTest {
     assertThat(cargo(route)).containsExactly("ore A>B 100", "gas B>D 100");
     assertThat(route.profit()).isEqualByComparingTo("25500");
     assertThat(route.lots().getFirst().salePrice()).isEqualByComparingTo("155");
+  }
+
+  @Test
+  void noBlockChangesWhatIsDone() {
+    world.buys("E", "gas", 210);
+    start(false, "A", "B", "C", "E");
+    flight.tick(0, "ore", PURCHASE);
+    flight.at(1);
+    flight.tick(0, 1, "ore", SALE, 90, 155);
+    RouteMark demand = new RouteMark(id("C"), id("gas"), SALE, 40);
+    TradeRoute kept =
+        routeOf(
+            desk.replan(
+                new RouteEdit(flight.base(), null, null, List.of(demand), null),
+                RouteCargoMode.KEEP));
+    TradeRouteAlternative more =
+        Objects.requireNonNull(
+                Objects.requireNonNull(desk.alternatives(onFlight(), 1).result()).alternatives())
+            .getFirst();
+    TradeRoute taken =
+        routeOf(
+            desk.take(
+                onFlight(),
+                new RouteTakenTrade(
+                    more.commodityId(), more.buyStop(), more.sellStop(), more.scu())));
+    TradeRoute held = routeOf(edit(RouteCargoMode.HOLD, "A", "B", "C", "E", "D"));
+    TradeRoute planned = routeOf(edit(RouteCargoMode.REPLAN, "A", "B", "D"));
+    TradeRoute searched = routeOf(desk.optimise(searching(false)));
+
+    assertThat(List.of(kept, taken, held, planned, searched))
+        .allSatisfy(route -> {
+          assertThat(terminals(route)).startsWith("A", "B");
+          assertThat(scuAt(route, 0, "ore")).isEqualTo(100);
+          assertThat(scuAt(route, 1, "ore")).isEqualTo(90);
+          assertThat(route.lots().getFirst().purchasePrice()).isEqualByComparingTo("100");
+          assertThat(route.lots().getFirst().salePrice()).isEqualByComparingTo("155");
+        });
   }
 
   @Test

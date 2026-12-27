@@ -17,6 +17,8 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { addressPart } from '/js/traderoute/route-address.js';
+
 /** What members rate: places, terminals and commodities on one side of a terminal (REQ-TRADE-115). */
 
 /** @typedef {ApiDto<'RatingObject'>} RatingObject */
@@ -261,7 +263,7 @@ function placeKey({ id, placeId }) {
  * @returns {string} its address
  */
 export function placeAddress(terminal) {
-    return `/trade-routes/ratings/places/${placeKey(terminal)}`;
+    return `/trade-routes/ratings/places/${addressPart(placeKey(terminal))}`;
 }
 
 /**

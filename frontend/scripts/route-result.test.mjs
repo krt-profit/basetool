@@ -152,6 +152,10 @@ test('every reason for an estimate marks the route, whichever leg, stop or ship 
     for (const reason of ['ORBIT_DISTANCE', 'SURROUNDING_POSITION', 'BODY_CENTRE', 'SURFACE_ARC']) {
         const shown = route([buy, sell], { legs: [leg({ estimates: [reason] })] });
         assert.deepEqual(reasonOf(shown), marked(reason));
+        assert.match(
+            String(timeline({ route: shown, job: job([shown]), choices, ratings: NO_RATINGS })),
+            /trade-leg__figures"><strong>≈\u00a0\d/,
+        );
     }
     for (const reason of ['DEFAULT_LOADING_VALUES', 'MISSING_BOX_SIZES']) {
         const shown = route([{ ...buy, estimates: [reason] }, sell]);
@@ -192,8 +196,8 @@ test('the tile of the objective is accented and every duration is marked as an e
 
     assert.match(figures('MAX_PROFIT'), /route-figure--about" data-figure="profit"/);
     assert.match(figures('FASTEST'), /route-figure--about" data-figure="duration"/);
-    assert.match(figures('FASTEST'), /≈ 15 min/);
-    assert.match(figures('FASTEST', { profitPerHour: 4000 }), /≈ 4\.000 aUEC/);
+    assert.match(figures('FASTEST'), /≈\u00a015 min/);
+    assert.match(figures('FASTEST', { profitPerHour: 4000 }), /≈\u00a04\.000 aUEC/);
     assert.match(figures('FASTEST', { seconds: null }), /value">duration\.unknown/);
 });
 

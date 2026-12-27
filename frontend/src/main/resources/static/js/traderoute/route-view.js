@@ -25,6 +25,7 @@
 import { applyWidths } from '/js/kernel/inline-style-apply.js';
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { patchHtml } from '/js/kernel/krt-patch.js';
+import { revealTab } from '/js/kernel/krt-tab-strips.js';
 import { askLast, dropWish, ReadFailure, tellFailure } from '/js/kernel/last-wish.js';
 import { showFrontendErrorToast } from '/js/kernel/toast.js';
 import { heldDraw } from '/js/traderoute/held-draw.js';
@@ -155,6 +156,8 @@ export class RouteView {
          */
         this.renderResult = heldDraw(parts.result, () => this.drawResult());
         this.ticking = /** @type {number | null} */ (null);
+        /** The tab that was brought into view last, so that a redraw leaves the strip where it is. */
+        this.revealed = /** @type {string | null} */ (null);
         this.ratings = new RouteRatings(parts.result, choices, ports.ratings, () =>
             this.renderResult(),
         );
@@ -702,6 +705,24 @@ export class RouteView {
         else button.removeAttribute('title');
     }
 
+    /** Brings the shown tab into view once it is another one or its strip is new. */
+    revealShown() {
+        const { shown } = this.work;
+        const tab = /** @type {HTMLElement | null} */ (
+            this.parts.result.querySelector(`[data-route-tab="${shown}"]`)
+        );
+        const at = tab && `${stateOf(this.work)?.job?.id}:${shown}`;
+        if (at === this.revealed) return;
+        this.revealed = at;
+        if (tab) revealTab(tab);
+    }
+
+    /** Brings the shown tab into view after the result was put into the page, which resets its strip. */
+    attached() {
+        this.revealed = null;
+        this.revealShown();
+    }
+
     /** Draws the shown route with its tabs, or why there is none. */
     drawResult() {
         this.lockNews();
@@ -716,6 +737,7 @@ export class RouteView {
                 result,
                 krtHtml`<div class="card route-empty"><p>${routeText(text)}</p></div>`,
             );
+            this.revealShown();
             this.ports.onDrawn?.();
             return;
         }
@@ -744,6 +766,7 @@ export class RouteView {
                 ),
             '#route-card',
         );
+        this.revealShown();
         this.maps?.show(route);
         showPlaceSymbols(result);
         this.ports.follow();

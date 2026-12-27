@@ -288,6 +288,15 @@ so does an entry that a migration claims after all or that lies above the tip.
 - **V697** — kept free and given up with V664.
 - **V698** — kept free and given up with V664.
 - **V699** — kept free and given up with V664.
+- **V771** — kept free below the migration of the route view (#4315), which is V780, and not used.
+- **V772** — kept free and given up with V771.
+- **V773** — kept free and given up with V771.
+- **V774** — kept free and given up with V771.
+- **V775** — kept free and given up with V771.
+- **V776** — kept free and given up with V771.
+- **V777** — kept free and given up with V771.
+- **V778** — kept free and given up with V771.
+- **V779** — kept free and given up with V771.
 
 A pull request that gives up a number after a higher one has merged adds the number here,
 with its reason, in the same change.

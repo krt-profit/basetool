@@ -36,7 +36,7 @@ import { missionList } from '/js/traderoute/mission-list.js';
 import { oneAtATime } from '/js/traderoute/one-at-a-time.js';
 import { openOwnDialog } from '/js/traderoute/own-dialog.js';
 import { savedList, sharedList, unitList } from '/js/traderoute/personal-lists.js';
-import { missionRoutesUrl, storedRouteUrl } from '/js/traderoute/route-address.js';
+import { addressPart, missionRoutesUrl, storedRouteUrl } from '/js/traderoute/route-address.js';
 import { goneRoute, renamedRoute } from '/js/traderoute/route-outcomes.js';
 import { readUnitTargets } from '/js/traderoute/route-reads.js';
 import { storeRoute } from '/js/traderoute/route-storing.js';
@@ -216,7 +216,7 @@ export function openSaveDialog({ route, content }, title, limit, onSaved) {
  */
 export function openSaveFlownDialog(entryId, title, limit, onSaved) {
     askToSave(title, limit, onSaved, {
-        url: `${ROUTES}/flight-history/${entryId}/save`,
+        url: `${ROUTES}/flight-history/${addressPart(entryId)}/save`,
         payload: () => ({}),
         content: null,
     });
@@ -405,7 +405,7 @@ export async function revokeShare(id, onRevoked, dialog) {
     if (!sure) return;
     await routeFetch.write({
         method: 'DELETE',
-        url: `${ROUTES}/shared/${id}`,
+        url: `${ROUTES}/shared/${addressPart(id)}`,
         successMessage: routeText('revoke.done'),
         errorMessage: routeText('revoke.failed'),
         submitter: false,

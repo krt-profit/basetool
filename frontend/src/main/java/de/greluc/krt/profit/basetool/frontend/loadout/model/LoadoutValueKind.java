@@ -41,6 +41,6 @@ public enum LoadoutValueKind {
   COOLING_GENERATED,
   /** The coolant drawn. */
   COOLING_DRAWN,
-  /** The cargo installed. */
+  /** The capacity of the normal cargo hold. */
   CARGO
 }

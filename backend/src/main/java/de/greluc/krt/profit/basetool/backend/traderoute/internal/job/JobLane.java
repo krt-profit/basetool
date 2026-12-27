@@ -24,7 +24,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
-import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import org.jetbrains.annotations.NotNull;
@@ -77,6 +76,11 @@ final class JobLane {
    */
   @NotNull
   synchronized Answer take(@NotNull JobOwner owner) {
+    long ofMember =
+        present.stream().filter(place -> place.owner.memberId().equals(owner.memberId())).count();
+    if (ofMember >= rules.ofMember()) {
+      return Refusal.MEMBER_LIMIT;
+    }
     boolean replaces =
         rules.oneEach() && present.stream().anyMatch(place -> place.owner.equals(owner));
     boolean full = present.size() >= rules.slots() + rules.queue();
@@ -95,17 +99,6 @@ final class JobLane {
     Place place = new Place(owner);
     present.add(place);
     return place;
-  }
-
-  /**
-   * Whether a member has as many jobs here as a member may have.
-   *
-   * @param memberId the member
-   * @return {@code true} when the lane takes no further one of the member
-   */
-  synchronized boolean isMemberAtLimit(@NotNull UUID memberId) {
-    return present.stream().filter(place -> place.owner.memberId().equals(memberId)).count()
-        >= rules.ofMember();
   }
 
   /** Interrupts what runs, drops what waits and takes nothing on any more. */
@@ -185,6 +178,8 @@ final class JobLane {
 
   /** Why a lane takes a job not on. */
   enum Refusal implements Answer {
+    /** The member holds as many jobs here as a member may, whatever room the lane has. */
+    MEMBER_LIMIT,
     /** Every slot and every place to wait is taken. */
     FULL,
     /** The exchange holds as many jobs as it may, although the lane has room for the web. */

@@ -269,9 +269,7 @@ async function start() {
             conflicted: askAboutConflict,
             share,
             toUnit,
-            fly: async (view) => {
-                if (await fly(view)) await openFlight();
-            },
+            fly: (view) => fly(view, () => openFlight()),
             toMission,
             follow: bindStopIndex(result),
             ratings: { read: readRatings, report: openReportDialog },

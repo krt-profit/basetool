@@ -26,6 +26,7 @@ import {
     decimal,
     duration,
     estimatedDuration,
+    estimatedMoney,
     estimatedRate,
     money,
     signed,
@@ -235,7 +236,7 @@ function candidateLine(candidate, { now }, view, forced) {
         <div class="route-candidate__figures"><strong>${
             unit === 'perHour'
                 ? estimatedRate(value)
-                : `${key === 'withOnwardFlight' ? '≈ ' : ''}${money(value)}`
+                : (key === 'withOnwardFlight' ? estimatedMoney : money)(value)
         }</strong> <span>${gains.map(
             (gain, position) => krtHtml`${position > 0 ? ' · ' : ''}${gain}`,
         )}</span></div>

@@ -1129,11 +1129,11 @@ each ranking are still planned exactly, so the answer holds what was found.
 - [x] A block on an expired base fails with "unknown or expired job"; re-plan cargo then runs
   without one.
 - [x] A convoy's comparison stopped at any point answers with exactly planned candidates.
-- [ ] The fixed prefix is never changed by a block.
+- [x] The fixed prefix is never changed by a block.
 
 **Enforced by:** `EditedCargoTest`, `RouteEditorTest`, `CandidateSearchTest`, `RouteReplanTest`,
-`RouteChoicesTest`, `RouteJobsControllerTest` · **Code:** `RouteEdits`, `EditPreparation`,
-`RouteEditComputation`
+`RouteChoicesTest`, `FlightEditTest`, `RouteJobsControllerTest` · **Code:** `RouteEdits`,
+`EditPreparation`, `RouteEditComputation`
 
 #### REQ-TRADE-045 — A seeded corpus gates the search quality; a benchmark reports run times
 
@@ -2152,7 +2152,7 @@ shared routes and shared loadouts alike ([ADR-0494](../adr/0494-shared-loadouts-
 
 - [x] Codes are unique, ten characters long and from the Crockford alphabet.
 - [x] A code typed in lower case, with hyphens or spaces, or with I, L or O opens the same route.
-- [ ] A signed-out visitor of a link reaches the route after sign-in.
+- [x] A signed-out visitor of a link reaches the route after sign-in.
 - [x] A loadout's code entered on the planner opens the loadout.
 - [x] A route's code entered in „Meine Schiffe" or on the page of a lost loadout leads to the route's
   link.
@@ -2162,7 +2162,7 @@ never comes back. The code is stored as it is, because its owner sees it again.
 
 **Tests:** `ShareCodeTest`, `ShareCodeGeneratorTest`, `ShareCodeServiceTest`, `ShareCodeConcurrencyTest`,
 `ShareCodeProxyControllerTest`, `HangarLoadoutWaysMvcTest`, `open-code.test.mjs`,
-`route-stored-page.test.mjs`
+`route-stored-page.test.mjs`, `TradeRoutesE2eTest`
 
 > Built: "Code öffnen" in „Meine Schiffe" and on the page of a lost loadout. The form is the fragment
 > `sharing/open-code`, and `kernel/krt-share-code.js` alone turns a kind into its address.
@@ -2662,7 +2662,9 @@ in both message bundles. Phone means up to 768 px.
 
 **Acceptance**
 
-- [ ] Each source shows exactly the actions of the viewer's right, before and after an edit.
+- [x] Each source shows exactly the actions of the viewer's right, before and after an edit.
+
+**Enforced by:** `:frontend:testRouteSourceJs`
 
 #### REQ-TRADE-111 — Dialogs save, rename, share, open a code and copy into a unit or mission
 
@@ -3365,6 +3367,9 @@ and channel shows the same state. The decision is recorded in
 - "Losfliegen" while a personal flight runs asks "Laufenden Flug abbrechen?" first; confirming
   ends the running flight as abandoned and starts the new one in one request that names the running
   flight. A start without that name while one runs answers `409` and changes nothing.
+- A second press on "Losfliegen" does nothing until the flight of the first one shows, also while the
+  page that shows it still loads, so a double tap never asks about the flight it just started. Where no flight
+  shows, a press works again at once, and 10 s after a change of the page that did not happen.
 - **A start lands once.** The page or client makes an id for each start (`startId`) and sends the
   same one when it repeats the request, also with another route. While the flight with that id runs, the answer is
   that flight and nothing changes, whatever else the request says; `startedFrom` names the job and
@@ -3388,6 +3393,9 @@ and channel shows the same state. The decision is recorded in
 - [x] A repeated start answers its running flight unchanged, and `409` once that ended, also when two
   requests come at once or the flight ends beside the request.
   *`FlightStartIdTest`, `FlightsControllerTest`.*
+- [x] A second press on "Losfliegen" while the first one starts its flight or opens it asks nothing and
+  starts nothing; after a refusal, a lost answer, a "no" and a page change that did not happen it works again.
+  *`flight-take-off.test.mjs`, `flight-start.test.mjs`.*
 - [x] A member flying a mission flight still starts a personal flight.
   *`MissionFlightsTest`.*
 
@@ -3939,6 +3947,9 @@ label is in both message bundles. Phone means up to 768 px.
   computation may run longer, as long as the server tells its state.
 - A new step, "Route anpassen" and "Zurück zum Flug" show from their top with the focus on their heading. The
   reason why a change did not count goes with the next change of the route.
+- In a window up to 500 px high the route name, "Route anpassen", the progress and the money line scroll
+  with the step. The step buttons stay at the lower edge, whole and pressable, down to 270 px. A message has its
+  button beside the text there, so that the loading jobs stay in reach above it.
 - A reader's view reads "Live · nur ansehen", with disabled checkboxes and no step buttons.
 - It shows the small map (REQ-TRADE-195) and "Auf der Sternenkarte" (REQ-TRADE-188).
 - A page shows one flight view at a time. Asking again while it opens waits for the same view; one that
@@ -3968,6 +3979,8 @@ label is in both message bundles. Phone means up to 768 px.
   `mission-flight.test.mjs`.*
 - [x] "Route anpassen" and the way back show from their top, pressed with a finger, a mouse or a key, and a
   new edit takes the last reason away. *`flight-adjust.test.mjs`.*
+- [x] At 667 x 270 and 568 x 320 every step button lies whole in the window and can be pressed, and the step
+  and its last control can be scrolled to. *`TradeFlightE2eTest`.*
 
 #### REQ-TRADE-156 — At a stop the flight view lists the loading jobs to tick
 

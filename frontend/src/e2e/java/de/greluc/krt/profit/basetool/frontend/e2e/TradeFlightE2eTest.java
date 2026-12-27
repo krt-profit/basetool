@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.frontend.e2e;
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
 import static de.greluc.krt.profit.basetool.frontend.e2e.RoutePlannerSteps.chooseForMission;
 import static de.greluc.krt.profit.basetool.frontend.e2e.RoutePlannerSteps.named;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import com.microsoft.playwright.Browser;
 import com.microsoft.playwright.BrowserContext;
@@ -29,6 +30,7 @@ import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Playwright;
 import com.microsoft.playwright.Route;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Assumptions;
@@ -55,6 +57,7 @@ class TradeFlightE2eTest {
   private static final int PHONE_HEIGHT = 780;
   private static final int WINDOW_HEIGHT = 800;
   private static final int DESKTOP_WIDTH = 1024;
+  private static final int WIDE_WIDTH = 1600;
 
   /** Scroll distance that carries the head of a mission past its pinned tabs, in CSS pixels. */
   private static final int SCROLL_PAST_HEAD_PX = 900;
@@ -71,13 +74,30 @@ class TradeFlightE2eTest {
       """;
 
   /** A phone, a tablet and two desktops, the last width being the one the tests go on with. */
-  private static final int[] WINDOW_WIDTHS = {PHONE_WIDTH, 810, DESKTOP_WIDTH, 1600};
+  private static final int[] WINDOW_WIDTHS = {PHONE_WIDTH, 810, DESKTOP_WIDTH, WIDE_WIDTH};
+
+  /** Phones held sideways with the bars of the browser, as width and height. */
+  private static final int[][] LOW_WINDOWS = {{667, 270}, {568, 320}};
+
+  /** Lists the buttons of the foot that leave the window, lie under something or are too small. */
+  private static final String HIDDEN_BUTTONS =
+      """
+      (layer) =>
+        [...document.querySelectorAll(`${layer} .flight-foot > button`)]
+          .filter((button) => {
+            const { left, top, right, bottom, height } = button.getBoundingClientRect();
+            const upper = document.elementFromPoint((left + right) / 2, (top + bottom) / 2);
+            return top < 0 || bottom > window.innerHeight || height < 44 || !button.contains(upper);
+          })
+          .map((button) => button.textContent.trim())
+      """;
 
   private static final String LAYER = "[data-testid='flight-layer']";
   private static final String TICK = LAYER + " [data-flight-tick]";
   private static final String NOTICE = LAYER + " [data-flight-notice]";
   private static final String END = LAYER + " [data-flight-end='close']";
   private static final String BAR = "[data-testid='flight-bar']";
+  private static final String REACHABLE_AGAIN = "#krt-maintenance-banner[data-state='back']";
   private static final String TICKS = "**/api/proxy/trade-routes/flight/*/loading-jobs/*";
 
   private static Playwright playwright;
@@ -113,6 +133,8 @@ class TradeFlightE2eTest {
       try {
         takeOff(page);
         PageLayout.assertTidyAt(page, WINDOW_HEIGHT, WINDOW_WIDTHS);
+        assertOneColumn(page);
+        assertUsableInLowWindows(page, TICK);
         act(page, "adjust").click();
         assertThat(page.locator(LAYER + " #flight-adjust")).isVisible();
         PageLayout.assertTidyAt(page, WINDOW_HEIGHT, WINDOW_WIDTHS);
@@ -121,6 +143,7 @@ class TradeFlightE2eTest {
         tick(page);
         act(page, "on").click();
         assertThat(act(page, "back")).isVisible();
+        assertUsableInLowWindows(page, LAYER + " .flight-step__figures");
         PageLayout.assertTidyAt(page, WINDOW_HEIGHT, WINDOW_WIDTHS);
         act(page, "on").click();
         tick(page);
@@ -164,6 +187,10 @@ class TradeFlightE2eTest {
         assertThat(flying.locator(NOTICE)).isVisible();
         assertThat(flying.locator(TICK)).not().isChecked();
         PageLayout.assertTidy(flying);
+        flying.locator(REACHABLE_AGAIN + " button").click();
+        assertThat(flying.locator(NOTICE)).isVisible();
+        assertUsableInLowWindows(flying, TICK);
+        flying.setViewportSize(PHONE_WIDTH, PHONE_HEIGHT);
         flying.unroute(TICKS);
 
         tick(watching);
@@ -245,6 +272,45 @@ class TradeFlightE2eTest {
         E2eSupport.dump(page, "mission-head-below-flight-bar");
         throw failure;
       }
+    }
+  }
+
+  /**
+   * Fails when the head of a flight and its stop do not start and end at the same place in a window
+   * wider than the column of the flight.
+   *
+   * @param page the page that shows a stop of the flight
+   */
+  private static void assertOneColumn(Page page) {
+    page.setViewportSize(WIDE_WIDTH, WINDOW_HEIGHT);
+    page.waitForFunction(
+        """
+        (layer) => {
+          const box = (part) =>
+            document.querySelector(`${layer} ${part}`).getBoundingClientRect();
+          const head = box('.flight-head__line');
+          const stop = box('.flight-step');
+          return Math.abs(head.left - stop.left) <= 1 && Math.abs(head.right - stop.right) <= 1;
+        }
+        """,
+        LAYER);
+  }
+
+  /**
+   * Fails when a button at the foot of the flight cannot be pressed in a low window, or the heading
+   * of the step or its last part cannot be scrolled into view.
+   *
+   * @param page the page that shows a step of the flight, which keeps the last size
+   * @param part the selector of the last part
+   */
+  private static void assertUsableInLowWindows(Page page, String part) {
+    for (int[] size : LOW_WINDOWS) {
+      page.setViewportSize(size[0], size[1]);
+      assertEquals(List.of(), page.evaluate(HIDDEN_BUTTONS, LAYER), "at " + size[0] + " px");
+      Locator.ClickOptions reach = new Locator.ClickOptions().setTrial(true);
+      page.locator(LAYER + " .flight-step__name").click(reach);
+      page.locator(part).last().click(reach);
+      PageLayout.assertTidy(page);
     }
   }
 

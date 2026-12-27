@@ -11,8 +11,8 @@
     .mission-crew__routes,
     .mission-flight,
     .mission-flight__ships {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr);
+        display: flex;
+        flex-direction: column;
         gap: var(--space-4);
     }
 
@@ -65,6 +65,7 @@
     }
 
     .mission-flight__ships {
+        display: grid;
         grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr));
         gap: var(--space-2) var(--space-4);
     }
@@ -105,10 +106,10 @@
 
     .route-columns__result,
     .route-result {
-        display: grid;
+        display: flex;
+        flex-direction: column;
         gap: var(--space-4);
         min-width: 0;
-        grid-template-columns: minmax(0, 1fr);
     }
 
     .route-source,
@@ -152,8 +153,8 @@
     }
 
     .route-request {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr);
+        display: flex;
+        flex-direction: column;
         gap: var(--space-3);
     }
 
@@ -165,7 +166,8 @@
     .route-request__foot {
         position: sticky;
         bottom: 0;
-        display: grid;
+        display: flex;
+        flex-direction: column;
         gap: var(--space-2);
         padding: var(--space-3) 0;
         background: var(--surface-panel);
@@ -232,8 +234,8 @@
 
     .route-group__body,
     .route-group__body > [data-route-ships] {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr);
+        display: flex;
+        flex-direction: column;
         gap: var(--space-3);
     }
 
@@ -287,7 +289,7 @@
     }
 
     .mission-routes .data-table select {
-        min-width: 10rem;
+        min-width: 11.5rem;
     }
 
     /* The dialog is narrower than the headings on one line. */
@@ -303,12 +305,17 @@
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: var(--space-3);
+        align-items: end;
         margin-top: var(--space-3);
     }
 
+    .route-fields > :is(:first-child, :has(> select)) {
+        grid-column: 1 / -1;
+    }
+
     .route-card {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr);
+        display: flex;
+        flex-direction: column;
         gap: var(--space-4);
     }
 
@@ -334,7 +341,8 @@
     .route-warnings,
     .route-deviations ul,
     .route-per-ship ul {
-        display: grid;
+        display: flex;
+        flex-direction: column;
         gap: var(--space-1);
         margin: 0;
         padding-left: var(--space-4);
@@ -347,7 +355,8 @@
     }
 
     .route-changes ul {
-        display: grid;
+        display: flex;
+        flex-direction: column;
         gap: var(--space-1);
         margin: 0;
         padding-left: var(--space-4);
@@ -365,7 +374,8 @@
 
     .route-changes,
     .route-deviations {
-        display: grid;
+        display: flex;
+        flex-direction: column;
         gap: var(--space-2);
     }
 
@@ -375,8 +385,8 @@
 
     .route-timeline,
     .route-cargos {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr);
+        display: flex;
+        flex-direction: column;
         gap: var(--space-2);
         margin: 0;
         padding: 0;
@@ -384,14 +394,14 @@
     }
 
     .trade-stop {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr);
+        display: flex;
+        flex-direction: column;
         gap: var(--space-3);
         scroll-margin-top: calc(var(--touch-target) + var(--space-4));
     }
 
     .trade-stop > .chip {
-        justify-self: start;
+        align-self: flex-start;
     }
 
     .trade-stop--pinned {
@@ -487,7 +497,8 @@
     }
 
     .trade-leg {
-        display: grid;
+        display: flex;
+        flex-direction: column;
         gap: var(--space-1);
         margin-left: var(--space-6);
         padding: var(--space-2) var(--space-4);
@@ -496,13 +507,13 @@
     }
 
     .route-gap {
-        justify-self: start;
+        align-self: flex-start;
     }
 
     .route-panel,
     .route-stop-dialog {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr);
+        display: flex;
+        flex-direction: column;
         gap: var(--space-3);
     }
 
@@ -515,8 +526,8 @@
     }
 
     .route-candidates {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr);
+        display: flex;
+        flex-direction: column;
         gap: var(--space-2);
         margin: 0;
         padding: 0;
@@ -568,8 +579,8 @@
     }
 
     .rating-card {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr);
+        display: flex;
+        flex-direction: column;
         gap: var(--space-3);
         margin: 0;
     }
@@ -580,8 +591,8 @@
     .rating-object,
     .rating-shares,
     .rating-terminals {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr);
+        display: flex;
+        flex-direction: column;
         gap: var(--space-3);
         margin: 0;
         padding: 0;
@@ -594,6 +605,7 @@
     }
 
     .rating-cards {
+        display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
         align-items: start;
         margin-top: var(--space-4);
@@ -760,10 +772,6 @@
 
         .mission-route__fleet [data-fleet-field='reservedScu'] {
             width: 4.5rem;
-        }
-
-        .mission-route__fleet select[data-fleet-drive] {
-            min-width: 9.5rem;
         }
     }
 

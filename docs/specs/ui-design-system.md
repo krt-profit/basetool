@@ -751,9 +751,17 @@ and, for the pinned sidebar of REQ-UI-026 only, `(width >= 1280px)`; nothing els
 configurations, for `width`, `min-width` and `max-width`. A component that has to react to its own
 width uses a container query. The tokens `--bp-phone-max`, `--bp-tablet-max` and `--bp-wide-min`
 document the values (a custom property cannot be used inside `@media`). The one height a media query
-asks for is the low window of the footer, `(height <= 500px)`. The fifteen earlier values
+asks for is the low window, `(height <= 500px)`: of the footer, and of the flight view, whose head
+scrolls with its body there (REQ-TRADE-155). The fifteen earlier values
 moved to the next boundary — 460–760 → 768, 820–980 → 1024, 1600 and 1800 → 1440 — and a script's
 `matchMedia` moves with the stylesheet it mirrors. Until 2026-10-03 the Desktop class ended at 1600px.
+
+**One column is a flex column, not a grid.** WebKit, and so every browser on an iPhone, lays the content
+of a grid item out several times, and in nested grids the time multiplies with each level. A trade
+route with two stops took 0.3 s to draw with four or five grids in a row, 0.5 s with six, 1.8 s with
+seven and 9.5 s with eight; with eight grids, five stops took 26 s and ten stops 70 s. So a grid is for
+several columns, and at most four grids stand inside each other. `PageLayout` measures this in every
+engine on the pages of the route tool.
 
 **Dense row actions are an explicit exception at 32px.** The two compact variants `.btn-xs`
 and `.btn-icon` — the *repeated* per-row actions of a dense table / tree action cluster
@@ -983,7 +991,9 @@ a geometric check had no rule for:
   of the installed app.
 - **A scrolling tab strip shows its current tab.** On `/purchasing/report` the active tab was the
   fourth of four and loaded off-screen; `krt-tab-strips.js` scrolls the strip, never the page, so
-  the current `.tab-nav` or `.krt-segmented` item is in view.
+  the current `.tab-nav` or `.krt-segmented` item is in view. A page that chooses its tab in the
+  browser, as the mission page does, brings each tab it opens into view itself (`revealTab`);
+  `tab-strip-pages.test.mjs` names those pages.
 
 **A sixth round, 2026-10-19: row buttons and tab strips on touch** (owner decision, after the
 design-system walk of every page on all six device classes):

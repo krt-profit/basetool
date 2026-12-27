@@ -30,10 +30,10 @@ import {
     openUnitDialog,
     readUnits,
 } from '/js/traderoute/route-dialogs.js';
-import { fly } from '/js/traderoute/flight-start.js';
+import { fly, goToFlight } from '/js/traderoute/flight-start.js';
 import { FLIGHT_SECTION, memberFlight } from '/js/traderoute/member-flight.js';
 import { factList, sharedFacts, unitFacts } from '/js/traderoute/route-facts.js';
-import { FLIGHT_PAGE, PLANNER_PAGE } from '/js/traderoute/route-address.js';
+import { addressPart, PLANNER_PAGE } from '/js/traderoute/route-address.js';
 import { isEnded } from '/js/traderoute/route-job.js';
 import { hearRoutes } from '/js/traderoute/route-live.js';
 import { readRatings, readRouteChoices } from '/js/traderoute/route-reads.js';
@@ -93,7 +93,7 @@ function accessOf({ unitRoute, code }) {
     });
     return unitRoute
         ? {
-              url: `${ROUTES}/unit/${unitRoute}/open`,
+              url: `${ROUTES}/unit/${addressPart(unitRoute)}/open`,
               payload: undefined,
               read: ({ job, route }) => ({
                   job,
@@ -157,9 +157,7 @@ async function start() {
                 view.markSaved(storable.route),
             );
         },
-        fly: async () => {
-            if (await fly(view)) window.location.assign(FLIGHT_PAGE);
-        },
+        fly: () => fly(view, goToFlight),
         edit: () => toPlanner(PLANNER_PAGE),
         ship: () => toPlanner(`${PLANNER_PAGE}#ships`),
         share: async () => {

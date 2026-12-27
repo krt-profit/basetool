@@ -19,7 +19,7 @@
 
 /** The addresses that lead from a stored route to the starmap and back (REQ-TRADE-188, REQ-TRADE-193). */
 
-import { FLIGHT_PAGE, missionPageUrl } from '/js/traderoute/route-address.js';
+import { addressPart, FLIGHT_PAGE, missionPageUrl } from '/js/traderoute/route-address.js';
 
 /** @import { Flight } from '/js/traderoute/flight-state.js' */
 /** @import { LabelledKind } from '/js/traderoute/route-address.js' */
@@ -61,7 +61,7 @@ const MISSION = 'mission';
 /** The page of each kind of route. */
 const PAGES = /** @type {Record<MapRouteKind, (route: MapRouteAddress) => string>} */ ({
     saved: ({ id }) => `/trade-routes?${new URLSearchParams({ saved: id })}`,
-    unit: ({ id }) => `/trade-routes/unit/${encodeURIComponent(id)}`,
+    unit: ({ id }) => `/trade-routes/unit/${addressPart(id)}`,
     mission: missionPageUrl,
     flight: () => FLIGHT_PAGE,
     missionFlight: missionPageUrl,

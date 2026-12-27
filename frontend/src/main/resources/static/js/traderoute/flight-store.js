@@ -47,7 +47,7 @@ import {
 } from '/js/traderoute/open-writes.js';
 import { ratingsAt } from '/js/traderoute/rating-objects.js';
 import { ReadAgain } from '/js/traderoute/read-again.js';
-import { FLIGHT_URL } from '/js/traderoute/route-address.js';
+import { addressPart, FLIGHT_URL } from '/js/traderoute/route-address.js';
 
 /** @import { Aim, Tick } from '/js/traderoute/flight-aims.js' */
 /** @import { Flight, LoadingJob } from '/js/traderoute/flight-state.js' */
@@ -754,7 +754,7 @@ export class FlightStore {
         const toStep = fromStep + by;
         return this.write(
             'POST',
-            `${FLIGHT_URL}/${id}/position`,
+            `${FLIGHT_URL}/${addressPart(id)}/position`,
             { fromStep, toStep, stepCounter },
             stepAim(seen, toStep),
         );
@@ -771,7 +771,7 @@ export class FlightStore {
     tick(seen, { id, version }, tick) {
         return this.write(
             'PUT',
-            `${FLIGHT_URL}/${seen.id}/loading-jobs/${id}`,
+            `${FLIGHT_URL}/${addressPart(seen.id)}/loading-jobs/${addressPart(id)}`,
             { ...tick, version },
             tickAim(seen, id, tick),
         );
@@ -787,7 +787,7 @@ export class FlightStore {
     mark(seen, marks) {
         return this.write(
             'PUT',
-            `${FLIGHT_URL}/${seen.id}/marks`,
+            `${FLIGHT_URL}/${addressPart(seen.id)}/marks`,
             { marks, routeCounter: seen.routeCounter },
             marksAim(seen, marks),
         );
@@ -802,7 +802,7 @@ export class FlightStore {
     takeShips(seen) {
         return this.write(
             'POST',
-            `${FLIGHT_URL}/${seen.id}/ships`,
+            `${FLIGHT_URL}/${addressPart(seen.id)}/ships`,
             { routeCounter: seen.routeCounter },
             shipsAim(seen),
         );
@@ -819,7 +819,7 @@ export class FlightStore {
         const { id, routeCounter } = seen;
         return this.write(
             'POST',
-            `${FLIGHT_URL}/${id}/${way}`,
+            `${FLIGHT_URL}/${addressPart(id)}/${way}`,
             { routeCounter },
             walkAim(seen, way),
         );
@@ -835,7 +835,7 @@ export class FlightStore {
     end(seen, how) {
         return this.write(
             'POST',
-            `${FLIGHT_URL}/${seen.id}/${how}`,
+            `${FLIGHT_URL}/${addressPart(seen.id)}/${how}`,
             { routeCounter: seen.routeCounter },
             endAim(seen),
             () => null,

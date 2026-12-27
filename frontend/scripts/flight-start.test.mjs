@@ -170,6 +170,28 @@ test('a running flight is only replaced once the member agrees', async () => {
     assert.equal(page.layer(), true);
 });
 
+test('a second press on "Losfliegen" asks nothing about the flight the first one starts', async () => {
+    const [landed, read] = [Promise.withResolvers(), Promise.withResolvers()];
+    const page = await openPlanner(null);
+    page.answers[START] = (request) => {
+        page.held.state = startedBy(request);
+        return { status: 201, body: page.held.state, after: landed.promise };
+    };
+    await page.fly();
+    await page.fly();
+    const answer = page.answers[`GET ${FLIGHT}`];
+    page.answers[`GET ${FLIGHT}`] = () => ({ body: page.held.state, after: read.promise });
+    landed.resolve();
+    await page.settle();
+    await page.fly();
+    page.answers[`GET ${FLIGHT}`] = answer;
+    read.resolve();
+    await page.settle();
+    assert.equal(page.starts().length, 1);
+    assert.deepEqual(page.did.questions, []);
+    assert.equal(page.layer(), true);
+});
+
 test('a start that worked takes the reason of the earlier one away', async () => {
     const page = await openPlanner(null);
     page.window.navigator.onLine = false;

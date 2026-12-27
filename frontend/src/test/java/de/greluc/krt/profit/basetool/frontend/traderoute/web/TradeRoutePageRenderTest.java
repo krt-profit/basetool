@@ -144,6 +144,7 @@ class TradeRoutePageRenderTest {
         .contains("href=\"/starmap?savedRoute=" + ROUTE + "\"")
         .contains("Morgenrunde")
         .contains("1 von 2")
+        .contains("\u2248\u00a04.000")
         .contains("data-route-row=\"share\"")
         .contains("data-route-row=\"rename\"")
         .contains("data-route-row=\"delete\"")
@@ -243,6 +244,7 @@ class TradeRoutePageRenderTest {
 
     assertThat(page("/trade-routes/routes?tab=unit"))
         .contains("href=\"/trade-routes/unit/" + ROUTE + "\"")
+        .contains("\u2248\u00a04.000")
         .contains("href=\"/trade-routes/unit/" + ROUTE + "#save\"")
         .contains("href=\"/trade-routes/unit/" + ROUTE + "#share\"")
         .contains("data-unit-topics=\"traderoutes-unit:" + UNIT + "\"")

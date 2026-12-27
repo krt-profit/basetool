@@ -25,7 +25,7 @@ import { askLast } from '/js/kernel/last-wish.js';
 import { flightAt } from '/js/traderoute/browser-flight.js';
 import { openEntry } from '/js/traderoute/flight-entry.js';
 import { sayChanges } from '/js/traderoute/flight-following.js';
-import { flyRoute, sayNotStarted } from '/js/traderoute/flight-start.js';
+import { goToFlight, sayNotStarted, takeOff } from '/js/traderoute/flight-start.js';
 import { hiddenText, wordText } from '/js/traderoute/flight-text.js';
 import { flightMapUrl } from '/js/traderoute/map-route-address.js';
 import { memberFlight } from '/js/traderoute/member-flight.js';
@@ -38,7 +38,7 @@ import {
 import { openMissionFlight } from '/js/traderoute/mission-flight-layer.js';
 import { CREW } from '/js/traderoute/mission-flight-part.js';
 import { computeRoute } from '/js/traderoute/mission-route-jobs.js';
-import { FLIGHT_PAGE, storedRouteUrl } from '/js/traderoute/route-address.js';
+import { addressPart, storedRouteUrl } from '/js/traderoute/route-address.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
 /** @import { RouteChoices } from '/js/traderoute/route-choices.js' */
@@ -76,8 +76,6 @@ export class MissionFlight {
         this.last = /** @type {EndedLine | null} */ (null);
         /** Whether the running flight shows in its layer, which shows its end afterwards. */
         this.shown = false;
-        /** Whether a copy of the plan starts right now as a flight of the member's own. */
-        this.isCopying = false;
         /** Why the last press did nothing, with the unit whose card holds the button. */
         this.notice = /** @type {{ text: string, unitId: string | undefined } | null} */ (null);
         sayChanges(this.store, OF_MISSION, () => this.shown);
@@ -270,31 +268,24 @@ export class MissionFlight {
 
     /**
      * Flies the stored plan as a flight of the member's own, unless the page takes another press until it can.
-     * A press while that flight starts does nothing.
      *
      * @param {string} [unitId] the unit whose card holds the button
      */
     async copy(unitId) {
-        if (this.isCopying) return;
-        this.notice = null;
-        const wish = this.wish('fly', unitId);
-        const found = await askLast(wish, async () => {
-            const { route } = await computeRoute(`${this.url}/copy`);
-            return { route, isRead: await memberFlight.read() };
-        });
-        if (!found) return;
-        this.isCopying = true;
-        try {
-            const { route, isRead } = found;
-            const isFlying = await flyRoute(route, null, isRead, this.teller(wish.unitId));
-            if (isFlying) window.location.assign(FLIGHT_PAGE);
-        } finally {
-            this.isCopying = false;
-        }
+        const find = async () => {
+            this.notice = null;
+            const wish = this.wish('fly', unitId);
+            const found = await askLast(wish, async () => {
+                const { route } = await computeRoute(`${this.url}/copy`);
+                return { route, isRead: await memberFlight.read() };
+            });
+            return found && { ...found, source: null, tell: this.teller(wish.unitId) };
+        };
+        await takeOff(find, goToFlight);
     }
 
     /** Shows what was traded on the last flight. */
     async showLast() {
-        if (this.last) await openEntry(`${this.url}/flights/${this.last.id}`, null);
+        if (this.last) await openEntry(`${this.url}/flights/${addressPart(this.last.id)}`, null);
     }
 }

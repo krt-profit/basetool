@@ -29,10 +29,15 @@
         margin-inline: auto;
     }
 
+    .flight-scroll {
+        display: contents;
+    }
+
     .flight-head {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr);
+        display: flex;
+        flex-direction: column;
         gap: var(--space-2);
+        max-width: calc(60rem + 2 * var(--space-4));
         padding: var(--space-3) var(--space-4);
     }
 
@@ -77,16 +82,19 @@
     }
 
     .flight-body {
-        display: grid;
+        display: flex;
+        flex-direction: column;
         flex: 1 1 auto;
-        grid-template-columns: minmax(0, 1fr);
-        align-content: start;
         gap: var(--space-4);
+    }
+
+    .flight-body > * {
+        flex: none;
     }
 
     .flight-notice {
         width: 100%;
-        max-width: 60rem;
+        max-width: calc(60rem + 2 * var(--space-4));
         margin-inline: auto;
         padding: var(--space-2) var(--space-4) 0;
     }
@@ -100,8 +108,8 @@
     .flight-map,
     .flight-jobs,
     .flight-next__stops {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr);
+        display: flex;
+        flex-direction: column;
         gap: var(--space-3);
     }
 
@@ -134,7 +142,8 @@
     }
 
     .flight-detour {
-        display: grid;
+        display: flex;
+        flex-direction: column;
         gap: var(--space-2);
         margin: 0;
         font-size: var(--fs-h3);
@@ -145,7 +154,8 @@
     }
 
     .flight-way {
-        display: grid;
+        display: flex;
+        flex-direction: column;
         gap: var(--space-2);
         margin: 0;
         padding-left: var(--space-6);
@@ -153,8 +163,8 @@
     }
 
     .flight-job {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr);
+        display: flex;
+        flex-direction: column;
         gap: var(--space-2);
         padding: var(--space-2) var(--space-3);
         background: var(--surface-inset);
@@ -178,8 +188,8 @@
     }
 
     .flight-adjust {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr);
+        display: flex;
+        flex-direction: column;
         gap: var(--space-3);
     }
 
@@ -205,8 +215,8 @@
     }
 
     .flight-entry {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr);
+        display: flex;
+        flex-direction: column;
         gap: var(--space-3);
         margin: 0;
         padding: 0;
@@ -274,21 +284,21 @@
     }
 
     .flight-card {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr);
+        display: flex;
+        flex-direction: column;
         gap: var(--space-3);
     }
 
     .flight-hint,
     .flight-conflict {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr);
+        display: flex;
+        flex-direction: column;
         gap: var(--space-2);
         margin-block: 0;
     }
 
     .flight-hint > button {
-        justify-self: start;
+        align-self: flex-start;
         min-height: var(--touch-target);
     }
 
@@ -345,7 +355,7 @@
     }
 
     .flight-next > button {
-        justify-self: start;
+        align-self: flex-start;
     }
 
     .flight-foot {
@@ -384,6 +394,46 @@
         .flight-foot > .btn:first-child:nth-last-child(3),
         .flight-values > button {
             flex-basis: 100%;
+        }
+    }
+
+    @media (height <= 500px) {
+        .krt-modal--flight > .krt-modal-head {
+            padding-block: var(--space-1);
+        }
+
+        .flight-scroll {
+            display: block;
+            flex: 1 1 auto;
+            min-height: 0;
+            overflow-y: auto;
+        }
+
+        .flight-scroll > .flight-body {
+            overflow: visible;
+        }
+
+        .flight-head {
+            padding-block: var(--space-2);
+        }
+
+        .flight-head__line {
+            flex-direction: row;
+            align-items: center;
+        }
+
+        .flight-notice > .alert {
+            flex-wrap: nowrap;
+            padding-block: var(--space-2);
+        }
+
+        .flight-foot {
+            padding-top: var(--space-2);
+            padding-bottom: calc(var(--space-2) + env(safe-area-inset-bottom));
+        }
+
+        .flight-foot > .btn:first-child:nth-last-child(3) {
+            flex-basis: 8rem;
         }
     }
 }

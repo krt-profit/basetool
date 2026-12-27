@@ -111,6 +111,9 @@ class MiniElement {
         this.nodeType = 1;
         this.nodeName = tag.toUpperCase();
         this.tagName = this.nodeName;
+        this.clientWidth = 0;
+        this.scrollWidth = 0;
+        this.scrollLeft = 0;
         this.attributes = new Map();
         const dataset = new Proxy(
             {},

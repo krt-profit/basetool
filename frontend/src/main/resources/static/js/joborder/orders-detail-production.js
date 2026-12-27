@@ -28,6 +28,7 @@ import { renderOwnerPicker } from '/js/kernel/krt-owner-picker.js';
 import { krtPageSections } from '/js/kernel/krt-page-sections.js';
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { krtNumberInput } from '/js/kernel/krt-number-input.js';
+import { revealTab } from '/js/kernel/krt-tab-strips.js';
 import { joborderHooks } from '/js/joborder/joborder-hooks.js';
 
 function initOrdersDetailProduction() {
@@ -88,6 +89,7 @@ function initOrdersDetailProduction() {
             t.classList.toggle('active', on);
             t.setAttribute('aria-selected', String(on));
             t.tabIndex = on ? 0 : -1;
+            if (on) revealTab(t);
         });
         document.querySelectorAll('.tab-panes .tab-pane').forEach((p) => {
             p.classList.toggle('on', p.id === `pane-${key}`);

@@ -39,6 +39,7 @@ import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Playwright;
 import com.microsoft.playwright.Route;
+import com.microsoft.playwright.assertions.LocatorAssertions;
 import com.microsoft.playwright.options.BoundingBox;
 import java.net.HttpURLConnection;
 import java.util.ArrayList;
@@ -142,6 +143,19 @@ class TradeRoutesE2eTest {
           .map(field => Math.round(field.getBoundingClientRect().width))).size
       """;
 
+  /** Tells how many pixels the drive of a fleet entry has beyond its chosen text. */
+  private static final String FLEET_DRIVE_SPARE =
+      """
+      () => {
+        const select = document.querySelector('[data-fleet-drive]');
+        const { font, paddingLeft, paddingRight } = getComputedStyle(select);
+        const pen = document.createElement('canvas').getContext('2d');
+        pen.font = font;
+        const text = pen.measureText(select.selectedOptions[0].textContent.trim()).width;
+        return select.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight) - text;
+      }
+      """;
+
   /** Tells, while both show, whether the page's line stands clear below the maintenance banner. */
   private static final String LINE_BESIDE_BANNER =
       """
@@ -202,6 +216,16 @@ class TradeRoutesE2eTest {
         E2eSupport.navigate(list, STACK.baseUrl() + "/trade-routes/routes");
         planner.findRoute(page);
         PageLayout.assertTidyAt(page, WINDOW_HEIGHT, WINDOW_WIDTHS);
+        assertEquals(
+            page.locator("#route-ship-0-reserve").boundingBox().y,
+            page.locator("#route-ship-0-capital").boundingBox().y,
+            1,
+            "the fields beside each other stand on one line");
+        assertEquals(
+            page.locator("#route-ship-0-drive").boundingBox().width,
+            page.locator("#route-ship-0-count").boundingBox().width,
+            1,
+            "the count leaves no gap beside it");
         page.locator("[data-testid='route-times']").click();
         assertThat(page.locator("#route-times-modal")).isVisible();
         PageLayout.assertTidyAt(page, WINDOW_HEIGHT, WINDOW_WIDTHS);
@@ -232,6 +256,7 @@ class TradeRoutesE2eTest {
         PageLayout.assertTidyAt(page, WINDOW_HEIGHT, WINDOW_WIDTHS);
         E2eSupport.navigate(list, STACK.baseUrl() + "/trade-routes/routes?tab=shared");
         PageLayout.assertTidyAt(list, WINDOW_HEIGHT, WINDOW_WIDTHS);
+        assertLinkOpensAfterSignIn(shared.replace("-", ""), name);
       } catch (RuntimeException | AssertionError failure) {
         E2eSupport.dump(page, "trade-routes");
         E2eSupport.dump(list, "trade-routes-list");
@@ -778,6 +803,18 @@ class TradeRoutesE2eTest {
         assertThat(page.locator("[data-testid='operation-routes']")).containsText(name);
         page.locator("#optab-missions").click();
         PageLayout.assertTidyAt(page, WINDOW_HEIGHT, WINDOW_WIDTHS);
+
+        watching.setViewportSize(PHONE_WIDTH, WINDOW_HEIGHT);
+        E2eSupport.navigate(watching, tab + "&lang=de");
+        assertThat(watching.locator("#tab-routes"))
+            .isInViewport(new LocatorAssertions.IsInViewportOptions().setRatio(1));
+        watching.locator("[data-mission-open]").click();
+        assertThat(watching.locator("[data-fleet-drive]")).isVisible();
+        for (int width : WINDOW_WIDTHS) {
+          watching.setViewportSize(width, WINDOW_HEIGHT);
+          double spare = ((Number) watching.evaluate(FLEET_DRIVE_SPARE)).doubleValue();
+          assertTrue(spare >= 0, "the drive lacks " + -spare + " px at " + width);
+        }
       } catch (RuntimeException | AssertionError failure) {
         E2eSupport.dump(page, "mission-routes");
         E2eSupport.dump(watching, "mission-routes-watching");
@@ -873,6 +910,20 @@ class TradeRoutesE2eTest {
     Locator row = page.locator("[data-testid='saved-route-row']").filter(named(name));
     row.locator(".overflow-menu [aria-haspopup]").click();
     row.locator("[data-testid='saved-route-map']").click();
+  }
+
+  /** Follows the link of a shared route signed out, signs in and expects the route. */
+  private static void assertLinkOpensAfterSignIn(String code, String name) {
+    String link = STACK.baseUrl() + "/trade-routes/code/" + code;
+    try (BrowserContext signedOut =
+        browser.newContext(new Browser.NewContextOptions().setIgnoreHTTPSErrors(true))) {
+      E2eSupport.assertLoginRedirect(signedOut, link);
+      Page page = signedOut.newPage();
+      E2eSupport.login(page, STACK.baseUrl(), USERNAME, PASSWORD);
+      page.waitForURL(url -> url.split("\\?", 2)[0].equals(link));
+      assertThat(page.locator("#route-title")).containsText(name);
+      assertThat(page.locator("[data-route-stop-tile]")).hasCount(2);
+    }
   }
 
   private static void openSaved(Page page, String name) {

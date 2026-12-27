@@ -182,6 +182,24 @@ class MessageBundleConsistencyTest {
         .isEqualTo(german);
   }
 
+  /** The mark of an estimate with a plain space before its value. */
+  private static final Pattern LOOSE_ESTIMATE = Pattern.compile("\u2248 [+-]?[{\\d]");
+
+  /**
+   * Asserts that no text parts the mark of an estimate from its value at the end of a line.
+   *
+   * @throws IOException if a bundle cannot be read from disk
+   */
+  @Test
+  void anEstimateMarkIsJoinedToItsValue() throws IOException {
+    for (Path bundle : List.of(DE, EN)) {
+      Properties texts = load(bundle);
+      assertThat(texts.stringPropertyNames())
+          .as("texts of %s with a plain space between the mark and its value", bundle)
+          .noneMatch(key -> LOOSE_ESTIMATE.matcher(texts.getProperty(key)).find());
+    }
+  }
+
   /** HTML comments, stripped before the key scan so documentation is not read as markup. */
   private static final Pattern COMMENT = Pattern.compile("<!--.*?-->", Pattern.DOTALL);
 
