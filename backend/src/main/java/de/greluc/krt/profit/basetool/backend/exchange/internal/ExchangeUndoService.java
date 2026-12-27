@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.exchange.internal;
 
+import de.greluc.krt.profit.basetool.backend.exchange.api.ExchangeUndoRunningException;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
 import de.greluc.krt.profit.basetool.backend.audit.api.ConnectedAppsAuditEventType;
@@ -73,6 +74,7 @@ public class ExchangeUndoService {
   private static final Set<ExchangeResource> HANGAR =
       Collections.unmodifiableSet(EnumSet.of(ExchangeResource.SHIP, ExchangeResource.LOANER));
 
+  private final ExchangeUndoLock undoLock;
   private final ExchangeJournalRepository journalRepository;
   private final ExchangeClientRepository clientRepository;
   private final ExchangeBlueprintJournal blueprintJournal;
@@ -102,6 +104,7 @@ public class ExchangeUndoService {
    *     reaches only as far back as that retention
    * @return how many entries were restored, and the ones left alone with the reason
    * @throws NotFoundException when the client is not registered
+   * @throws ExchangeUndoRunningException when another undo of the member runs
    */
   @Transactional
   public @NotNull ExchangeUndoResultDto undo(
@@ -202,7 +205,7 @@ public class ExchangeUndoService {
       @Nullable String installationKey,
       @Nullable ExchangeResource resource,
       @Nullable Set<UUID> pools) {
-    journalRepository.lockUndo(member);
+    undoLock.take(member, pools == null);
     Instant floor = clock.instant().minus(retention.maxAge());
     Instant from = since.isBefore(floor) ? floor : since;
     Map<String, List<ExchangeJournalEntry>> groups = new TreeMap<>();

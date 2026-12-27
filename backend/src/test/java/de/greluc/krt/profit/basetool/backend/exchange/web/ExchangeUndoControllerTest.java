@@ -393,13 +393,7 @@ class ExchangeUndoControllerTest {
                 Integer.class,
                 member))
         .isZero();
-    assertThat(
-            jdbc.queryForObject(
-                "SELECT COUNT(*) FROM audit_event WHERE event_type = 'EXCHANGE_CHANGES_UNDONE'"
-                    + " AND target_user_id = ?",
-                Integer.class,
-                member))
-        .isEqualTo(1);
+    assertThat(undosAudited()).isEqualTo(1);
   }
 
   @Test
@@ -493,29 +487,32 @@ class ExchangeUndoControllerTest {
   }
 
   @Test
-  void twoUndosOfTheSameSpanAtOnce_bringARemovedShipBackOnce() throws Exception {
+  void anAdministratorsRunBesideAMembersUndo_bringsARemovedShipBackOnce() throws Exception {
     UUID removed = ship("Retired", shipType("Cutlass Black"));
     write(
             "ships",
             "{\"ops\":[{\"op\":\"remove\",\"shipId\":\"%s\",\"version\":0}]}".formatted(removed))
         .andExpect(jsonPath("$.applied").value(1));
     Instant since = Instant.now().minus(1, ChronoUnit.HOURS);
+    ExchangeClient registered =
+        clientRepository.findWithCapabilitiesByClientId(client).orElseThrow();
 
     try (LockRace race = new LockRace(transactions, jdbc)) {
-      LockRace.Held<ExchangeUndoResultDto> first =
+      LockRace.Held<ExchangeUndoResultDto> own =
           race.hold(null, () -> undoService.undo(member, client, since));
-      Future<ExchangeUndoResultDto> second =
-          race.startWaiting(null, () -> undoService.undo(member, client, since));
+      Future<ExchangeUndoService.Outcome> administrator =
+          race.startWaiting(
+              null, () -> transactions.execute(_ -> withinRun(registered, since)));
 
-      assertThat(first.commit().restored()).isEqualTo(1);
-      assertThat(LockRace.finish(second).restored()).isZero();
+      assertThat(own.commit().restored()).isEqualTo(1);
+      assertThat(LockRace.finish(administrator).restored()).isZero();
     }
 
     assertThat(names()).containsExactly("Retired");
   }
 
   @Test
-  void aMembersUndoBesideAnAdministratorsRun_bringsARemovedShipBackOnce() throws Exception {
+  void aMembersUndoBesideAnotherOne_isRefused_andChangesNothingLaterEither() throws Exception {
     UUID removed = ship("Retired", shipType("Cutlass Black"));
     write(
             "ships",
@@ -527,19 +524,34 @@ class ExchangeUndoControllerTest {
 
     try (LockRace race = new LockRace(transactions, jdbc)) {
       LockRace.Held<ExchangeUndoService.Outcome> administrator =
-          race.hold(
-              null,
-              () ->
-                  undoService.undoWithinRun(
-                      member, registered, since, null, null, UUID.randomUUID()));
-      Future<ExchangeUndoResultDto> own =
-          race.startWaiting(null, () -> undoService.undo(member, client, since));
+          race.hold(null, () -> withinRun(registered, since));
+
+      undo(since)
+          .andExpect(status().isConflict())
+          .andExpect(jsonPath("$.code").value("EXCHANGE_UNDO_RUNNING"))
+          .andExpect(jsonPath("$.restored").doesNotExist());
 
       assertThat(administrator.commit().restored()).isEqualTo(1);
-      assertThat(LockRace.finish(own).restored()).isZero();
     }
 
     assertThat(names()).containsExactly("Retired");
+    assertThat(undosAudited()).isEqualTo(1);
+    undo(since).andExpect(jsonPath("$.restored").value(0));
+  }
+
+  /** Undoes the client's writes to the member's entries as an administrator's run does. */
+  private ExchangeUndoService.Outcome withinRun(
+      @NotNull ExchangeClient registered, @NotNull Instant since) {
+    return undoService.undoWithinRun(
+        member, registered, since, null, null, UUID.randomUUID());
+  }
+
+  private @Nullable Integer undosAudited() {
+    return jdbc.queryForObject(
+        "SELECT COUNT(*) FROM audit_event WHERE event_type = 'EXCHANGE_CHANGES_UNDONE'"
+            + " AND target_user_id = ?",
+        Integer.class,
+        member);
   }
 
   @Test

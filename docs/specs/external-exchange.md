@@ -1924,9 +1924,11 @@ ends the shares the client made (specified, not implemented). **Undos of one mem
 other**, the member's own and an administrator's: the second one finds what the first set back closed, so
 a removed entry comes back once. Each undo takes the member's undo lock before it reads the journal and
 before every other lock; a bulk undo undoes each member in a transaction of its own and holds one of
-these locks at a time (REQ-XCH-034). The wait for the lock ends with the general query timeout of 30 s
-(`APP_DB_QUERY_TIMEOUT_MS`), and the undo then changes nothing. An undo that waits later, for a ship or a
-stock lot, can outlast the page's request and still commit. The member's page then does not say that
+these locks at a time (REQ-XCH-034). The member's own undo waits for the lock at most 500 ms
+(`ExchangeUndoLock`). It is then refused with `409 EXCHANGE_UNDO_RUNNING` and a message in the member's
+language, and it changes nothing, also not later. An administrator's run waits as long as any statement
+may take, 30 s (`APP_DB_QUERY_TIMEOUT_MS`), and records the member as `FAILED` after that. An undo that
+waits later, for a stock lot, can outlast the page's request and still commit. The member's page then does not say that
 nothing changed: it says that the outcome is open and offers to reload (`undoOutcomeUnknown`).
 
 A stock journal without recoverable physical quantity identity still supports the same ordinary
@@ -1953,8 +1955,9 @@ action and preserves the existing public skip reasons.
   holds it and nothing changed it since; one changed afterwards is `CHANGED_AFTERWARDS`, one no
   longer held `GONE`; the admin's bulk undo limited to `LOANER` shows a hidden loaner again.
   *`ExchangeLoanerWriteControllerTest`, `ExchangeBulkUndoControllerTest`.*
-- [x] Of two undos of the same span at once the second finds nothing left, and a removed ship comes back
-  once. *`ExchangeUndoControllerTest`.*
+- [x] Of two undos of the same span at once a removed ship comes back once: an administrator's run waits
+  for the member's undo and finds nothing left, and the member's own is refused with
+  `409 EXCHANGE_UNDO_RUNNING`. *`ExchangeUndoControllerTest`.*
 - [x] The page of an undo without an answer says that the outcome is open and offers to reload.
   *`connected-apps-undo-outcome.test.mjs`, `ConnectedAppsPageControllerMvcTest`.*
 - [x] Several writes of one change set to one entry are taken back to the state before the first.
