@@ -17,7 +17,13 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package de.greluc.krt.profit.basetool.frontend.traderoute.web;
+package de.greluc.krt.profit.basetool.backend.catalogue.api;
 
-/** A page of the route tool was asked for while the tool is switched off (REQ-TRADE-168). */
-class TradeRoutesSwitchedOffException extends RuntimeException {}
+/**
+ * How many price rows are how old.
+ *
+ * @param fresh the rows reported since the first limit
+ * @param stale the older rows reported since the second limit
+ * @param expired the rows older still or without a report time
+ */
+public record PriceRowAges(long fresh, long stale, long expired) {}

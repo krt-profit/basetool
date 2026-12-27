@@ -406,14 +406,15 @@ class TradeRoutePageRenderTest {
     mockMvc.perform(get(path)).andExpect(status().isForbidden());
   }
 
-  @Test
-  void whileNobodyKnowsTheSwitchAPageShowsTheOutage() throws Exception {
+  @ParameterizedTest
+  @ValueSource(strings = {"/trade-routes", "/trade-routes/routes", "/trade-routes/code/R7KQ2M9XPD"})
+  void whileNobodyKnowsTheSwitchAPageShowsTheOutage(String path) throws Exception {
     featureState.evict();
     when(backendApiClient.get(eq("/api/v1/trade-routes/state"), anyClass()))
         .thenThrow(new BackendServiceException("down", null, 503));
 
     mockMvc
-        .perform(get("/trade-routes").locale(Locale.GERMAN))
+        .perform(get(path).locale(Locale.GERMAN))
         .andExpect(status().isServiceUnavailable())
         .andExpect(result ->
             assertThat(result.getResponse().getContentAsString())

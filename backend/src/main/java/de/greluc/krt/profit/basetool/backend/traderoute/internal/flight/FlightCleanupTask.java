@@ -21,28 +21,41 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal.flight;
 
 import de.greluc.krt.profit.basetool.backend.platform.api.ScheduledJob;
 import de.greluc.krt.profit.basetool.backend.platform.api.TaskMetrics;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteProperties;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.datajob.DataJobRuns;
 import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-/** Runs the cleanup of the flights every day, whatever the switch of the route tool. */
+/** Runs the cleanup of the flights on its schedule, whatever the switch of the route tool. */
 @Component
 @RequiredArgsConstructor
 class FlightCleanupTask {
 
   private final FlightCleanup cleanup;
+  private final DataJobRuns runs;
   private final TaskMetrics taskMetrics;
+  private final TradeRouteProperties properties;
 
   /** Runs the cleanup; {@link TaskMetrics} records and swallows a failure. */
-  @Scheduled(cron = "${traderoute.flight.cleanup-cron:0 50 3 * * *}", zone = "UTC")
+  @Scheduled(
+      cron = "${traderoute.flight.cleanup-cron:" + TradeRouteProperties.Flight.CLEANUP_CRON + "}",
+      zone = "UTC")
   void endOldFlights() {
-    taskMetrics.recordCounting(ScheduledJob.TRADEROUTE_FLIGHT_CLEANUP, cleanup::run);
+    taskMetrics.recordCounting(
+        ScheduledJob.TRADEROUTE_FLIGHT_CLEANUP,
+        () -> runs.recorded(ScheduledJob.TRADEROUTE_FLIGHT_CLEANUP, cleanup::run));
   }
 
-  /** Publishes that the job is scheduled, so its staleness alert applies from the start. */
+  /**
+   * Publishes that the job is scheduled, so its staleness alert applies from the start; a job that
+   * is switched off publishes nothing and raises none.
+   */
   @PostConstruct
   void publishEnabledGauge() {
-    taskMetrics.markEnabled(ScheduledJob.TRADEROUTE_FLIGHT_CLEANUP);
+    if (properties.flight().cleanupSchedule().isOn()) {
+      taskMetrics.markEnabled(ScheduledJob.TRADEROUTE_FLIGHT_CLEANUP);
+    }
   }
 }

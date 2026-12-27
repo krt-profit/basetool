@@ -118,6 +118,16 @@ public interface TradeCatalogueReader {
   List<TradeOfferFacts> offers();
 
   /**
+   * Counts the rows of {@link #offers()} by the time UEX reported them.
+   *
+   * @param freshSince from when on a row is fresh
+   * @param staleSince from when on an older row is stale, not after {@code freshSince}
+   * @return the counts
+   */
+  @NotNull
+  PriceRowAges priceRowAges(@NotNull Instant freshSince, @NotNull Instant staleSince);
+
+  /**
    * Tells when the prices were last synced in full, also when that changed none of them. What a
    * transaction reads beside it holds at least the prices of that sync.
    *

@@ -30,12 +30,10 @@ import de.greluc.krt.profit.basetool.frontend.kernel.layout.OrgUnitContextAdvice
 import de.greluc.krt.profit.basetool.frontend.kernel.security.BackendRoleSyncFilter;
 import de.greluc.krt.profit.basetool.frontend.kernel.security.SessionGateRead;
 import de.greluc.krt.profit.basetool.frontend.kernel.web.GlobalExceptionHandler;
+import de.greluc.krt.profit.basetool.frontend.kernel.web.RememberedAnswer;
 import de.greluc.krt.profit.basetool.frontend.kernel.web.SectionFallback;
 import de.greluc.krt.profit.basetool.frontend.navigation.web.NavigationPreferencesLoader;
 import de.greluc.krt.profit.basetool.frontend.navigation.web.NavigationPreferencesReader;
-import de.greluc.krt.profit.basetool.frontend.purchasing.web.PurchasingFeatureState;
-import de.greluc.krt.profit.basetool.frontend.supply.web.SupplyFeatureState;
-import de.greluc.krt.profit.basetool.frontend.traderoute.web.TradeRouteFeatureState;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
@@ -64,9 +62,7 @@ class SessionLossOnlyGuardConfinementTest {
               GlobalExceptionHandler.class,
               LayoutContextLoader.class,
               OrgUnitContextAdvice.class,
-              SupplyFeatureState.class,
-              PurchasingFeatureState.class,
-              TradeRouteFeatureState.class,
+              RememberedAnswer.class,
               NavigationPreferencesLoader.class,
               NavigationPreferencesReader.class)
           .map(Class::getName)

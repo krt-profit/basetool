@@ -36,6 +36,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
+import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendServiceException;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.TradeDataJob;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.TradeRouteSettingsResponse;
 import de.greluc.krt.profit.basetool.frontend.traderoute.model.TradeRouteSettingsUpdateRequest;
@@ -81,7 +82,13 @@ class TradeRouteAdminPageRenderTest {
         .thenReturn(
             List.of(
                 new TradeDataJob("uex_price_sync", 3_600, true, STARTED, STARTED, "PARTIAL", 2_120),
-                new TradeDataJob("uex_distance_sync", 86_400, false, null, null, null, 0)));
+                new TradeDataJob("uex_distance_sync", 0, false, null, null, null, 0),
+                new TradeDataJob(
+                    "uex_jump_point_sync", 86_400, true, STARTED, STARTED, "FAILED", 0),
+                new TradeDataJob(
+                    "stop_rating_cleanup", 86_400, true, STARTED, STARTED, "SUCCESS", 7),
+                new TradeDataJob(
+                    "traderoute_flight_cleanup", 86_400, true, STARTED, STARTED, "SUCCESS", 9)));
   }
 
   @Test
@@ -89,7 +96,7 @@ class TradeRouteAdminPageRenderTest {
   void thePageShowsTheSwitchItsVersionAndTheCurrentState() throws Exception {
     stored(true);
     String on = page();
-    assertThat(tag(on, "trade-route-settings-form"))
+    assertThat(tag(on, "trade-route-state"))
         .contains("data-version=\"4\"")
         .contains("data-enabled=\"true\"");
     assertThat(tag(on, "trade-route-enabled")).contains("checked");
@@ -101,7 +108,7 @@ class TradeRouteAdminPageRenderTest {
 
     stored(false);
     String off = page();
-    assertThat(tag(off, "trade-route-settings-form")).contains("data-enabled=\"false\"");
+    assertThat(tag(off, "trade-route-state")).contains("data-enabled=\"false\"");
     assertThat(tag(off, "trade-route-enabled")).doesNotContain("checked");
     assertThat(tag(off, "trade-route-state-on")).contains("hidden");
     assertThat(tag(off, "trade-route-state-off")).doesNotContain("hidden");
@@ -114,6 +121,7 @@ class TradeRouteAdminPageRenderTest {
 
     String page = page();
 
+    assertThat(page).containsOnlyOnce(" id=\"trade-route-jobs\"");
     assertThat(row(page, "uex_price_sync"))
         .contains("Rohstoffpreise")
         .contains("alle 60 Minuten")
@@ -124,7 +132,85 @@ class TradeRouteAdminPageRenderTest {
     assertThat(row(page, "uex_distance_sync"))
         .contains("Entfernungen")
         .contains("Abgeschaltet")
-        .contains("Noch kein Lauf");
+        .contains("Noch kein Lauf")
+        .doesNotContain("Minuten");
+    assertThat(row(page, "uex_jump_point_sync"))
+        .contains("Fehlgeschlagen")
+        .doesNotContain("chip--data")
+        .doesNotContain("0 gespeichert");
+    assertThat(row(page, "stop_rating_cleanup"))
+        .contains("Abgelaufene Bewertungen l\u00f6schen")
+        .contains("Erfolgreich")
+        .contains("7 gel\u00f6scht");
+    assertThat(row(page, "traderoute_flight_cleanup"))
+        .contains("Alte Fl\u00fcge aufr\u00e4umen")
+        .contains("9 aufger\u00e4umt");
+  }
+
+  @Test
+  @WithMockUser(roles = "ADMIN")
+  void aFinishedRunReloadsTheDataJobsAlone() throws Exception {
+    String fragment =
+        mockMvc
+            .perform(get(PAGE).param("fragment", "jobs").locale(Locale.GERMAN))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+    assertThat(fragment)
+        .doesNotContain("trade-route-settings-form")
+        .doesNotContain("<main")
+        .doesNotContain(" id=\"trade-route-jobs\"");
+    assertThat(row(fragment, "uex_price_sync")).contains("Rohstoffpreise");
+    verify(backendApiClient, never()).get(eq(BACKEND_SETTINGS), anyClass());
+  }
+
+  @Test
+  @WithMockUser(roles = "ADMIN")
+  void aFlipByAnotherAdminReloadsTheStoredSwitchAlone() throws Exception {
+    stored(true);
+
+    String fragment =
+        mockMvc
+            .perform(get(PAGE).param("fragment", "state").locale(Locale.GERMAN))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+    assertThat(tag(fragment, "trade-route-state"))
+        .contains("data-version=\"4\"")
+        .contains("data-enabled=\"true\"");
+    assertThat(tag(fragment, "trade-route-state-off")).contains("hidden");
+    assertThat(fragment)
+        .doesNotContain("id=\"trade-route-switch\"")
+        .doesNotContain("trade-route-enabled")
+        .doesNotContain("data-job=");
+  }
+
+  @Test
+  @WithMockUser(roles = "ADMIN")
+  void aRefusalOfTheSwitchedOffToolShowsSignalLostAndTheWayBack() throws Exception {
+    when(backendApiClient.get(eq(BACKEND_SETTINGS), anyClass()))
+        .thenThrow(
+            new BackendServiceException(
+                "off", null, 404, "TRADE_ROUTES_DISABLED", null, List.of(), null));
+
+    String page =
+        mockMvc
+            .perform(get(PAGE).locale(Locale.GERMAN).accept(MediaType.TEXT_HTML))
+            .andExpect(status().isNotFound())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+    assertThat(page)
+        .contains("<title>Signal verloren - ")
+        .containsPattern("class=\"error-title\">Signal verloren<")
+        .contains("Der Routenplaner ist derzeit nicht eingeschaltet.")
+        .contains("Zur\u00fcck zur Basis")
+        .doesNotContain("Systemst\u00f6rung");
   }
 
   @Test

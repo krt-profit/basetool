@@ -19,7 +19,9 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.flight;
 
+import de.greluc.krt.profit.basetool.backend.platform.api.MetricNames;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightOutcome;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.metrics.TradeRouteMetricNames;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.util.Arrays;
@@ -37,9 +39,6 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 /** Counts how flights start and end and which writes come too late (REQ-TRADE-180). */
 @Component
 class FlightMetrics {
-
-  private static final String FLIGHTS = "basetool.traderoute.flights";
-  private static final String CONFLICTS = "basetool.traderoute.flight.conflicts";
 
   private static final String STARTED = "started";
 
@@ -65,7 +64,7 @@ class FlightMetrics {
         countersOf(
             Part.class,
             part ->
-                Counter.builder(CONFLICTS)
+                Counter.builder(TradeRouteMetricNames.FLIGHT_CONFLICTS)
                     .description("Writes to a flight that were based on an older state.")
                     .tag("part", tag(part))
                     .register(registry));
@@ -74,10 +73,10 @@ class FlightMetrics {
   @NotNull
   private static Counter flights(
       @NotNull MeterRegistry registry, @NotNull Kind kind, @NotNull String outcome) {
-    return Counter.builder(FLIGHTS)
+    return Counter.builder(TradeRouteMetricNames.FLIGHTS)
         .description("Flights that started or ended.")
         .tag("kind", tag(kind))
-        .tag("outcome", outcome)
+        .tag(MetricNames.TAG_OUTCOME, outcome)
         .register(registry);
   }
 

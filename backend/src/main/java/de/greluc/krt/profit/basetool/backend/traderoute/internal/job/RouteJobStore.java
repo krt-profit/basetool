@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.job;
 
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.metrics.RouteJobOutcome;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -46,7 +47,7 @@ class RouteJobStore {
   static final Duration LEASE = Duration.ofSeconds(15);
 
   /** Longer than any computation waits, runs and is read; only a lost one lives so long. */
-  private static final Duration UNFINISHED = Duration.ofHours(2);
+  static final Duration UNFINISHED = Duration.ofHours(2);
 
   private static final String JOB = "job:";
   private static final String RUN = "run:";
@@ -62,6 +63,7 @@ class RouteJobStore {
   private final SharedStore store;
   private final JsonMapper json;
   private final Clock clock;
+  private final JobTally tally;
 
   /**
    * Stores a job.
@@ -138,10 +140,7 @@ class RouteJobStore {
    */
   @NotNull
   Optional<JobTicket> find(@NotNull UUID jobId, @NotNull JobOwner owner) {
-    return store
-        .read(JOB + jobId)
-        .flatMap(text -> CompactJson.read(json, text, JobTicket.class))
-        .filter(ticket -> ticket.owner().equals(owner));
+    return ticket(jobId).filter(ticket -> ticket.owner().equals(owner));
   }
 
   /**
@@ -164,9 +163,31 @@ class RouteJobStore {
           RouteRun aborted = run.aborted(clock.instant());
           if (takesEffect(runId, UUID.randomUUID())) {
             save(aborted);
+            tally.ended(() -> ticketsOf(runId), RouteJobOutcome.LEASE_EXPIRED);
           }
           return aborted;
         });
+  }
+
+  @NotNull
+  private Optional<JobTicket> ticket(@NotNull UUID jobId) {
+    return store.read(JOB + jobId).flatMap(text -> CompactJson.read(json, text, JobTicket.class));
+  }
+
+  /**
+   * Lists the jobs that get their end from a computation. One that left it meanwhile gets its end
+   * from its own.
+   *
+   * @param runId the computation
+   * @return the jobs
+   */
+  @NotNull
+  @Unmodifiable
+  List<JobTicket> ticketsOf(@NotNull UUID runId) {
+    return holders(runId).stream()
+        .flatMap(holder -> ticket(holder.jobId()).stream())
+        .filter(ticket -> currentRunOf(ticket).equals(runId))
+        .toList();
   }
 
   @NotNull
@@ -410,10 +431,7 @@ class RouteJobStore {
     List<JobTicket> forgotten = new ArrayList<>();
     for (KeptJob old : kept.subList(0, Math.max(0, kept.size() - most))) {
       store.take(key, old.text());
-      store
-          .read(JOB + old.jobId())
-          .flatMap(text -> CompactJson.read(json, text, JobTicket.class))
-          .ifPresent(forgotten::add);
+      ticket(old.jobId()).ifPresent(forgotten::add);
       store.remove(JOB + old.jobId());
     }
     return forgotten;

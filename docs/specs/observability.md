@@ -2849,7 +2849,7 @@ the role tab's `member`,
 `hangar_own` and `blueprints_own`, the personal loadouts room `loadouts_own`, the room of a shared loadout `loadout_share`, the room of a mission's loadouts `mission_loadouts` and the admin room `loadout_admin` (REQ-LOADOUT-048), the personal standings room `reputation_own` (REQ-REP-006), the unit standings room `reputation_units` (REQ-REP-007), the unit template room `mission_templates` (REQ-MISSION-035),
 and the unit hangar rooms `hangar_unit` and `hangar_units`,
 ADR-0260, the admin dashboard room `admin_dashboard`, ADR-0328, the member catalogue room
-`catalogue`, the admin starmap, shops and P4K import room `catalogue_admin`, the owner rooms `supply_needs`, `supply_donations` and `purchasing_deals`, the admin patch-change room `patch_change` of REQ-PATCH-008, and the route tool's rooms `traderoutes_own`, `traderoutes_unit`, `traderoutes_units` and `traderoutes_data` of REQ-TRADE-183, REQ-TRADE-184 and REQ-TRADE-186), and
+`catalogue`, the admin starmap, shops and P4K import room `catalogue_admin`, the owner rooms `supply_needs`, `supply_donations` and `purchasing_deals`, the admin patch-change room `patch_change` of REQ-PATCH-008, and the route tool's rooms `traderoutes_own`, `traderoutes_unit`, `traderoutes_units`, `traderoutes_data` and `traderoutes_admin` of REQ-TRADE-183, REQ-TRADE-184, REQ-TRADE-186 and REQ-TRADE-167), and
 the meter names stay put — a rename would break the `07` panels and this alert set.
 
 The backend and frontend share the `catalogue` section allow-list. Committed source changes publish
@@ -5457,7 +5457,9 @@ REQ-OBS-011, REQ-OBS-012 · **Issues:** #3109
 
 > [!note] Built so far: the jobs `uex_price_sync` with `TradeRoutePriceSyncStale`,
 > `uex_jump_point_sync` and `uex_distance_sync` with their legs in `ScheduledJobStale`, the job
-> `stop_rating_cleanup` and `traderoute_flight_cleanup` with their legs, the flight counters, and the `TRADE_ROUTE` exclusion of the audit silence alert; everything else is specified only. The route tool's own spec holds the rules
+> `stop_rating_cleanup` and `traderoute_flight_cleanup` with their legs, the `TRADE_ROUTE` exclusion
+> of the audit silence alert, the gauges, the route-job metrics, the counters of the stop reports and
+> of the flights, the engine alerts and the dashboard. The route tool's own spec holds the rules
 > ([`trade-routes.md`](trade-routes.md), REQ-TRADE-177…182); this entry is the map the monitoring
 > plane reads them from.
 
@@ -5476,6 +5478,7 @@ route, flight or job id is a label (REQ-OBS-006).
 - **Gauges** (REQ-TRADE-179). `basetool_traderoute_enabled` (the tool switch, the guard of the engine
   alerts), `basetool_traderoute_snapshot_age_seconds` per replica while the switch is on, and
   `basetool_uex_price_rows{freshness}`.
+- **Stop ratings** (REQ-TRADE-117). `basetool_traderoute_stop_reports_total{scale,outcome}`; no alert.
 - **Flights** (REQ-TRADE-180). `basetool_traderoute_flights_total{kind,outcome}` and
   `basetool_traderoute_flight_conflicts_total{part}`.
 - **Audit.** The `TRADE_ROUTE` domain counts in `basetool_audit_events_total{domain}` and is excluded
@@ -5490,21 +5493,26 @@ Alerts, all `warning`, each with a promtool rule test that fires and stays silen
 - `ScheduledJobStale` gains `uex_distance_sync`, `uex_jump_point_sync`, `stop_rating_cleanup` and
   `traderoute_flight_cleanup`.
 - Only while `basetool_traderoute_enabled == 1`: **`TradeRouteSnapshotStale`** (a replica's snapshot
-  older than 2 hours, for 10 minutes), **`TradeRouteJobFailures`** (`failed` plus `lease_expired`
-  above 5 % of the route jobs over 30 minutes), **`TradeRouteSearchLaneSaturated`** (more than 20
-  `search_lane_full` refusals in 15 minutes, for 15 minutes) and **`TradeRouteDeadlineHits`** (more
-  than 25 % of the `length="short"` searches ending at the deadline over 1 hour).
+  older than 2 hours or missing, for 10 minutes; new searches fail up to about 2 hours before it, and
+  the snapshot-age panel and the backend log show that earlier), **`TradeRouteJobFailures`** (`failed` plus
+  `lease_expired` above 5 % of the route jobs over 30 minutes),
+  **`TradeRouteSearchLaneSaturated`** (more than 20 `search_lane_full` refusals in 15 minutes, for
+  15 minutes) and **`TradeRouteDeadlineHits`** (more than 25 % of the `length="short"` searches
+  ending at the deadline over 1 hour, with at least 10 of them in that hour).
 
 The dashboard `monitoring/grafana/dashboards/16-trade-routes.json` shows the data jobs, the route jobs
-split by length and channel, the refusals, the snapshot and price age, the switch and the flights
+split by length and channel, the refusals, the snapshot and price age, the switch, the stop reports
+and the flights
 (REQ-TRADE-182).
 
 **Acceptance**
 
-- [ ] Every alert above has a promtool rule test that fires and stays silent; the engine alerts stay
+- [x] Every alert above has a promtool rule test that fires and stays silent; the engine alerts stay
   silent while the switch is off.
-- [ ] The five jobs appear in the scheduled-job panels and their staleness alerts.
-- [ ] The dashboard renders each panel from a metric listed here.
+- [x] The five jobs appear in the scheduled-job panels and their staleness alerts.
+  *`TradeRouteMonitoringTest`.*
+- [x] The dashboard renders each panel from a metric listed here.
+  *`TradeRouteMonitoringTest`.*
 
 **Related:** REQ-OBS-005, REQ-OBS-006, REQ-OBS-011, REQ-XCH-028, REQ-TRADE-177…182 · **Issues:**
 [#3467](https://github.com/krt-profit/basetool/issues/3467)

@@ -27,13 +27,13 @@ import org.jetbrains.annotations.Nullable;
  * A scheduled job that keeps the data of the route tool current, with its last run.
  *
  * @param job the job's name in the metrics
- * @param intervalSeconds the pause between two runs
+ * @param intervalSeconds the pause between two runs, or 0 for a job without a next run
  * @param enabled whether this installation runs it
  * @param lastStartedAt when its last run started, or {@code null} before the first one
  * @param lastFinishedAt when its last run finished, or {@code null} while it runs or before the
  *     first one
  * @param lastResult how the last run ended, or {@code null} before the first one
- * @param rowsStored the rows the last run stored
+ * @param items the rows the last run stored, or for a cleanup deleted
  */
 public record TradeDataJob(
     @NotNull String job,
@@ -42,4 +42,4 @@ public record TradeDataJob(
     @Nullable Instant lastStartedAt,
     @Nullable Instant lastFinishedAt,
     @Nullable String lastResult,
-    long rowsStored) {}
+    long items) {}
