@@ -118,6 +118,7 @@ body {
     display: flex;
     justify-content: center;
     align-items: center;
+    height: auto;
     min-height: 100vh;
     background-color: var(--color-canvas) !important;
     background-image: radial-gradient(
@@ -127,6 +128,10 @@ body {
     ) !important;
     background-repeat: no-repeat !important;
     background-attachment: fixed !important;
+}
+
+.login-pf-page .card-pf {
+    margin-inline: 0;
 }
 
 .login-container {
@@ -614,6 +619,7 @@ select[aria-invalid='true'],
 }
 
 .krt-warning-box p {
+    color: inherit !important;
     margin: 0 !important;
 }
 
@@ -762,6 +768,15 @@ select[aria-invalid='true'],
     top: 20px;
     right: 20px;
     z-index: 100;
+}
+
+@media (max-width: 767px) {
+    #kc-locale {
+        position: relative;
+        inset: auto;
+        margin-bottom: 12px;
+        text-align: right;
+    }
 }
 
 #kc-locale button,

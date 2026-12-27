@@ -492,6 +492,10 @@ accepted. The provisioner applied this on production only **after** the legacy s
   `user_code` as a member does, and asserts `#krt-device-phishing-warning` on the code page and
   `#krt-device-consent-warning` with exactly that code in `#krt-device-user-code` on the consent
   page, on every exchange E2E connection (G5-I5 of #2092).
+- [x] The consent page starts at its heading, which names the application and which the language switch
+  does not cover, and does not scroll sideways on a phone of 360 × 640 px, however many permissions it
+  lists. The warning beside the code has the text colour of the box, not a dimmed one. *Every device
+  login of the E2E suite: `ExchangeE2eSupport.approveOnTheDevicePage`.*
 - [x] The consent page's intro claims only what the page lists („Die Anwendung erhält nur die unten
   aufgeführten Rechte."), never that the application does not learn name, e-mail or roles, which
   the template cannot know for every client (owner decision 2026-09-28, G5-L1 of #2092, ADR-0228
