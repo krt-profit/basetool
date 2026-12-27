@@ -457,10 +457,10 @@ The ports of the catalogue domains `loadouts` (REQ-CATX-025) and `items` (REQ-CA
   its crafted values, and the slots where the factory part counts.
 - **Without it** every hangar ship counts with its default loadout, and the result always says so, whether
   or not the ship has a loadout. Naming a stored one is `403 SCOPE_MISSING`.
-- **A saved route, flight or job in which a stored loadout counts,** by its choice today or in its
-  snapshot, is
-  `403 SCOPE_MISSING` for such a client, for renaming and deleting too. Nothing is written back. The list
-  of saved routes shows it without figures.
+- **A saved route, flight or job in which a stored loadout counts or was chosen,** by its choice today or
+  in its snapshot, is `403 SCOPE_MISSING` for such a client, for renaming and deleting too. Nothing is
+  written back. The list of saved routes shows it without figures. A choice that is gone answers like
+  one that exists, so the client does not learn which of the two it is.
 - **Accepted risk:** the `403` tells the client that a loadout counts there.
 
 **Acceptance**
@@ -472,6 +472,8 @@ The ports of the catalogue domains `loadouts` (REQ-CATX-025) and `items` (REQ-CA
   *`ExchangeTradeRouteLoadoutsTest`.*
 - [x] A flight with a stored loadout's drive is refused as a whole, never shown with fields removed.
   *`ExchangeTradeRouteHoldingsTest`.*
+- [x] Without the scope, a job whose chosen loadout is gone answers like one whose loadout exists.
+  *`ExchangeTradeRouteLoadoutsTest`, `ExchangeTradeRouteHoldingsTest`.*
 
 ### Contract
 

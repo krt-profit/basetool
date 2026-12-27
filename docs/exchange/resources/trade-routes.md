@@ -187,8 +187,9 @@ it found. Stopping an ended job answers it as it stands.
 
 A job is readable for 30 minutes after it ended. After that, and for an unknown or foreign id:
 `404 TRADE_ROUTE_JOB_EXPIRED`; start it again. Reading or stopping a job whose ship list holds a
-hangar ship needs scope `exchange.hangar.read`, and one that names a stored loadout or counts with one
-also `exchange.loadouts.read`, otherwise `403 SCOPE_MISSING`.
+hangar ship needs scope `exchange.hangar.read`, and one that names a stored loadout or counts with
+one also `exchange.loadouts.read`, otherwise `403 SCOPE_MISSING`. The refusal is the same whether the
+ship still has the named loadout or not.
 
 ### The result
 

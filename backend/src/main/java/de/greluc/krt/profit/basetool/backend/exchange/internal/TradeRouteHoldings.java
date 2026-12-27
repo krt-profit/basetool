@@ -32,7 +32,6 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RoutePlanning;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.SavedRouteView;
 import java.util.List;
-import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Predicate;
 import lombok.RequiredArgsConstructor;
@@ -96,7 +95,8 @@ class TradeRouteHoldings {
   }
 
   /**
-   * Reads what a route of one of the client's jobs was computed for.
+   * Reads what a route of one of the client's jobs was computed for. A job the client may not read
+   * is refused before anything else is told of it.
    *
    * @param base the job's route
    * @param caller the acting member and client
@@ -108,9 +108,10 @@ class TradeRouteHoldings {
       @NotNull RouteBase base,
       @NotNull ExchangeCaller caller,
       @NotNull Authentication authentication) {
-    RouteRequest request = planning.requestOf(caller.member(), TradeRouteChannel.of(caller), base);
-    RouteJob _ = job(Objects.requireNonNull(base.jobId()), caller, authentication);
-    return request;
+    if (base.jobId() != null) {
+      RouteJob _ = job(base.jobId(), caller, authentication);
+    }
+    return planning.requestOf(caller.member(), TradeRouteChannel.of(caller), base);
   }
 
   /**

@@ -33,6 +33,7 @@ import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import de.greluc.krt.profit.basetool.backend.traderoute.CommittedTradeMarket;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.mission.FittedDrives;
 import de.greluc.krt.profit.basetool.backend.travel.TestDrives;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
@@ -189,6 +190,29 @@ class ExchangeTradeRouteLoadoutsTest {
     assertThat(job.at("/ships/0/loadout/chosenGone").asBoolean()).isTrue();
     assertThat(job.at("/ships/0/loadout").has("loadoutId")).isFalse();
     assertThat(job.path("defaultLoadouts").asBoolean()).isTrue();
+  }
+
+  @Test
+  void withoutTheScopeAChoiceThatIsGoneAnswersLikeOneThatExists() throws Exception {
+    List<List<String>> answers = new ArrayList<>();
+    for (UUID choice : List.of(stored, UUID.randomUUID())) {
+      String job = started(ship, stored(choice), WITH).path("id").asString();
+      String step =
+          "{\"base\":{\"jobId\":\"%s\",\"routeIndex\":0},\"mode\":\"KEEP\"}".formatted(job);
+      List<String> told = new ArrayList<>();
+      for (MockHttpServletResponse refused :
+          List.of(
+              world.read("/jobs/" + job, WITHOUT),
+              world.send("/jobs/" + job + "/stop", "", WITHOUT),
+              world.send("/jobs/replan", step, WITHOUT))) {
+        ObjectNode problem = (ObjectNode) assertRefused(refused, 403, "SCOPE_MISSING").deepCopy();
+        problem.remove("correlationId");
+        told.add(problem.toString().replace(job, "job"));
+      }
+      answers.add(told);
+    }
+
+    assertThat(answers.getLast()).isEqualTo(answers.getFirst());
   }
 
   @Test
