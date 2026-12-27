@@ -607,6 +607,37 @@ test('a mission route warns of no danger while its mission is over', async () =>
     assert.match(page.element(HEAD).markup, /rating\.danger[^]*<strong>4/, 'the place keeps it');
 });
 
+test('a mission route reads the ratings only while its mission runs', async () => {
+    const mission = '00000000-0000-0000-0000-000000000002';
+    let frozen = true;
+    const page = await openMarket({
+        address: `?mission=${mission}&missionRoute=${SAVED}`,
+        readRoute: (url) => {
+            if (url.startsWith(RATINGS)) return Promise.resolve(DANGEROUS);
+            if (url.endsWith('/trade-routes')) return Promise.resolve({ frozen, routes: [] });
+            return Promise.resolve({
+                summary: { name: 'Morning', contentVersion: 1 },
+                plan: route([stop('tdd', [], { placeId: 'market' })]),
+                frozen,
+            });
+        },
+    });
+    assert.match(listed(page), /Terminal tdd/);
+    await page.changed('traderoutes-data', ['data']);
+    assert.equal(reads(page).length, 0);
+
+    frozen = false;
+    await page.changed(`mission:${mission}`, ['routes']);
+    assert.equal(reads(page).length, 1, 'a mission that is opened again shows them again');
+    await page.changed('traderoutes-data', ['data']);
+    assert.equal(reads(page).length, 2);
+
+    frozen = true;
+    await page.changed(`mission:${mission}`, ['routes']);
+    await page.changed('traderoutes-data', ['data']);
+    assert.equal(reads(page).length, 2);
+});
+
 test('a stored route read after the ratings warns by its own danger', async () => {
     let danger = null;
     const page = await openMarket({
