@@ -28,6 +28,8 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTaken
 import de.greluc.krt.profit.basetool.backend.hangar.api.HeldShipRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipCommands;
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLockWait;
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipsBusyException;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
@@ -66,6 +68,7 @@ public class ExchangeLoadoutShareService {
   private final ShareLookup lookup;
   private final ShipCommands shipCommands;
   private final HeldShipRepository ships;
+  private final ShipLockWait shipWait;
   private final ExchangeShareOriginRepository origins;
   private final ExchangeLoadoutTakeOverKeys takeOverKeys;
   private final ExchangeJournalService journal;
@@ -160,6 +163,7 @@ public class ExchangeLoadoutShareService {
    * @throws NotFoundException {@code 404 NOT_FOUND} for an unknown ship and another member's
    * @throws ExchangeProblemException {@code 404 SHARE_NOT_FOUND}, or the {@code 409} of the rule
    *     that refuses the copy
+   * @throws ShipsBusyException {@code 409 HANGAR_LOANERS_BUSY} when another write holds the ship
    */
   @Transactional
   public @NotNull ExchangeTakenOverLoadoutDto takeOver(
@@ -205,7 +209,9 @@ public class ExchangeLoadoutShareService {
     boolean loaner = request.loanerId() != null;
     UUID id = ExchangeIds.parse(loaner ? request.loanerId() : request.shipId());
     List<Ship> held =
-        id == null ? List.of() : ships.lockAllHeldByOrderById(List.of(id), caller.member());
+        id == null
+            ? List.of()
+            : shipWait.bounded(() -> ships.lockAllHeldByOrderById(List.of(id), caller.member()));
     return Entities.require(
             held.stream().filter(ship -> ship.isLoaner() == loaner).findFirst(),
             "The ship is unknown to the member.")

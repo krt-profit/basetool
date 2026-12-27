@@ -395,9 +395,12 @@ The ports of the catalogue domains `loadouts` (REQ-CATX-025) and `items` (REQ-CA
   `exchange_loadout_take_over` keeps it with the copy, unique per member and client, as a bank raise and a
   job-order create keep theirs (REQ-BXCH-004, REQ-OXCH-004). A repeat answers the first copy as it is, renamed
   or not, also when the share ended; it costs no lookup and is not journaled. The key goes with the copy, so
-  once that is deleted the same key copies again. The lookup runs under the member's loaner lock, so two
-  repeats never both copy. It is the only create here that needs this: a `create` names its `externalId`, and a
+  once that is deleted the same key copies again. The gateway caches no answer of a take-over, a refusal
+  included, so a repeat within the hour tells the present state too, and one refused `VERSION_CONFLICT`
+  because the owner saved the loadout meanwhile can succeed under the same key. The lookup runs under the
+  member's loaner lock, so two repeats never both copy. It is the only create here that needs this: a `create` names its `externalId`, and a
   slot takes one note.
+- **A take-over waits at most 1.5 s for its ship** and is otherwise `HANGAR_LOANERS_BUSY` (REQ-LXCH-006).
 - Opening and taking over each cost one lookup of the budget of REQ-TRADE-090.
 - **A code travels in the body only** and stays out of paths, logs and the journal. An answer that carries
   one is not cached for replay.
@@ -412,6 +415,11 @@ The ports of the catalogue domains `loadouts` (REQ-CATX-025) and `items` (REQ-CA
 - [x] A take-over sent again under its key answers the first copy, renamed and with the share ended, also beside
   the first; another member, client or key gets a copy of its own, and so does the same key once the copy is
   deleted. *`ExchangeLoadoutTakeOverKeyTest`, `ExchangeLoadoutShareRouteTest`*
+- [x] Through the gateway a repeat within the hour answers the new copy after an undo and the current name
+  after a rename, and one refused beside the owner's save works under the same key.
+  *`ExchangeLoadoutShareRouteTest`*
+- [x] A take-over whose ship another write holds is refused in time and works later under the same key.
+  *`ExchangeLoadoutTakeOverKeyTest`*
 
 ### Trade routes
 
@@ -438,7 +446,7 @@ The ports of the catalogue domains `loadouts` (REQ-CATX-025) and `items` (REQ-CA
 | Code | When |
 | --- | --- |
 | `UNMATCHED` | an unknown or foreign loadout, ship or loaner |
-| `VERSION_CONFLICT` | a stale counter or note version |
+| `VERSION_CONFLICT` | a stale counter or note version, or a shared loadout its owner saved while it was taken over |
 | `REMOVED_ELSEWHERE` | creating a loadout again that was deleted elsewhere, without `override` |
 | `NAME_TAKEN` | the ship has a loadout of that name; names its id |
 | `NAME_NOT_ALLOWED` | a name that is missing, over 60 characters, shows nothing, or holds a control character or one of U+202A to U+202E and U+2066 to U+2069 (REQ-LOADOUT-001) |

@@ -12,7 +12,8 @@ the one narrowing on a transition named in [versioning](versioning.md).
   `exchange.loadouts.write`. A code travels in a body only. Opening and taking over share a budget
   of 30 lookups a minute with the member's web session. The member's undo ends the shares a client
   started. A take-over keeps its `Idempotency-Key` with the copy, so a retry after a lost answer
-  copies nothing twice.
+  copies nothing twice; no answer of it is cached, so a retry tells the present state, and one after
+  `409 VERSION_CONFLICT` can succeed under the same key.
   Additive: four routes, the schema `loadout-share` and the codes `SHARING_BANNED`, `SHARE_NOT_FOUND`,
   `SHIP_TYPE_MISMATCH` and `SHARE_NOT_COPYABLE`; `LOADOUT_LIMIT` and `NAME_NOT_ALLOWED` now also
   answer a whole request ([sharing by code](resources/loadouts.md#sharing-by-code)).

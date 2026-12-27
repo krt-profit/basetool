@@ -315,7 +315,8 @@ public class ExchangeRelay {
                       + " Basetool; nothing was written."),
               Map.entry(
                   "LOADOUT_DORMANT",
-                  "The ship's type carries no loadouts at present; nothing was written."),
+                  "The ship's type carries no loadouts at present, so none of its loadouts can be"
+                      + " shown, shared or copied."),
               Map.entry(
                   "LOADOUT_LIMIT",
                   "The ship has as many loadouts as it can hold; nothing was created."),

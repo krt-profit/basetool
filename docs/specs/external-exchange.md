@@ -1738,7 +1738,9 @@ change, a `409 PESSIMISTIC_LOCK`, a `409 HANGAR_LOANERS_BUSY` or a `409 RELOCATI
 relocation applied nothing and tell the client to retry the same request — after a short wait, or once the member
 has chosen the home location — so the retry under its key must reach the backend again. Nor is
 the `400 SCHEMA_INVALID` for a body that is not a JSON document cached: `GlobalExceptionHandler` marks that request `ExchangeIdempotencyFilter.NOT_REPLAYABLE`,
-since a truncated body retried whole under its key must run, not meet `422`. A body of another
+since a truncated body retried whole under its key must run, not meet `422`. The share of a loadout and
+the take-over of a shared one carry the same mark: the first answers with a code, and the backend keeps
+the key of the second with the copy (REQ-LXCH-009). A body of another
 media type is `415
 UNSUPPORTED_MEDIA_TYPE`, which is not cached either. The lock of a key in flight lives two minutes,
 so a crashed request cannot block a key for the day. A store Redis cannot reach is `503

@@ -236,6 +236,9 @@ request's answer once it is stored, and a retry after `PESSIMISTIC_LOCK`, `HANGA
 failed, or the answer exceeded 32 KiB — is not replayed either: a retry under the key runs the
 request again.
 
+No answer to [sharing a loadout or taking one over](resources/loadouts.md#sharing-by-code) is cached,
+a refusal included: a retry under the key runs again and tells the present state.
+
 ### When the answer was lost
 
 After a `502` a change set may have been applied: the gateway stopped waiting, the answer is lost, and

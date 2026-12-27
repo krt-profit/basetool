@@ -312,11 +312,16 @@ takes the name of the shared loadout; a name the ship has already gets the next 
 no `externalId` until you `link` one, and says of no part how it was got. All of it is copied or
 nothing. The member's undo takes the copy back.
 
-**The key is kept with the copy.** A take-over under a key your client already took a loadout of this
-member over under answers that copy with its current name and counters, also after the gateway's
-one-hour cache, after a `5xx` that came once the copy was stored and after the share ended. It copies
-nothing and costs no lookup. The key goes with the copy: once that is deleted, the same key copies
+**The key is kept with the copy, not the answer.** Every take-over runs, also within the hour in which
+the gateway replays the answers of other writes. A key your client already took a loadout over under
+for this member answers that copy with its current name and counters, whatever the body asks, also
+after a `5xx` that came once the copy was stored and after the share ended. It copies nothing and
+costs no lookup. The key goes with the copy: once that is deleted or undone, the same key copies
 again.
+
+**When the owner saves the loadout while you copy it,** the answer is `409 VERSION_CONFLICT` and
+nothing is written. There is nothing to pull: send the same request again under the same key. Any other
+refusal can be sent again under its key as well, once its cause is gone.
 
 **Opening and taking over share one budget of 30 lookups a minute** with the member's web session.
 Beyond it the answer is `429 RATE_LIMITED` with `Retry-After`. A code that opens nothing costs one
@@ -324,7 +329,8 @@ too, a take-over for an unknown ship none.
 
 Sharing, ending and taking over need an `Idempotency-Key` and cost one write of the daily quota each;
 opening needs none and costs none. An answer with a code is not kept for a replay: the same request
-under the same key runs again and gives the running code.
+under the same key runs again and gives the running code. If the member ended the share meanwhile, the
+repeat starts a new share with a new code.
 
 ## Errors
 
@@ -340,6 +346,7 @@ under the same key runs again and gives the running code.
 | `409 SHIP_TYPE_MISMATCH` | The ship to copy onto is of another type than the shared loadout. |
 | `409 SHARE_NOT_COPYABLE` | A part or the paint of the shared loadout no longer fits. |
 | `409 LOADOUT_LIMIT` | The ship to copy onto has ten loadouts. |
+| `409 VERSION_CONFLICT` | The owner saved the shared loadout while it was copied; nothing is written. Pull nothing and send the same take-over again under the same key. |
 | `409 MASS_CHANGE_CONFIRMATION_REQUIRED` | The guard holds the change set back until the member confirms it. |
 | `409 HANGAR_LOANERS_BUSY` | Another change, such as a catalogue update or a write of the same ship, locks the member's ships or loaners; nothing is written. Retry the same request under the same key after a few seconds. |
 | `410 CURSOR_EXPIRED` | The cursor is older than the tombstones, or not one the server issued. |

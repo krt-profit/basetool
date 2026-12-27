@@ -25,6 +25,7 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -43,7 +44,9 @@ import de.greluc.krt.profit.basetool.ingest.store.ExchangeIdempotency;
 import de.greluc.krt.profit.basetool.ingest.store.ExchangeQuotas;
 import de.greluc.krt.profit.basetool.ingest.support.ExchangeTestSupport;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -74,6 +77,7 @@ class ExchangeLoadoutShareRouteTest {
   private static final String CODE = "K7M2PQ9XWB";
   private static final String OPEN = "/share-codes/open";
   private static final String TAKE_OVER = "/me/loadouts/take-over";
+  private static final String KEY = "take-over-key-1";
 
   @Autowired private WebApplicationContext context;
 
@@ -168,12 +172,40 @@ class ExchangeLoadoutShareRouteTest {
   void aTakeOver_carriesTheClientsKeyToTheBackend() throws Exception {
     when(relay.forward(
             eq(HttpMethod.POST), eq(BACKEND + TAKE_OVER), any(), any(), any(), anyString()))
-        .thenReturn(
-            ok(
-                "{\"loadoutId\":\"%s\",\"name\":\"Escort\",\"version\":0,\"slotsVersion\":0}"
-                    .formatted(loadout)));
+        .thenReturn(copy(loadout, "Escort"));
 
     post(TAKE_OVER, "{\"code\":\"K\",\"shipId\":\"a\"}")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.loadoutId").value(loadout));
+  }
+
+  @Test
+  void aRepeatedTakeOver_answersTheNewCopy_onceTheFirstWasUndone() throws Exception {
+    String second = UUID.randomUUID().toString();
+    theBackendAnswersInTurn(copy(loadout, "Escort"), copy(second, "Escort"));
+
+    takeOverUnderTheKey().andExpect(jsonPath("$.loadoutId").value(loadout));
+    takeOverUnderTheKey().andExpect(jsonPath("$.loadoutId").value(second));
+  }
+
+  @Test
+  void aRepeatedTakeOver_answersTheNameTheCopyHasNow() throws Exception {
+    theBackendAnswersInTurn(copy(loadout, "Escort"), copy(loadout, "Renamed"));
+
+    takeOverUnderTheKey().andExpect(jsonPath("$.name").value("Escort"));
+    takeOverUnderTheKey().andExpect(jsonPath("$.name").value("Renamed"));
+  }
+
+  @Test
+  void aTakeOverBesideTheOwnersSave_worksTheSecondTimeUnderTheSameKey() throws Exception {
+    theBackendAnswersInTurn(
+        new ExchangeRelay.Result(409, null, "VERSION_CONFLICT", "Saved meanwhile."),
+        copy(loadout, "Escort"));
+
+    takeOverUnderTheKey()
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("VERSION_CONFLICT"));
+    takeOverUnderTheKey()
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.loadoutId").value(loadout));
   }
@@ -219,6 +251,36 @@ class ExchangeLoadoutShareRouteTest {
 
   private @NotNull String sharePath() {
     return "/me/loadouts/" + loadout + "/share";
+  }
+
+  private static @NotNull ExchangeRelay.Result copy(@NotNull String id, @NotNull String name) {
+    return ok(
+        "{\"loadoutId\":\"%s\",\"name\":\"%s\",\"version\":0,\"slotsVersion\":0}"
+            .formatted(id, name));
+  }
+
+  private void theBackendAnswersInTurn(
+      @NotNull ExchangeRelay.Result first, @NotNull ExchangeRelay.Result second) {
+    Map<String, ExchangeIdempotency.Stored> kept = new HashMap<>();
+    when(idempotency.find(anyString()))
+        .thenAnswer(call -> Optional.ofNullable(kept.get(call.<String>getArgument(0))));
+    doAnswer(call -> kept.put(call.getArgument(0), call.getArgument(1)))
+        .when(idempotency)
+        .store(anyString(), any());
+    when(relay.forward(eq(HttpMethod.POST), eq(BACKEND + TAKE_OVER), any(), any(), any(), eq(KEY)))
+        .thenReturn(first, second);
+  }
+
+  private @NotNull ResultActions takeOverUnderTheKey() throws Exception {
+    return ExchangeTestSupport.call(
+        mockMvc,
+        key,
+        TOKEN,
+        HttpMethod.POST,
+        GATEWAY + TAKE_OVER,
+        "{\"code\":\"K\",\"shipId\":\"a\"}",
+        "VerseKit/2.1.0",
+        KEY);
   }
 
   private void neverRelayed() {

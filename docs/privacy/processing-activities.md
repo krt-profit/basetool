@@ -293,7 +293,8 @@ and a granted erasure request clears matching names (REQ-SEC-062).
   client-supplied label (at most 40 characters, never logged or audited), first and last seen, and
   the ship and loadout links; per refinery order a client created, the client's own key of it (client, key,
   order id, created and retired time); per loadout a client copied from a share,
-  the client, the take-over's `Idempotency-Key`, the copy's id and the time; per disconnected client the revocation time; the change sequence of the member's
+  the client, the take-over's `Idempotency-Key`, the copy's id and the time; per running share a client
+  started, the client, the installation and the time, without the code; per disconnected client the revocation time; the change sequence of the member's
   synced data (resource, key, channel, client, installation) with its tombstones, the member's
   loaners and hide marks included (resource `LOANER`); the write journal
   (client, installation, resource, key, action and the entry before and after — which can carry a
@@ -521,6 +522,7 @@ The single table every other statement about retention must agree with.
 | Exchange change sequence, write journal, bulk-undo runs | **90 days** | `ExchangeChangeRetentionTask` (REQ-XCH-013/-022/-034) | `app.exchange.change-retention.max-age` |
 | Exchange refinery-order keys | While the order exists, then until no journal or change-sequence entry refers to it | `ExchangeChangeRetentionTask` (REQ-XCH-056); `ON DELETE CASCADE` with the account (REQ-DATA-008) | `app.exchange.change-retention.max-age` |
 | Exchange loadout take-over keys | Until the copy is deleted, at the latest with the account | `ON DELETE CASCADE` (REQ-LXCH-009, REQ-DATA-008) | — |
+| Exchange: which client started a running share | Until the share ends, at the latest with the account | `ON DELETE CASCADE` from `share_code` (REQ-LXCH-008, REQ-DATA-008) | — |
 | Exchange: creating member and key of a client-created job order | Until the order leaves the client set: **7 days** after closing, at most one nightly run later; an aUEC order not before its settlement closed; at the latest with the account | `JobOrderWindowTask` (REQ-OXCH-010); `ON DELETE SET NULL` | `app.exchange.job-order-window.cron` |
 | Exchange revocation and deny-list mirror (Redis) | **90 days** after the revocation | Redis key expiry (REQ-XCH-008) | `ExchangeRevocationMirror.RETENTION` |
 | Exchange idempotency results (Redis) | **1 hour** | Redis key expiry (REQ-XCH-020) | `app.exchange.store.idempotency-ttl` (ingest) |

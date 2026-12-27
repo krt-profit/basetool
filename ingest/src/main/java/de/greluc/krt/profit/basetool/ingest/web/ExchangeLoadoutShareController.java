@@ -129,7 +129,8 @@ public class ExchangeLoadoutShareController {
 
   /**
    * Copies a shared loadout onto one of the member's ships or loaners; the backend keeps the
-   * client's key with the copy, so a repeat after a lost answer finds it.
+   * client's key with the copy, so a repeat finds it as it is now, and no answer is kept for replay
+   * here.
    *
    * @param body the code, the ship or loaner and the name
    * @param request the admitted request
@@ -143,6 +144,7 @@ public class ExchangeLoadoutShareController {
       @NotNull HttpServletRequest request,
       @Nullable @RequestHeader(value = HttpHeaders.ACCEPT_LANGUAGE, required = false)
           String acceptLanguage) {
+    request.setAttribute(ExchangeIdempotencyFilter.NOT_REPLAYABLE, Boolean.TRUE);
     return responses.keyedBody(
         HttpMethod.POST,
         body,

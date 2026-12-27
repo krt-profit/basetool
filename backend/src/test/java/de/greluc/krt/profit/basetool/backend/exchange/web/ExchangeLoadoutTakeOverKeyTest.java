@@ -161,6 +161,25 @@ class ExchangeLoadoutTakeOverKeyTest {
   }
 
   @Test
+  void aTakeOverWhoseShipAnotherWriteHolds_isRefused_andWorksLaterUnderTheSameKey()
+      throws Exception {
+    try (LockRace race = new LockRace(transactions, jdbc)) {
+      LockRace.Held<?> other = race.hold(null, () -> jdbc.queryForList(LockOrderProbe.SHIP, ship));
+
+      takeOver(stage, member, ship, KEY)
+          .andExpect(status().isConflict())
+          .andExpect(jsonPath("$.code").value("HANGAR_LOANERS_BUSY"));
+
+      other.commit();
+    }
+    assertThat(loadouts(ship)).isEmpty();
+
+    UUID copy = copied(stage, member, ship, KEY);
+
+    assertThat(loadouts(ship)).containsExactly(copy);
+  }
+
+  @Test
   void aKeyOfTheWrongShape_isRefused_andCopiesNothing() throws Exception {
     takeOver(stage, member, ship, "short").andExpect(status().isBadRequest());
 

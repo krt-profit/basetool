@@ -74,7 +74,8 @@ public class ExchangeIdempotencyFilter extends OncePerRequestFilter {
 
   /**
    * The request attribute that keeps an answer out of the cache whatever its status, set for a body
-   * that is not a JSON document and for an answer that carries a share code (REQ-LXCH-009).
+   * that is not a JSON document, for an answer that carries a share code and for a take-over, whose
+   * key the backend keeps (REQ-LXCH-009).
    */
   public static final String NOT_REPLAYABLE =
       ExchangeIdempotencyFilter.class.getName() + ".notReplayable";
