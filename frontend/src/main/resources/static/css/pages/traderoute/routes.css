@@ -571,6 +571,10 @@
         grid-column: 1 / -1;
     }
 
+    .route-candidate__reasons {
+        overflow-wrap: anywhere;
+    }
+
     .route-candidate > button {
         grid-column: 1 / -1;
         justify-self: start;

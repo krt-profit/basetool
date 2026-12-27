@@ -1882,8 +1882,8 @@ word stays on one line.
 **Acceptance**
 
 - [x] Every marker of this file uses the shared label shape and its stated tint.
-- [x] On a phone neither the markers of a candidate nor the ships of a mission route leave their box or
-  make the page scroll sideways, also with a name of one very long word.
+- [x] On a phone neither the markers and the unfolded reasons of a candidate nor the ships of a mission
+  route leave their box or make the page scroll sideways, also with a name of one very long word.
 - [x] A candidate and a hit of the terminal search break no ordinary word, on a phone and on a desktop,
   at the usual text size and at 125 %.
 
