@@ -3936,6 +3936,8 @@ label is in both message bundles. Phone means up to 768 px.
   reason why a change did not count goes with the next change of the route.
 - A reader's view reads "Live · nur ansehen", with disabled checkboxes and no step buttons.
 - It shows the small map (REQ-TRADE-195) and "Auf der Sternenkarte" (REQ-TRADE-188).
+- In a window up to 500 px high the route name, "Route anpassen", the progress and the money line scroll
+  with the step. The step buttons stay at the lower edge, whole and pressable, down to 270 px.
 
 **Acceptance**
 
@@ -3950,6 +3952,8 @@ label is in both message bundles. Phone means up to 768 px.
   new edit takes the last reason away. *`flight-adjust.test.mjs`.*
 
 #### REQ-TRADE-156 — At a stop the flight view lists the loading jobs to tick
+- [x] At 667 x 270 and 568 x 320 every step button lies whole in the window and can be pressed, and the step
+  and its last control can be scrolled to. *`TradeFlightE2eTest`.*
 
 - "Stopp n von m", the terminal large, its symbols and the ratings of REQ-TRADE-131 with "Stopp
   bewerten" (REQ-TRADE-130).

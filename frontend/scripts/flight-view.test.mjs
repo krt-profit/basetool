@@ -428,6 +428,8 @@ test('a new step shows from its top, unless the timeline was opened meanwhile', 
         [`POST ${FLIGHT}/flight-1/position`]: () => answers[sent++].answer,
     });
     const body = () => page.view().querySelector('[data-flight-body]');
+    const shown = [];
+    body().scrollIntoView = (options) => shown.push(options);
     const arrive = (nth, step) =>
         answers[nth].arrive({ body: later(state, { step, stepCounter: step }, step) });
 
@@ -435,12 +437,15 @@ test('a new step shows from its top, unless the timeline was opened meanwhile', 
     body().scrollTop = 300;
     await arrive(0, 2);
     assert.deepEqual([page.document.activeElement.id, body().scrollTop], ['flight-step', 0]);
+    assert.deepEqual(shown, [{ block: 'start' }]);
 
     await page.press('[data-flight-act="on"]');
     await page.press('[data-flight-act="adjust"]');
     body().scrollTop = 300;
+    shown.length = 0;
     await arrive(1, 3);
     assert.equal(body().scrollTop, 300);
+    assert.deepEqual(shown, []);
 });
 
 test("a reader's view carries no enabled write control", async () => {

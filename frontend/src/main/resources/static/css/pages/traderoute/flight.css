@@ -29,6 +29,10 @@
         margin-inline: auto;
     }
 
+    .flight-scroll {
+        display: contents;
+    }
+
     .flight-head {
         display: grid;
         grid-template-columns: minmax(0, 1fr);
@@ -384,6 +388,41 @@
         .flight-foot > .btn:first-child:nth-last-child(3),
         .flight-values > button {
             flex-basis: 100%;
+        }
+    }
+
+    @media (height <= 500px) {
+        .krt-modal--flight > .krt-modal-head {
+            padding-block: var(--space-1);
+        }
+
+        .flight-scroll {
+            display: block;
+            flex: 1 1 auto;
+            min-height: 0;
+            overflow-y: auto;
+        }
+
+        .flight-scroll > .flight-body {
+            overflow: visible;
+        }
+
+        .flight-head {
+            padding-block: var(--space-2);
+        }
+
+        .flight-head__line {
+            flex-direction: row;
+            align-items: center;
+        }
+
+        .flight-foot {
+            padding-top: var(--space-2);
+            padding-bottom: calc(var(--space-2) + env(safe-area-inset-bottom));
+        }
+
+        .flight-foot > .btn:first-child:nth-last-child(3) {
+            flex-basis: 8rem;
         }
     }
 }

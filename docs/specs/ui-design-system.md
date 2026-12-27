@@ -751,7 +751,8 @@ and, for the pinned sidebar of REQ-UI-026 only, `(width >= 1280px)`; nothing els
 configurations, for `width`, `min-width` and `max-width`. A component that has to react to its own
 width uses a container query. The tokens `--bp-phone-max`, `--bp-tablet-max` and `--bp-wide-min`
 document the values (a custom property cannot be used inside `@media`). The one height a media query
-asks for is the low window of the footer, `(height <= 500px)`. The fifteen earlier values
+asks for is the low window, `(height <= 500px)`: of the footer, and of the flight view, whose head
+scrolls with its body there (REQ-TRADE-155). The fifteen earlier values
 moved to the next boundary — 460–760 → 768, 820–980 → 1024, 1600 and 1800 → 1440 — and a script's
 `matchMedia` moves with the stylesheet it mirrors. Until 2026-10-03 the Desktop class ended at 1600px.
 
