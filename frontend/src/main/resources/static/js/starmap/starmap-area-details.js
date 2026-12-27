@@ -205,7 +205,9 @@ export class AreaDetails {
         const quiet = news.every((state) => state === null);
         const name = wanted.name || this.prices.SELL.wanted?.name || mapText('good.unnamed');
         return krtHtml`<h3 class="place-list__title">${mapText('area.prices', name)}</h3>${
-            rows.length > 0 ? krtHtml`<ul class="place-list">${rows}</ul>` : ''
+            rows.length > 0
+                ? krtHtml`<p class="place-facts form-hint">${mapText('area.pricesHint')}</p><ul class="place-list">${rows}</ul>`
+                : ''
         }${newsNote(news)}${
             rows.length === 0 && quiet
                 ? krtHtml`<p class="empty-state">${mapText('area.noPrice', name)}</p>`

@@ -1255,6 +1255,7 @@ const loadGlobe = () =>
         /data-map-id="derelict"[^]*area\.BUY[^]*good\.averageauec4<[^]*good\.lastauec6<[^]*age\.STALE/,
         'the best average of the area, not of all systems and never an expired one',
     );
+    assert.match(body.markup, /form-hint">area\.pricesHint/, 'the average is explained');
     assert.doesNotMatch(body.markup, /area\.SELL/, 'an unknown price is no best price');
     await page.price('');
     assert.equal(page.priced.value, '', 'an emptied field stays empty');
