@@ -281,8 +281,10 @@
         grid-area: 1 / 2 / 3 / 3;
     }
 
-    .route-ship > .chip {
+    .route-ship > .chip,
+    .route-marks > .chip {
         max-width: 100%;
+        overflow-wrap: anywhere;
         white-space: normal;
     }
 
