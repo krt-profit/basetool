@@ -46,6 +46,9 @@ public class LockWaitBound {
   /** The shortest wait PostgreSQL can be given; its {@code 0} stands for an unbounded one. */
   private static final long SHORTEST_WAIT_MILLIS = 1;
 
+  /** What a lock still waits when the transaction used its bound up, enough for a short write. */
+  private static final Duration LAST_WAIT = Duration.ofMillis(100);
+
   private final JdbcTemplate jdbc;
 
   /**
@@ -89,6 +92,23 @@ public class LockWaitBound {
   }
 
   /**
+   * Does what {@link #reading} does for a write that may have waited for other locks before: the
+   * bound counts from the start of the running transaction, so all those waits share it. A short
+   * wait is always left.
+   *
+   * @param bound the longest wait since the transaction began
+   * @param lock the statement
+   * @param <T> what the statement reads
+   * @return what the statement read
+   * @throws org.springframework.dao.PessimisticLockingFailureException when the bound ran out; the
+   *     transaction can only roll back
+   */
+  public <T> T readingSinceStart(@NotNull Duration bound, @NotNull Supplier<T> lock) {
+    Duration left = bound.minus(transactionAge());
+    return reading(left.compareTo(LAST_WAIT) < 0 ? LAST_WAIT : left, lock);
+  }
+
+  /**
    * Bounds each lock wait from here to the end of the running transaction, the ones of its commit
    * included.
    *
@@ -98,6 +118,15 @@ public class LockWaitBound {
    */
   public void untilTransactionEnds(@NotNull Duration bound) {
     waitAtMost(bound.toMillis() + "ms");
+  }
+
+  private @NotNull Duration transactionAge() {
+    return Duration.ofMillis(
+        Objects.requireNonNull(
+            jdbc.queryForObject(
+                "SELECT CAST(1000 * EXTRACT(EPOCH FROM clock_timestamp() - transaction_timestamp())"
+                    + " AS bigint)",
+                Long.class)));
   }
 
   private @NotNull String ownSetting() {
