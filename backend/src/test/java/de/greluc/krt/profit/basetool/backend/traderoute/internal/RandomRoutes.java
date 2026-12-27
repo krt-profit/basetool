@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.traderoute.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradePriceAge;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.CautiousEarnings;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.LoadingMode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.LocationKind;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingAggregate;
@@ -80,6 +81,7 @@ public final class RandomRoutes {
         amount(),
         amount(),
         amount(),
+        cautious(),
         3,
         time(),
         true,
@@ -89,7 +91,9 @@ public final class RandomRoutes {
         lots,
         listed(
             SHIPS,
-            _ -> new TradeRouteShare(UUID.randomUUID(), amount(), amount(), amount(), amount())),
+            _ ->
+                new TradeRouteShare(
+                    UUID.randomUUID(), amount(), amount(), amount(), amount(), cautious())),
         List.of(new RouteMark(UUID.randomUUID(), UUID.randomUUID(), TradeSide.PURCHASE, 12)),
         Set.of(UUID.randomUUID()),
         Set.of(UUID.randomUUID()),
@@ -128,11 +132,13 @@ public final class RandomRoutes {
         random.nextInt(9_000),
         perShip(),
         amount(),
+        amount(),
         random.nextInt(9_000),
         TradePriceAge.FRESH,
         time(),
         true,
-        rating(RatingObject.availability(UUID.randomUUID(), UUID.randomUUID(), TradeSide.SALE)));
+        rating(RatingObject.availability(UUID.randomUUID(), UUID.randomUUID(), TradeSide.SALE)),
+        null);
   }
 
   private static RatingAggregate rating(RatingObject object) {
@@ -184,7 +190,11 @@ public final class RandomRoutes {
   }
 
   private TradeRouteFigures figures() {
-    return new TradeRouteFigures(amount(), 1.5, amount(), listed(SHIPS, _ -> amount()));
+    return new TradeRouteFigures(amount(), 1.5, amount(), listed(SHIPS, _ -> amount()), cautious());
+  }
+
+  private CautiousEarnings cautious() {
+    return new CautiousEarnings(amount(), amount(), amount());
   }
 
   private List<Integer> perShip() {

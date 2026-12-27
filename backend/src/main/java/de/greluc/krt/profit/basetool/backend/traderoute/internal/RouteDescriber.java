@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeCatalogueLabels;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeTerminalLabel;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.CautiousEarnings;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.LocationKind;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.StopSequenceText;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.StopViolation;
@@ -156,6 +157,10 @@ public class RouteDescriber {
         perHour(plan.expectedProfit(), seconds),
         money(plan.ships().stream().mapToLong(ShipResult::capital).sum()),
         money(plan.ships().stream().mapToLong(ship -> ship.expected().revenue()).sum()),
+        cautious(
+            plan.profit(),
+            plan.ships().stream().mapToLong(ship -> ship.cautious().revenue()).sum(),
+            seconds),
         plan.runsCovered().isPresent() ? plan.runsCovered().getAsInt() : null,
         plan.oldestPrice(),
         route.isEstimated() || request.hasEstimatedShip(),
@@ -218,11 +223,13 @@ public class RouteDescriber {
         trade.scu(),
         trade.scuPerShip(),
         money(offer.price()),
+        money(offer.cautiousPrice()),
         offer.scu(),
         offer.age(),
         offer.reportedAt(),
         offer.likely(),
-        ratings.availabilityOf(offer));
+        ratings.availabilityOf(offer),
+        null);
   }
 
   @NotNull
@@ -335,7 +342,8 @@ public class RouteDescriber {
               money(result.capital()),
               money(result.expected().revenue()),
               money(result.expected().profit()),
-              perHour(result.expected().profit(), seconds));
+              perHour(result.expected().profit(), seconds),
+              cautious(result.cautious().profit(), result.cautious().revenue(), seconds));
         })
         .toList();
   }
@@ -343,6 +351,19 @@ public class RouteDescriber {
   @NotNull
   private static List<PathPoint> pointsOf(@NotNull TravelLeg leg) {
     return leg instanceof TravelLeg.Known known ? known.path() : List.of();
+  }
+
+  /**
+   * Describes what some cargo earns with the safety margin.
+   *
+   * @param profit the profit in hundredths of an aUEC
+   * @param revenue the revenue in hundredths of an aUEC
+   * @param seconds the duration, or {@code null} when it is unknown
+   * @return the earnings
+   */
+  @NotNull
+  public static CautiousEarnings cautious(long profit, long revenue, @Nullable Double seconds) {
+    return new CautiousEarnings(money(profit), money(revenue), perHour(profit, seconds));
   }
 
   /** Turns hundredths of an aUEC into aUEC. */

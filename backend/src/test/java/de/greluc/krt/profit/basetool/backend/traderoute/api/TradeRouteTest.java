@@ -41,6 +41,12 @@ class TradeRouteTest {
   private static final RouteJobShip CONCEALED = ship(false, null);
 
   @Test
+  void aRouteStoredWithoutASafetyMarginEarnsAsMuchWithIt() {
+    assertThat(route(false, Set.of()).cautious())
+        .isEqualTo(new CautiousEarnings(BigDecimal.ONE, BigDecimal.TWO, BigDecimal.ONE));
+  }
+
+  @Test
   void anEstimateNobodyTellsTheReasonOfIsNotMarked() {
     assertThat(route(true, Set.of()).toldWith(List.of(OPEN, CONCEALED)).estimated()).isFalse();
     assertThat(route(false, Set.of()).toldWith(List.of(CONCEALED)).estimated()).isFalse();
@@ -108,6 +114,7 @@ class TradeRouteTest {
         BigDecimal.ONE,
         BigDecimal.ONE,
         BigDecimal.TWO,
+        null,
         null,
         null,
         estimated,

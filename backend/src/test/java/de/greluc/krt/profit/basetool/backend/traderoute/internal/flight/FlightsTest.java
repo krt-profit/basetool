@@ -42,6 +42,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJob;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobChannel;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteMark;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeSide;
@@ -113,6 +114,39 @@ class FlightsTest {
     assertThat(flight.earned()).isEqualByComparingTo("0");
     assertThat(flight.pricesChanged()).isFalse();
     assertThat(changes.show(world.member())).isEqualTo(flight);
+  }
+
+  @Test
+  void theSafetyMarginCountsOnlyForWhatIsStillToBeTraded() {
+    MemberFlight flight = world.flying(world.request(null).withSafetyMarginPercent(10), a, c);
+
+    assertThat(flight.planned()).isEqualByComparingTo("7000");
+    assertThat(flight.cautiousPlanned()).isEqualByComparingTo("4300");
+    assertThat(flight.route().cautious().profit()).isEqualByComparingTo("4300");
+
+    FlightLoadingJob bought = job(flight, 0, ore, TradeSide.PURCHASE);
+    MemberFlight asPlanned = world.tick(flight, bought);
+
+    assertThat(asPlanned.planned()).isEqualByComparingTo("7000");
+    assertThat(asPlanned.cautiousPlanned()).isEqualByComparingTo("5300");
+
+    MemberFlight open = world.untick(asPlanned, job(asPlanned, 0, ore, TradeSide.PURCHASE));
+    MemberFlight less = world.tick(open, job(open, 0, ore, TradeSide.PURCHASE), 60, "100");
+
+    assertThat(less.planned()).isEqualByComparingTo("5400");
+    assertThat(less.cautiousPlanned()).isEqualByComparingTo("3860");
+    TradeRoute route = less.route();
+    assertThat(route.profit()).isEqualByComparingTo("5400");
+    assertThat(route.capital()).isEqualByComparingTo("8200");
+    assertThat(route.cautious().profit()).isEqualByComparingTo("3860");
+    assertThat(route.cautious().revenue()).isEqualByComparingTo("12060");
+    assertThat(route.ships())
+        .singleElement()
+        .satisfies(ship -> assertThat(ship.cautious()).isEqualTo(route.cautious()))
+        .satisfies(ship -> assertThat(ship.capital()).isEqualTo(route.capital()));
+    assertThat(route.stops().getFirst().trades())
+        .extracting(trade -> trade.cautiousPrice().stripTrailingZeros().toPlainString())
+        .containsExactlyInAnyOrder("100", "55");
   }
 
   @Test

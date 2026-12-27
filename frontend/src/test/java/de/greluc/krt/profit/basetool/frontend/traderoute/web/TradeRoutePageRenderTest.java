@@ -480,6 +480,8 @@ class TradeRoutePageRenderTest {
         BigDecimal.valueOf(1_000),
         900.0,
         BigDecimal.valueOf(4_000),
+        BigDecimal.valueOf(950),
+        BigDecimal.valueOf(3_800),
         3,
         4,
         OPENED);
@@ -496,6 +498,8 @@ class TradeRoutePageRenderTest {
         BigDecimal.valueOf(1_000),
         900.0,
         BigDecimal.valueOf(4_000),
+        BigDecimal.valueOf(950),
+        BigDecimal.valueOf(3_800),
         3,
         4,
         OPENED,
@@ -515,6 +519,8 @@ class TradeRoutePageRenderTest {
         BigDecimal.valueOf(1_000),
         900.0,
         BigDecimal.valueOf(4_000),
+        BigDecimal.valueOf(950),
+        BigDecimal.valueOf(3_800),
         OPENED);
   }
 

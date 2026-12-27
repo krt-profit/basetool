@@ -23,13 +23,11 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingAggregate;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJob;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.StopViolation;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRoute;
-import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteCandidate;
-import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteCandidates;
-import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteResult;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteStop;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteTrade;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 import lombok.experimental.UtilityClass;
 import org.jetbrains.annotations.NotNull;
@@ -75,7 +73,7 @@ public class RatedAnswers {
    */
   @NotNull
   public static TradeRoute route(@NotNull TradeRoute route, @NotNull RatingCut cut) {
-    return route.withStops(route.stops().stream().map(stop -> stop(stop, cut)).toList());
+    return AnswerStops.route(route, stops(cut));
   }
 
   /**
@@ -87,34 +85,18 @@ public class RatedAnswers {
    */
   @NotNull
   public static RouteJob job(@NotNull RouteJob job, @NotNull RatingCut cut) {
-    TradeRouteResult found = job.result();
-    if (found == null) {
-      return job;
-    }
-    TradeRouteCandidates offered = found.candidates();
-    return job.withResult(
-        found
-            .withRoutes(found.routes().stream().map(route -> route(route, cut)).toList())
-            .withCandidates(offered == null ? null : candidates(offered, cut)));
+    return AnswerStops.job(job, stops(cut));
   }
 
+  /**
+   * Cuts the aggregates of a stop and its trades.
+   *
+   * @param cut what to leave of an aggregate
+   * @return the change of a stop
+   */
   @NotNull
-  private static TradeRouteCandidates candidates(
-      @NotNull TradeRouteCandidates offered, @NotNull RatingCut cut) {
-    List<TradeRouteCandidate> onward = offered.withOnwardFlight();
-    return new TradeRouteCandidates(
-        offered.now(),
-        candidates(offered.upToHere(), cut),
-        onward == null ? null : candidates(onward, cut),
-        candidates(offered.forced(), cut));
-  }
-
-  @NotNull
-  private static List<TradeRouteCandidate> candidates(
-      @NotNull List<TradeRouteCandidate> offered, @NotNull RatingCut cut) {
-    return offered.stream()
-        .map(candidate -> candidate.withStop(stop(candidate.stop(), cut)))
-        .toList();
+  public static UnaryOperator<TradeRouteStop> stops(@NotNull RatingCut cut) {
+    return stop -> stop(stop, cut);
   }
 
   /** A hidden aggregate takes the violation along that its value caused. */

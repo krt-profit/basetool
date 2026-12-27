@@ -34,7 +34,8 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param terminalName that terminal's name
  * @param placeName the name of its place, or {@code null} when nothing states one
  * @param cargo what it carries, the largest amount first
- * @param profit what it earns
+ * @param profit what it is expected to earn
+ * @param cautiousProfit what it earns with the safety margin
  * @param seconds how long it takes, or {@code null} when that is unknown
  */
 public record TradeRouteOnwardHop(
@@ -43,6 +44,7 @@ public record TradeRouteOnwardHop(
     @Nullable String placeName,
     @NotNull @Unmodifiable List<Cargo> cargo,
     @NotNull BigDecimal profit,
+    @NotNull BigDecimal cautiousProfit,
     @Nullable Double seconds) {
 
   /** Copies the list. */

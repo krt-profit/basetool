@@ -33,9 +33,10 @@ import org.jetbrains.annotations.NotNull;
  * @param sellTerminalId that stop's terminal
  * @param sellTerminalName that terminal's name
  * @param scu how much fits the free hold and cash, the stock and the demand
- * @param purchasePrice the price per SCU paid
- * @param salePrice the price per SCU received
- * @param profit what it adds
+ * @param purchasePrice the expected price per SCU paid
+ * @param salePrice the expected price per SCU received
+ * @param profit what it is expected to add
+ * @param cautiousProfit what it adds with the safety margin
  */
 public record TradeRouteAlternative(
     @NotNull UUID commodityId,
@@ -47,4 +48,5 @@ public record TradeRouteAlternative(
     int scu,
     @NotNull BigDecimal purchasePrice,
     @NotNull BigDecimal salePrice,
-    @NotNull BigDecimal profit) {}
+    @NotNull BigDecimal profit,
+    @NotNull BigDecimal cautiousProfit) {}

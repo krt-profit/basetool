@@ -222,8 +222,8 @@ class ExchangeTradeFlightsTest {
             OrgUnitFixtures.persistedSquadron(squadrons, "Unit " + tag, tag, null).getId());
     jdbc.update(
         "INSERT INTO trade_route_unit (id, owning_org_unit_id, name, snapshot_at, request, ships,"
-            + " route, data_version, title, stop_count, ship_count, profit)"
-            + " VALUES (?, ?, 'Unit haul', now(), '{}', '[]', '{}', 'v1', 'A → C', 2, 1, 10)",
+            + " route, data_version, title, stop_count, ship_count, profit, cautious_profit)"
+            + " VALUES (?, ?, 'Unit haul', now(), '{}', '[]', '{}', 'v1', 'A → C', 2, 1, 10, 9)",
         route,
         unit);
     return route;

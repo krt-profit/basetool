@@ -37,6 +37,8 @@ import java.util.UUID;
  * @param profit its profit in aUEC when it was shared
  * @param seconds its duration then; {@code null} when unknown
  * @param profitPerHour its profit per hour then; {@code null} when unknown
+ * @param cautiousProfit its profit with the safety margin (REQ-TRADE-200)
+ * @param cautiousProfitPerHour that profit per hour, or {@code null} when unknown
  * @param sharedAt when it was shared
  */
 @DtoMirror
@@ -50,6 +52,8 @@ public record SharedRouteSummary(
     BigDecimal profit,
     Double seconds,
     BigDecimal profitPerHour,
+    BigDecimal cautiousProfit,
+    BigDecimal cautiousProfitPerHour,
     Instant sharedAt) {
 
   /**

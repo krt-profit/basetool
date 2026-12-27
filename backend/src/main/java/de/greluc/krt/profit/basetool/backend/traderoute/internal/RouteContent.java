@@ -85,6 +85,13 @@ public class RouteContent {
   @Nullable
   private BigDecimal profitPerHour;
 
+  @Column(name = "cautious_profit", nullable = false)
+  private BigDecimal cautiousProfit;
+
+  @Column(name = "cautious_profit_per_hour")
+  @Nullable
+  private BigDecimal cautiousProfitPerHour;
+
   /**
    * Takes over a computed route.
    *
@@ -108,6 +115,8 @@ public class RouteContent {
     this.profit = route.profit();
     this.seconds = route.seconds();
     this.profitPerHour = route.profitPerHour();
+    this.cautiousProfit = route.cautious().profit();
+    this.cautiousProfitPerHour = route.cautious().profitPerHour();
   }
 
   /**

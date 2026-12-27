@@ -28,14 +28,22 @@ import org.jetbrains.annotations.Nullable;
  * What one ship of a route earns, in aUEC (REQ-TRADE-038).
  *
  * @param shipTypeId its type
- * @param capital the cash it needs at the start
- * @param revenue what it sells for
- * @param profit what is left after its purchases
+ * @param capital the cash it needs at the start, at the cautious prices
+ * @param revenue what it is expected to sell for
+ * @param profit what is expected to be left after its purchases
  * @param profitPerHour its profit per hour of the convoy, or {@code null} without a duration
+ * @param cautious what it earns with the safety margin, as expected when a stored route lacks it
  */
 public record TradeRouteShare(
     @NotNull UUID shipTypeId,
     @NotNull BigDecimal capital,
     @NotNull BigDecimal revenue,
     @NotNull BigDecimal profit,
-    @Nullable BigDecimal profitPerHour) {}
+    @Nullable BigDecimal profitPerHour,
+    CautiousEarnings cautious) {
+
+  /** Fills in the cautious earnings a stored route lacks. */
+  public TradeRouteShare {
+    cautious = cautious == null ? new CautiousEarnings(profit, revenue, profitPerHour) : cautious;
+  }
+}

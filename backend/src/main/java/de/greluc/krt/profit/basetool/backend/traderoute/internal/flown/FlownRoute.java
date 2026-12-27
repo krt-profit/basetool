@@ -142,17 +142,22 @@ public final class FlownRoute {
     List<TradeRouteLeg> legs = new ArrayList<>(flown.legs().subList(0, openStop));
     legs.addAll(rest.legs().subList(Underway.NEXT_LANDING, rest.legs().size()));
     Double seconds = seconds(stops, legs);
-    List<ShipAccount> accounts =
-        FlightLedger.ofAll(jobsOf(stops), state.ships().size(), openStop).ships();
+    List<FlownTrade> jobs = jobsOf(stops);
+    List<ShipAccount> accounts = accountsOf(jobs);
+    List<ShipAccount> cautious = accountsOf(cautious(jobs, stops));
     long revenue = accounts.stream().mapToLong(FlownRoute::revenueOf).sum();
-    long cost = accounts.stream().mapToLong(FlownRoute::costOf).sum();
+    long profit = accounts.stream().mapToLong(FlownRoute::profitOf).sum();
     return new TradeRoute(
         RouteDescriber.titleOf(stops),
-        RouteDescriber.money(revenue - cost),
+        RouteDescriber.money(profit),
         seconds,
-        RouteDescriber.perHour(revenue - cost, seconds),
-        RouteDescriber.money(cost),
+        RouteDescriber.perHour(profit, seconds),
+        RouteDescriber.money(cautious.stream().mapToLong(FlownRoute::costOf).sum()),
         RouteDescriber.money(revenue),
+        RouteDescriber.cautious(
+            cautious.stream().mapToLong(FlownRoute::profitOf).sum(),
+            cautious.stream().mapToLong(FlownRoute::revenueOf).sum(),
+            seconds),
         rest.runsCovered(),
         rest.oldestPriceAt() == null ? flown.oldestPriceAt() : rest.oldestPriceAt(),
         flown.estimated() || rest.estimated(),
@@ -161,8 +166,12 @@ public final class FlownRoute {
         legs,
         done.lotsWith(rest.lots(), offset()),
         IntStream.range(0, accounts.size())
-            .mapToObj(
-                ship -> shareOf(state.ships().get(ship).shipTypeId(), accounts.get(ship), seconds))
+            .mapToObj(ship ->
+                shareOf(
+                    state.ships().get(ship).shipTypeId(),
+                    accounts.get(ship),
+                    cautious.get(ship),
+                    seconds))
             .toList(),
         rest.marks(),
         rest.removedTerminalIds(),
@@ -210,6 +219,36 @@ public final class FlownRoute {
                                 RouteDescriber.hundredths(trade.price()),
                                 null))))
         .toList();
+  }
+
+  /**
+   * Prices what is still to be traded with the safety margin; what is traded stays exact.
+   *
+   * @param jobs the loading jobs of a route
+   * @param stops its stops
+   * @return the jobs in the same order; one that no stop plans any more keeps its price
+   */
+  @NotNull
+  @Unmodifiable
+  static List<FlownTrade> cautious(
+      @NotNull List<FlownTrade> jobs, @NotNull List<TradeRouteStop> stops) {
+    return jobs.stream().map(job -> job.isTicked() ? job : cautious(job, stops)).toList();
+  }
+
+  @NotNull
+  private static FlownTrade cautious(@NotNull FlownTrade job, @NotNull List<TradeRouteStop> stops) {
+    FlownTrade.Key key = job.key();
+    return stops.get(key.stop()).trades().stream()
+        .filter(
+            trade -> trade.side() == key.side() && trade.commodityId().equals(key.commodityId()))
+        .findFirst()
+        .map(trade -> job.withPlannedPrice(RouteDescriber.hundredths(trade.cautiousPrice())))
+        .orElse(job);
+  }
+
+  @NotNull
+  private List<ShipAccount> accountsOf(@NotNull List<FlownTrade> jobs) {
+    return FlightLedger.ofAll(jobs, state.ships().size(), openStop).ships();
   }
 
   @NotNull
@@ -279,15 +318,23 @@ public final class FlownRoute {
     return account.earned().cost() + account.planned().cost();
   }
 
+  private static long profitOf(@NotNull ShipAccount account) {
+    return revenueOf(account) - costOf(account);
+  }
+
   @NotNull
   private static TradeRouteShare shareOf(
-      @NotNull UUID shipType, @NotNull ShipAccount account, @Nullable Double seconds) {
-    long profit = revenueOf(account) - costOf(account);
+      @NotNull UUID shipType,
+      @NotNull ShipAccount account,
+      @NotNull ShipAccount cautious,
+      @Nullable Double seconds) {
+    long profit = profitOf(account);
     return new TradeRouteShare(
         shipType,
-        RouteDescriber.money(costOf(account)),
+        RouteDescriber.money(costOf(cautious)),
         RouteDescriber.money(revenueOf(account)),
         RouteDescriber.money(profit),
-        RouteDescriber.perHour(profit, seconds));
+        RouteDescriber.perHour(profit, seconds),
+        RouteDescriber.cautious(profitOf(cautious), revenueOf(cautious), seconds));
   }
 }

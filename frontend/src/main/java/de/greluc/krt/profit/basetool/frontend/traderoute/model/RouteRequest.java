@@ -47,6 +47,8 @@ import java.util.UUID;
  * @param offers how good data and ratings must be
  * @param avoided the jump connections and star systems the route must not take
  * @param plannedRuns how often the route is to be flown on today's stock, once when left out
+ * @param safetyMarginPercent how much dearer a purchase and cheaper a sale is planned, or {@code
+ *     null} for a fresh form's (REQ-TRADE-200)
  * @param stopTimes the stop times to compute with, or {@code null} for the member's own
  */
 @DtoMirror
@@ -66,4 +68,5 @@ public record RouteRequest(
     RouteOfferFilters offers,
     RouteAvoidances avoided,
     Integer plannedRuns,
+    Integer safetyMarginPercent,
     RouteStopTimes stopTimes) {}

@@ -136,7 +136,8 @@ class StopChoices {
               trade.expected().scu(),
               RouteDescriber.money(trade.expected().purchasePrice()),
               RouteDescriber.money(trade.expected().salePrice()),
-              RouteDescriber.money(trade.expected().profit()));
+              RouteDescriber.money(trade.expected().profit()),
+              RouteDescriber.money(trade.cautious().profit()));
         })
         .toList();
   }
@@ -154,6 +155,7 @@ class StopChoices {
                     cargo.commodityId(), names.commodity(cargo.commodityId()), cargo.scu()))
             .toList(),
         RouteDescriber.money(hop.expectedProfit()),
+        RouteDescriber.money(hop.profit()),
         Double.isNaN(hop.seconds()) ? null : hop.seconds());
   }
 

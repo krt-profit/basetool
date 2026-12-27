@@ -173,6 +173,10 @@ price row, and each range run first deletes those older than 30 days, whether UE
   a patch.
 - The ranges are read when asked for. They are not part of the snapshot, so a new range changes no data
   version and starts no search anew.
+- Every answer of the web pages with a route that can still be flown tells today's range at each trade: a
+  job's routes and candidates, a running flight, and saved, unit, opened and mission routes. One read
+  answers for all terminals of an answer. A trade whose price row is gone has none. A route of an ended
+  flight, or of a mission that is over, has none either: it shows what was planned then.
 
 **Acceptance**
 
@@ -184,10 +188,14 @@ price row, and each range run first deletes those older than 30 days, whether UE
 - [x] A row nobody reported since the patch has no range and says that it is from before it; the first report
   after the patch ends that before the next range run.
 - [x] One call that keeps failing after a patch does not hold the old version as the live one.
+- [x] A running flight tells how a price moved; the ended flight and the route of a mission that is over do
+  not.
 
 **Enforced by:** `StoredTradePriceRangesTest`, `LiveGameVersionTest`, `TradePriceReportsTest`,
-`UexCommodityPriceRunIntegrationTest`, `UexPriceRangeSyncServiceTest` · **Code:** `TradePriceRanges`, `StoredTradePriceRanges`,
-`TradePriceReports`, `TradePriceReportRepository`, `LiveGameVersions`, V801
+`UexCommodityPriceRunIntegrationTest`, `UexPriceRangeSyncServiceTest`, `AnswerPriceRangesTest`,
+`PriceRangeAdviceTest`, `FlightsControllerTest` · **Code:** `TradePriceRanges`, `StoredTradePriceRanges`,
+`TradePriceReports`, `TradePriceReportRepository`, `LiveGameVersions`, `AnswerPriceRanges`, `PriceRangeAdvice`,
+V801
 
 #### REQ-TRADE-004 — A price is fresh, stale or expired by its UEX report time
 
@@ -1037,8 +1045,14 @@ Recorded in [ADR-0474](../adr/0474-convoy-routes-share-one-stop-sequence-with-ca
 - The engine plans with the cautious prices alone: whether a trade earns, the cargo plan, the cash of
   each ship and the capital it needs, the minimum profit, the objective and every ranking. A pair of offers
   that earns nothing at them is no trade.
-- An answer tells the expected and the cautious earnings of the same cargo. Prices, revenue and profit
-  without a further word are the expected ones.
+- An answer tells the expected and the cautious earnings of the same cargo: for the route, each ship and
+  each candidate's route, for an alternative commodity and for an onward flight, and at each trade both
+  prices. Prices, revenue and profit without a further word are the expected ones; the capital is the cash
+  needed at the cautious prices.
+- **In a flight** the margin counts only for what is still to be traded. A traded job is exact, so with every
+  tick the cautious profit comes closer to the expected one (REQ-TRADE-139).
+- The lists of saved, shared, unit and mission routes and the data export hold both profits. A route stored
+  without the cautious figures was planned at the expected prices, which stand for both.
 - What is already paid or received is exact: cargo aboard counts with what it cost, whatever the margin
   (REQ-TRADE-066).
 - With a margin of 0 both prices are equal.
@@ -1052,11 +1066,16 @@ Recorded in [ADR-0474](../adr/0474-convoy-routes-share-one-stop-sequence-with-ca
 - [x] Cargo aboard keeps its cost.
 - [x] Alternatives and onward flights are ranked by the cautious profit and tell both.
 - [x] A margin below 0 or above 25 is refused; a request without one counts with 5 %.
-- [x] With a margin the search stays as close to the optimum as without one.
+- [x] A search with a margin finds the routes of a market whose expected prices are the cautious ones.
+- [x] A route tells both earnings, of all ships and of each one.
+- [x] A ticked job takes its margin out of the flight's cautious profit, at the paid price.
+- [x] A route stored without the cautious figures tells the expected ones for both, also in its list.
 
 **Enforced by:** `RouteOfferTest`, `RoutePlanTest`, `UnderwayRouteTest`, `RouteEditorTest`,
 `CandidateSearchTest`, `SearchQualityTest`, `RouteRequestValidationTest`, `RouteRequestResolverTest`,
-`RouteFingerprintTest` · **Code:** `RouteOffer`, `RouteRequestResolver`, `RoutePlans`, `ShipResult`
+`RouteFingerprintTest`, `RouteDescriberTest`, `FlightsTest`, `TradeRouteTest`, `SavedRouteServiceTest`,
+`V802CautiousProfitMigrationTest` · **Code:** `RouteOffer`, `RouteRequestResolver`, `RoutePlans`,
+`ShipResult`, `CautiousEarnings`, `FlownRoute`, V802
 
 ### Route jobs
 
@@ -2703,7 +2722,7 @@ Recorded in
 - An operation shows the routes of its linked missions read only, under the operation's visibility
   (REQ-ORG-027); it has no routes of its own. A mission the reader may not see is left out, name
   included, and a mission without a route is not listed. The list shows the stored figures: name,
-  stop sequence, number of ships, profit, duration and profit per hour.
+  stop sequence, number of ships, expected and cautious profit, duration and profit per hour.
 
 **Acceptance**
 

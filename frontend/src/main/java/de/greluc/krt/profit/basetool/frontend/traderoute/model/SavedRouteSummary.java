@@ -37,6 +37,8 @@ import java.util.UUID;
  * @param profit its profit in aUEC when it was last computed
  * @param seconds its duration then; {@code null} when unknown
  * @param profitPerHour its profit per hour then; {@code null} when unknown
+ * @param cautiousProfit its profit with the safety margin (REQ-TRADE-200)
+ * @param cautiousProfitPerHour that profit per hour, or {@code null} when unknown
  * @param labelVersion the counter of name and note
  * @param contentVersion the counter of request and stops
  * @param createdAt when it was saved
@@ -55,6 +57,8 @@ public record SavedRouteSummary(
     BigDecimal profit,
     Double seconds,
     BigDecimal profitPerHour,
+    BigDecimal cautiousProfit,
+    BigDecimal cautiousProfitPerHour,
     long labelVersion,
     long contentVersion,
     Instant createdAt,

@@ -128,7 +128,8 @@ class TradeRouteAnswerLimitsTest {
         1,
         BigDecimal.ONE,
         BigDecimal.TEN,
-        BigDecimal.valueOf(profit));
+        BigDecimal.valueOf(profit),
+        BigDecimal.ZERO);
   }
 
   @NotNull
