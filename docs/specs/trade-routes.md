@@ -1043,9 +1043,13 @@ Recorded in [ADR-0474](../adr/0474-convoy-routes-share-one-stop-sequence-with-ca
 
 #### REQ-TRADE-200 — A route is planned with a safety margin and told with both profits
 
+The decision and the measurements behind it are in
+[ADR-0504](../adr/0504-trade-routes-count-with-average-prices-and-a-margin-and-show-ranges-as-a-hint.md).
+
 - A request carries a **safety margin** in whole percent, 0 to 25; left out it is 5. Every channel,
   stored route and edit counts with the margin of its request.
-- The **expected price** of an offer is the one its terminal is expected to pay or ask. The **cautious
+- The **expected price** of an offer is UEX's average of its side, or the last reported price while there
+  is no average of the live game version (REQ-DATA-030), in hundredths of an aUEC. The **cautious
   price** is dearer by the margin for a purchase and cheaper by it for a sale, rounded to the hundredth of
   an aUEC against the member: a purchase up, a sale down.
 - The engine plans with the cautious prices alone: whether a trade earns, the cargo plan, the cash of
@@ -1057,14 +1061,22 @@ Recorded in [ADR-0474](../adr/0474-convoy-routes-share-one-stop-sequence-with-ca
   needed at the cautious prices.
 - **In a flight** the margin counts only for what is still to be traded. A traded job is exact, so with every
   tick the cautious profit comes closer to the expected one (REQ-TRADE-139).
+- The form offers the margin first under "Daten & Bewertungen", keeps it per browser like the filters
+  (REQ-TRADE-027), and the summaries name it when it is not 5.
 - The lists of saved, shared, unit and mission routes and the data export hold both profits. A route stored
   without the cautious figures was planned at the expected prices, which stand for both.
 - What is already paid or received is exact: cargo aboard counts with what it cost, whatever the margin
   (REQ-TRADE-066).
 - With a margin of 0 both prices are equal.
+- Each trade also keeps the **last reported price** of the moment the route was computed. No plan counts
+  with it; it is compared with today's when the route is opened (REQ-TRADE-085).
+- The age of a price stays that of its last report (REQ-TRADE-004), whatever reports the average holds.
 
 **Acceptance**
 
+- [x] An offer counts with the average of its side and without one with the last reported price; a side
+  without a positive last reported price is no offer.
+- [x] The profit calculator and an offer count with the same price.
 - [x] A purchase is rounded up and a sale down.
 - [x] With 1,000,000 aUEC and 10,000 aUEC per SCU a margin of 4 % buys 96 SCU, not 100.
 - [x] A trade that gains 10 % is planned at 4 % and not at 5 %.
@@ -1072,15 +1084,18 @@ Recorded in [ADR-0474](../adr/0474-convoy-routes-share-one-stop-sequence-with-ca
 - [x] Cargo aboard keeps its cost.
 - [x] Alternatives and onward flights are ranked by the cautious profit and tell both.
 - [x] A margin below 0 or above 25 is refused; a request without one counts with 5 %.
+- [x] The form keeps a margin of 0 as 0.
 - [x] A search with a margin finds the routes of a market whose expected prices are the cautious ones.
 - [x] A route tells both earnings, of all ships and of each one.
 - [x] A ticked job takes its margin out of the flight's cautious profit, at the paid price.
 - [x] A route stored without the cautious figures tells the expected ones for both, also in its list.
 
-**Enforced by:** `RouteOfferTest`, `RoutePlanTest`, `UnderwayRouteTest`, `RouteEditorTest`,
+**Enforced by:** `RouteOffersTest`, `OutdatedAverageIntegrationTest`, `RouteOfferTest`,
+`RoutePlanTest`, `UnderwayRouteTest`, `RouteEditorTest`,
 `CandidateSearchTest`, `SearchQualityTest`, `RouteRequestValidationTest`, `RouteRequestResolverTest`,
 `RouteFingerprintTest`, `RouteDescriberTest`, `FlightsTest`, `TradeRouteTest`, `SavedRouteServiceTest`,
-`V802CautiousProfitMigrationTest` · **Code:** `RouteOffer`, `RouteRequestResolver`, `RoutePlans`,
+`V802CautiousProfitMigrationTest`, `:frontend:testRouteRequestJs`, `:frontend:testRouteResultJs` ·
+**Code:** `RouteOffer`, `RouteRequestResolver`, `RoutePlans`,
 `ShipResult`, `CautiousEarnings`, `FlownRoute`, V802
 
 ### Route jobs
@@ -1536,7 +1551,8 @@ need the plan itself, so they wait until the route is planned anew.
 #### REQ-TRADE-055 — A candidate line shows its figures first and its reasons on expanding
 
 - A line shows rank, terminal with its marks and place line, the rank value ("≈ mit Weiterflug" or
-  "bis hier" with its unit; under "Mit Weiterflug" the line "Weiter ≈ +Gewinn → Ort" or "kein
+  "bis hier" with its unit; under a margin "vorsichtig …" first, as the list ranks
+  by it, then "erwartet …"; under "Mit Weiterflug" the line "Weiter: ≈ Gewinn → Ort" or "kein
   lohnender Weiterflug"), Δ Gewinn, Δ Dauer, aUEC/h (Gewinn where the rank value is already aUEC/h),
   danger and bugs as means ("?" while too few members reported, REQ-TRADE-125), "Anhängen" and an
   expand toggle.
@@ -1975,13 +1991,15 @@ new state changes only what differs, so the focus and opened parts stay (REQ-FE-
 
 #### REQ-TRADE-075 — The result shows tabs, a route card, key figures and warnings
 
-- Tabs "Beste Route", "Alternative 1…4", each with aUEC/h, duration and stop count; on phones only
+- Tabs "Beste Route", "Alternative 1…4", each with aUEC/h (expected, then "vorsichtig …"), duration
+  and stop count; on phones only
   the name and "n Stopps".
 - The route card: the stop sequence as title (REQ-TRADE-079), the ship or "Konvoi · n Schiffe", and
   the actions CTA "Speichern" (then "Gespeichert"), outline "Losfliegen", ghost "Teilen", ghost "Für
   Einheit". Their dialogs and pages are in the saved, shared, unit-route and flight sections.
-- Six key-figure tiles: Gewinn (with revenue), Pro Stunde, Dauer (with "n Stopps" and round trip),
-  Kapital nötig (peak outlay), Bestand reicht ~n× (with planned runs), Ältester Preis (its age, with
+- Six key-figure tiles: Gewinn and Pro Stunde (each expected, below it "vorsichtig …"), Dauer (with
+  "n Stopps" and round trip), Kapital nötig (peak outlay, "mit Sicherheitsaufschlag" under one),
+  Bestand reicht ~n× (with planned runs), Älteste Meldung (its age, with
   "veraltet" when it is stale; the status line above names the time of the last price sync as
   Datenstand). The objective's tile is accented; "≈" prefixes every duration and every rate of a
   route, here as in the mission tab, on the operation and in the lists of routes. On phones two tiles
@@ -1991,11 +2009,17 @@ new state changes only what differs, so the focus and opened parts stay (REQ-FE-
   estimated duration with its reasons, a chosen loadout that is gone with what counts instead (an
   opened route names both among its deviations), factory parts standing in, an estimated hold, active
   marks, missing forced terminals, and the deadline or stop hint.
-- In a convoy a per-ship table (capital needed, revenue, profit, aUEC/h) with the convoy total.
+- A table per ship (capital needed, revenue, profit, cautious profit, aUEC/h), for a convoy with its
+  total.
+- An expected value stands first and large, the cautious one beside or below it, always with its word;
+  a cautious loss has the warning tint. Where both are equal, as with a margin of 0, only the expected
+  one stands there (REQ-TRADE-200).
+- A search with a margin that finds nothing names the margin and that a smaller one may help.
 
 **Acceptance**
 
 - [x] Each warning kind appears exactly when its condition holds.
+- [x] Without a margin no cautious value shows; a cautious loss is tinted.
 
 #### REQ-TRADE-076 — The stop timeline shows each stop, its cargo and each leg
 
@@ -2005,24 +2029,31 @@ new state changes only what differs, so the focus and opened parts stay (REQ-FE-
   refuelling, armistice and monitoring, struck through where absent; the forced marker; danger and
   bugs with mean, members and age of the newest report, "Noch zu wenige Meldungen" below the minimum
   count; the member's own reports ("n eigene Meldungen").
-- Cargo lines, sales first: side (Verkauf, Kauf), commodity with its markers, SCU, aUEC/SCU, sum,
-  price age, availability with members, and the mark action. In a convoy each line shows the split
+- Cargo lines, sales first: side (Verkauf, Kauf), commodity with its markers, SCU, the expected
+  aUEC/SCU, sum; then, muted, the last reported price with its age ("zuletzt 3.900 · vor 2 Tagen", the
+  age alone when the plan counts with that price), the cautious price, a known range ("Schwankung
+  3.700–3.900", "bisher unverändert", REQ-TRADE-199) and "Preis von vor dem Patch"; then stock or
+  demand, availability with members, and the mark action. In a convoy each line shows the split
   per ship and the stop adds a shopping list per ship ("fliegt mit, lädt nichts" for a ship without
   a job).
+- Unknown ranges are told once per route, above the timeline: "Schwankung noch für keinen Preis
+  bekannt" or "Schwankung bei 3 von 8 Preisen bekannt"; nothing while all are known. A stop never
+  says that its range is unknown.
 - The stop time with its parts: overhead + loading by mode + convoy surcharge × further loading
   ships; the auto-load fee "nicht abgezogen".
 - A leg: duration with "≈" (REQ-TRADE-009) and, where the reader may know a reason, the marker
   "≈ geschätzt" with the reason as tooltip, Gm, jumps with the crossing constant,
   aboard / hold, the gateway sequence of a cross-system leg, and the detour box (REQ-TRADE-030).
-- On phones a cargo line stacks in three rows (side and commodity; SCU, price, sum; age,
-  availability, action).
+- On phones a cargo line stacks: side and commodity; SCU, price, sum; the price facts one below the
+  other; stock, availability, action.
 - Tablet and desktop show every stop tile as it is, up to the route limit.
 
 **Acceptance**
 
 - [x] A 10-stop route renders on a 360 px phone without sideways scrolling.
+- [x] A known range shows at its stop, unknown ones once for the route.
 
-**Enforced by:** `TradeRoutesE2eTest`
+**Enforced by:** `TradeRoutesE2eTest`, `:frontend:testRouteResultJs`
 
 #### REQ-TRADE-077 — Markers share one label shape with a tint per meaning
 
@@ -2238,8 +2269,12 @@ routes page and route pages below.
 - **A hangar ship left with 0 SCU by its loadout**, or with less than its reserve, is a hard deviation
   of the whole route: the old snapshot stays, the route is "nicht berechenbar", and the ship does not
   drop out of its convoy. A ship that cannot fly for another reason (REQ-TRADE-084) is one as well.
-- A **price change** is highlighted from 10 % (`traderoute.deviation.price-change-percent`); a
-  smaller one shows as numbers only.
+- A trade's expected price is compared with today's expected one and its last reported price with
+  today's last reported one, never one with the other. A route stored without the last reported price
+  compares the price it was planned with.
+- A **price change** is highlighted when one of the two changed by 10 %
+  (`traderoute.deviation.price-change-percent`); a smaller one shows as numbers only. The mission
+  list's largest price change takes the larger of both as well, since an average damps a jump.
 - New cargo lines, passed-over avoidances and changed detours are hints.
 - Saved, shared, unit and mission routes share this comparison; each compares with its own stored
   snapshot or plan.
@@ -2248,6 +2283,8 @@ routes page and route pages below.
 
 - [x] Each hard case marks its stop; a ship with 0 SCU makes the route "nicht berechenbar".
 - [x] A 9 % price change shows as numbers only; a 10 % change is highlighted.
+- [x] A jump of the last reported price is highlighted though the average hardly moved, and the other
+  way round.
 - [x] A trade the member's own filters keep out is named as filtered out.
 - [x] An offer that covers one run of the plan is no deviation.
 
@@ -2894,10 +2931,11 @@ in both message bundles. Phone means up to 768 px.
   row opens the route.
 - **Gespeichert:** last opened first; name, stop sequence (REQ-TRADE-079) and note; a marker when the
   last open could not compute a stop or a hangar ship fell back to its type; ships; aUEC/h as of the
-  last open; last opened. Row actions Teilen, Umbenennen and Löschen. "n von 50 Plätzen", a warning
-  at 50.
+  last open with the cautious one below; last opened. Row actions Teilen, Umbenennen and Löschen.
+  "n von 50 Plätzen", a warning at 50.
 - **Einheitsrouten:** unit badge, "eingetragen von" ("(du)" for the viewer's own, "ehemaliges
-  Mitglied" without a contributor), ships as types, aUEC/h and the snapshot's age. Every reader gets
+  Mitglied" without a contributor), ships as types, aUEC/h with the cautious one below and the snapshot's age.
+  Every reader gets
   "Als meine Route speichern" and Teilen; whoever may manage the entry also Umbenennen and Löschen.
   "n von 100" per unit, and the rights as a hint line.
 - **Von mir geteilt:** name, stop sequence, code, ships, shared at; "Link kopieren", "Code kopieren"
@@ -3053,8 +3091,9 @@ in both message bundles. Phone means up to 768 px.
 
 - A tab "Routen n" after "Finanzen & Auszahlung"; head "Routen des Einsatzes", "n von 10" and the
   note that the stored plan is the briefing; for a mission manager "Route hinzufügen".
-- A **route tile**: order number, name, stop sequence, the fleet as unit badges with ships, Gewinn,
-  Dauer and aUEC/h of the stored plan, markers ("Preis geändert −n %", "Flotte geändert", "keine
+- A **route tile**: order number, name, stop sequence, the fleet as unit badges with ships, Gewinn
+  with the cautious one, Dauer and aUEC/h of the stored plan, markers ("Preis geändert −n %", "Flotte
+  geändert", "keine
   Flotte gewählt"); for managers ↑ and ↓; "Plan anzeigen".
 - **Expanded:** the stored plan and the recomputation as two tabs with the tiles and the deviation
   box,
@@ -3916,7 +3955,8 @@ and channel shows the same state. The decision is recorded in
 
 #### REQ-TRADE-142 — A flight shows earned plus planned profit
 
-The money line reads "Verdient + noch geplant = <total> aUEC", with "Ladung an Bord: n aUEC
+The money line reads "Verdient + noch geplant = <total> aUEC", "vorsichtig …" under a margin, with "Ladung an
+Bord: n aUEC
 Einkaufswert" beside it.
 
 **Acceptance**

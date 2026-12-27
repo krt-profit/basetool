@@ -368,7 +368,7 @@ test('the tile of the objective is accented and every duration is marked as an e
     assert.match(figures('FASTEST', { seconds: null }), /value">duration\.unknown/);
 });
 
-test('a convoy adds a table per ship with its total, a single ship none', () => {
+test('a convoy adds its total to the table per ship, a single ship none', () => {
     const share = { capital: 1, revenue: 2, profit: 1, profitPerHour: 1 };
     const convoy = route(plain().stops, { ships: [share, share] });
     const card = (shown, ships) =>
@@ -383,7 +383,9 @@ test('a convoy adds a table per ship with its total, a single ship none', () => 
         card(convoy, [{ shipTypeId: 'cutlass' }, { shipTypeId: 'cutlass' }]),
         /convoy\.total/,
     );
-    assert.doesNotMatch(card(plain(), [{ shipTypeId: 'cutlass' }]), /convoy\.total/);
+    const single = card(plain(), [{ shipTypeId: 'cutlass' }]);
+    assert.match(single, /ship\.table.*figure\.revenue.*1\.500 aUEC/s);
+    assert.doesNotMatch(single, /convoy\.total/);
 });
 
 test('the cargo aboard follows purchases and sales', () => {
@@ -596,5 +598,108 @@ test('the timeline shows a deviation on its line', () => {
     assert.match(
         text({ commodityId: 'spice', commodityName: 'Spice', kinds: ['SOLD_OUT'] }),
         /route-cargo--dropped.*?<s>.*?Spice.*?deviation\.SOLD_OUT/,
+    );
+});
+
+/** What a route of these tests earns with a safety margin. */
+const CAUTIOUS = { profit: 740, revenue: 1400, profitPerHour: 2960 };
+
+/** Draws the card of a route that was planned with a safety margin. */
+function planned(shown, safetyMarginPercent = 5) {
+    const request = { objective: 'PROFIT_PER_HOUR', safetyMarginPercent };
+    const source = { route: shown, job: job([shown], { request }), choices, ratings: NO_RATINGS };
+    return String(routeCard(source, []));
+}
+
+test('the cautious profit stands beside the expected one in tiles, tabs and the table', () => {
+    const share = { capital: 500, revenue: 1500, profit: 1000, profitPerHour: 4000 };
+    const shown = route(plain().stops, {
+        cautious: CAUTIOUS,
+        ships: [{ ...share, cautious: CAUTIOUS }],
+    });
+    const card = planned(shown);
+
+    assert.match(card, /data-figure="profit".*?1\.000 aUEC.*?cautious&lt;740 aUEC/s);
+    assert.match(card, /data-figure="perHour".*?≈\u00a04\.000.*?cautious&lt;≈\u00a02\.960 aUEC/s);
+    assert.match(card, /figure\.capital\.margin/);
+    assert.match(card, /<th scope="col">figure\.cautious.*<td[^>]*>740 aUEC<\/td>/s);
+    assert.match(String(routeTabs([shown, shown], 0)), /4\.000.*cautious&lt;≈\u00a02\.960/);
+});
+
+test('without a margin only the expected figures show', () => {
+    const same = { profit: 1000, revenue: 1500, profitPerHour: 4000 };
+    const card = planned(route(plain().stops, { cautious: same }), 0);
+
+    assert.doesNotMatch(card, /cautious/);
+    assert.match(card, /figure\.capital\.hint/);
+});
+
+test('a cautious loss stands in the warning tint', () => {
+    const lossy = { ...CAUTIOUS, profit: -20 };
+
+    assert.match(
+        planned(route(plain().stops, { cautious: lossy })),
+        /class="text-warning">cautious&lt;-20 aUEC/,
+    );
+});
+
+/** Draws a route with a purchase and a sale. */
+const priced = (purchase, sale = {}) =>
+    planned(route([stop('a', [trade('PURCHASE', purchase)]), stop('b', [trade('SALE', sale)])]));
+const UNKNOWN_RANGE = { state: 'UNKNOWN', low: null, high: null, beforePatch: false };
+
+test('a stop tells the last price, the cautious one and a known range', () => {
+    const card = priced({
+        price: 3858,
+        lastPrice: 3900,
+        cautiousPrice: 4050.9,
+        priceRange: { state: 'MOVED', low: 3700, high: 3900, beforePatch: true },
+    });
+
+    assert.match(
+        card,
+        /3\.858 aUEC&#x2F;SCU.*price\.last&lt;3\.900\|.*? · age\..*cautious&lt;4\.050,9\|.*price\.range&lt;3\.700\|3\.900&gt;.*price\.beforePatch/s,
+    );
+    assert.doesNotMatch(card, /price\.unmoved/);
+});
+
+test('a last price the plan counts with shows only its age', () => {
+    const card = priced({ price: 5, lastPrice: 5 }, { price: 5, lastPrice: 5 });
+
+    assert.match(card, /price\.age&lt;age\./);
+    assert.doesNotMatch(card, /price\.last/);
+});
+
+test('ranges nobody knows are told once for the whole route', () => {
+    const none = priced({ priceRange: UNKNOWN_RANGE }, { priceRange: UNKNOWN_RANGE });
+    assert.equal(none.match(/ranges\.none/g).length, 1);
+    assert.doesNotMatch(none, /price\.(range|unmoved)/);
+
+    const unmoved = { state: 'UNMOVED', low: 5, high: 5, beforePatch: false };
+    const some = priced({ priceRange: unmoved }, { priceRange: UNKNOWN_RANGE });
+    assert.match(some, /ranges\.some&lt;1\|2&gt;/);
+    assert.match(some, /price\.unmoved/);
+
+    assert.doesNotMatch(priced({ priceRange: unmoved }, { priceRange: unmoved }), /ranges\./);
+    assert.doesNotMatch(priced({}), /ranges\./);
+});
+
+test('a deviation tells the last price when that one changed more', () => {
+    const changed = {
+        lastPrice: { before: 100, now: 80, difference: -20, percent: -20 },
+        price: { before: 100, now: 98, difference: -2, percent: -2 },
+        priceHighlighted: true,
+    };
+    const deviations = { stops: [became(changed)] };
+
+    assert.match(
+        deviationGroups(opened(deviations)).prices[0],
+        /price\.last<100 → 80 aUEC\/SCU\|.*\(−20 %\)/,
+    );
+    assert.match(String(timeline(opened(deviations))), /before&lt;price\.last&lt;100\|.*?−20 %/);
+    const expected = { ...changed, price: { before: 100, now: 130, percent: 30 } };
+    assert.match(
+        deviationGroups(opened({ stops: [became(expected)] })).prices[0],
+        /Gold: 100 → 130 aUEC\/SCU \(\+30 %\)/,
     );
 });

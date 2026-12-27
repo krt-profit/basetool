@@ -26,7 +26,8 @@ import { showFrontendSuccessToast } from '/js/kernel/toast.js';
 import { openedFor, openOwnDialog } from '/js/traderoute/own-dialog.js';
 import { availabilityOf } from '/js/traderoute/rating-objects.js';
 import { sendReports } from '/js/traderoute/rating-report.js';
-import { decimal, money } from '/js/traderoute/route-format.js';
+import { cautiousFirst } from '/js/traderoute/route-cautious.js';
+import { decimal, money, signed } from '/js/traderoute/route-format.js';
 import { isEnded, JOB_EXPIRED, RouteJobs } from '/js/traderoute/route-job.js';
 import { boughtAt, crowdedOut } from '/js/traderoute/route-marks.js';
 import { refusalStatus, switchedOffStatus, workingStatus } from '/js/traderoute/route-status.js';
@@ -298,6 +299,7 @@ export class MarkDialog {
                         sellTerminalName,
                         salePrice = 0,
                         profit,
+                        cautiousProfit,
                     },
                     index,
                 ) => {
@@ -305,7 +307,7 @@ export class MarkDialog {
                         `${decimal(scu)} SCU`,
                         `${decimal(purchasePrice, 2)} → ${decimal(salePrice, 2)} aUEC/SCU`,
                         ...(sale ? [] : [routeText('way.sellsAt', sellTerminalName ?? '')]),
-                        `+${money(profit)}`,
+                        cautiousFirst(profit, cautiousProfit, (value) => signed(value ?? 0, money)),
                     ];
                     const text = krtHtml`<strong>${sale ? sellTerminalName : commodityName}</strong> <span class="text-muted">${facts.join(
                         ' · ',

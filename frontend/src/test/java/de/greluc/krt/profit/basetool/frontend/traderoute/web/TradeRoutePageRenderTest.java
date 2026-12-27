@@ -157,6 +157,26 @@ class TradeRoutePageRenderTest {
   }
 
   @Test
+  void theListsShowWhatARouteEarnsAnHourExpectedAndCautiously() throws Exception {
+    stored(List.of(saved("Morgenrunde", null)), List.of());
+    unitRoutes(List.of(unitRoute("Ada", true, true)), 12);
+
+    assertThat(page("/trade-routes/routes"))
+        .contains("\u2248\u00a04.000", ">vorsichtig \u2248\u00a03.800<")
+        .doesNotContain("cell-sub text-warning");
+    assertThat(page("/trade-routes/routes?tab=unit")).contains(">vorsichtig \u2248\u00a03.800<");
+  }
+
+  @Test
+  void aCautiousLossIsMarkedAndTheSameFigureIsNotRepeated() throws Exception {
+    stored(List.of(saved("Knapp", null, "-200"), saved("Ohne Aufschlag", null, "4000")), List.of());
+
+    assertThat(page("/trade-routes/routes"))
+        .containsOnlyOnce(">vorsichtig ")
+        .contains("<span class=\"cell-sub text-warning\">vorsichtig \u2248\u00a0-200</span>");
+  }
+
+  @Test
   void aRouteThatDidNotComputeAtItsLastOpeningIsMarked() throws Exception {
     stored(List.of(saved("Alt", "NOT_COMPUTABLE")), List.of());
 
@@ -488,6 +508,11 @@ class TradeRoutePageRenderTest {
   }
 
   private static @NotNull SavedRouteSummary saved(@NotNull String name, @Nullable String lastOpen) {
+    return saved(name, lastOpen, "3800");
+  }
+
+  private static @NotNull SavedRouteSummary saved(
+      @NotNull String name, @Nullable String lastOpen, @NotNull String cautiousPerHour) {
     return new SavedRouteSummary(
         ROUTE,
         name,
@@ -499,7 +524,7 @@ class TradeRoutePageRenderTest {
         900.0,
         BigDecimal.valueOf(4_000),
         BigDecimal.valueOf(950),
-        BigDecimal.valueOf(3_800),
+        new BigDecimal(cautiousPerHour),
         3,
         4,
         OPENED,

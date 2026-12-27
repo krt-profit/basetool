@@ -117,6 +117,7 @@ test('every value of a request has its control in the form', async () => {
     await choose(page, '#route-max-bugs', '3');
     await choose(page, '#route-min-availability', '50');
     await choose(page, '#route-planned-runs', '3');
+    await choose(page, '#route-safety-margin', '0');
     note();
     await set('objective', 'FASTEST');
     await choose(page, '#route-minimum-profit', '5000');
@@ -179,6 +180,25 @@ test('a kept number above the limit of today is cut to it, and the form says so'
     await choose(page, '#route-planned-runs', '500');
     assert.deepEqual(lines(), ['cut.plannedRuns<100|{1}>']);
     assert.equal(page.kept().draft.timeLimitMinutes, 90);
+});
+
+test('the safety margin stays between 0 and 25 percent, an empty field is the usual one', async () => {
+    const page = await formWith({ ships: [TYPE], safetyMarginPercent: 0 });
+    const margin = page.document.getElementById('route-safety-margin');
+    const kept = async (value) => {
+        await choose(page, '#route-safety-margin', value);
+        return page.kept().draft.safetyMarginPercent;
+    };
+
+    assert.equal(margin.value, '0');
+    assert.equal(await kept('10'), 10);
+    assert.equal(await kept('0'), 0);
+    assert.equal(await kept('40'), 25);
+    assert.match(
+        page.document.getElementById('route-cut-margin').textContent,
+        /^cut\.safetyMarginPercent<25\|/,
+    );
+    assert.equal(await kept(''), 5);
 });
 
 test('the limits on ratings are those a request may name', async () => {

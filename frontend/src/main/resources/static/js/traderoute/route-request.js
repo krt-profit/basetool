@@ -48,6 +48,7 @@
  * @property {{ connections: { gatewayOrbitId: string, otherGatewayOrbitId: string }[],
  *     starSystemIds: string[] }} avoided what the route must not take
  * @property {number} plannedRuns how often the route is to be flown
+ * @property {number} safetyMarginPercent how much dearer a purchase and cheaper a sale is planned
  */
 
 /** @typedef {'PROFIT_PER_HOUR' | 'MAX_PROFIT' | 'FASTEST'} Objective */
@@ -63,6 +64,9 @@ export const OBJECTIVES = /** @type {Objective[]} */ (['PROFIT_PER_HOUR', 'MAX_P
 
 /** The stop count of a fresh form. */
 const FRESH_STOPS = 3;
+
+/** The safety margin of a fresh form, in percent. */
+export const FRESH_MARGIN = 5;
 
 /** The fewest stops of a route. */
 export const LEAST_STOPS = 2;
@@ -103,6 +107,7 @@ export function freshDraft() {
         },
         avoided: { connections: [], starSystemIds: [] },
         plannedRuns: 1,
+        safetyMarginPercent: FRESH_MARGIN,
     };
 }
 
@@ -138,6 +143,16 @@ function over(fresh, given) {
  */
 export function draftOf(request) {
     return over(freshDraft(), request);
+}
+
+/**
+ * Reads the safety margin a route was planned with.
+ *
+ * @param {RouteRequest | null | undefined} request its request
+ * @returns {number} the margin in percent, a fresh form's when the request names none
+ */
+export function marginOf(request) {
+    return request?.safetyMarginPercent ?? FRESH_MARGIN;
 }
 
 /**

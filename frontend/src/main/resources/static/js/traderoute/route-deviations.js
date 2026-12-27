@@ -29,6 +29,7 @@ import {
     rate,
     signed,
 } from '/js/traderoute/route-format.js';
+import { perScu, tellingChange } from '/js/traderoute/route-prices.js';
 import { goneLoadoutText, shipLabel } from '/js/traderoute/route-timeline.js';
 import { refusedText, routeText } from '/js/traderoute/route-text.js';
 
@@ -113,13 +114,13 @@ export function tradeTexts({ side, commodityName, kinds = [], plannedScu = 0, re
  * Describes the price of a trade beside its old one.
  *
  * @param {TradeDeviation} trade the trade
- * @returns {string} old and new price with the change
+ * @returns {string} old and new price with the change, of the kind that changed more
  */
-function priceText({ side, commodityName, price = {} }) {
-    const write = (/** @type {number | null | undefined} */ value) => decimal(value ?? 0, 2);
-    return `${routeText(`side.${side}`)} ${commodityName}: ${write(price.before)} → ${write(
-        price.now,
-    )} aUEC/SCU (${signed(price.percent ?? 0, (value) => decimal(value, 1))} %)`;
+function priceText(trade) {
+    const { change, write } = tellingChange(trade);
+    const prices = write(`${perScu(change.before)} → ${perScu(change.now)} aUEC/SCU`);
+    const percent = signed(change.percent ?? 0, (value) => decimal(value, 1));
+    return `${routeText(`side.${trade.side}`)} ${trade.commodityName}: ${prices} (${percent} %)`;
 }
 
 /**

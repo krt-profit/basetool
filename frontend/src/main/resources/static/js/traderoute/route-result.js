@@ -20,11 +20,14 @@
 /** The result of a route job: tabs, route card, key figures, warnings and convoy (REQ-TRADE-075). */
 
 import { krtHtml } from '/js/kernel/krt-html.js';
+import { besideExpected, isCautious } from '/js/traderoute/route-cautious.js';
 import { age, estimatedDuration, estimatedRate, money } from '/js/traderoute/route-format.js';
 import { changeBlock } from '/js/traderoute/route-changes.js';
 import { mapsPlace } from '/js/traderoute/route-maps.js';
 import { label, marker } from '/js/traderoute/route-markers.js';
 import { comparedFigures, deviationBox, refusalBox } from '/js/traderoute/route-deviations.js';
+import { rangeNote } from '/js/traderoute/route-prices.js';
+import { marginOf } from '/js/traderoute/route-request.js';
 import { driveEstimates, shipLabel, timeline } from '/js/traderoute/route-timeline.js';
 import { countText, routeText } from '/js/traderoute/route-text.js';
 import { warningsOf } from '/js/traderoute/route-warnings.js';
@@ -75,16 +78,18 @@ export function tabName(index, built) {
 export function routeTabs(routes, shown, edited = [], built = false) {
     if (routes.length < 2 && !built) return null;
     return krtHtml`<div class="tab-nav route-tabs" role="tablist" aria-label="${routeText('tabs')}">${routes.map(
-        ({ profitPerHour, profit, seconds, stops = [] }, index) => {
+        ({ profitPerHour, profit, cautious, seconds, stops = [] }, index) => {
             const active = index === shown;
+            const timed = typeof profitPerHour === 'number';
+            const careful = timed
+                ? besideExpected(profitPerHour, cautious?.profitPerHour, estimatedRate)
+                : besideExpected(profit, cautious?.profit);
             return krtHtml`<button type="button" class="tab${active ? ' active' : ''}" role="tab" id="route-tab-${index}" aria-controls="route-card" aria-selected="${active}" tabindex="${active ? 0 : -1}" data-route-tab="${index}"><span>${tabName(
                 index,
                 built,
             )}</span>${edited.includes(index) && !built ? krtHtml` ${marker('edited')}` : ''} <span class="route-tabs__figures">${
-                profitPerHour === null || profitPerHour === undefined
-                    ? money(profit)
-                    : estimatedRate(profitPerHour)
-            } · ${estimatedDuration(seconds)}</span> <span class="tab-count">${countText(
+                timed ? estimatedRate(profitPerHour) : money(profit)
+            }${careful && krtHtml` · ${careful}`} · ${estimatedDuration(seconds)}</span> <span class="tab-count">${countText(
                 'stops',
                 stops.length,
             )}</span></button>`;
@@ -99,21 +104,26 @@ export function routeTabs(routes, shown, edited = [], built = false) {
  * @returns {KrtHtml} the tiles, the objective's accented
  */
 export function keyFigures({ route, job }) {
-    const { profit, revenue, profitPerHour, seconds, stops = [], roundTrip, capital } = route;
+    const { profit, profitPerHour, cautious, seconds, stops = [], roundTrip, capital } = route;
     const { runsCovered, oldestPriceAt } = route;
     const about = FIGURE_OF[job.request?.objective ?? 'PROFIT_PER_HOUR'];
     const stale = stops.some(({ trades = [] }) => trades.some((trade) => trade.age === 'STALE'));
     const planned = job.request?.plannedRuns ?? 1;
+    const capitalHint = marginOf(job.request) > 0 ? 'figure.capital.margin' : 'figure.capital.hint';
     /** @type {[string, string, string | KrtHtml][]} */
     const figures = [
-        ['profit', money(profit), routeText('figure.revenue', money(revenue))],
-        ['perHour', estimatedRate(profitPerHour), ''],
+        ['profit', money(profit), besideExpected(profit, cautious?.profit)],
+        [
+            'perHour',
+            estimatedRate(profitPerHour),
+            besideExpected(profitPerHour, cautious?.profitPerHour, estimatedRate),
+        ],
         [
             'duration',
             estimatedDuration(seconds),
             countText('stops', stops.length) + (roundTrip ? ` · ${routeText('roundTrip')}` : ''),
         ],
-        ['capital', money(capital), routeText('figure.capital.hint')],
+        ['capital', money(capital), routeText(capitalHint)],
         [
             'runs',
             typeof runsCovered === 'number' ? `~${runsCovered}×` : '–',
@@ -134,18 +144,24 @@ export function keyFigures({ route, job }) {
 }
 
 /**
- * Renders what each ship of a convoy needs and earns.
+ * Renders what each ship needs and earns.
  *
  * @param {TimelineSource} source what the route is drawn from
- * @returns {KrtHtml | null} the table with the total, or null for a single ship
+ * @returns {KrtHtml | null} the table, with the total of a convoy, or null when the route names no ship
  */
-function convoyTable(source) {
+function earningsTable(source) {
     const { route } = source;
-    const { ships = [], capital, revenue, profit, profitPerHour } = route;
-    if (ships.length < 2) return null;
-    const columns = ['capital', 'revenueShort', 'profit', 'perHour'].map((key) =>
-        routeText(`figure.${key}`),
-    );
+    const { ships = [], profit, cautious } = route;
+    if (ships.length === 0) return null;
+    const convoy = ships.length > 1;
+    const careful = isCautious(profit, cautious?.profit);
+    const columns = [
+        'capital',
+        'revenue',
+        'profit',
+        ...(careful ? ['cautious'] : []),
+        'perHour',
+    ].map((key) => routeText(`figure.${key}`));
     const row = (
         /** @type {string} */ name,
         /** @type {ApiDto<'TradeRouteShare'>} */ share,
@@ -155,6 +171,7 @@ function convoyTable(source) {
             money(share.capital),
             money(share.revenue),
             money(share.profit),
+            ...(careful ? [money(share.cautious?.profit)] : []),
             estimatedRate(share.profitPerHour),
         ];
         return krtHtml`<tr${role ? krtHtml` class="${role}"` : ''}><td>${name}</td>${values.map(
@@ -162,12 +179,12 @@ function convoyTable(source) {
         )}</tr>`;
     };
     return krtHtml`<section class="card card--flush"><table class="data-table data-table--stack"><caption class="visually-hidden">${routeText(
-        'convoy.table',
+        convoy ? 'convoy.table' : 'ship.table',
     )}</caption><thead><tr><th scope="col">${routeText('ship')}</th>${columns.map(
         (name) => krtHtml`<th scope="col">${name}</th>`,
     )}</tr></thead><tbody>${ships.map((share, index) =>
         row(shipLabel(source, index), share, source.fleet?.[index]?.own ? 'route-own' : ''),
-    )}${row(routeText('convoy.total'), { capital, revenue, profit, profitPerHour }, 'route-total')}</tbody></table></section>`;
+    )}${convoy ? row(routeText('convoy.total'), route, 'route-total') : ''}</tbody></table></section>`;
 }
 
 /**
@@ -209,7 +226,7 @@ function driveVersions(ships) {
  * @param {TimelineSource} source what the route is drawn from
  * @param {RouteButton[]} buttons what the member can do with it, the main action first
  * @param {number | null} [tab] the position of its tab, null without tabs
- * @returns {KrtHtml} the card with figures, warnings, convoy and timeline
+ * @returns {KrtHtml} the card with figures, warnings, earnings and timeline
  */
 export function routeCard(source, buttons, tab = null) {
     const { route, job, editing, mapped } = source;
@@ -244,8 +261,9 @@ export function routeCard(source, buttons, tab = null) {
                   )}</ul>`
                 : ''
         }
-        ${convoyTable(source)}
+        ${earningsTable(source)}
         <h3 class="section-title">${routeText('timeline')}</h3>
+        ${rangeNote(route.stops ?? [])}
         ${editing?.pins}
         ${timeline(source)}
     </section>`;

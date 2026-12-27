@@ -38,6 +38,7 @@ import { askedFor, isEnded, isHeld, jobsUrl, RouteJobs } from '/js/traderoute/ro
 import { RouteMaps } from '/js/traderoute/route-maps.js';
 import { showPlaceSymbols } from '/js/traderoute/route-place-symbols.js';
 import { RouteRatings } from '/js/traderoute/route-ratings.js';
+import { marginOf } from '/js/traderoute/route-request.js';
 import { routeCard, routeTabs, tabName } from '/js/traderoute/route-result.js';
 import {
     jobStatus,
@@ -754,7 +755,11 @@ export class RouteView {
             const text = !job ? 'result.empty' : isEnded(job) ? 'result.none' : 'result.running';
             patchHtml(
                 result,
-                krtHtml`<div class="card route-empty"><p>${routeText(text)}</p></div>`,
+                krtHtml`<div class="card route-empty"><p>${routeText(text)}</p>${
+                    text === 'result.none' && marginOf(job?.request) > 0
+                        ? krtHtml`<p>${routeText('result.margin', marginOf(job?.request))}</p>`
+                        : ''
+                }</div>`,
             );
             this.revealShown();
             this.ports.onDrawn?.();
