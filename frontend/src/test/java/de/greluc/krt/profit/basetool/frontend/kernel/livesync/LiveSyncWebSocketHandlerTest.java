@@ -822,7 +822,53 @@ class LiveSyncWebSocketHandlerTest {
   }
 
   @Test
-  void subscribeWithoutAMark_isAnsweredAsMissedAndCountsNoFirstJoin() throws Exception {
+  void firstJoin_withoutAMark_isAnsweredAsMissedAndCountedAsUnknown() throws Exception {
+    FakeSession bob = openMultiplexedSession(oidcUser("user-2", "Bob"));
+
+    handler.handleTextMessage(
+        bob,
+        new TextMessage(
+            "{\"type\":\"subscribe\",\"topic\":\"" + operationTopic() + "\",\"first\":true}"));
+
+    assertThat(lastBroadcast(bob).get("missed").asBoolean()).isTrue();
+    assertThat(firstJoins("operation", MetricNames.FIRST_JOIN_UNKNOWN)).isEqualTo(1.0);
+  }
+
+  @Test
+  void firstJoin_afterAChangeDroppedByTheRoomsLimit_isAnsweredAsMissed() throws Exception {
+    String topic = operationTopic();
+    changeBeyondTheRoomsLimit(topic);
+    String page = markAfter(Duration.ofNanos(1_000));
+    double dropped = dropCounter(MetricNames.DROPPED_TOPIC_THROTTLED, "operation");
+    FakeSession alice = openMultiplexedSession(oidcUser("user-1", "Alice"));
+    handler.handleTextMessage(alice, changedFrame(topic, "overview"));
+    assertThat(dropCounter(MetricNames.DROPPED_TOPIC_THROTTLED, "operation"))
+        .isEqualTo(dropped + 1);
+    FakeSession bob = openMultiplexedSession(oidcUser("user-2", "Bob"));
+
+    handler.handleTextMessage(bob, subscribeFrame(topic, page));
+
+    assertThat(lastBroadcast(bob).get("missed").asBoolean()).isTrue();
+  }
+
+  @Test
+  void firstJoin_withAMarkFromBeforeTheChangesWereForgotten_isUnknown() throws Exception {
+    String topic = operationTopic();
+    String before = markAfter(Duration.ZERO);
+    handler.forgetChanges();
+    String after = markAfter(Duration.ofNanos(1_000));
+    FakeSession bob = openMultiplexedSession(oidcUser("user-2", "Bob"));
+
+    handler.handleTextMessage(bob, subscribeFrame(topic, before));
+    assertThat(lastBroadcast(bob).get("missed").asBoolean()).isTrue();
+    assertThat(firstJoins("operation", MetricNames.FIRST_JOIN_UNKNOWN)).isEqualTo(1.0);
+
+    handler.handleTextMessage(bob, subscribeFrame(topic, after));
+    assertThat(lastBroadcast(bob).get("missed").asBoolean()).isFalse();
+  }
+
+  @Test
+  void aLaterJoin_isAnsweredAsMissedAndCountsNoFirstJoin() throws Exception {
     FakeSession bob = openMultiplexedSession(oidcUser("user-2", "Bob"));
 
     handler.handleTextMessage(bob, subscribeFrame(operationTopic()));
@@ -1175,15 +1221,7 @@ class LiveSyncWebSocketHandlerTest {
     subscribe(subscriber, topic);
     subscriber.sent.clear();
 
-    int perPublisher = LiveSyncRateLimiter.CHANGED_BURST;
-    int publishers = (LiveSyncRateLimiter.TOPIC_CHANGED_BURST / perPublisher) + 2;
-    for (int p = 0; p < publishers; p++) {
-      FakeSession pub = openMultiplexedSession(oidcUser("pub-" + p, "P" + p));
-      for (int i = 0; i < perPublisher; i++) {
-        handler.handleTextMessage(pub, changedFrame(topic, "overview"));
-      }
-    }
-    int emitted = publishers * perPublisher;
+    int emitted = changeBeyondTheRoomsLimit(topic);
 
     assertThat(emitted).isGreaterThan(LiveSyncRateLimiter.TOPIC_CHANGED_BURST);
     assertThat(subscriber.sent.size()).isEqualTo(LiveSyncRateLimiter.TOPIC_CHANGED_BURST);
@@ -2129,7 +2167,11 @@ class LiveSyncWebSocketHandlerTest {
 
   private static TextMessage subscribeFrame(String topic, String since) {
     return new TextMessage(
-        "{\"type\":\"subscribe\",\"topic\":\"" + topic + "\",\"since\":\"" + since + "\"}");
+        "{\"type\":\"subscribe\",\"topic\":\""
+            + topic
+            + "\",\"first\":true,\"since\":\""
+            + since
+            + "\"}");
   }
 
   /**
@@ -2159,6 +2201,24 @@ class LiveSyncWebSocketHandlerTest {
         authorizer,
         deferred::add,
         clock);
+  }
+
+  /**
+   * Announces more changes of a room than its limit lets through, by as many pages as that takes.
+   *
+   * @param topic an operation's room
+   * @return the number of announcements
+   */
+  private int changeBeyondTheRoomsLimit(String topic) throws Exception {
+    int perPublisher = LiveSyncRateLimiter.CHANGED_BURST;
+    int publishers = (LiveSyncRateLimiter.TOPIC_CHANGED_BURST / perPublisher) + 2;
+    for (int p = 0; p < publishers; p++) {
+      FakeSession pub = openMultiplexedSession(oidcUser("pub-" + p, "P" + p));
+      for (int i = 0; i < perPublisher; i++) {
+        handler.handleTextMessage(pub, changedFrame(topic, "overview"));
+      }
+    }
+    return publishers * perPublisher;
   }
 
   private double firstJoins(String topicClass, String outcome) {

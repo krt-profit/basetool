@@ -51,7 +51,7 @@ final class LiveSyncChangeMemory {
   /** The ticks of each room's last change, the longest unchanged room first. */
   private final Map<String, Long> lastChanges = new LinkedHashMap<>();
 
-  /** The ticks of the youngest change dropped for lack of space; nothing is known up to here. */
+  /** Nothing is known up to these ticks. */
   private long forgottenUntil = -1;
 
   /** What the memory says about a room since a mark. */
@@ -113,6 +113,12 @@ final class LiveSyncChangeMemory {
     }
     Long changed = lastChanges.get(canonicalTopic);
     return changed == null || changed < since.ticks() ? Verdict.CURRENT : Verdict.CHANGED;
+  }
+
+  /** Forgets every change: every state read up to now is {@link Verdict#UNKNOWN}. */
+  synchronized void forgetAll() {
+    lastChanges.clear();
+    forgottenUntil = clock.now().ticks();
   }
 
   /**

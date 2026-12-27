@@ -340,6 +340,7 @@ public class LiveSyncWebSocketHandler extends TextWebSocketHandler {
               session,
               textValue(node, "topic"),
               booleanValue(node, "fallbackFirst"),
+              booleanValue(node, "first"),
               textValue(node, "since"));
       case "changed" -> handleMultiplexedChanged(session, node);
       case "focus", "blur", "heartbeat" -> handleMultiplexedPresence(session, node, type, userId);
@@ -473,6 +474,14 @@ public class LiveSyncWebSocketHandler extends TextWebSocketHandler {
   }
 
   /**
+   * Forgets when the rooms were told of changes, since the fan-out may have missed some: a page
+   * whose state is from before this moment reads again when it joins (REQ-FE-015).
+   */
+  void forgetChanges() {
+    rooms.forgetChanges();
+  }
+
+  /**
    * Publishes a server-originated {@code changed} signal (REQ-FE-015) to the local room and the
    * fan-out, e.g. for an anonymous guest order create; sections are whitelist-filtered.
    *
@@ -524,7 +533,7 @@ public class LiveSyncWebSocketHandler extends TextWebSocketHandler {
   /**
    * Relays a sanitised {@code changed} frame through the per-topic throttle: on success to the
    * local room (excluding {@code origin}) and the fan-out, otherwise counts a {@link
-   * MetricNames#DROPPED_TOPIC_THROTTLED} drop.
+   * MetricNames#DROPPED_TOPIC_THROTTLED} drop and notes the change for the pages that join later.
    *
    * @param topic the topic being published to
    * @param sections the sanitised, non-empty section keys
@@ -536,6 +545,7 @@ public class LiveSyncWebSocketHandler extends TextWebSocketHandler {
       @NotNull WebSocketSession origin) {
     if (!rateLimiter.allowTopicChanged(topic)) {
       rooms.droppedCounter(topic, MetricNames.DROPPED_TOPIC_THROTTLED).increment();
+      rooms.noteChange(topic);
       return;
     }
     rooms.relayChanged(topic, sections, origin);

@@ -227,6 +227,20 @@ final class LiveSyncRooms {
   }
 
   /**
+   * Notes a change nobody in the room is told of, so a page that joins later still learns of it.
+   *
+   * @param topic the changed room
+   */
+  void noteChange(@NotNull LiveSyncTopic topic) {
+    changes.note(topic.canonical());
+  }
+
+  /** Forgets every change noted so far. */
+  void forgetChanges() {
+    changes.forgetAll();
+  }
+
+  /**
    * Notes the change and sends a sanitised {@code changed} frame to every socket in the topic's
    * room except {@code origin}. The frame carries the first mark after the change.
    *

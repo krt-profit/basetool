@@ -114,6 +114,21 @@ class LiveSyncChangeMemoryTest {
   }
 
   @Test
+  void afterForgetting_everyRoomIsUnknownUpToThatMoment() {
+    LiveSyncMark before = clock.now();
+    memory.note("bank");
+    memory.forgetAll();
+    pass(Duration.ofNanos(1_000));
+    LiveSyncMark after = clock.now();
+
+    assertThat(memory.size()).isZero();
+    assertThat(verdict(before)).isEqualTo(LiveSyncChangeMemory.Verdict.UNKNOWN);
+    assertThat(verdict(after)).isEqualTo(LiveSyncChangeMemory.Verdict.CURRENT);
+    memory.note(ROOM);
+    assertThat(verdict(after)).isEqualTo(LiveSyncChangeMemory.Verdict.CHANGED);
+  }
+
+  @Test
   void aFreshClock_doesNotTellHowLongItHasBeenRunning() {
     Set<Long> firstTicks =
         IntStream.range(0, 20)

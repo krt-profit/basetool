@@ -109,23 +109,25 @@ final class LiveSyncPendingJoins {
   /**
    * What a page says about the age of its state.
    *
-   * @param named whether it said anything; a page that joins again after a lost connection does not
+   * @param firstJoin whether the page joins the room for the first time; it reads everything again
+   *     after any later join
    * @param mark the mark, or {@code null} when it named none or an unreadable one
    */
-  record Since(boolean named, @Nullable LiveSyncMark mark) {
+  record Since(boolean firstJoin, @Nullable LiveSyncMark mark) {
 
     /** A page that said nothing. */
     static final Since UNNAMED = new Since(false, null);
 
     /**
-     * Reads a subscribe frame's field.
+     * Reads a subscribe frame's fields.
      *
-     * @param raw the field, or {@code null} when absent
+     * @param firstJoin the frame's {@code first} field
+     * @param raw the frame's {@code since} field, or {@code null} when absent
      * @return what the page said
      */
     @NotNull
-    static Since of(@Nullable String raw) {
-      return raw == null ? UNNAMED : new Since(true, LiveSyncMark.parse(raw));
+    static Since of(boolean firstJoin, @Nullable String raw) {
+      return new Since(firstJoin, raw == null ? null : LiveSyncMark.parse(raw));
     }
 
     /**
@@ -138,10 +140,11 @@ final class LiveSyncPendingJoins {
     Since older(@NotNull Since other) {
       boolean comparable =
           mark != null && other.mark != null && mark.instance().equals(other.mark.instance());
-      if (!comparable) {
-        return new Since(named || other.named, null);
+      LiveSyncMark older = null;
+      if (comparable) {
+        older = mark.ticks() <= other.mark.ticks() ? mark : other.mark;
       }
-      return mark.ticks() <= other.mark.ticks() ? this : other;
+      return new Since(firstJoin || other.firstJoin, older);
     }
   }
 }

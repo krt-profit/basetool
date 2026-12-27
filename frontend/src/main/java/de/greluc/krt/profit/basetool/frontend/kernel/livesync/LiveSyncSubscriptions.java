@@ -115,6 +115,8 @@ final class LiveSyncSubscriptions {
    * @param rawTopic the frame's {@code topic} field, or {@code null} when absent
    * @param fallbackFirst the frame's {@code fallbackFirst} field; ignored for a class without a
    *     fallback read
+   * @param firstJoin the frame's {@code first} field: whether the page joins the room for the first
+   *     time
    * @param rawSince the frame's {@code since} field, the mark of the state the page shows, or
    *     {@code null} when absent
    */
@@ -122,6 +124,7 @@ final class LiveSyncSubscriptions {
       @NotNull WebSocketSession session,
       @Nullable String rawTopic,
       boolean fallbackFirst,
+      boolean firstJoin,
       @Nullable String rawSince) {
     LiveSyncTopic topic = LiveSyncTopic.parse(rawTopic);
     if (topic == null) {
@@ -142,7 +145,7 @@ final class LiveSyncSubscriptions {
           "Live-sync subscribe to topic {} dropped (per-session throttle)", topic.canonical());
       return;
     }
-    LiveSyncPendingJoins.Since since = LiveSyncPendingJoins.Since.of(rawSince);
+    LiveSyncPendingJoins.Since since = LiveSyncPendingJoins.Since.of(firstJoin, rawSince);
     LiveSyncPendingJoins pending = LiveSyncPendingJoins.of(session);
     if (subs.contains(topic.canonical())) {
       if (!pending.widen(topic, since)
@@ -518,8 +521,7 @@ final class LiveSyncSubscriptions {
 
   /**
    * Sends {@code subscribed} for a joined room: {@code missed} tells the page to read again, {@code
-   * mark} from when on it hears every change. Counts the answer when the page named its mark, which
-   * it does on a first join.
+   * mark} from when on it hears every change. Counts the answer to a first join.
    *
    * @param session the target session
    * @param topic the joined room
@@ -537,7 +539,7 @@ final class LiveSyncSubscriptions {
     root.put("missed", answer.verdict() != LiveSyncChangeMemory.Verdict.CURRENT);
     root.put("mark", answer.next().wire());
     send(session, root);
-    if (since.named()) {
+    if (since.firstJoin()) {
       firstJoinCounter(topic, answer.verdict()).increment();
     }
   }
