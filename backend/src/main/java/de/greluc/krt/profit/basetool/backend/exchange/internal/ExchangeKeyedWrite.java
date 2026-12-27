@@ -78,6 +78,16 @@ public class ExchangeKeyedWrite implements Persistable<UUID> {
   /** Whether the row is in the database already. */
   @Transient private boolean stored;
 
+  /**
+   * Returns the row's id, assigned before the insert.
+   *
+   * @return the id
+   */
+  @Override
+  public UUID getId() {
+    return id;
+  }
+
   @Override
   public boolean isNew() {
     return !stored;
