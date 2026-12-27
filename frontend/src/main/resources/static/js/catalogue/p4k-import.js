@@ -70,7 +70,7 @@ let uploading = false;
 const unconfirmedFiles = new Map();
 
 const jobPoll = createJobPoll({
-    read: () => readJobs(jobsUrl()),
+    read: () => readJobs(jobsUrl()).finally(() => markJobsBusy(false)),
     onJobs(jobs) {
         lastJobs = jobs;
         renderJobs(jobs);
@@ -196,7 +196,18 @@ function init() {
     if (applyCancelBtn) applyCancelBtn.addEventListener('click', cancelApply);
     if (!jobsBody) return;
     jobsBody.addEventListener('click', onJobsClick);
+    markJobsBusy(true);
     jobPoll.refresh();
+}
+
+/**
+ * Sets the loading state of the job list. Only the first read turns it on, so the list does not
+ * flicker with every read of the poll (REQ-UI-009).
+ *
+ * @param {boolean} busy whether the list waits for its first answer
+ */
+function markJobsBusy(busy) {
+    jobsBody?.setAttribute('aria-busy', String(busy));
 }
 
 function pickFile() {

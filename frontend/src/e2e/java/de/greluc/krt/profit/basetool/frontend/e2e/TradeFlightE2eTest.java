@@ -31,7 +31,6 @@ import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Playwright;
 import com.microsoft.playwright.Route;
 import java.util.List;
-import java.util.UUID;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeAll;
@@ -211,7 +210,7 @@ class TradeFlightE2eTest {
   /** Starts the flight of a mission route, which another tab of the mission shows until it ends. */
   @Test
   void theFlightOfAMissionShowsInItsTab() {
-    String name = "E2E Flight " + UUID.randomUUID();
+    String name = RoutePlannerSteps.unbrokenName("E2EFlight");
     String operation = new BackendSeeder().createOperation(USERNAME, PASSWORD, name);
     String tab = planner.createMission(name, operation);
     try (BrowserContext context = planner.signedIn(new Browser.NewContextOptions())) {
@@ -247,7 +246,7 @@ class TradeFlightE2eTest {
   /** Pins the head of a mission right below the page header that holds the bar of a flight. */
   @Test
   void theHeadOfAMissionPinsBelowTheBarOfAFlight() {
-    String name = "E2E Flight " + UUID.randomUUID();
+    String name = RoutePlannerSteps.unbrokenName("E2EFlight");
     String operation = new BackendSeeder().createOperation(USERNAME, PASSWORD, name);
     String tab = planner.createMission(name, operation);
     try (BrowserContext context =

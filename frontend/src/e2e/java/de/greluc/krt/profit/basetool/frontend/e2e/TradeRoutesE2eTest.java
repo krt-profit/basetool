@@ -152,7 +152,7 @@ class TradeRoutesE2eTest {
   /** Searches a route, saves it, sees it in another tab, shares it and opens it by its code. */
   @Test
   void aMemberSearchesSavesAndSharesARoute() {
-    String name = "E2E Route " + UUID.randomUUID();
+    String name = RoutePlannerSteps.unbrokenName("E2ERoute");
     try (BrowserContext context = planner.signedIn(new Browser.NewContextOptions())) {
       Page list = context.newPage();
       Page page = context.newPage();
@@ -428,7 +428,7 @@ class TradeRoutesE2eTest {
   /** Pulls a saved route into a mission, sees it in another tab and on the operation's page. */
   @Test
   void aSavedRouteJoinsAMissionAndShowsOnItsOperation() {
-    String name = "E2E Mission " + UUID.randomUUID();
+    String name = RoutePlannerSteps.unbrokenName("E2EMission");
     String operation = new BackendSeeder().createOperation(USERNAME, PASSWORD, name);
     String tab = planner.createMission(name, operation);
     try (BrowserContext context = planner.signedIn(new Browser.NewContextOptions())) {
@@ -479,7 +479,7 @@ class TradeRoutesE2eTest {
   /** Puts a found route into a unit's list, sees it in another tab and opens its page. */
   @Test
   void aRouteJoinsTheListOfAUnitAndOpensOnItsPage() {
-    String name = "E2E Unit " + UUID.randomUUID();
+    String name = RoutePlannerSteps.unbrokenName("E2EUnit");
     try (BrowserContext context = planner.signedIn(new Browser.NewContextOptions())) {
       Page list = context.newPage();
       Page page = context.newPage();

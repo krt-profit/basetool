@@ -2605,11 +2605,14 @@ in both message bundles. Phone means up to 768 px.
 - **Von mir geteilt:** name, stop sequence, code, ships, shared at; "Link kopieren", "Code kopieren"
   and "Teilen widerrufen".
 - A fourth tab "Meine Flüge n" holds the flight history (REQ-TRADE-163).
+- A name, a note or a contributor written as one long word wraps inside its cell on every width;
+  the column keeps room for an ordinary word.
 
 **Acceptance**
 
 - [x] Each tab shows its count, and each row's actions match the viewer's right.
   *`TradeRoutePageRenderTest`, `UnitRoutesControllerTest`.*
+- [x] A list stays in its card with the longest name as one word. *`LongContentLayoutE2eTest`.*
 
 #### REQ-TRADE-108 — An own saved route opens in the planner; unit and shared routes on a route page
 
