@@ -184,6 +184,7 @@ class TradeRoutesE2eTest {
         page.setViewportSize(WINDOW_WIDTHS[WINDOW_WIDTHS.length - 1], WINDOW_HEIGHT);
         page.keyboard().press("Escape");
 
+        E2eSupport.awaitRoomOf(list.locator("#route-lists"));
         save(page, name);
 
         Locator row = list.locator("[data-testid='saved-route-row']").filter(named(name));
@@ -476,6 +477,7 @@ class TradeRoutesE2eTest {
 
         E2eSupport.navigate(watching, tab);
         assertThat(watching.locator("#mission-routes-empty")).isVisible();
+        E2eSupport.awaitRooms(watching, RoutePlannerSteps.missionRoom(watching));
         E2eSupport.navigate(page, tab);
         chooseForMission(page, name);
         PageLayout.assertTidyAt(page, WINDOW_HEIGHT, WINDOW_WIDTHS);
@@ -524,6 +526,8 @@ class TradeRoutesE2eTest {
         planner.findRoute(page);
         page.locator("[data-route-action='unit']").click();
         page.locator("#route-unit-name").fill(name);
+        E2eSupport.awaitRooms(
+            list, list.locator("#route-lists").getAttribute("data-unit-topics").split(" "));
         page.locator("[data-testid='route-unit-modal-submit']").click();
         assertThat(page.locator("#route-unit-modal")).isHidden();
 

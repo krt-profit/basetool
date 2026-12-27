@@ -245,9 +245,11 @@ class MaterialsPageControllerMvcTest {
                     false,
                     false,
                     new BigDecimal("5.0"),
-                    new BigDecimal("7.0"))));
+                    new BigDecimal("1234.565"))));
 
     assertThat(html)
+        .containsPattern("class=\"price-value\"[^>]*>5 aUEC<")
+        .containsPattern("class=\"price-value\"[^>]*>1\\.234,57 aUEC<")
         .contains("class=\"page-head\"")
         .containsPattern("class=\"page-eyebrow\"[^>]*>Handel<")
         .containsPattern("<h1>Material-Übersicht</h1>")
@@ -269,7 +271,10 @@ class MaterialsPageControllerMvcTest {
         .containsPattern("id=\"materials-kind-0\" hidden")
         .containsPattern("id=\"materialsFlat\" class=\"grid-auto-cards\" hidden")
         .containsPattern("id=\"noResultsMsg\"[^>]*hidden")
-        .contains("data-testid=\"empty-state\"");
+        .contains("data-testid=\"empty-state\"")
+        .containsPattern(
+            "data-testid=\"materials-price-hint\"[^>]*>Min\\. Einkaufspreis und Max\\."
+                + " Verkaufspreis: Je Terminal zählt der UEX-Durchschnittspreis");
   }
 
   /** An empty catalogue shows the empty state right away. */
@@ -472,7 +477,9 @@ class MaterialsPageControllerMvcTest {
                 120L,
                 40L,
                 List.of(1, 2, 4, 8, 16, 24, 32),
-                null),
+                null,
+                null,
+                new BigDecimal("3750")),
             price("Plain Post", null, new BigDecimal("70"))));
 
     String html =
@@ -488,7 +495,12 @@ class MaterialsPageControllerMvcTest {
         .contains("title=\"Ø Nachfrage 120 SCU · Ø Bestand 40 SCU\"")
         .contains("class=\"cell-sub md-price-avg\">Ø 3.750<")
         .contains("title=\"1, 2, 4, 8, 16, 24, 32\"")
-        .containsPattern("data-testid=\"material-price-containers\"[^>]*>1–32<");
+        .containsPattern("data-testid=\"material-price-containers\"[^>]*>1–32<")
+        .containsPattern("class=\"kpi-value\">3\\.750<")
+        .containsPattern("data-testid=\"material-price-sell\"[^>]*><span>3\\.800<")
+        .containsPattern(
+            "data-testid=\"kpi-price-hint\"[^>]*>Bester Verkauf, bester Einkauf und Ø Verkauf"
+                + " rechnen mit dem UEX-Durchschnittspreis je Terminal");
     String plainRow = html.substring(html.indexOf("data-terminal=\"Plain Post\""));
     plainRow = plainRow.substring(0, plainRow.indexOf("</tr>"));
     assertThat(plainRow)
@@ -619,7 +631,13 @@ class MaterialsPageControllerMvcTest {
         .contains(">bester Einkauf<")
         .containsPattern("id=\"tableContainer\" hidden")
         .containsPattern("id=\"matrixEmpty\" class=\"card card--flush\" hidden")
-        .contains("data-label-selection-of=\"{0} von {1}\"");
+        .contains("data-label-selection-of=\"{0} von {1}\"")
+        .contains("data-label-last-both=\"Zuletzt gemeldet: Verkauf {0}, Einkauf {1} aUEC je SCU\"")
+        .contains("data-label-last-sell=\"Zuletzt gemeldet: Verkauf {0} aUEC je SCU\"")
+        .contains("data-label-last-buy=\"Zuletzt gemeldet: Einkauf {0} aUEC je SCU\"")
+        .containsPattern("id=\"matrixTable\" role=\"grid\"[^>]*aria-label=\"Preis-Übersicht\"")
+        .contains("id=\"matrixCellHint\"")
+        .containsPattern("class=\"mtx-hint\"[^>]*>[^<]*Gezeigt wird der UEX-Durchschnittspreis");
   }
 
   /**
@@ -707,7 +725,9 @@ class MaterialsPageControllerMvcTest {
         null,
         null,
         null,
-        uexUpdatedAt);
+        uexUpdatedAt,
+        buy,
+        sell);
   }
 
   /**

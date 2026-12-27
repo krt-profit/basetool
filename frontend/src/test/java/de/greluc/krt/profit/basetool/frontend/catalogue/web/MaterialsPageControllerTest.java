@@ -157,7 +157,9 @@ class MaterialsPageControllerTest {
             null,
             null,
             null,
-            null);
+            null,
+            new BigDecimal("5.0"),
+            new BigDecimal("7.0"));
     PageResponse<MaterialPriceDto> pageResponse =
         new PageResponse<>(List.of(priceDto), 0, 10000, 1, 1, Collections.emptyList());
 
@@ -378,6 +380,50 @@ class MaterialsPageControllerTest {
     verify(backendApiClient).get(uriCaptor.capture(), anyTypeRef(), eq(categoryId), eq(0));
     assertTrue(uriCaptor.getValue().contains("categoryId={categoryId}"), uriCaptor.getValue());
     verify(backendApiClient, never()).getCached(eq(CachedCatalog.MATERIALS_MATRIX), anyTypeRef());
+  }
+
+  /** A cell shows the expected prices and keeps the last reported ones for its hint. */
+  @Test
+  void getMatrixData_cellsCarryTheExpectedAndTheLastReportedPrices() {
+    BackendApiClient backendApiClient = mock(BackendApiClient.class);
+    MaterialsPageController controller =
+        new MaterialsPageController(new CatalogueBackendClient(backendApiClient));
+    MaterialMatrixItemDto averaged =
+        new MaterialMatrixItemDto(
+            UUID.randomUUID(),
+            "Aluminum",
+            false,
+            false,
+            false,
+            null,
+            UUID.randomUUID(),
+            "Area18 TDD",
+            "Area18 TDD",
+            "Stanton",
+            new BigDecimal("500"),
+            new BigDecimal("600"),
+            "Area18",
+            null,
+            null,
+            "ArcCorp",
+            false,
+            true,
+            true,
+            null,
+            new BigDecimal("520"),
+            new BigDecimal("540"));
+    when(backendApiClient.getCached(eq(CachedCatalog.MATERIALS_MATRIX), anyTypeRef()))
+        .thenReturn(new PageResponse<>(List.of(averaged), 0, 100000, 1, 1, List.of()));
+
+    MatrixGridDto grid = controller.getMatrixData(null, null, false, false, null);
+
+    assertEquals(
+        new MatrixGridDto.Cell(
+            new BigDecimal("520"),
+            new BigDecimal("540"),
+            new BigDecimal("500"),
+            new BigDecimal("600")),
+        grid.groups().getFirst().rows().getFirst().prices().get("Area18 TDD"));
   }
 
   @Test

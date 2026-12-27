@@ -8,16 +8,15 @@ const VIEWPORT_PAD = 6;
 const ANCHOR_GAP = 8;
 
 /**
- * Places a hint's bubble next to its marker in viewport coordinates: above the marker when it fits
- * there, below it when it fits only there, otherwise on the roomier side, clamped into the viewport.
- * The arrow stays on the marker's centre however far the bubble is shifted sideways.
+ * Places a bubble next to its anchor in viewport coordinates: above the anchor when it fits there,
+ * below it when it fits only there, otherwise on the roomier side, clamped into the viewport. The
+ * arrow stays on the anchor's centre however far the bubble is shifted sideways.
  *
- * @param {Element} hint the `.scu-hint` marker
+ * @param {Element} anchorElement the element the bubble explains
+ * @param {HTMLElement} bubble the `.scu-hint__bubble`
  */
-function placeBubble(hint) {
-    const bubble = hint.querySelector('.scu-hint__bubble');
-    if (!(bubble instanceof HTMLElement)) return;
-    const anchor = hint.getBoundingClientRect();
+export function placeBubbleAt(anchorElement, bubble) {
+    const anchor = anchorElement.getBoundingClientRect();
     const width = bubble.offsetWidth;
     const height = bubble.offsetHeight;
     const viewportWidth = document.documentElement.clientWidth;
@@ -35,6 +34,16 @@ function placeBubble(hint) {
     bubble.style.setProperty('--hint-left', `${Math.round(left)}px`);
     bubble.style.setProperty('--hint-top', `${Math.round(top)}px`);
     bubble.style.setProperty('--hint-arrow-x', `${Math.round(centre - left)}px`);
+}
+
+/**
+ * Places a hint's bubble next to its marker.
+ *
+ * @param {Element} hint the `.scu-hint` marker
+ */
+function placeBubble(hint) {
+    const bubble = hint.querySelector('.scu-hint__bubble');
+    if (bubble instanceof HTMLElement) placeBubbleAt(hint, bubble);
 }
 
 /**

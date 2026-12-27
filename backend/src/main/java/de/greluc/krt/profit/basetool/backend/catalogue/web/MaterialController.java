@@ -28,6 +28,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.MaterialMatrixIt
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.MaterialOccurrenceDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.MaterialOccurrenceService;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.MaterialPriceDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.MaterialPriceOverviewService;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.MaterialSellingTerminalDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.MaterialService;
 import de.greluc.krt.profit.basetool.backend.kernel.PageResponse;
@@ -76,6 +77,7 @@ public class MaterialController {
   private final MaterialService materialService;
   private final MaterialMapper materialMapper;
   private final MaterialOccurrenceService materialOccurrenceService;
+  private final MaterialPriceOverviewService materialPriceOverviewService;
 
   /**
    * Pages the material list, visible materials only unless {@code includeHidden} is set.
@@ -177,7 +179,8 @@ public class MaterialController {
   }
 
   /**
-   * Per-material best buy / best sell summary used by the materials-overview page.
+   * Per-material best buy / best sell summary used by the material list, computed with each
+   * terminal's expected price (REQ-DATA-030).
    *
    * @param name optional substring filter
    * @return paged price-overview DTOs
@@ -196,8 +199,7 @@ public class MaterialController {
             Set.of("name", "id", "minPriceBuy", "maxPriceSell"),
             "name",
             PageCeiling.LOAD_ALL);
-    Page<MaterialPriceOverviewDto> p = materialService.getMaterialPriceOverview(name, pageable);
-    return PageResponse.of(p);
+    return PageResponse.of(materialPriceOverviewService.getMaterialPriceOverview(name, pageable));
   }
 
   /**

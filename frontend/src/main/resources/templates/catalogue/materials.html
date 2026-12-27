@@ -62,6 +62,8 @@
         <th:block th:replace="~{kernel/fragments/components :: emptyState(titleKey='materials.list.noResults', textKey='materials.list.noResults.text')}"></th:block>
     </div>
     </div>
+
+    <p class="materials-hint" data-testid="materials-price-hint" th:text="#{materials.list.priceHint}">Min. Einkaufspreis und Max. Verkaufspreis rechnen mit dem UEX-Durchschnittspreis je Terminal.</p>
     </section>
 </main>
 
