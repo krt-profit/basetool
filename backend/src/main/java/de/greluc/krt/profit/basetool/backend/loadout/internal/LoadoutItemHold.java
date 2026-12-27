@@ -20,6 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
+import de.greluc.krt.profit.basetool.backend.platform.api.LockWaitBound;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -40,9 +42,11 @@ import org.springframework.transaction.annotation.Transactional;
 class LoadoutItemHold {
 
   private final GameItemRepository items;
+  private final LockWaitBound waitBound;
 
   /**
-   * Holds some items; a merge under way is waited for.
+   * Holds some items for a restore, which runs under the bounds of its undo; a merge under way is
+   * waited for.
    *
    * @param named the items
    * @return the ones that still exist
@@ -55,14 +59,25 @@ class LoadoutItemHold {
   }
 
   /**
-   * Holds every item a write of a loadout names.
+   * Holds every item a member's write of a loadout names. The write waits for its ship and its
+   * items together at most {@link LockWaitBound#MEMBER_WRITE}, so it is refused while its sender
+   * still listens.
    *
    * @param named the items
    * @param loadoutId the loadout they were read from
-   * @throws ObjectOptimisticLockingFailureException when a merge retired one of them since
+   * @throws ObjectOptimisticLockingFailureException when a merge retired one of them since; the
+   *     transaction can go on without this write
+   * @throws org.springframework.dao.PessimisticLockingFailureException when another transaction
+   *     held an item past the bound; the transaction can only roll back
    */
   public void holdAll(@NotNull Set<UUID> named, @NotNull UUID loadoutId) {
-    if (hold(named).size() != named.size()) {
+    if (named.isEmpty()) {
+      return;
+    }
+    List<UUID> held =
+        waitBound.readingSinceStart(
+            LockWaitBound.MEMBER_WRITE, () -> items.holdAgainstMerge(named));
+    if (held.size() != named.size()) {
       throw new ObjectOptimisticLockingFailureException(Loadout.class, loadoutId);
     }
   }

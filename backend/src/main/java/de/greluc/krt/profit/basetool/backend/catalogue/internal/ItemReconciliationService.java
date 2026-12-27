@@ -34,6 +34,8 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemStatSource;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemWeaponMode;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemWeaponModeRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Manufacturer;
+import de.greluc.krt.profit.basetool.backend.platform.api.LockWaitBound;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
@@ -51,10 +53,20 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Unifies verified source duplicates while archiving both source snapshots and retaining local ids.
+ *
+ * <p>A merge holds both items while it waits for the rows that name them, and a write that holds
+ * such a row can wait for one of the items. The merge gives way: each of its lock waits is bounded
+ * until its transaction ends, and a caller without a user behind it tries again (REQ-DATA-034).
  */
 @Service
 @RequiredArgsConstructor
 public class ItemReconciliationService {
+
+  /**
+   * How long a merge waits for one lock. It stays below PostgreSQL's {@code deadlock_timeout} of 1
+   * s, so the merge ends before the server looks for a deadlock and picks a victim.
+   */
+  private static final Duration LOCK_WAIT = Duration.ofMillis(500);
 
   /** Orders prices by UEX's modification time, an unknown time first. */
   private static final Comparator<Long> MODIFIED = Comparator.nullsFirst(Long::compareTo);
@@ -73,6 +85,7 @@ public class ItemReconciliationService {
   private final SyncReportService reports;
   private final P4kMergeConflictRecorder p4kConflicts;
   private final AuditRecorder auditRecorder;
+  private final LockWaitBound waitBound;
 
   /**
    * Consolidates a uniquely matched uuid-less UEX row into an existing Wiki identity.
@@ -119,6 +132,7 @@ public class ItemReconciliationService {
     if (wikiItem.getId().equals(uexItemId)) {
       return null;
     }
+    waitBound.untilTransactionEnds(LOCK_WAIT);
     List<GameItem> locked = items.lockReconciliationRows(List.of(wikiItem.getId(), uexItemId));
     GameItem source = lockedRow(locked, uexItemId);
     GameItem target = lockedRow(locked, wikiItem.getId());
@@ -192,6 +206,7 @@ public class ItemReconciliationService {
     if (twinId.equals(targetId)) {
       return false;
     }
+    waitBound.untilTransactionEnds(LOCK_WAIT);
     List<GameItem> locked = items.lockReconciliationRows(List.of(twinId, targetId));
     GameItem twin = lockedRow(locked, twinId);
     GameItem target = lockedRow(locked, targetId);

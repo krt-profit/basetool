@@ -65,6 +65,8 @@ import de.greluc.krt.profit.basetool.backend.purchasing.api.TrancheState;
 import de.greluc.krt.profit.basetool.backend.supply.api.NeedRef;
 import de.greluc.krt.profit.basetool.backend.supply.api.NeedStatus;
 import de.greluc.krt.profit.basetool.backend.supply.api.SupplyNeeds;
+import de.greluc.krt.profit.basetool.backend.support.GrantedLocks;
+import de.greluc.krt.profit.basetool.backend.support.HeldGameItems;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.CriteriaQuery;
@@ -147,6 +149,7 @@ class PurchasingDealServiceTest {
 
   @BeforeEach
   void setUp() {
+    HeldGameItems.in(gameItemRepository);
     service =
         new PurchasingDealService(
             dealRepository,
@@ -159,7 +162,7 @@ class PurchasingDealServiceTest {
             supplyNeeds,
             userRepository,
             materialRepository,
-            new SelectableGameItems(gameItemRepository),
+            new SelectableGameItems(gameItemRepository, new GrantedLocks()),
             qualityTierRepository,
             missionRepository,
             purposeBoundRequests,
@@ -769,6 +772,31 @@ class PurchasingDealServiceTest {
         .contains("riskClass=A")
         .doesNotContain(PARTNER_NAME);
     assertThat(counted("updated")).isEqualTo(1.0);
+  }
+
+  @Test
+  void anUpdateKeepsTheItemTheDealNamesWithoutHoldingIt() {
+    GameItem item = new GameItem();
+    item.setId(UUID.randomUUID());
+    signedInDelegate();
+    PurchasingDeal deal = draftDeal();
+    deal.setMaterial(null);
+    deal.setGameItem(item);
+    when(dealRepository.findByIdForUpdate(DEAL_ID)).thenReturn(Optional.of(deal));
+    when(accessPolicy.canTradeDeal(deal)).thenReturn(true);
+    when(supplyNeeds.find(NEED_ID))
+        .thenReturn(
+            Optional.of(
+                need(null, item.getId(), null, false, 100.0, 0.0, true, null, NeedStatus.OPEN)));
+    when(partnerRepository.findById(PARTNER_ID)).thenReturn(Optional.of(activeOrg()));
+    when(settingsService.classesInOrder()).thenReturn(classes());
+    savingAssignsIds();
+    when(assembler.toDto(deal)).thenReturn(dto(deal));
+
+    service.update(DEAL_ID, updateRequest(20.0, 1_000L, null, 3L));
+
+    assertThat(deal.getGameItem()).isSameAs(item);
+    verify(gameItemRepository, never()).holdAgainstMerge(any());
   }
 
   @Test
