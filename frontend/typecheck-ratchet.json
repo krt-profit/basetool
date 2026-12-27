@@ -188,6 +188,7 @@
       "kernel/krt-catalog-search.js",
       "kernel/krt-chrome.js",
       "kernel/krt-client-error.js",
+      "kernel/krt-conflict.js",
       "kernel/krt-combobox-sources.js",
       "kernel/krt-current-option.js",
       "kernel/krt-draft-dialog.js",

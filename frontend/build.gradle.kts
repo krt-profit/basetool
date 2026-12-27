@@ -1026,6 +1026,17 @@ val testPageSectionsJs =
     )
   }
 
+val testLockHeldJs =
+  registerNodeScriptTest(
+    "testLockHeldJs",
+    "Tests of the answer to a write that met a held entry, and the guard over every reader of a 409 (REQ-FE-003).",
+    "scripts/lock-held.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js"))
+  }
+
 val testTrustedTypesJs =
   registerNodeScriptTest(
     "testTrustedTypesJs",
@@ -2234,6 +2245,7 @@ tasks.named("check").configure {
     testMaintenanceJs,
     testKrtFetchSwapPressJs,
     testKrtMapSymbolsJs,
+    testLockHeldJs,
     testPageSectionsJs,
     testTrustedTypesJs,
     testClientErrorCspJs,

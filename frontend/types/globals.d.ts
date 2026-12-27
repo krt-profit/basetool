@@ -158,6 +158,11 @@ interface KrtSendOpts {
     /** Localized strings for the optimistic-lock conflict dialog. */
     conflict?: KrtConflictStrings;
     /**
+     * Set for a request the server saves in several steps: a `PESSIMISTIC_LOCK` then asks like an
+     * `OPTIMISTIC_LOCK`, since earlier steps may be saved and their versions on the page stale.
+     */
+    severalWrites?: boolean;
+    /**
      * The submit button disabled for the in-flight request (double-submit guard), whose form a 2xx
      * marks saved; omitted, the button of the submit in progress. `false` for a write that saves no
      * form, which then never takes that button.
@@ -209,8 +214,8 @@ interface KrtWriteOpts extends KrtSendOpts {
     /** After a 2xx, re-renders these sections and broadcasts once, before `onSuccess`. */
     refresh?: string | string[];
     /**
-     * With a `krtPageSections` write: runs on a 409 instead of `onError`. Unless it returns
-     * `false`, it replaces the conflict confirm.
+     * With a `krtPageSections` write: runs instead of `onError` on a 409 other than
+     * `PESSIMISTIC_LOCK`. Unless it returns `false`, it replaces the conflict confirm.
      */
     onConflict?: (body: any, response: Response) => unknown;
 }
@@ -236,7 +241,7 @@ interface KrtSubmitFormOpts extends KrtSendOpts {
     propagateVersion?: boolean;
     /** After a 2xx, re-renders these sections and broadcasts once, before `onSuccess`. */
     refresh?: string | string[];
-    /** With a `krtPageSections` submit: runs on a 409 instead of `onError`. */
+    /** With a `krtPageSections` submit: as on {@linkcode KrtWriteOpts.onConflict}. */
     onConflict?: (body: any, response: Response) => unknown;
 }
 

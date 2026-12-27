@@ -184,12 +184,7 @@ export function bindHolderIdentity(root) {
                 payload: request,
                 submitter: event.submitter,
                 onConflict(problem) {
-                    if (
-                        problem?.code !== 'OPTIMISTIC_LOCK' &&
-                        problem?.code !== 'PESSIMISTIC_LOCK'
-                    ) {
-                        return false;
-                    }
+                    if (problem?.code !== 'OPTIMISTIC_LOCK') return false;
                     conflicted = true;
                     sync();
                     void refresh();

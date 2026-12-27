@@ -3,6 +3,7 @@ import {
     showFrontendSuccessToast,
     showKrtConfirm,
 } from '/js/kernel/toast.js';
+import { isLockHeld } from '/js/kernel/krt-conflict.js';
 import { krtI18nText } from '/js/kernel/krt-i18n.js';
 import { krtMaintenance } from '/js/kernel/krt-maintenance.js';
 import { pressSettled } from '/js/kernel/krt-press.js';
@@ -627,8 +628,9 @@ function runSerialized(key, task) {
 }
 
 /**
- * Shows the error feedback for a non-ok response. A 409 with code OPTIMISTIC_LOCK or
- * PESSIMISTIC_LOCK also offers a reload; any other 409 only shows the problem detail.
+ * Shows the error feedback for a non-ok response. A 409 with code OPTIMISTIC_LOCK also offers a
+ * reload, and so does PESSIMISTIC_LOCK for a request with `severalWrites`, whose earlier writes may
+ * be saved. Any other 409 only shows its message (REQ-FE-003).
  *
  * opts carries the localized strings: conflictSectionLabel (prefix), errorMessage (fallback)
  * and conflict.{title,reloadLabel,dismissLabel,reloadQuestion,reloadDetailFallback}.
@@ -648,8 +650,8 @@ async function handleProblem(response, problem, opts) {
     if (response.status === 409) {
         const code =
             problem && typeof problem === 'object' && problem.code ? String(problem.code) : null;
-        const stale = code === 'OPTIMISTIC_LOCK' || code === 'PESSIMISTIC_LOCK';
-        if (stale) {
+        const held = isLockHeld(problem);
+        if (code === 'OPTIMISTIC_LOCK' || (held && options.severalWrites)) {
             /** @type {KrtConflictStrings} */
             const conflict = options.conflict || {};
             const detail =
@@ -686,8 +688,10 @@ async function handleProblem(response, problem, opts) {
             }
             return;
         }
-        const domainDetail = problem && problem.detail ? problem.detail : genericError;
-        errorToast(prefix + domainDetail);
+        const fallback = held
+            ? text(undefined, defaults().lockHeld, 'krtFetchI18n.lockHeld')
+            : genericError;
+        errorToast(prefix + ((problem && problem.detail) || fallback));
         return;
     }
     const ownerRequired = ownerOrgUnitRequiredMessage(problem);

@@ -84,3 +84,15 @@ foundation + exemplars and this ADR + the `REQ-FE-*` spec.
   orphaned, inert dependency and was removed; see the cleanup preceding this epic.) Rejected.
 - **Full SPA / client framework** — a disproportionate rewrite of a server-rendered app for a
   no-reload goal that DOM patching already achieves. Rejected.
+
+## Amendment 1 (2026-12-27) — a held entry only shows its message
+
+`PESSIMISTIC_LOCK` no longer opens the reload-confirm. It says that another write held the entry
+for too long: the refused write saved nothing, and what the member typed may well still be right. A
+reload would only throw it away. `krtFetch` shows the message and leaves the page as it is, and the
+page-section module passes the code to `onError`, not to `onConflict`. `OPTIMISTIC_LOCK` keeps the
+reload-confirm.
+
+A request the frontend relay saves in several backend writes is the exception, because writes before
+the refused one may be saved and the page then holds stale versions. The mission form, the system
+settings and the member form keep the reload-confirm for both codes (REQ-FE-003).

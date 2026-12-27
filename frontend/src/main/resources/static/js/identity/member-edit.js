@@ -287,6 +287,7 @@ function bindSubmit() {
             ),
             successMessage: i18n.saved,
             errorMessage: i18n.error,
+            severalWrites: true,
             conflict: {
                 title: i18n.conflictTitle,
                 reloadLabel: i18n.conflictReload,

@@ -19,6 +19,7 @@
 
 import { krtEvents } from '/js/kernel/event-delegation.js';
 import { versionOf } from '/js/kernel/dataset-version.js';
+import { isConflict } from '/js/kernel/krt-conflict.js';
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtReorder } from '/js/kernel/krt-reorder.js';
 import { mergeFavouriteOrder } from '/js/kernel/nav-favourite-order.js';
@@ -69,15 +70,16 @@ function versionField(mode) {
 }
 
 /**
- * Handles the 409 of an order write: the change is dropped, the lists are reloaded and the
+ * Handles the conflict of an order write: the change is dropped, the lists are reloaded and the
  * member is told.
  *
  * @param {HTMLElement} state the preference state element
  * @param {number} status the response status
- * @returns {boolean} true when the status was handled here
+ * @param {any} problem the parsed problem body, or null
+ * @returns {boolean} true when the refusal was handled here
  */
-function conflict(state, status) {
-    if (status !== 409) {
+function conflict(state, status, problem) {
+    if (!isConflict(status, problem)) {
         return false;
     }
     showFrontendErrorToast(state.dataset.conflict || '');
@@ -108,7 +110,7 @@ async function saveScope(mode, scope, keys) {
         serialize: WRITE_LOCK,
         toast: false,
         errorMessage: state.dataset.orderError,
-        onError: (status) => conflict(state, status),
+        onError: (status, problem) => conflict(state, status, problem),
         onSuccess: (body) => {
             state.dataset[field] = String(body?.version ?? state.dataset[field]);
             document
@@ -121,7 +123,7 @@ async function saveScope(mode, scope, keys) {
         },
     });
     if (!result.ok) {
-        if (result.status !== 409) {
+        if (!isConflict(result.status, result.body)) {
             await reloadMenu();
         }
         focusFirst([TOGGLE_SELECTOR]);
@@ -204,14 +206,14 @@ async function saveFavourites(moved) {
         serialize: WRITE_LOCK,
         toast: false,
         errorMessage: state.dataset.error,
-        onError: (status) => conflict(state, status),
+        onError: (status, problem) => conflict(state, status, problem),
         onSuccess: (body) => {
             state.dataset.version = String(body?.version ?? state.dataset.version);
             state.dataset.keys = keys.join(' ');
         },
     });
     if (!result.ok) {
-        if (result.status !== 409) {
+        if (!isConflict(result.status, result.body)) {
             await reloadMenu();
         }
         focusFirst([TOGGLE_SELECTOR]);
@@ -273,7 +275,7 @@ function resetOrder(button) {
         submitter: button,
         toast: false,
         errorMessage: state.dataset.orderError,
-        onError: (status) => conflict(state, status),
+        onError: (status, problem) => conflict(state, status, problem),
         onSuccess: async () => {
             if (await reloadMenu()) {
                 announce('announceOrderReset');
