@@ -448,12 +448,11 @@ enabled in `frontend/eslint.config.mjs` (checked 2026-09-22) — see Open questi
 > „Später" on a changed unit, and „Abbrechen" on a Bank confirmation, a P4K APPLY, booking stock out,
 > marking it as stolen, receiving a donation, storing the yield of a refinery order, the delivery,
 > acceptance and settlement of a purchase, marking a trade of a route, and the Bank repair of order
-> money. A dialog that opens on
-> a stored value and changes nothing when it is sent unchanged keeps its first field. A dialog that
-> opens on a button of its foot is described by its text. An Enter or Escape held down since any
-> dialog opened or closed is ignored until it is released. The confirmations inside a page (lifting a
-> P4K correction, the preview of a P4K review) put the focus on „Abbrechen" too. A dialog that is
-> filled in and sent with Enter keeps the focus on its first field.
+> money. A dialog that opens on a stored value and changes nothing when it is sent unchanged keeps
+> its first field. A dialog that opens on a button of its foot is described by its text. An Enter or
+> Escape held down since any dialog opened or closed is ignored until it is released. The
+> confirmations inside a page (lifting a P4K correction, the preview of a P4K review) put the focus on
+> „Abbrechen" too. A dialog that is filled in and sent with Enter keeps the focus on its first field.
 >
 > **The focus returns also to a control rendered anew.** When the control that opened a dialog or a
 > question left the page meanwhile, the one with the same `id` takes the focus. Without one, or when
