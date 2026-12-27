@@ -901,6 +901,10 @@ until it moved)*, and the dismiss-button group (`.close-sidebar-btn`,
 because `.close-modal` was a `<span>` no element selector reaches; the span went with the legacy
 dialog shapes in #1891, and the explicit `min-height` is kept only because it is harmless.)*
 
+**The width of an icon button is the token `--icon-button-width`** (32px, 44px on the touch classes).
+A grid that ends its rows with a `.btn-icon` sizes that column with it, so the button never stands
+out of the row (`LongContentLayoutE2eTest`).
+
 Declared `--touch-target-dense` consumers today: `.btn.btn-xs`, `.btn-icon` (`styles.css`),
 `input.item-checkbox` (touch block), `.master-row` and `.krt-bp-imp-suggestion`
 (`personal-inventory.css`), `.matrix-flag`, `.bank-row-toggle` and `.bank-chart-range-btn`

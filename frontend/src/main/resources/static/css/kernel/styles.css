@@ -239,6 +239,7 @@
         --touch-target: 44px;
 
         --touch-target-dense: 32px;
+        --icon-button-width: var(--touch-target-dense);
         --content-max: 1200px;
         --content-max-data: 1600px;
         --content-max-form: 760px;
@@ -5895,6 +5896,10 @@
     }
 
     @media (width <= 1024px), (pointer: coarse) {
+        :root {
+            --icon-button-width: var(--touch-target);
+        }
+
         :where(button, [role='button'], summary, a.btn, input, select, textarea) {
             min-height: var(--touch-target);
         }
@@ -6011,7 +6016,7 @@
         }
 
         .btn.btn-icon {
-            min-width: var(--touch-target);
+            min-width: var(--icon-button-width);
         }
 
         .tree-row:has(> .tree-name > .tree-chevron) {

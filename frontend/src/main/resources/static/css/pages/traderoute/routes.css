@@ -663,6 +663,11 @@
         text-align: center;
     }
 
+    /* Members write the names and notes; a word without a break in it must not widen the table. */
+    #route-lists :is(.row-link, .cell-sub) {
+        overflow-wrap: anywhere;
+    }
+
     .route-code--row {
         white-space: nowrap;
     }
