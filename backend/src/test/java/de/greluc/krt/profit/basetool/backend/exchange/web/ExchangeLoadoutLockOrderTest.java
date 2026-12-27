@@ -31,8 +31,10 @@ import de.greluc.krt.profit.basetool.backend.loadout.api.ActiveLoadoutRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCommands;
 import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
+import de.greluc.krt.profit.basetool.backend.support.LockRace;
 import de.greluc.krt.profit.basetool.backend.support.TestPlaces;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -97,6 +99,43 @@ class ExchangeLoadoutLockOrderTest {
     probe
         .lowerFirst(LockOrderProbe.MARK, () -> changes(high + ',' + low))
         .andExpect(jsonPath("$.applied").value(2));
+  }
+
+  @Test
+  void aShipChangeSet_locksTheMarksInAscendingOrder_whateverTheOrderOfItsOps() throws Exception {
+    markedShip(probe.high, member);
+    markedShip(probe.low, member);
+
+    probe.lowerFirst(
+        LockOrderProbe.MARK,
+        () -> {
+          stage.changeShips(mockMvc, member, List.of(remove(probe.high), remove(probe.low)));
+          return null;
+        });
+
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT COUNT(*) FROM ship WHERE owner_id = ?", Integer.class, member))
+        .isZero();
+  }
+
+  @Test
+  void aChangeSetWhoseShipAnotherWriteHolds_isRefused_andChangesNothing() throws Exception {
+    UUID former = markedShip(probe.low, member);
+    String op = replaceMark(former, probe.low);
+    try (LockRace race = new LockRace(transactions, jdbc)) {
+      LockRace.Held<?> other =
+          race.hold(null, () -> jdbc.queryForList(LockOrderProbe.SHIP, probe.low));
+
+      stage
+          .changes(mockMvc, member, op, false)
+          .andExpect(status().isConflict())
+          .andExpect(jsonPath("$.code").value("HANGAR_LOANERS_BUSY"));
+
+      other.commit();
+    }
+
+    assertThat(active(probe.low)).isEqualTo(former);
   }
 
   @Test
@@ -287,6 +326,10 @@ class ExchangeLoadoutLockOrderTest {
   private static @NotNull String activate(@NotNull UUID ship, @NotNull UUID loadout) {
     return "{\"op\":\"activate\",\"shipId\":\"%s\",\"loadoutId\":\"%s\",\"activeVersion\":1}"
         .formatted(ship, loadout);
+  }
+
+  private static @NotNull String remove(@NotNull UUID ship) {
+    return "{\"op\":\"remove\",\"shipId\":\"%s\",\"version\":0}".formatted(ship);
   }
 
   private @NotNull ResultActions changes(@NotNull String ops) throws Exception {

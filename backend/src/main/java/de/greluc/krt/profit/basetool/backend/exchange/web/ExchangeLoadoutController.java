@@ -143,8 +143,9 @@ public class ExchangeLoadoutController {
   @ApiResponse(
       responseCode = "409",
       description =
-          "The member must confirm the batch (MASS_CHANGE_CONFIRMATION_REQUIRED), or a catalogue"
-              + " update holds the member's loaners and nothing was written (HANGAR_LOANERS_BUSY)")
+          "The member must confirm the batch (MASS_CHANGE_CONFIRMATION_REQUIRED), or another change"
+              + " locks the member's ships or loaners and nothing was written"
+              + " (HANGAR_LOANERS_BUSY)")
   public ResponseEntity<ExchangeChangeResultDto> loadoutChanges(
       @NotNull @Valid @RequestBody ExchangeLoadoutChangeSet changeSet,
       @NotNull Authentication authentication) {
@@ -193,8 +194,9 @@ public class ExchangeLoadoutController {
   @ApiResponse(
       responseCode = "409",
       description =
-          "The member must confirm the batch (MASS_CHANGE_CONFIRMATION_REQUIRED), or a catalogue"
-              + " update holds the member's loaners and nothing was written (HANGAR_LOANERS_BUSY)")
+          "The member must confirm the batch (MASS_CHANGE_CONFIRMATION_REQUIRED), or another change"
+              + " locks the member's ships or loaners and nothing was written"
+              + " (HANGAR_LOANERS_BUSY)")
   public ResponseEntity<ExchangeChangeResultDto> loadoutNoteChanges(
       @NotNull @PathVariable UUID id,
       @NotNull @Valid @RequestBody ExchangeLoadoutNoteChangeSet changeSet,

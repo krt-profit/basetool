@@ -40,6 +40,7 @@ import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRequestDto;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipUpdate;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.loadout.api.ActiveLoadoutDto;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutBatch;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutStateReader;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitSeatEligibility;
 import java.util.ArrayList;
@@ -99,6 +100,7 @@ public class ExchangeShipWriteService
   private final ExchangeShipLinks shipLinks;
   private final ShipCommands shipCommands;
   private final LoadoutStateReader states;
+  private final LoadoutBatch loadouts;
   private final ExchangeChangeRepository changeRepository;
   private final ExchangePatchRemovals patchRemovals;
   private final ExchangeJournalService journalService;
@@ -179,8 +181,9 @@ public class ExchangeShipWriteService
    * Writes the planned links, creates, updates and removals, then brings the member's loaners in
    * line once, counting the loaners it added and removed and the mission units the removals, the
    * retypes to a concept type and the removed loaners detach, and refreshes the member's hangar
-   * afterwards; a dry run counts none. The mission units of the ships the batch removes or retypes
-   * are locked together before the first op writes.
+   * afterwards; a dry run counts none. When the batch removes or retypes a
+   * ship, the mission units and then the active marks of the member's ships are locked together
+   * before the first op writes.
    *
    * @param caller the caller
    * @param batch the change set's id
@@ -197,7 +200,9 @@ public class ExchangeShipWriteService
     if (!dryRun
         && plan.stream()
             .anyMatch(p -> p instanceof Write<Change>(Change change) && takesShipAway(change))) {
-      shipCommands.lockMissionUnits(shipRepository.lockIdsOwnedBy(List.of(caller.member())));
+      List<UUID> held = shipRepository.lockIdsOwnedBy(List.of(caller.member()));
+      shipCommands.lockMissionUnits(held);
+      loadouts.holdMarks(held);
     }
     return new Execution<>() {
       private int detached;

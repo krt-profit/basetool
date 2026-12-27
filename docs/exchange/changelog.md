@@ -44,7 +44,7 @@ the one narrowing on a transition named in [versioning](versioning.md).
   activates and deletes loadouts under `exchange.loadouts.write`, at most 100 ops and 2,000 slot
   changes a set. An op names only what it changes; one refused slot refuses the op, and the result
   item names every slot concerned in the new optional field `slots`. Deletes count for the
-  mass-change guard. A set that creates or deletes can answer `409 HANGAR_LOANERS_BUSY`. Additive: a
+  mass-change guard. Any set can answer `409 HANGAR_LOANERS_BUSY`. Additive: a
   new route, the change set `loadoutChangeSet`, one optional result field and twelve per-op reasons
   ([changing loadouts](resources/loadouts.md#changing-loadouts--post-exchangev1meloadoutschanges)).
 - **New: private notes on loadouts.** `GET /exchange/v1/me/loadouts/{id}/notes` answers the notes of

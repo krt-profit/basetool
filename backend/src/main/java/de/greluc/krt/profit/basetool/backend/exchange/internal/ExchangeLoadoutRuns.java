@@ -25,6 +25,8 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeLoado
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeLoadoutChangeSet.Op;
 import de.greluc.krt.profit.basetool.backend.hangar.api.HeldShipRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLockWait;
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipsBusyException;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutBatch;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutState;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutStateReader;
@@ -68,6 +70,7 @@ class ExchangeLoadoutRuns {
   final ExchangeLiveSync liveSync;
 
   private final HeldShipRepository ships;
+  private final ShipLockWait shipWait;
 
   /**
    * Locks every ship a change set touches and then their active marks, each in ascending order of
@@ -78,6 +81,7 @@ class ExchangeLoadoutRuns {
    * @param plan the ops
    * @param dryRun whether the caller rolls everything back
    * @return the run
+   * @throws ShipsBusyException when another transaction holds one of the ships past the bound
    */
   @NotNull
   ExchangeLoadoutRun start(
@@ -104,7 +108,7 @@ class ExchangeLoadoutRuns {
         .map(LoadoutState::shipId)
         .forEach(shipIds::add);
     Map<UUID, Boolean> loaners =
-        ships.lockAllHeldByOrderById(shipIds, caller.member()).stream()
+        shipWait.bounded(() -> ships.lockAllHeldByOrderById(shipIds, caller.member())).stream()
             .collect(Collectors.toUnmodifiableMap(Ship::getId, Ship::isLoaner));
     batch.holdMarks(loaners.keySet());
     batch.holdItems(items);

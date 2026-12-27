@@ -374,15 +374,28 @@ final class ExchangeLoadoutStage {
    */
   void changeShip(@NotNull MockMvc mockMvc, @NotNull UUID member, @NotNull String op)
       throws Exception {
+    changeShips(mockMvc, member, List.of(op));
+  }
+
+  /**
+   * Applies ops to the member's ships in one change set.
+   *
+   * @param mockMvc the running backend
+   * @param member the member the client acts for
+   * @param ops the ops, each a JSON object
+   * @throws Exception when the request cannot be performed
+   */
+  void changeShips(@NotNull MockMvc mockMvc, @NotNull UUID member, @NotNull List<String> ops)
+      throws Exception {
     mockMvc
         .perform(
             relayed(
                 post("/api/v1/exchange/me/ships/changes")
                     .contentType(MediaType.APPLICATION_JSON)
-                    .content("{\"ops\":[" + op + "]}"),
+                    .content("{\"ops\":[" + String.join(",", ops) + "]}"),
                 member))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.applied").value(1));
+        .andExpect(jsonPath("$.applied").value(ops.size()));
   }
 
   /**

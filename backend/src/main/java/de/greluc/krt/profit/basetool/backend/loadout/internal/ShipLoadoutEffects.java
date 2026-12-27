@@ -54,6 +54,11 @@ public class ShipLoadoutEffects implements ShipLoadoutObserver {
   private final LoadoutShares shares;
 
   @Override
+  public void holdMarks(@NotNull Collection<UUID> shipIds) {
+    marks.holdAllOf(shipIds);
+  }
+
+  @Override
   public @NotNull ShipLoadoutCount typeChanged(@NotNull UUID shipId) {
     List<UUID> ship = List.of(shipId);
     ShipLoadoutCount cleared = clearMarks(ship).getOrDefault(shipId, ShipLoadoutCount.NONE);

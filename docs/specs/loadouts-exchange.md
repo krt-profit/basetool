@@ -187,8 +187,9 @@ The ports of the catalogue domains `loadouts` (REQ-CATX-025) and `items` (REQ-CA
   for at most 1.5 s, then the member's loaner lock, then the ships the set touches in ascending order of the
   ids, then the active marks of those ships in the same order. A patch change's reset takes the marks without
   their ships (REQ-LOADOUT-023), so only one order for both keeps them from a deadlock. A set with a `create` or a `delete` takes the first two before the mass-change guard counts and
-  before a `create` looks for its `externalId`, so two such sets of a member run one after the other. Past
-  the 1.5 s it answers `409 HANGAR_LOANERS_BUSY`. Any other set takes the ships and marks alone.
+  before a `create` looks for its `externalId`, so two such sets of a member run one after the other. Any
+  other set takes the ships and marks alone. Each ship is waited for at most 1.5 s as well. Past either
+  bound the set answers `409 HANGAR_LOANERS_BUSY` and changes nothing.
 - **After the marks a set holds every item its ops name,** in one statement in ascending order of the ids. A
   catalogue merge locks its two items in that order (REQ-LOADOUT-020), so the set waits for it before it holds
   one of them.

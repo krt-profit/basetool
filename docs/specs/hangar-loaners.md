@@ -176,7 +176,7 @@ and applies the difference to their loaner rows, synchronously in the transactio
 
   A write that locks ships without a loaner lock waits at most 1.5 s for each of them, not
   for all together, and is refused with the same code and message (`ShipLockWait`): the assignment
-  of a ship to a mission unit, every write of a loadout, the bulk changes of a hangar, a ship's
+  of a ship to a mission unit, every write of a loadout, an Exchange loadout change set, the bulk changes of a hangar, a ship's
   change of unit, the edit of a loaner, the home location of all ships, the home-location choice
   after a patch change (REQ-PATCH-025) and the reset of the fitted marks.
 

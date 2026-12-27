@@ -279,7 +279,7 @@ loadouts, once per stored note it names, whatever `version` it sends.
 | `404 NOT_FOUND` | The member has no loadout with this id. |
 | `409 LOADOUT_DORMANT` | The ship's type carries no loadouts at present, so there is no resolved view. |
 | `409 MASS_CHANGE_CONFIRMATION_REQUIRED` | The guard holds the change set back until the member confirms it. |
-| `409 HANGAR_LOANERS_BUSY` | A catalogue update holds the member's loaners while a change set creates or deletes loadouts or changes notes; nothing is written. Retry the same request under the same key after a few seconds. |
+| `409 HANGAR_LOANERS_BUSY` | Another change, such as a catalogue update or a write of the same ship, locks the member's ships or loaners; nothing is written. Retry the same request under the same key after a few seconds. |
 | `410 CURSOR_EXPIRED` | The cursor is older than the tombstones, or not one the server issued. |
 | `413 BATCH_TOO_LARGE` | A change set has more than 100 ops, or one of loadouts more than 2,000 slot changes. |
 
