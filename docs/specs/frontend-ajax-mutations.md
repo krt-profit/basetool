@@ -402,8 +402,10 @@ stale save 409s instead of silently clobbering a concurrent edit; the fresh vers
 - [x] A `409 PESSIMISTIC_LOCK` shows its message, asks no question and keeps the typed text; only the
   three requests in several writes ask, and no script outside the listed ones compares the status
   itself; the list also holds how often each may (`lock-held.test.mjs`).
-- [x] The profile's description, payout and blueprint-sharing saves relay a backend refusal with its
-  status and code (`ProfileControllerTest`).
+- [x] The profile's description, payout and blueprint-sharing saves, the material create and update,
+  the inventory note and the mission's actual time relay a backend refusal with its status, code and
+  message (`ProfileControllerTest`, `AdminMaterialsPageControllerTest`, `InventoryPageControllerTest`,
+  `MissionPageControllerMvcTest`).
 - [ ] A write whose response feeds an in-place version writeback returns the flushed
   (post-increment) version — `saveAndFlush` wherever the DTO is mapped inside the transaction.
 - [ ] The mission unit and crew edit forms echo the child `@Version`; a stale full-form unit/crew
