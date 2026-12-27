@@ -206,9 +206,12 @@ class RouteShipResolver {
     }
   }
 
-  /** Returns the whole SCU a ship type carries, 0 while its capacity is unknown (REQ-TRADE-018). */
+  /** Returns the whole SCU a ship type carries, 0 for an ore hold (REQ-TRADE-018). */
   private static int capacityOf(@NotNull ShipType type) {
     BigDecimal scu = type.tradeCapacityScu();
+    if (scu == null && type.cargoCapacityScu() == null) {
+      throw new BadRequestException("error.traderoute.ship.cargoUnknown");
+    }
     return scu == null ? 0 : scu.setScale(0, RoundingMode.DOWN).intValueExact();
   }
 }

@@ -38407,22 +38407,16 @@
        "unresolvedLoadout": false,
        "mounts": [],
        "freight": {
-        "autoLoadEligible": true,
-        "observedScu": 0.0,
         "scu": 0.0,
         "complete": true,
         "containsEncryptedSource": false
        },
        "crafting": {
-        "autoLoadEligible": false,
-        "observedScu": 0.0,
         "scu": 0.0,
         "complete": true,
         "containsEncryptedSource": false
        },
        "mining": {
-        "autoLoadEligible": false,
-        "observedScu": 0.0,
         "scu": 0.0,
         "complete": true,
         "containsEncryptedSource": false
@@ -38455,22 +38449,16 @@
        "unresolvedLoadout": false,
        "mounts": [],
        "freight": {
-        "autoLoadEligible": true,
-        "observedScu": 0.0,
         "scu": 0.0,
         "complete": true,
         "containsEncryptedSource": false
        },
        "crafting": {
-        "autoLoadEligible": false,
-        "observedScu": 0.0,
         "scu": 0.0,
         "complete": true,
         "containsEncryptedSource": false
        },
        "mining": {
-        "autoLoadEligible": false,
-        "observedScu": 0.0,
         "scu": 0.0,
         "complete": true,
         "containsEncryptedSource": false
@@ -38503,22 +38491,16 @@
        "unresolvedLoadout": false,
        "mounts": [],
        "freight": {
-        "autoLoadEligible": true,
-        "observedScu": 0.0,
         "scu": 0.0,
         "complete": true,
         "containsEncryptedSource": false
        },
        "crafting": {
-        "autoLoadEligible": false,
-        "observedScu": 0.0,
         "scu": 0.0,
         "complete": true,
         "containsEncryptedSource": false
        },
        "mining": {
-        "autoLoadEligible": false,
-        "observedScu": 0.0,
         "scu": 0.0,
         "complete": true,
         "containsEncryptedSource": false
@@ -38575,22 +38557,16 @@
         }
        ],
        "freight": {
-        "autoLoadEligible": true,
-        "observedScu": 4.0,
         "scu": 4.0,
         "complete": true,
         "containsEncryptedSource": null
        },
        "crafting": {
-        "autoLoadEligible": false,
-        "observedScu": 0.0,
         "scu": 0.0,
         "complete": true,
         "containsEncryptedSource": null
        },
        "mining": {
-        "autoLoadEligible": false,
-        "observedScu": 0.0,
         "scu": 0.0,
         "complete": true,
         "containsEncryptedSource": null

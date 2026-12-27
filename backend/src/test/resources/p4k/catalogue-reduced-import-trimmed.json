@@ -42403,22 +42403,16 @@
         }
        ],
        "freight": {
-        "autoLoadEligible": true,
-        "observedScu": 2.0,
         "scu": 2.0,
         "complete": true,
         "containsEncryptedSource": false
        },
        "crafting": {
-        "autoLoadEligible": false,
-        "observedScu": 0.0,
         "scu": 0.0,
         "complete": true,
         "containsEncryptedSource": false
        },
        "mining": {
-        "autoLoadEligible": false,
-        "observedScu": 0.0,
         "scu": 0.0,
         "complete": true,
         "containsEncryptedSource": false
@@ -42474,22 +42468,16 @@
         }
        ],
        "freight": {
-        "autoLoadEligible": true,
-        "observedScu": 8.0,
         "scu": 8.0,
         "complete": true,
         "containsEncryptedSource": null
        },
        "crafting": {
-        "autoLoadEligible": false,
-        "observedScu": 0.0,
         "scu": 0.0,
         "complete": true,
         "containsEncryptedSource": null
        },
        "mining": {
-        "autoLoadEligible": false,
-        "observedScu": 0.0,
         "scu": 0.0,
         "complete": true,
         "containsEncryptedSource": null
@@ -42678,22 +42666,16 @@
         }
        ],
        "freight": {
-        "autoLoadEligible": true,
-        "observedScu": 388.0,
         "scu": 388.0,
         "complete": true,
         "containsEncryptedSource": true
        },
        "crafting": {
-        "autoLoadEligible": false,
-        "observedScu": 0.0,
         "scu": 0.0,
         "complete": true,
         "containsEncryptedSource": true
        },
        "mining": {
-        "autoLoadEligible": false,
-        "observedScu": 0.0,
         "scu": 0.0,
         "complete": true,
         "containsEncryptedSource": true
@@ -43101,22 +43083,16 @@
         }
        ],
        "freight": {
-        "autoLoadEligible": true,
-        "observedScu": null,
         "scu": null,
         "complete": false,
         "containsEncryptedSource": null
        },
        "crafting": {
-        "autoLoadEligible": false,
-        "observedScu": null,
         "scu": null,
         "complete": false,
         "containsEncryptedSource": null
        },
        "mining": {
-        "autoLoadEligible": false,
-        "observedScu": null,
         "scu": null,
         "complete": false,
         "containsEncryptedSource": null

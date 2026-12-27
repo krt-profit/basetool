@@ -1858,12 +1858,14 @@ UEX serves cargo capacities below one SCU for small vehicles (0.8 SCU on the ATL
 `ship_type.scu` is `NUMERIC(10, 3)` and the whole path — `UexVehicleDto`, `ShipType`, `ShipTypeDto`
 and its frontend mirror — carries a `BigDecimal`, so no capacity is truncated to an integer. The
 profit calculation multiplies by the exact capacity, and the ship picker prints it without trailing
-zeros.
+zeros. While a ship's capacity is unknown (REQ-P4K-031), the calculation states the figures per SCU
+and leaves those of a full load open.
 
 **Acceptance**
 
 - [x] A UEX payload with `"scu": 0.8` decodes to 0.8.
 - [x] The ship picker of the profit calculation lists a ship with a fractional capacity.
+- [x] A ship of unknown capacity gets no cost and no profit of a full load, not 0.
 
 **Enforced by:** `UexClientTest`, `ProfitCalculationServiceTest`,
 `ProfitCalculationPageControllerMvcTest` · **Code:** `UexVehicleDto`, `ShipType`, `ShipTypeDto`,

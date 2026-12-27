@@ -32,7 +32,6 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Objects;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
@@ -87,7 +86,7 @@ public class ProfitCalculationService {
                 .findById(shipId)
                 .orElseThrow(() -> new IllegalArgumentException("ShipType not found: " + shipId)));
 
-    BigDecimal shipScu = Objects.requireNonNullElse(ship.cargoCapacityScu(), BigDecimal.ZERO);
+    BigDecimal shipScu = ship.cargoCapacityScu();
     boolean isHullC =
         ship.getName() != null && ship.getName().toLowerCase(Locale.ROOT).contains("hull c");
 
@@ -145,11 +144,6 @@ public class ProfitCalculationService {
                     .multiply(BigDecimal.valueOf(100))
                     .divide(minBuy, 4, RoundingMode.HALF_UP)
                 : BigDecimal.ZERO;
-        BigDecimal fullLoadCost =
-            minBuy.multiply(shipScu).setScale(minBuy.scale(), RoundingMode.HALF_UP);
-        BigDecimal maxProfitFullLoad =
-            profitPerScu.multiply(shipScu).setScale(profitPerScu.scale(), RoundingMode.HALF_UP);
-
         results.add(
             new ProfitCalculationDto(
                 material.getId(),
@@ -158,8 +152,8 @@ public class ProfitCalculationService {
                 maxSell,
                 profitPerScu,
                 marginPercent,
-                fullLoadCost,
-                maxProfitFullLoad,
+                fullLoad(minBuy, shipScu),
+                fullLoad(profitPerScu, shipScu),
                 bestBuy.getTerminal().getName(),
                 location(bestBuy.getTerminal()),
                 bestSell.getTerminal().getName(),
@@ -171,6 +165,20 @@ public class ProfitCalculationService {
     results.sort(Comparator.comparing(ProfitCalculationDto::materialName));
     log.debug("Calculation finished, returned {} results", results.size());
     return results;
+  }
+
+  /**
+   * Multiplies an amount per SCU by the ship's capacity, at the amount's scale.
+   *
+   * @param perScu the amount per SCU
+   * @param shipScu the capacity in SCU, or {@code null} when it is unknown
+   * @return the amount of a full load, or {@code null} for an unknown capacity
+   */
+  @Nullable
+  private static BigDecimal fullLoad(@NotNull BigDecimal perScu, @Nullable BigDecimal shipScu) {
+    return shipScu == null
+        ? null
+        : perScu.multiply(shipScu).setScale(perScu.scale(), RoundingMode.HALF_UP);
   }
 
   /**

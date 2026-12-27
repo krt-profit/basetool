@@ -2867,11 +2867,12 @@ REQ-DATA-027), [ADR-0449](../adr/0449-a-weapons-damage-and-fire-rate-are-stored-
   - A `scu` that equals the installed total while the freight was never confirmed
     (`freight_complete` `false`) is that total, not a capacity: every reader gets an unknown
     capacity, UEX may replace the value, and it is cleared once the installed total changes.
-  - A total, a `complete` or a list of mounts of another form is unreadable (REQ-P4K-003): the stored
-    values stay and the report names the column, for the mounts `cargo.mounts`.
+  - A negative total, and a total, a `complete` or a list of mounts of another form, is unreadable
+    (REQ-P4K-003): the stored values stay and the report names the column, for the mounts
+    `cargo.mounts`.
   - Each default grid's purpose is stored on its loadout port (REQ-P4K-040). Capacities are never
     added up from the mounts: a complete role is taken as stated, also when a workbench's mount leads
-    to no placement.
+    to no placement or its grids add up to another amount. The import does not compare the two.
 - **Fuel:** the catalogue states no fuel total, so the import sums it: `fuel_hydrogen` is the
   capacity (REQ-P4K-100) of every item of type `FuelTank` the ship's default loadout mounts, nested
   ports included, and `fuel_quantum` that of every `QuantumFuelTank`, both in SCU rounded to three
@@ -2896,7 +2897,8 @@ REQ-DATA-027), [ADR-0449](../adr/0449-a-weapons-damage-and-fire-rate-are-stored-
 - [x] Incomplete roles and then complete ones turn a stored 14 into unknown and then 12, and a
   corrected cargo stands through both.
 - [x] A complete role counts although a workbench's mount leads to no placement.
-- [x] A freight or a list of mounts that cannot be read keeps the stored values and is reported.
+- [x] A freight or a list of mounts that cannot be read, or a negative total, keeps the stored values
+  and is reported.
 - [x] An encrypted role is left out of the public Exchange row alone; the other roles stay in it.
 - [x] A corrected cargo or workbench storage replaces the catalogue's value on every import.
 - [x] A UEX sync leaves the P4K crew and role of a P4K-known ship.
@@ -5109,7 +5111,11 @@ the one entry whose plain component holds a value (`optional[slot=second].count`
 record, or, with an index, one list entry. Every kind but the pledge dataset is correctable. Not
 correctable are the values the import joins from several rows of the export with one origin: an
 item's facts (`facts`, REQ-P4K-111) and loadout values (`loadoutValues`, REQ-P4K-119) and a ship's
-power pools (`powerPools`, REQ-P4K-119); a path to or into them is refused. A
+power pools (`powerPools`, REQ-P4K-119); a path to or into them is refused. So is a path to or into a
+ship's mounted grids (`cargo.mounts`) and one to its `cargo` as a whole: the container sizes are
+derived from the grids' purposes while the export is read (REQ-P4K-104), so a corrected purpose would
+change the port alone. The sizes (`cargoContainerScu`) and each capacity (`cargoScu`,
+`cargo.craftingScu`) are corrected directly. A
 value is stored as the canonical JSON of the field's type, so two equal values have equal text; a
 dangling reference is a valid value. A `null` removes a list entry only by its index; a path that
 itself ends at an entry (`fireModes[0]`) does not take one.
@@ -5137,7 +5143,8 @@ Personensuche and reviewed by hand on an erasure. The live corrections per sourc
   origin.
 - [x] A path to the GUID, to an origin, to a missing component, a list without an index, an index
   on a plain value, a selector on a record value and a `null` at a path that ends at a list entry
-  are refused, and so is a path to an item's facts or loadout values or a ship's power pools.
+  are refused, and so is a path to an item's facts or loadout values or a ship's power pools, its
+  mounted grids or its whole cargo.
 - [x] One count of an item's mounts on a vehicle is corrected alone
   (`defaultMounts.vehicles[vehicleGuid=…].editable`); a count below zero or a `null` changes nothing.
 - [x] A value a list's table cannot hold, such as a fire rate of 0, a port without a name or a size

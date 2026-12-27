@@ -688,7 +688,7 @@ class P4kShipBaseData {
    * Returns a record's complete freight in the scale of the cargo columns.
    *
    * @param ship the record
-   * @return the freight in SCU, unreadable when the columns cannot hold it
+   * @return the freight in SCU, unreadable when it is negative or the columns cannot hold it
    */
   @NotNull
   private static P4kSourced<BigDecimal> freight(@NotNull P4kShipDto ship) {
@@ -699,13 +699,13 @@ class P4kShipBaseData {
    * Converts an amount to the scale of the cargo columns.
    *
    * @param scu the amount in SCU
-   * @return the scaled amount, unreadable when the columns cannot hold it
+   * @return the scaled amount, unreadable when it is negative or the columns cannot hold it
    */
   @NotNull
   private static P4kSourced<BigDecimal> inCargoScale(@NotNull P4kSourced<Double> scu) {
     return scu.map(amount -> {
       BigDecimal scaled = BigDecimal.valueOf(amount).setScale(SCU_SCALE, RoundingMode.HALF_UP);
-      return scaled.precision() > SCU_PRECISION ? null : scaled;
+      return scaled.signum() < 0 || scaled.precision() > SCU_PRECISION ? null : scaled;
     });
   }
 

@@ -333,6 +333,21 @@ class P4kCargoRoleImportTest {
   }
 
   @Test
+  void aNegativeTotal_keepsTheStoredOne_andIsReported() {
+    apply(cargo(12.0, 2.0, 1.0, 15.0));
+
+    ShipType ship = apply(cargo(-5.0, -2.0, -1.0, -8.0));
+
+    assertThat(ship.getScu()).isEqualByComparingTo("12");
+    assertThat(ship.getFreightScu()).isEqualByComparingTo("12");
+    assertThat(ship.getCraftingScu()).isEqualByComparingTo("2");
+    assertThat(ship.getMiningScu()).isEqualByComparingTo("1");
+    assertThat(ship.getInstalledScu()).isEqualByComparingTo("15");
+    assertThat(unreadable())
+        .contains("scu", "freight_scu", "crafting_scu", "mining_scu", "installed_scu");
+  }
+
+  @Test
   void mountsThatCannotBeRead_keepTheStoredPurposes_andAreReported() {
     ObjectNode known = cargo(null, null, null, 14.0);
     P4kReducedRecords.cargoMount(known, SHIP, "crafting", NOSE, 0);

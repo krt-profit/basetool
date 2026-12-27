@@ -53,7 +53,7 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param installedScu the capacity in SCU of every cargo grid together, or {@code null}
  * @param craftingScu the storage in SCU of workbenches and fabricators, or {@code null}
  * @param miningScu the storage in SCU of mined material, or {@code null}
- * @param cargoContainerScu the container sizes in SCU the cargo grids take, or {@code null}
+ * @param cargoContainerScu the container sizes in SCU the freight grids take, or {@code null}
  * @param itemPortTags the tags the type offers its item ports, or {@code null}
  * @param requiredItemTags the tags an item must carry to fit the type, or {@code null}
  * @param paints the paints that fit the type

@@ -182,9 +182,19 @@ class RouteShipResolverTest {
   }
 
   @Test
+  @DisplayName("a type of unknown cargo space is refused as unknown")
+  void aTypeOfUnknownCargoSpaceIsRefusedAsUnknown() {
+    type.setScu(null);
+    refuses("error.traderoute.ship.cargoUnknown");
+
+    type.setIsMining(true);
+    refuses("error.traderoute.ship.cargoUnknown");
+  }
+
+  @Test
   @DisplayName("a type without cargo space, or with an ore hold only, is refused")
   void aTypeWithoutCargoSpaceIsRefused() {
-    type.setScu(null);
+    type.setScu(BigDecimal.ZERO);
     refuses("error.traderoute.ship.noCargo");
 
     type.setScu(new BigDecimal("32"));
@@ -201,7 +211,7 @@ class RouteShipResolverTest {
     type.setScu(new BigDecimal("14"));
     type.setInstalledScu(new BigDecimal("14"));
     type.setFreightComplete(false);
-    refuses("error.traderoute.ship.noCargo");
+    refuses("error.traderoute.ship.cargoUnknown");
 
     type.setFreightScu(new BigDecimal("12"));
     type.setFreightComplete(true);

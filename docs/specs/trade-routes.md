@@ -343,6 +343,7 @@ a row cost their loading only, no second overhead.
   left out. Without one it is the normal cargo capacity of REQ-P4K-031, unknown for a type of which
   only the installed total is known, and a type UEX flags `is_mining` and not `is_cargo` is not
   offered, since UEX lists its ore capacity as `scu`.
+- A ship of unknown capacity is refused as unknown, never as a ship without cargo space.
 - The route plans with the capacity minus the ship's **reserved SCU** (0 by default, at most the
   capacity).
 - For a hangar ship, a loadout that changes a part with a cargo grid replaces the type's value by the
@@ -356,6 +357,7 @@ a row cost their loading only, no second overhead.
 
 - [x] A confirmed freight wins; without one the type falls back with the mining exclusion, and an
   installed total is never the capacity.
+- [x] A ship of unknown capacity and a ship without cargo space are refused with a reason of their own.
 - [ ] The reserve lowers the planned capacity and cannot exceed it.
 - [ ] A loadout that changes no cargo grid leaves the type's value, its fallback included.
 
