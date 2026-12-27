@@ -57,6 +57,7 @@ class UexPriceRangeSyncServiceTest {
   @Mock private TradePriceReports priceReports;
   @Mock private UexCallPause pause;
   @Mock private PriceRangeGauges gauges;
+  @Mock private SyncRunProgress progress;
 
   @InjectMocks private UexPriceRangeSyncService ranges;
 
@@ -78,7 +79,7 @@ class UexPriceRangeSyncServiceTest {
 
     assertThat(ranges.syncPriceRanges()).isZero();
 
-    verify(syncRuns).recordGameVersion(LIVE_VERSION);
+    verify(syncRuns, never()).recordGameVersion(any());
     InOrder calls = inOrder(uexClient, pause, gauges);
     calls.verify(uexClient).getCommodityPriceRanges(IntStream.rangeClosed(1, 10).boxed().toList());
     calls.verify(pause).betweenCalls();
@@ -87,6 +88,19 @@ class UexPriceRangeSyncServiceTest {
     calls.verify(uexClient).getCommodityPriceRanges(List.of(21));
     calls.verify(gauges).refresh();
     calls.verifyNoMoreInteractions();
+  }
+
+  @Test
+  void anEmptyAnswerForPricedTerminalsLeavesTheRunIncomplete() {
+    when(uexClient.getLiveGameVersion()).thenReturn(LIVE_VERSION);
+    when(prices.findPricedTerminalUexIds()).thenReturn(List.of(1));
+    when(uexClient.getCommodityPriceRanges(List.of(1)))
+        .thenReturn(UexClient.FetchResult.of(List.of()));
+
+    assertThat(ranges.syncPriceRanges()).isZero();
+
+    verify(progress).invalidateCensus();
+    verify(syncRuns, never()).recordGameVersion(any());
   }
 
   @Test

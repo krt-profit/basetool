@@ -19,15 +19,12 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner;
 
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.AttemptTrigger;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.AttemptJob;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.SyncCoordinator;
 import de.greluc.krt.profit.basetool.backend.platform.api.ScheduledJob;
 import de.greluc.krt.profit.basetool.backend.platform.api.TaskMetrics;
 import jakarta.annotation.PostConstruct;
 import java.time.Clock;
-import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.random.RandomGenerator;
-import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.SchedulingConfigurer;
@@ -35,14 +32,10 @@ import org.springframework.scheduling.config.ScheduledTaskRegistrar;
 import org.springframework.stereotype.Component;
 
 /**
- * Schedules the weekly read of the RSI loaner article with an {@link AttemptTrigger} and runs it
- * under the {@link SyncCoordinator}, waiting for a running sync (REQ-HANGAR-024).
- *
- * <p>A firing reads only when the read is due and no firing of its own is still waiting or reading:
- * a "read now" since the trigger placed the firing moves the read a week past it.
+ * Schedules the weekly read of the RSI loaner article as an {@link AttemptJob} (REQ-HANGAR-024). A
+ * "read now" since a firing was placed moves the read a week past it.
  */
 @Component
-@RequiredArgsConstructor
 @ConditionalOnProperty(
     prefix = "krt.loaner-matrix",
     name = "scheduler-enabled",
@@ -54,12 +47,30 @@ public class LoanerMatrixScheduler implements SchedulingConfigurer {
   static final String LOCK_LABEL = "RSI loaner matrix";
 
   private final LoanerMatrixReader reader;
-  private final LoanerMatrixSchedule schedule;
-  private final LoanerMatrixAttempts attempts;
-  private final SyncCoordinator syncCoordinator;
   private final TaskMetrics taskMetrics;
-  private final AtomicBoolean firing = new AtomicBoolean();
-  private final Clock clock;
+  private final AttemptJob job;
+
+  /**
+   * Sets up the job.
+   *
+   * @param reader reads the article
+   * @param schedule places the reads
+   * @param attempts the recorded reads
+   * @param syncCoordinator keeps the read apart from the syncs
+   * @param taskMetrics counts the reads
+   * @param clock tells whether a read is due
+   */
+  LoanerMatrixScheduler(
+      @NotNull LoanerMatrixReader reader,
+      @NotNull LoanerMatrixSchedule schedule,
+      @NotNull LoanerMatrixAttempts attempts,
+      @NotNull SyncCoordinator syncCoordinator,
+      @NotNull TaskMetrics taskMetrics,
+      @NotNull Clock clock) {
+    this.reader = reader;
+    this.taskMetrics = taskMetrics;
+    this.job = new AttemptJob(LOCK_LABEL, schedule, attempts::lastAttempt, syncCoordinator, clock);
+  }
 
   /**
    * Registers the trigger task.
@@ -68,34 +79,16 @@ public class LoanerMatrixScheduler implements SchedulingConfigurer {
    */
   @Override
   public void configureTasks(@NotNull ScheduledTaskRegistrar registrar) {
-    registrar.addTriggerTask(
-        this::readIfDue,
-        new AttemptTrigger(schedule, attempts::lastAttempt, RandomGenerator.getDefault()));
+    job.register(registrar, this::read);
   }
 
-  /**
-   * Reads the article when the read is due, rechecking that under the lock; a firing while an
-   * earlier one still waits or reads does nothing.
-   */
+  /** Reads the article when the read is due. */
   void readIfDue() {
-    if (!firing.compareAndSet(false, true)) {
-      return;
-    }
-    try {
-      if (!schedule.due(attempts.lastAttempt(), clock.instant())) {
-        return;
-      }
-      syncCoordinator.runExclusively(
-          LOCK_LABEL,
-          () -> {
-            if (schedule.due(attempts.lastAttempt(), clock.instant())) {
-              taskMetrics.recordCounting(
-                  ScheduledJob.LOANER_MATRIX_SYNC, () -> reader.read().rows());
-            }
-          });
-    } finally {
-      firing.set(false);
-    }
+    job.runIfDue(this::read);
+  }
+
+  private void read() {
+    taskMetrics.recordCounting(ScheduledJob.LOANER_MATRIX_SYNC, () -> reader.read().rows());
   }
 
   /**

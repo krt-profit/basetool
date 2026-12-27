@@ -64,7 +64,9 @@ class StoredTradePriceRangesTest {
     jdbc.update("DELETE FROM external_sync_run WHERE aggregate = 'COMMODITY_PRICE_RANGE'");
     ranges =
         new StoredTradePriceRanges(
-            rows, new TradePriceReports(rows, Clock.fixed(NOW, ZoneOffset.UTC)), runs);
+            rows,
+            new TradePriceReports(rows, Clock.fixed(NOW, ZoneOffset.UTC)),
+            new LiveGameVersions(runs));
     terminal = UUID.randomUUID();
     commodity = UUID.randomUUID();
     price = UUID.randomUUID();
@@ -101,6 +103,25 @@ class StoredTradePriceRangesTest {
     assertThat(range.buy()).isEqualTo(Side.UNKNOWN);
     assertThat(range.beforePatch()).isFalse();
     assertThat(range.commodityId()).isEqualTo(commodity);
+  }
+
+  @Test
+  @DisplayName("each side has its own range")
+  void theTwoSidesKeepApart() {
+    liveSince(daysAgo(20));
+    uexRange(LIVE_VERSION, daysAgo(20), "95", "105");
+    jdbc.update(
+        "UPDATE material_price SET range_buy_low = 40, range_buy_high = 60 WHERE id = ?", price);
+    report(daysAgo(2), "35", "110");
+    report(daysAgo(1), "50", "100");
+
+    TradePriceRange range = range(null);
+
+    assertThat(range.buy().state()).isEqualTo(State.MOVED);
+    assertThat(range.buy().low()).isEqualByComparingTo("35");
+    assertThat(range.buy().high()).isEqualByComparingTo("60");
+    assertThat(range.sell().low()).isEqualByComparingTo("95");
+    assertThat(range.sell().high()).isEqualByComparingTo("110");
   }
 
   @Test
@@ -183,6 +204,44 @@ class StoredTradePriceRangesTest {
   }
 
   @Test
+  @DisplayName("a version named too early and again later counts from the later time")
+  void aVersionNamedAgainCountsFromItsLastReturn() {
+    rangeRun(OLD_VERSION, daysAgo(10));
+    rangeRun(LIVE_VERSION, daysAgo(9));
+    rangeRun(OLD_VERSION, daysAgo(8));
+    rangeRun(LIVE_VERSION, daysAgo(2));
+    rangeRun(LIVE_VERSION, daysAgo(1));
+    uexRange(OLD_VERSION, daysAgo(20), "80", "120");
+    report(daysAgo(5), "80");
+    report(daysAgo(4), "100");
+    jdbc.update(
+        "UPDATE material_price SET date_modified = ?::timestamptz WHERE id = ?",
+        daysAgo(4).toString(),
+        price);
+
+    TradePriceRange range = range(null);
+
+    assertThat(range.beforePatch()).isTrue();
+    assertThat(range.sell()).isEqualTo(Side.UNKNOWN);
+  }
+
+  @Test
+  @DisplayName("reports from before a version that no complete reading named yet do not count")
+  void reportsFromBeforeANewerVersionOfTheRowDoNotCount() {
+    rangeRun(OLD_VERSION, daysAgo(20));
+    uexRange(LIVE_VERSION, daysAgo(2), "95", "105");
+    report(daysAgo(3), "10");
+    report(daysAgo(2), "90");
+    report(daysAgo(1), "100");
+
+    TradePriceRange range = range(null);
+
+    assertThat(range.sell().low()).isEqualByComparingTo("90");
+    assertThat(range.sell().high()).isEqualByComparingTo("100");
+    assertThat(range.beforePatch()).isFalse();
+  }
+
+  @Test
   @DisplayName(
       "before the first range run the own reports count and nothing is from before a patch")
   void beforeTheFirstRangeRunTheOwnReportsCount() {
@@ -245,11 +304,16 @@ class StoredTradePriceRangesTest {
   }
 
   private void report(@NotNull Instant reportedAt, @NotNull String sell) {
+    report(reportedAt, "0", sell);
+  }
+
+  private void report(@NotNull Instant reportedAt, @NotNull String buy, @NotNull String sell) {
     jdbc.update(
         "INSERT INTO trade_price_report (material_price_id, reported_at, price_buy, price_sell)"
-            + " VALUES (?, ?::timestamptz, 0, ?)",
+            + " VALUES (?, ?::timestamptz, ?, ?)",
         price,
         reportedAt.toString(),
+        new BigDecimal(buy),
         new BigDecimal(sell));
   }
 

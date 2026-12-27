@@ -52,7 +52,7 @@ class PriceRangeGaugesTest {
   void setUp() {
     jdbc.update("DELETE FROM material_price");
     jdbc.update("DELETE FROM external_sync_run WHERE aggregate = 'COMMODITY_PRICE_RANGE'");
-    gauges = new PriceRangeGauges(prices, runs, registry);
+    gauges = new PriceRangeGauges(prices, new LiveGameVersions(runs), registry);
   }
 
   @Test

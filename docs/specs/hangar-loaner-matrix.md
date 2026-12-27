@@ -103,7 +103,9 @@ non-breaking space included) becomes one space and the ends are trimmed; the con
 - **After downtime.** When that instant has passed, or no attempt was ever recorded, the read
   follows a random 5 to 60 minutes after the computation.
 - **The trigger.** `AttemptTrigger` is a Spring `Trigger` that computes the instant each
-  time the scheduler asks. A firing reads only when the read is due — a "read now" since the
+  time the scheduler asks, which it does while a read still goes; when the last attempt cannot be
+  read, the next firing follows within the hour. `AttemptJob` guards the firings: one reads only
+  when the read is due — a "read now" since the
   trigger placed it moves the read a week past that — and only when no earlier firing still waits
   or reads. The scheduled read waits for the `SyncCoordinator` (`runExclusively`), rechecking that
   it is due once it holds the lock, and is recorded as the `ScheduledJob` `loaner_matrix_sync`
@@ -532,7 +534,7 @@ set, the row stays, also when it is set back to *Automatic*, so its counter keep
   5 to 60 minutes after the start once it has passed (`LoanerMatrixScheduleTest`,
   `LoanerMatrixPropertiesTest`).
 - [x] A firing reads only when due and waits for a running sync; "read now" is refused while one
-  runs and is audited (`LoanerMatrixSchedulerTest`, `LoanerMatrixReadNowTest`).
+  runs and is audited (`LoanerMatrixSchedulerTest`, `AttemptJobTest`, `LoanerMatrixReadNowTest`).
 - [x] The page and the read are admin-only; the revisions reach the page without their raw bodies
   (`AdminLoanerMatrixControllerTest`, `AdminLoanerMatrixPageControllerMvcTest`).
 - [x] `LoanerMatrixReadStale` fires after 8 days without a complete read and stays silent while the

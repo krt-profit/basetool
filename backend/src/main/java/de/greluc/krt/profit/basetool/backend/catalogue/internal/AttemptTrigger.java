@@ -23,15 +23,19 @@ import java.time.Instant;
 import java.util.function.Supplier;
 import java.util.random.RandomGenerator;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.springframework.dao.DataAccessException;
 import org.springframework.scheduling.Trigger;
 import org.springframework.scheduling.TriggerContext;
+import org.springframework.transaction.TransactionException;
 
 /**
  * The Spring {@link Trigger} of a read that follows an {@link AttemptSchedule}: each time it is
  * asked, it places the next read from the last attempt stored in {@code external_sync_run}.
  */
+@Slf4j
 @RequiredArgsConstructor
 public class AttemptTrigger implements Trigger {
 
@@ -45,13 +49,23 @@ public class AttemptTrigger implements Trigger {
   private final @NotNull RandomGenerator random;
 
   /**
-   * Places the next read.
+   * Places the next read. When the last attempt cannot be read, the job stays alive: the next
+   * firing follows as if there were none.
    *
    * @param context the scheduler's context, whose clock gives the current instant
    * @return the next read's instant
    */
   @Override
   public @NotNull Instant nextExecution(@NotNull TriggerContext context) {
-    return schedule.nextRead(lastAttempt.get(), context.getClock().instant(), random);
+    return schedule.nextRead(readLastAttempt(), context.getClock().instant(), random);
+  }
+
+  private AttemptSchedule.@Nullable LastAttempt readLastAttempt() {
+    try {
+      return lastAttempt.get();
+    } catch (DataAccessException | TransactionException e) {
+      log.warn("The last attempt could not be read; the next firing follows within the hour.", e);
+      return null;
+    }
   }
 }

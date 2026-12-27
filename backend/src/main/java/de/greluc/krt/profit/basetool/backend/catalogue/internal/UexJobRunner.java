@@ -39,8 +39,7 @@ class UexJobRunner {
   private final TaskMetrics taskMetrics;
 
   /**
-   * Runs the job once a running sync has finished. A failed or incomplete run is counted as a
-   * failure and does not escape.
+   * Runs the job once a running sync has finished, as {@link #runHoldingLock} does.
    *
    * @param lockLabel the job's name in the lock's log lines
    * @param job the scheduled job it is counted as
@@ -52,16 +51,25 @@ class UexJobRunner {
       @NotNull ScheduledJob job,
       @NotNull SyncAggregate aggregate,
       @NotNull IntSupplier sync) {
-    syncCoordinator.runExclusively(
-        lockLabel,
-        () ->
-            taskMetrics.recordCounting(
-                job,
-                () -> {
-                  SyncRunService.Result result =
-                      syncRuns.run(SyncSourceSystem.UEX, aggregate, null, sync);
-                  result.requireComplete(aggregate);
-                  return result.count();
-                }));
+    syncCoordinator.runExclusively(lockLabel, () -> runHoldingLock(job, aggregate, sync));
+  }
+
+  /**
+   * Runs the job for a caller that holds the lock. A failed or incomplete run is counted as a
+   * failure and does not escape.
+   *
+   * @param job the scheduled job it is counted as
+   * @param aggregate the slice it writes
+   * @param sync fetches and stores the slice, returning the stored rows
+   */
+  void runHoldingLock(
+      @NotNull ScheduledJob job, @NotNull SyncAggregate aggregate, @NotNull IntSupplier sync) {
+    taskMetrics.recordCounting(
+        job,
+        () -> {
+          SyncRunService.Result result = syncRuns.run(SyncSourceSystem.UEX, aggregate, null, sync);
+          result.requireComplete(aggregate);
+          return result.count();
+        });
   }
 }

@@ -68,7 +68,7 @@ interface TradePriceReportRepository extends Repository<MaterialPrice, UUID> {
   /**
    * Reads the priced rows of some terminals with their ranges. The kept reports of a row count from
    * the latest of the given time and the first report of the row's game version; of a row of
-   * another than the live version, only those since the live version was first seen count.
+   * another than the live version, also only those since the live version was first seen.
    *
    * @param terminalIds the terminals
    * @param since the earliest report that may count
@@ -105,8 +105,9 @@ interface TradePriceReportRepository extends Repository<MaterialPrice, UUID> {
             WHERE r.material_price_id = p.id
               AND r.reported_at >= GREATEST(
                 CAST(:since AS TIMESTAMPTZ),
+                p.game_version_since,
                 CASE
-                  WHEN p.game_version = CAST(:liveVersion AS TEXT) THEN p.game_version_since
+                  WHEN p.game_version = CAST(:liveVersion AS TEXT) THEN NULL
                   ELSE CAST(:liveSeenAt AS TIMESTAMPTZ)
                 END)
           ) own

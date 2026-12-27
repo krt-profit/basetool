@@ -133,19 +133,21 @@ class TradeRouteAdminPageRenderTest {
         .contains("2.120 gespeichert");
     assertThat(row(page, "uex_price_range_sync"))
         .contains("Preisspannen")
-        .contains("alle 360 Minuten")
+        .contains("alle 6 Stunden")
         .contains("1.894 gespeichert");
     assertThat(row(page, "uex_distance_sync"))
         .contains("Entfernungen")
         .contains("Abgeschaltet")
         .contains("Noch kein Lauf")
-        .doesNotContain("Minuten");
+        .doesNotContain("Minuten")
+        .doesNotContain("Stunden");
     assertThat(row(page, "uex_jump_point_sync"))
         .contains("Fehlgeschlagen")
         .doesNotContain("chip--data")
         .doesNotContain("0 gespeichert");
     assertThat(row(page, "stop_rating_cleanup"))
         .contains("Abgelaufene Bewertungen l\u00f6schen")
+        .contains("alle 24 Stunden")
         .contains("Erfolgreich")
         .contains("7 gel\u00f6scht");
     assertThat(row(page, "traderoute_flight_cleanup"))

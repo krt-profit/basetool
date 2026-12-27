@@ -52,6 +52,7 @@ class UexPriceRangeRunIntegrationTest {
   private static final int TERMINAL = 993_101;
   private static final int COMMODITY = 993_102;
   private static final int UNPRICED_COMMODITY = 993_103;
+  private static final int MERGED_COMMODITY = 993_104;
   private static final String OLD_VERSION = "4.10.3";
   private static final String LIVE_VERSION = "5.0.0";
   private static final Instant FIRST_REPORT = Instant.parse("2954-06-15T12:00:00Z");
@@ -63,11 +64,12 @@ class UexPriceRangeRunIntegrationTest {
   @Autowired private TerminalRepository terminals;
   @Autowired private MaterialRepository materials;
   @Autowired private MaterialPriceRepository prices;
-  @Autowired private ExternalSyncRunRepository storedRuns;
+  @Autowired private LiveGameVersions liveVersions;
   @Autowired private JdbcTemplate jdbc;
 
   private Instant startedAt;
   private UUID priceId;
+  private UUID materialId;
 
   @BeforeEach
   void setUp() {
@@ -77,7 +79,9 @@ class UexPriceRangeRunIntegrationTest {
     terminal.setName("Price-Range-Terminal");
     final MaterialPrice price = new MaterialPrice();
     price.setTerminal(terminals.save(terminal));
-    price.setMaterial(material(COMMODITY, "Price-Range-Known"));
+    Material material = material(COMMODITY, "Price-Range-Known");
+    materialId = material.getId();
+    price.setMaterial(material);
     price.setPriceBuy(BigDecimal.TEN);
     price.setDateModified(FIRST_REPORT);
     priceId = prices.save(price).getId();
@@ -87,6 +91,7 @@ class UexPriceRangeRunIntegrationTest {
 
   @AfterEach
   void tearDown() {
+    jdbc.update("DELETE FROM material_redirect WHERE uex_commodity_id = ?", MERGED_COMMODITY);
     jdbc.update("DELETE FROM material_price WHERE id = ?", priceId);
     jdbc.update("DELETE FROM material WHERE id_commodity IN (?, ?)", COMMODITY, UNPRICED_COMMODITY);
     jdbc.update("DELETE FROM terminal WHERE id_terminal = ?", TERMINAL);
@@ -125,13 +130,68 @@ class UexPriceRangeRunIntegrationTest {
     assertThat(stored.getRangeSellHigh()).isNull();
     assertThat(stored.getPriceBuy()).isEqualByComparingTo("10");
     assertThat(stored.getGameVersion()).isEqualTo(LIVE_VERSION);
-    assertThat(
-            storedRuns
-                .findFirstBySourceSystemAndAggregateAndGameVersionIsNotNullOrderByStartedAtDesc(
-                    SyncSourceSystem.UEX, SyncAggregate.COMMODITY_PRICE_RANGE))
-        .get()
-        .extracting(ExternalSyncRun::getGameVersion)
-        .isEqualTo(LIVE_VERSION);
+    assertThat(liveVersions.current().name()).isEqualTo(LIVE_VERSION);
+  }
+
+  @Test
+  @DisplayName("each side keeps its own range")
+  void theTwoSidesKeepApart() {
+    answer(
+        row(COMMODITY, LIVE_VERSION, FIRST_REPORT)
+            .buyLow(new BigDecimal("9"))
+            .buyHigh(new BigDecimal("12"))
+            .sellLow(new BigDecimal("14"))
+            .sellHigh(new BigDecimal("20"))
+            .build());
+
+    run();
+
+    MaterialPrice stored = stored();
+    assertThat(stored.getRangeBuyLow()).isEqualByComparingTo("9");
+    assertThat(stored.getRangeBuyHigh()).isEqualByComparingTo("12");
+    assertThat(stored.getRangeSellLow()).isEqualByComparingTo("14");
+    assertThat(stored.getRangeSellHigh()).isEqualByComparingTo("20");
+  }
+
+  @Test
+  @DisplayName("the range of a merged listing yields to that of the material's own (REQ-DATA-046)")
+  void theOwnListingWinsOverAMergedOne() {
+    jdbc.update(
+        "INSERT INTO material_redirect (id, canonical_id, retired_snapshot, uex_commodity_id)"
+            + " VALUES (?, ?, '{}'::jsonb, ?)",
+        UUID.randomUUID(),
+        materialId,
+        MERGED_COMMODITY);
+    answer(
+        row(COMMODITY, LIVE_VERSION, FIRST_REPORT)
+            .buyLow(new BigDecimal("9"))
+            .buyHigh(new BigDecimal("12"))
+            .build(),
+        row(MERGED_COMMODITY, LIVE_VERSION, FIRST_REPORT)
+            .buyLow(new BigDecimal("900"))
+            .buyHigh(new BigDecimal("1200"))
+            .build());
+
+    run();
+
+    assertThat(stored().getRangeBuyLow()).isEqualByComparingTo("9");
+    assertThat(stored().getRangeBuyHigh()).isEqualByComparingTo("12");
+  }
+
+  @Test
+  @DisplayName("an empty answer keeps the stored ranges and leaves the run incomplete")
+  void anEmptyAnswerLeavesTheRunIncomplete() {
+    answer(
+        row(COMMODITY, LIVE_VERSION, FIRST_REPORT)
+            .buyLow(new BigDecimal("9"))
+            .buyHigh(new BigDecimal("12"))
+            .build());
+    run();
+    answer();
+
+    assertThat(run().status()).isEqualTo(SyncRunStatus.PARTIAL);
+
+    assertThat(stored().getRangeBuyLow()).isEqualByComparingTo("9");
   }
 
   @Test
@@ -165,11 +225,13 @@ class UexPriceRangeRunIntegrationTest {
           progress.fetched(0, 0, false);
           return UexClient.FetchResult.partial(List.of());
         });
+    when(uexClient.getLiveGameVersion()).thenReturn("5.1.0");
 
     assertThat(run().status()).isEqualTo(SyncRunStatus.PARTIAL);
 
     assertThat(stored().getRangeBuyLow()).isEqualByComparingTo("9");
     assertThat(stored().getGameVersion()).isEqualTo(LIVE_VERSION);
+    assertThat(liveVersions.current().name()).isEqualTo(LIVE_VERSION);
   }
 
   @Test

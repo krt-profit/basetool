@@ -25,6 +25,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.backend.platform.api.MetricNames;
@@ -49,8 +50,8 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
-import org.springframework.scheduling.Trigger;
 import org.springframework.scheduling.config.ScheduledTaskRegistrar;
+import org.springframework.scheduling.config.TriggerTask;
 import org.springframework.scheduling.support.SimpleTriggerContext;
 
 /**
@@ -76,13 +77,16 @@ class UexPriceRangeSchedulerTest {
   @BeforeEach
   void setUp() {
     TaskMetrics metrics = new TaskMetrics(registry);
+    SyncCoordinator coordinator = new SyncCoordinator(1_000);
     scheduler =
         new UexPriceRangeScheduler(
             ranges,
-            new UexJobRunner(new SyncCoordinator(1_000), syncRuns, metrics),
+            new UexJobRunner(coordinator, syncRuns, metrics),
             runs,
             BoundProperties.defaults(PriceRangeProperties.class),
-            metrics);
+            coordinator,
+            metrics,
+            Clock.fixed(LAST_START.plus(Duration.ofHours(4)), ZoneOffset.UTC));
     lenient()
         .when(syncRuns.run(any(), any(), any(), any()))
         .thenAnswer(invocation ->
@@ -94,7 +98,7 @@ class UexPriceRangeSchedulerTest {
   void aRunIsRecordedForItsSliceAndCountsTheStoredRanges() {
     when(ranges.syncPriceRanges()).thenReturn(2_609);
 
-    scheduler.syncRanges();
+    fire();
 
     verify(syncRuns)
         .run(eq(SyncSourceSystem.UEX), eq(SyncAggregate.COMMODITY_PRICE_RANGE), isNull(), any());
@@ -112,10 +116,21 @@ class UexPriceRangeSchedulerTest {
   void anIncompleteRunIsAFailure() {
     outcome = SyncRunStatus.PARTIAL;
 
-    scheduler.syncRanges();
+    fire();
 
     assertThat(executions(MetricNames.OUTCOME_FAILURE)).isEqualTo(1);
     assertThat(registry.find(MetricNames.SCHEDULED_JOB_LAST_SUCCESS).gauge()).isNull();
+  }
+
+  @Test
+  void aFiringSoonAfterACompleteRunReadsNothing() {
+    when(runs.findFirstBySourceSystemAndAggregateAndStatusInOrderByStartedAtDesc(
+            SyncSourceSystem.UEX, SyncAggregate.COMMODITY_PRICE_RANGE, COMPLETE))
+        .thenReturn(Optional.of(completeRun()));
+
+    fire();
+
+    verifyNoInteractions(ranges, syncRuns);
   }
 
   @Test
@@ -170,12 +185,21 @@ class UexPriceRangeSchedulerTest {
         .run(context -> assertThat(context).hasFailed());
   }
 
+  private void fire() {
+    task().getRunnable().run();
+  }
+
   private Instant nextRunAt(Instant now) {
+    return task()
+        .getTrigger()
+        .nextExecution(new SimpleTriggerContext(Clock.fixed(now, ZoneOffset.UTC)));
+  }
+
+  private TriggerTask task() {
     ScheduledTaskRegistrar registrar = new ScheduledTaskRegistrar();
     scheduler.configureTasks(registrar);
     assertThat(registrar.getTriggerTaskList()).hasSize(1);
-    Trigger trigger = registrar.getTriggerTaskList().getFirst().getTrigger();
-    return trigger.nextExecution(new SimpleTriggerContext(Clock.fixed(now, ZoneOffset.UTC)));
+    return registrar.getTriggerTaskList().getFirst();
   }
 
   private static ExternalSyncRun completeRun() {

@@ -5514,7 +5514,7 @@ and the flights
 
 - [x] Every alert above has a promtool rule test that fires and stays silent; the engine alerts stay
   silent while the switch is off.
-- [x] The five jobs appear in the scheduled-job panels and their staleness alerts.
+- [x] The six jobs appear in the scheduled-job panels and their staleness alerts.
   *`TradeRouteMonitoringTest`.*
 - [x] The dashboard renders each panel from a metric listed here.
   *`TradeRouteMonitoringTest`.*

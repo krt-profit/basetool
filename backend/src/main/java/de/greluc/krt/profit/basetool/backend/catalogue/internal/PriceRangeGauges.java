@@ -38,22 +38,22 @@ class PriceRangeGauges {
   private static final List<String> STATES = List.of("moved", "flat", "none", "outdated");
 
   private final MaterialPriceRepository prices;
-  private final ExternalSyncRunRepository runs;
+  private final LiveGameVersions liveVersions;
   private volatile Map<Series, Long> counted = Map.of();
 
   /**
    * Registers a gauge per side and state, each at 0 until the first count.
    *
    * @param prices counts the price sides
-   * @param runs knows the live game version of the last range run
+   * @param liveVersions knows the live game version
    * @param registry the registry of the gauges
    */
   PriceRangeGauges(
       @NotNull MaterialPriceRepository prices,
-      @NotNull ExternalSyncRunRepository runs,
+      @NotNull LiveGameVersions liveVersions,
       @NotNull MeterRegistry registry) {
     this.prices = prices;
-    this.runs = runs;
+    this.liveVersions = liveVersions;
     for (String side : SIDES) {
       for (String state : STATES) {
         Series series = new Series(side, state);
@@ -69,11 +69,10 @@ class PriceRangeGauges {
   /** Counts the stored ranges at the start and after a run; before the first run nothing counts. */
   @EventListener(ApplicationStartedEvent.class)
   public void refresh() {
-    runs.findFirstBySourceSystemAndAggregateAndGameVersionIsNotNullOrderByStartedAtDesc(
-            SyncSourceSystem.UEX, SyncAggregate.COMMODITY_PRICE_RANGE)
-        .map(ExternalSyncRun::getGameVersion)
-        .map(prices::countRangeStates)
-        .ifPresent(this::publish);
+    String live = liveVersions.current().name();
+    if (live != null) {
+      publish(prices.countRangeStates(live));
+    }
   }
 
   private long sidesOf(@NotNull Series series) {

@@ -46,7 +46,7 @@ class StoredTradePriceRanges implements TradePriceRanges {
 
   private final TradePriceReportRepository rows;
   private final TradePriceReports reports;
-  private final ExternalSyncRunRepository runs;
+  private final LiveGameVersions liveVersions;
 
   @NotNull
   @Unmodifiable
@@ -56,7 +56,7 @@ class StoredTradePriceRanges implements TradePriceRanges {
     if (terminalIds.isEmpty()) {
       return List.of();
     }
-    LiveVersion live = liveVersion();
+    LiveGameVersion live = liveVersions.current();
     return rows
         .findRanges(terminalIds, countingSince(patchLiveSince), live.name(), live.seenAt())
         .stream()
@@ -71,21 +71,9 @@ class StoredTradePriceRanges implements TradePriceRanges {
   }
 
   @NotNull
-  private LiveVersion liveVersion() {
-    return runs.findFirstBySourceSystemAndAggregateAndGameVersionIsNotNullOrderByStartedAtDesc(
-            SyncSourceSystem.UEX, SyncAggregate.COMMODITY_PRICE_RANGE)
-        .map(ExternalSyncRun::getGameVersion)
-        .flatMap(version ->
-            runs.findFirstBySourceSystemAndAggregateAndGameVersionOrderByStartedAt(
-                SyncSourceSystem.UEX, SyncAggregate.COMMODITY_PRICE_RANGE, version))
-        .map(first -> new LiveVersion(first.getGameVersion(), first.getStartedAt()))
-        .orElse(LiveVersion.UNKNOWN);
-  }
-
-  @NotNull
-  private static TradePriceRange range(@NotNull TradePriceRangeRow row, @NotNull LiveVersion live) {
-    boolean reportedInLive =
-        row.getGameVersion() != null && row.getGameVersion().equals(live.name());
+  private static TradePriceRange range(
+      @NotNull TradePriceRangeRow row, @NotNull LiveGameVersion live) {
+    boolean reportedInLive = live.is(row.getGameVersion());
     return new TradePriceRange(
         row.getTerminalId(),
         row.getCommodityId(),
@@ -101,7 +89,7 @@ class StoredTradePriceRanges implements TradePriceRanges {
             row.getOwnSellLow(),
             row.getOwnSellHigh(),
             row.getOwnSellReports()),
-        !reportedInLive && live.outdates(row.getGameVersion(), row.getReportedAt()));
+        live.outdates(row.getGameVersion(), row.getReportedAt()));
   }
 
   @NotNull
@@ -128,21 +116,5 @@ class StoredTradePriceRanges implements TradePriceRanges {
   @Nullable
   private static BigDecimal either(@Nullable BigDecimal one, @Nullable BigDecimal other) {
     return one == null ? other : one;
-  }
-
-  /**
-   * The live game version as the range runs know it.
-   *
-   * @param name the version, or {@code null} before the first run
-   * @param seenAt when a run first saw it, or {@code null} before the first run
-   */
-  private record LiveVersion(@Nullable String name, @Nullable Instant seenAt) {
-
-    private static final LiveVersion UNKNOWN = new LiveVersion(null, null);
-
-    /** Whether a last report is from an earlier version and no newer one came since. */
-    private boolean outdates(@Nullable String version, @Nullable Instant reportedAt) {
-      return seenAt != null && version != null && reportedAt != null && reportedAt.isBefore(seenAt);
-    }
   }
 }
