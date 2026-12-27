@@ -757,11 +757,13 @@ class TradeRoutesE2eTest {
     list.evaluate("list => { list.scrollTop = 0; }");
   }
 
-  /** Checks that the focus on a button of the flight does not scroll the list under it. */
+  /** Checks that neither the way to a button of the flight nor its focus scrolls the list. */
   private static void assertFocusLeavesTheList(Page page) {
     Locator list = page.locator("#starmap-route");
     list.evaluate("list => { list.scrollTop = 0; }");
-    page.locator("[data-map-flight='on']").focus();
+    Locator step = page.locator("[data-map-flight='on']");
+    step.scrollIntoViewIfNeeded();
+    step.focus();
     assertEquals(0, ((Number) list.evaluate("list => list.scrollTop")).intValue());
   }
 

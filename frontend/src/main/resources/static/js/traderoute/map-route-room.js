@@ -76,8 +76,8 @@ export class ActionsRoom {
     }
 
     /**
-     * Brings an entry of the list into view above the row. While a button of the row has the focus, the
-     * browser scrolls the entry only to the end of the list, behind the row.
+     * Brings an entry of the list into view above the row. The browser itself keeps clear of the row only
+     * while an entry has the focus.
      *
      * @param {Element} entry the entry
      */
