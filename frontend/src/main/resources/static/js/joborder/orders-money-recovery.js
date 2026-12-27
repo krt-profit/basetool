@@ -17,6 +17,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { isConflict, isLockHeld } from '/js/kernel/krt-conflict.js';
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { showFrontendErrorToast, showFrontendSuccessToast } from '/js/kernel/toast.js';
 import { joborderHooks } from '/js/joborder/joborder-hooks.js';
@@ -101,20 +102,30 @@ function commandRequest(url, terms) {
     };
 }
 
+/** The codes whose refusal says that the original operation can never book. */
+const NEVER_BOOKS = ['MONEY_PROVISION_REFUSED', 'MONEY_MOVEMENT_REFUSED'];
+
 /**
- * Identifies a permanently refused command from its authoritative outcome.
+ * The code of a replacement whose revision another attempt has taken. Any other 409, such as a held
+ * lock or a version race, ended one request only and leaves the replacement's outcome open.
+ */
+const REPLACEMENT_OVERTAKEN = ['BUSINESS_CONFLICT'];
+
+/**
+ * Tells whether a request was refused with one of the given conflict codes.
  *
  * @param {unknown} status the HTTP status
  * @param {unknown} problem the relayed problem document
- * @returns {boolean} whether the original operation can never book
+ * @param {string[]} codes the problem codes
+ * @returns {boolean} true for a 409 with one of the codes
  */
-function definitivelyRefused(status, problem) {
+function conflictsWith(status, problem, codes) {
     return (
         status === 409 &&
         problem !== null &&
         typeof problem === 'object' &&
         'code' in problem &&
-        ['MONEY_PROVISION_REFUSED', 'MONEY_MOVEMENT_REFUSED'].some((code) => problem.code === code)
+        codes.some((code) => problem.code === code)
     );
 }
 
@@ -270,7 +281,10 @@ export function bindMoneyRecovery(root, restoreRefused) {
         if (result.ok && !result.redirected && outcome && matchesOutcome(terms, outcome)) {
             return finish(terms, outcome);
         }
-        if ([403, 409].includes(result.status)) {
+        if (
+            result.status === 403 ||
+            conflictsWith(result.status, result.body, REPLACEMENT_OVERTAKEN)
+        ) {
             if (await forget(terms)) showFrontendErrorToast(root.dataset.refused || '');
             const [moneyRefreshed] = (await refresh()) || [];
             return moneyRefreshed === true;
@@ -308,7 +322,7 @@ export function bindMoneyRecovery(root, restoreRefused) {
             }
         } catch (error) {
             if (error instanceof Error && 'status' in error) {
-                if ('problem' in error && definitivelyRefused(error.status, error.problem)) {
+                if ('problem' in error && conflictsWith(error.status, error.problem, NEVER_BOOKS)) {
                     await refuse(terms);
                 } else {
                     offerRetry(error.status === 404 ? terms.reference : null);
@@ -394,14 +408,18 @@ export function bindMoneyRecovery(root, restoreRefused) {
                 await finish(terms, outcome);
                 return true;
             }
-            if (definitivelyRefused(result.status, result.body)) {
+            if (conflictsWith(result.status, result.body, NEVER_BOOKS)) {
                 await refuse(terms);
                 return false;
             }
             if (!retrying && [400, 403, 409, 422].includes(result.status)) {
                 await forget(terms);
-                showFrontendErrorToast(root.dataset.provideError || '');
-                if (result.status === 403 || result.status === 409) {
+                showFrontendErrorToast(
+                    (isLockHeld(result.body) && result.body.detail) ||
+                        root.dataset.provideError ||
+                        '',
+                );
+                if (result.status === 403 || isConflict(result.status, result.body)) {
                     await refresh();
                 }
                 return false;

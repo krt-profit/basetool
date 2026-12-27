@@ -427,6 +427,9 @@ Provide an authorised outcome lookup that distinguishes recorded success, waitin
 and unknown outcome. An unknown browser response is not proof of failure; do not create a second
 operation until the original is resolved. A retry sends only the same staging reference for which lookup offered
 it. A changed or empty slot is checked again. A response with a missing or unrecognised state
+leaves the submission pending. The check of an uncertain Bank replacement ends it only with an
+accepted outcome, a `403` or a `409 BUSINESS_CONFLICT`, which says that another attempt took its
+revision. Any other `409`, such as `PESSIMISTIC_LOCK` or `OPTIMISTIC_LOCK`, ended one request and
 leaves the submission pending. Lookup by UUID alone confers no access. It may project
 only Bank information allowed by the integration contract. Bank request-level or connected-client
 idempotency is not proof of logical-operation idempotency.
@@ -441,6 +444,9 @@ idempotency is not proof of logical-operation idempotency.
 - [ ] A reload within one hour resumes the same submitted terms. Expiry and logout end recovery
   without leaving those terms in browser storage. A second tab cannot overwrite an outstanding
   draft or remove its successor.
+- [x] A held lock during the check of an uncertain Bank replacement keeps the submission; on a
+  first send it shows the server's message and keeps the editor
+  (`order-money-recovery.test.mjs`).
 
 **Enforced by:** `JobOrderMoneyIntegrationTest` covers durable provision replay, refusal, terms
 and current authority against PostgreSQL. `JobOrderMoneyE2eTest` covers actual committed response

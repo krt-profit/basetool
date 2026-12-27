@@ -1198,10 +1198,11 @@ val testOrderMoneyRecoveryJs =
     "npmSetup",
   ) {
     inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
-    inputs.file(
+    inputs.files(
       layout.projectDirectory.file(
         "src/main/resources/static/js/joborder/orders-money-recovery.js",
       ),
+      layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-conflict.js"),
     )
   }
 
