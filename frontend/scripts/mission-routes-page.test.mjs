@@ -711,7 +711,12 @@ test('a plan read after an empty read of the ratings counts, though it holds the
 });
 
 test('an own report stays at the plan while the route of today over other terminals is read last', async () => {
-    const object = { scale: 'AVAILABILITY', terminalId: 'a', commodityId: 'gold', side: 'PURCHASE' };
+    const object = {
+        scale: 'AVAILABILITY',
+        terminalId: 'a',
+        commodityId: 'gold',
+        side: 'PURCHASE',
+    };
     const own = [{ object, value: 50, reportedAt: new Date().toISOString() }];
     const today = route([stop('b', [trade('PURCHASE')]), stop('c', [trade('SALE')])]);
     const OTHER = 'GET /api/proxy/trade-routes/ratings?terminalId=b&terminalId=c';
