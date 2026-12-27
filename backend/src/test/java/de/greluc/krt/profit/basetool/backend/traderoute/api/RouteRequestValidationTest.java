@@ -68,6 +68,7 @@ class RouteRequestValidationTest {
     assertThat(request.roundTrip()).isFalse();
     assertThat(request.objective()).isNull();
     assertThat(request.plannedRuns()).isOne();
+    assertThat(request.safetyMarginPercent()).isEqualTo(5);
     assertThat(request.timeLimitMinutes()).isNull();
     assertThat(request.minimumProfit()).isNull();
     assertThat(request.forcedTerminalIds()).isEmpty();
@@ -100,6 +101,8 @@ class RouteRequestValidationTest {
       strings = {
         "\"maxStops\":2",
         "\"plannedRuns\":100",
+        "\"safetyMarginPercent\":0",
+        "\"safetyMarginPercent\":25",
         "\"avoided\":{}",
         "\"avoided\":{\"starSystemIds\":[\"" + ID + "\"]}",
         "\"avoided\":{\"connections\":[{\"gatewayOrbitId\":\""
@@ -131,6 +134,8 @@ class RouteRequestValidationTest {
         "\"startTerminalId\":\"" + ID + "\",\"endTerminalId\":\"" + ID + "\"",
         "\"plannedRuns\":0",
         "\"plannedRuns\":101",
+        "\"safetyMarginPercent\":-1",
+        "\"safetyMarginPercent\":26",
         "\"timeLimitMinutes\":90",
         "\"objective\":\"FASTEST\"",
         "\"objective\":\"FASTEST\",\"minimumProfit\":0",

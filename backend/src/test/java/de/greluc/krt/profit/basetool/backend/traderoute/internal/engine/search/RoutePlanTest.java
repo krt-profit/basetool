@@ -256,7 +256,69 @@ class RoutePlanTest {
         best(market, RouteObjective.MAX_PROFIT, 2, false, ship(50, 1_000L), ship(50, 100_000L));
 
     assertThat(plan.stops().getFirst().trades().getFirst().scuPerShip()).containsExactly(10, 50);
-    assertThat(plan.ships()).extracting(ShipResult::profit).containsExactly(100_000L, 500_000L);
+    assertThat(plan.ships())
+        .extracting(ship -> ship.expected().profit())
+        .containsExactly(100_000L, 500_000L);
+  }
+
+  @Test
+  void withASafetyMarginTheCashPaysTheDearerPriceAndBothResultsAreTold() {
+    RoutePlan plan =
+        best(
+            pair(10_000, 11_000).safetyMargin(4),
+            RouteObjective.MAX_PROFIT,
+            2,
+            false,
+            ship(200, 1_000_000L));
+
+    assertThat(plan.lots())
+        .containsExactly(new RouteLot(id(ORE), 0, 1, List.of(96), 1_000_000, 1_100_000));
+    assertThat(plan.ships())
+        .containsExactly(
+            new ShipResult(
+                96L * 1_040_000,
+                new ShipResult.Earnings(96L * 1_056_000, 96L * 16_000),
+                new ShipResult.Earnings(96L * 1_100_000, 96L * 100_000)));
+    assertThat(plan.profit()).isEqualTo(96L * 16_000);
+    assertThat(plan.expectedProfit()).isEqualTo(96L * 100_000);
+  }
+
+  @Test
+  void aTradeThatEarnsNothingWithTheSafetyMarginIsNoRoute() {
+    HandMadeMarket market = pair(10_000, 11_000);
+    RouteQuery query = query(RouteObjective.MAX_PROFIT, 2, false, 1, ship(20));
+
+    assertThat(search(market.safetyMargin(4), query).routes()).isNotEmpty();
+    assertThat(search(market.safetyMargin(5), query).routes()).isEmpty();
+  }
+
+  @Test
+  void theSafetyMarginDecidesWhichRouteIsBest() {
+    HandMadeMarket market =
+        new HandMadeMarket()
+            .terminal(1, 11, DOCK)
+            .terminal(2, 12, DOCK)
+            .terminal(3, 13, DOCK)
+            .sells(1, ORE, 100, 50)
+            .buys(2, ORE, 200, 50)
+            .sells(1, GAS, 2_000, 50)
+            .buys(3, GAS, 2_110, 50);
+
+    assertThat(best(market, RouteObjective.MAX_PROFIT, 2, false, ship(20)).stops().getLast())
+        .returns(id(3), PlannedStop::terminalId);
+    assertThat(
+            best(market.safetyMargin(1), RouteObjective.MAX_PROFIT, 2, false, ship(20))
+                .stops()
+                .getLast())
+        .returns(id(2), PlannedStop::terminalId);
+  }
+
+  private static HandMadeMarket pair(long purchasePrice, long salePrice) {
+    return new HandMadeMarket()
+        .terminal(1, 11, DOCK)
+        .terminal(2, 12, DOCK)
+        .sells(1, ORE, purchasePrice, 500)
+        .buys(2, ORE, salePrice, 500);
   }
 
   @Test

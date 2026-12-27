@@ -269,7 +269,8 @@ public final class RouteWorld implements TradeCatalogueLabels {
         RouteOfferFilters.DEFAULT,
         RouteAvoidances.DEFAULT,
         null,
-        null);
+        null,
+        0);
   }
 
   /**

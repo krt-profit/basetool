@@ -169,6 +169,19 @@ class RouteRequestResolverTest {
   }
 
   @Test
+  @DisplayName("the offers are planned with the request's safety margin, a fresh form's 5 percent")
+  void theOffersArePlannedWithTheSafetyMargin() {
+    assertThat(resolver(10).resolve(new Draft().build(), MEMBER).snapshot().offers())
+        .singleElement()
+        .returns(1_000L, RouteOffer::price)
+        .returns(1_050L, RouteOffer::cautiousPrice);
+    assertThat(
+            resolver(10).resolve(new Draft().safetyMargin(0).build(), MEMBER).snapshot().offers())
+        .singleElement()
+        .returns(1_000L, RouteOffer::cautiousPrice);
+  }
+
+  @Test
   @DisplayName("an avoided system that does not exist is left out and counted")
   void aVanishedAvoidanceIsCounted() {
     RouteAvoidances avoided = new RouteAvoidances(Set.of(), Set.of(SYSTEM, UNKNOWN));
@@ -482,6 +495,7 @@ class RouteRequestResolverTest {
     private RouteAvoidances avoided = RouteAvoidances.DEFAULT;
     private @Nullable Integer plannedRuns;
     private @Nullable RouteStopTimes stopTimes;
+    private @Nullable Integer safetyMargin;
 
     Draft start(UUID terminal) {
       start = terminal;
@@ -549,6 +563,11 @@ class RouteRequestResolverTest {
       return this;
     }
 
+    Draft safetyMargin(int percent) {
+      safetyMargin = percent;
+      return this;
+    }
+
     RouteRequest build() {
       return new RouteRequest(
           List.of(new RouteShipEntry(UUID.randomUUID(), null, null, null, 0, null, null, null)),
@@ -566,7 +585,8 @@ class RouteRequestResolverTest {
           offers,
           avoided,
           plannedRuns,
-          stopTimes);
+          stopTimes,
+          safetyMargin);
     }
 
     @Override

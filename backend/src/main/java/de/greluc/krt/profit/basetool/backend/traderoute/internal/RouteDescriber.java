@@ -151,11 +151,11 @@ public class RouteDescriber {
     Double seconds = duration.isPresent() ? duration.getAsDouble() : null;
     return new TradeRoute(
         titleOf(stops),
-        money(plan.profit()),
+        money(plan.expectedProfit()),
         seconds,
-        perHour(plan.profit(), seconds),
+        perHour(plan.expectedProfit(), seconds),
         money(plan.ships().stream().mapToLong(ShipResult::capital).sum()),
-        money(plan.ships().stream().mapToLong(ShipResult::revenue).sum()),
+        money(plan.ships().stream().mapToLong(ship -> ship.expected().revenue()).sum()),
         plan.runsCovered().isPresent() ? plan.runsCovered().getAsInt() : null,
         plan.oldestPrice(),
         route.isEstimated() || request.hasEstimatedShip(),
@@ -333,9 +333,9 @@ public class RouteDescriber {
           return new TradeRouteShare(
               ships.get(ship).shipTypeId(),
               money(result.capital()),
-              money(result.revenue()),
-              money(result.profit()),
-              perHour(result.profit(), seconds));
+              money(result.expected().revenue()),
+              money(result.expected().profit()),
+              perHour(result.expected().profit(), seconds));
         })
         .toList();
   }

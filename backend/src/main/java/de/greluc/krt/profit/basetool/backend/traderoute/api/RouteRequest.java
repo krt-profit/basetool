@@ -63,6 +63,8 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param avoided the jump connections and star systems the route must not take
  * @param plannedRuns how often the route is to be flown on today's stock, once when left out
  * @param stopTimes the stop times to compute with, or {@code null} for the member's own
+ * @param safetyMarginPercent how much dearer purchases and cheaper sales are planned, in percent of
+ *     the expected price (REQ-TRADE-200)
  */
 public record RouteRequest(
     @With @NotNull @NotEmpty @Size(max = RouteRequestLimits.MAX_SHIPS)
@@ -83,7 +85,8 @@ public record RouteRequest(
     @Valid RouteOfferFilters offers,
     @With @Valid RouteAvoidances avoided,
     @With @Min(1) @Max(RouteRequestLimits.MAX_RUNS) Integer plannedRuns,
-    @With @Nullable @Valid RouteStopTimes stopTimes) {
+    @With @Nullable @Valid RouteStopTimes stopTimes,
+    @With @Min(0) @Max(RouteRequestLimits.MAX_SAFETY_MARGIN_PERCENT) Integer safetyMarginPercent) {
 
   /** Copies the lists and fills in what the request leaves out. */
   public RouteRequest {
@@ -94,6 +97,10 @@ public record RouteRequest(
     offers = offers == null ? RouteOfferFilters.DEFAULT : offers;
     avoided = avoided == null ? RouteAvoidances.DEFAULT : avoided;
     plannedRuns = plannedRuns == null ? 1 : plannedRuns;
+    safetyMarginPercent =
+        safetyMarginPercent == null
+            ? RouteRequestLimits.DEFAULT_SAFETY_MARGIN_PERCENT
+            : safetyMarginPercent;
   }
 
   /**
@@ -120,7 +127,8 @@ public record RouteRequest(
         RouteOfferFilters.DEFAULT,
         RouteAvoidances.DEFAULT,
         1,
-        null);
+        null,
+        RouteRequestLimits.DEFAULT_SAFETY_MARGIN_PERCENT);
   }
 
   /**

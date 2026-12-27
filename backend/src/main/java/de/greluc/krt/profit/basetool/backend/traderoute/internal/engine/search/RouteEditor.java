@@ -138,13 +138,10 @@ public final class RouteEditor {
         .map(lot ->
             new ExtraTrade(
                 ground.market().commodities().get(lot.commodity()).id(),
-                lot.buyStop(),
-                lot.sellStop(),
-                lot.scu(),
-                lot.purchasePrice(),
-                lot.salePrice()))
+                lot,
+                ground.plans().expected(order, lot)))
         .sorted(
-            Comparator.comparingLong(ExtraTrade::profit)
+            Comparator.comparingLong((ExtraTrade trade) -> trade.cautious().profit())
                 .reversed()
                 .thenComparing(ExtraTrade::commodityId)
                 .thenComparingInt(ExtraTrade::sellStop))

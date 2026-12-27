@@ -633,7 +633,8 @@ stored loadout of a hangar ship; the form shows and judges the ship by the loado
 
 A ship's optional starting capital in aUEC (empty: unlimited) funds its purchases. Every purchase
 is paid from that ship's cash at hand at the stop: its capital minus its purchases plus its sales so
-far. One ship's money never funds another ship's purchase. No member balance presets the field.
+far, both at the cautious prices (REQ-TRADE-200). One ship's money never funds another ship's purchase.
+No member balance presets the field.
 
 **Acceptance**
 
@@ -737,7 +738,8 @@ far. One ship's money never funds another ship's purchase. No member balance pre
   round trip, no start or end terminal; all
   systems, location kinds and loading modes; refuelling, armistice, illegal commodities, warning
   commodities and probably available off; monitoring any; no budget; reserve 0; planned runs 1; no
-  rating thresholds; no avoided connections or systems. The ship list is required and has no preset.
+  rating thresholds; no avoided connections or systems; safety margin 5 %. The ship list is required and
+  has no preset.
 
 **Acceptance**
 
@@ -927,7 +929,7 @@ Stops, loading and cargo stay in `traderoute`.
   across any number of stops. When a starting capital binds, it is a small LP solved with ojAlgo,
   rounded down to whole SCU per buy-sell path; what the rounding leaves free is filled again as far
   as hold, cash, stock and demand allow.
-- The price is constant per SCU (the UEX point price).
+- The price is constant per SCU: the cautious one of the offer (REQ-TRADE-200).
 - Several commodities per stop follow from the model; the hold is filled as fully as is profitable.
 - The cargo plan always maximises profit for its stop order; the objective chooses among stop
   orders. Under aUEC/h and under a time limit a clean-up pass then leaves cargo behind whose loading
@@ -1025,6 +1027,37 @@ Recorded in [ADR-0474](../adr/0474-convoy-routes-share-one-stop-sequence-with-ca
 
 **Enforced by:** `ConvoyCargoTest`, `RoutePlanTest`, `StopOverheadsTest`
 
+#### REQ-TRADE-200 — A route is planned with a safety margin and told with both profits
+
+- A request carries a **safety margin** in whole percent, 0 to 25; left out it is 5. Every channel,
+  stored route and edit counts with the margin of its request.
+- The **expected price** of an offer is the one its terminal is expected to pay or ask. The **cautious
+  price** is dearer by the margin for a purchase and cheaper by it for a sale, rounded to the hundredth of
+  an aUEC against the member: a purchase up, a sale down.
+- The engine plans with the cautious prices alone: whether a trade earns, the cargo plan, the cash of
+  each ship and the capital it needs, the minimum profit, the objective and every ranking. A pair of offers
+  that earns nothing at them is no trade.
+- An answer tells the expected and the cautious earnings of the same cargo. Prices, revenue and profit
+  without a further word are the expected ones.
+- What is already paid or received is exact: cargo aboard counts with what it cost, whatever the margin
+  (REQ-TRADE-066).
+- With a margin of 0 both prices are equal.
+
+**Acceptance**
+
+- [x] A purchase is rounded up and a sale down.
+- [x] With 1,000,000 aUEC and 10,000 aUEC per SCU a margin of 4 % buys 96 SCU, not 100.
+- [x] A trade that gains 10 % is planned at 4 % and not at 5 %.
+- [x] The margin can make another route the best one.
+- [x] Cargo aboard keeps its cost.
+- [x] Alternatives and onward flights are ranked by the cautious profit and tell both.
+- [x] A margin below 0 or above 25 is refused; a request without one counts with 5 %.
+- [x] With a margin the search stays as close to the optimum as without one.
+
+**Enforced by:** `RouteOfferTest`, `RoutePlanTest`, `UnderwayRouteTest`, `RouteEditorTest`,
+`CandidateSearchTest`, `SearchQualityTest`, `RouteRequestValidationTest`, `RouteRequestResolverTest`,
+`RouteFingerprintTest` · **Code:** `RouteOffer`, `RouteRequestResolver`, `RoutePlans`, `ShipResult`
+
 ### Route jobs
 
 #### REQ-TRADE-039 — Every computation is a route job held in Redis
@@ -1083,7 +1116,8 @@ Recorded in [ADR-0474](../adr/0474-convoy-routes-share-one-stop-sequence-with-ca
 - The fingerprint covers every effective input: the ship list with types, effective drive values,
   whether a stand-in makes them an estimate, capacities minus reserves, container sizes and
   starting capitals; filters and lists; avoided
-  connections and systems; objective; stop overheads and convoy surcharges; planned runs; rating thresholds; the
+  connections and systems; objective; stop overheads and convoy surcharges; planned runs; the safety margin;
+  rating thresholds; the
   edit step's base and changes. An absent danger or bug limit is a value of its own, for no limit of
   the allowed range lets every rating pass. A route holds no member data, so the cache is shared.
 - Marks and hints that come from a loadout are added to each member's answer and are not part of the
@@ -1255,11 +1289,13 @@ each ranking are still planned exactly, so the answer holds what was found.
   boxes, for one ship and convoys, every loading mode, limited cash and time limits. The heuristic
   reaches at least 99 % of it, and the profit and duration it states are recomputed from its trades.
   Where time counts, the ships of a convoy are equal there and carry the same (REQ-TRADE-038).
+- With a safety margin (REQ-TRADE-200) a search finds exactly the routes of a market whose expected
+  prices are the cautious ones.
 - **Monotonicity:** for every instance, up to n stops is never worse than up to n − 1, n = 3…10. A
   search publishes its answers after every length, which are those of a request for that length.
 - A benchmark task (`:backend:measureRouteSearch`, `-ProuteMarket=<folder>` with the stored UEX
   answers `terminals.json` and `commodities_prices_all.json`, a seeded market of the same size without
-  it) on a locally fetched live snapshot reports n = 2…10 and every building block on a
+  it, `-ProuteMargin=<percent>` for a safety margin) on a locally fetched live snapshot reports n = 2…10 and every building block on a
   10-stop route, with one ship and with a 10-ship convoy, the build start and the onward estimate. It
   reports and does not gate CI.
 

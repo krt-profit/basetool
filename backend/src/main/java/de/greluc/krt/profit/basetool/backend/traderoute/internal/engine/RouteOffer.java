@@ -33,7 +33,9 @@ import org.jetbrains.annotations.Nullable;
  * @param terminalId the terminal
  * @param commodityId the commodity
  * @param side what the route does with it there
- * @param price the price per SCU in hundredths of an aUEC
+ * @param price the expected price per SCU in hundredths of an aUEC
+ * @param cautiousPrice the price per SCU a route is planned with, the expected one with the
+ *     request's safety margin (REQ-TRADE-200)
  * @param scu the SCU in stock for a purchase, the demand for a sale, or {@code null} when a sale's
  *     demand is unknown
  * @param age the price's age band, never expired
@@ -45,10 +47,55 @@ public record RouteOffer(
     @NotNull UUID commodityId,
     @NotNull TradeSide side,
     long price,
+    long cautiousPrice,
     @With @Nullable Integer scu,
     @NotNull TradePriceAge age,
     boolean likely,
     @NotNull Instant reportedAt) {
+
+  private static final int WHOLE_PERCENT = 100;
+
+  /**
+   * Makes an offer without a safety margin.
+   *
+   * @param terminalId the terminal
+   * @param commodityId the commodity
+   * @param side what the route does with it there
+   * @param price the expected price per SCU in hundredths of an aUEC
+   * @param scu the stock or demand, or {@code null} when a sale's demand is unknown
+   * @param age the price's age band
+   * @param likely whether the stock or demand is probably there
+   * @param reportedAt when the price was reported
+   */
+  public RouteOffer(
+      @NotNull UUID terminalId,
+      @NotNull UUID commodityId,
+      @NotNull TradeSide side,
+      long price,
+      @Nullable Integer scu,
+      @NotNull TradePriceAge age,
+      boolean likely,
+      @NotNull Instant reportedAt) {
+    this(terminalId, commodityId, side, price, price, scu, age, likely, reportedAt);
+  }
+
+  /**
+   * Plans with a safety margin: a purchase costs that much more, rounded up, and a sale brings that
+   * much less, rounded down (REQ-TRADE-200).
+   *
+   * @param percent the margin in percent of the expected price, zero for none
+   * @return the offer with its cautious price
+   */
+  @NotNull
+  public RouteOffer withSafetyMargin(int percent) {
+    long cautious =
+        switch (side) {
+          case PURCHASE -> Math.ceilDiv(price * (WHOLE_PERCENT + percent), WHOLE_PERCENT);
+          case SALE -> Math.floorDiv(price * (WHOLE_PERCENT - percent), WHOLE_PERCENT);
+        };
+    return new RouteOffer(
+        terminalId, commodityId, side, price, cautious, scu, age, likely, reportedAt);
+  }
 
   /**
    * Returns what one run may trade (REQ-TRADE-036).

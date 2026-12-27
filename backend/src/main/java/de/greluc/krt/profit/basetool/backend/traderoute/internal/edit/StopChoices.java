@@ -133,10 +133,10 @@ class StopChoices {
               edit.shownStop(trade.sellStop()),
               buyer,
               names.terminal(buyer).name(),
-              trade.scu(),
-              RouteDescriber.money(trade.purchasePrice()),
-              RouteDescriber.money(trade.salePrice()),
-              RouteDescriber.money(trade.profit()));
+              trade.expected().scu(),
+              RouteDescriber.money(trade.expected().purchasePrice()),
+              RouteDescriber.money(trade.expected().salePrice()),
+              RouteDescriber.money(trade.expected().profit()));
         })
         .toList();
   }
@@ -153,7 +153,7 @@ class StopChoices {
                 new TradeRouteOnwardHop.Cargo(
                     cargo.commodityId(), names.commodity(cargo.commodityId()), cargo.scu()))
             .toList(),
-        RouteDescriber.money(hop.profit()),
+        RouteDescriber.money(hop.expectedProfit()),
         Double.isNaN(hop.seconds()) ? null : hop.seconds());
   }
 

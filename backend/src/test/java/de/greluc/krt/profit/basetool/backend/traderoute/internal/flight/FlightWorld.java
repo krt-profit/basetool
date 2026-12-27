@@ -111,7 +111,8 @@ final class FlightWorld {
         null,
         null,
         null,
-        null);
+        null,
+        0);
   }
 
   /** Plans the cargo of some terminals. */

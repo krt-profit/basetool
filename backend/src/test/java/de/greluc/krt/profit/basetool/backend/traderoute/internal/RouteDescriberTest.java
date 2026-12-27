@@ -454,7 +454,11 @@ class RouteDescriberTest {
                 0)),
         List.of(legSeconds),
         List.of(new RouteLot(ORE, 0, 1, List.of(100), 10, 10_000)),
-        List.of(new ShipResult(1_000, 1_000_000, 999_000)),
+        List.of(
+            new ShipResult(
+                1_000,
+                new ShipResult.Earnings(900_000, 898_000),
+                new ShipResult.Earnings(1_000_000, 999_000))),
         OptionalInt.of(5),
         REPORTED);
   }
