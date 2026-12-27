@@ -36,11 +36,12 @@ import { retryNote, waitNote } from '/js/starmap/starmap-load-notes.js';
 import { isMeasurable } from '/js/starmap/starmap-measurement.js';
 import { isPlace } from '/js/starmap/starmap-model.js';
 import { updateRegion } from '/js/starmap/starmap-region.js';
+import { offerPrice } from '/js/starmap/starmap-offer-price.js';
 import { objectRow, pathOf, systemRow } from '/js/starmap/starmap-rows.js';
 import { STOCK_BLOCKS } from '/js/starmap/starmap-stock-places.js';
 import { countText, mapText } from '/js/starmap/starmap-text.js';
 import { applyTones } from '/js/starmap/starmap-tones.js';
-import { priceText, reportText } from '/js/starmap/starmap-values.js';
+import { reportText } from '/js/starmap/starmap-values.js';
 
 /** @import { FoundGood } from '/js/starmap/starmap-good-field.js' */
 /** @import { Good, GoodAnswer, PlaceOffer } from '/js/starmap/starmap-good.js' */
@@ -308,15 +309,17 @@ function stockLine({ row: { step, section, entries, places }, changed: [isNew] }
  *
  * @param {'BUY' | 'SELL'} side what the member would do
  * @param {MapObject} place the place
- * @param {LiveRow<PlaceOffer>} offer its offer and whether the price just changed
+ * @param {LiveRow<PlaceOffer>} offer its offer and which of its prices just changed
  * @returns {KrtHtml} the row
  */
-function priceRow(side, place, { row: { price, age = 'FRESH', reportedAt }, changed: [isNew] }) {
+function priceRow(side, place, offer) {
+    const { age = 'FRESH', reportedAt } = offer.row;
     return krtHtml`<li><button type="button" class="master-row" data-map-id="${place.id}"><span class="place-list__main">${place.name}<span class="place-list__sub">${mapText(
         `area.${side}`,
-    )}</span></span><span class="place-list__value"><span class="place-list__price${isNew ? UPDATED : ''}">${priceText(
-        price ?? 0,
-    )}</span><span class="place-list__sub">${reportText(age, reportedAt)}</span></span></button></li>`;
+    )}</span></span><span class="place-list__value">${offerPrice(
+        offer,
+        reportText(age, reportedAt),
+    )}</span></button></li>`;
 }
 
 /**

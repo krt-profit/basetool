@@ -892,19 +892,20 @@ const loadGlobe = () =>
 
 {
     const gold = { name: 'Gold', nameDe: null };
-    const offer = (placeId, price, age = 'FRESH', reportedAt = '2020-01-01T00:00:00Z') => ({
+    const offer = (
         placeId,
         price,
-        age,
-        reportedAt,
-    });
+        age = 'FRESH',
+        reportedAt = '2020-01-01T00:00:00Z',
+        lastPrice = price,
+    ) => ({ placeId, price, lastPrice, age, reportedAt });
     const reads = [];
     let answer = () =>
         Promise.resolve({
             ...gold,
             offers: [
                 offer('twin-b', 60),
-                offer('lorville', 55, 'STALE'),
+                offer('lorville', 55, 'STALE', undefined, 70),
                 offer('derelict', 50),
                 offer('twin-a', 90, 'EXPIRED'),
                 offer('twin-c', null, 'EXPIRED', null),
@@ -951,8 +952,14 @@ const loadGlobe = () =>
         /class="place-facts form-hint">good\.hint\.SELL/,
         'as small as any hint',
     );
-    assert.match(page.row('lorville'), /auec55[^]*age\.STALE/);
+    assert.match(
+        page.row('lorville'),
+        /price">good\.averageauec55<[^]*sub">good\.lastauec70<[^]*sub">age\.STALE/,
+        'the average leads, and the age stands below the last reported price',
+    );
     assert.doesNotMatch(page.row('twin-b'), /text-muted/);
+    assert.match(page.row('twin-b'), /price">auec60</);
+    assert.doesNotMatch(page.row('twin-b'), /good\.last/, 'two equal prices show once');
     assert.match(page.row('twin-a'), /text-muted[^]*auec90[^]*age\.EXPIRED/);
     assert.match(page.row('twin-c'), /text-muted">shop\.unpriced/);
     assert.match(page.list(), /filter\.offKind\{0\}/, 'a match of a kind that is off is told');
@@ -1083,14 +1090,19 @@ const loadGlobe = () =>
         BUY: [
             ['twin-a', 1, 'FRESH'],
             ['lorville', 3, 'EXPIRED'],
-            ['derelict', 4, 'STALE'],
+            ['derelict', 4, 'STALE', 6],
         ],
         SELL: [['lorville', null, 'FRESH']],
     };
     let readOffers = (side) =>
         Promise.resolve({
             name: 'Gold',
-            offers: offers[side].map(([placeId, price, age]) => ({ placeId, price, age })),
+            offers: offers[side].map(([placeId, price, age, lastPrice = price]) => ({
+                placeId,
+                price,
+                lastPrice,
+                age,
+            })),
         });
     let readOwn = () =>
         Promise.resolve({
@@ -1233,8 +1245,8 @@ const loadGlobe = () =>
     assert.match(body.markup, /area\.pricesGold/);
     assert.match(
         body.markup,
-        /data-map-id="derelict"[^]*area\.BUY[^]*auec4[^]*age\.STALE/,
-        'the best price of the area, not of all systems and never an expired one',
+        /data-map-id="derelict"[^]*area\.BUY[^]*good\.averageauec4<[^]*good\.lastauec6<[^]*age\.STALE/,
+        'the best average of the area, not of all systems and never an expired one',
     );
     assert.doesNotMatch(body.markup, /area\.SELL/, 'an unknown price is no best price');
     await page.price('');

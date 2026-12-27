@@ -465,6 +465,7 @@
       "starmap/starmap-navigator.js",
       "starmap/starmap-node-signs.js",
       "starmap/starmap-notes.js",
+      "starmap/starmap-offer-price.js",
       "starmap/starmap-overlay-svg.js",
       "starmap/starmap-overlay.js",
       "starmap/starmap-overview-tab.js",

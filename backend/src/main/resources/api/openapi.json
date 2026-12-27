@@ -141299,6 +141299,9 @@
             "type" : "string",
             "enum" : [ "FRESH", "STALE", "EXPIRED" ]
           },
+          "lastPrice" : {
+            "type" : "number"
+          },
           "placeId" : {
             "type" : "string",
             "format" : "uuid"

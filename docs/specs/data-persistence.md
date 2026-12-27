@@ -1926,10 +1926,13 @@ The UEX sync stores these fields of UEX API 2.0, inside the key sets of REQ-DATA
   while the row still stores an average. The rule has one home, `ExpectedPrice`; no query, script or
   other class repeats it. It serves the material page's figures (REQ-UI-015), the price overview's
   cells, rings and „Spanne" (REQ-UI-014), the material cards (REQ-UI-039), the Lager's sale value
-  (REQ-INV-072) and the profit calculator (REQ-UI-027). `MaterialPriceDto` and
+  (REQ-INV-072), the profit calculator (REQ-UI-027) and the commodity filter of the star map with
+  the best prices of its area (REQ-MAP-024, REQ-MAP-019). Where two terminals have the same price,
+  the first by name wins, ignoring case. `MaterialPriceDto` and
   `MaterialMatrixItemDto` carry it as `expectedPriceBuy` and `expectedPriceSell` beside the last
-  reported prices. The price table of the material page, the terminal choice when stock is booked
-  out as sold and the trade tab of the star map show the last reported price. Decided by the owner
+  reported prices, `StarmapOfferDto` as `price` beside `lastPrice`. The price table of the material
+  page, the terminal choice when stock is booked out as sold and the trade tab of a place on the star
+  map (REQ-MAP-017) show the last reported price. Decided by the owner
   on 2026-12-27: over 7,181 reports the average missed the next reported price by 4.3 % on average
   and by 13.6 % at the 95th percentile, the last reported price by 4.7 % and 20.0 %.
 
