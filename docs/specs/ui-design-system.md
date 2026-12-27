@@ -761,7 +761,8 @@ of a grid item out several times, and in nested grids the time multiplies with e
 route with two stops took 0.3 s to draw with four or five grids in a row, 0.5 s with six, 1.8 s with
 seven and 9.5 s with eight; with eight grids, five stops took 26 s and ten stops 70 s. So a grid is for
 several columns, and at most four grids stand inside each other. `PageLayout` measures this in every
-engine on the pages of the route tool.
+engine on the pages of the route tool. The rule holds for what is written or touched; other pages keep their
+one-column grids until then, as none of them nests more than four.
 
 **Dense row actions are an explicit exception at 32px.** The two compact variants `.btn-xs`
 and `.btn-icon` — the *repeated* per-row actions of a dense table / tree action cluster
