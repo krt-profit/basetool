@@ -30,7 +30,7 @@ import {
     openUnitDialog,
     readUnits,
 } from '/js/traderoute/route-dialogs.js';
-import { FLIGHT_PAGE } from '/js/traderoute/route-address.js';
+import { addressPart, FLIGHT_PAGE } from '/js/traderoute/route-address.js';
 import { fly } from '/js/traderoute/flight-start.js';
 import { FLIGHT_SECTION, memberFlight } from '/js/traderoute/member-flight.js';
 import { factList, sharedFacts, unitFacts } from '/js/traderoute/route-facts.js';
@@ -96,7 +96,7 @@ function accessOf({ unitRoute, code }) {
     });
     return unitRoute
         ? {
-              url: `${ROUTES}/unit/${unitRoute}/open`,
+              url: `${ROUTES}/unit/${addressPart(unitRoute)}/open`,
               payload: undefined,
               read: ({ job, route }) => ({
                   job,

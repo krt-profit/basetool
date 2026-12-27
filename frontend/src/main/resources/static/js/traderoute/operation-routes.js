@@ -23,6 +23,7 @@ import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { patchHtml } from '/js/kernel/krt-patch.js';
 import { heldDraw } from '/js/traderoute/held-draw.js';
+import { addressPart } from '/js/traderoute/route-address.js';
 import { estimatedDuration, estimatedRate, money } from '/js/traderoute/route-format.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
@@ -51,7 +52,7 @@ export function operationRoutes(missions) {
     )}</tr></thead><tbody>${missions.flatMap(({ missionId, missionName, routes = [] }) =>
         routes.map(
             (route) =>
-                krtHtml`<tr><td><a href="/missions/${missionId}?tab=routes"><span class="cell-title">${missionName}</span></a></td><td data-label="${columns[1]}"><strong>${route.name}</strong> <span class="text-muted">${route.title}</span></td>${cells(route)}</tr>`,
+                krtHtml`<tr><td><a href="/missions/${addressPart(missionId)}?tab=routes"><span class="cell-title">${missionName}</span></a></td><td data-label="${columns[1]}"><strong>${route.name}</strong> <span class="text-muted">${route.title}</span></td>${cells(route)}</tr>`,
         ),
     )}</tbody></table>`;
 }
@@ -65,7 +66,7 @@ async function refreshOperationRoutes(card) {
     const list = /** @type {HTMLElement} */ (document.getElementById('operation-routes-list'));
     const lost = /** @type {HTMLElement} */ (document.getElementById('operation-routes-lost'));
     try {
-        const url = `/api/proxy/operations/${card.dataset.operationId}/trade-routes`;
+        const url = `/api/proxy/operations/${addressPart(card.dataset.operationId)}/trade-routes`;
         const missions = await krtFetch.getJson(url, { key: 'operation-routes' });
         heldDraw(list, () => patchHtml(list, operationRoutes(missions)))();
         lost.hidden = true;

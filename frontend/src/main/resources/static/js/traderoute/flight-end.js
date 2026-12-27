@@ -22,7 +22,7 @@
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { showFrontendSuccessToast } from '/js/kernel/toast.js';
 import { entryOf, flownAgain, ownEntryUrl, readEntry } from '/js/traderoute/flight-entry.js';
-import { FLIGHTS_PAGE } from '/js/traderoute/route-address.js';
+import { addressPart, FLIGHTS_PAGE } from '/js/traderoute/route-address.js';
 import { openSaveFlownDialog } from '/js/traderoute/route-dialogs.js';
 import { money } from '/js/traderoute/route-format.js';
 import { routeText } from '/js/traderoute/route-text.js';
@@ -138,7 +138,7 @@ function hearButtons(host, actions) {
  */
 export async function showMissionEnd(host, { flight, entryId }, { entries, close }) {
     const id = entryId ?? (await entryOf(flight, entries));
-    const entry = id && (await readEntry(`${entries}/${id}`));
+    const entry = id && (await readEntry(`${entries}/${addressPart(id)}`));
     if (!entry) return false;
     krtHtml.set(host, endMarkup(entry, { kept: krtHtml`${routeText('mission.flight.kept')}` }));
     hearButtons(host, { close });

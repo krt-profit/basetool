@@ -378,7 +378,7 @@ function checkToasts(at, toasts) {
     const { server, held, said, faults } = at;
     if (!server.hidden) said.hidden = false;
     for (const toast of toasts) {
-        const text = toast.replace(/<.*/s, '');
+        const text = toast.split('<', 1)[0];
         let isTrue = false;
         if (text in ABOUT_WRITES) {
             const mark = text === 'flight.vague.flight' ? 'overtaken' : 'told';

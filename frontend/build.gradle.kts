@@ -2623,6 +2623,19 @@ val testRouteSourceJs =
     inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
   }
 
+val testRouteAddressJs =
+  registerNodeScriptTest(
+    "testRouteAddressJs",
+    "Tests that an id stays one part of every address of the route tool.",
+    "scripts/route-address.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/route-harness.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/traderoute"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+  }
+
 val testRouteStopsJs =
   registerNodeScriptTest(
     "testRouteStopsJs",
@@ -3365,6 +3378,7 @@ tasks.named("check").configure {
     testRouteListPagesJs,
     testMissionRoutesJs,
     testRouteSourceJs,
+    testRouteAddressJs,
     testRouteStopsJs,
     testStarmapDataJs,
     testStarmapFilterJs,

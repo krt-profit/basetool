@@ -21,6 +21,7 @@
 
 import { beginAsk } from '/js/traderoute/latest-ratings.js';
 import { lossOf } from '/js/traderoute/lost-answer.js';
+import { addressPart } from '/js/traderoute/route-address.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
 /** @import { RouteFetch } from '/js/traderoute/route-write.js' */
@@ -115,7 +116,7 @@ export function isEnded({ status }) {
  */
 export async function isHeld(fetch, jobId) {
     try {
-        await fetch.getJson(`${JOBS}/${jobId}`);
+        await fetch.getJson(`${JOBS}/${addressPart(jobId)}`);
         return true;
     } catch (error) {
         return lossOf(error) !== 'gone';
@@ -246,12 +247,12 @@ export class RouteJobs {
         if (followed === null) return;
         const answer = await this.ports.fetch.write({
             method: 'POST',
-            url: `${JOBS}/${followed}/stop`,
+            url: `${JOBS}/${addressPart(followed)}/stop`,
             errorMessage: routeText('status.stop.failed'),
             toast: false,
             submitter: false,
             reread: async () => {
-                const job = await this.ports.fetch.getJson(`${JOBS}/${followed}`);
+                const job = await this.ports.fetch.getJson(`${JOBS}/${addressPart(followed)}`);
                 return isEnded(job) ? job : null;
             },
         });
@@ -269,7 +270,7 @@ export class RouteJobs {
         if (followed === null) return;
         this.unplan();
         try {
-            const job = await this.ports.fetch.getJson(`${JOBS}/${followed}`, {
+            const job = await this.ports.fetch.getJson(`${JOBS}/${addressPart(followed)}`, {
                 key: this.readKey,
             });
             if (turn === this.turn) this.take(job);

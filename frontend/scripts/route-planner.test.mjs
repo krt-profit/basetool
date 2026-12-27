@@ -233,7 +233,7 @@ async function addingToMission({ mission, add }, plan = SHOWN) {
     const page = await savedAnewInMission(null, {
         [`GET ${IN_THE_MISSION}`]: () => ({ body: mission }),
         [`POST ${IN_THE_MISSION}`]: add,
-        [`GET ${IN_THE_MISSION}/r-For the mission`]: () => ({ body: { plan } }),
+        [`GET ${IN_THE_MISSION}/r-For%20the%20mission`]: () => ({ body: { plan } }),
         [`GET ${IN_THE_MISSION}/late`]: () => ({ body: { plan } }),
     });
     const part = (name) => page.document.getElementById(`route-save-${name}`);

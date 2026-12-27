@@ -39,7 +39,7 @@ import {
 } from '/js/traderoute/mission-flight-card.js';
 import { CREW, missionRights, ownShip } from '/js/traderoute/mission-flight-part.js';
 import { computeRoute } from '/js/traderoute/mission-route-jobs.js';
-import { FLIGHT_PAGE, storedRouteUrl } from '/js/traderoute/route-address.js';
+import { addressPart, FLIGHT_PAGE, storedRouteUrl } from '/js/traderoute/route-address.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
 /** @import { RouteChoices } from '/js/traderoute/route-choices.js' */
@@ -296,6 +296,6 @@ export class MissionFlight {
 
     /** Shows what was traded on the last flight. */
     async showLast() {
-        if (this.last) await openEntry(`${this.url}/flights/${this.last.id}`, null);
+        if (this.last) await openEntry(`${this.url}/flights/${addressPart(this.last.id)}`, null);
     }
 }

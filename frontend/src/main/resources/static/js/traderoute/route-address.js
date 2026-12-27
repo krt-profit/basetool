@@ -38,13 +38,23 @@ export const FLIGHTS_PAGE = '/trade-routes/routes?tab=flights';
  */
 
 /**
+ * Writes an id so that it stays one part of an address, whatever characters it holds.
+ *
+ * @param {string | number | null | undefined} id the id
+ * @returns {string} the encoded id
+ */
+export function addressPart(id) {
+    return encodeURIComponent(String(id));
+}
+
+/**
  * Names the address of a mission's routes.
  *
  * @param {string} missionId the mission
  * @returns {string} the address
  */
 export function missionRoutesUrl(missionId) {
-    return `/api/proxy/missions/${missionId}/trade-routes`;
+    return `/api/proxy/missions/${addressPart(missionId)}/trade-routes`;
 }
 
 /**
@@ -67,6 +77,6 @@ export function storedRoutesUrl(kind) {
  */
 export function storedRouteUrl(kind, { id, missionId = '' }) {
     return kind === 'mission'
-        ? `${missionRoutesUrl(missionId)}/${id}`
-        : `${storedRoutesUrl(kind)}/${id}`;
+        ? `${missionRoutesUrl(missionId)}/${addressPart(id)}`
+        : `${storedRoutesUrl(kind)}/${addressPart(id)}`;
 }
