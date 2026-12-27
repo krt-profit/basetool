@@ -25,6 +25,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kContractD
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalisedText;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import tools.jackson.databind.json.JsonMapper;
@@ -59,6 +60,24 @@ class P4kReducedContractsTest {
     row.set("source", MAPPER.readTree(source));
 
     assertThat(P4kLocalisedText.isUnreadable(contract(row).description())).isTrue();
+  }
+
+  @Test
+  void aSourceTwoContractsState_leavesTheDescriptionOfBothUnreadable() {
+    P4kReducedContracts contracts = new P4kReducedContracts();
+    for (int copy = 0; copy < 2; copy++) {
+      ObjectNode row = row();
+      row.putObject("source").put("recordIndex", 1);
+      contracts.accept(P4kReducedContracts.CONTRACTS, row);
+    }
+    ObjectNode title = MAPPER.createObjectNode();
+    title.putObject("contract").put("recordIndex", 1);
+    title.putNull("description");
+    contracts.accept(P4kReducedContracts.MISSION_TITLES, title);
+
+    assertThat(contracts.build(new P4kReducedTexts()))
+        .hasSize(2)
+        .allMatch(contract -> P4kLocalisedText.isUnreadable(contract.description()));
   }
 
   @NotNull

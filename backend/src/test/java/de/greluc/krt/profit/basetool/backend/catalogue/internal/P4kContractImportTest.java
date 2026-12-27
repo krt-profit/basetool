@@ -220,11 +220,10 @@ class P4kContractImportTest {
 
     assertThat(result.contracts()).isNotNull();
     assertThat(result.contracts().enriched()).isEqualTo(1);
-    List<String> applied =
-        P4kImportRuns.lines(
-            P4kImportRuns.report(changeRepository, result.runId()), P4kKind.CONTRACT);
-    assertThat(applied).containsExactly("CHANGED Battaglia_RecoverItem_Intro time_to_complete");
-    assertThat(P4kImportRuns.lines(previewed, P4kKind.CONTRACT)).containsExactlyElementsOf(applied);
+    List<P4kImportChange> applied = P4kImportRuns.report(changeRepository, result.runId());
+    assertThat(P4kImportRuns.lines(applied, P4kKind.CONTRACT))
+        .containsExactly("CHANGED Battaglia_RecoverItem_Intro time_to_complete");
+    P4kImportRuns.assertAlike(previewed, applied, P4kKind.CONTRACT);
     assertThat(stored(BATTAGLIA).getTimeToComplete()).isEqualTo(13.0);
   }
 

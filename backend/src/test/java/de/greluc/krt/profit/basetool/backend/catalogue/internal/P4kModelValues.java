@@ -45,13 +45,13 @@ final class P4kModelValues {
       Pattern.compile("\\.(mandatory|optional\\[])(\\.options\\[])*");
 
   /**
-   * The values a valid catalogue has none of: what names a value nobody can read, the filter of a
-   * dataset that is not cut, the German name of a port, which the game does not translate, and the
-   * fuel of a ship, which the import adds up.
+   * The values a valid catalogue has none of: what names a value nobody can read, the number of
+   * records listed twice, the filter of a dataset that is not cut, the German name of a port, which
+   * the game does not translate, and the fuel of a ship, which the import adds up.
    */
   private static final Pattern WITHOUT_VALUE =
       Pattern.compile(
-          ".*\\.(unread\\w*|unusable|unstated|unknownStates|gaps|filter)"
+          ".*\\.(unread\\w*|unusable|unstated|unknownStates|gaps|repeatedRecords|filter)"
               + "|.*\\.ports\\[]\\.displayName\\.de|.*\\.fuel\\.\\w+");
 
   /** Whether a record states the value, by its place in the model. */

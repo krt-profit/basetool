@@ -204,9 +204,8 @@ class P4kFactionLinkTest {
         P4kImportRuns.report(
             changeRepository, runs.apply(P4kTestCatalogues.fixtureBytes(), false).runId());
     assertThat(P4kImportRuns.lines(applied, P4kKind.FACTION_REPUTATION))
-        .contains("CHANGED FactionReputation_CDF uex_faction_id")
-        .containsExactlyInAnyOrderElementsOf(
-            P4kImportRuns.lines(previewed, P4kKind.FACTION_REPUTATION));
+        .contains("CHANGED FactionReputation_CDF uex_faction_id");
+    P4kImportRuns.assertAlike(previewed, applied, P4kKind.FACTION_REPUTATION);
   }
 
   /**

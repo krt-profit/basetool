@@ -27,6 +27,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCompressi
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import java.util.List;
 import java.util.UUID;
+import java.util.regex.Pattern;
 import org.assertj.core.api.Assertions;
 import org.assertj.core.groups.Tuple;
 import org.jetbrains.annotations.NotNull;
@@ -46,6 +47,9 @@ import org.springframework.data.domain.Pageable;
  */
 record P4kImportRuns(
     @NotNull P4kImportService service, @NotNull P4kImportJobRepository jobRepository) {
+
+  /** A point in time as a report value holds it. */
+  private static final Pattern TIME = Pattern.compile("\\d{4}-\\d\\d-\\d\\dT[\\d:.]+Z");
 
   /** The administrator every test run is uploaded by. */
   static final UUID ADMIN = UUID.fromString("00000000-0000-0000-0000-00000000a4d1");
@@ -189,5 +193,55 @@ record P4kImportRuns(
                 + change.getClassName()
                 + (change.getFieldName() == null ? "" : " " + change.getFieldName()))
         .toList();
+  }
+
+  /**
+   * Describes report rows in full: the kind, change type, class name, column, name, GUID, match key
+   * and both values, so a preview's report compares with the stored report of an APPLY. A point in
+   * time reads as one, whatever it is.
+   *
+   * @param changes report rows of a preview or an APPLY
+   * @return one line per row, in report order
+   */
+  @NotNull
+  static List<String> rows(@NotNull List<P4kImportChange> changes) {
+    return changes.stream()
+        .map(change ->
+            "%s %s %s %s [%s, %s, %s, live elsewhere: %s]: %s -> %s"
+                .formatted(
+                    change.getKind(),
+                    change.getChangeType(),
+                    change.getClassName(),
+                    change.getFieldName(),
+                    change.getNameEn(),
+                    change.getGuid(),
+                    change.getMatchKey(),
+                    change.isStillLiveElsewhere(),
+                    change.getOldValue(),
+                    change.getNewValue()))
+        .map(line -> TIME.matcher(line).replaceAll("<time>"))
+        .toList();
+  }
+
+  /**
+   * Asserts that a preview and its APPLY report the same rows of a kind, with the same values.
+   *
+   * @param previewed the preview's report rows
+   * @param applied the stored report rows of the APPLY
+   * @param kind the kind
+   */
+  static void assertAlike(
+      @NotNull List<P4kImportChange> previewed,
+      @NotNull List<P4kImportChange> applied,
+      @NotNull P4kKind kind) {
+    Assertions.assertThat(rows(ofKind(previewed, kind)))
+        .as("%s rows", kind)
+        .containsExactlyInAnyOrderElementsOf(rows(ofKind(applied, kind)));
+  }
+
+  @NotNull
+  private static List<P4kImportChange> ofKind(
+      @NotNull List<P4kImportChange> changes, @NotNull P4kKind kind) {
+    return changes.stream().filter(change -> change.getKind() == kind).toList();
   }
 }

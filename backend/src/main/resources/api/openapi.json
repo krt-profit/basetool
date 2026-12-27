@@ -13340,7 +13340,7 @@
           "required" : false,
           "schema" : {
             "type" : "string",
-            "enum" : [ "ADDED", "UNMATCHED", "COVERED", "MERGED", "REVIEW", "IDENTITY_MISMATCH", "UNKNOWN_VALUE", "CHANGED", "VANISHED", "REAPPEARED", "SWEEP_SKIPPED", "LOADOUT_ISSUES", "CONCEPT_OVERRIDE_CONTRADICTED", "CORRECTED" ]
+            "enum" : [ "ADDED", "UNMATCHED", "COVERED", "MERGED", "BLUEPRINT_CONFLICT", "REVIEW", "IDENTITY_MISMATCH", "UNKNOWN_VALUE", "CHANGED", "VANISHED", "REAPPEARED", "SWEEP_SKIPPED", "LOADOUT_ISSUES", "CONCEPT_OVERRIDE_CONTRADICTED", "CORRECTED" ]
           }
         }, {
           "in" : "query",
@@ -14787,7 +14787,7 @@
           "required" : false,
           "schema" : {
             "type" : "string",
-            "enum" : [ "ADDED", "UNMATCHED", "COVERED", "MERGED", "REVIEW", "IDENTITY_MISMATCH", "UNKNOWN_VALUE", "CHANGED", "VANISHED", "REAPPEARED", "SWEEP_SKIPPED", "LOADOUT_ISSUES", "CONCEPT_OVERRIDE_CONTRADICTED", "CORRECTED" ]
+            "enum" : [ "ADDED", "UNMATCHED", "COVERED", "MERGED", "BLUEPRINT_CONFLICT", "REVIEW", "IDENTITY_MISMATCH", "UNKNOWN_VALUE", "CHANGED", "VANISHED", "REAPPEARED", "SWEEP_SKIPPED", "LOADOUT_ISSUES", "CONCEPT_OVERRIDE_CONTRADICTED", "CORRECTED" ]
           }
         }, {
           "in" : "query",
@@ -113729,7 +113729,7 @@
         "properties" : {
           "changeType" : {
             "type" : "string",
-            "enum" : [ "ADDED", "UNMATCHED", "COVERED", "MERGED", "REVIEW", "IDENTITY_MISMATCH", "UNKNOWN_VALUE", "CHANGED", "VANISHED", "REAPPEARED", "SWEEP_SKIPPED", "LOADOUT_ISSUES", "CONCEPT_OVERRIDE_CONTRADICTED", "CORRECTED" ]
+            "enum" : [ "ADDED", "UNMATCHED", "COVERED", "MERGED", "BLUEPRINT_CONFLICT", "REVIEW", "IDENTITY_MISMATCH", "UNKNOWN_VALUE", "CHANGED", "VANISHED", "REAPPEARED", "SWEEP_SKIPPED", "LOADOUT_ISSUES", "CONCEPT_OVERRIDE_CONTRADICTED", "CORRECTED" ]
           },
           "className" : {
             "type" : "string"
