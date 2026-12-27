@@ -25,10 +25,12 @@ import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.io.IOException;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicReference;
 import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -54,6 +56,9 @@ final class LiveSyncRooms {
   private final ObjectMapper objectMapper;
   private final MeterRegistry meterRegistry;
 
+  /** When each room was last told of a change; read and written under the room's bin lock. */
+  private final LiveSyncChangeMemory changes;
+
   private final Map<String, Set<WebSocketSession>> sessionsByTopic = new ConcurrentHashMap<>();
 
   /**
@@ -63,16 +68,19 @@ final class LiveSyncRooms {
    * @param fanout cross-replica fan-out seam (no-op when single-instance)
    * @param objectMapper Jackson mapper for the wire frames
    * @param meterRegistry the registry the gauges and relay counters bind to
+   * @param changes the memory of the rooms' changes
    */
   LiveSyncRooms(
       @NotNull LiveSyncPresenceService presenceService,
       @NotNull LiveSyncFanout fanout,
       @NotNull ObjectMapper objectMapper,
-      @NotNull MeterRegistry meterRegistry) {
+      @NotNull MeterRegistry meterRegistry,
+      @NotNull LiveSyncChangeMemory changes) {
     this.presenceService = presenceService;
     this.fanout = fanout;
     this.objectMapper = objectMapper;
     this.meterRegistry = meterRegistry;
+    this.changes = changes;
     Gauge.builder(
             MetricNames.PRESENCE_WS_SESSIONS,
             sessionsByTopic,
@@ -128,18 +136,41 @@ final class LiveSyncRooms {
 
   /**
    * Adds a socket's decorator to a topic's room atomically, so a concurrent close cannot orphan it.
+   * Every change of the room is either in the answer or relayed to the socket, never both and never
+   * neither.
    *
    * @param decorated the decorator to register (never the raw session)
    * @param topic the room to join
+   * @param since the mark of the state the socket's page shows, or {@code null} when unknown
+   * @return whether the room was told of a change since that mark
    */
-  void join(@NotNull WebSocketSession decorated, @NotNull LiveSyncTopic topic) {
+  @NotNull
+  LiveSyncChangeMemory.Answer join(
+      @NotNull WebSocketSession decorated,
+      @NotNull LiveSyncTopic topic,
+      @Nullable LiveSyncMark since) {
+    AtomicReference<LiveSyncChangeMemory.Answer> answer = new AtomicReference<>();
     sessionsByTopic.compute(
         topic.canonical(),
-        (_, set) -> {
+        (canonical, set) -> {
           Set<WebSocketSession> mates = (set != null) ? set : ConcurrentHashMap.newKeySet();
           mates.add(decorated);
+          answer.set(changes.since(canonical, since));
           return mates;
         });
+    return answer.get();
+  }
+
+  /**
+   * Tells whether a room was told of a change since a page's state was read.
+   *
+   * @param topic the room
+   * @param since the mark of that state, or {@code null} when unknown
+   * @return the answer
+   */
+  @NotNull
+  LiveSyncChangeMemory.Answer since(@NotNull LiveSyncTopic topic, @Nullable LiveSyncMark since) {
+    return changes.since(topic.canonical(), since);
   }
 
   /**
@@ -196,8 +227,8 @@ final class LiveSyncRooms {
   }
 
   /**
-   * Sends a sanitised {@code changed} frame to every socket in the topic's room except {@code
-   * origin}.
+   * Notes the change and sends a sanitised {@code changed} frame to every socket in the topic's
+   * room except {@code origin}. The frame carries the first mark after the change.
    *
    * @param topic the topic whose room receives the frame
    * @param sections the sanitised section keys
@@ -205,8 +236,18 @@ final class LiveSyncRooms {
    */
   void relayChanged(
       @NotNull LiveSyncTopic topic, @NotNull List<String> sections, WebSocketSession origin) {
-    Set<WebSocketSession> mates = sessionsByTopic.get(topic.canonical());
-    if (mates == null || mates.isEmpty()) {
+    AtomicReference<LiveSyncMark> next = new AtomicReference<>();
+    List<WebSocketSession> mates = new ArrayList<>();
+    sessionsByTopic.compute(
+        topic.canonical(),
+        (canonical, set) -> {
+          next.set(changes.note(canonical));
+          if (set != null) {
+            mates.addAll(set);
+          }
+          return set;
+        });
+    if (mates.isEmpty()) {
       return;
     }
     String payload;
@@ -218,6 +259,7 @@ final class LiveSyncRooms {
       for (String key : sections) {
         sectionsArray.add(key);
       }
+      root.put("mark", next.get().wire());
       payload = objectMapper.writeValueAsString(root);
     } catch (JacksonException e) {
       log.warn("Failed to serialise change relay for topic {}", topic.canonical(), e);
@@ -225,7 +267,7 @@ final class LiveSyncRooms {
     }
     TextMessage message = new TextMessage(payload);
     Counter frames = frameCounter(topic, MetricNames.FRAME_CHANGED);
-    for (WebSocketSession session : List.copyOf(mates)) {
+    for (WebSocketSession session : mates) {
       if (session == origin) {
         continue;
       }

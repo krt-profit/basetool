@@ -185,10 +185,7 @@ public class LiveSyncWebSocketHandler extends TextWebSocketHandler {
   private final ObjectMapper objectMapper;
   private final ScheduledExecutorService reaper;
 
-  /**
-   * Monotonic nanosecond clock for token-bucket refills and the idle-bucket reaper; {@link
-   * System#nanoTime()} in production.
-   */
+  /** Monotonic nanosecond clock for token-bucket refills and the idle-bucket reaper. */
   private final LongSupplier nanoClock;
 
   private final LiveSyncRateLimiter rateLimiter;
@@ -207,6 +204,7 @@ public class LiveSyncWebSocketHandler extends TextWebSocketHandler {
    * @param authorizer authorizes a {@code /ws/sync} subscribe to a topic
    * @param authExecutor runs subscribe-authorization probes off the container thread; a {@link
    *     RejectedExecutionException} resolves the subscribe as indeterminate
+   * @param clock the clock the pages' marks are taken from
    */
   public LiveSyncWebSocketHandler(
       @NotNull LiveSyncPresenceService presenceService,
@@ -214,43 +212,16 @@ public class LiveSyncWebSocketHandler extends TextWebSocketHandler {
       @NotNull ObjectMapper objectMapper,
       @NotNull MeterRegistry meterRegistry,
       @NotNull LiveSyncSubscriptionAuthorizer authorizer,
-      @NotNull Executor authExecutor) {
-    this(
-        presenceService,
-        fanout,
-        objectMapper,
-        meterRegistry,
-        authorizer,
-        authExecutor,
-        System::nanoTime);
-  }
-
-  /**
-   * Test constructor that additionally injects the monotonic clock.
-   *
-   * @param presenceService in-memory editor-presence store
-   * @param fanout cross-replica fan-out seam (no-op when single-instance)
-   * @param objectMapper Jackson mapper for the {@code {type, sections}} wire format
-   * @param meterRegistry the registry the gauges and relay counters bind to
-   * @param authorizer authorizes a {@code /ws/sync} subscribe to a topic
-   * @param authExecutor runs subscribe-authorization probes off the container thread; a {@link
-   *     RejectedExecutionException} resolves the subscribe as indeterminate
-   * @param nanoClock monotonic nanosecond source ({@link System#nanoTime()} in production)
-   */
-  LiveSyncWebSocketHandler(
-      @NotNull LiveSyncPresenceService presenceService,
-      @NotNull LiveSyncFanout fanout,
-      @NotNull ObjectMapper objectMapper,
-      @NotNull MeterRegistry meterRegistry,
-      @NotNull LiveSyncSubscriptionAuthorizer authorizer,
       @NotNull Executor authExecutor,
-      @NotNull LongSupplier nanoClock) {
+      @NotNull LiveSyncClock clock) {
     this.presenceService = presenceService;
     this.fanout = fanout;
     this.objectMapper = objectMapper;
-    this.nanoClock = nanoClock;
+    this.nanoClock = clock::nanoTime;
     this.rateLimiter = new LiveSyncRateLimiter(nanoClock);
-    this.rooms = new LiveSyncRooms(presenceService, fanout, objectMapper, meterRegistry);
+    this.rooms =
+        new LiveSyncRooms(
+            presenceService, fanout, objectMapper, meterRegistry, new LiveSyncChangeMemory(clock));
     this.sessions = new LiveSyncSessionRegistry(meterRegistry, nanoClock);
     this.subscriptions =
         new LiveSyncSubscriptions(
@@ -366,7 +337,10 @@ public class LiveSyncWebSocketHandler extends TextWebSocketHandler {
     switch (type) {
       case "subscribe" ->
           subscriptions.subscribe(
-              session, textValue(node, "topic"), booleanValue(node, "fallbackFirst"));
+              session,
+              textValue(node, "topic"),
+              booleanValue(node, "fallbackFirst"),
+              textValue(node, "since"));
       case "changed" -> handleMultiplexedChanged(session, node);
       case "focus", "blur", "heartbeat" -> handleMultiplexedPresence(session, node, type, userId);
       default -> {}

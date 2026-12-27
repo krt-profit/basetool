@@ -115,16 +115,21 @@ final class LiveSyncSubscriptions {
    * @param rawTopic the frame's {@code topic} field, or {@code null} when absent
    * @param fallbackFirst the frame's {@code fallbackFirst} field; ignored for a class without a
    *     fallback read
+   * @param rawSince the frame's {@code since} field, the mark of the state the page shows, or
+   *     {@code null} when absent
    */
   void subscribe(
-      @NotNull WebSocketSession session, @Nullable String rawTopic, boolean fallbackFirst) {
+      @NotNull WebSocketSession session,
+      @Nullable String rawTopic,
+      boolean fallbackFirst,
+      @Nullable String rawSince) {
     LiveSyncTopic topic = LiveSyncTopic.parse(rawTopic);
     if (topic == null) {
       log.debug(
           "Live-sync subscribe to unknown topic '{}' refused",
           LogSafe.text(rawTopic, LiveSyncWebSocketHandler.MAX_LOGGED_TOPIC_LENGTH));
       meterRegistry.counter(MetricNames.LIVESYNC_INVALID_TOPIC).increment();
-      sendControlFrame(session, "denied", rawTopic, null);
+      sendDenied(session, rawTopic, null);
       return;
     }
     Set<String> subs = LiveSyncSessionRegistry.subscriptions(session);
@@ -137,8 +142,13 @@ final class LiveSyncSubscriptions {
           "Live-sync subscribe to topic {} dropped (per-session throttle)", topic.canonical());
       return;
     }
+    LiveSyncPendingJoins.Since since = LiveSyncPendingJoins.Since.of(rawSince);
+    LiveSyncPendingJoins pending = LiveSyncPendingJoins.of(session);
     if (subs.contains(topic.canonical())) {
-      sendControlFrame(session, "subscribed", topic.canonical(), null);
+      if (!pending.widen(topic, since)
+          && rooms.holds(LiveSyncSessionRegistry.decorated(session), topic.canonical())) {
+        sendSubscribed(session, topic, since, rooms.since(topic, since.mark()));
+      }
       return;
     }
     if (tokenLapsed(session)) {
@@ -147,10 +157,11 @@ final class LiveSyncSubscriptions {
     }
     if (subs.size() >= MAX_TOPICS_PER_SESSION) {
       rooms.droppedCounter(topic, MetricNames.DROPPED_TOPIC_CAP).increment();
-      sendControlFrame(session, "denied", topic.canonical(), null);
+      sendDenied(session, topic.canonical(), null);
       return;
     }
     subs.add(topic.canonical());
+    pending.begin(topic, since);
     rememberProbeOrder(session, topic, fallbackFirst);
     HandshakeCapture capture = HandshakeCapture.of(session);
     LiveSyncSubscriptionAuthorizer.ProbeOrder probeOrder = probeOrder(session, topic);
@@ -253,8 +264,9 @@ final class LiveSyncSubscriptions {
 
   /**
    * Finalises a subscribe: on a deny releases the reserved slot and sends {@code denied} with its
-   * reason; on an allow joins the room, acks {@code subscribed} and sends the initial presence
-   * snapshot where applicable. Logs nothing itself.
+   * reason and nothing about the room; on an allow joins the room, acks {@code subscribed} with
+   * whether the page missed a change and sends the initial presence snapshot where applicable. Logs
+   * nothing itself.
    *
    * @param session the subscribing session
    * @param topic the authorized topic
@@ -265,12 +277,14 @@ final class LiveSyncSubscriptions {
       @NotNull LiveSyncTopic topic,
       @NotNull LiveSyncSubscriptionAuthorizer.Decision decision) {
     Set<String> subs = LiveSyncSessionRegistry.subscriptions(session);
+    LiveSyncPendingJoins pending = LiveSyncPendingJoins.of(session);
     if (decision.denied()) {
       if (subs != null) {
         subs.remove(topic.canonical());
       }
+      pending.abandon(topic);
       String reason = denyReason(decision);
-      sendControlFrame(session, "denied", topic.canonical(), reason);
+      sendDenied(session, topic.canonical(), reason);
       subscribeCounter(topic, MetricNames.OUTCOME_DENIED, reason).increment();
       if (decision == LiveSyncSubscriptionAuthorizer.Decision.DENY_TOKEN_REJECTED) {
         LiveSyncSessionRegistry.closeQuietly(session, LiveSyncWebSocketHandler.TOKEN_EXPIRED);
@@ -282,14 +296,16 @@ final class LiveSyncSubscriptions {
       if (subs != null) {
         subs.remove(topic.canonical());
       }
+      pending.abandon(topic);
       return;
     }
-    rooms.join(decorated, topic);
+    LiveSyncPendingJoins.Joined joined =
+        pending.complete(topic, since -> rooms.join(decorated, topic, since));
     if (!decorated.isOpen()) {
       rooms.leave(decorated, topic.canonical());
       return;
     }
-    sendControlFrame(session, "subscribed", topic.canonical(), null);
+    sendSubscribed(session, topic, joined.since(), joined.answer());
     if (topic.topicClass().presenceEnabled()) {
       rooms.sendSnapshot(decorated, topic);
     }
@@ -463,7 +479,7 @@ final class LiveSyncSubscriptions {
     if (subs != null) {
       subs.remove(topic.canonical());
     }
-    sendControlFrame(session, "denied", topic.canonical(), MetricNames.SUBSCRIBE_DENY_AUTHZ);
+    sendDenied(session, topic.canonical(), MetricNames.SUBSCRIBE_DENY_AUTHZ);
     log.debug(
         "Live-sync socket left topic {}: its access was re-checked and denied", topic.canonical());
   }
@@ -501,36 +517,68 @@ final class LiveSyncSubscriptions {
   }
 
   /**
-   * Sends a {@code subscribed} or {@code denied} control frame, tolerating a closed peer; a frame
-   * without a {@code reason} is one the client treats as terminal.
+   * Sends {@code subscribed} for a joined room: {@code missed} tells the page to read again, {@code
+   * mark} from when on it hears every change. Counts the answer when the page named its mark, which
+   * it does on a first join.
    *
-   * @param session the target session (its decorator is written to)
-   * @param type the control-frame type ({@code subscribed} / {@code denied})
-   * @param topicString the topic echoed as-is; may be unparseable for a denied subscribe
+   * @param session the target session
+   * @param topic the joined room
+   * @param since what the page said about its state
+   * @param answer what the room's memory says to it
+   */
+  private void sendSubscribed(
+      @NotNull WebSocketSession session,
+      @NotNull LiveSyncTopic topic,
+      LiveSyncPendingJoins.@NotNull Since since,
+      LiveSyncChangeMemory.@NotNull Answer answer) {
+    ObjectNode root = objectMapper.createObjectNode();
+    root.put("type", "subscribed");
+    root.put("topic", topic.canonical());
+    root.put("missed", answer.verdict() != LiveSyncChangeMemory.Verdict.CURRENT);
+    root.put("mark", answer.next().wire());
+    send(session, root);
+    if (since.named()) {
+      firstJoinCounter(topic, answer.verdict()).increment();
+    }
+  }
+
+  /**
+   * Sends a {@code denied} control frame; one without a {@code reason} is one the client treats as
+   * terminal.
+   *
+   * @param session the target session
+   * @param topicString the topic echoed as-is; may be unparseable
    * @param reason the bounded refusal reason, or {@code null} to omit the field
    */
-  private void sendControlFrame(
-      @NotNull WebSocketSession session,
-      @NotNull String type,
-      String topicString,
-      @Nullable String reason) {
+  private void sendDenied(
+      @NotNull WebSocketSession session, @Nullable String topicString, @Nullable String reason) {
+    ObjectNode root = objectMapper.createObjectNode();
+    root.put("type", "denied");
+    if (topicString != null) {
+      root.put("topic", topicString);
+    }
+    if (reason != null) {
+      root.put("reason", reason);
+    }
+    send(session, root);
+  }
+
+  /**
+   * Writes a control frame, tolerating a closed peer.
+   *
+   * @param session the target session (its decorator is written to)
+   * @param frame the frame
+   */
+  private void send(@NotNull WebSocketSession session, @NotNull ObjectNode frame) {
     WebSocketSession target = LiveSyncSessionRegistry.decorated(session);
     if (!target.isOpen()) {
       return;
     }
     String payload;
     try {
-      ObjectNode root = objectMapper.createObjectNode();
-      root.put("type", type);
-      if (topicString != null) {
-        root.put("topic", topicString);
-      }
-      if (reason != null) {
-        root.put("reason", reason);
-      }
-      payload = objectMapper.writeValueAsString(root);
+      payload = objectMapper.writeValueAsString(frame);
     } catch (JacksonException e) {
-      log.warn("Failed to serialise live-sync control frame ({})", type, e);
+      log.warn("Failed to serialise a live-sync control frame", e);
       return;
     }
     try {
@@ -585,6 +633,29 @@ final class LiveSyncSubscriptions {
         outcome,
         MetricNames.TAG_REASON,
         reason);
+  }
+
+  /**
+   * Returns the {@code basetool_livesync_first_join_total{topic_class, outcome}} counter.
+   *
+   * @param topic the joined room (its class tags the metric)
+   * @param verdict what the room's memory said about the page's state
+   * @return the counter to increment
+   */
+  private Counter firstJoinCounter(
+      @NotNull LiveSyncTopic topic, LiveSyncChangeMemory.@NotNull Verdict verdict) {
+    String outcome =
+        switch (verdict) {
+          case CURRENT -> MetricNames.FIRST_JOIN_CURRENT;
+          case CHANGED -> MetricNames.FIRST_JOIN_CHANGED;
+          case UNKNOWN -> MetricNames.FIRST_JOIN_UNKNOWN;
+        };
+    return meterRegistry.counter(
+        MetricNames.LIVESYNC_FIRST_JOIN,
+        MetricNames.TAG_TOPIC_CLASS,
+        topic.topicClass().metricLabel(),
+        MetricNames.TAG_OUTCOME,
+        outcome);
   }
 
   /**
