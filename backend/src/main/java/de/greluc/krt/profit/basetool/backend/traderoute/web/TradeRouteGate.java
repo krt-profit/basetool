@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.web;
 
+import de.greluc.krt.profit.basetool.backend.traderoute.api.ClosesWithRouteTool;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteSwitch;
 import jakarta.servlet.http.HttpServletRequest;
@@ -35,7 +36,8 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 /**
  * Closes every endpoint of the route tool while its switch is off (REQ-TRADE-168). It knows them by
  * the module of their controller, whatever their path or subpackage, so a new one is closed without
- * naming it; only {@link AnswersWhileSwitchedOff} opens one.
+ * naming it; only {@link AnswersWhileSwitchedOff} opens one. A controller of another module closes
+ * with {@link ClosesWithRouteTool}.
  */
 @Component
 @RequiredArgsConstructor
@@ -84,7 +86,8 @@ public class TradeRouteGate implements HandlerInterceptor, WebMvcConfigurer {
    * @return {@code true} when it answers only while the switch is on
    */
   static boolean isGated(@NotNull Class<?> controller) {
-    return controller.getName().startsWith(MODULE)
-        && !controller.isAnnotationPresent(AnswersWhileSwitchedOff.class);
+    return controller.isAnnotationPresent(ClosesWithRouteTool.class)
+        || (controller.getName().startsWith(MODULE)
+            && !controller.isAnnotationPresent(AnswersWhileSwitchedOff.class));
   }
 }

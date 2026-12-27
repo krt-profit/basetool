@@ -30,6 +30,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import de.greluc.krt.profit.basetool.backend.support.AnotherModule;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -79,9 +80,10 @@ class TradeRouteGateTest {
   private static final String ID = "\"5c1e7a2b-3d4f-4a6b-8c9d-0e1f2a3b4c5d\"";
   private static final String BASE = "{\"jobId\":" + ID + ",\"routeIndex\":0}";
   private static final String EDIT = "\"edit\":{\"base\":" + BASE + "}";
+  private static final String COUNTER = "{\"routeCounter\":0}";
   private static final String PLACE = "{\"scale\":\"DANGER\",\"placeId\":" + ID + "}";
 
-  /** Valid bodies by the end of the address of the endpoint that takes them. */
+  /** Valid bodies by the end of the address of the endpoint that takes them; the longest counts. */
   private static final Map<String, String> VALID_BODIES =
       Map.ofEntries(
           Map.entry("/jobs/search", "{\"ships\":[{\"shipTypeId\":" + ID + "}]}"),
@@ -95,6 +97,27 @@ class TradeRouteGateTest {
           Map.entry("/label", "{\"name\":\"Tour\",\"labelVersion\":0}"),
           Map.entry("/content", "{\"source\":" + BASE + ",\"contentVersion\":0}"),
           Map.entry("/shared", "{\"source\":" + BASE + ",\"name\":\"Tour\"}"),
+          Map.entry(
+              "/unit",
+              "{\"owningOrgUnitId\":" + ID + ",\"source\":" + BASE + ",\"name\":\"Tour\"}"),
+          Map.entry(
+              "/{id}/trade-routes",
+              "{\"routesVersion\":0,\"source\":" + BASE + ",\"name\":\"Tour\"}"),
+          Map.entry("/order", "{\"routesVersion\":0,\"routeIds\":[]}"),
+          Map.entry("/trade-routes/search", "{\"fleet\":[{\"unitId\":" + ID + "}]}"),
+          Map.entry("/{id}/flight", "{\"startId\":" + ID + "}"),
+          Map.entry(
+              "/trade-routes/flight",
+              "{\"startId\":" + ID + ",\"jobId\":" + ID + ",\"routeIndex\":0}"),
+          Map.entry("/position", "{\"fromStep\":0,\"toStep\":1,\"stepCounter\":0}"),
+          Map.entry("/loading-jobs/{id}", "{\"ticked\":true,\"version\":0}"),
+          Map.entry("/marks", "{\"marks\":[],\"routeCounter\":0}"),
+          Map.entry("/undo", COUNTER),
+          Map.entry("/redo", COUNTER),
+          Map.entry("/ships", COUNTER),
+          Map.entry("/finish", COUNTER),
+          Map.entry("/abandon", COUNTER),
+          Map.entry("/save", "{\"name\":\"Tour\"}"),
           Map.entry(
               "/stop-overheads", "{\"version\":0,\"stopOverheads\":{},\"convoySurcharges\":{}}"));
 
@@ -112,7 +135,9 @@ class TradeRouteGateTest {
   void aFreshDatabaseHasTheToolOffAndEveryEndpointOfItAnswersNotFound() throws Exception {
     List<Endpoint> endpoints = gatedEndpoints();
     assertThat(endpoints)
-        .contains(new Endpoint(HttpMethod.GET, "/api/v1/trade-routes/stop-overheads"));
+        .contains(new Endpoint(HttpMethod.GET, "/api/v1/trade-routes/stop-overheads"))
+        .extracting(Endpoint::path)
+        .anyMatch(path -> path.startsWith("/api/v1/operations/"));
 
     for (Endpoint endpoint : endpoints) {
       mockMvc
@@ -207,7 +232,9 @@ class TradeRouteGateTest {
         .contains(STATE, SETTINGS, "/api/v1/trade-routes/jobs/search");
     assertThat(tool)
         .allSatisfy(mapping ->
-            assertThat(isGuarded(gateOf(mapping.handler()))).as(mapping.toString()).isTrue());
+            assertThat(isGuarded(gateOf(mapping.handler())) || asksTheExchange(mapping))
+                .as(mapping.toString())
+                .isTrue());
   }
 
   @ParameterizedTest
@@ -244,6 +271,7 @@ class TradeRouteGateTest {
                       .with(as("ROLE_BANK_EMPLOYEE", "ROLE_BANK_MANAGEMENT"))
                       .with(csrf())
                       .param("contentVersion", "0")
+                      .param("routesVersion", "0")
                       .contentType(MediaType.APPLICATION_JSON)
                       .content(validBody(endpoint)))
               .andReturn()
@@ -282,9 +310,10 @@ class TradeRouteGateTest {
 
   /** A body that passes the validation, which answers 400 before the access rule is asked. */
   private static String validBody(Endpoint endpoint) {
+    String path = endpoint.path().replaceAll("/[0-9a-f-]{36}(?=/|$)", "/{id}");
     return VALID_BODIES.entrySet().stream()
-        .filter(body -> endpoint.path().endsWith(body.getKey()))
-        .findFirst()
+        .filter(body -> path.endsWith(body.getKey()))
+        .max(Comparator.comparingInt(body -> body.getKey().length()))
         .map(Map.Entry::getValue)
         .orElse("{}");
   }
@@ -310,6 +339,17 @@ class TradeRouteGateTest {
     return !gate.isEmpty() && conjunctsOf(gate).stream().anyMatch(GATES::contains);
   }
 
+  /**
+   * Whether an endpoint of the exchange's family asks the exchange's gate, which checks the switch
+   * and the member's roles; {@code ExchangeTradeRouteGateTest} asks each of them.
+   */
+  private static boolean asksTheExchange(Mapping mapping) {
+    String gate = gateOf(mapping.handler());
+    return mapping.path().startsWith("/api/v1/exchange/trade-routes/")
+        && !gate.isEmpty()
+        && conjunctsOf(gate).stream().anyMatch(rule -> rule.startsWith("@exchangeGate.allows("));
+  }
+
   private static List<String> conjunctsOf(String gate) {
     return conjunctsOf(new SpelExpressionParser().parseRaw(gate).getAST()).toList();
   }
@@ -332,11 +372,12 @@ class TradeRouteGateTest {
         .orElse("");
   }
 
-  /** The paths of the route tool that neither the gate nor the open mark covers. */
+  /** The paths of the route tool that no gate and no open mark covers. */
   private static List<String> openRouteToolPaths(Stream<Mapping> mappings) {
     return mappings
         .filter(Mapping::isOfTheTool)
         .filter(mapping -> !TradeRouteGate.isGated(mapping.controller()))
+        .filter(mapping -> !asksTheExchange(mapping))
         .filter(mapping -> !mapping.controller().isAnnotationPresent(AnswersWhileSwitchedOff.class))
         .map(Mapping::path)
         .toList();

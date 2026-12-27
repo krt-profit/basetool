@@ -4502,7 +4502,8 @@ itself
 - Every route-tool endpoint except the state read and the admin endpoints answers
   `404 TRADE_ROUTES_DISABLED`: route jobs, saved, shared, unit and mission routes, stop ratings,
   flights and the history, web and exchange (REQ-TXCH-001). One guard before every controller of the
-  module decides this, so a new endpoint is closed unless it is marked to answer.
+  module decides this, so a new endpoint is closed unless it is marked to answer. A controller of
+  another module that shows the tool's data, as the routes of an operation, is marked to close.
 - The web pages have the same guard before every controller of their domain. The web app remembers the
   switch for 30 seconds, so a flip reaches every running copy within that time, and a remembered
   switch keeps answering through an outage.
@@ -4536,7 +4537,8 @@ routes, shares and reports · **Enforced by (the web pages):** `TradeRoutePageGa
 `TradeRouteAdminPageRenderTest` (the page "Signal verloren"), `NavigationTradeRoutesTest`,
 `TradeRouteNavigationAdviceTest`, `NavigationRegistryTest`, `TradeRoutePageRenderTest`,
 `TradeRouteFeatureStateTest`, `RememberedAnswerTest` · **Code:** `TradeRouteGate`,
-`TradeRoutePageGate`, `TradeRouteFeatureState`, `RememberedAnswer`, `AnswersWhileSwitchedOff`
+`TradeRoutePageGate`, `TradeRouteFeatureState`, `RememberedAnswer`, `AnswersWhileSwitchedOff`,
+`ClosesWithRouteTool`
 
 #### REQ-TRADE-169 — The data jobs run whatever the switch; the snapshot is built only while it is on
 
