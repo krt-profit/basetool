@@ -46,6 +46,33 @@ const SOURCE = [
     'window.isConflict = isConflict;',
 ].join('\n');
 
+/** The booking form with every collaborator inert but the reader of the provision choices. */
+const BOOKING = flattenModule('inventory/inventory-input.js', {
+    '/js/kernel/krt-number-format.js': '',
+    '/js/kernel/toast.js': 'function showFrontendErrorToast(m) { __ui.errors.push(m); }',
+    '/js/kernel/scu-decimal-input.js': '',
+    '/js/kernel/krt-number-input.js': '',
+    '/js/kernel/krt-fetch.js': [
+        'const krtFetch = {',
+        '    submitForm(options) { __ui.sent = options; },',
+        '    ownerOrgUnitRequiredMessage() { return null; },',
+        '    catalogueRetiredMessage() { return null; },',
+        '};',
+    ].join('\n'),
+    '/js/kernel/krt-owner-picker.js': '',
+    '/js/kernel/krt-page-sections.js': '',
+    '/js/inventory/inventory-provision.js': [
+        'function provisionReady() { return true; }',
+        'function refreshProvisionPicker(...args) { __ui.accepted.push(args.at(-1)); }',
+    ].join('\n'),
+    '/js/inventory/inventory-input-entries.js': [
+        "function currentCatalogMode() { return 'item'; }",
+        'function entryRows() { return []; }',
+    ].join('\n'),
+    '/js/kernel/krt-drafts.js': 'function registerDraftAdapter() {}',
+    '/js/kernel/krt-draft-rows.js': 'function rowCountAdapter() {}',
+});
+
 const SCRIPTS = fileURLToPath(new URL('../src/main/resources/static/js/', import.meta.url));
 
 let failures = 0;
@@ -245,50 +272,106 @@ await test('only a 409 whose entry was not held is a conflict', async () => {
     assert.equal(isConflict(404, null), false);
 });
 
-/** The scripts that may read a 409 or a lock code themselves, each with its reason. */
+/**
+ * Sends the booking form with one allocation row and answers it.
+ *
+ * @param {object} problem the problem body of the 409
+ * @returns {{errors: string[], accepted: boolean[]}} the messages, and for each new read of the
+ *     provision choices whether it takes a peer's version unmarked
+ */
+function answerBooking(problem) {
+    const ui = { errors: [], accepted: [] };
+    const listeners = {};
+    const form = {
+        querySelectorAll: () => [],
+        querySelector: () => null,
+        addEventListener: (type, listener) => (listeners[type] = listener),
+    };
+    const context = {
+        __ui: ui,
+        INV_ADD_MSG: { failed: 'Failed' },
+        HTMLSelectElement: class {},
+        document: {
+            addEventListener() {},
+            getElementById: (id) => (id === 'inventory-input-form' ? form : null),
+            querySelector: () => null,
+            querySelectorAll: (selector) =>
+                selector === '#jobOrderAllocRows [data-alloc-row]'
+                    ? [{ querySelector: () => null }]
+                    : [],
+        },
+    };
+    context.window = context;
+    vm.runInContext(BOOKING, vm.createContext(context));
+    listeners.submit({ preventDefault() {} });
+    ui.sent.onError(409, problem);
+    return ui;
+}
+
+await test('a held entry leaves the booked promise at the version the member saw', async () => {
+    const held = answerBooking(HELD);
+    assert.deepEqual([...held.errors], ['Held by another write']);
+    assert.deepEqual([...held.accepted], []);
+    const changed = answerBooking(CHANGED);
+    assert.deepEqual([...changed.errors], ['Changed by a peer']);
+    assert.deepEqual([...changed.accepted], [true]);
+});
+
+/** The scripts that may read a 409 or a lock code themselves: how often, and why. */
 const OWN_READERS = {
-    'kernel/krt-conflict.js': 'tells the two refusals apart',
-    'kernel/krt-fetch.js': 'answers both',
-    'identity/member-roles.js': 'reverts for OPTIMISTIC_LOCK alone',
-    'inventory/inventory-input.js': 'only re-reads the provisions and shows the detail',
-    'joborder/orders-money-holder-identity.js': 'answers OPTIMISTIC_LOCK alone',
-    'joborder/orders-money-preview.js': 'shows the detail of any refusal',
-    'joborder/orders-money-recovery.js': 'decides about a money command, not about typed text',
-    'mission/mission-create.js': 'answers MISSION_TEMPLATE_STALE alone',
-    'mission/mission-detail-tabs.js': 'saves in several steps',
+    'kernel/krt-conflict.js': { reads: 2, reason: 'tells the two refusals apart' },
+    'kernel/krt-fetch.js': { reads: 2, reason: 'answers both' },
+    'identity/member-roles.js': { reads: 1, reason: 'reverts for OPTIMISTIC_LOCK alone' },
+    'joborder/orders-money-holder-identity.js': {
+        reads: 1,
+        reason: 'answers OPTIMISTIC_LOCK alone',
+    },
+    'joborder/orders-money-preview.js': { reads: 3, reason: 'shows the detail of any refusal' },
+    'joborder/orders-money-recovery.js': {
+        reads: 3,
+        reason: 'tells which refusal proves that a money command was not booked',
+    },
+    'mission/mission-create.js': { reads: 1, reason: 'answers MISSION_TEMPLATE_STALE alone' },
+    'mission/mission-detail-tabs.js': { reads: 3, reason: 'saves in several steps' },
 };
 
 /** The scripts whose request saves in several steps, so a held entry may leave earlier ones saved. */
 const SEVERAL_WRITES = ['identity/member-edit.js', 'settings/admin-settings.js'];
 
 /**
- * Lists the scripts whose code, comments aside, matches a pattern.
+ * Counts how often the code of each script, comments aside, matches a pattern.
  *
- * @param {RegExp} pattern the pattern
- * @returns {string[]} the sorted paths below `static/js`
+ * @param {RegExp} pattern the global pattern
+ * @returns {Record<string, number>} the matches by path below `static/js`, without the scripts that
+ *     have none
  */
-function scriptsMatching(pattern) {
-    return readdirSync(SCRIPTS, { recursive: true })
-        .map((path) => String(path).replaceAll('\\', '/'))
-        .filter((path) => path.endsWith('.js') && !path.startsWith('vendor/'))
-        .filter((path) => {
-            const code = readFileSync(`${SCRIPTS}${path}`, 'utf8')
-                .replace(/\/\*[\s\S]*?\*\//g, '')
-                .replace(/^\s*\/\/.*$/gm, '');
-            return pattern.test(code);
-        })
-        .sort();
+function matchesByScript(pattern) {
+    return Object.fromEntries(
+        readdirSync(SCRIPTS, { recursive: true })
+            .map((path) => String(path).replaceAll('\\', '/'))
+            .filter((path) => path.endsWith('.js') && !path.startsWith('vendor/'))
+            .map((path) => {
+                const code = readFileSync(`${SCRIPTS}${path}`, 'utf8')
+                    .replace(/\/\*[\s\S]*?\*\//g, '')
+                    .replace(/^\s*\/\/.*$/gm, '');
+                return [path, (code.match(pattern) || []).length];
+            })
+            .filter(([, count]) => count > 0),
+    );
 }
 
-await test('every other script asks isConflict instead of comparing the status', async () => {
+await test('no script compares the status itself beyond the listed places', async () => {
     assert.deepEqual(
-        scriptsMatching(/\b409\b|['"](?:OPTIMISTIC|PESSIMISTIC)_LOCK['"]/),
-        Object.keys(OWN_READERS).sort(),
+        matchesByScript(/\b409\b|['"](?:OPTIMISTIC|PESSIMISTIC)_LOCK['"]/g),
+        Object.fromEntries(Object.entries(OWN_READERS).map(([path, { reads }]) => [path, reads])),
     );
 });
 
 await test('only the known requests in several steps ask for a held entry', async () => {
-    assert.deepEqual(scriptsMatching(/\bseveralWrites: true\b/), SEVERAL_WRITES);
+    assert.deepEqual(
+        Object.keys(matchesByScript(/\bseveralWrites: true\b/g)).sort(),
+        SEVERAL_WRITES,
+    );
 });
 
 if (failures > 0) {

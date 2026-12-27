@@ -400,8 +400,8 @@ stale save 409s instead of silently clobbering a concurrent edit; the fresh vers
   produce a 409.
 - [ ] All related `[data-version]` attributes in the DOM context hold the new version after success.
 - [x] A `409 PESSIMISTIC_LOCK` shows its message, asks no question and keeps the typed text; only the
-  three requests in several writes ask, and no other script compares the status itself
-  (`lock-held.test.mjs`).
+  three requests in several writes ask, and no script outside the listed ones compares the status
+  itself; the list also holds how often each may (`lock-held.test.mjs`).
 - [ ] A write whose response feeds an in-place version writeback returns the flushed
   (post-increment) version — `saveAndFlush` wherever the DTO is mapped inside the transaction.
 - [ ] The mission unit and crew edit forms echo the child `@Version`; a stale full-form unit/crew

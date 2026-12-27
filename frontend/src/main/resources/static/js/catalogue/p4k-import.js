@@ -1,5 +1,5 @@
 import { showFrontendErrorToast, showFrontendSuccessToast } from '/js/kernel/toast.js';
-import { isConflict } from '/js/kernel/krt-conflict.js';
+import { isConflict, isLockHeld } from '/js/kernel/krt-conflict.js';
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { krtI18nText } from '/js/kernel/krt-i18n.js';
@@ -138,8 +138,13 @@ function gateTookOver() {
     jobPoll.leave();
 }
 
-function toastError() {
-    showFrontendErrorToast(krtI18nText(i18n().error, 'krtP4kImportI18n.error'));
+/**
+ * Shows an error toast.
+ *
+ * @param {string} [detail] the server's message, else the generic text
+ */
+function toastError(detail = '') {
+    showFrontendErrorToast(detail || krtI18nText(i18n().error, 'krtP4kImportI18n.error'));
 }
 
 /**
@@ -1167,7 +1172,7 @@ function applyRefused(status, attempt, problem) {
     } else if (unconfirmed) {
         awaitJob(attempt);
     } else {
-        toastError();
+        toastError(isLockHeld(problem) ? problem.detail : '');
     }
     if ((running || unconfirmed) && isApplyOpenFor(attempt.previewId)) cancelApply();
     if (!unconfirmed) jobPoll.refresh();

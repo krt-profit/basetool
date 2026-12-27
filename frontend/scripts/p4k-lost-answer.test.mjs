@@ -312,3 +312,19 @@ test('a refused upload shows its reason as a toast and may be sent again at once
     assert.equal(page.element('upload-note').hidden, true);
     assert.equal(page.element('upload-btn').disabled, false);
 });
+
+for (const [code, detail, toast] of [
+    ['PESSIMISTIC_LOCK', 'held by another write', 'held by another write'],
+    ['P4K_JOB_ACTIVE', 'other text', 'krtP4kImportI18n.applyActive'],
+]) {
+    test(`an APPLY answered 409 ${code} says "${toast}"`, async () => {
+        const page = new Page();
+        page.jobs = [EARLIER];
+        page.run('jobPoll.refresh(); applyTargetId = "p-0"; confirmApply()');
+        await settle();
+        await page.answer(409, { code, detail });
+
+        assert.deepEqual(page.toasts(), [toast]);
+        assert.equal(page.element('apply-note').hidden, true);
+    });
+}
