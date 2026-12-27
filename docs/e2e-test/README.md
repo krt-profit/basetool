@@ -81,7 +81,7 @@ Die Suite liegt im Source-Set `e2e` des Moduls `frontend` (`frontend/src/e2e/jav
 | [UC-55 — Restore an unsaved form in the same tab](UC-55-form-drafts.md) | `browser-sensitive`, `e2e` | `BankDialogDraftE2eTest`, `BankManageDialogDraftE2eTest`, `HangarDialogDraftE2eTest`, `JobOrderCreateDraftE2eTest`, `JobOrderHandoverDraftE2eTest`, `MemberEditDraftE2eTest`, `MissionDialogDraftE2eTest`, `MissionEditDraftE2eTest`, `OperationDialogDraftE2eTest`, `PersonalInventoryDialogDraftE2eTest`, `ProfileDraftE2eTest`, `PurchasingDialogDraftE2eTest`, `RefineryOrderEditDraftE2eTest`, `SupplyDialogDraftE2eTest` |
 | [UC-56 — Sternenkarte](UC-56-sternenkarte.md) | `browser-sensitive`, `e2e` | `StarmapE2eTest`, `StarmapFocusFrameE2eTest`, `StarmapMeasuringE2eTest` |
 | [UC-57 — Loadouts: anlegen, bearbeiten, teilen & im Einsatz wählen](UC-57-loadouts.md) | `browser-sensitive`, `e2e` | `ShipLoadoutsE2eTest`, `ShipLoadoutTypingE2eTest`, `LoadoutSharingE2eTest` |
-| [UC-58 — Handelsrouten: planen, teilen, bewerten & fliegen](UC-58-handelsrouten.md) | `browser-sensitive`, `e2e` | `TradeRoutesE2eTest`, `TradeFlightE2eTest` |
+| [UC-58 — Handelsrouten: planen, teilen, bewerten & fliegen](UC-58-handelsrouten.md) | `browser-sensitive`, `e2e` | `TradeRoutesE2eTest`, `TradeFlightE2eTest`, `RouteMarksLayoutE2eTest` |
 
 ### Ad-hoc-Prüfharnische (kein Use Case)
 
