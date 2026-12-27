@@ -350,7 +350,7 @@ repeat starts a new share with a new code.
 | `409 VERSION_CONFLICT` | The owner saved the shared loadout while it was copied; nothing is written. Pull nothing and send the same take-over again under the same key. |
 | `409 MASS_CHANGE_CONFIRMATION_REQUIRED` | The guard holds the change set back until the member confirms it. |
 | `409 HANGAR_LOANERS_BUSY` | Another change, such as a catalogue update or a write of the same ship, locks the member's ships or loaners; nothing is written. Retry the same request under the same key after a few seconds. |
-| `409 PESSIMISTIC_LOCK` | Another change, such as a catalogue import, locks a part or paint the change set names for longer than 1.5 seconds; nothing is written. Retry the same request under the same key after a short wait. |
+| `409 PESSIMISTIC_LOCK` | Another change, such as a catalogue import, locks a part or paint the change set names or the take-over copies, or the active mark of one of the change set's ships, for longer than 1.5 seconds; nothing is written. Retry the same request under the same key after a short wait. |
 | `410 CURSOR_EXPIRED` | The cursor is older than the tombstones, or not one the server issued. |
 | `413 BATCH_TOO_LARGE` | A change set has more than 100 ops, or one of loadouts more than 2,000 slot changes. |
 | `429 RATE_LIMITED` | The member's budget of share-code lookups is spent, or a [rate limit](../sync-guide.md#rate-limits-quota-and-back-off). |

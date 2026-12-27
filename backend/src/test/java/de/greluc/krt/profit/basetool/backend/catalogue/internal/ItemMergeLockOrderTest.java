@@ -39,6 +39,7 @@ import de.greluc.krt.profit.basetool.backend.joborder.internal.JobOrderItemReass
 import de.greluc.krt.profit.basetool.backend.kernel.BusinessConflictException;
 import de.greluc.krt.profit.basetool.backend.kernel.Roles;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.ProfitHierarchyService;
+import de.greluc.krt.profit.basetool.backend.platform.api.BusyRetry;
 import de.greluc.krt.profit.basetool.backend.platform.api.LockWaitBound;
 import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import de.greluc.krt.profit.basetool.backend.support.LockRace;
@@ -189,7 +190,7 @@ class ItemMergeLockOrderTest {
           hierarchy.lockForOrderWrite();
           bookProductionOnTheLine();
           Future<Boolean> started =
-              race.start(null, () -> BusyReconciliationRetry.whileBusy(() -> merge(observed)));
+              race.start(null, () -> BusyRetry.whileBusy(() -> merge(observed)));
           await(triedAgain);
           storeTheProduct();
           return started;

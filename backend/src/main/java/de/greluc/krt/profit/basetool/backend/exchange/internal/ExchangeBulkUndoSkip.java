@@ -72,7 +72,7 @@ public class ExchangeBulkUndoSkip {
 
   /**
    * Why the entry was left alone, {@code ACTIVE_LOADOUT_CHANGED} for a restored loadout that is not
-   * active again, {@code FAILED} for a member not processed.
+   * active again, {@code BUSY} or {@code FAILED} for a member not processed.
    */
   @Enumerated(EnumType.STRING)
   @Column(name = "reason", nullable = false, updatable = false, length = 24)

@@ -189,12 +189,13 @@ The ports of the catalogue domains `loadouts` (REQ-CATX-025) and `items` (REQ-CA
   ids, then the active marks of those ships in the same order. A patch change's reset takes the marks without
   their ships (REQ-LOADOUT-023), so only one order for both keeps them from a deadlock. A set with a `create` or a `delete` takes the first two before the mass-change guard counts and
   before a `create` looks for its `externalId`, so two such sets of a member run one after the other. Any
-  other set takes the ships and marks alone. Each ship is waited for at most 1.5 s as well. Past either
-  bound the set answers `409 HANGAR_LOANERS_BUSY` and changes nothing.
+  other set takes the ships and marks alone. Each ship is waited for at most 1.5 s as well. Past the
+  bound for the loaner locks or for a ship the set answers `409 HANGAR_LOANERS_BUSY` and changes nothing.
 - **After the marks a set holds every item its ops name,** in one statement in ascending order of the ids. A
   catalogue merge locks its two items in that order (REQ-LOADOUT-020) and gives way to a write it has to wait
-  for (REQ-DATA-034). The set waits for a held item at most 1.5 s, since it keeps the member's ships locked
-  meanwhile. Past that, as during a P4K import, it answers `409 PESSIMISTIC_LOCK` and changes nothing.
+  for (REQ-DATA-034). The set waits at most 1.5 s for its marks and items together, since it keeps the
+  member's ships locked meanwhile; one that meets several held rows can wait that long for each. Past that, as
+  during a P4K import, it answers `409 PESSIMISTIC_LOCK` and changes nothing.
 - Moving an entry has no op: a client sets the target and resets the source.
 - A first sync links before it creates, as for ships (REQ-XCH-017). It may span several sets, and then
   links across all of them before it creates. It never sets the active mark.
@@ -220,8 +221,9 @@ The ports of the catalogue domains `loadouts` (REQ-CATX-025) and `items` (REQ-CA
   writes both loadouts. *`ExchangeLoadoutItemRaceTest`*
 - [x] A set behind a merge refuses the op that names the retired item and stores the others.
   *`ExchangeLoadoutItemMergeTest`*
-- [x] A set whose item stays locked is refused after 1.5 s with `409 PESSIMISTIC_LOCK`, stores nothing and frees
-  the ships; sent again once the item is free, it is stored. *`ExchangeLoadoutItemMergeTest`*
+- [x] A set whose item or active mark stays locked is refused after 1.5 s with `409 PESSIMISTIC_LOCK`, stores
+  nothing and frees the ships; sent again once the row is free, it is stored.
+  *`ExchangeLoadoutItemMergeTest`*
 
 #### REQ-LXCH-007 — Notes are read and written on their own
 
@@ -254,6 +256,10 @@ The ports of the catalogue domains `loadouts` (REQ-CATX-025) and `items` (REQ-CA
   Profit hierarchy's shared lock when it ends shares or sets stock, shared stock or refinery orders back
   (REQ-PATCH-065), then the member's sharing lock (REQ-LOADOUT-042) when it ends shares. While it waits for
   one of them it holds no item, so it keeps no merge and no import away.
+- **After the hierarchy an undo waits at most 1.5 s for each further lock,** since a patch change waits for
+  the undo and every order write behind the patch change. Past that, as during a P4K import, the member's undo
+  answers `409 PESSIMISTIC_LOCK`, or `409 HANGAR_LOANERS_BUSY` for the loaner locks, and nothing is taken back.
+  An administrator's run tries the member again (REQ-XCH-034).
 - **Then an undo holds the items it can write once, before every other row:** those of the loadouts that can
   return and those of the personal and shared stock it sets back, in one statement by id. A change
   set holds its items after its ships instead (REQ-LXCH-006). The two orders never wait for each other,
@@ -382,6 +388,8 @@ The ports of the catalogue domains `loadouts` (REQ-CATX-025) and `items` (REQ-CA
   *`ExchangeLoadoutItemRaceTest`*
 - [x] An undo that waits for the Profit hierarchy or for the member's sharing lock holds no item meanwhile, and
   neither does an administrator's undo of stock alone. *`ExchangeLoadoutItemRaceTest`*
+- [x] An undo whose item stays locked is refused in time with `409 PESSIMISTIC_LOCK`, takes nothing back and
+  frees the Profit hierarchy; once the item is free, it succeeds. *`ExchangeLoadoutItemMergeTest`*
 - [x] A merge beside an undo and a change set on one ship gives way, and both finish; so does a merge beside an
   undo that waits for a patch change. *`ExchangeLoadoutItemMergeTest`*
 - [x] The loadouts of a loaner the undo ends are named to the member who undoes, and announced to the
@@ -417,6 +425,8 @@ The ports of the catalogue domains `loadouts` (REQ-CATX-025) and `items` (REQ-CA
   member's loaner lock, so two repeats never both copy. It is the only create here that needs this: a `create` names its `externalId`, and a
   slot takes one note.
 - **A take-over waits at most 1.5 s for its ship** and is otherwise `HANGAR_LOANERS_BUSY` (REQ-LXCH-006).
+  For the parts and the paint it copies it waits as long, counted from its start, and is otherwise
+  `PESSIMISTIC_LOCK` (REQ-LOADOUT-020).
 - Opening and taking over each cost one lookup of the budget of REQ-TRADE-090.
 - **A code travels in the body only** and stays out of paths, logs and the journal. An answer that carries
   one is not cached for replay.

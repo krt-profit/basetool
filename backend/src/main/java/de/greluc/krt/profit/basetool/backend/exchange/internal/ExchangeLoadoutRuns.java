@@ -82,6 +82,8 @@ class ExchangeLoadoutRuns {
    * @param dryRun whether the caller rolls everything back
    * @return the run
    * @throws ShipsBusyException when another transaction holds one of the ships past the bound
+   * @throws org.springframework.dao.PessimisticLockingFailureException when another transaction
+   *     holds a mark or an item past the bound
    */
   @NotNull
   ExchangeLoadoutRun start(
@@ -110,8 +112,7 @@ class ExchangeLoadoutRuns {
     Map<UUID, Boolean> loaners =
         shipWait.bounded(() -> ships.lockAllHeldByOrderById(shipIds, caller.member())).stream()
             .collect(Collectors.toUnmodifiableMap(Ship::getId, Ship::isLoaner));
-    batch.holdMarks(loaners.keySet());
-    batch.holdItems(items);
+    batch.hold(loaners.keySet(), items);
     return new ExchangeLoadoutRun(
         this, caller, batchId, dryRun, loaners, states.of(caller.member(), named));
   }

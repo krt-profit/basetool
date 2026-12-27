@@ -30,6 +30,7 @@ import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import de.greluc.krt.profit.basetool.backend.loadout.api.SharedOnShip;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitSeatEligibility;
+import de.greluc.krt.profit.basetool.backend.platform.api.LockWaitBound;
 import de.greluc.krt.profit.basetool.backend.platform.api.MetricNames;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -77,6 +78,7 @@ public class ExchangeUndoService {
 
   private final ExchangeUndoLock undoLock;
   private final ExchangeUndoHierarchy hierarchy;
+  private final LockWaitBound waitBound;
   private final ExchangeJournalRepository journalRepository;
   private final ExchangeClientRepository clientRepository;
   private final ExchangeBlueprintJournal blueprintJournal;
@@ -108,6 +110,8 @@ public class ExchangeUndoService {
    * @return how many entries were restored, and the ones left alone with the reason
    * @throws NotFoundException when the client is not registered
    * @throws ExchangeUndoRunningException when another undo of the member runs
+   * @throws org.springframework.dao.PessimisticLockingFailureException when something the undo sets
+   *     back stayed locked; nothing is undone
    */
   @Transactional
   public @NotNull ExchangeUndoResultDto undo(
@@ -191,6 +195,8 @@ public class ExchangeUndoService {
    * Restores every entry in scope, brings the member's loaners in line once after the ships and
    * their loadouts, and refreshes the member's pages for what changed. Undos of one member run one
    * after the other, so an entry an undo sets back is closed when the next one reads the journal.
+   * From the Profit hierarchy on it waits for each lock at most {@link LockWaitBound#MEMBER_WRITE},
+   * because a patch change and the order writes behind it wait as long.
    *
    * @param member the member
    * @param clientId the client
@@ -228,6 +234,7 @@ public class ExchangeUndoService {
         loadoutUndo.read(of(groups, EnumSet.of(ExchangeResource.LOADOUT)), ships);
     boolean coversShares = resource == null || resource == ExchangeResource.LOADOUT;
     hierarchy.lockFor(coversShares, groups.values());
+    waitBound.untilTransactionEnds(LockWaitBound.MEMBER_WRITE);
     if (coversShares) {
       shareUndo.lock(member);
     }
@@ -264,7 +271,7 @@ public class ExchangeUndoService {
     Set<ExchangeResource> touched = EnumSet.noneOf(ExchangeResource.class);
     if (endedShares > 0) {
       touched.add(ExchangeResource.LOADOUT);
-      counter(clientId, ExchangeResource.LOADOUT, RESTORED).increment(endedShares);
+      CommittedCount.of(counter(clientId, ExchangeResource.LOADOUT, RESTORED), endedShares);
     }
     List<List<ExchangeJournalEntry>> closed = new ArrayList<>();
     Set<UUID> refineryOrders = new LinkedHashSet<>();
@@ -279,10 +286,10 @@ public class ExchangeUndoService {
       if (reason != null) {
         skippedEntries.add(newest);
         skipped.add(new Skipped(newest.getId(), entryResource, reason));
-        counter(clientId, entryResource, SKIPPED).increment();
+        CommittedCount.of(counter(clientId, entryResource, SKIPPED));
       } else {
         restored++;
-        counter(clientId, entryResource, RESTORED).increment();
+        CommittedCount.of(counter(clientId, entryResource, RESTORED));
         if (concernsLoadouts(group) && loadoutResult.inactive().contains(newest.getEntityKey())) {
           inactive.add(group.getLast());
         }

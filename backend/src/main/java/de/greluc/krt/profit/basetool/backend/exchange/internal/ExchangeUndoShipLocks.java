@@ -58,6 +58,7 @@ class ExchangeUndoShipLocks {
    * @param wholeHangar whether the undo sets ships or loaners back, which can end or change any
    *     loaner of the member; it then locks every ship of the member and their mission units
    * @param run whether an administrator's run undoes, which waits for a running write of the member
+   *     up to the transaction's own lock timeout
    * @return the locked ships
    */
   @NotNull

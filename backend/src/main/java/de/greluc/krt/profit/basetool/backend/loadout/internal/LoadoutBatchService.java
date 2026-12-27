@@ -25,6 +25,7 @@ import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutBatch;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCommands;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutNoteCommands;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutRefusedException;
+import de.greluc.krt.profit.basetool.backend.platform.api.LockWaitBound;
 import java.util.Collection;
 import java.util.Set;
 import java.util.UUID;
@@ -49,6 +50,7 @@ class LoadoutBatchService implements LoadoutBatch {
   private final LoadoutNoteCommands notes;
   private final ActiveLoadoutRepository marks;
   private final LoadoutItemHold itemHold;
+  private final LockWaitBound waitBound;
 
   /**
    * Builds the commands from the services the web's commands use as well.
@@ -62,6 +64,7 @@ class LoadoutBatchService implements LoadoutBatch {
    * @param noteService writes the private notes
    * @param marks locks the active marks
    * @param itemHold holds the items
+   * @param waitBound bounds the wait for marks and items
    */
   LoadoutBatchService(
       @NotNull LoadoutService loadouts,
@@ -72,12 +75,14 @@ class LoadoutBatchService implements LoadoutBatch {
       @NotNull LoadoutLiveSync liveSync,
       @NotNull LoadoutNoteService noteService,
       @NotNull ActiveLoadoutRepository marks,
-      @NotNull LoadoutItemHold itemHold) {
+      @NotNull LoadoutItemHold itemHold,
+      @NotNull LockWaitBound waitBound) {
     commands =
         new LoadoutCommandService(loadouts, drafts, equipment, moves, activeLoadouts, liveSync);
     notes = new LoadoutNoteCommandService(noteService);
     this.marks = marks;
     this.itemHold = itemHold;
+    this.waitBound = waitBound;
   }
 
   @Override
@@ -90,8 +95,11 @@ class LoadoutBatchService implements LoadoutBatch {
 
   @Override
   @Transactional(propagation = Propagation.MANDATORY)
-  public void holdItems(@NotNull Collection<UUID> itemIds) {
-    itemHold.holdForBatch(Set.copyOf(itemIds));
+  public void hold(@NotNull Collection<UUID> shipIds, @NotNull Collection<UUID> itemIds) {
+    waitBound.within(
+        LockWaitBound.MEMBER_WRITE,
+        () -> holdMarks(shipIds),
+        () -> itemHold.hold(Set.copyOf(itemIds)));
   }
 
   @Override

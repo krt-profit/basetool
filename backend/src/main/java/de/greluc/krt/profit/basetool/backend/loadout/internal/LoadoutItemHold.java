@@ -45,8 +45,8 @@ class LoadoutItemHold {
   private final LockWaitBound waitBound;
 
   /**
-   * Holds some items and waits for a merge under way up to the general lock timeout: for a restore
-   * in an undo, or for a new loadout of a change set, which held them before.
+   * Holds some items and waits for a merge under way up to the transaction's own lock timeout: for
+   * an undo or a change set, which bound it.
    *
    * @param named the items
    * @return the ones that still exist
@@ -56,20 +56,6 @@ class LoadoutItemHold {
   @Transactional(propagation = Propagation.MANDATORY)
   public Set<UUID> hold(@NotNull Set<UUID> named) {
     return named.isEmpty() ? Set.of() : Set.copyOf(items.holdAgainstMerge(named));
-  }
-
-  /**
-   * Holds the items of several writes of one member, whose ships are locked already. It waits for
-   * an item at most {@link LockWaitBound#MEMBER_WRITE}, because the ships stay locked meanwhile.
-   *
-   * @param named the items; one that no longer exists is passed over
-   * @throws org.springframework.dao.PessimisticLockingFailureException when another transaction
-   *     held an item past the bound; the transaction can only roll back
-   */
-  public void holdForBatch(@NotNull Set<UUID> named) {
-    if (!named.isEmpty()) {
-      waitBound.reading(LockWaitBound.MEMBER_WRITE, () -> items.holdAgainstMerge(named));
-    }
   }
 
   /**

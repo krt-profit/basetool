@@ -591,6 +591,7 @@ function initAdminExchangeClients() {
                     ACTIVE_LOADOUT_GONE: text(data, 'reasonActiveLoadoutGone'),
                     HOLDS_OWN_LOADOUTS: text(data, 'reasonHoldsOwnLoadouts'),
                     STOCK_BOOKED: text(data, 'reasonStockBooked'),
+                    BUSY: text(data, 'reasonBusy'),
                     FAILED: text(data, 'reasonFailed'),
                 },
                 /** @type {Record<string, string>} */

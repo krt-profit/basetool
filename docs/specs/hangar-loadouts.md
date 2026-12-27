@@ -491,8 +491,8 @@ ship-type merge follows REQ-LOADOUT-019.
 A save, a copy, a take-over and an undo hold the items they name before they write a loadout, in the
 order in which a merge locks both. A member's write waits for its ship and its items together at most as
 long as REQ-DATA-034 allows. A change set of a connected application holds the items of all its ops at once
-and waits for them that long after it locked its ships (REQ-LXCH-006); an undo waits up to the general lock
-timeout. A merge never waits for a loadout, because a transaction that
+and waits for them that long after it locked its ships (REQ-LXCH-006), and an undo waits that long for each of
+its locks (REQ-LXCH-008). A merge never waits for a loadout, because a transaction that
 writes several can hold one and then wait for an item of the next: it rolls back and is tried again, as
 with a held stock lot.
 

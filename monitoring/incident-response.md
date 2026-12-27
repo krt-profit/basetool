@@ -487,7 +487,7 @@ End the member's sessions and consents in Keycloak by hand (REQ-XCH-008).
 
 ### ExchangeBulkUndoFailed
 
-An admin's bulk undo under *Administration → Verbundene Anwendungen* ended `FAILED`: the members it processed are undone, the others still carry the client's changes. Open the run's details on the admin page for the members marked as failed, check the backend log for the run id, and start the undo again once the cause is fixed — it only touches what is not undone yet (REQ-XCH-034, ADR-0227).
+An admin's bulk undo under *Administration → Verbundene Anwendungen* ended `FAILED`: the members it processed are undone, the others still carry the client's changes. Open the run's details on the admin page for the members marked as failed, check the backend log for the run id, and start the undo again once the cause is fixed — it only touches what is not undone yet. A member listed as not undone yet was only locked by another process, such as a P4K import; start the undo again once that has ended (REQ-XCH-034, ADR-0227).
 
 ### ExchangeRemoveSpike
 

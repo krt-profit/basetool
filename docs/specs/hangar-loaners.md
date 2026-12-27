@@ -184,7 +184,8 @@ and applies the difference to their loaner rows, synchronously in the transactio
 
   The account erasure, the account merge, a patch change and the administrator's bulk undo have
   this bound for the grants lock alone and wait for another write of the member up to the general
-  lock timeout (REQ-DATA-009), a patch change up to 20 s. The daily repair run waits for the grants
+  lock timeout (REQ-DATA-009), a patch change up to 20 s, the bulk undo 1.5 s, after which it tries the
+  member again (REQ-XCH-034). The daily repair run waits for the grants
   lock up to the general lock timeout. A member the run could not repair fails the run, and the next
   one tries again. A patch change takes both for all members whose ships it wipes or
   whose active loadouts it clears, before its first ship (REQ-PATCH-065).
@@ -250,7 +251,7 @@ and applies the difference to their loaner rows, synchronously in the transactio
 - [x] A member's own write waits while a catalogue trigger holds the loaner-grants lock or another
   write the member's lock, at most 1.5 s for both together: past it the write is refused with
   `HANGAR_LOANERS_BUSY`, keeps its own `lock_timeout` otherwise, and every wait is timed; the repair
-  run waits past the bound for the trigger, a patch change and a bulk undo for the member's write.
+  run waits past the bound for the trigger, a patch change for the member's write.
 - [x] A ship added while a patch change holds its owner's lock is refused and does not exist
   afterwards.
 - [x] A unit with a ship, a shared loadout taken over, a loadout shared or its share ended, the home

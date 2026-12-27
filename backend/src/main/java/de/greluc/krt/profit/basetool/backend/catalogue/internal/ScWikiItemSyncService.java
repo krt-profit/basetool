@@ -31,6 +31,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.ScWikiItemPasses
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.scwiki.ScWikiItemDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.scwiki.ScWikiItemManufacturerDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.scwiki.ScWikiResponseDto;
+import de.greluc.krt.profit.basetool.backend.platform.api.BusyRetry;
 import de.greluc.krt.profit.basetool.backend.platform.api.MetricNames;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Instant;
@@ -557,7 +558,7 @@ public class ScWikiItemSyncService {
         }
         UUID reconcileUexId = match.candidateId();
         BackfillOutcome outcome =
-            BusyReconciliationRetry.whileBusy(() ->
+            BusyRetry.whileBusy(() ->
                 self.getObject()
                     .upsertBackfillItemWithinTransaction(
                         dto,

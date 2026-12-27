@@ -5,9 +5,10 @@ the one narrowing on a transition named in [versioning](versioning.md).
 
 ## 2026-12-27
 
-- **Clarified: a loadout change set can answer `409 PESSIMISTIC_LOCK`.** It waits at most 1.5 seconds
-  for a part or paint that another change, such as a catalogue import, holds, and is then refused;
-  nothing was written. Retry the same request under the same key
+- **Clarified: a loadout change set and a take-over can answer `409 PESSIMISTIC_LOCK`.** They wait at
+  most 1.5 seconds for a part or paint that another change, such as a catalogue import, holds, a
+  change set also for the active marks of its ships, and are then refused; nothing was written. Retry
+  the same request under the same key
   ([loadout errors](resources/loadouts.md#errors)). No schema changes.
 
 ## 2026-12-26

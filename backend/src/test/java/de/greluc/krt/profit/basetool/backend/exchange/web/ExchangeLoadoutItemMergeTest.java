@@ -21,6 +21,8 @@ package de.greluc.krt.profit.basetool.backend.exchange.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -50,6 +52,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.PessimisticLockingFailureException;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.web.FilterChainProxy;
 import org.springframework.test.web.servlet.MockMvc;
@@ -60,8 +63,8 @@ import org.springframework.web.context.WebApplicationContext;
 
 /**
  * A change set of loadouts and an undo beside the item merge of the catalogue: the merge gives way
- * to both, and a change set waits for an item only as long as its member's ships may be held
- * (REQ-LXCH-006, REQ-LXCH-008, REQ-DATA-034). Writes commit.
+ * to both, and both wait for a held row only as long as a member's write may (REQ-LXCH-006,
+ * REQ-LXCH-008, REQ-DATA-034). Writes commit.
  */
 @SpringBootTest
 class ExchangeLoadoutItemMergeTest {
@@ -69,7 +72,7 @@ class ExchangeLoadoutItemMergeTest {
   /** PostgreSQL's SQLSTATE for a lock wait that reached {@code lock_timeout}. */
   private static final String LOCK_NOT_AVAILABLE = "55P03";
 
-  /** More than a change set waits even on a slow machine, and less than any general bound. */
+  /** More than a member's write waits even on a slow machine, and less than any general bound. */
   private static final long ANSWERED_WITHIN_SECONDS = 10;
 
   @Autowired private WebApplicationContext context;
@@ -218,11 +221,47 @@ class ExchangeLoadoutItemMergeTest {
 
   @Test
   void aChangeSetWhoseItemStaysHeld_isRefusedInTime_andHoldsNoShip() throws Exception {
+    assertRefusedInTimeBehind(LockOrderProbe.ITEM, retired);
+  }
+
+  @Test
+  void aChangeSetWhoseMarkStaysHeld_isRefusedInTime_andHoldsNoShip() throws Exception {
+    jdbc.update("INSERT INTO ship_active_loadout (ship_id) VALUES (?)", ship);
+
+    assertRefusedInTimeBehind(LockOrderProbe.MARK, ship);
+  }
+
+  @Test
+  void anUndoWhoseItemStaysHeld_isRefusedInTime_andFreesTheHierarchy() throws Exception {
+    changes(stage.noseOp(stage.armed(member, ship, "First", retired), null))
+        .andExpect(jsonPath("$.applied").value(1));
+    LockRace.Held<?> other = race.hold(null, () -> jdbc.queryForList(LockOrderProbe.ITEM, retired));
+    Future<ResultActions> refused = race.startWaiting(null, this::requestUndo);
+
+    merger.start(null, this::patchChange).get(ANSWERED_WITHIN_SECONDS, TimeUnit.SECONDS);
+
+    LockRace.finish(refused)
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("PESSIMISTIC_LOCK"));
+    assertThat(stage.guns(ship)).containsOnlyNulls();
+    other.commit();
+    requestUndo().andExpect(status().isOk()).andExpect(jsonPath("$.restored").value(1));
+    assertThat(stage.guns(ship)).containsExactly(retired);
+  }
+
+  /**
+   * Sends a change set of two loadouts while another transaction keeps a row it needs, and again
+   * once the row is free.
+   *
+   * @param sql locks the row by its id
+   * @param id the row
+   */
+  private void assertRefusedInTimeBehind(@NotNull String sql, @NotNull UUID id) throws Exception {
     String naming =
         stage.noseOp(stage.armed(member, ship, "First", null), survivor)
             + ","
             + stage.noseOp(stage.armed(member, ship, "Second", null), retired);
-    LockRace.Held<?> other = race.hold(null, () -> jdbc.queryForList(LockOrderProbe.ITEM, retired));
+    LockRace.Held<?> other = race.hold(null, () -> jdbc.queryForList(sql, id));
 
     race.start(null, () -> changes(naming))
         .get(ANSWERED_WITHIN_SECONDS, TimeUnit.SECONDS)
@@ -234,6 +273,27 @@ class ExchangeLoadoutItemMergeTest {
     other.commit();
     changes(naming).andExpect(jsonPath("$.applied").value(2));
     assertThat(stage.guns(ship)).containsExactly(survivor, retired);
+  }
+
+  /** Takes the hierarchy as a patch change does, and lets it go. */
+  private boolean patchChange() {
+    transactions.executeWithoutResult(_ -> hierarchy.lockExclusively());
+    return true;
+  }
+
+  private @NotNull ResultActions requestUndo() {
+    try {
+      return mockMvc.perform(
+          post("/api/v1/connected-apps/" + stage.client + "/undo")
+              .contentType(MediaType.APPLICATION_JSON)
+              .content("{\"since\":\"" + Instant.now().minus(1, ChronoUnit.HOURS) + "\"}")
+              .with(
+                  jwt()
+                      .jwt(token ->
+                          token.subject(member.toString()).claim("azp", "basetool-frontend"))));
+    } catch (Exception failure) {
+      throw new IllegalStateException(failure);
+    }
   }
 
   /** The merge ended with its own bound, not as the victim of a deadlock. */

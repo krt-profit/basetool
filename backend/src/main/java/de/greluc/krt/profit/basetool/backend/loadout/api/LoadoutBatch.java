@@ -32,7 +32,7 @@ import org.jetbrains.annotations.NotNull;
  * <p>The caller owns the transaction; without one an attempt fails. A caller that only wants to
  * know the outcome rolls it back. The locks of an attempt are kept until that transaction ends, so
  * a caller that writes several ships locks them in ascending order of their ids and then holds
- * their marks and the items it names, all before the first attempt.
+ * their marks and the items it names ({@link #hold}), all before the first attempt.
  *
  * <p>An attempt may write the caller's pending changes to the database and detach everything the
  * persistence context holds: read an entity again after it instead of keeping it across attempts.
@@ -49,15 +49,18 @@ public interface LoadoutBatch {
   void holdMarks(@NotNull Collection<UUID> shipIds);
 
   /**
-   * Holds the items several attempts name against a merge until the transaction ends, all in one
-   * pass by id as a merge takes them (REQ-LOADOUT-020). One that no longer exists is passed over.
-   * Each is waited for at most 1.5 s, because the caller holds the member's ships meanwhile.
+   * Locks the active marks of some ships like {@link #holdMarks} and then holds the items several
+   * attempts name against a merge, all in one pass by id as a merge takes them (REQ-LOADOUT-020).
+   * An item that no longer exists is passed over. It waits at most 1.5 s for the marks and the
+   * items together, because the caller holds the member's ships meanwhile; a statement that meets
+   * several held rows may wait that long for each.
    *
+   * @param shipIds the ships, locked by the caller
    * @param itemIds the items
    * @throws org.springframework.dao.PessimisticLockingFailureException when another transaction
-   *     held an item past the bound; the transaction can only roll back
+   *     held a mark or an item past the bound; the transaction can only roll back
    */
-  void holdItems(@NotNull Collection<UUID> itemIds);
+  void hold(@NotNull Collection<UUID> shipIds, @NotNull Collection<UUID> itemIds);
 
   /**
    * Attempts one write of a loadout.

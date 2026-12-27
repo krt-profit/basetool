@@ -35,15 +35,25 @@ final class CommittedCount {
    * @param counter the counter
    */
   static void of(@NotNull Counter counter) {
+    of(counter, 1);
+  }
+
+  /**
+   * Adds an amount after the commit, or at once without a transaction.
+   *
+   * @param counter the counter
+   * @param amount the amount
+   */
+  static void of(@NotNull Counter counter, int amount) {
     if (!TransactionSynchronizationManager.isSynchronizationActive()) {
-      counter.increment();
+      counter.increment(amount);
       return;
     }
     TransactionSynchronizationManager.registerSynchronization(
         new TransactionSynchronization() {
           @Override
           public void afterCommit() {
-            counter.increment();
+            counter.increment(amount);
           }
         });
   }

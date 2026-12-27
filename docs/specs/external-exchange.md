@@ -1942,10 +1942,15 @@ a removed entry comes back once. Each undo takes the member's undo lock before i
 before every other lock; a bulk undo undoes each member in a transaction of its own and holds one of
 these locks at a time (REQ-XCH-034). The member's own undo waits for the lock at most 500 ms
 (`ExchangeUndoLock`). It is then refused with `409 EXCHANGE_UNDO_RUNNING` and a message in the member's
-language, and it changes nothing, also not later. An administrator's run waits up to the general
-lock timeout, 25 s (`APP_DB_LOCK_TIMEOUT_MS`, REQ-DATA-009), and records the member as `FAILED` after that. An undo that
-waits later, for a stock lot, can outlast the page's request and still commit. The member's page then does not say that
-nothing changed: it says that the outcome is open and offers to reload (`undoOutcomeUnknown`).
+language, and it changes nothing, also not later. An administrator's run waits 1.5 s and tries the
+member again (REQ-XCH-034). An undo that sets stock or refinery orders back or ends shares then waits for the
+Profit hierarchy up to the general lock timeout, 25 s (`APP_DB_LOCK_TIMEOUT_MS`, REQ-DATA-009), and holds
+nothing but its undo lock meanwhile. **For each later lock every undo waits at most 1.5 s**
+(`LockWaitBound#MEMBER_WRITE`), because a patch change waits for the hierarchy it holds. Past that the
+member's own undo answers `409 PESSIMISTIC_LOCK`, or `409 HANGAR_LOANERS_BUSY` for the loaner locks, and
+nothing is undone. An undo that waits for the hierarchy, or for several locks in a row, can still outlast the
+page's request and commit. The member's page then does not say that nothing changed: it says that the outcome
+is open and offers to reload (`undoOutcomeUnknown`).
 
 A stock journal without recoverable physical quantity identity still supports the same ordinary
 quantity undo. Its restored unknown portion contributes to current stock coverage, but cannot
@@ -3047,6 +3052,9 @@ it changed, and is audited and instrumented. Re-activating the client stays a se
 - [x] A member that cannot be undone rolls back only its own transaction; the run ends `FAILED`, the
   other members stay undone, and `ExchangeBulkUndoFailed` alerts. *`ExchangeBulkUndoControllerTest`,
   `exchange_write_alerts_test.yml`.*
+- [x] A member something of whom stays locked is tried again in a new transaction and undone once, with one
+  audit row and one count; the Profit hierarchy is free between the attempts. Still locked at the last one,
+  the member is listed as `BUSY`, and a later run undoes it. *`ExchangeBulkUndoBusyTest`, `BusyRetryTest`.*
 - [x] One run per client at a time (`409`); a run a restart cut short is marked `FAILED` at the next
   start. *`ExchangeBulkUndoControllerTest`.*
 - [x] A run the executor refuses is ended `FAILED` at once and counted as a failed run, the start
@@ -3083,8 +3091,11 @@ the member's own undo would, audits `EXCHANGE_CHANGES_UNDONE` for that member wi
 the skipped entries by journal id and reason (no entry name is copied) and, beside them, the loadouts that
 came back inactive as `ACTIVE_LOADOUT_CHANGED`, which count as restored only, adds the member's counts to
 the run with one atomic update, and publishes `EXCHANGE_BULK_UNDO_APPLIED` when it changed anything.
-A member whose undo throws is rolled back alone and recorded as `FAILED`, so also one whose undo lock
-another undo holds past the general lock timeout (REQ-XCH-022). At the end the run is
+A member whose undo throws is rolled back alone and recorded as `FAILED`. **A member something of whom stays
+locked** past the bounds of REQ-XCH-022 is rolled back as well and tried again in a new transaction, five times
+in all, with pauses of 50 to 400 ms in which the run holds no lock (`BusyRetry`). Only then is the member
+recorded, as `BUSY`: the run's details say that a later run can undo it. Both count as failed members. An
+attempt that was rolled back leaves no audit row, notice, skipped entry or count. At the end the run is
 `COMPLETED`, or `FAILED` when a member failed, and `EXCHANGE_BULK_UNDO_FINISHED` records the status
 and the totals. A run left `RUNNING` by a restart is marked `FAILED` (`interrupted=true`) at the next
 start; the admin starts it again, which touches only what is not undone yet. A run the executor

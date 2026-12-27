@@ -897,6 +897,7 @@ class AdminExchangeClientsPageControllerMvcTest {
         .andExpect(content().string(containsString("data-xc-undo")))
         .andExpect(content().string(containsString("id=\"xc-undo-modal\"")))
         .andExpect(content().string(containsString("id=\"xc-undo-run-modal\"")))
+        .andExpect(content().string(containsString("data-reason-busy=\"noch nicht zurückgenommen")))
         .andExpect(content().string(containsString("data-xc-running=\"false\"")))
         .andExpect(content().string(containsString("chip chip--success")))
         .andExpect(content().string(not(containsString("??admin.exchangeClients"))));

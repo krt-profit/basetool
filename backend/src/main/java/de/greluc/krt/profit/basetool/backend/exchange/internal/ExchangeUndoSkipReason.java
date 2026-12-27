@@ -49,6 +49,12 @@ public enum ExchangeUndoSkipReason {
   /** A refinery pickup booked stock, which the member takes back in the Lager. */
   STOCK_BOOKED,
 
+  /**
+   * Something of the member stayed locked through every attempt of a bulk undo; a later run can
+   * undo it.
+   */
+  BUSY,
+
   /** A bulk undo could not process the member. */
   FAILED;
 

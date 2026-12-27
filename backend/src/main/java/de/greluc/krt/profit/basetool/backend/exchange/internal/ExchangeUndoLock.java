@@ -45,15 +45,17 @@ class ExchangeUndoLock {
    * Takes the member's undo lock until the transaction ends.
    *
    * @param member the member
-   * @param run whether an administrator's run undoes, which waits for a running undo of the member
-   *     up to the general lock timeout
+   * @param run whether an administrator's run undoes, which waits up to {@link
+   *     LockWaitBound#MEMBER_WRITE} and tries again
    * @throws ExchangeUndoRunningException when another undo holds the lock past the bound of the
    *     member's own undo; the transaction can only roll back
+   * @throws PessimisticLockingFailureException when another undo holds the lock past the bound of a
+   *     run; the transaction can only roll back
    */
   @Transactional(propagation = Propagation.MANDATORY)
   public void take(@NotNull UUID member, boolean run) {
     if (run) {
-      journalRepository.lockUndo(member);
+      waitBound.within(LockWaitBound.MEMBER_WRITE, () -> journalRepository.lockUndo(member));
       return;
     }
     try {

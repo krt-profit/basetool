@@ -102,15 +102,17 @@ public class ExchangeBulkUndoStep {
    *
    * @param runId the run
    * @param member the member
+   * @param reason {@code BUSY} when a later run can undo the member, else {@code FAILED}
    */
   @Transactional(propagation = Propagation.REQUIRES_NEW)
-  public void recordFailure(@NotNull UUID runId, @NotNull UUID member) {
+  public void recordFailure(
+      @NotNull UUID runId, @NotNull UUID member, @NotNull ExchangeUndoSkipReason reason) {
     skipRepository.save(
         ExchangeBulkUndoSkip.builder()
             .id(UUID.randomUUID())
             .runId(runId)
             .userId(member)
-            .reason(ExchangeUndoSkipReason.FAILED)
+            .reason(reason)
             .build());
     runRepository.addProgress(runId, 0, 0, 1);
   }

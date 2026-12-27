@@ -46,7 +46,8 @@ public interface ShipCommands {
 
   /**
    * Takes the locks of {@link #lockLoaners(UUID)} for a run in the background: the bound covers the
-   * loaner-grants lock alone, and a running write of the member is waited for.
+   * loaner-grants lock alone, and a running write of the member is waited for up to the
+   * transaction's own lock timeout.
    *
    * @param member the member whose ships the run writes
    * @throws ShipsBusyException when a catalogue trigger held the loaner-grants lock past the bound;

@@ -231,7 +231,8 @@ when, optionally one installation or resource) and shows the members and entries
 on confirmation the backend suspends the client through the registry — mirror first, so the
 gateway refuses it — records the run and answers at once. A single-thread executor then works
 through the members under the admin's authentication, one transaction each, with the member's
-own undo semantics; a failing member rolls back alone. Each member whose data changed gets one
+own undo semantics; a failing member rolls back alone, and one whose data another transaction keeps
+locked is tried again. Each member whose data changed gets one
 notification, the page refreshes the run list while it runs, and the run ends `COMPLETED` or
 `FAILED` (then `ExchangeBulkUndoFailed` alerts). Re-activating the client is a separate admin
 action (REQ-XCH-034, ADR-0227).
