@@ -70,10 +70,11 @@ export function changesOf(before, now) {
  */
 export function conflictBanner(edit, flight, { locked, flies }) {
     const lock = locked ? krtHtml` aria-disabled="true"` : '';
+    const changes = changesOf(edit.before, flight);
     return krtHtml`<section class="alert alert-danger flight-conflict" id="flight-conflict" role="alert" data-flight-conflict>
         <strong>${routeText('flight.conflict')}</strong>
         <p>${routeText('flight.conflict.by', deviceName(flight))}</p>
-        <ul>${changesOf(edit.before, flight).map((text) => krtHtml`<li>${text}</li>`)}</ul>
+        ${changes.length > 0 ? krtHtml`<ul>${changes.map((text) => krtHtml`<li>${text}</li>`)}</ul>` : ''}
         <p>${conflictText(edit)}</p>
         <div class="route-actions">${
             flies

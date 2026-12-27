@@ -46,7 +46,7 @@ import { switchedOffStatus, workingStatus } from '/js/traderoute/route-status.js
 import { bindStopIndex } from '/js/traderoute/route-stop-index.js';
 import { countText, routeText } from '/js/traderoute/route-text.js';
 
-/** @import { FlightEditorPorts } from '/js/traderoute/flight-editor.js' */
+/** @import { FlightEdit, FlightEditorPorts } from '/js/traderoute/flight-editor.js' */
 /** @import { FlightOutcome, FlightStore } from '/js/traderoute/flight-store.js' */
 /** @import { Flight, FlightRights, FlightScene } from '/js/traderoute/flight-state.js' */
 /** @import { FlightWriteBackPorts } from '/js/traderoute/flight-write-back.js' */
@@ -120,6 +120,8 @@ export class FlightView {
         this.meaning = '';
         /** Finds the heading the next drawing shows from its top. */
         this.top = /** @type {'#flight-step' | '#flight-adjust' | null} */ (null);
+        /** The edit whose banner came into view. */
+        this.warned = /** @type {FlightEdit | null} */ (null);
         /** The timer of the buttons that rest. */
         this.resting = /** @type {number | null} */ (null);
         krtHtml.set(
@@ -335,6 +337,17 @@ export class FlightView {
     }
 
     /**
+     * Scrolls up to the banner of an edit that was not applied, once for each edit.
+     *
+     * @param {FlightScene} scene the flight as it is drawn
+     */
+    showBanner({ editing: { pending, refused } }) {
+        if (pending || refused === this.warned) return;
+        this.warned = refused;
+        if (refused) this.part('body').scrollTop = 0;
+    }
+
+    /**
      * Gives the flight up once the member confirms it.
      *
      * @param {Flight} flight the flight as the member saw it
@@ -441,6 +454,7 @@ export class FlightView {
             scene.adjusting ? '#flight-adjust' : '#flight-step',
         );
         this.showTop();
+        this.showBanner(scene);
         this.follow();
     }
 
