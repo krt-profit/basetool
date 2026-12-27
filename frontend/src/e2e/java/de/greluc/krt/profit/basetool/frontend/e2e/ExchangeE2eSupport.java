@@ -79,6 +79,30 @@ final class ExchangeE2eSupport {
   /** The height of the phone a member approves a device login on. */
   static final int PHONE_HEIGHT = 640;
 
+  /** The width of the PC window the consent page is measured in as well. */
+  private static final int DESKTOP_WIDTH = 1280;
+
+  /** The height of the PC window the consent page is measured in as well. */
+  private static final int DESKTOP_HEIGHT = 720;
+
+  /**
+   * Tells whether a member can bring the first match of a selector into view: it starts below the
+   * page's top edge, and nothing clips or covers its centre once the window is scrolled to it.
+   */
+  private static final String REACHABLE =
+      """
+      selector => {
+        const element = document.querySelector(selector);
+        const before = element.getBoundingClientRect();
+        const top = before.top + window.scrollY;
+        window.scrollTo(0, top + before.height / 2 - window.innerHeight / 2);
+        const box = element.getBoundingClientRect();
+        const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+        window.scrollTo(0, 0);
+        return top >= 0 && element.contains(hit);
+      }
+      """;
+
   /** The text colour of the login theme on its boxes. */
   private static final String CONSENT_TEXT_COLOR = "rgb(215, 218, 222)";
 
@@ -189,6 +213,8 @@ final class ExchangeE2eSupport {
             assertThat(page.locator("#krt-device-consent-warning")).isVisible();
             assertThat(page.locator("#krt-device-user-code")).hasText(login.userCode());
             assertConsentReadable(page);
+            page.setViewportSize(DESKTOP_WIDTH, DESKTOP_HEIGHT);
+            assertConsentReadable(page);
             consentPageSeen = true;
             accept.click();
             detached(accept);
@@ -197,6 +223,7 @@ final class ExchangeE2eSupport {
             detached(passwordField);
           } else if (userCode.count() > 0) {
             assertThat(page.locator("#krt-device-phishing-warning")).isVisible();
+            assertReachable(page, "#krt-device-phishing-warning");
             userCode.fill(login.userCode());
             codePageSeen = true;
             page.locator("#kc-user-verify-device-user-code-form input[type='submit']").click();
@@ -219,21 +246,17 @@ final class ExchangeE2eSupport {
   }
 
   /**
-   * Fails when the heading that names the application starts above the page or lies under the
-   * language switch, when the page is wider than the window, or when the warning is dimmer than the
-   * rest of the page.
+   * Fails when a member cannot bring the heading that names the application, the warning or the
+   * code into view, when the language switch covers the heading, when the page is wider than the
+   * window, or when the warning is dimmer than the rest of the page.
    *
    * @param page the consent page
    */
   private static void assertConsentReadable(Page page) {
     assertAll(
-        () ->
-            assertEquals(
-                Boolean.TRUE,
-                page.evaluate(
-                    "() => { const heading = document.querySelector('h1').getBoundingClientRect();"
-                        + " return heading.top + window.scrollY >= 0; }"),
-                "the consent page shows the application's name"),
+        () -> assertReachable(page, "h1"),
+        () -> assertReachable(page, "#krt-device-consent-warning"),
+        () -> assertReachable(page, "#krt-device-user-code"),
         () ->
             assertEquals(
                 Boolean.TRUE,
@@ -251,6 +274,13 @@ final class ExchangeE2eSupport {
                 page.evaluate(
                     "document.documentElement.scrollWidth <= document.documentElement.clientWidth"),
                 "the consent page does not scroll sideways"));
+  }
+
+  private static void assertReachable(Page page, String selector) {
+    assertEquals(
+        Boolean.TRUE,
+        page.evaluate(REACHABLE, selector),
+        () -> selector + " can be scrolled into view and is neither clipped nor covered");
   }
 
   /**

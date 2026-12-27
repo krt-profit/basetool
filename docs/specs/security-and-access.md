@@ -6341,6 +6341,9 @@ keep the contract of the Keycloak base template it overrides:
   member ticked it on a previous attempt of the same login (`login.rememberMe`), exactly as the base
   theme does. A pre-ticked box made the long remember-me session (30 days idle, 180 days max in the
   realm) the default for every login, including one on a shared or borrowed machine.
+- **The buttons stay in view in a low window.** Below a height of 800 px the page takes less space around
+  its headings, so that „Anmelden" and the button of the Discord login are in view without scrolling at
+  1280 × 720 and 1366 × 650 px. No text is left out, and the page never starts above the window.
 - **No inline event handler.** The three krt-theme forms carry no `onsubmit` attribute; the
   double-submit guard it held is not worth inline script on the page that handles a password.
 
