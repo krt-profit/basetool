@@ -37,4 +37,4 @@ Use the isolated E2E stack and `test-admin`, a member of the IRIDIUM squadron. `
 - Both reports stand under the member's own ones, and the focus returns to the reported commodity.
 - A tick whose answer is lost is named and not shown as done; a tick on one device shows on the other ([REQ-TRADE-144](../specs/trade-routes.md#req-trade-144--a-flights-change-reaches-every-viewing-device-in-place)). An ended flight leaves the other device and stands in *Meine Flüge*.
 - The mission tab shows the running flight and, after its end, the last one ([REQ-TRADE-162](../specs/trade-routes.md#req-trade-162--the-mission-tab-shows-a-running-and-the-last-mission-flight)). The head of a mission pins right below the page header with the flight bar.
-- `PageLayout` finds no fault at the checked window widths: nothing scrolls the page sideways, leaves its box or lies under something else.
+- `PageLayout` finds no fault at the checked window widths: nothing scrolls the page sideways, leaves its box or lies under something else, and no element stands in more than four nested grids, which WebKit draws too slowly.

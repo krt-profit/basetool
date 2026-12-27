@@ -28,9 +28,10 @@ final class PageLayout {
 
   /**
    * Lists what leaves its box, has no inner distance, shows no icon or lies under something else,
-   * and selects and folds without the look of the design system. Content of a box that scrolls
-   * sideways itself may leave the box, except in a dialog. An open dialog is measured instead of
-   * the page and its header, whose parts stay inside it and apart.
+   * selects and folds without the look of the design system, and grids nested so deep that WebKit
+   * takes seconds to draw them (REQ-UI-009). Content of a box that scrolls sideways itself may
+   * leave the box, except in a dialog. An open dialog is measured instead of the page and its
+   * header, whose parts stay inside it and apart.
    */
   private static final String FAULTS =
       """
@@ -45,6 +46,7 @@ final class PageLayout {
           document.querySelector('dialog[open]') ?? document.querySelector('main, .page-wrapper');
         const arrow = 24;
         const readable = 64;
+        const deepest = 4;
         const pen = document.createElement('canvas').getContext('2d');
         const scrollsWithin = (element, box) => {
           for (let at = element.parentElement; at !== box; at = at.parentElement) {
@@ -111,6 +113,13 @@ final class PageLayout {
             faults.push(`${name(summary.parentElement)} shows the marker of the browser`);
           }
         }
+        const nested = (element, around) => {
+          const isGrid = getComputedStyle(element).display.endsWith('grid');
+          const grids = around + (isGrid ? 1 : 0);
+          if (isGrid && grids > deepest) faults.push(`${name(element)} is grid ${grids} in a row`);
+          for (const child of element.children) nested(child, grids);
+        };
+        nested(document.body, 0);
         return [...new Set(faults)];
       }
       """;
