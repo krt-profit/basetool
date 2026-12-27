@@ -199,7 +199,7 @@ function initConnectedAppsConfirm() {
      * @param {any} body
      */
     function refusedConfirmation(status, body) {
-        if (status === 409 && body?.code === 'OPTIMISTIC_LOCK') {
+        if (body?.code === 'OPTIMISTIC_LOCK') {
             showFrontendErrorToast(body.detail || i18n.error);
             load();
             return true;
