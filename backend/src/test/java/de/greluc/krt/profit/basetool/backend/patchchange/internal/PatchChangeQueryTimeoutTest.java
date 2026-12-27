@@ -46,12 +46,14 @@ import org.springframework.web.context.WebApplicationContext;
 /**
  * A patch change whose lock wait the general query timeout ends records nothing and asks the
  * administrator to try again (REQ-PATCH-005, REQ-DATA-009).
+ *
+ * <p>Shares its context with {@code QueryTimeoutConfigTest} through the same two properties.
  */
 @SpringBootTest
 @TestPropertySource(
     properties = {
-      "spring.jpa.properties.jakarta.persistence.query.timeout=1000",
-      "app.database.lock.timeout=500"
+      "spring.jpa.properties.jakarta.persistence.query.timeout=3000",
+      "app.database.lock.timeout=1000"
     })
 class PatchChangeQueryTimeoutTest {
 
