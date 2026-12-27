@@ -109,13 +109,6 @@ final class ExchangeE2eSupport {
       }
       """;
 
-  /** Tells whether the first match of a selector ends inside the window without scrolling. */
-  private static final String ENDS_IN_WINDOW =
-      """
-      selector =>
-        document.querySelector(selector).getBoundingClientRect().bottom <= window.innerHeight
-      """;
-
   /** Tells whether the page keeps the window's width when its heading is one very long word. */
   private static final String LONG_HEADING_FITS =
       """
@@ -287,9 +280,8 @@ final class ExchangeE2eSupport {
     assertAll(
         () -> assertReachable(page, "#kc-page-title"),
         () ->
-            assertEquals(
-                Boolean.TRUE,
-                page.evaluate(ENDS_IN_WINDOW, "#kc-login"),
+            assertTrue(
+                E2eSupport.isKeycloakSubmitInWindow(page),
                 "the sign-in button is in view without scrolling"));
     page.setViewportSize(PHONE_WIDTH, PHONE_HEIGHT);
   }
