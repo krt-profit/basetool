@@ -51,9 +51,10 @@ const {
     placeLabels,
     placeWays,
     placeBadges,
+    SIGN_SIZE,
 } = vm.runInThisContext(`(() => { ${source}
 return { StarmapModel, TopView, SchemaView, GlobeView, composeScene, sceneMarkup, LayerRegistry, exitAt,
-    placeLabels, placeWays, placeBadges }; })()`);
+    placeLabels, placeWays, placeBadges, SIGN_SIZE }; })()`);
 
 const SIZE = { width: 1000, height: 800, touch: false };
 const PHONE = { width: 360, height: 640, touch: true };
@@ -799,6 +800,30 @@ for (const [name, View] of Object.entries(VIEWS)) {
                     .map(({ text }) => text),
                 [],
                 `${name}, overview at ${width} x ${height}: badges and signs are off the texts`,
+            );
+            const signs = on.flatMap((id) =>
+                Object.keys(SIGN_SIZE).map((sign) => ({ on: id, sign })),
+            );
+            const alone = draw(
+                fourSystems(wide),
+                null,
+                { signs },
+                {
+                    view: new View(),
+                    size: { width, height, touch: true },
+                },
+            );
+            const rows = alone.overlay.signs.map(({ at: [x, y], sign }) => {
+                const [wide, high] = SIGN_SIZE[sign].map((side) => side / 2);
+                return [x - wide, y - high, x + wide, y + high];
+            });
+            assert.equal(rows.length, 8);
+            assert.deepEqual(
+                systemTexts(alone.markup)
+                    .filter(({ box }) => rows.some((row) => covers(row, box)))
+                    .map(({ text }) => text),
+                [],
+                `${name}, overview at ${width} x ${height}: signs alone are off the texts`,
             );
         }
     }

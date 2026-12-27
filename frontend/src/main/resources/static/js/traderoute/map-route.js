@@ -98,7 +98,7 @@ export class MapRoute {
         this.room = new ActionsRoom(parts.section, parts.body, (before) => this.keep(before));
         /** @type {OpenRoute | null} */
         this.opened = null;
-        /** The step the list shows, null for a route nobody flies. */
+        /** The step the list was last in view with, null for a route nobody flies. */
         this.step = /** @type {number | null} */ (null);
         /** The flight as the list shows it, which its buttons are about. */
         this.drawn = /** @type {Flight | null} */ (null);
@@ -217,6 +217,7 @@ export class MapRoute {
         this.opened?.leave();
         this.opened = null;
         this.ratings.hide(this);
+        this.step = null;
         this.drawn = null;
         this.entering = false;
         this.ending = false;
@@ -306,22 +307,36 @@ export class MapRoute {
             () =>
                 /** @type {HTMLElement | null} */ (body.querySelector('[data-map-flight-buttons]')),
         );
-        const covered = this.room.fit();
-        if (step !== null && (covered || step !== this.step)) {
-            body.querySelector('.is-current')?.scrollIntoView({ block: 'nearest' });
-        }
-        this.step = step;
+        this.follow(this.room.fit());
         this.drawn = opened.flight ?? null;
         this.enter();
     }
 
     /**
-     * Keeps the entry of the step in view when the list loses room under it. One the member scrolled out of
+     * Brings the entry of the step into view after a step. While the list is out of view, that waits.
+     *
+     * @param {boolean} covered whether the row of buttons covers more of the list than before
+     * @returns {boolean} whether it moved the list
+     */
+    follow(covered) {
+        if (!this.room.shown) return false;
+        const step = this.opened?.step ?? null;
+        const moves = step !== null && (covered || step !== this.step);
+        this.step = step;
+        if (moves) {
+            this.parts.body.querySelector('.is-current')?.scrollIntoView({ block: 'nearest' });
+        }
+        return moves;
+    }
+
+    /**
+     * Keeps the entry of the step in view when the list has another size. One the member scrolled out of
      * view stays there.
      *
      * @param {number} before how much of the list was in view, in pixels
      */
     keep(before) {
+        if (this.follow(false) || this.room.free >= before) return;
         const { section, body } = this.parts;
         const entry = body.querySelector('.is-current');
         if (!entry) return;

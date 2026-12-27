@@ -552,7 +552,7 @@ export async function open({
             observe(part) {
                 const sizeOf = () => `${part.clientWidth} x ${part.clientHeight}`;
                 observers.push({ run: this.run, sizeOf, seen: sizeOf() });
-                this.run();
+                queueMicrotask(() => this.run());
             }
         },
     });

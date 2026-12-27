@@ -93,7 +93,8 @@ class TradeRoutesE2eTest {
   private static final String REFUSAL =
       """
       {"status":400,"code":"BAD_REQUEST",
-       "detail":"Nicht gespeichert: Der Flug wurde inzwischen geändert. Du siehst jetzt den Stand."}
+       "detail":"Nicht gespeichert: Der Flug wurde inzwischen geändert. Du siehst jetzt den \
+      aktuellen Stand."}
       """;
   private static final String REASON_IS_IN_SIGHT =
       """
@@ -111,6 +112,8 @@ class TradeRoutesE2eTest {
   private static final int SIDEWAYS_HEIGHT = 390;
   private static final int SMALL_SIDEWAYS_WIDTH = 667;
   private static final int SMALL_SIDEWAYS_HEIGHT = 375;
+  private static final int LEAST_SIDEWAYS_WIDTH = 568;
+  private static final int LEAST_SIDEWAYS_HEIGHT = 320;
   private static final int LOW_BAR_HEIGHT = 46;
   private static final int LEAST_NAME_WIDTH = 64;
   private static final int TABLET_WIDTH = 810;
@@ -581,6 +584,7 @@ class TradeRoutesE2eTest {
         assertFlightFitsALowWindow(other);
         other.setViewportSize(SMALL_SIDEWAYS_WIDTH, SMALL_SIDEWAYS_HEIGHT);
         assertFlightFitsALowWindow(other);
+        assertDetailsLeaveTheList(other);
         assertARefusalIsInSight(other);
         other.setViewportSize(SIDEWAYS_WIDTH, SIDEWAYS_HEIGHT);
         assertLostStepKeepsTheRouteName(other);
@@ -638,6 +642,14 @@ class TradeRoutesE2eTest {
     assertThat(page.locator(".map-section__notice")).isVisible();
     page.waitForFunction(REASON_IS_IN_SIGHT);
     page.waitForFunction(STEP_IS_IN_SIGHT);
+    page.setViewportSize(LEAST_SIDEWAYS_WIDTH, LEAST_SIDEWAYS_HEIGHT);
+    Locator notice = page.locator(".map-section__notice");
+    notice.scrollIntoViewIfNeeded();
+    page.waitForFunction(REASON_IS_IN_SIGHT);
+    BoundingBox reason = notice.boundingBox();
+    BoundingBox step = page.locator("[data-map-flight='on']").boundingBox();
+    assertEquals(step.y, reason.y, 1, "the reason stands beside the button");
+    assertEquals(step.height, reason.height, 2, "the reason makes the row no higher");
     page.unroute(POSITION);
   }
 
@@ -655,6 +667,20 @@ class TradeRoutesE2eTest {
     assertEquals(bar.boundingBox().width, line.width, 1, "the line takes the whole width");
     PageLayout.assertTidy(page);
     page.unroute(POSITION);
+  }
+
+  /** Checks that the list stays where the member scrolled it while the details of a stop hide it. */
+  private static void assertDetailsLeaveTheList(Page page) {
+    Locator list = page.locator("#starmap-route");
+    list.evaluate("list => { list.scrollTop = 0; }");
+    list.locator("[data-map-route-stop]").first().dispatchEvent("click");
+    Locator close = page.locator("[data-details-close]");
+    assertThat(close).isVisible();
+    assertThat(list).isHidden();
+    close.click();
+    assertThat(list).isVisible();
+    page.evaluate("() => new Promise(done => requestAnimationFrame(() => setTimeout(done)))");
+    assertEquals(0, ((Number) list.evaluate("list => list.scrollTop")).intValue());
   }
 
   /** Checks that the focus on a button of the flight does not scroll the list under it. */

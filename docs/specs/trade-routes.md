@@ -4993,18 +4993,20 @@ backend's registry where the backend publishes, under the section-map parity of 
   after it (REQ-TRADE-156), so a double tap takes one step. A button is about the step it was drawn for.
 - The buttons of the flight stand over the end of the list, which scrolls the current stop or leg clear of
   them and of the notice beside them. The entry stays in view when the list loses room, unless the member
-  scrolled it away, and the focus on a button does not move the list. On a phone held sideways the
-  half-open sheet may have room for the buttons alone; the bar of the running flight names the stop
-  there, and the sheet at full height shows the entry. "Zur Route" and "Route schließen" follow at the
-  end of the list.
+  scrolled it away, and the focus on a button does not move the list. Behind the details of a place, a
+  search, a measurement or a lowered sheet the list keeps its place; a step taken meanwhile is scrolled to
+  once the list shows again. On a phone held sideways the half-open sheet may have room for the buttons
+  alone; the bar of the running flight names the stop there, and the sheet at full height shows the entry.
+  "Zur Route" and "Route schließen" follow at the end of the list.
 - After a step the keyboard focus stands on the row of the buttons, so a second Enter does nothing and
   Tab finds the first one.
 - Why a step does not count stands beside the buttons until the flight moves on or the next step is
   answered, also when the member may not step the flight any more and the buttons are gone. On a phone
-  held sideways it shares their row, so both show in the half-open sheet.
+  held sideways the reason why a step was refused shares their row, so both show in the half-open sheet.
 - What became of a write without an answer (REQ-TRADE-156) stands in the bar of the running flight
-  (REQ-TRADE-161). A mission flight has no bar, so there it stands beside the buttons with "Ausblenden",
-  before the reason why a later step does not count.
+  (REQ-TRADE-161). A mission flight has no bar, so there it stands above the buttons with "Ausblenden",
+  before the reason why a later step does not count; on a phone held sideways the member may have to scroll
+  to it.
 - When the flight ends, also with its deleted mission, the route stays with "Flug beendet", without buttons
   and without the link to the flight. Another flight of the member does not take its place.
 - A flight the member may no longer see leaves the map, which says so once. One that was gone or hidden
@@ -5021,6 +5023,9 @@ backend's registry where the backend publishes, under the section-map parity of 
 - [x] A second Enter after a step does nothing (`flight-on-map.test.mjs`).
 - [x] A list that loses room keeps the entry of the step in view (`flight-on-map.test.mjs`), and the focus
   on a button leaves the list where it is (`TradeRoutesE2eTest`).
+- [x] A list the member scrolled is where they left it after the details of a stop
+  (`flight-list-in-view.test.mjs`, `TradeRoutesE2eTest`), and shows a step taken behind them or under a
+  lowered sheet (`flight-list-in-view.test.mjs`).
 - [x] A reader's map carries no step button (`mission-flight-on-map.test.mjs`).
 - [x] A step without an answer gets its word from the next states of the flight, and who left the crew
   reads why their step does not count (`mission-flight-on-map.test.mjs`).

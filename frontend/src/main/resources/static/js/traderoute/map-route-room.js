@@ -30,10 +30,10 @@ export class ActionsRoom {
     /**
      * @param {HTMLElement} section the element that scrolls
      * @param {HTMLElement} body the list with the buttons
-     * @param {(before: number) => void} onLess hears that a new size left less of the list in view, with
-     *     how much was in view before
+     * @param {(before: number) => void} onSize hears of every new size of a list in view, also when it
+     *     comes back into view, with how much of it was in view before
      */
-    constructor(section, body, onLess) {
+    constructor(section, body, onSize) {
         this.section = section;
         this.body = body;
         /** The height of the row in pixels, 0 without one. */
@@ -41,13 +41,19 @@ export class ActionsRoom {
         /** The most of the list that was in view above the row since its last size was told, in pixels. */
         this.free = 0;
         const sizes = new ResizeObserver(() => {
+            if (!this.shown) return;
             const before = this.free;
             this.fit();
             this.free = this.room;
-            if (this.free < before) onLess(before);
+            onSize(before);
         });
         sizes.observe(section);
         sizes.observe(body);
+    }
+
+    /** @returns {boolean} whether the list is in view, and not behind the details or a lowered sheet */
+    get shown() {
+        return this.section.clientHeight !== 0;
     }
 
     /** @returns {number} how much of the list is in view above the row, in pixels */
@@ -56,11 +62,12 @@ export class ActionsRoom {
     }
 
     /**
-     * Makes the room as high as the row is.
+     * Makes the room as high as the row is. A list out of view keeps the room it had.
      *
      * @returns {boolean} whether the row covers more of the list than before
      */
     fit() {
+        if (!this.shown) return false;
         const row = /** @type {HTMLElement | null} */ (
             this.body.querySelector('[data-map-flight-buttons]')
         );
