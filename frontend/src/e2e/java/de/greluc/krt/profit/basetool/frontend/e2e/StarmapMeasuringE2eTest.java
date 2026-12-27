@@ -273,6 +273,7 @@ class StarmapMeasuringE2eTest {
           newest.y + newest.height <= places.y + places.height + 1,
           "the newest point is not cut below");
 
+      page.locator("[data-map-control='reset']").click();
       row(page, PLANET).click();
       page.locator("[data-measure-do='body']").click();
       assertThat(page.locator("#starmap-measure-body [data-measure-point]")).hasCount(4);

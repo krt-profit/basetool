@@ -51,8 +51,15 @@
         flex: none;
         max-height: 60%;
         overflow-y: auto;
-        scroll-padding-bottom: var(--map-actions-height, 0);
         border-bottom: var(--border-hairline);
+
+        --room-below: var(--map-actions-height, 0px);
+    }
+    /* Safari scrolls to a focused button in a fixed row when its container has a scroll padding. */
+    :is(.measure, .map-section)
+        :is(.route-list, .map-section__choices)
+        :is(button, .route-stop, .route-leg) {
+        scroll-margin-bottom: var(--room-below);
     }
     .measure__fields {
         display: flex;
@@ -117,9 +124,6 @@
         bottom: 0;
         background-color: var(--surface-panel);
     }
-    .map-section__actions--flight > * {
-        scroll-margin-bottom: calc(-1 * var(--map-actions-height, 0px));
-    }
     @container map-page (height < 520px) {
         .map-section:has(.map-section__actions--flight) {
             max-height: 100%;
@@ -140,7 +144,10 @@
             --fade-start: 0px;
             --fade-end: 0px;
 
-            scroll-padding-block: var(--space-8) var(--map-actions-height, var(--space-8));
+            scroll-padding-block: var(--space-8);
+        }
+        .map-section:has(.map-section__actions--flight) {
+            scroll-padding-bottom: 0;
         }
         :is(.measure, .map-section).is-clipped-start {
             --fade-start: var(--space-8);
@@ -177,7 +184,7 @@
                 100% - 2 * var(--touch-target),
                 min(100% - var(--touch-target), var(--first-way-height))
             );
-            scroll-padding-bottom: var(--map-actions-height, var(--chain-actions-height));
+            --room-below: var(--map-actions-height, var(--chain-actions-height));
         }
         .map-page__panel[data-sheet='half'][data-searching='true'] > :is(.measure, .map-section) {
             display: none;
@@ -193,21 +200,8 @@
             bottom: 0;
             background-color: var(--surface-panel);
         }
-        .map-page__panel[data-sheet='half']
-            :is(.map-section__actions, .route-list ~ .measure__actions--chain)
-            > * {
-            scroll-margin-bottom: calc(
-                -1 * var(--map-actions-height, var(--chain-actions-height, 0px))
-            );
-        }
         .map-page__panel[data-sheet='half'] .map-section__actions--flight + .map-section__actions {
             position: static;
-        }
-        .map-page__panel[data-sheet='half']
-            .map-section__actions--flight
-            + .map-section__actions
-            > * {
-            scroll-margin-bottom: 0;
         }
         .map-page__panel[data-sheet='half']:not([data-searching='true'])
             > :is(.measure, .map-section):has(.route-list)

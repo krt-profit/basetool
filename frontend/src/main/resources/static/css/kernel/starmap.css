@@ -1069,6 +1069,15 @@
             flex-flow: row wrap;
         }
     }
+    @container map-page (568px <= width < 667px) and (height < 520px) {
+        :is(.map-top__row, .map-top__row > .map-menu) > .btn {
+            padding-inline: var(--space-2);
+        }
+
+        :is(.map-top__row, .map-top__row > .map-menu) > .btn > .krt-icon:first-child {
+            display: none;
+        }
+    }
     @container map-page (width < 768px) {
         :is(
                 .map-page__grid:has(> .map-page__panel--detail[data-sheet='full']:not([hidden])),

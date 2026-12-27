@@ -729,8 +729,9 @@ accepted this.
   page does not scroll. In a low window, where the footer follows the content (REQ-UI-009), the map
   reaches the lower edge and the page scrolls only to the footer. In a window too low for its least
   height the end of the map comes to lie above the footer or the tab bar. That least height is 288 px,
-  and 208 px from 568 px width on, where that is enough for the tools and the controls. Where the column of the
-  controls does not fit, they lie side by side.
+  and 208 px from 568 px width on. There the tools and the controls stand in one row, below 667 px
+  width with words alone for the tools. Where the column of the controls does not fit, they lie side
+  by side.
 
 **Acceptance**
 
