@@ -365,36 +365,64 @@ class AdminExchangeClientsPageControllerMvcTest {
 
   @Test
   @WithMockUser(roles = "ADMIN")
-  void theUndoDialogNamesWhatALoadoutLoses_inGerman() throws Exception {
-    stubRegistry();
+  void theUndoQuestionIsShortAndListsWhatToExpect_inGerman() throws Exception {
+    String html = page("de");
 
-    mockMvc
-        .perform(get("/admin/exchange-clients").param("lang", "de"))
-        .andExpect(content().string(containsString("ohne seine Notizen und seine Freigabe")))
-        .andExpect(
-            content().string(containsString("Freigaben seiner Loadouts, auch die des Mitglieds.")))
-        .andExpect(content().string(containsString("seine Loadouts und deren Freigaben mit.")))
-        .andExpect(content().string(containsString("auch wenn das Mitglied den Loaner wieder")))
-        .andExpect(
-            content()
-                .string(containsString("sich nicht wieder aktiv setzen, jetzt ist keins aktiv")));
+    UndoQuestion question = UndoQuestion.of(html, "xc-undo-modal");
+    assertThat(question.lead())
+        .isEqualTo(
+            "Setzt bei allen Mitgliedern zurück, was diese Anwendung seit dem gewählten"
+                + " Zeitpunkt geändert hat. Bankanträge und Aufträge nimmt es nicht zurück;"
+                + " was die Anwendung daran geändert hat, findest du in den Audit-Logs mit"
+                + " dem Filter „Client“.");
+    assertThat(question.points())
+        .containsExactly(
+            "Was danach jemand anderes geändert hat, bleibt.",
+            "Freigaben, die sie seitdem gestartet hat, enden. Bei Schiffen mit"
+                + " zurückgesetztem Typ enden auch die des Mitglieds.",
+            "Fällt ein Loaner weg, gehen seine Loadouts und deren Freigaben mit, auch"
+                + " die des Mitglieds.",
+            "Notizen, Materialbörse-Angebote und Verkaufserlöse setzt es nicht zurück.");
+    assertThat(html).contains("sich nicht wieder aktiv setzen, jetzt ist keins aktiv");
   }
 
   @Test
   @WithMockUser(roles = "ADMIN")
-  void theUndoDialogNamesWhatALoadoutLoses_inEnglish() throws Exception {
-    stubRegistry();
+  void theUndoQuestionIsShortAndListsWhatToExpect_inEnglish() throws Exception {
+    String html = page("en");
 
-    mockMvc
-        .perform(get("/admin/exchange-clients").param("lang", "en"))
-        .andExpect(content().string(containsString("without its notes and its share")))
-        .andExpect(
-            content()
-                .string(containsString("of its loadouts ends, the member&#39;s own included.")))
-        .andExpect(content().string(containsString("takes its loadouts and their shares with it.")))
-        .andExpect(content().string(containsString("even when the member gets the loaner again")))
-        .andExpect(
-            content().string(containsString("could not be made active again, none is active now")));
+    UndoQuestion question = UndoQuestion.of(html, "xc-undo-modal");
+    assertThat(question.lead())
+        .isEqualTo(
+            "Undoes, for every member, what this application changed since the chosen"
+                + " time. Bank requests and job orders are not undone; you find what the"
+                + " application changed in them in the Audit Logs with the Client filter.");
+    assertThat(question.points())
+        .containsExactly(
+            "Whatever someone else changed afterwards stays.",
+            "Shares it started since then end. On ships whose type is set back, the"
+                + " member's own end too.",
+            "If a loaner goes, its loadouts and their shares go with it, the member's"
+                + " own included.",
+            "Notes, Materialbörse offers and sale proceeds are not set back.");
+    assertThat(html).contains("could not be made active again, none is active now");
+  }
+
+  /**
+   * Renders the page with the stubbed registry.
+   *
+   * @param language the language of the texts
+   * @return the page
+   * @throws Exception when the request fails
+   */
+  private String page(String language) throws Exception {
+    stubRegistry();
+    return mockMvc
+        .perform(get("/admin/exchange-clients").param("lang", language))
+        .andExpect(status().isOk())
+        .andReturn()
+        .getResponse()
+        .getContentAsString();
   }
 
   /**

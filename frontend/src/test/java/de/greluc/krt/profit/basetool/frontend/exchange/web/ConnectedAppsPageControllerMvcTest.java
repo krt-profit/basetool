@@ -167,43 +167,81 @@ class ConnectedAppsPageControllerMvcTest {
 
   @Test
   @WithMockUser(roles = "KRT_MEMBER")
-  void theUndoDialogNamesWhatALoadoutLoses_inGerman() throws Exception {
-    stubApps();
+  void theUndoQuestionIsShortAndListsWhatToExpect_inGerman() throws Exception {
+    String html = page("de");
 
-    mockMvc
-        .perform(get("/connected-apps").locale(Locale.GERMAN))
-        .andExpect(content().string(containsString("ohne seine Notizen und seine Freigabe")))
-        .andExpect(
-            content().string(containsString("Freigaben seiner Loadouts, auch deine eigenen.")))
-        .andExpect(content().string(containsString("seine Loadouts und deren Freigaben mit.")))
-        .andExpect(content().string(containsString("auch wenn du den Loaner wieder bekommst")))
-        .andExpect(content().string(containsString("trägt ein Loadout oder eine Notiz von dir")))
-        .andExpect(content().string(containsString("oder ein Loadout, das du geteilt oder für")))
-        .andExpect(
-            content()
-                .string(containsString("sich nicht wieder aktiv setzen, jetzt ist keins aktiv")))
-        .andExpect(content().string(containsString("die sie in dieser Zeit gestartet hat, enden")))
-        .andExpect(content().string(containsString("von dir geteilt oder für einen offenen")));
+    UndoQuestion question = UndoQuestion.of(html, "ca-undo-modal");
+    assertThat(question.lead())
+        .isEqualTo(
+            "Setzt zurück, was diese Anwendung im gewählten Zeitraum für dich geändert"
+                + " hat, auch Raffinerieaufträge und das gemeinsame Lager deiner Einheiten."
+                + " Bankanträge und Aufträge nimmt es nicht zurück; die änderst du selbst im"
+                + " Basetool.");
+    assertThat(question.points())
+        .containsExactly(
+            "Was du oder andere danach geändert haben, bleibt.",
+            "Freigaben, die sie in dieser Zeit gestartet hat, enden. Bei Schiffen mit"
+                + " zurückgesetztem Typ enden auch deine.",
+            "Fällt ein Loaner weg, gehen seine Loadouts und deren Freigaben mit, auch" + " deine.",
+            "Notizen, Materialbörse-Angebote und Verkaufserlöse setzt es nicht zurück.");
   }
 
   @Test
   @WithMockUser(roles = "KRT_MEMBER")
-  void theUndoDialogNamesWhatALoadoutLoses_inEnglish() throws Exception {
-    stubApps();
+  void theUndoQuestionIsShortAndListsWhatToExpect_inEnglish() throws Exception {
+    String html = page("en");
 
-    mockMvc
-        .perform(get("/connected-apps").param("lang", "en"))
-        .andExpect(content().string(containsString("without its notes and its share")))
-        .andExpect(
-            content().string(containsString("share of its loadouts ends, your own included.")))
-        .andExpect(content().string(containsString("takes its loadouts and their shares with it.")))
-        .andExpect(content().string(containsString("even when you get the loaner again")))
-        .andExpect(content().string(containsString("holds a loadout or note of yours")))
-        .andExpect(content().string(containsString("or a loadout you shared or chose for an")))
-        .andExpect(
-            content().string(containsString("could not be made active again, none is active now")))
-        .andExpect(content().string(containsString("Shares it started in that time end")))
-        .andExpect(content().string(containsString("shared by you or chosen for an open")));
+    UndoQuestion question = UndoQuestion.of(html, "ca-undo-modal");
+    assertThat(question.lead())
+        .isEqualTo(
+            "Sets back what this application changed for you during the chosen period,"
+                + " refinery orders and the shared warehouse of your org units included. Bank"
+                + " requests and job orders are not undone; you change those yourself in the"
+                + " Basetool.");
+    assertThat(question.points())
+        .containsExactly(
+            "Whatever you or others changed afterwards stays.",
+            "Shares it started in that time end. On ships whose type is set back, yours"
+                + " end too.",
+            "If a loaner goes, its loadouts and their shares go with it, yours" + " included.",
+            "Notes, Materialbörse offers and sale proceeds are not set back.");
+  }
+
+  @Test
+  @WithMockUser(roles = "KRT_MEMBER")
+  void theReasonsOfASkippedLoadoutAreNamed_inGerman() throws Exception {
+    assertThat(page("de"))
+        .contains("trägt ein Loadout oder eine Notiz von dir")
+        .contains("oder ein Loadout, das du geteilt oder für")
+        .contains("sich nicht wieder aktiv setzen, jetzt ist keins aktiv")
+        .contains("von dir geteilt oder für einen offenen");
+  }
+
+  @Test
+  @WithMockUser(roles = "KRT_MEMBER")
+  void theReasonsOfASkippedLoadoutAreNamed_inEnglish() throws Exception {
+    assertThat(page("en"))
+        .contains("holds a loadout or note of yours")
+        .contains("or a loadout you shared or chose for an")
+        .contains("could not be made active again, none is active now")
+        .contains("shared by you or chosen for an open");
+  }
+
+  /**
+   * Renders the page with the stubbed applications.
+   *
+   * @param language the language of the texts
+   * @return the page
+   * @throws Exception when the request fails
+   */
+  private String page(String language) throws Exception {
+    stubApps();
+    return mockMvc
+        .perform(get("/connected-apps").param("lang", language))
+        .andExpect(status().isOk())
+        .andReturn()
+        .getResponse()
+        .getContentAsString();
   }
 
   @Test

@@ -48,16 +48,15 @@ class JobOrderConnectedAppsTextsTest {
   }
 
   @Test
-  void theMembersUndoPageSaysJobOrdersAreNotUndoneAndAreSetRightInTheBasetool() {
+  void theMembersUndoPageSaysBankRequestsAndJobOrdersAreNotUndoneAndAreSetRightInTheBasetool() {
     assertThat(text("connectedApps.undo.body", Locale.GERMAN))
         .endsWith(
-            " Aufträge nimmt das Zurücknehmen ebenfalls nicht zurück: Einen"
-                + " stornierten Auftrag öffnest du im Basetool wieder, und Zielbetrag und"
-                + " Kommentar setzt du dort zurück.");
+            " Bankanträge und Aufträge nimmt es nicht zurück; die änderst du selbst im"
+                + " Basetool.");
     assertThat(text("connectedApps.undo.body", Locale.ENGLISH))
         .endsWith(
-            " Job orders are not undone either: you reopen a cancelled order, and set back its"
-                + " target and comment, in the Basetool.");
+            " Bank requests and job orders are not undone; you change those yourself in the"
+                + " Basetool.");
   }
 
   @Test

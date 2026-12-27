@@ -309,7 +309,8 @@ The ports of the catalogue domains `loadouts` (REQ-CATX-025) and `items` (REQ-CA
   entry of the ship that the undo closed, so that the note lasts as long as one of them.
 - An undo is one transaction: when a part of it fails unexpectedly, nothing is taken back.
 - Note writes are journaled as resource `LOADOUT_NOTE` with the note's counter and without its text, since
-  the mass-change guard counts from the journal. The undo leaves them alone and does not mention them.
+  the mass-change guard counts from the journal. The undo leaves them alone and neither counts nor lists
+  them. The undo question says in general that notes are not set back, whether or not a client wrote one.
 - **The guard counts deletes only** (REQ-XCH-021), of loadouts and of notes, each against its own number.
   Every stored loadout or note of the member that a delete names counts once, whatever counters the delete
   sends, since an earlier op of the set can make them right. The locks of REQ-LXCH-006 let two sets at once
@@ -323,8 +324,8 @@ The ports of the catalogue domains `loadouts` (REQ-CATX-025) and `items` (REQ-CA
 - **Setting a ship back to its earlier type ends every share of the loadouts on it,** also one the member
   started, since a change of a ship's type does so wherever it comes from (REQ-LOADOUT-040). A loaner the
   undo takes away takes its loadouts and their shares along. Whether the member shared a loadout the client
-  created is decided before that, so such a loadout still stays. The undo question says both, and the number
-  of shares ended counts only the shares the client started.
+  created is decided before that, so such a loadout still stays. The undo question says both (REQ-XCH-022),
+  and the number of shares ended counts only the shares the client started.
 
 **Acceptance**
 

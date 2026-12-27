@@ -1930,7 +1930,11 @@ journaled and undone section by section (REQ-XCH-056). Bank requests (ADR-0354) 
 writes (REQ-OXCH-005, ADR-0407) are the two exceptions: they are neither journaled nor undone, and a
 wrong job-order write is repaired in the web, found through the audit viewer's client filter.
 Both undo pages say so: the member's names bank requests and job orders as not undone, and the
-admin's bulk undo names both with the audit viewer's client filter (REQ-OXCH-005). Loadout writes
+admin's bulk undo names both with the audit viewer's client filter (REQ-OXCH-005). **The question
+is short on both pages, so that it can be read on a phone:** at most two sentences, the second for
+these two exceptions, and a list of at most four points. They name what others changed since, which
+shares end, what a loaner that goes takes along, and what the undo does not set back: notes,
+Materialbörse offers and sale proceeds. Loadout writes
 are journaled and undone, notes journaled without their text and never undone (REQ-LXCH-008). An undo
 ends the shares the client made. **Undos of one member run one after the
 other**, the member's own and an administrator's: the second one finds what the first set back closed, so
@@ -1970,6 +1974,9 @@ action and preserves the existing public skip reasons.
 - [x] Of two undos of the same span at once a removed ship comes back once: an administrator's run waits
   for the member's undo and finds nothing left, and the member's own is refused with
   `409 EXCHANGE_UNDO_RUNNING`. *`ExchangeUndoControllerTest`.*
+- [x] The undo question of the member and of the admin is two sentences and four points, in German and
+  English. *`ConnectedAppsPageControllerMvcTest`, `AdminExchangeClientsPageControllerMvcTest`,
+  `JobOrderConnectedAppsTextsTest`.*
 - [x] The page of an undo without an answer says that the outcome is open and offers to reload.
   *`connected-apps-undo-outcome.test.mjs`, `ConnectedAppsPageControllerMvcTest`.*
 - [x] Several writes of one change set to one entry are taken back to the state before the first.
