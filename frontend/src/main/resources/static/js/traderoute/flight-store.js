@@ -45,11 +45,13 @@ import {
     vagueOn,
     verdictOn,
 } from '/js/traderoute/open-writes.js';
+import { ratingsAt } from '/js/traderoute/rating-objects.js';
 import { ReadAgain } from '/js/traderoute/read-again.js';
 import { FLIGHT_URL } from '/js/traderoute/route-address.js';
 
 /** @import { Aim, Tick } from '/js/traderoute/flight-aims.js' */
 /** @import { Flight, LoadingJob } from '/js/traderoute/flight-state.js' */
+/** @import { LostRatings } from '/js/traderoute/latest-ratings.js' */
 /** @import { OpenWrite, Word, WriteNews } from '/js/traderoute/open-writes.js' */
 /** @import { RouteFetch } from '/js/traderoute/route-write.js' */
 /** @import { StartAttempt } from '/js/traderoute/start-attempt.js' */
@@ -160,33 +162,42 @@ function alike(one, other) {
 }
 
 /**
- * Lists what a flight shows the combined ratings of.
+ * Lists what a flight carries combined ratings of.
  *
  * @param {Flight} flight the flight
  * @returns {Map<string, boolean>} whether enough members stand for each of them
  */
 function ratingsOf({ route }) {
-    const objects = (route?.stops ?? []).flatMap(({ terminalId, danger, bugs, trades = [] }) => [
-        { of: ['danger', terminalId], rating: danger },
-        { of: ['bugs', terminalId], rating: bugs },
-        ...trades.map(({ commodityId, side, availability }) => ({
-            of: [side, commodityId, terminalId],
-            rating: availability,
-        })),
-    ]);
-    return new Map(objects.map(({ of, rating }) => [of.join(), Boolean(rating)]));
+    const ratings = (route?.stops ?? []).flatMap((stop) => ratingsAt(stop));
+    return new Map(ratings.map(({ key, rating }) => [key, Boolean(rating)]));
 }
 
 /**
- * Whether a state of a flight misses a rating the state before showed.
+ * The ratings a flight was planned with.
  *
- * @param {Flight} before the state before
- * @param {Flight} flight the state
- * @returns {boolean} true once too few members stand for one
+ * @typedef {object} FlightRatings
+ * @property {Flight} flight the last state of the flight
+ * @property {number} asked the number of the request that brought its first state
+ * @property {LostRatings} lost those it lost since
  */
-function lostRating(before, flight) {
-    const now = ratingsOf(flight);
-    return [...ratingsOf(before)].some(([object, isRated]) => isRated && now.get(object) === false);
+
+/**
+ * Finds the ratings a flight lost.
+ *
+ * @param {FlightRatings} rated what was known before this state
+ * @param {Flight} flight the state
+ * @param {number} asked the number of its request
+ * @returns {LostRatings} the ratings it misses that an earlier state showed
+ */
+function lostBy(rated, flight, asked) {
+    const before = ratingsOf(rated.flight);
+    /** @type {Map<string, number>} */
+    const lost = new Map();
+    for (const [key, isRated] of ratingsOf(flight)) {
+        const lostAt = before.get(key) ? asked : rated.lost.get(key);
+        if (!isRated && lostAt !== undefined) lost.set(key, lostAt);
+    }
+    return lost;
 }
 
 /** A flight as the page knows it. */
@@ -197,8 +208,8 @@ export class FlightStore {
         this.flight = /** @type {Flight | null} */ (null);
         /** The number of the request each state of the flight answered. */
         this.asked = /** @type {WeakMap<Flight, number>} */ (new WeakMap());
-        /** The last flight with the number of the request its ratings date from. */
-        this.rated = /** @type {{ flight: Flight, asked: number } | null} */ (null);
+        /** The ratings of the last flight. */
+        this.rated = /** @type {FlightRatings | null} */ (null);
         /** Whether the flight was read once. */
         this.known = false;
         /** Whether the server keeps the flight from the member, as when they may not see its mission. */
@@ -261,22 +272,19 @@ export class FlightStore {
         return () => this.listeners.delete(listener);
     }
 
-    /** @returns {number} the number of the request the ratings of the flight date from */
-    get ratedAt() {
-        return this.rated?.asked ?? 0;
-    }
-
     /**
      * Dates the ratings a flight carries. They were stored when it was planned, so a later state repeats
-     * them and is no newer, unless too few members stand for one by then.
+     * them and is no newer; only what it lost is news.
      *
      * @param {Flight} flight the state of the flight
      */
     dateRatings(flight) {
         const { rated } = this;
-        const isSame =
-            rated !== null && rated.flight.id === flight.id && !lostRating(rated.flight, flight);
-        this.rated = { flight, asked: isSame ? rated.asked : (this.asked.get(flight) ?? 0) };
+        const asked = this.asked.get(flight) ?? 0;
+        const isKnown = rated !== null && rated.flight.id === flight.id;
+        this.rated = isKnown
+            ? { flight, asked: rated.asked, lost: lostBy(rated, flight, asked) }
+            : { flight, asked, lost: new Map() };
     }
 
     /**

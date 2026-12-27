@@ -27,6 +27,13 @@
 /** @typedef {RatingAggregate | null | undefined} Rating none when too few members reported, undefined while unread */
 /** @typedef {{ ratings: StopRatings | null, asked: number }} RatingsRead ratings with the number of their request */
 
+/**
+ * The ratings a route came with and lost once too few members stood for them, each with the number of the
+ * request that told so.
+ *
+ * @typedef {ReadonlyMap<string, number>} LostRatings
+ */
+
 /** How many requests for something with ratings began on this page. */
 let begun = 0;
 
@@ -40,14 +47,13 @@ export function beginAsk() {
     return begun;
 }
 
-/** What stands for the ratings of a terminal nobody read. */
-const UNREAD = /** @type {RatingsRead} */ ({ ratings: null, asked: 0 });
-
 /** The ratings all views of a page share. */
 export class LatestRatings {
     constructor() {
+        /** What stands for ratings nobody read, with the number up to which no request counts. */
+        this.unread = /** @type {RatingsRead} */ ({ ratings: null, asked: 0 });
         /** The last read, which holds the danger of every place, the bugs of every terminal and the own reports. */
-        this.last = UNREAD;
+        this.last = this.unread;
         /** The last read that holds the availability at each terminal. */
         this.sold = /** @type {Map<string, RatingsRead>} */ (new Map());
     }
@@ -67,6 +73,13 @@ export class LatestRatings {
         }
     }
 
+    /** Forgets every read. The answers to requests that began before change nothing either. */
+    forget() {
+        this.unread = { ratings: null, asked: beginAsk() };
+        this.last = this.unread;
+        this.sold.clear();
+    }
+
     /**
      * Finds the last read of the availability at a terminal.
      *
@@ -74,7 +87,27 @@ export class LatestRatings {
      * @returns {RatingsRead} the read
      */
     soldAt(terminalId) {
-        return this.sold.get(terminalId ?? '') ?? UNREAD;
+        return this.sold.get(terminalId ?? '') ?? this.unread;
+    }
+
+    /**
+     * Finds the last read that tells about an object.
+     *
+     * @param {RatingObject} object the object
+     * @returns {RatingsRead} the read; that of an availability names its terminal
+     */
+    readOf(object) {
+        return object.scale === 'AVAILABILITY' ? this.soldAt(object.terminalId) : this.last;
+    }
+
+    /**
+     * Finds the rating of an object no route came with.
+     *
+     * @param {RatingObject} object the object
+     * @returns {Rating} the rating of the last read, undefined where none asked for it
+     */
+    ratingOf(object) {
+        return this.readOf(object).ratings?.of(object);
     }
 
     /**
@@ -87,7 +120,7 @@ export class LatestRatings {
      */
     pick(came, routeAsked, object) {
         if (object === null) return came;
-        const read = object.scale === 'AVAILABILITY' ? this.soldAt(object.terminalId) : this.last;
+        const read = this.readOf(object);
         if (read.ratings === null) return came;
         return came === undefined || read.asked > routeAsked ? read.ratings.of(object) : came;
     }
@@ -99,7 +132,7 @@ export class LatestRatings {
      * @returns {OwnReport | null} the report, or null without one
      */
     ownOf(object) {
-        return this.last.ratings?.ownOf(object) ?? null;
+        return this.readOf(object).ratings?.ownOf(object) ?? null;
     }
 }
 

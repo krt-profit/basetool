@@ -71,7 +71,7 @@ export function flight(ids, extra = {}) {
 }
 
 /** Builds what enough members say of something. */
-export const combined = (value) => ({ value, members: 4, ageDays: 2, distribution: [] });
+export const combined = (value) => ({ value, members: 4, ageDays: 2, distribution: null });
 
 /**
  * Rates the first stop of a flight and what it sells there as the backend sends it. The flight was not

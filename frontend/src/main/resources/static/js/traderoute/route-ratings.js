@@ -25,14 +25,16 @@ import { ownReport, rated } from '/js/traderoute/rating-markup.js';
 import {
     availabilityOf,
     bugsOf,
+    dangerAtKey,
     dangerOf,
     isAbove,
+    objectKey,
     placeAddress,
 } from '/js/traderoute/rating-objects.js';
 import { asksOfStop } from '/js/traderoute/rating-report.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
-/** @import { Rating } from '/js/traderoute/latest-ratings.js' */
+/** @import { LostRatings, Rating } from '/js/traderoute/latest-ratings.js' */
 /** @import { RatingObject, StopRatings } from '/js/traderoute/rating-objects.js' */
 /** @import { RatingAsk } from '/js/traderoute/rating-report.js' */
 /** @import { RouteChoices } from '/js/traderoute/route-choices.js' */
@@ -41,6 +43,9 @@ import { routeText } from '/js/traderoute/route-text.js';
 /** @typedef {ApiDto<'TradeRouteStop'>} Stop */
 /** @typedef {ApiDto<'RouteOfferFilters'>} OfferFilters */
 /** @typedef {NonNullable<Stop['violations']>[number]} Violation */
+
+/** What stands for a route that keeps its ratings. */
+const NONE_LOST = /** @type {LostRatings} */ (new Map());
 
 /**
  * What the ratings of a route work with.
@@ -112,6 +117,7 @@ export class RouteRatings {
         this.terminals = '';
         /** The number of the request the drawn route answered. */
         this.routeAsked = 0;
+        this.lost = NONE_LOST;
         root.addEventListener('click', (event) => {
             const button = /** @type {Element} */ (event.target).closest('button');
             const { routeRate } = button?.dataset ?? {};
@@ -124,17 +130,17 @@ export class RouteRatings {
      *
      * @param {Stop[]} stops its stops
      * @param {number} asked the number of the request it answered, 0 for a route from before the page
-     * @returns {boolean} whether it reads them
+     * @param {LostRatings} [lost] the ratings it lost since
      */
-    follow(stops, asked) {
+    follow(stops, asked, lost = NONE_LOST) {
         this.stops = stops;
         this.routeAsked = asked;
+        this.lost = lost;
         const ids = stops.map(({ terminalId = '' }) => terminalId);
         const terminals = [...new Set(ids)].sort().join();
-        if (terminals === this.terminals) return false;
+        if (terminals === this.terminals) return;
         this.terminals = terminals;
         this.refresh();
-        return true;
     }
 
     /** Reads the ratings anew and draws what the page knows then, which another view may have read. */
@@ -171,9 +177,13 @@ export class RouteRatings {
     completeStop(stop, limits) {
         const { terminalId = '', trades } = stop;
         const placeId = this.choices.terminal(terminalId)?.placeId;
-        const newest = (/** @type {Rating} */ came, /** @type {RatingObject | null} */ object) =>
-            latestRatings.pick(came, this.routeAsked, object);
-        const danger = newest(stop.danger, placeId ? dangerOf(placeId) : null);
+        const newest = (
+            /** @type {Rating} */ came,
+            /** @type {RatingObject | null} */ object,
+            key = objectKey(object ?? {}),
+        ) => latestRatings.pick(came, this.lost.get(key) ?? this.routeAsked, object);
+        const place = placeId ? dangerOf(placeId) : null;
+        const danger = newest(stop.danger, place, dangerAtKey(terminalId));
         const bugs = newest(stop.bugs, bugsOf(terminalId));
         return /** @type {Stop} */ ({
             ...stop,

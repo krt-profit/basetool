@@ -124,7 +124,8 @@ export async function isHeld(fetch, jobId) {
 
 /**
  * The number of the request that began each job of this page. A job computes on the data of its start,
- * so its later states are no newer (REQ-TRADE-131).
+ * so a later state holds no newer rating (REQ-TRADE-131). It may leave one out that too few members stand
+ * for by then, which the page takes from the next read of the ratings.
  *
  * @type {Map<string, number>}
  */

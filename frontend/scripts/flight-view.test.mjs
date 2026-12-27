@@ -211,13 +211,16 @@ test('a change of another device shows in place with a word about it, its end cl
 });
 
 /** Opens a flight whose first stop is rated in the flight and in the read of the ratings. */
-async function openRated(state, planned, today = planned) {
+async function openRated(state, planned, today = planned, answers = {}) {
     const [first, ...others] = CHOICES.terminals;
     const terminals = [{ ...first, placeId: 'place-a', placeName: 'Place a' }, ...others];
     const all = { today };
     const page = await openFlight(ratedFlight(state, planned), {
         'GET /api/proxy/trade-routes/choices': () => ({ body: { ...CHOICES, terminals } }),
         [READ_RATINGS]: () => ratingsRead(state, all.today),
+        ['GET /api/proxy/trade-routes/ratings?terminalId=a&terminalId=b&terminalId=c']: () =>
+            ratingsRead(state, all.today),
+        ...answers,
     });
     const said = () => page.view().querySelector('#flight-stop .route-ratings').textContent;
     const own = page.did.topics['traderoutes:member'];
@@ -285,16 +288,67 @@ test('the ratings a flight was planned with never come back, not even without a 
     assert.doesNotMatch(said(), /4,3/);
 });
 
-test('a rating the flight no longer shows goes without a further read, and the others are read', async () => {
+/** Takes the danger of the first stop from a flight. */
+const undangerous = (state) => {
+    const [first, ...others] = state.route.stops;
+    return { ...state, route: { ...state.route, stops: [{ ...first, danger: null }, ...others] } };
+};
+
+test('a rating the flight lost goes without a further read, and the others stay those of today', async () => {
     const state = flight(['a', 'b']);
     const page = await openRated(state, combined(4.25), combined(2));
-    const { held, signal, said, asked, answers } = page;
+    const { held, signal, said, asked } = page;
     const before = asked(READ_RATINGS).length;
-    answers[READ_RATINGS] = () => ({ status: 500, body: {} });
-    held.state = ratedFlight(state, null);
+    for (const minute of [1, 2]) {
+        held.state = later(undangerous(ratedFlight(state, combined(4.25))), {}, minute);
+        await signal();
+        assert.match(said(), /rating\.danger[^:]*: rating\.none/);
+        assert.match(said(), /rating\.bugs[^:]*: 2/);
+        assert.doesNotMatch(said(), /4,3/);
+    }
+    assert.equal(asked(READ_RATINGS).length, before);
+
+    held.state = ratedFlight(state, combined(4.25));
     await signal();
-    assert.doesNotMatch(said(), /: 2|4,3/);
-    assert.equal(asked(READ_RATINGS).length, before + 1);
+    assert.match(said(), /rating\.danger[^:]*: 2/);
+    assert.doesNotMatch(said(), /4,3/);
+});
+
+test('a rating the flight misses stays the one of a later read, whatever the flight does then', async () => {
+    const state = flight(['a', 'b']);
+    const { held, signal, said, did, all, settle } = await openRated(state, null, combined(2));
+    assert.match(said(), /rating\.danger[^:]*: 2/);
+    held.state = later(ratedFlight(state, null), { undoSteps: 1 });
+    await signal();
+    assert.match(said(), /rating\.danger[^:]*: 2/);
+
+    held.state = later(ratedFlight(state, combined(4.25)), { undoSteps: 2 }, 2);
+    await signal();
+    held.state = later(ratedFlight(state, null), { undoSteps: 1 }, 3);
+    await signal();
+    assert.match(said(), /rating\.danger[^:]*: rating\.none/);
+    all.today = combined(3);
+    did.topics['traderoutes-data'].onChanged([]);
+    await settle();
+    held.state = later(ratedFlight(state, null), { undoSteps: 2 }, 4);
+    await signal();
+    assert.match(said(), /rating\.danger[^:]*: 3/);
+});
+
+test('a rating goes with the answer to an own step that no longer shows it', async () => {
+    const state = flight(['a', 'b', 'c']);
+    const moved = later(undangerous(ratedFlight(state, combined(4.25))), { step: 1 });
+    const page = await openRated(state, combined(4.25), combined(2), {
+        [`POST ${FLIGHT}/flight-1/position`]: () => ({ body: moved }),
+    });
+    assert.match(page.said(), /rating\.danger[^:]*: 2/);
+    await page.press('[data-flight-act="on"]');
+    page.answers[`POST ${FLIGHT}/flight-1/position`] = () => ({
+        body: later(moved, { step: 0 }, 2),
+    });
+    await page.press('[data-flight-act="back"]');
+    assert.match(page.said(), /rating\.danger[^:]*: rating\.none/);
+    assert.match(page.said(), /rating\.bugs[^:]*: 2/);
 });
 
 test('a flight that is read again keeps the ratings of today, not those it was planned with', async () => {

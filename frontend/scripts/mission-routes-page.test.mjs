@@ -79,7 +79,7 @@ test('a route found for the fleet reads its ratings again after a gap', async ()
 
 test('the plan and the route of today drop a rating the last answer no longer holds', async () => {
     const object = { scale: 'BUGS', terminalId: 'a' };
-    const bugs = (value) => ({ object, value, members: 3, ageDays: 1, distribution: [] });
+    const bugs = (value) => ({ object, value, members: 3, ageDays: 1, distribution: null });
     const rated = (rating) =>
         route([
             stop('a', [trade('PURCHASE')], {
@@ -708,6 +708,28 @@ test('a plan read after an empty read of the ratings counts, though it holds the
 
     await signal({});
     assert.match(shown().textContent, /rating\.bugs[^:]*: 2 /);
+});
+
+test('an own report stays at the plan while the route of today over other terminals is read last', async () => {
+    const object = { scale: 'AVAILABILITY', terminalId: 'a', commodityId: 'gold', side: 'PURCHASE' };
+    const own = [{ object, value: 50, reportedAt: new Date().toISOString() }];
+    const today = route([stop('b', [trade('PURCHASE')]), stop('c', [trade('SALE')])]);
+    const OTHER = 'GET /api/proxy/trade-routes/ratings?terminalId=b&terminalId=c';
+    const { page } = await tab({
+        answers: {
+            [READ_RATINGS]: () => ({ body: { own } }),
+            [OTHER]: () => ({ body: {} }),
+            [`POST ${ONE}/open`]: () => ({ body: job([today]) }),
+        },
+    });
+    const plan = () => page.document.querySelector('[data-panel-shown]').textContent;
+    await page.press('[data-mission-open]');
+    await page.press('[data-mission-tab="today"]');
+    page.did.topics.own.onResync();
+    await settle();
+    assert.equal(page.asked(OTHER).length, 2);
+    await page.press('[data-mission-tab="plan"]');
+    assert.match(plan(), /marker\.own[^]*scale\.AVAILABILITY\.50/);
 });
 
 test('an answer taken back while it is sent takes no unsent answer out of the dialog', async () => {

@@ -501,6 +501,47 @@ test('a view draws what another one read once its own read ends without news', a
     assert.deepEqual(valuesOf(show(ratedStops({}))), [null, 2, null]);
 });
 
+/** Builds an answer with ratings and the member's own report on an object. */
+const readOf = (object, value, reported) =>
+    new StopRatings({
+        ratings: [aggregate(object, value)],
+        own: [{ object, value: reported, reportedAt: '2026-05-09T10:00:00Z' }],
+    });
+
+test('an own report on a commodity is the one of the last read over its terminal', () => {
+    Object.assign(latestRatings, new latestRatings.constructor());
+    latestRatings.take(readOf(GOLD_A, 60, 50), beginAsk(), ['a']);
+    latestRatings.take(readOf(BUGS_A, 2, 1), beginAsk(), ['b']);
+
+    assert.equal(latestRatings.ownOf(GOLD_A).value, 50);
+    assert.equal(latestRatings.ownOf(BUGS_A).value, 1);
+    assert.equal(latestRatings.ownOf(DANGER_A), null);
+});
+
+test('a rating without a route is known once a read asked for it, and forgotten with all others', () => {
+    Object.assign(latestRatings, new latestRatings.constructor());
+    const objects = [DANGER_A, BUGS_A, GOLD_A];
+    const values = () =>
+        objects.map((object) => {
+            const rating = latestRatings.ratingOf(object);
+            return rating ? rating.value : rating;
+        });
+    assert.deepEqual(values(), [undefined, undefined, undefined]);
+    latestRatings.take(readOf(BUGS_A, 2, 1), beginAsk(), ['b']);
+    assert.deepEqual(values(), [null, 2, undefined]);
+    latestRatings.take(readOf(GOLD_A, 60, 50), beginAsk(), ['a']);
+    assert.deepEqual(values(), [null, null, 60]);
+
+    const late = beginAsk();
+    latestRatings.forget();
+    assert.deepEqual(values(), [undefined, undefined, undefined]);
+    latestRatings.take(readOf(GOLD_A, 60, 50), late, ['a']);
+    assert.deepEqual(values(), [undefined, undefined, undefined]);
+    assert.equal(latestRatings.ownOf(GOLD_A), null);
+    latestRatings.take(readOf(GOLD_A, 70, 50), beginAsk(), ['a']);
+    assert.deepEqual(values(), [null, null, 70]);
+});
+
 test('a read asked for earlier changes nothing when it answers late', async () => {
     const { show, answerNth, refresh } = rateRoutes();
     show(ratedStops({}));

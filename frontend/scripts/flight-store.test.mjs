@@ -188,11 +188,11 @@ test('the route an own edit brought about is no foreign change, the one after it
 test('the ratings of a flight date from its first read, those of another flight from its own', async () => {
     const before = flight(['a', 'b']);
     const { store, backend } = await opened(before);
-    const first = store.ratedAt;
+    const first = store.rated.asked;
     const reread = async (status, state) => {
         store.read();
         await backend.answer(status, state);
-        return store.ratedAt;
+        return store.rated.asked;
     };
     assert.equal(await reread(200, later(before, { step: 1, routeCounter: 1 })), first);
     assert.equal(await reread(204, null), first);
