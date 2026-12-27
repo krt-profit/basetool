@@ -382,7 +382,7 @@ export class FlightView {
     scene(sent) {
         const { route = {}, request } = sent;
         const { rated } = this.ports.store;
-        this.ratings.follow(route.stops ?? [], rated?.asked ?? 0, rated?.lost, rated?.doubted);
+        this.ratings.follow(route.stops ?? [], rated ?? { asked: 0 });
         const flight = { ...sent, route: this.ratings.complete(route, request?.offers ?? {}) };
         const { choices, fleet } = this.ports;
         const { ship, ratings } = this;

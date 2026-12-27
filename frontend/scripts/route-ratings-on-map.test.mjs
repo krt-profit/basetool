@@ -460,7 +460,7 @@ const openFlightRatings = async (page, danger, readRated) => {
         { read: async () => new page.window.StopRatings(await readRated()), report() {} },
         draw,
     );
-    ratings.follow(planned.stops, 0);
+    ratings.follow(planned.stops, { asked: 0 });
     draw();
     page.window.flightRatings = ratings;
     await page.rest();
@@ -518,6 +518,27 @@ for (const [name, later, left] of [
         late.resolve(later());
         await page.rest();
         assert.equal(danger(), left);
+    });
+}
+
+for (const [name, later, says] of [
+    ['shows an answer it asked for after', () => Promise.resolve(ANSWER), /rating\.danger[^]*3,5/],
+    ['tells of no missing reports without one', () => refused(503), null],
+]) {
+    test(`the place beside a refused flight view ${name}`, async () => {
+        let [ofMap, ofFlight] = [Promise.resolve(ANSWER), Promise.resolve(ANSWER)];
+        const page = await openMarket({ readRoute: () => ofMap });
+        const danger = await openFlightRatings(page, aggregate(DANGER, 4), () => ofFlight);
+        const late = Promise.withResolvers();
+        [ofMap, ofFlight] = [late.promise, refused(404)];
+        await page.changed('traderoutes-data', ['data']);
+        assert.equal(danger(), undefined);
+        late.resolve(later());
+        await page.rest();
+        await page.click('starmap-list', { mapId: 'market' });
+        if (says) assert.match(shown(page), says);
+        else assert.doesNotMatch(shown(page), /rating\./);
+        assert.equal(danger(), says ? 3.5 : undefined);
     });
 }
 

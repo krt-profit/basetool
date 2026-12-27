@@ -74,9 +74,13 @@ export class MapRatings {
         map.addDetails(this);
     }
 
-    /** @returns {StopRatings | null} what can be rated, or null before it is read and for a refused member */
+    /**
+     * What can be rated.
+     *
+     * @returns {StopRatings | null} null before the page holds ratings and for a refused member
+     */
     get ratable() {
-        return this.today.current;
+        return latestRatings.isRead ? this.today.current : null;
     }
 
     /**

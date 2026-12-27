@@ -39,7 +39,7 @@ import { routeText } from '/js/traderoute/route-text.js';
 /** @import { OpenRoute } from '/js/traderoute/map-route.js' */
 /** @import { RouteEvents } from '/js/traderoute/map-route-stored.js' */
 /** @import { Route } from '/js/traderoute/map-route-layer.js' */
-/** @import { RatingsAge } from '/js/traderoute/ratings-of-today.js' */
+/** @import { RatingsAge } from '/js/traderoute/latest-ratings.js' */
 
 /**
  * What a flight on the map works with.

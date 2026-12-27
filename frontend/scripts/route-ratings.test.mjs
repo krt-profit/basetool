@@ -404,10 +404,10 @@ test('a route stop shows the own report once it was read, and reads once per set
         },
         () => {
             drawn += 1;
-            ratings.follow([SHOWN], 0);
+            ratings.follow([SHOWN], { asked: 0 });
         },
     );
-    ratings.follow([SHOWN], 0);
+    ratings.follow([SHOWN], { asked: 0 });
     assert.doesNotMatch(String(ratings.at(SHOWN, 0)), /marker\.own/);
     await new Promise((resolve) => setImmediate(resolve));
 
@@ -437,8 +437,8 @@ function rateRoutes() {
         reads: () => open.length,
         draws: () => drawn,
         refresh: () => void ratings.refresh(),
-        show: (stops, limits, asked = 0) => {
-            ratings.follow(stops, asked);
+        show: (stops, limits, asked = 0, latest = asked) => {
+            ratings.follow(stops, { asked, latest });
             return ratings.complete({ stops }, limits).stops[0];
         },
         answer: async (...given) => {
@@ -580,6 +580,21 @@ test('a refusal that comes after a newer answer changes nothing', () => {
     assert.equal(latestRatings.ratingOf(GOLD_A).value, 60);
 });
 
+test('a route asked for before a refusal came does not show its ratings', () => {
+    Object.assign(latestRatings, new latestRatings.constructor());
+    const [refused, meanwhile] = [beginAsk(), beginAsk()];
+    latestRatings.refuse(refused);
+    assert.equal(latestRatings.pick(aggregate(GOLD_A, 90), meanwhile, GOLD_A), undefined);
+});
+
+test('a read that began after a refused one counts although it answers later', () => {
+    Object.assign(latestRatings, new latestRatings.constructor());
+    const [refused, late] = [beginAsk(), beginAsk()];
+    latestRatings.refuse(refused);
+    latestRatings.take(readOf(GOLD_A, 60, 50), late, ['a']);
+    assert.equal(latestRatings.ratingOf(GOLD_A).value, 60);
+});
+
 for (const status of [403, 404]) {
     test(`a view that is refused the ratings with ${status} shows none`, async () => {
         const came = { danger: aggregate(DANGER_A, 4), availability: aggregate(GOLD_A, 85) };
@@ -593,6 +608,22 @@ for (const status of [403, 404]) {
         assert.deepEqual(valuesOf(show(ratedStops(came))), [3, null, null]);
     });
 }
+
+test('a flight whose last state came after a refusal shows the ratings it was planned with', async () => {
+    const came = ratedStops({ danger: aggregate(DANGER_A, 4) });
+    const { show, fail, refresh, answer } = rateRoutes();
+    show(came);
+    await fail(404);
+    const latest = beginAsk();
+    assert.deepEqual(valuesOf(show(came, {}, 0, latest)), [4, null, null]);
+    refresh();
+    await answer(aggregate(DANGER_A, 3));
+    assert.deepEqual(
+        valuesOf(show(came, {}, 0, beginAsk())),
+        [3, null, null],
+        'a read counts more',
+    );
+});
 
 test('a read asked for earlier changes nothing when it answers late', async () => {
     const { show, answerNth, refresh } = rateRoutes();

@@ -34,7 +34,7 @@ import { readRatings } from '/js/traderoute/route-reads.js';
 
 /** @import { MapPort } from '/js/starmap/starmap-extensions.js' */
 /** @import { AnswerTimers } from '/js/traderoute/answer-time.js' */
-/** @import { LostRatings } from '/js/traderoute/latest-ratings.js' */
+/** @import { RatingsAge } from '/js/traderoute/latest-ratings.js' */
 /** @import { Route } from '/js/traderoute/map-route-layer.js' */
 /** @import { StopRatings } from '/js/traderoute/rating-objects.js' */
 
@@ -42,15 +42,6 @@ import { readRatings } from '/js/traderoute/route-reads.js';
 
 /** What stands for the ratings of a member who may not use the route tool and while its switch is off. */
 const REFUSAL = 'refused';
-
-/**
- * How old the ratings are that a route came with.
- *
- * @typedef {object} RatingsAge
- * @property {number} asked the number of the request that brought them
- * @property {LostRatings} [lost] those the route lost since, left out for a route that keeps them
- * @property {number} [doubted] the number of the request since which a lost one may count again
- */
 
 /**
  * Asks for the ratings.
@@ -184,12 +175,13 @@ export class RatingsOfToday {
      * @param {RatingsAge} age how old the ratings are that it came with
      * @returns {Route} the route with the danger that counts (REQ-TRADE-131)
      */
-    along(route, { asked, lost }) {
+    along(route, { asked, lost, latest }) {
         const dangerAt = (/** @type {Stop} */ { danger, placeId, terminalId = '' }) =>
             latestRatings.pick(
                 danger,
                 lost?.get(dangerAtKey(terminalId)) ?? asked,
                 placeId ? dangerOf(placeId) : null,
+                latest,
             );
         return {
             ...route,

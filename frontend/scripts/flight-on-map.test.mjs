@@ -123,6 +123,16 @@ test('a danger the flight lost with another plan of its route makes the map read
     assert.equal(reads, before + 1, 'and not with every state');
 });
 
+test('a state of the flight sent after a refusal warns again', async () => {
+    const page = await openFlight(endangered(ticked(flying()), DANGER), {
+        readRated: () => Promise.reject(Object.assign(new Error('refused'), { status: 404 })),
+    });
+    assert.doesNotMatch(page.list(), /map\.danger/);
+    page.backend.state = later(page.backend.state, {});
+    await page.signal();
+    assert.match(page.list(), /map\.danger/);
+});
+
 test('the own flight opened on the map after a return warns by the danger it was planned with', async () => {
     const page = await openFlight(endangered(ticked(flying()), DANGER));
     assert.match(page.list(), /map\.danger/);

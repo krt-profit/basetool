@@ -34,6 +34,16 @@
  * @typedef {ReadonlyMap<string, number>} LostRatings
  */
 
+/**
+ * How old the ratings are that a route came with.
+ *
+ * @typedef {object} RatingsAge
+ * @property {number} asked the number of the request that brought them, 0 for a route from before the page
+ * @property {number} [latest] the number of the last request that brought them again, left out for the first
+ * @property {LostRatings} [lost] those the route lost since, left out for a route that keeps them
+ * @property {number} [doubted] the number of the request since which a lost one may count again
+ */
+
 /** How many requests for something with ratings began on this page. */
 let begun = 0;
 
@@ -52,7 +62,7 @@ export class LatestRatings {
     constructor() {
         /** What stands for ratings nobody read, with the number up to which no read counts. */
         this.unread = /** @type {RatingsRead} */ ({ ratings: null, asked: 0 });
-        /** The number up to which no route counts, as the member was refused the ratings after it. */
+        /** The number up to which no route counts, as the member was refused the ratings by then. */
         this.refused = 0;
         /** The last read, which holds the danger of every place, the bugs of every terminal and the own reports. */
         this.last = this.unread;
@@ -75,23 +85,32 @@ export class LatestRatings {
         }
     }
 
-    /** Forgets every read. The answers to reads that began before change nothing either. */
-    forget() {
-        this.unread = { ratings: null, asked: beginAsk() };
+    /** @returns {boolean} whether the page holds ratings it read */
+    get isRead() {
+        return this.last.ratings !== null;
+    }
+
+    /**
+     * Forgets every read. The answers to reads that began before change nothing either.
+     *
+     * @param {number} [asked] the number up to which no read counts, that of every read so far when left out
+     */
+    forget(asked = beginAsk()) {
+        this.unread = { ratings: null, asked };
         this.last = this.unread;
         this.sold.clear();
     }
 
     /**
-     * Takes a refusal: forgets every read and the ratings of every route asked for so far. One that was
-     * asked for before the last read changes nothing.
+     * Takes a refusal: forgets every read up to it and the ratings of every route asked for before it came.
+     * One that was asked for before the last read changes nothing.
      *
      * @param {number} asked the number of the refused request
      */
     refuse(asked) {
         if (asked < this.last.asked) return;
-        this.forget();
-        this.refused = this.unread.asked;
+        this.forget(asked);
+        this.refused = beginAsk();
     }
 
     /**
@@ -130,12 +149,13 @@ export class LatestRatings {
      * @param {Rating} came the one a route came with
      * @param {number} routeAsked the number of the request the route answered, 0 for one from before the page
      * @param {RatingObject | null} object what is rated, null for a place nobody knows
+     * @param {number} [latest] the number of the last request that brought the route
      * @returns {Rating} the rating, undefined for a route from before a refusal until the next read
      */
-    pick(came, routeAsked, object) {
+    pick(came, routeAsked, object, latest = routeAsked) {
         if (object === null) return came;
         const { ratings, asked } = this.readOf(object);
-        if (ratings === null) return this.refused > routeAsked ? undefined : came;
+        if (ratings === null) return this.refused > latest ? undefined : came;
         return came === undefined || asked > routeAsked ? ratings.of(object) : came;
     }
 

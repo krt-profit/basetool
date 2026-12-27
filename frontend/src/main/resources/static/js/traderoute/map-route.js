@@ -39,7 +39,8 @@ import { routeText } from '/js/traderoute/route-text.js';
 /** @import { StoredRouteEvents } from '/js/traderoute/map-route-stored.js' */
 /** @import { FlightAddress, StoredRouteAddress } from '/js/traderoute/map-route-address.js' */
 /** @import { Route } from '/js/traderoute/map-route-layer.js' */
-/** @import { RatingsAge, RatingsOfToday } from '/js/traderoute/ratings-of-today.js' */
+/** @import { RatingsAge } from '/js/traderoute/latest-ratings.js' */
+/** @import { RatingsOfToday } from '/js/traderoute/ratings-of-today.js' */
 
 /**
  * A route the map has open, wherever it comes from.

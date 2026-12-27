@@ -34,7 +34,7 @@ import { routeText } from '/js/traderoute/route-text.js';
 /** @import { StoredRouteAddress } from '/js/traderoute/map-route-address.js' */
 /** @import { OpenRoute } from '/js/traderoute/map-route.js' */
 /** @import { Route } from '/js/traderoute/map-route-layer.js' */
-/** @import { RatingsAge } from '/js/traderoute/ratings-of-today.js' */
+/** @import { RatingsAge } from '/js/traderoute/latest-ratings.js' */
 
 /**
  * What the lists of saved, unit and mission routes say alike.

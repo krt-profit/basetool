@@ -3226,7 +3226,9 @@ spec).
   answer. The page numbers its requests for that, and all its views share what was read. A computed
   route has the number of the request that started its job, which stays the same when the member goes
   back to it by an undo, another route of the result or another tab. A route from before the page was
-  opened is older than every read. The version of the data tells equal data only, not which is newer.
+  opened is older than every read. The version of the data tells equal data only, not which is newer. This
+  holds while the page holds what it read: once it dropped its ratings, as the starmap does with outdated
+  ones nobody looks at, a route or flight shows its own until the next read.
 - A flight carries the ratings it was planned with, so a later state of the flight that repeats them is
   no newer than its first one. Once a state misses one that the flight showed before, too few members
   stand for it: that one rating counts from the request of this state on, until the flight shows it

@@ -415,7 +415,7 @@ export class MissionRoutePanel {
     renderPlan() {
         const plan = this.detail?.plan;
         if (!plan) return;
-        this.ratings.follow(plan.stops ?? [], this.shownRead.number);
+        this.ratings.follow(plan.stops ?? [], { asked: this.shownRead.number });
         const route = this.ratings.complete(plan);
         const { ships = [] } = this.route();
         patchHtml(

@@ -719,7 +719,7 @@ export class RouteView {
             this.ports.onDrawn?.();
             return;
         }
-        this.ratings.follow(routes[shown].stops ?? [], askedFor(job));
+        this.ratings.follow(routes[shown].stops ?? [], { asked: askedFor(job) });
         const route = this.ratings.complete(routes[shown], job.request?.offers ?? {});
         const { editor } = this.ports;
         const tabs = routeTabs(routes, shown, editor?.edited(), this.work.built !== null);
