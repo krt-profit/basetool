@@ -32,7 +32,7 @@ import org.jetbrains.annotations.Nullable;
  * @param commodityId the commodity
  * @param buy the range where the member buys
  * @param sell the range where the member sells
- * @param beforePatch whether the last report is from an earlier game version than the live one
+ * @param beforePatch whether the last report is not known to be from the live game version
  */
 public record TradePriceRange(
     @NotNull UUID terminalId,
