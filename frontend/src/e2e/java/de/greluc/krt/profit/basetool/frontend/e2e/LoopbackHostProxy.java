@@ -85,8 +85,8 @@ final class LoopbackHostProxy {
   }
 
   private void serve(@NotNull Socket client) {
-    try (client) {
-      DataInputStream in = new DataInputStream(client.getInputStream());
+    try (client;
+        DataInputStream in = new DataInputStream(client.getInputStream())) {
       in.readUnsignedByte();
       in.skipNBytes(in.readUnsignedByte());
       client.getOutputStream().write(NO_SIGN_IN);

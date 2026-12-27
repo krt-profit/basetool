@@ -199,7 +199,7 @@ for (const [way, setting] of Object.entries(WAYS)) {
 }
 
 test('planner: "Losfliegen" works again when the flight that started cannot be read', async () => {
-    const { page, held, fly, starts, shows } = await opened(WAYS.planner);
+    const { held, fly, starts, shows } = await opened(WAYS.planner);
     const landed = Promise.withResolvers();
     held.start = landed.promise;
     await fly();
