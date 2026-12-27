@@ -131,7 +131,7 @@ function loadItems(page) {
     const query = filterValue('admin-items-query');
     if (query) params.set('query', query);
     if (unobtainableOnly()) params.set('unobtainableOnly', 'true');
-    readJson(`${PAGE_URL}/list?${params}`, 'admin-items').then(
+    readJson(`${PAGE_URL}/list?${params}`, 'admin-items', $('admin-items-rows')).then(
         (/** @type {ApiPage<'GameItemAdminDto'> | null} */ result) => {
             if (!result) return;
             if (reloadedBeyondEnd(page, result, loadItems)) return;
