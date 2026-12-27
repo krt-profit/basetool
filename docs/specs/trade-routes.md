@@ -2920,13 +2920,14 @@ spec).
   member on the same object, scale and side on the same **UTC calendar day** replaces the first: an
   upsert on that key, so two concurrent reports of one member end as one row. What the replaced report
   counted at the last full hour goes on counting until the next one (REQ-TRADE-127).
-- A member reports at most 60 times an hour on the web (`traderoute.ratings.report-budget`); beyond
-  it `429` with `Retry-After`. A report that is refused, for example for an unknown object, counts
-  against that budget as well. A client's reports count against the exchange write quota.
-- `basetool_traderoute_stop_reports_total{scale,outcome}` counts the web's reports, `scale` = `danger`,
-  `bugs`, `availability`, `outcome` = `stored` (a replacement included, counted once its transaction
-  has committed), `budget` (refused by the hourly budget); every pair exists at zero. A report that is
-  refused as invalid or could not be stored is not counted.
+- A member reports at most 60 times an hour, on the web and through clients together
+  (`traderoute.ratings.report-budget`); beyond it `429` with `Retry-After`. A report that is refused,
+  for example for an unknown object, counts against that budget as well. A client's report also takes
+  a unit of the exchange write quota.
+- `basetool_traderoute_stop_reports_total{scale,outcome}` counts the reports of the web and of the
+  clients, `scale` = `danger`, `bugs`, `availability`, `outcome` = `stored` (a replacement included,
+  counted once its transaction has committed), `budget` (refused by the hourly budget); every pair
+  exists at zero. A report that is refused as invalid or could not be stored is not counted.
 - Reports go with the account (`ON DELETE CASCADE` to `app_user`, REQ-DATA-008) and with their
   object: a deleted place, terminal or commodity takes its reports with it. A hidden terminal keeps
   its reports until they end.
@@ -2935,6 +2936,7 @@ spec).
 
 - [x] A second report on the same UTC day replaces the first; one on the next UTC day adds a row.
 - [x] The 61st report within an hour answers `429`.
+- [x] A client's reports and those of the web use up the same hour.
 - [x] Deleting a member deletes their reports.
 
 **Enforced by:** `StopRatingServiceTest`, `StopRatingTransactionTest`
@@ -4377,8 +4379,7 @@ On top of REQ-TRADE-165:
 `StoredTradeDataJobsTest`, `RouteDataJobsTest`, `TradeRouteAdminPageRenderTest`, `TradeRouteBackendClientTest`,
 `trade-route-admin.test.mjs` · **Code:** `TradeRouteSwitch`,
 `TradeRouteSettingsService`, `ModuleOwnedSettings`, `RouteDataJobs`, `/admin/trade-routes`, V655,
-V750 · **State:** the card "Datenjobs" lists all but the flight cleanup, which joins it with the job
-itself
+V750
 
 #### REQ-TRADE-168 — While the switch is off the route tool answers `404` and hides, and its data stays
 
@@ -4651,10 +4652,11 @@ whose row for the admin page cannot be stored stays a success and is logged.
 
 **Acceptance**
 
-- [ ] Each job publishes its executions, duration, items and enabled gauge after its first run.
+- [x] Each job publishes its executions, duration, items and enabled gauge after its first run.
 
-**Enforced by (the cleanups):** `StopRatingCleanupTaskTest`, `FlightCleanupTaskTest`,
-`JobScheduleTest`, `RouteDataJobsTest`
+**Enforced by (the sync jobs):** `UexCommodityPriceSchedulerTest`, `UexTravelDataSchedulerTest` ·
+**(the cleanups):** `StopRatingCleanupTaskTest`, `FlightCleanupTaskTest`, `JobScheduleTest`,
+`RouteDataJobsTest`
 
 #### REQ-TRADE-178 — Route jobs are counted by lane, building block, length, channel and outcome
 
@@ -4677,26 +4679,31 @@ whose row for the admin page cannot be stored stays a success and is logged.
     be written counts as `failed`.
   - A job whose replica shuts down counts as `lease_expired`; one whose replica died does so once
     somebody reads it.
-  - Two gaps are accepted: a job whose replica died and that nobody reads again is not counted, and
-    neither is an end whose storing or claim Redis never confirmed.
+  - A job its member keeps no longer counts when it is forgotten, as `discarded` while its
+    computation still runs.
+  - Three gaps are accepted: a job whose replica died and that nobody reads again is not counted, and
+    neither is an end whose storing or claim Redis never confirmed; and one start counts twice, as
+    `discarded` and as `joined` or `cache_hit`, when a newer search of the member replaces it in the
+    moment it loses the shared computation to an equal request.
 - `basetool_traderoute_job_duration_seconds{lane,type,length}`, a timer with bounded histogram
   buckets up to the deadline. It times computations, not jobs; one that a stop cut short or that
   failed is left out.
 - `basetool_traderoute_job_refusals_total{reason}`, `reason` = `search_lane_full`,
   `long_slot_full`, `exchange_slot_busy`, `fast_lane_full`, `edit_limit` (a member's third edit step
-  at a time), `budget`, `daily_cap`; every reason registered at zero. A replica that shuts down
-  refuses without counting. `daily_cap` stays at zero here: the gateway refuses before the relay
-  (REQ-TXCH-009) and counts it in `basetool_ingest_exchange_refused_total{reason="daily_cap"}`
-  (REQ-TXCH-020).
+  at a time), `budget`; every reason registered at zero. A replica that shuts down refuses without
+  counting. The gateway refuses a client's jobs beyond the day's cap before the relay (REQ-TXCH-009)
+  and counts them in `basetool_ingest_exchange_refused_total{reason="daily_cap"}` (REQ-TXCH-020).
 - Exchange clients count here with `channel="exchange"` and in the generic per-client counters of
   REQ-XCH-028 (REQ-TXCH-020); the family has no per-route meter of its own.
 
 **Acceptance**
 
 - [x] A web search cut by the deadline counts once with `outcome="deadline"` and `length` by its n.
-- [ ] Each refusal of REQ-TRADE-042 counts once under its reason; every reason exists at zero.
+- [x] Each refusal of REQ-TRADE-042 counts once under its reason, a client's daily cap at the
+  gateway; every reason of the backend exists at zero.
 
-**Enforced by:** `RouteJobMetricsTest`, `RouteJobsCountedTest`, `JobBudgetTest`
+**Enforced by:** `RouteJobMetricsTest`, `RouteJobsCountedTest`, `JobBudgetTest`,
+`ExchangeLimitFilterTest`
 
 #### REQ-TRADE-179 — Gauges show the switch, the snapshot's age and the prices' freshness
 

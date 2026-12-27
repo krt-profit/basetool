@@ -58,6 +58,14 @@ class TradeRouteMonitoringTest {
   private static final Pattern ALERT =
       Pattern.compile("- alert: (TradeRoute\\w+)\\R\\s+expr: (.+)");
 
+  private static final Set<String> DATA_JOBS =
+      Set.of(
+          "uex_price_sync",
+          "uex_distance_sync",
+          "uex_jump_point_sync",
+          "stop_rating_cleanup",
+          "traderoute_flight_cleanup");
+
   private static final Set<String> SCHEDULED_JOBS =
       Set.of(
           "basetool_scheduled_job_last_success_timestamp_seconds",
@@ -103,6 +111,22 @@ class TradeRouteMonitoringTest {
                 .distinct())
         .containsExactlyInAnyOrderElementsOf(
             Stream.of(SCHEDULED_JOBS, ROUTE_TOOL, FLIGHTS).flatMap(Set::stream).toList());
+  }
+
+  @Test
+  void theFiveDataJobsAreInTheirPanelsAndStalenessAlerts() throws IOException {
+    List<String> panels =
+        queriesOf(dashboard()).stream()
+            .filter(query -> metricsOf(query).stream().anyMatch(SCHEDULED_JOBS::contains))
+            .toList();
+    String stale = expressionOf("ScheduledJobStale") + expressionOf("TradeRoutePriceSyncStale");
+
+    assertThat(panels).hasSize(3);
+    assertThat(DATA_JOBS)
+        .allSatisfy(job -> {
+          assertThat(panels).allSatisfy(query -> assertThat(query).contains(job));
+          assertThat(stale).contains(job);
+        });
   }
 
   @Test
@@ -188,6 +212,14 @@ class TradeRouteMonitoringTest {
         .matcher(Files.readString(RepositoryRoot.find().resolve(ALERTS)))
         .results()
         .collect(Collectors.toMap(alert -> alert.group(1), alert -> alert.group(2)));
+  }
+
+  private static String expressionOf(String alert) throws IOException {
+    return Files.readAllLines(RepositoryRoot.find().resolve(ALERTS)).stream()
+        .dropWhile(line -> !line.strip().equals("- alert: " + alert))
+        .skip(1)
+        .findFirst()
+        .orElseThrow();
   }
 
   private static List<String> metricsOf(String query) {
