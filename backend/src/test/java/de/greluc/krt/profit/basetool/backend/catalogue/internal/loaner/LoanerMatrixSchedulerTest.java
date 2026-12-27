@@ -26,6 +26,8 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.AttemptSchedule;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.AttemptTrigger;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.SyncCoordinator;
 import de.greluc.krt.profit.basetool.backend.platform.api.MetricNames;
 import de.greluc.krt.profit.basetool.backend.platform.api.ScheduledJob;
@@ -91,7 +93,7 @@ class LoanerMatrixSchedulerTest {
   void aFiringAfterAReadNowMovedTheReadReadsNothing() {
     when(attempts.lastAttempt())
         .thenReturn(
-            new LoanerMatrixSchedule.LastAttempt(
+            new AttemptSchedule.LastAttempt(
                 UUID.randomUUID(), Instant.now().minus(Duration.ofHours(1))));
 
     scheduler.readIfDue();
@@ -145,17 +147,17 @@ class LoanerMatrixSchedulerTest {
 
     assertThat(registrar.getTriggerTaskList()).hasSize(1);
     assertThat(registrar.getTriggerTaskList().getFirst().getTrigger())
-        .isInstanceOf(LoanerMatrixReadTrigger.class);
+        .isInstanceOf(AttemptTrigger.class);
   }
 
   @Test
   void theTriggerPlacesTheReadFromTheLastAttemptOnTheSchedulersClock() {
-    LoanerMatrixSchedule.LastAttempt last =
-        new LoanerMatrixSchedule.LastAttempt(
+    AttemptSchedule.LastAttempt last =
+        new AttemptSchedule.LastAttempt(
             UUID.randomUUID(), Instant.parse("2026-11-20T08:00:00Z"));
     when(attempts.lastAttempt()).thenReturn(last);
-    LoanerMatrixReadTrigger trigger =
-        new LoanerMatrixReadTrigger(schedule, attempts, RandomGenerator.getDefault());
+    AttemptTrigger trigger =
+        new AttemptTrigger(schedule, attempts::lastAttempt, RandomGenerator.getDefault());
 
     Instant next =
         trigger.nextExecution(

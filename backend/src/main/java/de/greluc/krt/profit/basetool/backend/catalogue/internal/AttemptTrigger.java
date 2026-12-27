@@ -17,27 +17,29 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner;
+package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import java.time.Instant;
+import java.util.function.Supplier;
 import java.util.random.RandomGenerator;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.springframework.scheduling.Trigger;
 import org.springframework.scheduling.TriggerContext;
 
 /**
- * The Spring {@link Trigger} of the weekly loaner matrix read: each time it is asked, it places the
- * next read from the last attempt stored in {@code external_sync_run} (REQ-HANGAR-024).
+ * The Spring {@link Trigger} of a read that follows an {@link AttemptSchedule}: each time it is
+ * asked, it places the next read from the last attempt stored in {@code external_sync_run}.
  */
 @RequiredArgsConstructor
-public class LoanerMatrixReadTrigger implements Trigger {
+public class AttemptTrigger implements Trigger {
 
   /** Computes the instant from the last attempt. */
-  private final @NotNull LoanerMatrixSchedule schedule;
+  private final @NotNull AttemptSchedule schedule;
 
-  /** Reads the last attempt. */
-  private final @NotNull LoanerMatrixAttempts attempts;
+  /** Reads the last attempt the schedule counts from. */
+  private final @NotNull Supplier<AttemptSchedule.@Nullable LastAttempt> lastAttempt;
 
   /** Draws the catch-up wait after downtime. */
   private final @NotNull RandomGenerator random;
@@ -50,6 +52,6 @@ public class LoanerMatrixReadTrigger implements Trigger {
    */
   @Override
   public @NotNull Instant nextExecution(@NotNull TriggerContext context) {
-    return schedule.nextRead(attempts.lastAttempt(), context.getClock().instant(), random);
+    return schedule.nextRead(lastAttempt.get(), context.getClock().instant(), random);
   }
 }

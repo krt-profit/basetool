@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.AttemptSchedule;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.ExternalSyncRun;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.SyncRunDto;
 import java.time.Instant;
@@ -75,7 +76,7 @@ public class LoanerMatrixOverviewService {
         latest == null || !Boolean.TRUE.equals(properties.schedulerEnabled())
             ? null
             : schedule.regularNext(
-                new LoanerMatrixSchedule.LastAttempt(latest.getId(), latest.getStartedAt()));
+                new AttemptSchedule.LastAttempt(latest.getId(), latest.getStartedAt()));
     LoanerMatrixState state = states.current();
     List<LoanerMatrixRevisionDto> listed =
         revisions.findSummaries(PageRequest.of(0, MAX_LISTED_REVISIONS));

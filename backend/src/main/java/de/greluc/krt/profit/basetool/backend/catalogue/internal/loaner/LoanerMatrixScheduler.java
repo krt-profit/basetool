@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.AttemptTrigger;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.SyncCoordinator;
 import de.greluc.krt.profit.basetool.backend.platform.api.ScheduledJob;
 import de.greluc.krt.profit.basetool.backend.platform.api.TaskMetrics;
@@ -34,7 +35,7 @@ import org.springframework.scheduling.config.ScheduledTaskRegistrar;
 import org.springframework.stereotype.Component;
 
 /**
- * Schedules the weekly read of the RSI loaner article with {@link LoanerMatrixReadTrigger} and runs
+ * Schedules the weekly read of the RSI loaner article with an {@link AttemptTrigger} and runs
  * it under the {@link SyncCoordinator}, waiting for a running sync (REQ-HANGAR-024).
  *
  * <p>A firing reads only when the read is due and no firing of its own is still waiting or reading:
@@ -69,7 +70,7 @@ public class LoanerMatrixScheduler implements SchedulingConfigurer {
   public void configureTasks(@NotNull ScheduledTaskRegistrar registrar) {
     registrar.addTriggerTask(
         this::readIfDue,
-        new LoanerMatrixReadTrigger(schedule, attempts, RandomGenerator.getDefault()));
+        new AttemptTrigger(schedule, attempts::lastAttempt, RandomGenerator.getDefault()));
   }
 
   /**

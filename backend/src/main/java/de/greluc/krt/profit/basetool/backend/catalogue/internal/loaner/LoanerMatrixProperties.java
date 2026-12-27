@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.AttemptSchedule;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
@@ -54,6 +55,6 @@ public record LoanerMatrixProperties(
    */
   @AssertTrue(message = "krt.loaner-matrix.spread must be shorter than half the interval")
   public boolean isSpreadWithinInterval() {
-    return interval == null || spread == null || spread.multipliedBy(2).compareTo(interval) < 0;
+    return AttemptSchedule.spreadFits(interval, spread);
   }
 }

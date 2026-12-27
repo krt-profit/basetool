@@ -102,7 +102,7 @@ non-breaking space included) becomes one space and the ends are trimmed; the con
   instant and neither moves nor skips a read.
 - **After downtime.** When that instant has passed, or no attempt was ever recorded, the read
   follows a random 5 to 60 minutes after the computation.
-- **The trigger.** `LoanerMatrixReadTrigger` is a Spring `Trigger` that computes the instant each
+- **The trigger.** `AttemptTrigger` is a Spring `Trigger` that computes the instant each
   time the scheduler asks. A firing reads only when the read is due — a "read now" since the
   trigger placed it moves the read a week past that — and only when no earlier firing still waits
   or reads. The scheduled read waits for the `SyncCoordinator` (`runExclusively`), rechecking that
