@@ -34,12 +34,12 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
-import java.util.UUID;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.config.AutowireCapableBeanFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -71,11 +71,10 @@ class UexCommodityPriceRunIntegrationTest {
   @Autowired private TradeRouteTool routeTool;
   @Autowired private AutowireCapableBeanFactory beans;
 
-  private Instant startedAt;
+  @RegisterExtension private final RecordedPriceRuns recorded = new RecordedPriceRuns();
 
   @BeforeEach
   void setUp() {
-    startedAt = Instant.now().truncatedTo(ChronoUnit.MILLIS);
     Terminal terminal = new Terminal();
     terminal.setIdTerminal(KNOWN_TERMINAL);
     terminal.setName("Price-Run-Terminal");
@@ -96,16 +95,6 @@ class UexCommodityPriceRunIntegrationTest {
     jdbc.update(
         "DELETE FROM material WHERE id_commodity IN (?, ?)", KNOWN_COMMODITY, UNKNOWN_COMMODITY);
     jdbc.update("DELETE FROM terminal WHERE id_terminal = ?", KNOWN_TERMINAL);
-    List<UUID> recorded =
-        jdbc.queryForList(
-            "SELECT id FROM external_sync_run"
-                + " WHERE aggregate = 'COMMODITY_PRICE' AND started_at >= ?::timestamptz",
-            UUID.class,
-            startedAt.toString());
-    for (UUID run : recorded) {
-      jdbc.update("DELETE FROM audit_event WHERE subject_id = ?", run);
-      jdbc.update("DELETE FROM external_sync_run WHERE id = ?", run);
-    }
   }
 
   @Test
@@ -126,7 +115,7 @@ class UexCommodityPriceRunIntegrationTest {
     assertThat(List.of(first.status(), second.status()))
         .allMatch(status -> status == SyncRunStatus.SUCCESS || status == SyncRunStatus.UNCHANGED);
     assertThat(first.count()).isEqualTo(2);
-    assertThat(firstTime).isAfterOrEqualTo(startedAt);
+    assertThat(firstTime).isAfterOrEqualTo(recorded.startedAt());
     assertThat(reader.pricesSyncedAt()).isAfter(firstTime);
   }
 
@@ -164,7 +153,7 @@ class UexCommodityPriceRunIntegrationTest {
 
     LiveGameVersion live = liveVersions.current();
     assertThat(live.name()).isEqualTo(LIVE_VERSION);
-    assertThat(live.outdates(OLD_VERSION, startedAt)).isTrue();
+    assertThat(live.outdates(OLD_VERSION, recorded.startedAt())).isTrue();
   }
 
   @Test

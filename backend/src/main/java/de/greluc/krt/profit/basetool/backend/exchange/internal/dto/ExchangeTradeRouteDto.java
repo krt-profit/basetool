@@ -151,6 +151,7 @@ public record ExchangeTradeRouteDto(
    * @param scuPerShip the amount of each ship
    * @param price the expected price of one SCU
    * @param cautiousPrice that price made worse by the safety margin
+   * @param lastPrice the price of one SCU last reported when the route was computed
    * @param priceRange between which prices it moved, or {@code null} without the offer
    * @param offeredScu the stock or demand, or {@code null} when unknown
    * @param priceAge how old the price is
@@ -165,6 +166,7 @@ public record ExchangeTradeRouteDto(
       @NotNull List<Integer> scuPerShip,
       long price,
       long cautiousPrice,
+      long lastPrice,
       @Nullable ExchangeTradePriceRangeDto priceRange,
       @Nullable Integer offeredScu,
       @NotNull TradePriceAge priceAge,

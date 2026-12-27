@@ -28,6 +28,7 @@ import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeCatalogueReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeOfferFacts;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TradePrice;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradePriceAge;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradePriceLimits;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.KindMinutes;
@@ -105,7 +106,7 @@ class RouteRequestResolverTest {
               new TradeOfferFacts(
                   TERMINALS.getFirst(),
                   COMMODITY,
-                  BigDecimal.TEN,
+                  TradePrice.of(BigDecimal.TEN, null),
                   5L,
                   4,
                   null,

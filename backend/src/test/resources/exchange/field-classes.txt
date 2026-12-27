@@ -1347,6 +1347,7 @@ trade-route-job.schema.json#/$defs/stop/properties/overheadSeconds FACT_VALUE
 trade-route-job.schema.json#/$defs/stop/properties/starSystemName SHORT_NAME
 trade-route-job.schema.json#/$defs/stop/properties/surchargeSeconds FACT_VALUE
 trade-route-job.schema.json#/$defs/trade/properties/cautiousPrice FACT_VALUE
+trade-route-job.schema.json#/$defs/trade/properties/lastPrice FACT_VALUE
 trade-route-job.schema.json#/$defs/trade/properties/likely FACT_VALUE
 trade-route-job.schema.json#/$defs/trade/properties/offeredScu FACT_VALUE
 trade-route-job.schema.json#/$defs/trade/properties/price FACT_VALUE

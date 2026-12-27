@@ -134,7 +134,8 @@ its code, typed as the member has it: case, hyphens and spaces do not count.
 
 Both start a job of kind `REPLAN`: the stops stay, the cargo is planned on today's data.
 `result.deviations` compares the stored route with it: the figures before and now, and every stop,
-trade and ship that is no longer as planned. With `computable: false` the stops make no route any
+trade and ship that is no longer as planned; a trade compares its expected and its last reported
+price, each with its own of before. With `computable: false` the stops make no route any
 more; the route in the result is then the stored one with its old figures, `refusal` holds the code
 that says why, and `unknownReferenceBt` the id that names nothing any more, if that is the reason.
 
@@ -202,6 +203,8 @@ filters simply leave no trade.
   `cautiousPrice` hold the same with the safety margin of the request. Routes, candidates and
   alternatives are ranked by the cautious ones, so a lower rank can show a higher expected profit.
   Show both; with a margin of 0 they are equal. A cautious profit can be negative.
+- An expected price is the average of the reports since the last patch, or the last reported price
+  while there is no average. `lastPrice` is the one last reported when the route was computed.
 - `capital` is the money the ships need at the start. It is planned at the cautious prices, so it
   can exceed `revenue` minus `profit`.
 - `stops[].trades[].priceRange` tells between which prices the offer moved since the last patch, at

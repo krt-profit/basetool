@@ -30,10 +30,10 @@ import org.jetbrains.annotations.Nullable;
  * @param seenAt when the runs first named it without another version since, or {@code null} with
  *     the name
  */
-record LiveGameVersion(@Nullable String name, @Nullable Instant seenAt) {
+public record LiveGameVersion(@Nullable String name, @Nullable Instant seenAt) {
 
   /** Nothing is known before the first run. */
-  static final LiveGameVersion UNKNOWN = new LiveGameVersion(null, null);
+  public static final LiveGameVersion UNKNOWN = new LiveGameVersion(null, null);
 
   /**
    * Whether a price row was last reported in this version.
@@ -55,7 +55,7 @@ record LiveGameVersion(@Nullable String name, @Nullable Instant seenAt) {
    * @return {@code true} unless the row is of this version, was reported since this one was first
    *     seen, or no version is known yet
    */
-  boolean outdates(@Nullable String version, @Nullable Instant reportedAt) {
+  public boolean outdates(@Nullable String version, @Nullable Instant reportedAt) {
     return seenAt != null && !is(version) && (reportedAt == null || reportedAt.isBefore(seenAt));
   }
 }

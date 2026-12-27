@@ -33,7 +33,9 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Terminal;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.events.TradeCatalogueChangedEvent;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.LiveGameVersion;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.LiveGameVersionCheck;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.LiveGameVersions;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.MasterDataCacheEvictionService;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.MaterialPriceRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.MaterialRedirectRepository;
@@ -54,6 +56,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -92,11 +95,18 @@ class UexCommodityPriceSyncServiceTest {
 
   @Mock private TradePriceReports priceReports;
 
-  @Mock private LiveGameVersionCheck liveVersion;
+  @Mock private LiveGameVersionCheck versionCheck;
+
+  @Mock private LiveGameVersions liveVersions;
 
   @Mock private ApplicationEventPublisher events;
 
   @InjectMocks private UexCommodityPriceSyncService priceSync;
+
+  @BeforeEach
+  void setUp() {
+    lenient().when(liveVersions.current()).thenReturn(LiveGameVersion.UNKNOWN);
+  }
 
   @Test
   void shouldProcessCommodityDtoAndCreateNewMaterialAndLocation() {

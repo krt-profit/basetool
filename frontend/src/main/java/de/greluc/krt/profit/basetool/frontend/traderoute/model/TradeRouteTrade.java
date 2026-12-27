@@ -37,6 +37,7 @@ import java.util.UUID;
  * @param scuPerShip how much each ship trades, in the order of the ships
  * @param price the expected price per SCU, or the paid one once it is traded
  * @param cautiousPrice the price per SCU with the safety margin
+ * @param lastPrice the price per SCU last reported when the route was computed
  * @param offeredScu the stock or the demand, or {@code null} when the demand is unknown
  * @param age the age band of the price
  * @param reportedAt when the price was reported
@@ -54,6 +55,7 @@ public record TradeRouteTrade(
     List<Integer> scuPerShip,
     BigDecimal price,
     BigDecimal cautiousPrice,
+    BigDecimal lastPrice,
     Integer offeredScu,
     @BackendEnumAsString String age,
     Instant reportedAt,

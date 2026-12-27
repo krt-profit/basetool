@@ -163,6 +163,7 @@
                 ],
                 "price": 2400,
                 "cautiousPrice": 2280,
+                "lastPrice": 2450,
                 "priceRange": {
                   "state": "UNKNOWN",
                   "low": null,
@@ -299,6 +300,7 @@
                 ],
                 "price": 2400,
                 "cautiousPrice": 2280,
+                "lastPrice": 2450,
                 "priceRange": {
                   "state": "UNKNOWN",
                   "low": null,

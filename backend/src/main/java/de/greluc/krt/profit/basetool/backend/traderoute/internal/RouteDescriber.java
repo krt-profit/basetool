@@ -224,6 +224,7 @@ public class RouteDescriber {
         trade.scuPerShip(),
         money(offer.price()),
         money(offer.cautiousPrice()),
+        money(offer.lastPrice()),
         offer.scu(),
         offer.age(),
         offer.reportedAt(),

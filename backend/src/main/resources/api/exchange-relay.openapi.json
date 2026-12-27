@@ -19359,6 +19359,10 @@
           "commodity" : {
             "$ref" : "#/components/schemas/ExchangeTradeNamedDto"
           },
+          "lastPrice" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
           "likely" : {
             "type" : "boolean"
           },
@@ -21126,6 +21130,9 @@
               "type" : "string",
               "enum" : [ "SOLD_OUT", "NO_DEMAND", "NOT_SELLABLE", "FILTERED_OUT", "AMOUNT_SHORT", "PRICE_STALE", "PRICE_EXPIRED" ]
             }
+          },
+          "lastPrice" : {
+            "$ref" : "#/components/schemas/ExchangeTradeDifferenceDto"
           },
           "offeredScu" : {
             "type" : "integer",

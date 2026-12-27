@@ -630,6 +630,10 @@
           "type": "integer",
           "description": "That price made worse by the safety margin of the request, in aUEC."
         },
+        "lastPrice": {
+          "type": "integer",
+          "description": "The price of one SCU last reported when the route was computed, in aUEC."
+        },
         "priceRange": {
           "oneOf": [
             {
@@ -683,6 +687,7 @@
         "scuPerShip",
         "price",
         "cautiousPrice",
+        "lastPrice",
         "priceRange",
         "offeredScu",
         "priceAge",
@@ -1287,11 +1292,15 @@
                     },
                     "price": {
                       "$ref": "#/$defs/difference",
-                      "description": "The price of one SCU."
+                      "description": "The expected price of one SCU."
+                    },
+                    "lastPrice": {
+                      "$ref": "#/$defs/difference",
+                      "description": "The last reported price of one SCU."
                     },
                     "priceHighlighted": {
                       "type": "boolean",
-                      "description": "Whether the price moved so far that the web highlights it."
+                      "description": "Whether one of the two prices moved so far that the web highlights it."
                     }
                   },
                   "required": [
@@ -1301,6 +1310,7 @@
                     "plannedScu",
                     "offeredScu",
                     "price",
+                    "lastPrice",
                     "priceHighlighted"
                   ]
                 },

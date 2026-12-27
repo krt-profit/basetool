@@ -28,6 +28,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeCatalogueLabels;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeCatalogueReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeMapLabel;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeOfferFacts;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TradePrice;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradePriceLimits;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeTerminalLabel;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.KindMinutes;
@@ -188,10 +189,10 @@ public final class RouteWorld implements TradeCatalogueLabels {
         new TradeOfferFacts(
             id(terminal),
             id(commodity),
-            purchasePrice,
+            TradePrice.of(purchasePrice, null),
             purchasePrice == null ? null : ENOUGH,
             purchasePrice == null ? null : 4,
-            salePrice,
+            TradePrice.of(salePrice, null),
             salePrice == null ? null : ENOUGH,
             null,
             salePrice == null ? null : 3,

@@ -166,6 +166,7 @@
                 ],
                 "price": 2000,
                 "cautiousPrice": 2100,
+                "lastPrice": 1980,
                 "priceRange": {
                   "state": "MOVED",
                   "low": 1950,
@@ -228,6 +229,7 @@
                 ],
                 "price": 2400,
                 "cautiousPrice": 2280,
+                "lastPrice": 2450,
                 "priceRange": {
                   "state": "UNKNOWN",
                   "low": null,

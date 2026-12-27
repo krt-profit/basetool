@@ -40,6 +40,8 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param price the expected price per SCU, or the paid one once it is traded
  * @param cautiousPrice the price per SCU with the safety margin, {@code price} when a stored route
  *     lacks it
+ * @param lastPrice the price per SCU last reported when the route was computed, {@code price} when
+ *     a stored route lacks it
  * @param offeredScu the stock or the demand, or {@code null} when the demand is unknown
  * @param age the age band of the price
  * @param reportedAt when the price was reported
@@ -56,6 +58,7 @@ public record TradeRouteTrade(
     @NotNull @Unmodifiable List<Integer> scuPerShip,
     @NotNull BigDecimal price,
     BigDecimal cautiousPrice,
+    BigDecimal lastPrice,
     @Nullable Integer offeredScu,
     @NotNull TradePriceAge age,
     @NotNull Instant reportedAt,
@@ -63,10 +66,11 @@ public record TradeRouteTrade(
     @With @Nullable RatingAggregate availability,
     @With @Nullable TradeRoutePriceRange priceRange) {
 
-  /** Copies the list and fills in the cautious price a stored route lacks. */
+  /** Copies the list and fills in the prices a stored route lacks. */
   public TradeRouteTrade {
     scuPerShip = List.copyOf(scuPerShip);
     cautiousPrice = cautiousPrice == null ? price : cautiousPrice;
+    lastPrice = lastPrice == null ? price : lastPrice;
   }
 
   /**
@@ -77,7 +81,7 @@ public record TradeRouteTrade(
    */
   @NotNull
   public TradeRouteTrade withAmounts(@NotNull List<Integer> perShip) {
-    return priced(perShip, price, cautiousPrice);
+    return priced(perShip, price, cautiousPrice, lastPrice);
   }
 
   /**
@@ -89,12 +93,15 @@ public record TradeRouteTrade(
    */
   @NotNull
   public TradeRouteTrade traded(@NotNull List<Integer> perShip, @NotNull BigDecimal paid) {
-    return priced(perShip, paid, paid);
+    return priced(perShip, paid, paid, paid);
   }
 
   @NotNull
   private TradeRouteTrade priced(
-      @NotNull List<Integer> perShip, @NotNull BigDecimal expected, @NotNull BigDecimal cautious) {
+      @NotNull List<Integer> perShip,
+      @NotNull BigDecimal expected,
+      @NotNull BigDecimal cautious,
+      @NotNull BigDecimal last) {
     return new TradeRouteTrade(
         commodityId,
         commodityName,
@@ -103,6 +110,7 @@ public record TradeRouteTrade(
         perShip,
         expected,
         cautious,
+        last,
         offeredScu,
         age,
         reportedAt,

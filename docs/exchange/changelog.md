@@ -16,6 +16,9 @@ the one narrowing on a transition named in [versioning](versioning.md).
   former figure.
 - **Added: `priceRange` of a trade.** Between which prices an offer moved since the last patch, as a
   hint ([the result](resources/trade-routes.md#the-result)).
+- **Changed: `price` of a trade is the average, not the last reported price.** The latter is
+  `lastPrice` beside it, also in the deviations of an opened route
+  ([the result](resources/trade-routes.md#the-result)).
 
 ## 2026-12-26
 

@@ -166,6 +166,7 @@ class RouteDescriberTest {
                 List.of(100),
                 new BigDecimal("0.10"),
                 new BigDecimal("0.11"),
+                new BigDecimal("0.12"),
                 500,
                 TradePriceAge.FRESH,
                 REPORTED,
@@ -525,7 +526,8 @@ class RouteDescriberTest {
   }
 
   private static RouteOffer offer(UUID terminal, TradeSide side, long price) {
-    return new RouteOffer(terminal, ORE, side, price, 500, TradePriceAge.FRESH, true, REPORTED)
+    return new RouteOffer(
+            terminal, ORE, side, price, price, price + 2, 500, TradePriceAge.FRESH, true, REPORTED)
         .withSafetyMargin(10);
   }
 }

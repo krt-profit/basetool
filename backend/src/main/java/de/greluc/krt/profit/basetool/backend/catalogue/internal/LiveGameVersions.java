@@ -26,7 +26,7 @@ import org.springframework.stereotype.Component;
 /** Reads the live game version from the price and price range runs (REQ-TRADE-199). */
 @Component
 @RequiredArgsConstructor
-class LiveGameVersions {
+public class LiveGameVersions {
 
   private final ExternalSyncRunRepository runs;
 
@@ -36,7 +36,7 @@ class LiveGameVersions {
    * @return the version, {@link LiveGameVersion#UNKNOWN} before the first such run
    */
   @NotNull
-  LiveGameVersion current() {
+  public LiveGameVersion current() {
     return runs.findLiveGameVersion()
         .map(row -> new LiveGameVersion(row.getName(), row.getSeenAt()))
         .orElse(LiveGameVersion.UNKNOWN);

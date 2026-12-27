@@ -143870,6 +143870,9 @@
           "commodityName" : {
             "type" : "string"
           },
+          "lastPrice" : {
+            "type" : "number"
+          },
           "likely" : {
             "type" : "boolean"
           },
@@ -143921,6 +143924,9 @@
               "enum" : [ "SOLD_OUT", "NO_DEMAND", "NOT_SELLABLE", "FILTERED_OUT", "AMOUNT_SHORT", "PRICE_STALE", "PRICE_EXPIRED" ]
             },
             "uniqueItems" : true
+          },
+          "lastPrice" : {
+            "$ref" : "#/components/schemas/TradeRouteDifference"
           },
           "plannedScu" : {
             "type" : "integer",

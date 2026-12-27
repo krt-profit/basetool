@@ -36,6 +36,7 @@ import org.jetbrains.annotations.Nullable;
  * @param price the expected price per SCU in hundredths of an aUEC
  * @param cautiousPrice the price per SCU a route is planned with, the expected one with the
  *     request's safety margin (REQ-TRADE-200)
+ * @param lastPrice the price per SCU last reported, which no plan counts with
  * @param scu the SCU in stock for a purchase, the demand for a sale, or {@code null} when a sale's
  *     demand is unknown
  * @param age the price's age band, never expired
@@ -48,6 +49,7 @@ public record RouteOffer(
     @NotNull TradeSide side,
     long price,
     long cautiousPrice,
+    long lastPrice,
     @With @Nullable Integer scu,
     @NotNull TradePriceAge age,
     boolean likely,
@@ -56,7 +58,7 @@ public record RouteOffer(
   private static final int WHOLE_PERCENT = 100;
 
   /**
-   * Makes an offer without a safety margin.
+   * Makes an offer without a safety margin, last reported at its expected price.
    *
    * @param terminalId the terminal
    * @param commodityId the commodity
@@ -76,7 +78,7 @@ public record RouteOffer(
       @NotNull TradePriceAge age,
       boolean likely,
       @NotNull Instant reportedAt) {
-    this(terminalId, commodityId, side, price, price, scu, age, likely, reportedAt);
+    this(terminalId, commodityId, side, price, price, price, scu, age, likely, reportedAt);
   }
 
   /**
@@ -94,7 +96,7 @@ public record RouteOffer(
           case SALE -> Math.floorDiv(price * (WHOLE_PERCENT - percent), WHOLE_PERCENT);
         };
     return new RouteOffer(
-        terminalId, commodityId, side, price, cautious, scu, age, likely, reportedAt);
+        terminalId, commodityId, side, price, cautious, lastPrice, scu, age, likely, reportedAt);
   }
 
   /**

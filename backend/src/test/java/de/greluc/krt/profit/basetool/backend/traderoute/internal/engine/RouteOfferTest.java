@@ -59,6 +59,7 @@ class RouteOfferTest {
 
     assertThat(offer.withSafetyMargin(percent))
         .returns(price, RouteOffer::price)
-        .returns(cautious, RouteOffer::cautiousPrice);
+        .returns(cautious, RouteOffer::cautiousPrice)
+        .returns(price, RouteOffer::lastPrice);
   }
 }

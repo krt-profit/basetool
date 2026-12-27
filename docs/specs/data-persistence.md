@@ -1925,6 +1925,14 @@ The UEX sync stores these fields of UEX API 2.0, inside the key sets of REQ-DATA
   in its own column; a zero average is UEX's "no data" and is not shown. `TerminalDto` carries the
   terminal fields; the admin UEX terminal tables show the largest container, the services as chips
   and the game version.
+- **Averages of an older game version are not stored.** A price run stores both average prices as
+  `NULL` for a row that counts as last reported before the live game version (REQ-TRADE-199), so every
+  reader falls back to the last reported price without a check of its own. The average is back with the
+  first price run after a new report, or after the price range run has found that the row is of the live
+  version (REQ-TRADE-198). The first price run that knows a live version thus stores no average until the
+  first price range run and the price run after it are through, about two hours at the longest. While no
+  live version is known, every average is stored. The average amounts are stored as UEX sends them; no
+  figure is computed from them.
 - **Expected price.** Whatever compares terminals or values an amount takes a side's *expected
   price*: UEX's average, or the last reported price while the average is missing, zero or negative.
   A side without a positive last reported price is not traded there and has no expected price, even
@@ -1932,7 +1940,8 @@ The UEX sync stores these fields of UEX API 2.0, inside the key sets of REQ-DATA
   other class repeats it. It serves the material page's figures (REQ-UI-015), the price overview's
   cells, rings and „Spanne" (REQ-UI-014), the material cards (REQ-UI-039), the Lager's sale value
   (REQ-INV-072), the profit calculator (REQ-UI-027) and the commodity filter of the star map with
-  the best prices of its area (REQ-MAP-024, REQ-MAP-019). On a tie the sale value, the profit
+  the best prices of its area (REQ-MAP-024, REQ-MAP-019), and the trade routes (REQ-TRADE-200). On a tie the
+  sale value, the profit
   calculator and the material page take the terminal first by name, ignoring case; the star map takes
   the later report. `MaterialPriceDto` and `MaterialMatrixItemDto` carry it as `expectedPriceBuy`
   and `expectedPriceSell` beside the last reported prices, `StarmapOfferDto` as `price` beside
@@ -1952,14 +1961,18 @@ The UEX sync stores these fields of UEX API 2.0, inside the key sets of REQ-DATA
   UEX has none.
 - [x] The expected price is the average, else the last reported price, and absent for a side without
   a positive last reported price. *`ExpectedPriceTest`.*
+- [x] After a patch the trade routes, the profit calculator, the sale value, the price overview and the
+  star map count a row with its last reported price, and with the average again once it was reported.
+  *`OutdatedAverageIntegrationTest`.*
 
-**Enforced by:** `ExpectedPriceTest`, `ExternalCatalogueMappingTest`, `UexValuesTest`,
+**Enforced by:** `ExpectedPriceTest`, `OutdatedAverageIntegrationTest`, `ExternalCatalogueMappingTest`,
+`UexValuesTest`,
 `UexCommodityPriceSyncServiceTest`, `UexUniverseSyncServiceTest`, `MaterialMatrixQueryDataTest`, `MaterialTerminalPricesTest`,
 `MaterialsPageControllerMvcTest`, `AdminUexPageControllerMvcTest`,
 `V650MaterialPriceInventoryGradesMigrationTest`, `UexVehicleServiceUuidMatchTest`,
 `V651ShipTypeContainerSizesMigrationTest` · **Code:** `MaterialPrice`, `ShipType`, `Terminal`,
 `UexCommodityPriceSyncService`, `UexVehicleService`, `UexUniverseSyncService`,
-`MaterialTerminalPrices`, `ExpectedPrice`, V335,
+`MaterialTerminalPrices`, `ExpectedPrice`, `TradePrice`, V335,
 V650, V651
 
 ### REQ-DATA-031 — a material's UEX locations are a join to the location tables, replaced on every complete commodity sync

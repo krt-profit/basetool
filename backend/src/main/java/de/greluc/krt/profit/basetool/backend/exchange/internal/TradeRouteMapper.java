@@ -274,6 +274,7 @@ final class TradeRouteMapper {
         trade.scuPerShip(),
         auec(trade.price()),
         auec(trade.cautiousPrice()),
+        auec(trade.lastPrice()),
         trade.priceRange() == null ? null : range(trade.priceRange()),
         trade.offeredScu(),
         trade.age(),

@@ -23,6 +23,7 @@ import static de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteWor
 import static org.assertj.core.api.Assertions.assertThat;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeOfferFacts;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TradePrice;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradePriceAge;
 import de.greluc.krt.profit.basetool.backend.support.BoundProperties;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.LocationKind;
@@ -282,6 +283,61 @@ class RouteDeviationsTest {
     assertThat(deviations.largestPriceChange(stored, today)).isEqualTo(largest);
   }
 
+  @ParameterizedTest
+  @CsvSource({"105,121,5.0,10.0,true,10.0", "120,111,20.0,0.9,true,20.0", "109,119,9.0,8.2,false,"})
+  void thePriceThatMovedMoreDecidesAndEachIsComparedWithItsOwn(
+      String expectedNow,
+      String lastNow,
+      BigDecimal expectedPercent,
+      BigDecimal lastPercent,
+      boolean highlighted,
+      @Nullable BigDecimal largest) {
+    TradeRoute planned =
+        stored.withStops(
+            List.of(
+                stop("A", "Stanton", TradeSide.PURCHASE, 100, new BigDecimal("110")),
+                stored.stops().getLast()));
+    RouteWorld today =
+        world().reports(averaged(lastNow, expectedNow)).reports(sale("200", 500L, 3, 0));
+
+    TradeRouteDeviations found =
+        deviations.between(
+            baseline(planned), planned, market(today), shipsToday(ship(PLANNED, DRIVE, false)));
+
+    assertThat(onlyTrade(found, 0))
+        .returns(expectedPercent, trade -> trade.price().percent())
+        .returns(lastPercent, trade -> trade.lastPrice().percent())
+        .returns(highlighted, TradeRouteTradeDeviation::priceHighlighted);
+    assertThat(
+            deviations.largestPriceChange(
+                planned, MarketToday.ofEveryOffer(today.data(), RouteWorld.NOW)))
+        .isEqualTo(largest);
+  }
+
+  @Test
+  void aRouteStoredWithoutTheLastPriceComparesItWithTheOneItWasPlannedWith() {
+    TradeRouteDeviations found =
+        found(world().reports(averaged("110", "100")).reports(sale("200", 500L, 3, 0)));
+
+    assertThat(onlyTrade(found, 0).price().difference()).isZero();
+    assertThat(onlyTrade(found, 0).lastPrice())
+        .isEqualTo(difference("100", "110.00", "10.00", "10.0"));
+  }
+
+  private static TradeOfferFacts averaged(String last, String average) {
+    return new TradeOfferFacts(
+        id("A"),
+        id("ore"),
+        TradePrice.of(new BigDecimal(last), new BigDecimal(average)),
+        500L,
+        4,
+        null,
+        null,
+        null,
+        null,
+        daysAgo(0));
+  }
+
   @Test
   void aTerminalThatIsGoneMarksItsStopAlone() {
     RouteWorld today = new RouteWorld().terminals("A").reports(purchase("100", 500L, 4, 0));
@@ -484,13 +540,31 @@ class RouteDeviationsTest {
   private static TradeOfferFacts purchase(
       @Nullable String price, @Nullable Long stock, int grade, int days) {
     return new TradeOfferFacts(
-        id("A"), id("ore"), decimal(price), stock, grade, null, null, null, null, daysAgo(days));
+        id("A"),
+        id("ore"),
+        TradePrice.of(decimal(price), null),
+        stock,
+        grade,
+        null,
+        null,
+        null,
+        null,
+        daysAgo(days));
   }
 
   private static TradeOfferFacts sale(
       @Nullable String price, @Nullable Long demand, int grade, int days) {
     return new TradeOfferFacts(
-        id("B"), id("ore"), null, null, null, decimal(price), demand, null, grade, daysAgo(days));
+        id("B"),
+        id("ore"),
+        null,
+        null,
+        null,
+        TradePrice.of(decimal(price), null),
+        demand,
+        null,
+        grade,
+        daysAgo(days));
   }
 
   @Nullable
@@ -583,6 +657,11 @@ class RouteDeviationsTest {
   }
 
   private static TradeRouteStop stop(String name, String system, TradeSide side, long price) {
+    return stop(name, system, side, price, null);
+  }
+
+  private static TradeRouteStop stop(
+      String name, String system, TradeSide side, long price, @Nullable BigDecimal last) {
     return new TradeRouteStop(
         id(name),
         name,
@@ -606,6 +685,7 @@ class RouteDeviationsTest {
                 List.of(PLANNED),
                 BigDecimal.valueOf(price),
                 null,
+                last,
                 500,
                 TradePriceAge.FRESH,
                 RouteWorld.NOW,

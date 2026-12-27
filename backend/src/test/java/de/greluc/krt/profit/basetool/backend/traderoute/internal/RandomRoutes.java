@@ -133,6 +133,7 @@ public final class RandomRoutes {
         perShip(),
         amount(),
         amount(),
+        amount(),
         random.nextInt(9_000),
         TradePriceAge.FRESH,
         time(),
