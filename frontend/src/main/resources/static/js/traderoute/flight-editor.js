@@ -329,9 +329,10 @@ export class FlightEditor {
      */
     refuse(refusal) {
         const { status, code } = refusal;
-        const stale = status === CONFLICT && !code?.startsWith(ROUTE_PROBLEM);
+        const isNamed = code?.startsWith(ROUTE_PROBLEM) ?? false;
+        const stale = status === CONFLICT && !isNamed;
         if (stale || code === FLIGHT_CHANGED) return this.conflict();
-        if (isLost(status)) return this.settle(null);
+        if (isLost(status) && !isNamed) return this.settle(null);
         return this.fail(refusalText(refusal, this.choices.limits.shortSearchStops));
     }
 

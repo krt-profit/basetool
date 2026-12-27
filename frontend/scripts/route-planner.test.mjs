@@ -983,7 +983,7 @@ test('a refused search leaves the running one on the page', async () => {
 
     assert.ok(page.asked(`GET ${JOBS}/old`).length > reads);
     assert.match(page.document.getElementById('route-status').textContent, /phase\./);
-    assert.match(page.did.errors.join(), /too many/);
+    assert.match(page.did.errors.join(), /status\.budget/);
 });
 
 test('an opened route leaves the values the member keeps for the form alone', async () => {

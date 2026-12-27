@@ -209,3 +209,15 @@ test('a new edit takes the reason away why the last one did not start', async ()
     await page.edit('pin', 3);
     assert.equal(page.notice(), '');
 });
+
+test('an edit the busy planner refuses names the reason and the wait', async () => {
+    const page = await adjust(flight(FIVE), {
+        [REPLAN]: () => ({
+            status: 503,
+            body: { code: 'TRADE_ROUTE_FAST_LANE_BUSY', detail: 'busy' },
+            headers: { 'Retry-After': '2' },
+        }),
+    });
+    await page.edit('pin', 3);
+    assert.match(page.notice(), /^status\.fastLaneBusy\S* status\.again<2/);
+});
