@@ -68,11 +68,11 @@ class ExchangeItemSubjects {
               blueprintProducts.resolveByProductKey(productKey),
               () -> "No craftable item (blueprint product) for key: " + productKey));
     }
-    GameItem item = selectableGameItems.require(gameItemId);
+    UUID itemId = selectableGameItems.lookUp(gameItemId).getId();
     return blueprintProducts
-        .resolveByGameItem(item.getId())
+        .resolveByGameItem(itemId)
         .map(ExchangeItemSubject::of)
-        .orElseGet(() -> stockedByGroup(item));
+        .orElseGet(() -> stockedByGroup(selectableGameItems.require(itemId)));
   }
 
   /**

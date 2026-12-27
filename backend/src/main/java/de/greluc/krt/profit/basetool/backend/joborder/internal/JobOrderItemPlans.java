@@ -42,6 +42,7 @@ import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -54,6 +55,7 @@ import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /** Prepares, validates and applies one immutable batch of explicitly selected ITEM recipes. */
@@ -255,18 +257,22 @@ public class JobOrderItemPlans {
   }
 
   /**
-   * Applies the captured replacement lines to the corresponding managed targets.
+   * Applies the captured replacement lines to the corresponding managed targets and holds the items
+   * they newly name against a merge until the transaction ends.
    *
    * @param targets the managed item lines in payload order
    * @param lines the captured replacements in the same order
    * @throws IllegalArgumentException when the two ordered lists differ in size
+   * @throws BusinessConflictException when a merge retired one of the items meanwhile
    */
+  @Transactional(propagation = Propagation.MANDATORY)
   public void apply(
       @NotNull List<JobOrderItem> targets, @NotNull List<JobOrderItemPlan.Line> lines) {
     if (targets.size() != lines.size()) {
       throw new IllegalArgumentException(
           "The target item lines must match the prepared payload order");
     }
+    holdNewItems(targets, lines);
     Set<UUID> materialIds =
         lines.stream()
             .flatMap(line -> line.materials().stream())
@@ -316,6 +322,28 @@ public class JobOrderItemPlans {
                       .qualityTier(require(tierRefs, material.qualityTierId()))
                       .build())
               .toList());
+    }
+  }
+
+  /**
+   * Holds the items the targets do not name yet; a merge waits for a line that names its item.
+   *
+   * @param targets the managed item lines in payload order
+   * @param lines the captured replacements in the same order
+   * @throws BusinessConflictException when one of the items is gone
+   */
+  private void holdNewItems(
+      @NotNull List<JobOrderItem> targets, @NotNull List<JobOrderItemPlan.Line> lines) {
+    Set<UUID> added = new HashSet<>();
+    for (int index = 0; index < lines.size(); index++) {
+      GameItem named = targets.get(index).getGameItem();
+      UUID wanted = lines.get(index).gameItemId();
+      if (named == null || !wanted.equals(named.getId())) {
+        added.add(wanted);
+      }
+    }
+    if (!added.isEmpty() && gameItems.holdAgainstMerge(added).size() != added.size()) {
+      throw changed();
     }
   }
 

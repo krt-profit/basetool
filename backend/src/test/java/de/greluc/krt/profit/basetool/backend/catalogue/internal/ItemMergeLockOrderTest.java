@@ -27,9 +27,14 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemReassignmentP
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemStatRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemWeaponModeRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.SelectableGameItems;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.uex.UexItemDto;
 import de.greluc.krt.profit.basetool.backend.inventory.internal.InventoryItemReassignment;
+import de.greluc.krt.profit.basetool.backend.joborder.api.CreateJobOrderItemLineDto;
+import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrderItem;
+import de.greluc.krt.profit.basetool.backend.joborder.internal.JobOrderItemPlans;
 import de.greluc.krt.profit.basetool.backend.joborder.internal.JobOrderItemReassignment;
+import de.greluc.krt.profit.basetool.backend.kernel.BusinessConflictException;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.ProfitHierarchyService;
 import de.greluc.krt.profit.basetool.backend.platform.api.LockWaitBound;
 import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
@@ -59,8 +64,9 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * An item merge gives way to the writes it meets (REQ-DATA-034): it holds its items while it waits
- * for the rows that name them, and a write that holds such a row may still name one of the items.
- * Every transaction commits.
+ * for the rows that name them, and a write that holds such a row may still name one of the items. A
+ * write that holds nothing yet waits for the merge before it names an item. Every transaction
+ * commits.
  */
 @SpringBootTest
 class ItemMergeLockOrderTest {
@@ -79,6 +85,8 @@ class ItemMergeLockOrderTest {
   @Autowired private List<GameItemReassignmentParticipant> participants;
   @Autowired private JobOrderItemReassignment orderLines;
   @Autowired private InventoryItemReassignment stock;
+  @Autowired private SelectableGameItems selectableItems;
+  @Autowired private JobOrderItemPlans orderPlans;
   @Autowired private SyncReportService reports;
   @Autowired private P4kMergeConflictRecorder p4kConflicts;
   @Autowired private AuditRecorder auditRecorder;
@@ -98,6 +106,7 @@ class ItemMergeLockOrderTest {
   private UUID member;
   private UUID place;
   private UUID line;
+  private UUID recipe;
   private LockRace race;
 
   @BeforeEach
@@ -138,7 +147,7 @@ class ItemMergeLockOrderTest {
                 + " VALUES (?, 2, now(), now(), 0, 'OPEN', ?, ?, 'ITEM')",
             unit,
             unit);
-    UUID recipe =
+    recipe =
         insert(
             committed.blueprint(UUID.randomUUID()),
             "INSERT INTO blueprint (id, scwiki_uuid, output_item_id)"
@@ -241,6 +250,48 @@ class ItemMergeLockOrderTest {
     assertTheBookingMoved();
   }
 
+  @Test
+  @DisplayName("a new entry that names an item under a merge waits and names the survivor")
+  void aNewEntryBehindAMerge_namesTheSurvivor() throws Exception {
+    LockRace.Held<Boolean> merge = race.hold(null, () -> merge(reconciliation));
+    Future<UUID> entry =
+        race.startWaiting(
+            null,
+            () ->
+                transactions.execute(_ -> {
+                  UUID named = selectableItems.require(retired).getId();
+                  storeOne(named);
+                  return named;
+                }));
+
+    assertThat(merge.commit()).isTrue();
+    assertThat(LockRace.finish(entry)).isEqualTo(survivor);
+    assertThat(stockOf(survivor)).isOne();
+  }
+
+  @Test
+  @DisplayName("an order line whose item a merge retires meanwhile is refused as changed")
+  void anOrderLineBehindAMerge_isRefusedAsChanged() throws Exception {
+    CreateJobOrderItemLineDto wanted =
+        new CreateJobOrderItemLineDto(null, retired, recipe, 1, List.of(), null, null);
+    LockRace.Held<Boolean> merge = race.hold(null, () -> merge(reconciliation));
+    Future<UUID> applied =
+        race.startWaiting(
+            null,
+            () ->
+                transactions.execute(_ -> {
+                  JobOrderItem target = JobOrderItem.builder().build();
+                  orderPlans.apply(
+                      List.of(target), orderPlans.prepare(List.of(wanted), List.of()).lines());
+                  return storeOne(target.getGameItem().getId());
+                }));
+
+    assertThat(merge.commit()).isTrue();
+    assertThatThrownBy(() -> LockRace.finish(applied))
+        .hasCauseInstanceOf(BusinessConflictException.class)
+        .hasRootCauseMessage("error.inventory.concurrent_scope_changed");
+  }
+
   /** The merge ended with its own bound, not as the victim of a deadlock, and changed nothing. */
   private void assertGaveWay(@NotNull Future<Boolean> merge) {
     assertThatThrownBy(() -> LockRace.finish(merge))
@@ -288,12 +339,16 @@ class ItemMergeLockOrderTest {
 
   /** Stores one produced item, whose foreign key needs the item row. */
   private UUID storeTheProduct() {
+    return storeOne(retired);
+  }
+
+  private UUID storeOne(@NotNull UUID item) {
     return insert(
         UUID.randomUUID(),
         "INSERT INTO inventory_item (id, user_id, game_item_id, location_id, amount, personal,"
             + " stolen, version) VALUES (?, ?, ?, ?, 1, false, false, 0)",
         member,
-        retired,
+        item,
         place);
   }
 

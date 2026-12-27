@@ -256,6 +256,7 @@ public class SupplyDonationService {
       throw new SupplyProblemException(
           SupplyProblemCode.SUPPLY_NEED_UNIT_MISMATCH, "The need belongs to another unit");
     }
+    profitHierarchy.lockForOrderWrite();
     Material material =
         need != null
             ? need.getMaterial()

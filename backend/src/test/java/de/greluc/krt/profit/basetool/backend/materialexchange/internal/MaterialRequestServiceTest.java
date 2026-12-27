@@ -383,6 +383,7 @@ class MaterialRequestServiceTest {
     gameItem.setName("Scourge Railgun");
     when(authHelperService.currentUserId()).thenReturn(Optional.of(ownerId));
     when(userRepository.findById(ownerId)).thenReturn(Optional.of(owner));
+    when(selectableGameItems.lookUp(gameItem.getId())).thenReturn(gameItem);
     when(selectableGameItems.require(gameItem.getId())).thenReturn(gameItem);
     when(blueprintProductService.resolveByGameItem(gameItem.getId())).thenReturn(Optional.empty());
     when(stockItemCatalogue.isStockedByGroup(gameItem)).thenReturn(true);
@@ -419,6 +420,7 @@ class MaterialRequestServiceTest {
     gameItem.setName("Pembroke Pants");
     when(authHelperService.currentUserId()).thenReturn(Optional.of(ownerId));
     when(userRepository.findById(ownerId)).thenReturn(Optional.of(owner));
+    when(selectableGameItems.lookUp(gameItem.getId())).thenReturn(gameItem);
     when(selectableGameItems.require(gameItem.getId())).thenReturn(gameItem);
     when(blueprintProductService.resolveByGameItem(gameItem.getId())).thenReturn(Optional.empty());
     when(stockItemCatalogue.isStockedByGroup(gameItem)).thenReturn(false);

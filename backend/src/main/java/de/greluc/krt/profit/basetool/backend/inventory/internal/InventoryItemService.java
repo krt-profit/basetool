@@ -57,6 +57,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -362,6 +363,12 @@ public class InventoryItemService {
   public List<InventoryItemDto> createInventoryItems(
       @NotNull InventoryItemBatchCreateDto batch, UUID currentUserId) {
     List<InventoryItemCreateDto> entries = batch.items();
+    orderWrites.lockEligibility();
+    selectableGameItems.holdAll(
+        entries.stream()
+            .map(InventoryItemCreateDto::gameItemId)
+            .filter(Objects::nonNull)
+            .collect(Collectors.toSet()));
     List<PendingBookIn> pending = new ArrayList<>(entries.size());
     for (int index = 0; index < entries.size(); index++) {
       InventoryItemCreateDto entry = entries.get(index);

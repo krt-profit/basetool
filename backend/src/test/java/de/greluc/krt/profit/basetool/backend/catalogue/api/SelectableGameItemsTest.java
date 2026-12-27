@@ -21,10 +21,15 @@ package de.greluc.krt.profit.basetool.backend.catalogue.api;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
+import de.greluc.krt.profit.basetool.backend.support.HeldGameItems;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -47,6 +52,7 @@ class SelectableGameItemsTest {
 
   @BeforeEach
   void setUp() {
+    HeldGameItems.in(gameItemRepository);
     lookup = new SelectableGameItems(gameItemRepository);
   }
 
@@ -64,6 +70,56 @@ class SelectableGameItemsTest {
     when(gameItemRepository.findById(id)).thenReturn(Optional.empty());
 
     assertThatThrownBy(() -> lookup.require(id)).isInstanceOf(NotFoundException.class);
+  }
+
+  @Test
+  void anItemAMergeRetiresDuringTheWaitGivesTheSurvivor() {
+    UUID retired = UUID.randomUUID();
+    GameItem survivor = item();
+    mergedDuringTheWait(retired, survivor);
+
+    assertThat(lookup.require(retired)).isSameAs(survivor);
+  }
+
+  @Test
+  void aSurvivorThatIsNotSelectableIsRefusedLikeAChosenItem() {
+    UUID retired = UUID.randomUUID();
+    GameItem survivor = item();
+    survivor.setUnobtainableSince(Instant.now());
+    mergedDuringTheWait(retired, survivor);
+
+    assertThatThrownBy(() -> lookup.require(retired))
+        .isInstanceOfSatisfying(
+            RetiredGameItemException.class,
+            e -> assertThat(e.getGameItemId()).isEqualTo(survivor.getId()));
+  }
+
+  @Test
+  void severalItemsAreHeldTogetherUnderTheirCurrentIds() {
+    List<UUID> asked = List.of(UUID.randomUUID(), UUID.randomUUID());
+    List<UUID> current = List.of(asked.getFirst(), UUID.randomUUID());
+    when(gameItemRepository.resolveLocalIds(asked)).thenReturn(current);
+
+    lookup.holdAll(asked);
+
+    verify(gameItemRepository).holdAgainstMerge(current);
+  }
+
+  @Test
+  void anItemOnlyLookedUpIsNotHeld() {
+    GameItem item = item();
+    when(gameItemRepository.findById(item.getId())).thenReturn(Optional.of(item));
+
+    assertThat(lookup.lookUp(item.getId())).isSameAs(item);
+    verify(gameItemRepository, never()).holdAgainstMerge(any());
+  }
+
+  private void mergedDuringTheWait(UUID retired, GameItem survivor) {
+    when(gameItemRepository.resolveLocalIds(List.of(retired)))
+        .thenReturn(List.of(retired))
+        .thenReturn(List.of(survivor.getId()));
+    when(gameItemRepository.holdAgainstMerge(List.of(retired))).thenReturn(List.of());
+    when(gameItemRepository.findById(survivor.getId())).thenReturn(Optional.of(survivor));
   }
 
   @Test

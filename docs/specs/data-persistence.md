@@ -2005,9 +2005,11 @@ The catalogue row locks fence concurrent FK inserts. Reconciliation acquires sto
 locks without waiting while holding that fence. A merge gives way to a write it has to wait for: it
 waits at most 500 ms for one lock, from its first statement to the end of its transaction, so a write
 that holds a row the merge needs and names one of its items goes on instead of ending as a deadlock
-victim, but for a narrow case. A write that holds nothing the merge needs waits for the merge and is
-then refused with `409 DATA_INTEGRITY_VIOLATION`; nothing is stored. The concurrency guide names both
-cases (`docs/agents/backend-concurrency.md`). A
+victim, but for a narrow case. A write that holds nothing the merge needs waits for the merge. Where
+it holds the item before it names it, a new entry then takes the surviving item, under the same
+checks as the chosen one, and an item order is refused as changed; elsewhere the write is refused
+with `409 DATA_INTEGRITY_VIOLATION` and nothing is stored. The concurrency guide names the narrow
+case and the writers of each kind (`docs/agents/backend-concurrency.md`). A
 busy lot, a lock not granted in time or a deadlock rolls the whole merge back. The two item syncs
 then retry it in fresh transactions, five attempts in all with growing pauses. Exhaustion counts as a
 failed item of that sync and leaves the pair to its next run; the SC Wiki sync then also skips its

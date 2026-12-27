@@ -60,6 +60,7 @@ import de.greluc.krt.profit.basetool.backend.supply.api.NeedStatus;
 import de.greluc.krt.profit.basetool.backend.supply.api.PurchaseReason;
 import de.greluc.krt.profit.basetool.backend.supply.api.SupplyProblemCode;
 import de.greluc.krt.profit.basetool.backend.supply.api.SupplyProblemException;
+import de.greluc.krt.profit.basetool.backend.support.HeldGameItems;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Instant;
 import java.util.List;
@@ -114,6 +115,7 @@ class SupplyNeedServiceTest {
 
   @BeforeEach
   void setUp() {
+    HeldGameItems.in(gameItemRepository);
     service = serviceWith(accessPolicy);
     lenient()
         .when(lifecycleObservers.orderedStream())

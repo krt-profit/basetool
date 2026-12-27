@@ -559,6 +559,7 @@ class MaterialExchangeServiceTest {
     GameItem gameItem = gameItem("Scourge Railgun");
     when(authHelperService.currentUserId()).thenReturn(Optional.of(ownerId));
     when(userRepository.findById(ownerId)).thenReturn(Optional.of(owner));
+    when(selectableGameItems.lookUp(gameItem.getId())).thenReturn(gameItem);
     when(selectableGameItems.require(gameItem.getId())).thenReturn(gameItem);
     when(blueprintProductService.resolveByGameItem(gameItem.getId())).thenReturn(Optional.empty());
     when(stockItemCatalogue.isStockedByGroup(gameItem)).thenReturn(true);
@@ -598,7 +599,7 @@ class MaterialExchangeServiceTest {
     GameItem gameItem = gameItem("Venture Helmet");
     when(authHelperService.currentUserId()).thenReturn(Optional.of(ownerId));
     when(userRepository.findById(ownerId)).thenReturn(Optional.of(owner));
-    when(selectableGameItems.require(gameItem.getId())).thenReturn(gameItem);
+    when(selectableGameItems.lookUp(gameItem.getId())).thenReturn(gameItem);
     when(blueprintProductService.resolveByGameItem(gameItem.getId()))
         .thenReturn(Optional.of(new ResolvedProduct("venture helmet", "Venture Helmet", null)));
     when(requestScopeResolver.currentOrgUnit()).thenReturn(Optional.empty());
@@ -621,6 +622,7 @@ class MaterialExchangeServiceTest {
     GameItem gameItem = gameItem("Pembroke Pants");
     when(authHelperService.currentUserId()).thenReturn(Optional.of(ownerId));
     when(userRepository.findById(ownerId)).thenReturn(Optional.of(owner));
+    when(selectableGameItems.lookUp(gameItem.getId())).thenReturn(gameItem);
     when(selectableGameItems.require(gameItem.getId())).thenReturn(gameItem);
     when(blueprintProductService.resolveByGameItem(gameItem.getId())).thenReturn(Optional.empty());
     when(stockItemCatalogue.isStockedByGroup(gameItem)).thenReturn(false);

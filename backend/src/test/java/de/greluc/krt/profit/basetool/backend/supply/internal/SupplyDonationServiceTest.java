@@ -25,6 +25,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyDouble;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -52,6 +53,7 @@ import de.greluc.krt.profit.basetool.backend.inventory.api.StockLot;
 import de.greluc.krt.profit.basetool.backend.inventory.api.StockReads;
 import de.greluc.krt.profit.basetool.backend.inventory.api.StockRow;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
+import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import de.greluc.krt.profit.basetool.backend.notification.api.events.NoticeEvent;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnit;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitRepository;
@@ -62,6 +64,7 @@ import de.greluc.krt.profit.basetool.backend.supply.api.DonationStatus;
 import de.greluc.krt.profit.basetool.backend.supply.api.NeedStatus;
 import de.greluc.krt.profit.basetool.backend.supply.api.SupplyProblemCode;
 import de.greluc.krt.profit.basetool.backend.supply.api.SupplyProblemException;
+import de.greluc.krt.profit.basetool.backend.support.HeldGameItems;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Instant;
 import java.util.List;
@@ -119,6 +122,7 @@ class SupplyDonationServiceTest {
 
   @BeforeEach
   void setUp() {
+    HeldGameItems.in(gameItemRepository);
     service =
         new SupplyDonationService(
             donationRepository,
@@ -678,6 +682,24 @@ class SupplyDonationServiceTest {
             any(),
             any());
     verify(eventPublisher, never()).publishEvent(any(NoticeEvent.class));
+  }
+
+  @Test
+  void aRecordedDonationTakesTheProfitHierarchyBeforeItHoldsItsItem() {
+    UUID item = UUID.randomUUID();
+    callerIs(HOLDER);
+    when(accessPolicy.canManageUnit(unit.getId())).thenReturn(true);
+    unitAccepts(true);
+
+    assertThatThrownBy(() ->
+            service.record(
+                new RecordDonationRequest(
+                    unit.getId(), null, null, item, null, 3.0, null, location.getId())))
+        .isInstanceOf(NotFoundException.class);
+
+    InOrder order = inOrder(profitHierarchy, gameItemRepository);
+    order.verify(profitHierarchy).lockForOrderWrite();
+    order.verify(gameItemRepository, atLeastOnce()).holdAgainstMerge(List.of(item));
   }
 
   @Test
