@@ -22,9 +22,10 @@
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { localisedName } from '/js/kernel/krt-localised-name.js';
 import { loadsAt, placeOf, scuAboard } from '/js/traderoute/flight-state.js';
-import { decimal, distance, duration, estimatedDuration } from '/js/traderoute/route-format.js';
+import { decimal, distance, estimatedDuration } from '/js/traderoute/route-format.js';
 import { marker } from '/js/traderoute/route-markers.js';
 import { countText, estimateText, routeText } from '/js/traderoute/route-text.js';
+import { driveEstimates } from '/js/traderoute/route-timeline.js';
 import { crossings, detourText, placeOfStop } from '/js/traderoute/route-way.js';
 
 /** @import { Flight, FlightScene } from '/js/traderoute/flight-state.js' */
@@ -62,14 +63,15 @@ export function legStep({ flight, ship }) {
     /** @type {Leg} */
     const leg = flight.route?.legs?.[stop] ?? {};
     const { seconds, metres, gap, estimates = [] } = leg;
-    const reasons = estimates.map(estimateText).join(', ');
+    const drives = gap ? [] : driveEstimates(flight);
+    const reasons = [...estimates, ...drives].map(estimateText).join(', ');
     const detour = detourText(leg);
     return krtHtml`<section class="card flight-step" id="flight-leg" aria-labelledby="flight-step">
         <p class="text-muted">${routeText('flight.position.leg', target + 1, flight.route?.stops?.length ?? 0)}</p>
         <h3 class="flight-step__name" id="flight-step" tabindex="-1">${routeText('flight.leg.to', next.terminalName ?? '')}</h3>
         <p class="text-muted">${placeOfStop(next)}</p>
         <p class="flight-step__figures"><strong>${
-            gap ? routeText(`gap.${gap}`) : (reasons ? estimatedDuration : duration)(seconds)
+            gap ? routeText(`gap.${gap}`) : estimatedDuration(seconds)
         }</strong><span>${distance(metres)}</span><span>${routeText(
             'flight.aboard',
             decimal(scuAboard(flight, ship)),

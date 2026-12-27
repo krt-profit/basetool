@@ -39,13 +39,14 @@ import { readUnitTargets } from '/js/traderoute/route-reads.js';
  *
  * @param {RouteSource} source the mission route
  * @param {Pick<KrtFetchApi, 'getJson'>} fetch the requests
- * @returns {Promise<Beside | null>} the list, null when it is full or not the member's to change
+ * @returns {Promise<Beside | null>} the list, null when it is full, the mission is over or it is not
+ *     the member's to change
  */
 async function besideInMission({ id, missionId = '' }, fetch) {
     /** @type {MissionRoutes} */
     const mission = await fetch.getJson(missionRoutesUrl(missionId));
-    const { routes = [], limit = 0, manageable } = mission;
-    if (!manageable || routes.length >= limit) return null;
+    const { routes = [], limit = 0, manageable, frozen } = mission;
+    if (!manageable || frozen || routes.length >= limit) return null;
     const { fleetSelected, ships = [] } = routes.find((route) => route.id === id) ?? {};
     return {
         kind: 'mission',

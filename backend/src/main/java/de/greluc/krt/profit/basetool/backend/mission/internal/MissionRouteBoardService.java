@@ -27,7 +27,6 @@ import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.mission.api.Mission;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionPart;
-import de.greluc.krt.profit.basetool.backend.mission.api.MissionParticipantRepository;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionRepository;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionRouteBoard;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionUnit;
@@ -58,8 +57,8 @@ class MissionRouteBoardService implements MissionRouteBoard {
 
   private final MissionRepository missions;
   private final MissionUnitRepository units;
-  private final MissionParticipantRepository participants;
   private final MissionAccessPolicy access;
+  private final LoadoutCircle circle;
   private final AuthHelperService callers;
   private final UserMapper users;
   private final UserRepository accounts;
@@ -79,14 +78,21 @@ class MissionRouteBoardService implements MissionRouteBoard {
   @Override
   @Transactional(readOnly = true)
   public RouteMission manageable(@NotNull UUID missionId) {
-    return described(loadManageable(missionId), true);
+    return described(managed(load(missionId)), true);
+  }
+
+  @NotNull
+  @Override
+  @Transactional(propagation = Propagation.MANDATORY)
+  public RouteMission holdManageable(@NotNull UUID missionId) {
+    return described(managed(hold(missionId)), true);
   }
 
   @NotNull
   @Override
   @Transactional(propagation = Propagation.MANDATORY)
   public RouteMission changeOrder(@NotNull UUID missionId, long expectedVersion) {
-    Mission mission = loadManageable(missionId);
+    Mission mission = managed(hold(missionId));
     MissionSectionVersions.enforceSectionVersion(
         missions, mission, MissionSection.ROUTES, expectedVersion, missionId);
     return described(mission, true);
@@ -102,7 +108,7 @@ class MissionRouteBoardService implements MissionRouteBoard {
         .sorted(
             Comparator.comparing(MissionUnit::getName, String.CASE_INSENSITIVE_ORDER)
                 .thenComparing(MissionUnit::getId))
-        .map(unit -> unitFor(unit, caller, flown.contains(unit.getId())))
+        .map(unit -> unitFor(unit, flown.contains(unit.getId())))
         .toList();
   }
 
@@ -138,50 +144,43 @@ class MissionRouteBoardService implements MissionRouteBoard {
     return Entities.require(missions.findById(missionId), "Mission not found");
   }
 
-  /** Loads a mission the caller sees and manages; owning a mission does not make it visible. */
+  /** Reads the mission after every writer before it, so that its status is the current one. */
   @NotNull
-  private Mission loadManageable(@NotNull UUID missionId) {
-    Mission mission = load(missionId);
+  private Mission hold(@NotNull UUID missionId) {
+    return Entities.require(missions.lockById(missionId), "Mission not found");
+  }
+
+  /** Requires that the caller sees and manages it; owning a mission does not make it visible. */
+  @NotNull
+  private Mission managed(@NotNull Mission mission) {
     if (!access.canSeeMission(mission)
         || !access.canManageLoadedMission(mission, callers.rawAuthentication())) {
-      throw new AccessDeniedException("Caller may not manage mission " + missionId);
+      throw new AccessDeniedException("Caller may not manage mission " + mission.getId());
     }
     return mission;
   }
 
   @NotNull
   private RouteMission described(@NotNull Mission mission, boolean manages) {
-    boolean finished = UnitShipRelease.isFinished(mission.getStatus());
-    boolean inCircle = !finished && (manages || isRegistered(mission));
     return new RouteMission(
         mission.getId(),
         mission.getName(),
         mission.getOperationId(),
         MissionSection.ROUTES.current(mission),
-        finished,
+        UnitShipRelease.isFinished(mission.getStatus()),
         manages,
-        callers.isAdmin() || inCircle);
-  }
-
-  private boolean isRegistered(@NotNull Mission mission) {
-    return callers
-        .currentUserId()
-        .filter(
-            caller -> participants.findByMissionIdAndUserId(mission.getId(), caller).isPresent())
-        .isPresent();
+        circle.sightOf(mission));
   }
 
   @NotNull
-  private RouteUnit unitFor(@NotNull MissionUnit unit, @Nullable UUID caller, boolean aboard) {
+  private RouteUnit unitFor(@NotNull MissionUnit unit, boolean aboard) {
     Ship ship = unit.getShip();
-    UUID ownerId = ship == null ? null : ship.getOwner().getId();
     return new RouteUnit(
         unit.getId(),
         unit.getName(),
         typeIdOf(unit),
         ship == null ? null : ship.getId(),
         ship == null ? null : peer(ship.getOwner()),
-        caller != null && caller.equals(ownerId),
         aboard);
   }
 

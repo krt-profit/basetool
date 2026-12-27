@@ -467,7 +467,7 @@ class MissionFlightsTest {
   void aStartJustAfterTheEndOfTheMissionIsRefused() {
     List<Object> answers = held(endOfMission(), startOrRefusal());
 
-    assertThat(answers.getLast()).isEqualTo(TradeRouteProblemCode.TRADE_ROUTE_BASE_NOT_USABLE);
+    assertThat(answers.getLast()).isEqualTo(TradeRouteProblemCode.TRADE_ROUTE_MISSION_FINISHED);
     assertThat(running()).isZero();
   }
 
@@ -475,7 +475,7 @@ class MissionFlightsTest {
   void aCompletedMissionStartsNoFlight() {
     jdbc.update("UPDATE mission SET status = 'COMPLETED' WHERE id = ?", world.missionId);
 
-    answers(TradeRouteProblemCode.TRADE_ROUTE_BASE_NOT_USABLE, () -> start(world.manager));
+    answers(TradeRouteProblemCode.TRADE_ROUTE_MISSION_FINISHED, () -> start(world.manager));
   }
 
   @Test

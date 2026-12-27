@@ -125,6 +125,8 @@ the one narrowing on a transition named in [versioning](versioning.md).
   - A request may carry `stopTimes`, the minutes a stop costs, in place of the member's own
     ([searching](resources/trade-routes.md#searching)).
   - `dataAt` in a job result, a saved route and the flight tells when the prices were last synced.
+  - `reasons` of a duration may hold `FACTORY_DRIVE_ASSUMED`: the ship counts with the factory drive
+    of its type ([the result](resources/trade-routes.md#the-result)).
   - `frozenShipValues` in a job and in a saved route tells that its ships keep values of a shared
     route, which `request` cannot carry ([the result](resources/trade-routes.md#the-result)).
   - A problem may carry `starSystems`, and `errors` also with `TRADE_ROUTE_UNKNOWN_REFERENCE`.

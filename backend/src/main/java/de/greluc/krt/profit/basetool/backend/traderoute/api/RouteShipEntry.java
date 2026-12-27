@@ -79,7 +79,7 @@ public record RouteShipEntry(
 
   /**
    * Replaces the ships by their type with explicit values, so that nothing leads to a member's ship
-   * or tells the money they set.
+   * or its loadout, or tells the money they set.
    *
    * @param type the ships' type
    * @param effective what each of them can do
@@ -87,7 +87,23 @@ public record RouteShipEntry(
    */
   @NotNull
   public RouteShipEntry frozen(@NotNull UUID type, @NotNull RouteShipValues effective) {
-    return new RouteShipEntry(type, count, null, null, reservedScu, null, null, effective);
+    return new RouteShipEntry(
+        type, count, null, null, reservedScu, null, null, effective.withoutLoadoutReasons());
+  }
+
+  /**
+   * Leaves out what explicit values, which were copied from somebody's ship, tell of its loadout:
+   * the reasons of an estimate, and the ship's own drive once the route flies a chosen one
+   * (REQ-TRADE-104).
+   *
+   * @return the entry, which keeps everything about a hangar ship
+   */
+  @NotNull
+  public RouteShipEntry withoutForeignLoadout() {
+    if (values == null) {
+      return this;
+    }
+    return quantumDriveId == null ? withValues(values.withoutLoadoutReasons()) : withoutOwnDrive();
   }
 
   /**

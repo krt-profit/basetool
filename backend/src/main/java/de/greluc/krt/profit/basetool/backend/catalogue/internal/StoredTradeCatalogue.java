@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CargoLoadingFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialCategory;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.PriceRowAges;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeCatalogueReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeCommodityFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeOfferFacts;
@@ -158,6 +159,12 @@ class StoredTradeCatalogue implements TradeCatalogueReader {
   @Override
   public List<TradeOfferFacts> offers() {
     return List.copyOf(trade.findOffers());
+  }
+
+  @NotNull
+  @Override
+  public PriceRowAges priceRowAges(@NotNull Instant freshSince, @NotNull Instant staleSince) {
+    return trade.countOffersByAge(freshSince, staleSince);
   }
 
   @NotNull

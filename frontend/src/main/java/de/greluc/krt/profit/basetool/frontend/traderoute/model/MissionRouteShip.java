@@ -35,6 +35,7 @@ import java.util.UUID;
  * @param startingCapital the aUEC it starts with, or {@code null} for unlimited
  * @param reservedScu the SCU it keeps free
  * @param plannedScu the hold the plan fills
+ * @param scuEstimated whether the ship's hold is an estimate
  * @param quantumDriveId the drive the manager chose, or {@code null} for the ship's own
  * @param drive the drive the plan counts with, or {@code null} when unknown or withheld
  * @param changes what became of it since the plan was stored
@@ -50,6 +51,7 @@ public record MissionRouteShip(
     Long startingCapital,
     int reservedScu,
     int plannedScu,
+    boolean scuEstimated,
     UUID quantumDriveId,
     RouteShipDrive drive,
     Set<String> changes) {}

@@ -931,7 +931,8 @@ It can be opened. A slot that differs, or that has a note or a mark of its own, 
   participant and the ship is assigned. The managers' ship picker shows no loadout and no value.
 - **There is no switch to hide a loadout.** Whoever wants to show nothing marks none as active and
   chooses none for a mission.
-- Views are live and hold no copy: a finished mission shows no loadout, and none is kept in it.
+- Views are live and hold no copy: a finished mission shows no loadout, and none is kept in it, except
+  the drive in a route's stored plan, for the ship's owner and admins (REQ-TRADE-104, REQ-TRADE-197).
 - Without a choice and an active loadout, the view says „kein aktives Loadout" and shows the values
   of the default loadout.
 - A dormant loadout is not shown to either circle.

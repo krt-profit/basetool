@@ -20,7 +20,9 @@
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.mission;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
+import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.kernel.Roles;
 import de.greluc.krt.profit.basetool.backend.mission.api.Mission;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionCrew;
@@ -34,6 +36,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteEdit;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteEditStop;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJob;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobChannel;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobStatus;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteReplanRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.RouteEdits;
@@ -49,6 +52,7 @@ import java.util.UUID;
 import java.util.function.Supplier;
 import org.awaitility.Awaitility;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.springframework.context.ApplicationContext;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -123,16 +127,35 @@ public final class MissionFlightWorld {
     unit.setName("Alpha");
     unit.setShipType(entities.find(ShipType.class, hauler));
     entities.persist(unit);
+    joinCrew(unit, pilotId);
+    entities.flush();
+    return unit;
+  }
+
+  private void joinCrew(@NotNull MissionUnit unit, @NotNull UUID memberId) {
+    EntityManager entities = context.getBean(EntityManager.class);
     MissionParticipant participant = new MissionParticipant();
-    participant.setMission(mission);
-    participant.setUser(entities.find(User.class, pilotId));
+    participant.setMission(unit.getMission());
+    participant.setUser(entities.find(User.class, memberId));
     entities.persist(participant);
     MissionCrew crew = new MissionCrew();
     crew.setMissionUnit(unit);
     crew.setParticipant(participant);
     entities.persist(crew);
-    entities.flush();
-    return unit;
+  }
+
+  /** Puts another member into the unit's crew, who owns none of its ships. */
+  @NotNull
+  JobOwner crewMate(@NotNull CommittedRows committed) {
+    UUID mate =
+        HangarFixtures.of(context)
+            .withTag("Mate" + UUID.randomUUID())
+            .withCommitted(committed)
+            .member("mate")
+            .getId();
+    transaction.executeWithoutResult(
+        _ -> joinCrew(context.getBean(EntityManager.class).find(MissionUnit.class, unitId), mate));
+    return web(mate);
   }
 
   @NotNull
@@ -169,6 +192,87 @@ public final class MissionFlightWorld {
     } finally {
       SecurityContextHolder.setContext(before);
     }
+  }
+
+  /**
+   * Lets the unit fly a ship of its type from the pilot's hangar, whose loadout brings a drive.
+   *
+   * @param drives commits the slot and the loadout
+   * @param drive the drive, or {@code null} to leave the slot empty
+   */
+  void flyPilotsShip(@NotNull FittedDrives drives, @Nullable UUID drive) {
+    drives.slotIn(hauler);
+    changePilotsShip(drives, drive);
+  }
+
+  /**
+   * Gives the unit another ship from the pilot's hangar, whose loadout brings a drive.
+   *
+   * @param drives commits the loadout
+   * @param drive the drive, or {@code null} to leave the slot empty
+   */
+  void changePilotsShip(@NotNull FittedDrives drives, @Nullable UUID drive) {
+    UUID ship =
+        HangarFixtures.of(context)
+            .ship(
+                context.getBean(UserRepository.class).findById(pilot.memberId()).orElseThrow(),
+                context.getBean(ShipTypeRepository.class).findById(hauler).orElseThrow())
+            .getId();
+    drives.fit(ship, drive);
+    market.publish();
+    jdbc.update("UPDATE mission_unit SET ship_id = ? WHERE id = ?", ship, unitId);
+  }
+
+  /**
+   * Computes the route for the unit's ship and stores the plan with it.
+   *
+   * @param chosenDrive the drive the manager picks, or {@code null} for the ship's own
+   */
+  void storePlan(@Nullable UUID chosenDrive) {
+    UUID job = plan(chosenDrive);
+    as(
+        manager,
+        () -> {
+          context
+              .getBean(MissionRouteService.class)
+              .replaceContent(
+                  manager,
+                  missionId,
+                  routeId,
+                  new MissionRouteContentRequest(new RouteBase(job, 0), 0L, List.of(unitId), null));
+          return true;
+        });
+  }
+
+  /**
+   * Computes the route for the unit's ship.
+   *
+   * @param chosenDrive the drive the manager picks, or {@code null} for the ship's own
+   * @return the job, which is completed
+   */
+  @NotNull
+  UUID plan(@Nullable UUID chosenDrive) {
+    RouteJobs jobs = context.getBean(RouteJobs.class);
+    MissionRoutePlanRequest fleet =
+        new MissionRoutePlanRequest(
+            List.of(new MissionFleetEntry(unitId, null, 0, chosenDrive)), null);
+    UUID job =
+        as(
+            manager,
+            () ->
+                context
+                    .getBean(MissionRouteJobs.class)
+                    .plan(manager, missionId, routeId, fleet)
+                    .id());
+    as(
+        manager,
+        () ->
+            Awaitility.await()
+                .pollInSameThread()
+                .until(
+                    () -> jobs.read(job, manager).status(),
+                    status -> status == RouteJobStatus.COMPLETED));
+    return job;
   }
 
   /** Takes the pilot off the unit's crew. */

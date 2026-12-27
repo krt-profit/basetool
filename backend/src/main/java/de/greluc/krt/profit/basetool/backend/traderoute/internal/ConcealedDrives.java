@@ -26,6 +26,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipValues;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
+import java.util.function.IntPredicate;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import org.jetbrains.annotations.NotNull;
@@ -74,6 +75,18 @@ public record ConcealedDrives(@NotNull @Unmodifiable Set<Integer> entries) {
   }
 
   /**
+   * Keeps what a reader may not see.
+   *
+   * @param hidden whether the loadout of an entry is hidden from them
+   * @return the rest to conceal
+   */
+  @NotNull
+  public ConcealedDrives where(@NotNull IntPredicate hidden) {
+    return new ConcealedDrives(
+        entries.stream().filter(hidden::test).collect(Collectors.toUnmodifiableSet()));
+  }
+
+  /**
    * Leaves the drives out of a request, also those another drive was chosen for.
    *
    * @param request the request
@@ -90,7 +103,8 @@ public record ConcealedDrives(@NotNull @Unmodifiable Set<Integer> entries) {
   }
 
   /**
-   * Leaves the drives out of what a route counts with.
+   * Leaves the loadouts and their drives out of what a route counts with; a drive chosen for the
+   * route stays.
    *
    * @param request the request the ships belong to
    * @param ships the ships
@@ -100,7 +114,6 @@ public record ConcealedDrives(@NotNull @Unmodifiable Set<Integer> entries) {
   @Unmodifiable
   public List<RouteJobShip> without(
       @NotNull RouteRequest request, @NotNull List<RouteJobShip> ships) {
-    Set<Integer> flown = flownIn(request);
     List<RouteShipEntry> asked = request.ships();
     List<Integer> entryOf =
         IntStream.range(0, asked.size())
@@ -108,11 +121,19 @@ public record ConcealedDrives(@NotNull @Unmodifiable Set<Integer> entries) {
             .flatMap(index -> Collections.nCopies(asked.get(index).ships(), index).stream())
             .toList();
     return IntStream.range(0, ships.size())
-        .mapToObj(position ->
-            flown.contains(entryOf.get(position))
-                ? ships.get(position).withoutDrive()
-                : ships.get(position))
+        .mapToObj(position -> {
+          int index = entryOf.get(position);
+          return entries.contains(index)
+              ? concealed(ships.get(position), asked.get(index))
+              : ships.get(position);
+        })
         .toList();
+  }
+
+  @NotNull
+  private static RouteJobShip concealed(@NotNull RouteJobShip ship, @NotNull RouteShipEntry entry) {
+    RouteJobShip told = ship.withLoadoutConcealed();
+    return entry.quantumDriveId() == null ? told.withoutDrive() : told;
   }
 
   /**

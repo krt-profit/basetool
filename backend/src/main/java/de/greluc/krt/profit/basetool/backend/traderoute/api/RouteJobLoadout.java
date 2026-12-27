@@ -29,7 +29,8 @@ import org.jetbrains.annotations.Unmodifiable;
 /**
  * What the loadout of a member's hangar ship means for a route.
  *
- * @param loadoutId the loadout that counts, or {@code null} for the default one
+ * @param loadoutId the loadout that counts, or {@code null} for the default one and for a reader
+ *     who may not see it
  * @param chosenGone whether the ship no longer has the chosen loadout, so the active one counts
  * @param standIns the slots a route depends on where the factory part counts (REQ-TRADE-016)
  */
@@ -37,6 +38,9 @@ public record RouteJobLoadout(
     @Nullable UUID loadoutId,
     boolean chosenGone,
     @NotNull @Unmodifiable List<StandInPart> standIns) {
+
+  /** What a reader who may not see the loadout gets: that the ship has one, and nothing of it. */
+  static final RouteJobLoadout CONCEALED = new RouteJobLoadout(null, false, List.of());
 
   /** Copies the slots. */
   public RouteJobLoadout {

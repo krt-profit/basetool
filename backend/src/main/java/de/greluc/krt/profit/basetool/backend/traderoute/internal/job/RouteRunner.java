@@ -23,6 +23,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobStatus;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobsUnavailableException;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteLiveSync;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteProperties;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.metrics.RouteJobOutcome;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -67,6 +68,7 @@ class RouteRunner implements SmartLifecycle {
   private final TradeRouteLiveSync liveSync;
   private final TradeRouteProperties properties;
   private final Clock clock;
+  private final JobTally tally;
   private final ConcurrentMap<UUID, LocalRun> runs = new ConcurrentHashMap<>();
   private final RunRounds leases = new RunRounds("lease renewal");
   private final RunRounds reports = new RunRounds("reporting");
@@ -208,6 +210,7 @@ class RouteRunner implements SmartLifecycle {
               .getWork()
               .run(local::improve, () -> local.isCancelled() || System.nanoTime() - start >= limit);
       if (!isCutShort(local, outcome)) {
+        tally.computed(local.getStarter(), Duration.ofNanos(System.nanoTime() - start));
         outcome = written(local, outcome);
       }
     } catch (RuntimeException e) {
@@ -242,13 +245,13 @@ class RouteRunner implements SmartLifecycle {
         .contains(local.id());
   }
 
-  private static boolean isCutShort(@NotNull LocalRun local, RouteWork.@NotNull Outcome outcome) {
-    return !outcome.complete() && local.isCancelled();
+  private static boolean isCutShort(@NotNull LocalRun local, RouteWork.@Nullable Outcome outcome) {
+    return local.isCancelled() && (outcome == null || !outcome.complete());
   }
 
   /** Stores the end; what cut a cancelled computation short takes care of its end itself. */
   private void finish(@NotNull LocalRun local, RouteWork.@Nullable Outcome outcome) {
-    if (outcome != null && isCutShort(local, outcome)) {
+    if (isCutShort(local, outcome)) {
       return;
     }
     UnaryOperator<RouteRun> end =
@@ -256,9 +259,23 @@ class RouteRunner implements SmartLifecycle {
     AtomicBoolean effective = new AtomicBoolean();
     persist(local, () -> effective.set(end(local, end)));
     if (effective.get()) {
+      tally.ended(() -> store.ticketsOf(local.id()), counted(outcome));
       insist(local, () -> tellEnd(local));
       runs.remove(local.id());
     }
+  }
+
+  @NotNull
+  private static RouteJobOutcome counted(RouteWork.@Nullable Outcome outcome) {
+    if (outcome == null) {
+      return RouteJobOutcome.FAILED;
+    }
+    if (!outcome.complete()) {
+      return RouteJobOutcome.DEADLINE;
+    }
+    return outcome.result().refusal() == null
+        ? RouteJobOutcome.COMPLETED
+        : RouteJobOutcome.NOT_FITTING;
   }
 
   /** Stores the end and tells whether this replica's end is the one that took effect. */
@@ -352,6 +369,7 @@ class RouteRunner implements SmartLifecycle {
     try {
       for (LocalRun local : runs.values()) {
         if (end(local, run -> run.aborted(clock.instant()))) {
+          tally.ended(() -> store.ticketsOf(local.id()), JobTally.outcomeOf(local.last()));
           tellEnd(local);
         }
       }

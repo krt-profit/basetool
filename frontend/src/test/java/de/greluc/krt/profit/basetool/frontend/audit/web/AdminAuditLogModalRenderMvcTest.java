@@ -141,6 +141,31 @@ class AdminAuditLogModalRenderMvcTest {
 
   @Test
   @WithMockUser(roles = "ADMIN")
+  void catalogueTab_namesTheJobOfATradeDataRun() throws Exception {
+    AuditEventDto row =
+        new AuditEventDto(
+            UUID.randomUUID(),
+            Instant.parse("2026-09-02T10:15:00Z"),
+            "CATALOGUE",
+            "CATALOGUE_SYNC_RUN_FINISHED",
+            "SYSTEM",
+            null,
+            "UEX",
+            null,
+            "status=SUCCESS job=prices",
+            null);
+    when(backendApiClient.get(anyString(), anyTypeRef()))
+        .thenReturn(new PageResponse<>(List.of(row), 0, 50, 1, 1, List.of()));
+    when(backendApiClient.get(anyString(), anyTypeRef(), any(Object[].class)))
+        .thenReturn(new PageResponse<>(List.of(row), 0, 50, 1, 1, List.of()));
+
+    assertThat(render("CATALOGUE"))
+        .doesNotContain(">CATALOGUE_SYNC_RUN_FINISHED<")
+        .containsPattern("class=\"audit-details\"[^>]*>status=SUCCESS job=prices<");
+  }
+
+  @Test
+  @WithMockUser(roles = "ADMIN")
   void bankTab_rendersTheClientFilterAndColumnToo() {
     when(backendApiClient.get(anyString(), anyTypeRef()))
         .thenReturn(new PageResponse<>(List.of(), 0, 50, 0, 0, List.of()));

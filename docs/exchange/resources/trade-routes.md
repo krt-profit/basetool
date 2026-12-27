@@ -198,8 +198,10 @@ filters simply leave no trade.
 - `duration.seconds` is `null` when the duration is unknown; `estimated` marks one that rests on an
   estimate. `reasons` holds the codes for either: `ORBIT_DISTANCE`, `SURROUNDING_POSITION`,
   `BODY_CENTRE`, `SURFACE_ARC`, `NO_DISTANCE`, `NO_PATH`, `NO_TUNNEL`, `DEFAULT_LOADING_VALUES`,
-  `MISSING_BOX_SIZES`, and for a ship `SUBSTITUTE_VALUES`, `STALE_LOADOUT_ENTRY` and
-  `EMPTY_LOADOUT_SLOT` (its quantum drive) and `CARGO_GRID_CAPACITY` (its hold).
+  `MISSING_BOX_SIZES`, and for a ship `SUBSTITUTE_VALUES`, `STALE_LOADOUT_ENTRY`,
+  `EMPTY_LOADOUT_SLOT` and `FACTORY_DRIVE_ASSUMED` (its quantum drive) and `CARGO_GRID_CAPACITY`
+  (its hold). With `FACTORY_DRIVE_ASSUMED` the ship counts with the drive its type leaves the factory
+  with.
 - `stops[].trades` tells what is bought and sold there; `lots` is the cargo plan, each lot from one
   stop to another. `scuPerShip` follows the order of the job's `ships`.
 - `stops[].loadingModes` tells how the ships load and unload there. `autoLoadFee` is what the

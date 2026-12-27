@@ -1,0 +1,84 @@
+rule_files:
+  - ../alerts/business.yml
+
+evaluation_interval: 5m
+
+tests:
+  - name: fires - one replica's data is older than two hours, the other reads on
+    interval: 1m
+    input_series:
+      - series: 'basetool_traderoute_enabled{job="basetool-backend",instance="backend:11271"}'
+        values: "1x90"
+      - series: 'basetool_traderoute_enabled{job="basetool-backend",instance="backend-2:11271"}'
+        values: "1x90"
+      - series: 'basetool_traderoute_snapshot_age_seconds{job="basetool-backend",instance="backend:11271"}'
+        values: "7300+60x90"
+      - series: 'basetool_traderoute_snapshot_age_seconds{job="basetool-backend",instance="backend-2:11271"}'
+        values: "300x90"
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: TradeRouteSnapshotStale
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: TradeRouteSnapshotStale
+        exp_alerts:
+          - exp_labels:
+              severity: "warning"
+              job: "basetool-backend"
+              instance: "backend:11271"
+            exp_annotations:
+              summary: "Route data stale >2h (backend:11271)"
+              description: "The backend replica backend:11271 has not been able to read the route data for more than 2 hours, or never was, although the route tool is on. New searches and edit steps on it have already been failing for up to about 2 hours, since 15 minutes after the last good read at the latest; TradeRouteJobFailures does not see that, because no job starts. The panel 'Snapshot age per replica' of the dashboard Trade routes shows it earlier, above 15 minutes, and so does the backend log, every minute: 'Could not build the route data'."
+
+  - name: fires - the tool is on and the replica has no data
+    interval: 1m
+    input_series:
+      - series: 'basetool_traderoute_enabled{job="basetool-backend",instance="backend:11271"}'
+        values: "1x90"
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: TradeRouteSnapshotStale
+        exp_alerts:
+          - exp_labels:
+              severity: "warning"
+              job: "basetool-backend"
+              instance: "backend:11271"
+            exp_annotations:
+              summary: "Route data stale >2h (backend:11271)"
+              description: "The backend replica backend:11271 has not been able to read the route data for more than 2 hours, or never was, although the route tool is on. New searches and edit steps on it have already been failing for up to about 2 hours, since 15 minutes after the last good read at the latest; TradeRouteJobFailures does not see that, because no job starts. The panel 'Snapshot age per replica' of the dashboard Trade routes shows it earlier, above 15 minutes, and so does the backend log, every minute: 'Could not build the route data'."
+
+  - name: silent - the data is exactly two hours old
+    interval: 1m
+    input_series:
+      - series: 'basetool_traderoute_enabled{job="basetool-backend",instance="backend:11271"}'
+        values: "1x90"
+      - series: 'basetool_traderoute_snapshot_age_seconds{job="basetool-backend",instance="backend:11271"}'
+        values: "7200x90"
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: TradeRouteSnapshotStale
+        exp_alerts: []
+
+  - name: silent - the data is read again within its age
+    interval: 1m
+    input_series:
+      - series: 'basetool_traderoute_enabled{job="basetool-backend",instance="backend:11271"}'
+        values: "1x90"
+      - series: 'basetool_traderoute_snapshot_age_seconds{job="basetool-backend",instance="backend:11271"}'
+        values: "900x90"
+    alert_rule_test:
+      - eval_time: 60m
+        alertname: TradeRouteSnapshotStale
+        exp_alerts: []
+
+  - name: silent - the tool is off, whatever the age reads
+    interval: 1m
+    input_series:
+      - series: 'basetool_traderoute_enabled{job="basetool-backend",instance="backend:11271"}'
+        values: "0x90"
+      - series: 'basetool_traderoute_snapshot_age_seconds{job="basetool-backend",instance="backend:11271"}'
+        values: "90000x90"
+    alert_rule_test:
+      - eval_time: 60m
+        alertname: TradeRouteSnapshotStale
+        exp_alerts: []

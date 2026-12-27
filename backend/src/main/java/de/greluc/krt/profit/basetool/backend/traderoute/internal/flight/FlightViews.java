@@ -81,9 +81,11 @@ class FlightViews {
     FlightState state = loaded.state();
     Map<UUID, String> names = namesOf(state);
     MissionFlightDesk.Seat seat =
-        flight.isOfMission() ? missions.seatOf(flight.flownRouteId(), flight.getFleet()) : null;
-    boolean isOpen = seat == null || seat.seesEquipment();
-    ConcealedDrives concealed = isOpen ? ConcealedDrives.NONE : flight.loadoutDrives();
+        flight.isOfMission()
+            ? missions.seatOf(
+                flight.flownRouteId(), flight.getFleet(), flight.getShips(), flight.loadoutDrives())
+            : null;
+    ConcealedDrives concealed = seat == null ? ConcealedDrives.NONE : seat.concealed();
     List<RouteJobShip> told = concealed.without(plan.getRequest(), flight.getShips());
     Map<UUID, UserReferenceDto> tickers = tickersOf(loaded);
     return new MemberFlight(
@@ -110,7 +112,11 @@ class FlightViews {
             .sorted(FLYING_ORDER)
             .map(loading -> describe(loading, names, tickers))
             .toList(),
-        shipsOf(flight, state, names, isOpen),
+        shipsOf(
+            state,
+            seat == null ? ships.today(flight) : FlightShips.Today.of(seat.ships()),
+            names,
+            concealed),
         RouteDescriber.money(state.done().earned()),
         RouteDescriber.money(state.all().planned()),
         RouteDescriber.money(state.done().aboardCost()),
@@ -176,11 +182,10 @@ class FlightViews {
 
   @NotNull
   private List<FlightShip> shipsOf(
-      @NotNull Flight flight,
       @NotNull FlightState state,
+      @NotNull FlightShips.Today today,
       @NotNull Map<UUID, String> names,
-      boolean isOpen) {
-    FlightShips.Today today = ships.today(flight);
+      @NotNull ConcealedDrives concealed) {
     List<ShipAccount> accounts = state.done().ships();
     List<@Nullable Long> cash = state.cashAtHand();
     return IntStream.range(0, accounts.size())
@@ -190,7 +195,7 @@ class FlightViews {
               atHand == null ? null : RouteDescriber.money(atHand),
               cargoOf(accounts.get(ship), names),
               today.gone().contains(ship),
-              isOpen && today.changed().contains(ship));
+              today.changed().contains(ship) && !concealed.entries().contains(ship));
         })
         .toList();
   }

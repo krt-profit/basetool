@@ -35,24 +35,21 @@ import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
-import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.servlet.ModelAndView;
 
 /**
  * The pages of the route tool: the planner, the list "Routen", the page of a unit or a shared route
- * and the stop ratings (REQ-TRADE-072, REQ-TRADE-107, REQ-TRADE-108, REQ-TRADE-129). While the tool
- * is switched off each of them answers 404 with the reason (REQ-TRADE-168).
+ * and the stop ratings (REQ-TRADE-072, REQ-TRADE-107, REQ-TRADE-108, REQ-TRADE-129). {@link
+ * TradeRoutePageGate} closes them while the tool is switched off (REQ-TRADE-168).
  */
 @Controller
 @UsesLayoutModel
@@ -88,16 +85,13 @@ public class TradeRoutePageController {
   private final TradeRouteFeatureState featureState;
 
   /**
-   * Refuses every page while the tool is switched off, and names the member's live-sync room.
+   * Names the member's live-sync room.
    *
    * @param principal the signed-in member
    * @return the room, or {@code null} without a member id
    */
   @ModelAttribute("routesLiveSyncTopic")
   public @Nullable String liveSyncTopic(@AuthenticationPrincipal @Nullable OidcUser principal) {
-    if (!featureState.isOn()) {
-      throw new TradeRoutesSwitchedOffException();
-    }
     String memberId = CurrentUser.userIdText(principal);
     return memberId == null ? null : LiveSyncTopicClass.TRADE_ROUTES_OWN.topic(memberId);
   }
@@ -225,18 +219,5 @@ public class TradeRoutePageController {
   public String ratedPlace(@PathVariable @NotNull UUID placeId, @NotNull Model model) {
     model.addAttribute("placeId", placeId);
     return "traderoute/rating-place";
-  }
-
-  /**
-   * Answers a page while the tool is switched off.
-   *
-   * @return the 404 page with the reason
-   */
-  @NotNull
-  @ExceptionHandler(TradeRoutesSwitchedOffException.class)
-  public ModelAndView switchedOff() {
-    ModelAndView page = new ModelAndView("error/404", HttpStatus.NOT_FOUND);
-    page.addObject("lostReasonKey", "error.traderoute.disabled");
-    return page;
   }
 }
