@@ -421,7 +421,7 @@
             100dvh - var(--krt-header-height, 0px) - var(--krt-footer-height, 0px) -
                 var(--krt-tabbar-height)
         );
-        min-height: 13.5rem;
+        min-height: 13rem;
         background-color: var(--surface-canvas);
         container: map-page / size;
     }
