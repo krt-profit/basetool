@@ -671,7 +671,7 @@
     /* Keeps an ordinary word of a name whole, which the rule above would let the table break. */
     @media (width > 768px) {
         #route-lists td:has(> .row-link:not([data-flight-entry])) {
-            min-width: 8.5rem;
+            min-width: 8.25rem;
         }
     }
 
