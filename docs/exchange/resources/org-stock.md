@@ -183,6 +183,36 @@ Every op names its pool in `unit`. An op on a pool whose unit the member is not 
 direct member of, on a personal entry, or on an entry of another pool is rejected `NOT_PERMITTED`
 and changes nothing. Use the entries' `id` and `version` from the [entries](#entries).
 
+### A repeated change set
+
+When the answer to a change set is lost, send the same set again under the same `Idempotency-Key`,
+for up to 7 days:
+
+- When the first request applied at least one op, you get its result, and nothing is booked again. The
+  gateway adds `Idempotency-Replayed: true` only while it still holds the answer itself, for 1 hour.
+- When the first request still runs, the gateway answers `409 IDEMPOTENCY_IN_PROGRESS` at once as
+  long as it waits for that request itself. After that the repeat waits for the first request; if
+  that takes too long, the answer is `409 PESSIMISTIC_LOCK`. The repeat booked nothing in either case,
+  so try again after a short wait.
+- When the first request failed or never arrived, the set runs now.
+- When the first request applied nothing, you get the same answer again for 1 hour if the gateway
+  still holds that answer; otherwise the set runs now. Use a new key to have it evaluated again at
+  once. Nothing can be booked twice in either case.
+- When the member had to confirm the set in the browser and did so, you get the result of the
+  confirmed set. Repeat it under the key of the request that was held first: a held set you sent again
+  under another key is still confirmed under the first one.
+
+The result is the one of the first request, also after the member undid the write, after somebody
+changed or removed the entries, or after the member lost the unit or the right to write to its pool.
+To know what is in the pool, read the [entries](#entries).
+
+A repeat the gateway relays counts each of its ops against the daily write quota again. When they do
+not fit, it is `429 QUOTA_EXCEEDED`; send it again after `Retry-After`, under the same key.
+
+Another change set under the key is `422 IDEMPOTENCY_KEY_REUSED` and books nothing. If you meant to
+repeat a request, read the entries before you send anything under a new key. After the 7 days the set
+runs as a new one: read the entries first. A `dryRun` keeps no key for 7 days.
+
 ### The roster
 
 `GET /exchange/v1/org-stock/members?unit=<unit id>`, scope `exchange.orgstock.write`: the members a

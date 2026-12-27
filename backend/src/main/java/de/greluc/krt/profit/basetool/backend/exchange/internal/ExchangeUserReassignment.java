@@ -30,10 +30,10 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * The exchange's part of the account merge: installations, ship links and refinery-order keys
- * follow the member, the revocation, change feed, journal, bulk-undo and fingerprint rows stay with
- * the act. Of two live keys alike, the one whose order still exists is kept; a retired key always
- * moves.
+ * The exchange's part of the account merge: installations, ship links, refinery-order keys and the
+ * writes kept under an idempotency key follow the member, the revocation, change feed, journal,
+ * bulk-undo and fingerprint rows stay with the act. Of two live refinery-order keys alike, the one
+ * whose order still exists is kept; a retired key always moves.
  */
 @Component
 public class ExchangeUserReassignment extends OwnedRowsReassignment {
@@ -59,11 +59,8 @@ public class ExchangeUserReassignment extends OwnedRowsReassignment {
             OwnedRows.deduped(
                 "exchange_ship_link", "user_id", "client_id", "installation_key", "external_id"),
             OwnedRows.deduped(
-                "exchange_refinery_order_link",
-                "user_id",
-                "client_id",
-                "client_key",
-                "retired_at")),
+                "exchange_refinery_order_link", "user_id", "client_id", "client_key", "retired_at"),
+            OwnedRows.deduped("exchange_keyed_write", "user_id", "client_id", "idempotency_key")),
         List.of(
             "exchange_client_revocation.user_id",
             "exchange_change.user_id",

@@ -135,6 +135,9 @@ public interface PersonalDataExportSection {
     /** 90 days (REQ-XCH-013, REQ-XCH-022, REQ-XCH-034). */
     EXCHANGE_NINETY_DAYS,
 
+    /** Seven days after the write (REQ-XCH-045). */
+    EXCHANGE_SEVEN_DAYS,
+
     /** While connected, then 90 days after the disconnection (REQ-XCH-035). */
     CONNECTION,
 

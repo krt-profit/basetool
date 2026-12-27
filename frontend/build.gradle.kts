@@ -2067,6 +2067,32 @@ val testHiddenLoanersJs =
     )
   }
 
+val testConnectedAppsConfirmJs =
+  registerNodeScriptTest(
+    "testConnectedAppsConfirmJs",
+    "Regression tests for the confirmation page of a held change set: what the member reads after each refusal.",
+    "scripts/connected-apps-confirm.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(
+      layout.projectDirectory.file(
+        "src/main/resources/static/js/exchange/connected-apps-confirm.js",
+      ),
+    )
+    inputs.file(
+      layout.projectDirectory.file(
+        "src/main/resources/static/js/exchange/connected-apps-hidden-loaners.js",
+      ),
+    )
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-i18n.js"),
+    )
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-localised-name.js"),
+    )
+  }
+
 val testOwnerPickerJs =
   registerNodeScriptTest(
     "testOwnerPickerJs",
@@ -2376,6 +2402,7 @@ tasks.named("check").configure {
     testShipDataConceptJs,
     testShipDataLiveSyncJs,
     testHiddenLoanersJs,
+    testConnectedAppsConfirmJs,
     testOwnerPickerJs,
     testOrdersDetailInventoryJs,
     testOrdersDetailProductionJs,

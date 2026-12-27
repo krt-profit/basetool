@@ -59,6 +59,7 @@
       "EXCHANGE_NINETY_DAYS" : "90 Tage.",
       "SHIP_LINK" : "Bis das Schiff gelöscht wird, spätestens mit deinem Konto.",
       "CLIENT_ORDER_KEY" : "Solange der Raffinerieauftrag besteht, danach bis kein Änderungsprotokoll mehr darauf verweist, höchstens 90 Tage länger.",
+      "EXCHANGE_SEVEN_DAYS" : "7 Tage und bis zu einen Tag länger.",
       "UNLINKED_ON_DELETION" : "Bis zur Löschung deines Kontos; danach ohne Bezug zu dir erhalten.",
       "NOTIFICATION_WINDOWS" : "Gelesen 90 Tage nach dem Lesen, ungelesen 180 Tage nach der Erstellung.",
       "REASSIGNED_ON_DELETION" : "Bis zur Löschung deines Kontos; danach einem Administrator zugeordnet, damit die Organisationshistorie lesbar bleibt.",
@@ -501,6 +502,20 @@
       "refinery_order_id" : "<uuid>",
       "created_at" : "<instant>",
       "retired_at" : null
+    } ],
+    "truncated" : false
+  }, {
+    "key" : "exchangeKeyedWrites",
+    "right" : "ART_15",
+    "activity" : "CONNECTED_APPLICATIONS",
+    "retention" : "EXCHANGE_SEVEN_DAYS",
+    "sources" : [ "SYSTEM", "CONNECTED_APPLICATION" ],
+    "rows" : [ {
+      "client_id" : "zzz-export-client",
+      "idempotency_key" : "request-1",
+      "content_hash" : "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "result" : "{\"applied\":1}",
+      "recorded_at" : "<instant>"
     } ],
     "truncated" : false
   }, {

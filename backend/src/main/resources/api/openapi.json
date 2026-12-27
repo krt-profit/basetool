@@ -102190,6 +102190,10 @@
             "maxLength" : 64,
             "minLength" : 0
           },
+          "idempotencyKey" : {
+            "type" : "string",
+            "pattern" : "[A-Za-z0-9._~-]{8,128}"
+          },
           "installationKey" : {
             "type" : "string",
             "maxLength" : 64,

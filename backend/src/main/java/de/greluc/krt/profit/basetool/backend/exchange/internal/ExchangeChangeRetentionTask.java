@@ -34,7 +34,9 @@ import org.springframework.stereotype.Component;
  * Nightly purge of the exchange change feed's entries, and so its tombstones, of the exchange write
  * journal and of the ended bulk undo runs past their retention of {@code
  * app.exchange.change-retention.max-age} (default 90 days, REQ-XCH-013, REQ-XCH-022, REQ-XCH-034),
- * then of the refinery-order keys of gone orders neither of the two refers to any more.
+ * then of the refinery-order keys of gone orders neither of the two refers to any more, and of the
+ * writes kept under their idempotency key past {@code
+ * app.exchange.change-retention.keyed-write-max-age} (default 7 days, REQ-XCH-045).
  */
 @Component
 @ConditionalOnProperty(
@@ -50,6 +52,7 @@ public class ExchangeChangeRetentionTask {
   private final ExchangeJournalService journalService;
   private final ExchangeBulkUndoService bulkUndoService;
   private final ExchangeRefineryOrderKeys refineryOrderKeys;
+  private final ExchangeKeyedWrites keyedWrites;
   private final ExchangeChangeRetentionProperties properties;
   private final TaskMetrics taskMetrics;
   private final Clock clock = Clock.systemUTC();
@@ -66,8 +69,8 @@ public class ExchangeChangeRetentionTask {
   /**
    * Runs one purge.
    *
-   * @return the number of change entries, journal entries, bulk undo runs and refinery-order keys
-   *     deleted
+   * @return the number of change entries, journal entries, bulk undo runs, refinery-order keys and
+   *     keyed writes deleted
    */
   private int purge() {
     Instant now = clock.instant();
@@ -76,14 +79,16 @@ public class ExchangeChangeRetentionTask {
     int writes = journalService.purgeRecordedBefore(cutoff);
     int runs = bulkUndoService.purgeFinishedBefore(cutoff);
     int keys = refineryOrderKeys.purgeUnreferenced();
+    int keyed = keyedWrites.purgeRecordedBefore(now.minus(properties.keyedWriteMaxAge()));
     log.info(
-        "Exchange retention: {} change entries, {} journal entries, {} bulk undo runs and {}"
-            + " refinery-order keys purged.",
+        "Exchange retention: {} change entries, {} journal entries, {} bulk undo runs, {}"
+            + " refinery-order keys and {} keyed writes purged.",
         changes,
         writes,
         runs,
-        keys);
-    return changes + writes + runs + keys;
+        keys,
+        keyed);
+    return changes + writes + runs + keys + keyed;
   }
 
   /**

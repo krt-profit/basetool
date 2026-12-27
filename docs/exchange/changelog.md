@@ -3,6 +3,15 @@
 Changes to the Exchange API contract, newest first. Every change within `v1` is additive, except
 the one narrowing on a transition named in [versioning](versioning.md).
 
+## 2026-12-26
+
+- **Fixed: a repeated org-stock change set is booked once.** Until now a repeat under the same
+  `Idempotency-Key` could book a second time when the first answer was lost on the way or timed
+  out. The server now keeps the key of a change set that applied at least one op for 7 days with its
+  result and answers the repeat with it, also after the member confirmed the set in the browser.
+  Another change set under the key is `422 IDEMPOTENCY_KEY_REUSED`. No schema changes
+  ([org stock](resources/org-stock.md#a-repeated-change-set)).
+
 ## 2026-12-24
 
 - **New: the cargo of a ship by purpose.** Rows of the catalogue domain `ships` carry

@@ -192,14 +192,16 @@ class ExchangeBackendClientTest {
     backend.answerJson("{}");
     backend.answerJson("{}");
     ConnectedAppMassChangeRequestDto request =
-        new ConnectedAppMassChangeRequestDto("fleet-tool", "inst-1", "stock", "{}", SINCE);
+        new ConnectedAppMassChangeRequestDto(
+            "fleet-tool", "inst-1", "org-stock", "{}", SINCE, "request-1");
 
     client.previewMassChange(request);
     client.confirmMassChange(request);
 
     String body =
-        "{\"clientId\":\"fleet-tool\",\"installationKey\":\"inst-1\",\"resource\":\"stock\","
-            + "\"changeSet\":\"{}\",\"stagedAt\":\"2026-09-01T10:15:30Z\"}";
+        "{\"clientId\":\"fleet-tool\",\"installationKey\":\"inst-1\",\"resource\":\"org-stock\","
+            + "\"changeSet\":\"{}\",\"stagedAt\":\"2026-09-01T10:15:30Z\","
+            + "\"idempotencyKey\":\"request-1\"}";
     backend.expect("POST", "/api/v1/connected-apps/mass-changes/preview", body);
     backend.expect("POST", "/api/v1/connected-apps/mass-changes/confirm", body);
   }

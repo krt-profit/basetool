@@ -110,9 +110,9 @@ public class ExchangeRelay {
   public static final String CONNECTED_AT_HEADER = "X-Exchange-Connected-At";
 
   /**
-   * The header carrying the client's {@code Idempotency-Key} of a bank raise or a job-order create,
-   * which the idempotency filter admitted, so the backend can answer a retry with what it created
-   * first (REQ-BXCH-004, REQ-OXCH-004).
+   * The header carrying the client's {@code Idempotency-Key} of a bank raise, a job-order create or
+   * an org-stock change set, which the idempotency filter admitted, so the backend can answer a
+   * retry with what it wrote first (REQ-BXCH-004, REQ-OXCH-004, REQ-XCH-045).
    */
   public static final String IDEMPOTENCY_KEY_HEADER = "X-Exchange-Idempotency-Key";
 
@@ -161,7 +161,9 @@ public class ExchangeRelay {
           CATALOG_VERSION_EXPIRED,
           HttpStatus.GONE.value(),
           CATALOG_NOT_READY,
-          HttpStatus.SERVICE_UNAVAILABLE.value());
+          HttpStatus.SERVICE_UNAVAILABLE.value(),
+          ExchangeRefusals.IDEMPOTENCY_KEY_REUSED,
+          HttpStatus.UNPROCESSABLE_CONTENT.value());
 
   /**
    * The ceiling on a backend answer the relay reads; the relay client's own cap, {@code
@@ -237,6 +239,11 @@ public class ExchangeRelay {
                   "PESSIMISTIC_LOCK",
                   "Another write held an entry the change set needs; nothing was applied, retry"
                       + " it."),
+              Map.entry(
+                  ExchangeRefusals.IDEMPOTENCY_KEY_REUSED,
+                  "This Idempotency-Key belongs to a request with other content; this request wrote"
+                      + " nothing. If it was meant as a repeat, read the entries first and send"
+                      + " only what is missing under a new key."),
               Map.entry(
                   HANGAR_LOANERS_BUSY,
                   "A catalogue update holds the member's ships and loaners; nothing was applied,"
@@ -436,7 +443,7 @@ public class ExchangeRelay {
 
   /**
    * Relays one write together with the client's {@code Idempotency-Key}, which the backend keeps
-   * with what the write created, so a retry after a lost answer finds it (REQ-BXCH-004).
+   * with what the write did, so a retry after a lost answer finds it (REQ-BXCH-004, REQ-XCH-045).
    *
    * @param method the method
    * @param backendPath the backend path
@@ -536,6 +543,7 @@ public class ExchangeRelay {
    * @param body the change set
    * @param context what the gate established
    * @param acceptLanguage the caller's {@code Accept-Language}, or {@code null}
+   * @param idempotencyKey the key the idempotency filter admitted, or {@code null} to relay none
    * @return the backend's answer as the exchange contract allows it, or {@code 503 RELAY_BUSY}
    */
   public @NotNull Result forwardLarge(
@@ -543,13 +551,14 @@ public class ExchangeRelay {
       @NotNull String backendPath,
       @NotNull JsonNode body,
       @NotNull ExchangeRequestContext context,
-      @Nullable String acceptLanguage) {
+      @Nullable String acceptLanguage,
+      @Nullable String idempotencyKey) {
     if (!largeChangeSets.tryAcquirePermission()) {
       refusals.count(ExchangeRefusals.RELAY_BUSY, context.clientId());
       return Result.busy();
     }
     try {
-      return forward(method, backendPath, body, context, acceptLanguage);
+      return forward(method, backendPath, body, context, acceptLanguage, idempotencyKey);
     } finally {
       largeChangeSets.onComplete();
     }
