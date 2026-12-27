@@ -174,7 +174,8 @@ public record TradeRouteProperties(
    * @param halfLife after which time a report weighs half
    * @param lifetimeHalfLives after how many half-lives a report stops counting
    * @param minMembers from how many members on an aggregate and its distribution are shown
-   * @param reportBudget how many reports a member may make within an hour on the web
+   * @param reportBudget how many reports a member may make within an hour, on the web and through
+   *     connected applications together
    * @param cleanupCron when the ended reports are deleted, as a cron expression in UTC; {@code -}
    *     switches the cleanup off
    */

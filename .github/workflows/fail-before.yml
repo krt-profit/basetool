@@ -49,5 +49,5 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           PR_TITLE: ${{ github.event.pull_request.title }}
         run: >-
-          python3 scripts/ci-fail-before.py
+          python3 scripts/ci-fail-before.py --budget-minutes 45
           --base "$BASE_SHA" --head "$HEAD_SHA" --title "$PR_TITLE"
