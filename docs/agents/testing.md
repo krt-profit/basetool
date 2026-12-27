@@ -14,8 +14,9 @@ The full test rules, above all the credential rule for tests and local stacks.
 - **No test class keeps the production class graph in a static field.** Read it through
   `ModuleSubjects.importBackendMainClasses()` in the test or in an instance field: with its rules
   evaluated the graph takes about 400 MB, which the Spring contexts of the same JVM need. After
-  `ApplicationModules.of`, call `ModulithGraphs.release()` in `@AfterAll`. A fixture package of its
-  own may stay static (`ProductionGraphReleaseTest`).
+  `ApplicationModules.of` or `new Documenter(Class)`, call `ModulithGraphs.release()` in an
+  `@AfterAll`. A class that imports planted fixtures itself goes onto the list of
+  `ProductionGraphReleaseTest`, which checks this and names the shapes it does not see.
 - **Use only throwaway credentials for tests and local verification stacks**, including unit tests,
   integration tests and manually started stacks. Keep production and shared credentials out of
   worktrees, logs, volumes, screenshots and backups. This covers database, SMTP, Keycloak and OIDC

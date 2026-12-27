@@ -72,11 +72,12 @@ rebooking and transfer notices to focused services; org-stock planning and execu
 sealed plan model beneath the change-set adapter. Mission HTTP handlers are grouped by core,
 schedule, roster, units/crew and steps/objectives while retaining every route, gate, transaction
 and section-version contract. The route/gate inventory is pinned by `MissionHttpRoutesParityTest`.
-Equivalent production bytecode imports use one class-loader-local `ModuleSubjects` graph; planted
-fixtures retain independent imports and every architecture selection floor remains binding. No test
-class keeps a production graph in a static field, and a class that imports through Spring Modulith
-empties Modulith's caches after its last test, so the heap a graph takes is free for the Spring
-contexts of the same test JVM (`ProductionGraphReleaseTest`).
+Production bytecode is imported by `ModuleSubjects` only, as one graph the test classes of a JVM
+share until memory pressure clears it; the next caller then imports it again. Planted fixtures
+retain independent imports and every architecture selection floor remains binding. No static field
+is filled from the shared graph, and a class that imports through Spring Modulith empties Modulith's
+caches in an `@AfterAll`. `ProductionGraphReleaseTest` checks this on the compiled test classes and
+names the shapes it does not see.
 Test graphs construct real collaborators through explicit constructors (ADR-0365).
 
 ### REQ-MOD-002 — Every class belongs to exactly one module; no dead rule; unique simple names

@@ -55,8 +55,9 @@ public final class ModuleSubjects {
   /**
    * Imports the backend's production classes, generated MapStruct implementations included.
    *
-   * <p>Calls share one graph while a caller holds it or the heap has room for it. The graph takes
-   * about 400 MB once its rules are evaluated, so no caller keeps it in a static field.
+   * <p>Calls share one graph while a caller holds the returned {@code JavaClasses} or the heap has
+   * room for it; a later call imports it again. The graph takes about 400 MB once its rules are
+   * evaluated, so no caller keeps it in a static field.
    *
    * @return every class compiled from the backend's main source set
    */

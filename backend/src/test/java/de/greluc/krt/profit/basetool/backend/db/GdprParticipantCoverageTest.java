@@ -22,7 +22,6 @@ package de.greluc.krt.profit.basetool.backend.db;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.tngtech.archunit.core.domain.JavaClass;
-import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.domain.JavaMethodCall;
 import de.greluc.krt.profit.basetool.backend.architecture.ModuleSubjects;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
@@ -91,8 +90,6 @@ class GdprParticipantCoverageTest {
       Pattern.compile(
           "\\b(?:where|or)\\s+(?:([a-z_][a-z0-9_]*)\\.)?([a-z_][a-z0-9_]*)\\s*=\\s*(?:cast\\(\\s*)?"
               + ":userid\\b");
-
-  private final JavaClasses production = ModuleSubjects.importBackendMainClasses();
 
   private static final Pattern FIRST_FROM = Pattern.compile("\\bfrom\\s+([a-z_][a-z0-9_]*)");
 
@@ -473,9 +470,9 @@ class GdprParticipantCoverageTest {
     return gaps;
   }
 
-  private Set<String> missingDeletionCalls(Map<String, DeletionStep> steps) {
+  private static Set<String> missingDeletionCalls(Map<String, DeletionStep> steps) {
     Set<String> calls = new TreeSet<>();
-    for (JavaClass type : production) {
+    for (JavaClass type : ModuleSubjects.importBackendMainClasses()) {
       if (type.isEquivalentTo(UserDeletionService.class)
           || (!type.isInterface() && type.isAssignableTo(UserErasureParticipant.class))) {
         for (JavaMethodCall call : type.getMethodCallsFromSelf()) {

@@ -21,62 +21,116 @@ package de.greluc.krt.profit.basetool.backend.architecture;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
-import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
 import de.greluc.krt.profit.basetool.architecturefixture.modulith.ModulithFixtureApplication;
 import de.greluc.krt.profit.basetool.backend.BackendApplication;
 import java.io.IOException;
+import java.lang.classfile.Attributes;
+import java.lang.classfile.ClassFile;
+import java.lang.classfile.ClassModel;
+import java.lang.classfile.CodeElement;
+import java.lang.classfile.MethodModel;
+import java.lang.classfile.Opcode;
+import java.lang.classfile.instruction.FieldInstruction;
+import java.lang.classfile.instruction.InvokeInstruction;
+import java.lang.reflect.AccessFlag;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.TreeSet;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.modulith.core.ApplicationModules;
+import org.springframework.modulith.docs.Documenter;
 
-/** No test class keeps the production class graph reachable after its last test. */
+/**
+ * No test class keeps the production class graph after its last test, read from the compiled test
+ * classes: only {@link ModuleSubjects} imports production classes, no static member hands the graph
+ * on, and whoever imports through Spring Modulith empties its caches in an {@code @AfterAll}.
+ *
+ * <p>Not seen: a production import by one of the {@link #IMPORTERS}, and a static field filled
+ * through a supplier or through a static method that returns the graph inside another type.
+ */
 class ProductionGraphReleaseTest {
 
-  private static final Path TEST_CLASSES = Path.of("build/classes/java/test");
+  /** The one production import, and the classes that import planted fixtures only. */
+  private static final List<String> IMPORTERS =
+      List.of(
+          "ArchitectureRuleFailureTest",
+          "architecture/BankAccessPolicyRulesTest",
+          "architecture/CacheGuardRulesTest",
+          "architecture/CacheableEntityRulesTest",
+          "architecture/DomainMapChecksTest",
+          "architecture/GatedSelfInvocationTest",
+          "architecture/ListenerAndObserverRulesTest",
+          "architecture/MassAssignmentGuardTest",
+          "architecture/ModuleSubjects",
+          "architecture/StockWriteOwnershipTest",
+          "architecture/TenancyGuardTest",
+          "architecture/TradeRouteArchitectureTest",
+          "architecture/fixture/P4kRunViewFixtures",
+          "db/TableOwnershipTest",
+          "web/PageCeilingTest");
 
-  private static final int TEST_CLASS_FLOOR = 2000;
+  private static final String BACKEND = "de/greluc/krt/profit/basetool/backend/";
+  private static final String IMPORT =
+      "com/tngtech/archunit/core/importer/ClassFileImporter.<init>";
+  private static final String GRAPH = BACKEND + "architecture/ModuleSubjects.importBackendMain";
+  private static final String MODULES = "org/springframework/modulith/core/ApplicationModules.of(";
+  private static final String DOCUMENTER =
+      "org/springframework/modulith/docs/Documenter.<init>(Ljava/lang/Class;";
+  private static final String RELEASE = BACKEND + "architecture/ModulithGraphs.release(";
+  private static final String AFTER_ALL = "Lorg/junit/jupiter/api/AfterAll;";
 
-  private static final String SELF = ProductionGraphReleaseTest.class.getName().replace('.', '/');
+  private final Map<String, ClassModel> types = new TreeMap<>();
 
-  @Test
-  void noTestClassKeepsTheProductionGraphInAStaticField() throws IOException {
-    ProductionGraphHolders holders = ProductionGraphHolders.of(TEST_CLASSES);
+  ProductionGraphReleaseTest() throws IOException {
+    try (Stream<Path> files = Files.walk(Path.of("build/classes/java/test"))) {
+      for (Path file : files.filter(path -> path.toString().endsWith(".class")).toList()) {
+        ClassModel type = ClassFile.of().parse(file);
+        types.put(type.thisClass().asInternalName().replace(BACKEND, ""), type);
+      }
+    }
+  }
 
-    assertThat(holders.classCount()).isGreaterThanOrEqualTo(TEST_CLASS_FLOOR);
-    assertThat(holders.fields().stream().filter(field -> !field.startsWith(SELF)))
-        .as("read the graph through ModuleSubjects per test or in an instance field")
-        .isEmpty();
+  @AfterAll
+  static void releaseTheModulithGraphs() {
+    ModulithGraphs.release();
   }
 
   @Test
-  void everyClassThatImportsThroughModulithReleasesItsCaches() throws IOException {
-    ProductionGraphHolders holders = ProductionGraphHolders.of(TEST_CLASSES);
-
-    assertThat(holders.callersOf(ProductionGraphHolders.MODULITH_IMPORT))
-        .contains(SELF + "$Module");
-    assertThat(
-            holders.callersOf(ProductionGraphHolders.MODULITH_IMPORT).stream()
-                .filter(type -> !type.startsWith(SELF)))
-        .isNotEmpty()
-        .isSubsetOf(holders.callersOf(ProductionGraphHolders.MODULITH_RELEASE));
+  void onlyModuleSubjectsAndTheListedFixtureTestsImportClasses() {
+    assertThat(typesThatCall(IMPORT)).containsExactlyElementsOf(IMPORTERS);
   }
 
   @Test
-  void reportsEveryShapeOfAStaticHolder() throws IOException {
-    assertThat(
-            ProductionGraphHolders.of(TEST_CLASSES).fields().stream()
-                .filter(field -> field.startsWith(SELF)))
+  void noStaticMemberHandsTheProductionGraphOn() {
+    TreeSet<String> members = new TreeSet<>();
+    types.forEach((name, type) ->
+        type.methods().forEach(method -> collectHolders(name + ".", method, members)));
+
+    assertThat(members)
         .containsExactly(
-            SELF + "$Direct.CLASSES",
-            SELF + "$Late.classes",
-            SELF + "$Linked.CLASSES",
-            SELF + "$Module.MODULES",
-            SELF + "$Partial.KERNEL",
-            SELF + "$Selected.SUBJECTS");
+            nameOf(Planted.class) + ".CLASSES",
+            nameOf(Planted.class) + ".MODULES",
+            nameOf(Planted.class) + ".load");
+  }
+
+  @Test
+  void whoeverImportsThroughModulithReleasesItsCachesAfterTheLastTest() {
+    TreeSet<String> importers = typesThatCall(MODULES);
+    importers.addAll(typesThatCall(DOCUMENTER));
+
+    assertThat(importers).contains("architecture/ModularityTest");
+    assertThat(importers)
+        .filteredOn(name ->
+            types.get(name).methods().stream()
+                .noneMatch(method -> calls(method, RELEASE) && isAfterAll(method)))
+        .containsExactly(nameOf(Planted.class), nameOf(PlantedDocumenter.class));
   }
 
   @Test
@@ -90,35 +144,69 @@ class ProductionGraphReleaseTest {
     assertThat(ModulithGraphs.held()).isZero();
   }
 
-  private static final class Direct {
-    private static final JavaClasses CLASSES = ModuleSubjects.importBackendMainClasses();
+  private TreeSet<String> typesThatCall(String callee) {
+    TreeSet<String> callers = new TreeSet<>(types.keySet());
+    callers.removeIf(
+        name -> types.get(name).methods().stream().noneMatch(method -> calls(method, callee)));
+    return callers;
   }
 
-  private static final class Late {
-    private static JavaClasses classes;
+  /** Adds each static field assigned next after a graph was taken, and a static loader itself. */
+  private static void collectHolders(String owner, MethodModel method, TreeSet<String> members) {
+    boolean taken = false;
+    for (CodeElement element :
+        method.code().stream().flatMap(code -> code.elementStream()).toList()) {
+      if (Stream.of(GRAPH, MODULES, DOCUMENTER).anyMatch(callee -> calls(element, callee))) {
+        taken = true;
+      } else if (element instanceof FieldInstruction put && put.opcode() == Opcode.PUTSTATIC) {
+        if (taken) {
+          members.add(owner + put.name());
+        }
+        taken = false;
+      }
+    }
+    String returned = method.methodTypeSymbol().returnType().descriptorString();
+    if (method.flags().has(AccessFlag.STATIC)
+        && returned.startsWith("Lcom/tngtech/archunit/")
+        && calls(method, GRAPH)) {
+      members.add(owner + method.methodName());
+    }
   }
 
-  private static final class Linked {
-    private static final JavaClasses CLASSES = Direct.CLASSES;
+  private static String nameOf(Class<?> type) {
+    return type.getName().replace('.', '/').replace(BACKEND, "");
   }
 
-  private static final class Module {
-    private static final ApplicationModules MODULES =
-        ApplicationModules.of(BackendApplication.class);
+  private static boolean isAfterAll(MethodModel method) {
+    return method.findAttribute(Attributes.runtimeVisibleAnnotations()).stream()
+        .flatMap(attribute -> attribute.annotations().stream())
+        .anyMatch(annotation -> annotation.className().equalsString(AFTER_ALL));
   }
 
-  private static final class Partial {
-    private static final JavaClasses KERNEL =
-        new ClassFileImporter()
-            .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
-            .importPackages(ModuleSubjects.BACKEND_PACKAGE + ".kernel");
+  private static boolean calls(MethodModel method, String callee) {
+    return method.code().stream()
+        .flatMap(code -> code.elementStream())
+        .anyMatch(element -> calls(element, callee));
   }
 
-  private static final class Selected {
-    private static final List<JavaClass> SUBJECTS = select();
+  private static boolean calls(CodeElement element, String callee) {
+    return element instanceof InvokeInstruction call
+        && (call.owner().asInternalName() + "." + call.name() + call.type()).startsWith(callee);
+  }
 
-    private static List<JavaClass> select() {
-      return ModuleSubjects.subjects(ModuleSubjects.importBackendMainClasses());
+  private static final class Planted {
+    static final JavaClasses CLASSES = ModuleSubjects.importBackendMainClasses();
+    static final ApplicationModules MODULES = ApplicationModules.of(BackendApplication.class);
+
+    static JavaClasses load() {
+      return ModuleSubjects.importBackendMainClasses();
+    }
+  }
+
+  private static final class PlantedDocumenter {
+    static void write() {
+      new Documenter(BackendApplication.class).writeDocumentation();
+      ModulithGraphs.release();
     }
   }
 }
