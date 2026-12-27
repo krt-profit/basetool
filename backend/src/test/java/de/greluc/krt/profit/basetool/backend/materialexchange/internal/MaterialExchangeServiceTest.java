@@ -616,6 +616,34 @@ class MaterialExchangeServiceTest {
     verify(stockItemCatalogue, never()).isStockedByGroup(any());
   }
 
+  /**
+   * A merge that retires the named row while the offer waits can leave a survivor a blueprint
+   * produces; the offer then goes by the product as well.
+   */
+  @Test
+  void releaseItem_survivorOfAMergeWithBlueprint_persistsOfferUnderTheProduct() {
+    GameItem chosen = gameItem("Venture Helmet");
+    GameItem survivor = gameItem("Venture Helmet");
+    when(authHelperService.currentUserId()).thenReturn(Optional.of(ownerId));
+    when(userRepository.findById(ownerId)).thenReturn(Optional.of(owner));
+    when(selectableGameItems.lookUp(chosen.getId())).thenReturn(chosen);
+    when(selectableGameItems.require(chosen.getId())).thenReturn(survivor);
+    when(blueprintProductService.resolveByGameItem(chosen.getId())).thenReturn(Optional.empty());
+    when(blueprintProductService.resolveByGameItem(survivor.getId()))
+        .thenReturn(Optional.of(new ResolvedProduct("venture helmet", "Venture Helmet", null)));
+    when(requestScopeResolver.currentOrgUnit()).thenReturn(Optional.empty());
+    when(offerRepository.saveAndFlush(any())).thenAnswer(inv -> inv.getArgument(0));
+    when(interestRepository.countByOfferId(any())).thenReturn(0L);
+    when(interestRepository.findByOfferIdOrderByCreatedAtDesc(any())).thenReturn(List.of());
+
+    service.releaseItem(new MaterialExchangeItemReleaseRequest(null, chosen.getId(), 1, ""));
+
+    ArgumentCaptor<MaterialExchangeOffer> captor = ArgumentCaptor.captor();
+    verify(offerRepository).saveAndFlush(captor.capture());
+    assertThat(captor.getValue().getItemProductKey()).isEqualTo("venture helmet");
+    assertThat(captor.getValue().getItemGameItemId()).isNull();
+  }
+
   /** A catalogue row of a type the Lager does not book, such as clothing, cannot be listed. */
   @Test
   void releaseItem_gameItemTheLagerDoesNotBook_badRequest() {

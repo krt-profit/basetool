@@ -2008,7 +2008,11 @@ that holds a row the merge needs and names one of its items goes on instead of e
 victim, but for a narrow case. A write that holds nothing the merge needs waits for the merge. Where
 it holds the item before it names it, a new entry then takes the surviving item, under the same
 checks as the chosen one, and an item order is refused as changed; elsewhere the write is refused
-with `409 DATA_INTEGRITY_VIOLATION` and nothing is stored. The concurrency guide names the narrow
+with `409 DATA_INTEGRITY_VIOLATION` and nothing is stored. A new Lager, stock level, supply,
+purchasing or Materialbörse entry and an item order wait for a held item, also behind a P4K APPLY,
+at most as long as a member's write waits for a lock (`LockWaitBound#MEMBER_WRITE`), which is
+shorter than the frontend waits for the answer; past it the answer is `409 PESSIMISTIC_LOCK` and
+nothing is stored, so the member can safely repeat the write. The concurrency guide names the narrow
 case and the writers of each kind (`docs/agents/backend-concurrency.md`). A
 busy lot, a lock not granted in time or a deadlock rolls the whole merge back. The two item syncs
 then retry it in fresh transactions, five attempts in all with growing pauses. Exhaustion counts as a

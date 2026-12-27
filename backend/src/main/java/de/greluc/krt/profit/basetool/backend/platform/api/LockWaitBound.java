@@ -38,8 +38,8 @@ import org.springframework.stereotype.Component;
 public class LockWaitBound {
 
   /**
-   * How long a member's own write waits for the loaner locks and for the ships it locks. It stays
-   * well under the frontend's 3 s socket read timeout.
+   * How long a member's own write waits for the loaner locks, for the ships it locks and for the
+   * items it newly names. It stays well under the frontend's 3 s socket read timeout.
    */
   public static final Duration MEMBER_WRITE = Duration.ofMillis(1500);
 
@@ -50,10 +50,11 @@ public class LockWaitBound {
 
   /**
    * Takes locks one after the other in the running transaction and waits at most {@code bound} for
-   * all of them together, then puts the transaction's own {@code lock_timeout} back.
+   * all of them together, then puts the transaction's own {@code lock_timeout} back. A statement
+   * that locks several rows may wait for each of them as long as the locks before it left.
    *
    * @param bound the longest wait of all locks together
-   * @param locks the locks, each one statement that takes one lock
+   * @param locks the locks, each with one statement that takes them
    * @throws org.springframework.dao.PessimisticLockingFailureException when the bound ran out; the
    *     transaction can only roll back
    */

@@ -54,6 +54,7 @@ import de.greluc.krt.profit.basetool.backend.joborder.internal.JobOrderItemPlans
 import de.greluc.krt.profit.basetool.backend.joborder.internal.JobOrderItemServiceImpl;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.kernel.BusinessConflictException;
+import de.greluc.krt.profit.basetool.backend.support.GrantedLocks;
 import de.greluc.krt.profit.basetool.backend.support.HeldGameItems;
 import de.greluc.krt.profit.basetool.backend.support.QualityTierFixtures;
 import java.time.Instant;
@@ -98,7 +99,7 @@ class JobOrderItemServiceTest {
 
   @BeforeEach
   void setUp() {
-    HeldGameItems.in(gameItemRepository);
+    HeldGameItems.holdableIn(gameItemRepository);
     service =
         new JobOrderItemServiceImpl(
             blueprintRepository,
@@ -111,7 +112,8 @@ class JobOrderItemServiceTest {
                 qualityTierService,
                 gameItemRepository,
                 tiers,
-                keptReads),
+                keptReads,
+                new GrantedLocks()),
             messageSource);
     givenQuality(QualityTierFixtures.none());
     givenQuality(QualityTierFixtures.good());

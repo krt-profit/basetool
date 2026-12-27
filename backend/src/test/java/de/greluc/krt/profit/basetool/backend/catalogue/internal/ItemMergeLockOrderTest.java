@@ -29,12 +29,15 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemStatRepositor
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemWeaponModeRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.SelectableGameItems;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.uex.UexItemDto;
+import de.greluc.krt.profit.basetool.backend.inventory.internal.InventoryItemCreateDto;
 import de.greluc.krt.profit.basetool.backend.inventory.internal.InventoryItemReassignment;
+import de.greluc.krt.profit.basetool.backend.inventory.internal.InventoryItemService;
 import de.greluc.krt.profit.basetool.backend.joborder.api.CreateJobOrderItemLineDto;
 import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrderItem;
 import de.greluc.krt.profit.basetool.backend.joborder.internal.JobOrderItemPlans;
 import de.greluc.krt.profit.basetool.backend.joborder.internal.JobOrderItemReassignment;
 import de.greluc.krt.profit.basetool.backend.kernel.BusinessConflictException;
+import de.greluc.krt.profit.basetool.backend.kernel.Roles;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.ProfitHierarchyService;
 import de.greluc.krt.profit.basetool.backend.platform.api.LockWaitBound;
 import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
@@ -65,14 +68,17 @@ import org.springframework.transaction.support.TransactionTemplate;
 /**
  * An item merge gives way to the writes it meets (REQ-DATA-034): it holds its items while it waits
  * for the rows that name them, and a write that holds such a row may still name one of the items. A
- * write that holds nothing yet waits for the merge before it names an item. Every transaction
- * commits.
+ * write that holds nothing yet waits for the merge before it names an item, but is refused while
+ * its sender still listens.
  */
 @SpringBootTest
 class ItemMergeLockOrderTest {
 
   /** PostgreSQL's SQLSTATE for a lock wait that reached {@code lock_timeout}. */
   private static final String LOCK_NOT_AVAILABLE = "55P03";
+
+  /** More than a member's write waits even on a slow machine, and less than any general bound. */
+  private static final Duration MEMBER_WRITE_ANSWERED = Duration.ofSeconds(10);
 
   @Autowired private ItemReconciliationService reconciliation;
   @Autowired private GameItemRepository items;
@@ -87,6 +93,7 @@ class ItemMergeLockOrderTest {
   @Autowired private InventoryItemReassignment stock;
   @Autowired private SelectableGameItems selectableItems;
   @Autowired private JobOrderItemPlans orderPlans;
+  @Autowired private InventoryItemService bookings;
   @Autowired private SyncReportService reports;
   @Autowired private P4kMergeConflictRecorder p4kConflicts;
   @Autowired private AuditRecorder auditRecorder;
@@ -272,24 +279,81 @@ class ItemMergeLockOrderTest {
   @Test
   @DisplayName("an order line whose item a merge retires meanwhile is refused as changed")
   void anOrderLineBehindAMerge_isRefusedAsChanged() throws Exception {
-    CreateJobOrderItemLineDto wanted =
-        new CreateJobOrderItemLineDto(null, retired, recipe, 1, List.of(), null, null);
     LockRace.Held<Boolean> merge = race.hold(null, () -> merge(reconciliation));
     Future<UUID> applied =
-        race.startWaiting(
-            null,
-            () ->
-                transactions.execute(_ -> {
-                  JobOrderItem target = JobOrderItem.builder().build();
-                  orderPlans.apply(
-                      List.of(target), orderPlans.prepare(List.of(wanted), List.of()).lines());
-                  return storeOne(target.getGameItem().getId());
-                }));
+        race.startWaiting(null, () -> transactions.execute(_ -> storeOne(nameOnAnOrderLine())));
 
     assertThat(merge.commit()).isTrue();
     assertThatThrownBy(() -> LockRace.finish(applied))
         .hasCauseInstanceOf(BusinessConflictException.class)
         .hasRootCauseMessage("error.inventory.concurrent_scope_changed");
+  }
+
+  @Test
+  @DisplayName("a booking behind a long hold of its item is refused while its sender still listens")
+  void aBookingBehindALongHold_isRefusedInTime() throws Exception {
+    InventoryItemCreateDto booking =
+        new InventoryItemCreateDto(
+            null, null, survivor, place, null, 1.0, false, false, null, null, null, null, null,
+            null);
+    LockRace.Held<Integer> longWrite = race.hold(null, () -> lockForUpdate(survivor));
+
+    assertRefusedInTime(
+        race.start(
+            LockRace.Caller.of(member, Roles.KRT_MEMBER),
+            () -> bookings.createInventoryItem(booking, member)));
+
+    assertThat(longWrite.commit()).isOne();
+    assertThat(stockOf(survivor)).isZero();
+  }
+
+  @Test
+  @DisplayName("an order line behind a long hold of its item is refused while its sender listens")
+  void anOrderLineBehindALongHold_isRefusedInTime() throws Exception {
+    LockRace.Held<Integer> longWrite = race.hold(null, () -> lockForUpdate(retired));
+
+    assertRefusedInTime(
+        race.start(null, () -> transactions.execute(_ -> storeOne(nameOnAnOrderLine()))));
+
+    assertThat(longWrite.commit()).isOne();
+    assertThat(stockOf(retired)).isZero();
+  }
+
+  @Test
+  @DisplayName("a write that holds its items waits for later locks as long as before")
+  void aHold_putsTheOwnLockTimeoutBack() {
+    transactions.executeWithoutResult(_ -> {
+      jdbc.execute("SET LOCAL lock_timeout = '20s'");
+
+      selectableItems.require(survivor);
+      assertThat(lockTimeout()).isEqualTo("20s");
+
+      nameOnAnOrderLine();
+      assertThat(lockTimeout()).isEqualTo("20s");
+    });
+  }
+
+  private void assertRefusedInTime(@NotNull Future<?> write) {
+    assertThatThrownBy(() -> write.get(MEMBER_WRITE_ANSWERED.toSeconds(), TimeUnit.SECONDS))
+        .hasCauseInstanceOf(PessimisticLockingFailureException.class);
+  }
+
+  /** Locks an item as a write of one of its GUIDs does. */
+  private int lockForUpdate(@NotNull UUID item) {
+    return jdbc.queryForList("SELECT id FROM game_item WHERE id = ? FOR UPDATE", item).size();
+  }
+
+  /** Names the retired item on a new order line and returns the item the line names then. */
+  private UUID nameOnAnOrderLine() {
+    CreateJobOrderItemLineDto wanted =
+        new CreateJobOrderItemLineDto(null, retired, recipe, 1, List.of(), null, null);
+    JobOrderItem target = JobOrderItem.builder().build();
+    orderPlans.apply(List.of(target), orderPlans.prepare(List.of(wanted), List.of()).lines());
+    return target.getGameItem().getId();
+  }
+
+  private String lockTimeout() {
+    return jdbc.queryForObject("SELECT current_setting('lock_timeout')", String.class);
   }
 
   /** The merge ended with its own bound, not as the victim of a deadlock, and changed nothing. */

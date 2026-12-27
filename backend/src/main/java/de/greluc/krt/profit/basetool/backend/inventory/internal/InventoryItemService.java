@@ -54,8 +54,10 @@ import de.greluc.krt.profit.basetool.backend.scope.api.RequestScopeResolver;
 import de.greluc.krt.profit.basetool.backend.scope.api.ScopePredicate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
@@ -344,7 +346,8 @@ public class InventoryItemService {
   @Transactional
   public InventoryItemDto createInventoryItem(
       @NotNull InventoryItemCreateDto dto, UUID currentUserId) {
-    return inventoryItemMapper.toDto(write(assembleBookIn(dto, currentUserId)));
+    return inventoryItemMapper.toDto(
+        write(assembleBookIn(dto, currentUserId, selectableGameItems::require)));
   }
 
   /**
@@ -364,15 +367,21 @@ public class InventoryItemService {
       @NotNull InventoryItemBatchCreateDto batch, UUID currentUserId) {
     List<InventoryItemCreateDto> entries = batch.items();
     orderWrites.lockEligibility();
-    selectableGameItems.holdAll(
-        entries.stream()
-            .map(InventoryItemCreateDto::gameItemId)
-            .filter(Objects::nonNull)
-            .collect(Collectors.toSet()));
+    Map<UUID, GameItem> items =
+        selectableGameItems.holdAll(
+            entries.stream()
+                .map(InventoryItemCreateDto::gameItemId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet()));
     List<PendingBookIn> pending = new ArrayList<>(entries.size());
     for (int index = 0; index < entries.size(); index++) {
       InventoryItemCreateDto entry = entries.get(index);
-      pending.add(onEntry(index, () -> assembleBookIn(entry, currentUserId)));
+      pending.add(
+          onEntry(
+              index,
+              () ->
+                  assembleBookIn(
+                      entry, currentUserId, id -> selectableGameItems.requireHeld(items, id))));
     }
     orderWrites.prepareWrites(
         List.of(), pending.stream().map(PendingBookIn::scope).toList(), List.of());
@@ -407,10 +416,13 @@ public class InventoryItemService {
    *
    * @param dto the entry
    * @param currentUserId the authenticated caller
+   * @param items gives the held item an id names, or refuses it
    * @return the unsaved entry, ready to be written
    */
   private @NotNull PendingBookIn assembleBookIn(
-      @NotNull InventoryItemCreateDto dto, UUID currentUserId) {
+      @NotNull InventoryItemCreateDto dto,
+      UUID currentUserId,
+      @NotNull Function<UUID, GameItem> items) {
     orderWrites.lockEligibility();
     UUID targetUserId = dto.userId() != null ? dto.userId() : currentUserId;
     stockCommands.requireBookIn(
@@ -419,8 +431,7 @@ public class InventoryItemService {
         false,
         Boolean.TRUE.equals(dto.personal()),
         BookInRule.lager());
-    GameItem gameItem =
-        dto.gameItemId() != null ? selectableGameItems.require(dto.gameItemId()) : null;
+    GameItem gameItem = dto.gameItemId() != null ? items.apply(dto.gameItemId()) : null;
     return assemble(dto, gameItem, targetUserId, null);
   }
 

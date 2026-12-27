@@ -22,14 +22,21 @@ package de.greluc.krt.profit.basetool.backend.catalogue.api;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
+import de.greluc.krt.profit.basetool.backend.platform.api.LockWaitBound;
+import de.greluc.krt.profit.basetool.backend.support.GrantedLocks;
 import de.greluc.krt.profit.basetool.backend.support.HeldGameItems;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -48,12 +55,13 @@ class SelectableGameItemsTest {
 
   @Mock private GameItemRepository gameItemRepository;
 
+  private final LockWaitBound waitBound = spy(new GrantedLocks());
   private SelectableGameItems lookup;
 
   @BeforeEach
   void setUp() {
     HeldGameItems.in(gameItemRepository);
-    lookup = new SelectableGameItems(gameItemRepository);
+    lookup = new SelectableGameItems(gameItemRepository, waitBound);
   }
 
   @Test
@@ -79,6 +87,8 @@ class SelectableGameItemsTest {
     mergedDuringTheWait(retired, survivor);
 
     assertThat(lookup.require(retired)).isSameAs(survivor);
+    verify(waitBound, times(1).description("both attempts share one bound"))
+        .within(eq(LockWaitBound.MEMBER_WRITE), any(Runnable.class), any(Runnable.class));
   }
 
   @Test
@@ -95,14 +105,31 @@ class SelectableGameItemsTest {
   }
 
   @Test
-  void severalItemsAreHeldTogetherUnderTheirCurrentIds() {
-    List<UUID> asked = List.of(UUID.randomUUID(), UUID.randomUUID());
-    List<UUID> current = List.of(asked.getFirst(), UUID.randomUUID());
-    when(gameItemRepository.resolveLocalIds(asked)).thenReturn(current);
+  void severalItemsAreHeldTogetherAndGivenBackByTheIdsAskedFor() {
+    GameItem listed = item();
+    GameItem survivor = item();
+    UUID retired = UUID.randomUUID();
+    UUID unknown = UUID.randomUUID();
+    List<UUID> asked = List.of(listed.getId(), retired);
+    when(gameItemRepository.findLocalIdRedirects(asked))
+        .thenReturn(Map.of(retired, survivor.getId()));
+    when(gameItemRepository.findById(listed.getId())).thenReturn(Optional.of(listed));
+    when(gameItemRepository.findById(survivor.getId())).thenReturn(Optional.of(survivor));
 
-    lookup.holdAll(asked);
+    Map<UUID, GameItem> held = lookup.holdAll(asked);
 
-    verify(gameItemRepository).holdAgainstMerge(current);
+    assertThat(held).containsOnly(Map.entry(listed.getId(), listed), Map.entry(retired, survivor));
+    assertThat(lookup.requireHeld(held, retired)).isSameAs(survivor);
+    assertThatThrownBy(() -> lookup.requireHeld(held, unknown))
+        .isInstanceOf(NotFoundException.class);
+    verify(gameItemRepository, times(1)).holdAgainstMerge(any());
+    verify(gameItemRepository).holdAgainstMerge(List.of(listed.getId(), survivor.getId()));
+  }
+
+  @Test
+  void aWriteWithoutItemsHoldsNothing() {
+    assertThat(lookup.holdAll(List.of())).isEmpty();
+    verifyNoInteractions(waitBound);
   }
 
   @Test
@@ -115,9 +142,9 @@ class SelectableGameItemsTest {
   }
 
   private void mergedDuringTheWait(UUID retired, GameItem survivor) {
-    when(gameItemRepository.resolveLocalIds(List.of(retired)))
-        .thenReturn(List.of(retired))
-        .thenReturn(List.of(survivor.getId()));
+    when(gameItemRepository.findLocalIdRedirects(List.of(retired)))
+        .thenReturn(Map.of())
+        .thenReturn(Map.of(retired, survivor.getId()));
     when(gameItemRepository.holdAgainstMerge(List.of(retired))).thenReturn(List.of());
     when(gameItemRepository.findById(survivor.getId())).thenReturn(Optional.of(survivor));
   }

@@ -25,6 +25,7 @@ import static org.mockito.Mockito.lenient;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 
@@ -34,14 +35,28 @@ public final class HeldGameItems {
   private HeldGameItems() {}
 
   /**
-   * Lets every id resolve to itself and every item be held.
+   * Lets every item be held, and loads the held ones as the test stubs them for {@link
+   * GameItemRepository#findById}.
    *
    * @param items the mocked repository
    */
   public static void in(@NotNull GameItemRepository items) {
+    holdableIn(items);
     lenient()
-        .when(items.resolveLocalIds(any()))
-        .thenAnswer(call -> List.copyOf(call.<Collection<UUID>>getArgument(0)));
+        .when(items.findAllById(any()))
+        .thenAnswer(call ->
+            call.<Collection<UUID>>getArgument(0).stream()
+                .map(items::findById)
+                .flatMap(Optional::stream)
+                .toList());
+  }
+
+  /**
+   * Lets every item be held, for a test that stubs the loading itself.
+   *
+   * @param items the mocked repository
+   */
+  public static void holdableIn(@NotNull GameItemRepository items) {
     lenient()
         .when(items.holdAgainstMerge(any()))
         .thenAnswer(call -> List.copyOf(call.<Collection<UUID>>getArgument(0)));

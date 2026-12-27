@@ -39,6 +39,7 @@ import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrderItemPlan;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.kernel.BusinessConflictException;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
+import de.greluc.krt.profit.basetool.backend.platform.api.LockWaitBound;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -69,6 +70,7 @@ public class JobOrderItemPlans {
   private final GameItemRepository gameItems;
   private final QualityTierRepository tiers;
   private final JobOrderItemPlanReads keptReads;
+  private final LockWaitBound waitBound;
 
   /**
    * Freezes the requested recipes and retained item facts before resource planning.
@@ -258,12 +260,15 @@ public class JobOrderItemPlans {
 
   /**
    * Applies the captured replacement lines to the corresponding managed targets and holds the items
-   * they newly name against a merge until the transaction ends.
+   * they newly name against a merge until the transaction ends. Call it once per write, because it
+   * waits for an item up to {@link LockWaitBound#MEMBER_WRITE}.
    *
    * @param targets the managed item lines in payload order
    * @param lines the captured replacements in the same order
    * @throws IllegalArgumentException when the two ordered lists differ in size
    * @throws BusinessConflictException when a merge retired one of the items meanwhile
+   * @throws org.springframework.dao.PessimisticLockingFailureException when another transaction
+   *     held an item past the bound; the transaction can only roll back
    */
   @Transactional(propagation = Propagation.MANDATORY)
   public void apply(
@@ -342,7 +347,12 @@ public class JobOrderItemPlans {
         added.add(wanted);
       }
     }
-    if (!added.isEmpty() && gameItems.holdAgainstMerge(added).size() != added.size()) {
+    if (added.isEmpty()) {
+      return;
+    }
+    List<UUID> held =
+        waitBound.reading(LockWaitBound.MEMBER_WRITE, () -> gameItems.holdAgainstMerge(added));
+    if (held.size() != added.size()) {
       throw changed();
     }
   }

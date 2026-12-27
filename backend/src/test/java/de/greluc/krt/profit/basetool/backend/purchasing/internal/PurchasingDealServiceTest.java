@@ -65,6 +65,7 @@ import de.greluc.krt.profit.basetool.backend.purchasing.api.TrancheState;
 import de.greluc.krt.profit.basetool.backend.supply.api.NeedRef;
 import de.greluc.krt.profit.basetool.backend.supply.api.NeedStatus;
 import de.greluc.krt.profit.basetool.backend.supply.api.SupplyNeeds;
+import de.greluc.krt.profit.basetool.backend.support.GrantedLocks;
 import de.greluc.krt.profit.basetool.backend.support.HeldGameItems;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import jakarta.persistence.criteria.CriteriaBuilder;
@@ -161,7 +162,7 @@ class PurchasingDealServiceTest {
             supplyNeeds,
             userRepository,
             materialRepository,
-            new SelectableGameItems(gameItemRepository),
+            new SelectableGameItems(gameItemRepository, new GrantedLocks()),
             qualityTierRepository,
             missionRepository,
             purposeBoundRequests,
