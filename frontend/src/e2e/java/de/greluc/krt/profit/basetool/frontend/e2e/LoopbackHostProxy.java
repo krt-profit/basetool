@@ -47,6 +47,12 @@ final class LoopbackHostProxy {
   private static final int IPV6_LENGTH = 16;
   private static final byte[] NO_SIGN_IN = {VERSION, 0};
 
+  /**
+   * Platform threads: on Windows a virtual thread that waits to write to a socket is never woken
+   * while another virtual thread waits to read from it, as the two directions of a connection do.
+   */
+  private static final Thread.Builder THREADS = Thread.ofPlatform().daemon();
+
   private final ServerSocket server;
   private final String mapped;
 
@@ -66,7 +72,7 @@ final class LoopbackHostProxy {
   static String start(@NotNull String mapped) {
     try {
       ServerSocket server = new ServerSocket(0, 0, InetAddress.getLoopbackAddress());
-      Thread.ofVirtual().start(new LoopbackHostProxy(server, mapped)::accept);
+      THREADS.start(new LoopbackHostProxy(server, mapped)::accept);
       return "socks5://127.0.0.1:" + server.getLocalPort();
     } catch (IOException e) {
       throw new UncheckedIOException("The proxy for WebKit found no free port", e);
@@ -77,7 +83,7 @@ final class LoopbackHostProxy {
     try {
       while (true) {
         Socket client = server.accept();
-        Thread.ofVirtual().start(() -> serve(client));
+        THREADS.start(() -> serve(client));
       }
     } catch (IOException _) {
       return;
@@ -100,7 +106,7 @@ final class LoopbackHostProxy {
       }
       try (Socket target = new Socket(address, port)) {
         client.getOutputStream().write(new byte[] {VERSION, 0, 0, IPV4, 0, 0, 0, 0, 0, 0});
-        Thread answers = Thread.ofVirtual().start(() -> pass(target, client));
+        Thread answers = THREADS.start(() -> pass(target, client));
         pass(client, target);
         answers.join();
       }
