@@ -17,7 +17,6 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-
 /**
  * The list of a flight on the starmap that is out of sight for a while, behind the details of a place, a
  * measurement, a search or a lowered sheet: it comes back as the member left it, unless the flight moved.

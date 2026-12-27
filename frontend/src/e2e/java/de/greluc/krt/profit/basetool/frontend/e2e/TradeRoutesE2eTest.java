@@ -669,7 +669,9 @@ class TradeRoutesE2eTest {
     page.unroute(POSITION);
   }
 
-  /** Checks that the list stays where the member scrolled it while the details of a stop hide it. */
+  /**
+   * Checks that the list stays where the member scrolled it while the details of a stop hide it.
+   */
   private static void assertDetailsLeaveTheList(Page page) {
     Locator list = page.locator("#starmap-route");
     list.evaluate("list => { list.scrollTop = 0; }");
