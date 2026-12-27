@@ -19,14 +19,19 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.CargoLoadingFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialCategory;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeCatalogueReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeCommodityFacts;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeOfferFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeTerminalFacts;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TradingCategoryDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.UexKeyRef;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
@@ -52,7 +57,22 @@ class StoredTradeCatalogue implements TradeCatalogueReader {
   private final TerminalPlaceObjects terminalPlaces;
   private final StarSystemRepository starSystems;
   private final MaterialCategoryRepository categories;
+  private final TradingCategoryService tradingCategories;
   private final CatalogueCommodityFactsRepository commodityFacts;
+  private final CargoLoadingRuleRepository loadingRules;
+  private final ExternalSyncRunRepository syncRuns;
+
+  @Nullable
+  @Override
+  public Instant pricesSyncedAt() {
+    return syncRuns
+        .findFirstBySourceSystemAndAggregateAndStatusInOrderByStartedAtDesc(
+            SyncSourceSystem.UEX,
+            SyncAggregate.COMMODITY_PRICE,
+            List.of(SyncRunStatus.SUCCESS, SyncRunStatus.UNCHANGED))
+        .map(ExternalSyncRun::getFinishedAt)
+        .orElse(null);
+  }
 
   @NotNull
   @Unmodifiable
@@ -81,8 +101,13 @@ class StoredTradeCatalogue implements TradeCatalogueReader {
             trade.findStarmapParents().stream()
                 .collect(Collectors.toMap(StarmapParentRow::getId, StarmapParentRow::getParentId)));
     Map<UUID, UUID> objects = terminalPlaces.byTerminal();
+    Map<UUID, UUID> placeObjects = terminalPlaces.placeByTerminal();
     return trade.findTerminals().stream()
-        .map(terminal -> facts(terminal, places.placeOf(terminal, objects.get(terminal.getId()))))
+        .map(terminal ->
+            facts(
+                terminal,
+                placeObjects.get(terminal.getId()),
+                places.placeOf(terminal, objects.get(terminal.getId()))))
         .toList();
   }
 
@@ -114,6 +139,13 @@ class StoredTradeCatalogue implements TradeCatalogueReader {
   @NotNull
   @Unmodifiable
   @Override
+  public List<TradingCategoryDto> tradingCategories() {
+    return List.copyOf(tradingCategories.findOptions());
+  }
+
+  @NotNull
+  @Unmodifiable
+  @Override
   public List<TradeCommodityFacts> commodities() {
     Map<UUID, MaterialCategory> groups =
         commodityFacts.findAllResourceGroups().stream()
@@ -122,12 +154,45 @@ class StoredTradeCatalogue implements TradeCatalogueReader {
   }
 
   @NotNull
+  @Unmodifiable
+  @Override
+  public List<TradeOfferFacts> offers() {
+    return List.copyOf(trade.findOffers());
+  }
+
+  @NotNull
+  @Override
+  public CargoLoadingFacts cargoLoading() {
+    List<CargoLoadingRule> rules =
+        loadingRules.findByP4kDeletedAtIsNullAndP4kHiddenAtIsNullOrderByClassName();
+    return new CargoLoadingFacts(
+        stated(rules, CargoLoadingRule::getBaseLoadingSeconds),
+        stated(rules, CargoLoadingRule::getBaseUnloadingSeconds),
+        stated(rules, CargoLoadingRule::getBoxLoadingSeconds),
+        stated(rules, CargoLoadingRule::getBoxUnloadingSeconds),
+        stated(rules, CargoLoadingRule::getBaseFee),
+        stated(rules, CargoLoadingRule::getBoxFees));
+  }
+
+  /** Returns the first value one of the records states. */
+  @Nullable
+  private static <V> V stated(
+      @NotNull List<CargoLoadingRule> rules,
+      @NotNull Function<CargoLoadingRule, @Nullable V> value) {
+    return rules.stream().map(value).filter(Objects::nonNull).findFirst().orElse(null);
+  }
+
+  @NotNull
   private static TradeTerminalFacts facts(
-      @NotNull TradeTerminalRow terminal, TradePlaces.@NotNull Place place) {
+      @NotNull TradeTerminalRow terminal,
+      @Nullable UUID placeObjectId,
+      TradePlaces.@NotNull Place place) {
     return new TradeTerminalFacts(
         terminal.getId(),
         terminal.getStarSystemId(),
+        placeObjectId,
         place.kind(),
+        UexValues.asSizeOrNull(terminal.getMaxContainerSize()),
         Boolean.TRUE.equals(terminal.getAutoLoad()),
         Boolean.TRUE.equals(terminal.getLoadingDock()),
         Boolean.TRUE.equals(terminal.getFreightElevator()),

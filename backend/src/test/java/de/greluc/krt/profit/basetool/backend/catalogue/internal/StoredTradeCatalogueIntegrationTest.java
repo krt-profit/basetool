@@ -21,8 +21,11 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.CargoBoxValue;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.CargoLoadingFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialCategory;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialPrice;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.SpaceStation;
@@ -30,15 +33,19 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.SpaceStationRepositor
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Terminal;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeCatalogueReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeCommodityFacts;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeOfferFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradePlaceKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeTerminalFacts;
 import jakarta.persistence.EntityManager;
+import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
+import org.assertj.core.api.recursive.comparison.RecursiveComparisonConfiguration;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -69,6 +76,8 @@ class StoredTradeCatalogueIntegrationTest {
   @Autowired private StarSystemRepository starSystems;
   @Autowired private MaterialCategoryRepository categories;
   @Autowired private MaterialRepository materials;
+  @Autowired private CargoLoadingRuleRepository loadingRules;
+  @Autowired private MaterialPriceRepository prices;
   @Autowired private EntityManager entityManager;
   @Autowired private JdbcTemplate jdbc;
 
@@ -91,6 +100,36 @@ class StoredTradeCatalogueIntegrationTest {
   }
 
   @Test
+  @DisplayName("the prices date from the last run that stored or confirmed all of them")
+  void thePricesDateFromTheLastSuccessfulRun() {
+    jdbc.update("DELETE FROM external_sync_run WHERE aggregate = 'COMMODITY_PRICE'");
+    assertThat(reader.pricesSyncedAt()).isNull();
+
+    Instant first = Instant.parse("2954-06-15T10:00:00Z");
+    run(SyncAggregate.COMMODITY_PRICE, SyncRunStatus.SUCCESS, first);
+    run(SyncAggregate.COMMODITY_PRICE, SyncRunStatus.UNCHANGED, first.plusSeconds(3_600));
+    run(SyncAggregate.COMMODITY_PRICE, SyncRunStatus.PARTIAL, first.plusSeconds(7_200));
+    run(SyncAggregate.COMMODITY_PRICE, SyncRunStatus.FAILED, first.plusSeconds(10_800));
+    run(SyncAggregate.COMMODITY_PRICE, SyncRunStatus.RUNNING, first.plusSeconds(14_400));
+    run(SyncAggregate.ORBIT_DISTANCE, SyncRunStatus.SUCCESS, first.plusSeconds(14_400));
+
+    assertThat(reader.pricesSyncedAt()).isEqualTo(first.plusSeconds(3_609));
+  }
+
+  private void run(SyncAggregate aggregate, SyncRunStatus status, Instant startedAt) {
+    ExternalSyncRun run = new ExternalSyncRun();
+    run.setId(UUID.randomUUID());
+    run.setSourceSystem(SyncSourceSystem.UEX);
+    run.setAggregate(aggregate);
+    run.setStatus(status);
+    run.setSweepOutcome(SyncSweepOutcome.NOT_REQUIRED);
+    run.setStartedAt(startedAt);
+    run.setFinishedAt(status == SyncRunStatus.RUNNING ? null : startedAt.plusSeconds(9));
+    entityManager.persist(run);
+    entityManager.flush();
+  }
+
+  @Test
   @DisplayName("a terminal below a linked station reads as a stop at that station")
   void aTerminalReadsWithItsPlace() {
     UUID stationObject = starmapObject(null);
@@ -100,6 +139,7 @@ class StoredTradeCatalogueIntegrationTest {
         terminal(row -> {
           row.setIsAutoLoad(true);
           row.setHasFreightElevator(true);
+          row.setMaxContainerSize(24);
         });
     link("space_station", station, stationObject);
     link("terminal", terminal, roomObject);
@@ -109,13 +149,28 @@ class StoredTradeCatalogueIntegrationTest {
             new TradeTerminalFacts(
                 terminal,
                 system.getId(),
+                roomObject,
                 TradePlaceKind.SPACE_STATION,
+                24,
                 true,
                 false,
                 true,
                 true,
                 true,
                 false));
+  }
+
+  @Test
+  @DisplayName("a stored container size of zero reads as unknown")
+  void aContainerSizeOfZeroIsUnknown() {
+    link("space_station", station().getId(), starmapObject(null));
+    UUID terminal =
+        terminal(row -> {
+          row.setSpaceStationName(STATION);
+          row.setMaxContainerSize(0);
+        });
+
+    assertThat(facts(terminal)).get().extracting(TradeTerminalFacts::maxContainerScu).isNull();
   }
 
   @Test
@@ -148,6 +203,42 @@ class StoredTradeCatalogueIntegrationTest {
         .get()
         .extracting(TradeTerminalFacts::placeKind, TradeTerminalFacts::armistice)
         .containsExactly(TradePlaceKind.OTHER, null);
+  }
+
+  @Test
+  @DisplayName("terminals of one station share its starmap object as their place")
+  void terminalsOfOneStationShareItsObject() {
+    UUID stationObject = starmapObject(null);
+    link("space_station", station().getId(), stationObject);
+    UUID first = terminal(row -> row.setSpaceStationName(STATION));
+    UUID second = terminal(row -> row.setSpaceStationName(STATION));
+
+    assertThat(List.of(facts(first).orElseThrow(), facts(second).orElseThrow()))
+        .extracting(TradeTerminalFacts::placeObjectId)
+        .containsExactly(stationObject, stationObject);
+  }
+
+  @Test
+  @DisplayName(
+      "a terminal hanging on a moon alone has no place, whichever of them carries the link")
+  void aBodyIsNeverAPlace() {
+    station();
+    Moon moon = new Moon();
+    moon.setName(MOON);
+    moon.setStarSystemName(SYSTEM);
+    UUID moonObject = starmapObject(null);
+    link("moon", moons.save(moon).getId(), moonObject);
+    UUID below =
+        terminal(row -> {
+          row.setSpaceStationName(STATION);
+          row.setMoonName(MOON);
+        });
+    UUID linked = terminal(_ -> {});
+    link("terminal", linked, moonObject);
+
+    assertThat(List.of(facts(below).orElseThrow(), facts(linked).orElseThrow()))
+        .extracting(TradeTerminalFacts::placeObjectId)
+        .containsOnlyNulls();
   }
 
   @ParameterizedTest
@@ -227,6 +318,106 @@ class StoredTradeCatalogueIntegrationTest {
             new TradeCommodityFacts(
                 commodity, Set.of(root.getId(), leaf.getId()), true, false, false, true, false));
     assertThat(reader.resourceGroupIds()).contains(root.getId(), leaf.getId());
+  }
+
+  @Test
+  @DisplayName("the loading values come from every live record that states them")
+  void theLoadingValuesComeFromTheLiveRecords() {
+    loadingRule(rule -> {
+      rule.setBaseLoadingSeconds(120.0);
+      rule.setBoxLoadingSeconds(List.of(new CargoBoxValue(1, 2)));
+    });
+    loadingRule(rule -> rule.setBaseFee(150.0));
+    loadingRule(rule -> {
+      rule.setBaseUnloadingSeconds(7.0);
+      rule.setP4kDeletedAt(Instant.parse("2954-06-15T12:00:00Z"));
+    });
+
+    assertThat(reader.cargoLoading())
+        .isEqualTo(
+            new CargoLoadingFacts(
+                120.0, null, List.of(new CargoBoxValue(1, 2)), null, 150.0, null));
+  }
+
+  private void loadingRule(Consumer<CargoLoadingRule> values) {
+    CargoLoadingRule rule = new CargoLoadingRule();
+    rule.setP4kUuid(UUID.randomUUID());
+    rule.setClassName("Trade-Test-" + rule.getP4kUuid());
+    values.accept(rule);
+    loadingRules.saveAndFlush(rule);
+  }
+
+  @Test
+  @DisplayName("a price row reads with both sides, and a row without a price is left out")
+  void aPriceRowReadsWithBothSides() {
+    UUID terminal = terminal(_ -> {});
+    UUID traded = commodity("Trade-Test-Traded", _ -> {});
+    UUID unpriced = commodity("Trade-Test-Unpriced", _ -> {});
+    Instant reportedAt = Instant.parse("2954-06-15T12:00:00Z");
+    price(
+        terminal,
+        traded,
+        row -> {
+          row.setPriceBuy(new BigDecimal("12.50"));
+          row.setScuBuy(40L);
+          row.setInventoryGradeBuy(4);
+          row.setPriceSell(new BigDecimal("20.00"));
+          row.setScuSell(90L);
+          row.setScuSellStock(70L);
+          row.setInventoryGradeSell(2);
+          row.setDateModified(reportedAt);
+        });
+    price(terminal, unpriced, row -> row.setScuBuy(40L));
+
+    assertThat(reader.offers())
+        .filteredOn(offer -> offer.terminalId().equals(terminal))
+        .usingRecursiveFieldByFieldElementComparator(
+            RecursiveComparisonConfiguration.builder()
+                .withComparatorForType(BigDecimal::compareTo, BigDecimal.class)
+                .build())
+        .containsExactly(
+            new TradeOfferFacts(
+                terminal,
+                traded,
+                new BigDecimal("12.50"),
+                40L,
+                4,
+                new BigDecimal("20.00"),
+                90L,
+                70L,
+                2,
+                reportedAt));
+  }
+
+  @Test
+  @DisplayName("what a terminal had on average stands in for no unknown stock or demand")
+  void theAveragesOfAPriceRowAreNoStock() {
+    UUID terminal = terminal(_ -> {});
+    price(
+        terminal,
+        commodity("Trade-Test-Averaged", _ -> {}),
+        row -> {
+          row.setPriceBuy(BigDecimal.ONE);
+          row.setPriceSell(BigDecimal.TEN);
+          row.setScuBuyAvg(900L);
+          row.setScuSellAvg(900L);
+          row.setScuSellStockAvg(900L);
+        });
+
+    assertThat(reader.offers())
+        .filteredOn(offer -> offer.terminalId().equals(terminal))
+        .singleElement()
+        .returns(null, TradeOfferFacts::stock)
+        .returns(null, TradeOfferFacts::demand)
+        .returns(null, TradeOfferFacts::saleStock);
+  }
+
+  private void price(UUID terminal, UUID commodity, Consumer<MaterialPrice> attributes) {
+    MaterialPrice row = new MaterialPrice();
+    row.setTerminal(terminals.getReferenceById(terminal));
+    row.setMaterial(materials.getReferenceById(commodity));
+    attributes.accept(row);
+    prices.saveAndFlush(row);
   }
 
   @Test

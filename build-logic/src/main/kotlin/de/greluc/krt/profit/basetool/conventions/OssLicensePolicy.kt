@@ -32,6 +32,7 @@ object OssLicensePolicy {
       "https://opensource.org/license/mit" to "MIT",
       "http://www.slf4j.org/license.html" to "MIT",
       "https://github.com/redis/lettuce/blob/main/LICENSE" to "MIT",
+      "https://github.com/optimatika/ojAlgo/blob/master/LICENSE" to "MIT",
       "https://github.com/redis/redis-authx-core/blob/master/LICENSE" to "MIT",
       "https://www.antlr.org/license.html" to "BSD-3-Clause",
       "https://asm.ow2.io/license.html" to "BSD-3-Clause",

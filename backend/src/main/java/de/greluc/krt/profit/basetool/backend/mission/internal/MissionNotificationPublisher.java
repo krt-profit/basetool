@@ -26,8 +26,10 @@ import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserService;
 import de.greluc.krt.profit.basetool.backend.mission.api.Mission;
+import de.greluc.krt.profit.basetool.backend.mission.api.MissionEndObserver;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionParticipant;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionUnit;
+import de.greluc.krt.profit.basetool.backend.mission.api.MissionWithdrawalObserver;
 import de.greluc.krt.profit.basetool.backend.mission.api.events.MissionNotices;
 import de.greluc.krt.profit.basetool.backend.notification.api.events.ActorRef;
 import de.greluc.krt.profit.basetool.backend.notification.api.events.NoticeEvent;
@@ -63,6 +65,8 @@ public class MissionNotificationPublisher {
   private final UserService userService;
   private final MissionRecipientDirectoryImpl missionRecipients;
   private final ShipRepository shipRepository;
+  private final MissionWithdrawalObserver missionWithdrawalObserver;
+  private final MissionEndObserver missionEndObserver;
 
   private void publish(@NotNull Mission mission, @NotNull NoticeEvent notice) {
     eventPublisher.publishEvent(notice.inOrgUnit(subjectUnit(mission)));
@@ -113,20 +117,58 @@ public class MissionNotificationPublisher {
     }
     ActorRef actor = userService.currentActor();
     switch (status) {
-      case "CANCELLED" ->
-          publish(mission, MissionNotices.cancelled(mission.getId(), mission.getName(), actor));
+      case "CANCELLED" -> {
+        withdrawing(mission);
+        publish(mission, MissionNotices.cancelled(mission.getId(), mission.getName(), actor));
+      }
       case "ACTIVE" ->
           publish(
               mission,
               MissionNotices.started(
                   mission.getId(), mission.getName(), mission.getActualStartTime(), actor));
       case "COMPLETED" -> {
+        missionEndObserver.missionEnded(mission.getId());
         if (mission.getActualEndTime() == null) {
           markNeverEnded(mission);
         }
       }
       default -> {}
     }
+  }
+
+  /**
+   * Announces that the stored plan of a mission route changed.
+   *
+   * @param mission the mission
+   * @param routeId the route
+   * @param position the route's place in the mission's order, counted from 1
+   * @param recipients the registered participants of the fleet's units
+   */
+  public void routePlanChanged(
+      @NotNull Mission mission,
+      @NotNull UUID routeId,
+      int position,
+      @NotNull Set<UUID> recipients) {
+    publish(
+        mission,
+        MissionNotices.routePlanChanged(
+            mission.getId(),
+            mission.getName(),
+            routeId,
+            position,
+            recipients,
+            userService.currentActor()));
+  }
+
+  /**
+   * Lets the modules that keep parts of the mission end what still runs and take their notices
+   * back. Called while the mission's rows are still there.
+   *
+   * @param mission the managed mission that is cancelled or about to be deleted
+   */
+  public void withdrawing(@NotNull Mission mission) {
+    missionEndObserver.missionEnded(mission.getId());
+    missionWithdrawalObserver.missionWithdrawn(mission.getId());
   }
 
   /**

@@ -95,7 +95,7 @@ class MaterialProxyControllerTest {
             anyString(), anyTypeRef(), any(Object[].class)))
         .thenReturn(List.of());
 
-    controller.getProfitCalculation(shipId, null);
+    controller.getProfitCalculation(shipId, null, null);
 
     ArgumentCaptor<String> uriCap = ArgumentCaptor.captor();
     verify(backendApiClient).get(uriCap.capture(), anyTypeRef(), eq(shipId));
@@ -109,7 +109,7 @@ class MaterialProxyControllerTest {
             anyString(), anyTypeRef(), any(Object[].class)))
         .thenReturn(List.of());
 
-    controller.getProfitCalculation(shipId, List.of());
+    controller.getProfitCalculation(shipId, List.of(), null);
 
     ArgumentCaptor<String> uriCap = ArgumentCaptor.captor();
     verify(backendApiClient).get(uriCap.capture(), anyTypeRef(), eq(shipId));
@@ -123,7 +123,7 @@ class MaterialProxyControllerTest {
             anyString(), anyTypeRef(), any(Object[].class)))
         .thenReturn(List.of());
 
-    controller.getProfitCalculation(shipId, List.of("Stanton", "Pyro"));
+    controller.getProfitCalculation(shipId, List.of("Stanton", "Pyro"), null);
 
     ArgumentCaptor<String> uriCap = ArgumentCaptor.captor();
     ArgumentCaptor<Object> varCap = ArgumentCaptor.captor();
@@ -144,7 +144,7 @@ class MaterialProxyControllerTest {
             anyString(), anyTypeRef(), any(Object[].class)))
         .thenReturn(List.of());
 
-    controller.getProfitCalculation(shipId, List.of("Stanton"));
+    controller.getProfitCalculation(shipId, List.of("Stanton"), null);
 
     ArgumentCaptor<String> uriCap = ArgumentCaptor.captor();
     ArgumentCaptor<Object> varCap = ArgumentCaptor.captor();
@@ -163,7 +163,7 @@ class MaterialProxyControllerTest {
             anyString(), anyTypeRef(), any(Object[].class)))
         .thenReturn(List.of());
 
-    controller.getProfitCalculation(shipId, List.of(hostile));
+    controller.getProfitCalculation(shipId, List.of(hostile), null);
 
     ArgumentCaptor<String> uriCap = ArgumentCaptor.captor();
     ArgumentCaptor<Object> varCap = ArgumentCaptor.captor();
@@ -175,6 +175,27 @@ class MaterialProxyControllerTest {
     assertFalse(template.contains("page=99"), template);
     assertEquals(1, template.split("shipId=", -1).length - 1, template);
     assertEquals(hostile, varCap.getValue());
+  }
+
+  @Test
+  void getProfitCalculation_withACategory_appendsItAfterTheStarSystems() {
+    UUID shipId = UUID.randomUUID();
+    UUID categoryId = UUID.randomUUID();
+    when(backendApiClient.<List<ProfitCalculationDto>>get(
+            anyString(), anyTypeRef(), any(Object[].class)))
+        .thenReturn(List.of());
+
+    controller.getProfitCalculation(shipId, List.of("Stanton"), categoryId);
+
+    verify(backendApiClient)
+        .get(
+            eq(
+                "/api/v1/materials/profit-calculation?shipId={shipId}"
+                    + "&starSystemNames={starSystemName}&categoryId={categoryId}"),
+            anyTypeRef(),
+            eq(shipId),
+            eq("Stanton"),
+            eq(categoryId));
   }
 
   @Test
@@ -198,7 +219,7 @@ class MaterialProxyControllerTest {
             anyString(), anyTypeRef(), any(Object[].class)))
         .thenReturn(List.of(row));
 
-    List<ProfitCalculationDto> result = controller.getProfitCalculation(shipId, null);
+    List<ProfitCalculationDto> result = controller.getProfitCalculation(shipId, null, null);
 
     assertEquals(List.of(row), result);
   }
@@ -210,7 +231,7 @@ class MaterialProxyControllerTest {
             anyString(), anyTypeRef(), any(Object[].class)))
         .thenReturn(null);
 
-    List<ProfitCalculationDto> result = controller.getProfitCalculation(shipId, null);
+    List<ProfitCalculationDto> result = controller.getProfitCalculation(shipId, null, null);
 
     assertNotNull(result);
     assertTrue(result.isEmpty());

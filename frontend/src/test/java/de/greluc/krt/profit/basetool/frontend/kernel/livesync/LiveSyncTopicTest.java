@@ -186,6 +186,34 @@ class LiveSyncTopicTest {
   }
 
   @Test
+  void parse_acceptsTheRouteRoomsOfAMemberAndOfAUnitAndTheGlobalRouteDataRoom() {
+    UUID member = UUID.randomUUID();
+    LiveSyncTopic own = LiveSyncTopic.parse("traderoutes:" + member);
+    LiveSyncTopic data = LiveSyncTopic.parse("traderoutes-data");
+    LiveSyncTopic unit = LiveSyncTopic.parse("traderoutes-unit:" + member);
+
+    assertThat(unit).isNotNull();
+    assertThat(unit.topicClass()).isEqualTo(LiveSyncTopicClass.TRADE_ROUTES_UNIT);
+    assertThat(unit.topicClass().allowedSections()).containsExactly("list");
+    assertThat(LiveSyncTopic.parse("traderoutes-unit")).isNull();
+    LiveSyncTopic units = LiveSyncTopic.parse("traderoutes-units");
+    assertThat(units).isNotNull();
+    assertThat(units.topicClass()).isEqualTo(LiveSyncTopicClass.TRADE_ROUTES_UNITS);
+    assertThat(units.topicClass().allowedSections()).containsExactly("list");
+    assertThat(LiveSyncTopic.parse("traderoutes-units:" + member)).isNull();
+    assertThat(own).isNotNull();
+    assertThat(own.topicClass()).isEqualTo(LiveSyncTopicClass.TRADE_ROUTES_OWN);
+    assertThat(own.topicClass().allowedSections())
+        .containsExactlyInAnyOrder(
+            "jobs", "saved", "shares", "overheads", "reports", "flight", "flight-history");
+    assertThat(data).isNotNull();
+    assertThat(data.topicClass()).isEqualTo(LiveSyncTopicClass.TRADE_ROUTES_DATA);
+    assertThat(data.topicClass().allowedSections()).containsExactly("data");
+    assertThat(LiveSyncTopic.parse("traderoutes")).isNull();
+    assertThat(LiveSyncTopic.parse("traderoutes-data:" + member)).isNull();
+  }
+
+  @Test
   void parse_acceptsTheMemberRoomOfOneMember_gatedByTheAdminRole() {
     UUID memberId = UUID.randomUUID();
     LiveSyncTopic topic = LiveSyncTopic.parse("member:" + memberId);

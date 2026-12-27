@@ -21,10 +21,13 @@ package de.greluc.krt.profit.basetool.backend.traderoute.api;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import java.util.UUID;
+import lombok.With;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -38,14 +41,19 @@ import org.jetbrains.annotations.Nullable;
  * @param reservedScu the SCU each ship keeps free (REQ-TRADE-018)
  * @param startingCapital the aUEC each ship starts with, or {@code null} for unlimited
  *     (REQ-TRADE-022)
+ * @param loadout the loadout a hangar ship flies with, or {@code null} for the active one
+ * @param values what the ship can do, for a type copied from another member's route; {@code null}
+ *     for the values the catalogue or the hangar ship has (REQ-TRADE-087)
  */
 public record RouteShipEntry(
     @Nullable UUID shipTypeId,
     @Nullable @Min(1) @Max(RouteRequestLimits.MAX_SHIPS) Integer count,
     @Nullable UUID hangarShipId,
     @Nullable UUID quantumDriveId,
-    @Min(0) int reservedScu,
-    @Nullable @Min(0) @Max(RouteRequestLimits.MAX_AUEC) Long startingCapital) {
+    @Min(0) @Max(RouteRequestLimits.MAX_HOLD_SCU) int reservedScu,
+    @With @Nullable @Min(0) @Max(RouteRequestLimits.MAX_AUEC) Long startingCapital,
+    @Nullable @Valid RouteShipLoadout loadout,
+    @With @Nullable @Valid RouteShipValues values) {
 
   /**
    * Returns how many ships the entry stands for.
@@ -58,6 +66,41 @@ public record RouteShipEntry(
   }
 
   /**
+   * Replaces a hangar ship the member no longer has by its type; what the member chose stays.
+   *
+   * @param type the ship's type
+   * @return the entry of one ship of the type
+   */
+  @NotNull
+  public RouteShipEntry asType(@NotNull UUID type) {
+    return new RouteShipEntry(
+        type, null, null, quantumDriveId, reservedScu, startingCapital, null, null);
+  }
+
+  /**
+   * Replaces the ships by their type with explicit values, so that nothing leads to a member's ship
+   * or tells the money they set.
+   *
+   * @param type the ships' type
+   * @param effective what each of them can do
+   * @return the entry of as many ships of the type
+   */
+  @NotNull
+  public RouteShipEntry frozen(@NotNull UUID type, @NotNull RouteShipValues effective) {
+    return new RouteShipEntry(type, count, null, null, reservedScu, null, null, effective);
+  }
+
+  /**
+   * Leaves the ship's own drive out of the explicit values; a chosen drive stays.
+   *
+   * @return the entry without a word about the drive the ship brings
+   */
+  @NotNull
+  public RouteShipEntry withoutOwnDrive() {
+    return values == null ? this : withValues(values.withDrive(null));
+  }
+
+  /**
    * Whether the entry names one ship source, a hangar ship only once.
    *
    * @return {@code true} when it names either a type or a single hangar ship
@@ -67,5 +110,29 @@ public record RouteShipEntry(
   @AssertTrue(message = "An entry names either a ship type or a single hangar ship")
   public boolean isOneSource() {
     return hangarShipId == null ? shipTypeId != null : shipTypeId == null && ships() == 1;
+  }
+
+  /**
+   * Whether only a hangar ship has a loadout.
+   *
+   * @return {@code true} when a ship type names none
+   */
+  @JsonIgnore
+  @Schema(hidden = true)
+  @AssertTrue(message = "Only a hangar ship has a loadout")
+  public boolean isLoadoutOfHangarShip() {
+    return loadout == null || hangarShipId != null;
+  }
+
+  /**
+   * Whether only a ship type has explicit values.
+   *
+   * @return {@code true} when a hangar ship brings none
+   */
+  @JsonIgnore
+  @Schema(hidden = true)
+  @AssertTrue(message = "Only a ship type has explicit values")
+  public boolean isValuesOfType() {
+    return values == null || hangarShipId == null;
   }
 }

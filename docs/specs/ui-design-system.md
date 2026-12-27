@@ -447,12 +447,12 @@ enabled in `frontend/eslint.config.mjs` (checked 2026-09-22) — see Open questi
 > fields opens ready to send, the template sets `autofocus` on it: „Zurück" on unsaved changes,
 > „Später" on a changed unit, and „Abbrechen" on a Bank confirmation, a P4K APPLY, booking stock out,
 > marking it as stolen, receiving a donation, storing the yield of a refinery order, the delivery,
-> acceptance and settlement of a purchase, and the Bank repair of order money. A dialog that opens on
-> a stored value and changes nothing when it is sent unchanged keeps its first field. A dialog that
-> opens on a button of its foot is described by its text. An Enter or Escape held down since any
-> dialog opened or closed is ignored until it is released. The confirmations inside a page (lifting a
-> P4K correction, the preview of a P4K review) put the focus on „Abbrechen" too. A dialog that is
-> filled in and sent with Enter keeps the focus on its first field.
+> acceptance and settlement of a purchase, marking a trade of a route, and the Bank repair of order
+> money. A dialog that opens on a stored value and changes nothing when it is sent unchanged keeps
+> its first field. A dialog that opens on a button of its foot is described by its text. An Enter or
+> Escape held down since any dialog opened or closed is ignored until it is released. The
+> confirmations inside a page (lifting a P4K correction, the preview of a P4K review) put the focus on
+> „Abbrechen" too. A dialog that is filled in and sent with Enter keeps the focus on its first field.
 >
 > **The focus returns also to a control rendered anew.** When the control that opened a dialog or a
 > question left the page meanwhile, the one with the same `id` takes the focus. Without one, or when
@@ -751,9 +751,18 @@ and, for the pinned sidebar of REQ-UI-026 only, `(width >= 1280px)`; nothing els
 configurations, for `width`, `min-width` and `max-width`. A component that has to react to its own
 width uses a container query. The tokens `--bp-phone-max`, `--bp-tablet-max` and `--bp-wide-min`
 document the values (a custom property cannot be used inside `@media`). The one height a media query
-asks for is the low window of the footer, `(height <= 500px)`. The fifteen earlier values
+asks for is the low window, `(height <= 500px)`: of the footer, and of the flight view, whose head
+scrolls with its body there (REQ-TRADE-155). The fifteen earlier values
 moved to the next boundary — 460–760 → 768, 820–980 → 1024, 1600 and 1800 → 1440 — and a script's
 `matchMedia` moves with the stylesheet it mirrors. Until 2026-10-03 the Desktop class ended at 1600px.
+
+**One column is a flex column, not a grid.** WebKit, and so every browser on an iPhone, lays the content
+of a grid item out several times, and in nested grids the time multiplies with each level. A trade
+route with two stops took 0.3 s to draw with four or five grids in a row, 0.5 s with six, 1.8 s with
+seven and 9.5 s with eight; with eight grids, five stops took 26 s and ten stops 70 s. So a grid is for
+several columns, and at most four grids stand inside each other. `PageLayout` measures this in every
+engine on the pages of the route tool. The rule holds for what is written or touched; other pages keep their
+one-column grids until then, as none of them nests more than four.
 
 **Dense row actions are an explicit exception at 32px.** The two compact variants `.btn-xs`
 and `.btn-icon` — the *repeated* per-row actions of a dense table / tree action cluster
@@ -983,7 +992,9 @@ a geometric check had no rule for:
   of the installed app.
 - **A scrolling tab strip shows its current tab.** On `/purchasing/report` the active tab was the
   fourth of four and loaded off-screen; `krt-tab-strips.js` scrolls the strip, never the page, so
-  the current `.tab-nav` or `.krt-segmented` item is in view.
+  the current `.tab-nav` or `.krt-segmented` item is in view. A page that chooses its tab in the
+  browser, as the mission page does, brings each tab it opens into view itself (`revealTab`);
+  `tab-strip-pages.test.mjs` names those pages.
 
 **A sixth round, 2026-10-19: row buttons and tab strips on touch** (owner decision, after the
 design-system walk of every page on all six device classes):
@@ -1329,7 +1340,7 @@ scope, and per view min quality, min amount, sort and „Ohne gestohlene"; key
 „Gestohlen", the „Alle · Persönlich · Gemeinsam" segment stored as the two personal flags, per
 view), Raffinerie (the segment „Läuft · Abholbereit · Abgeschlossen · Alle" + only-mine + the place, key
 `refinery_orders_filter`; a stored status list of the former checkboxes maps onto a segment),
-Profitberechnung (ship + systems), Missionen/Operationen (the period segment „Kommend · Vergangen ·
+Profitberechnung (ship, systems, category, grouping and order), Missionen/Operationen (the period segment „Kommend · Vergangen ·
 Alle"; a stored `showPast` migrates), Aufträge scope „Meine · Zu bearbeiten · Alle" (`orders_scope_filter`,
 REQ-ORDERS-040), Hangar „Meine Schiffe" (the place, `hangar_filter`, REQ-HANGAR-045), Mein Inventar (the place, `personal_inventory_filter`, REQ-INV-076), Benachrichtigungen „Ungelesen · Alle" (`notifications_filter`, REQ-NOTIF-022),
 Persönliche Blueprints (refinery + craftable toggles), Bank-Freigaben (view + account /
@@ -2621,7 +2632,10 @@ instead of a page's own copy.
 
 The profit calculation sorts by Material, je SCU, Marge, Kapital and Max. Profit (default Max.
 Profit descending; Kapital starts ascending, Material A–Z, the others descending); its rank number
-`#` stays the profit rank of each material whatever the order, so a re-sort never renumbers it. The
+`#` stays the profit rank of each material whatever the order, so a re-sort never renumbers it. Its
+rows may stand grouped by category (REQ-TRADE-047): the helper's `groups` option then keeps each
+group's rows together under one head row, sorts inside the group, and orders the groups by their
+first row. The
 material detail price table sorts by Terminal, Ort, Verkauf and Einkauf (default Verkauf
 descending; Verkauf starts descending, the others ascending; ties by terminal name, REQ-UI-015). The
 material-demand page keeps its own three-step cycle (REQ-ORDERS-034)

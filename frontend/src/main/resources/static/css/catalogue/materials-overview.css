@@ -87,6 +87,17 @@
         font-weight: var(--fw-bold);
     }
 
+    .mtx-category {
+        flex: 0 1 220px;
+        min-width: 0;
+    }
+
+    .mtx-category select {
+        width: 100%;
+        min-height: var(--touch-target);
+        margin: 0;
+    }
+
     .mtx-active-chips {
         display: flex;
         flex-wrap: wrap;

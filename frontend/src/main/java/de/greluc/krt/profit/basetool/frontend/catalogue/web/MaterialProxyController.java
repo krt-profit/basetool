@@ -64,14 +64,17 @@ public class MaterialProxyController {
    *
    * @param shipId chosen ship's id (defines capacity)
    * @param starSystemNames optional list of star-system names to constrain the source terminals
+   * @param categoryId optional commodity category, its subgroups included
    * @return list of profit-calculation rows, never {@code null}
    */
   @GetMapping("/profit-calculation")
   @PreAuthorize("isAuthenticated()")
   public List<ProfitCalculationDto> getProfitCalculation(
-      @RequestParam UUID shipId, @RequestParam(required = false) List<String> starSystemNames) {
+      @RequestParam UUID shipId,
+      @RequestParam(required = false) List<String> starSystemNames,
+      @RequestParam(required = false) UUID categoryId) {
     List<ProfitCalculationDto> response =
-        catalogueClient.profitCalculation(shipId, starSystemNames);
+        catalogueClient.profitCalculation(shipId, starSystemNames, categoryId);
     return response != null ? response : List.of();
   }
 }

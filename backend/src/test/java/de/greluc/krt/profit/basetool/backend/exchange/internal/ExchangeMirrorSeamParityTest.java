@@ -151,7 +151,7 @@ class ExchangeMirrorSeamParityTest {
 
     new RedisExchangeRegistryMirror(template, ExchangeSeam.REGISTRY_KEY, clock)
         .write(
-            new ExchangeRegistrySnapshot(EnumSet.allOf(ExchangeSwitch.class), clients),
+            new ExchangeRegistrySnapshot(EnumSet.allOf(ExchangeSwitch.class), true, clients),
             ExchangeSeam.REGISTRY_SAMPLE_REVISION);
 
     ArgumentCaptor<String> written = ArgumentCaptor.forClass(String.class);

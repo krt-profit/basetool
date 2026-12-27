@@ -27,8 +27,8 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Inbound JSON record for UEX Corp's commodity-price endpoint. Mapped onto the project's {@code
- * MaterialPrice} rows by {@code UexCommodityService}; downstream code consumes the entity, not this
- * DTO.
+ * MaterialPrice} rows by {@code UexCommodityPriceSyncService}; downstream code consumes the entity,
+ * not this DTO.
  */
 @Builder
 public record UexCommodityPriceDto(
@@ -53,13 +53,5 @@ public record UexCommodityPriceDto(
   @Nullable
   public Instant getParsedDateModified() {
     return dateModified != null ? Instant.ofEpochSecond(dateModified) : null;
-  }
-
-  public Boolean isStatusBuy() {
-    return statusBuy != null && statusBuy == 1;
-  }
-
-  public Boolean isStatusSell() {
-    return statusSell != null && statusSell == 1;
   }
 }

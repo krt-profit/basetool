@@ -108,12 +108,17 @@ class ShareCodeService implements ShareCodes {
   @Override
   @Transactional(readOnly = true)
   public @NotNull @Unmodifiable Map<UUID, ShareCode> codesOf(
+      @NotNull ShareKind kind, @NotNull UUID ownerId) {
+    return codesByTarget(shares.findByKindAndOwnerId(kind, ownerId));
+  }
+
+  @Override
+  @Transactional(readOnly = true)
+  public @NotNull @Unmodifiable Map<UUID, ShareCode> codesOf(
       @NotNull ShareKind kind, @NotNull Collection<UUID> targetIds) {
     return targetIds.isEmpty()
         ? Map.of()
-        : shares.findByKindAndTargetIdIn(kind, targetIds).stream()
-            .map(Share::opened)
-            .collect(Collectors.toUnmodifiableMap(share -> share.target().id(), OpenedShare::code));
+        : codesByTarget(shares.findByKindAndTargetIdIn(kind, targetIds));
   }
 
   @Override
@@ -163,6 +168,13 @@ class ShareCodeService implements ShareCodes {
   @Transactional(readOnly = true)
   public long count(@NotNull ShareKind kind) {
     return shares.countByKind(kind);
+  }
+
+  private static @NotNull @Unmodifiable Map<UUID, ShareCode> codesByTarget(
+      @NotNull List<Share> running) {
+    return running.stream()
+        .map(Share::opened)
+        .collect(Collectors.toUnmodifiableMap(share -> share.target().id(), OpenedShare::code));
   }
 
   private static @NotNull @Unmodifiable Map<UUID, UUID> idsByTarget(@NotNull List<Share> running) {

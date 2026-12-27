@@ -118,8 +118,9 @@ class LiveSyncTopicRegistryParityTest {
                 + " backend also publishes committed catalogue reference changes (ADR-0274), bank"
                 + " requests written through the exchange (REQ-XCH-030), the accounts a"
                 + " currency wipe booked on (REQ-PATCH-046), the crew board of a mission whose"
-                + " unit a ship left (REQ-HANGAR-006) and the finance section of a mission whose"
-                + " earmarked stock a patch change wiped (REQ-PATCH-013)")
+                + " unit a ship left (REQ-HANGAR-006), the finance section of a mission whose"
+                + " earmarked stock a patch change wiped (REQ-PATCH-013) and the missions of an"
+                + " operation one of which changed its routes (REQ-TRADE-185)")
         .contains(
             key("order", true),
             key("bank", false),
@@ -128,11 +129,11 @@ class LiveSyncTopicRegistryParityTest {
             key("refinery", false),
             key("refinery-order", true),
             key("orders", false),
-            key("mission", true))
+            key("mission", true),
+            key("operation", true))
         .doesNotContain(
             key("members", false),
             key("missions", false),
-            key("operation", true),
             key("org-structure", false),
             key("exchange-clients", false));
   }

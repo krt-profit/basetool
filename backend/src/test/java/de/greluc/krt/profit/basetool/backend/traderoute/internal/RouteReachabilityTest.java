@@ -38,13 +38,17 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteOfferFilters;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RoutePlaceFilters;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteQueries;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteQuery;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteRatings;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteSnapshot;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteTerminal;
 import de.greluc.krt.profit.basetool.backend.travel.TestDrives;
 import de.greluc.krt.profit.basetool.backend.travel.api.Avoidances;
+import de.greluc.krt.profit.basetool.backend.travel.api.AvoidedConnection;
 import de.greluc.krt.profit.basetool.backend.travel.api.QuantumDrive;
+import de.greluc.krt.profit.basetool.backend.travel.api.RouteAvoidances;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelConditions;
 import de.greluc.krt.profit.basetool.backend.travel.internal.geometry.StarmapGeometry;
 import de.greluc.krt.profit.basetool.backend.travel.internal.geometry.TravelFactsBuilder;
@@ -78,7 +82,10 @@ class RouteReachabilityTest {
                   terminal(FAR_GATEWAY, "nyx"))
               .collect(Collectors.toMap(RouteTerminal::id, Function.identity())),
           Set.of(),
-          Map.of());
+          Map.of(),
+          RouteQueries.LOADING,
+          List.of(),
+          RouteRatings.NONE);
 
   private final StarmapGeometry geometry =
       StarmapGeometry.of(
@@ -113,12 +120,48 @@ class RouteReachabilityTest {
   }
 
   @Test
-  @DisplayName("the terminals of an avoided gateway count as excluded, a forced one is dropped")
-  void anAvoidedGatewayIsExcluded() {
-    RouteQuery restricted = restrict(query(HOME, null, Set.of(GATEWAY)), avoiding());
+  @DisplayName("an avoided connection without a tunnel is left out, a present one stays")
+  void aConnectionWithoutATunnelIsLeftOut() {
+    AvoidedConnection present =
+        new AvoidedConnection(id(gate("stanton", "nyx")), id(gate("nyx", "stanton")));
+    AvoidedConnection gone =
+        new AvoidedConnection(id(gate("stanton", "nyx")), id(gate("pyro", "stanton")));
 
-    assertThat(restricted.excludedTerminalIds()).containsExactlyInAnyOrder(GATEWAY, FAR_GATEWAY);
-    assertThat(restricted.forcedTerminalIds()).isEmpty();
+    assertThat(
+            RouteReachability.existing(
+                new RouteAvoidances(Set.of(present, gone), Set.of(id("nyx"))),
+                geometry.systemGraph(),
+                Set.of()))
+        .isEqualTo(new RouteAvoidances(Set.of(present), Set.of(id("nyx"))));
+  }
+
+  @Test
+  @DisplayName("the terminals of an avoided gateway count as excluded")
+  void anAvoidedGatewayIsExcluded() {
+    assertThat(restrict(query(HOME, null, Set.of()), avoiding()).excludedTerminalIds())
+        .containsExactlyInAnyOrder(GATEWAY, FAR_GATEWAY);
+  }
+
+  @Test
+  @DisplayName("a forced terminal at an avoided gateway does not count, unless the route has it")
+  void aForcedTerminalAtAnAvoidedGatewayDoesNotCount() {
+    Set<UUID> forced = Set.of(HOME, GATEWAY);
+
+    assertThat(counting(forced, Set.of(), avoiding())).containsExactly(HOME);
+    assertThat(counting(forced, Set.of(GATEWAY), avoiding())).isEqualTo(forced);
+    assertThat(counting(forced, Set.of(), Avoidances.NONE)).isEqualTo(forced);
+  }
+
+  @Test
+  @DisplayName("a stop of an edited route stays although its gateway is avoided")
+  void aStandingStopIsNotExcluded() {
+    RouteQuery query = query(HOME, null, Set.of(GATEWAY));
+
+    assertThat(
+            reachability
+                .restrict(query, Set.of(GATEWAY), under(avoiding()), SNAPSHOT, geometry)
+                .excludedTerminalIds())
+        .containsExactly(FAR_GATEWAY);
   }
 
   @Test
@@ -152,7 +195,7 @@ class RouteReachabilityTest {
     RouteQuery query = query(HOME, FAR, Set.of());
     TravelConditions large = under(Avoidances.NONE).withLargestShip(LandingPadSize.L);
 
-    assertThat(reachability.restrict(query, large, SNAPSHOT, geometry)).isEqualTo(query);
+    assertThat(reachability.restrict(query, Set.of(), large, SNAPSHOT, geometry)).isEqualTo(query);
     refusesNyx(query, large.withLargestShip(LandingPadSize.XL));
   }
 
@@ -172,11 +215,15 @@ class RouteReachabilityTest {
   }
 
   private RouteQuery restrict(RouteQuery query, Avoidances avoided) {
-    return reachability.restrict(query, under(avoided), SNAPSHOT, geometry);
+    return reachability.restrict(query, Set.of(), under(avoided), SNAPSHOT, geometry);
+  }
+
+  private Set<UUID> counting(Set<UUID> forced, Set<UUID> standing, Avoidances avoided) {
+    return RouteReachability.counting(forced, standing, avoided, SNAPSHOT, geometry);
   }
 
   private void refusesNyx(RouteQuery query, TravelConditions conditions) {
-    assertThatThrownBy(() -> reachability.restrict(query, conditions, SNAPSHOT, geometry))
+    assertThatThrownBy(() -> reachability.restrict(query, Set.of(), conditions, SNAPSHOT, geometry))
         .hasMessage("error.traderoute.terminals.systemUnreachable")
         .isInstanceOfSatisfying(
             TradeRouteProblemException.class,
@@ -202,12 +249,17 @@ class RouteReachabilityTest {
 
   private static RouteTerminal terminal(UUID terminal, String system) {
     return new RouteTerminal(
-        terminal, id(system), LocationKind.SPACE_STATION, Set.of(), false, null, null);
+        terminal, id(system), null, LocationKind.SPACE_STATION, Set.of(), null, false, null, null);
   }
 
   private static FlyingShip ship(@Nullable QuantumDrive drive, @Nullable LandingPadSize size) {
     return new FlyingShip(
-        new RouteShip(id("type"), null, 100, 0, null, null, drive != null), drive, size);
+        new RouteShip(id("type"), 100, null, drive != null, List.of()),
+        null,
+        RouteWorld.hold(100),
+        drive == null ? null : TestDrives.known(drive),
+        size,
+        null);
   }
 
   private static RouteQuery query(@Nullable UUID start, @Nullable UUID end, Set<UUID> forced) {
@@ -223,7 +275,10 @@ class RouteReachabilityTest {
         RoutePlaceFilters.DEFAULT,
         forced,
         Set.of(),
+        Map.of(),
         RouteCommodityFilters.DEFAULT,
-        RouteOfferFilters.DEFAULT);
+        RouteOfferFilters.DEFAULT,
+        RouteQueries.OVERHEADS,
+        1);
   }
 }

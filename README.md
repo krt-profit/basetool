@@ -403,6 +403,8 @@ use the application variable where its name differs. Defaults below identify the
 | `APP_BOOTSTRAP_ADMIN_SUBS` | Comma-separated Keycloak subjects (UUIDs) that receive the `Admin` role at login while no active admin exists, the emergency access of REQ-SEC-088; every such grant is audited. A value that is not a UUID aborts the start. | empty |
 | `BASETOOL_BACKEND_ACCEPTED_CLIENT_IDS` | Host setting for the backend's `APP_SECURITY_JWT_ACCEPTED_CLIENT_IDS`. The `azp` claim must name an accepted client. A directly configured blank application value is invalid under `prod`. Testing can add `basetool-seed` (ADR-0270/0279, REQ-SEC-024). | `basetool-frontend,basetool-ingest-gateway` |
 | `APP_INVENTORY_STOLEN_MARKING_ENABLED` | Lets members book stock in as „gestohlen“ and mark or unmark it (REQ-INV-053). The Android release this waited for never shipped and the app is discontinued, so the switch is a plain feature flag, on by default; `false` switches it off. | `true` |
+| `APP_TRADEROUTE_JOBS_REDIS_ENABLED` | Keeps the route jobs of the trade-route planner in Redis under `traderoute:*`, so every backend replica reads and stops the same jobs (REQ-TRADE-039). It needs the rendered Redis ACL that grants `basetool-backend` these keys; without the grant every route job answers `503`. `false` keeps the jobs in the memory of one backend and fits a single replica only. | `true` (`false` outside `prod`) |
+| `SPRING_DATA_REDIS_TIMEOUT`, `SPRING_DATA_REDIS_CONNECT_TIMEOUT` | How long an application waits for an answer of Redis, and for a connection to it. The backend refuses to start with less than 100 ms or more than 10 s. Not in the compose/`env.d` allow-list, so the default applies on Compose and Quadlet hosts. | `2s` |
 | `APP_EXCHANGE_MIRROR_ENABLED` | Mirrors the exchange client registry into Redis under `exchange:registry` for the ingest gateway (REQ-XCH-003). Switch it on only once the rendered Redis ACL grants `basetool-backend` the `exchange:*` keys. While it is off the gateway refuses every exchange request: a start with it off switches off a registry document an earlier run left in Redis (`503 EXCHANGE_DISABLED`). `APP_EXCHANGE_MIRROR_RECONCILE_INTERVAL` (default `PT60S`) paces the reconcile; it is not in the compose/`env.d` allow-list, so the default applies on Compose and Quadlet hosts. | `false` |
 | `BASETOOL_EXCHANGE_SCOPE_TRANSITION_END` | ISO-8601 instant at which `catalog/resolve` and `catalog/locations` stop admitting a client that lacks the catalogue domain's read scope; before it such uses pass, are counted per client and are announced in the service document (REQ-CATX-028, ADR-0469). Sets `APP_EXCHANGE_SCOPETRANSITION_END` for the backend and the gateway together. | `2027-03-21T00:00:00Z` |
 | `APP_GRAFANA_OPERATIONS_DASHBOARD_URL` | Frontend: the `https` URL of the Grafana operations dashboard the admin page *Verbundene Anwendungen* links to for the error rate per client (REQ-XCH-028). Blank shows the hint without a link. Not in the compose/`env.d` allow-list, so the default applies on Compose and Quadlet hosts. | `https://grafana.profit-base.online/d/basetool-operations` |
@@ -447,24 +449,55 @@ the latest attempt from the last complete source apply. See the [Wiki snapshot a
 A UEX read that failed in transit — an I/O failure or read timeout, or a `502`/`503`/`504` — is
 repeated before its slice records `PARTIAL` or `FAILED`; any other failure is final at once
 ([REQ-DATA-052](docs/specs/data-persistence.md#req-data-052--a-uex-read-that-failed-in-transit-is-repeated-bounded)).
-These canonical Spring properties bound it and time the travel-data jobs:
+These canonical Spring properties bound it and time the price job
+([REQ-TRADE-002](docs/specs/trade-routes.md#req-trade-002--commodity-prices-sync-hourly)) and the
+travel-data jobs:
 
 | Property | Default | Contract |
 | --- | --- | --- |
 | `krt.uex.max-attempts` | `3` | Total attempts per read, the first one included (`1`–`5`). |
 | `krt.uex.retry-delay-millis` | `2000` | Pause before the first repetition; doubles before each further one (`1`–`10000` ms). |
+| `traderoute.prices.interval` | `PT1H` | Pause between two runs of the commodity price job; at least five minutes. |
+| `traderoute.prices.initial-delay` | `PT1M` | Wait after the boot before the first price run, which then waits for the boot's UEX sweep. |
 | `krt.uex.travel-data-initial-delay` | `600000` | Wait after the boot before the first run of the daily travel-data jobs (the jump points and the orbit distances), so the UEX sweep has stored the orbits they bind to (ms). |
 
-### Trade-route stop limits
+### Trade routes
 
-The trade-route module reads its stop limits at startup and refuses to start when the search limit
-exceeds the route limit ([REQ-TRADE-033](docs/specs/trade-routes.md#req-trade-033--a-search-plans-up-to-the-search-limit-a-route-holds-up-to-the-route-limit)).
-These canonical Spring properties set them:
+The route tool is off until an admin switches it on under *Handelsrouten*
+(`/admin/trade-routes`, [REQ-TRADE-167](docs/specs/trade-routes.md#req-trade-167--the-switch-traderoutesenabled-is-a-system-setting-off-by-default)).
+The trade-route module checks these canonical Spring properties at startup and refuses to start on a
+value outside its contract:
 
 | Property | Default | Contract |
 | --- | --- | --- |
-| `traderoute.limits.search` | `10` | Most stops a search plans; at least 2 and at most the route limit. |
+| `traderoute.limits.search` | `10` | Most stops a search plans; at least 2 and at most the route limit ([REQ-TRADE-033](docs/specs/trade-routes.md#req-trade-033--a-search-plans-up-to-the-search-limit-a-route-holds-up-to-the-route-limit)). |
 | `traderoute.limits.route` | `10` | Most stops any route holds, through editing, stored or flown; at least 2. |
+| `traderoute.search.alternatives` | `4` | Most routes a search shows beside the best one (`0`–`9`). |
+| `traderoute.jobs.deadline` | `PT1M` | How long a route job computes before it ends with the best route so far; one second to ten minutes ([REQ-TRADE-041](docs/specs/trade-routes.md#req-trade-041--a-job-reports-its-progress-and-ends-at-completion-deadline-or-stop)). |
+| `traderoute.jobs.budget` | `30` | How many route jobs a member may start per clock minute; at least 1. |
+| `traderoute.jobs.short-queue`, `.long-queue`, `.fast-queue` | `4`, `2`, `16` | How many searches of up to 5 stops, longer searches and edit steps may wait on a replica; not negative. |
+| `traderoute.prices.fresh-days` | `7` | Up to which age in days a price is fresh; at least 1 and at most the expiry. |
+| `traderoute.prices.expire-days` | `15` | Up to which age in days a price counts; an older one enters no route, shows muted on the starmap and is never a best price there; at least 1. |
+| `traderoute.availability.min-buy-grade` | `3` | Lowest UEX stock grade at which goods are probably there (`1`–`7`). |
+| `traderoute.availability.max-sell-grade` | `5` | Highest UEX stock grade at which goods are probably taken (`1`–`7`). |
+| `traderoute.deviation.price-change-percent` | `10` | From which change in percent a price is highlighted beside the one a route was stored with (`1`–`100`; [REQ-TRADE-085](docs/specs/trade-routes.md#req-trade-085--deviations-stand-old-beside-new-and-mark-hard-ones-per-stop)). |
+| `traderoute.ratings.half-life.danger`, `.bugs`, `.availability` | `P14D`, `P30D`, `P7D` | After which time a report about a place, a terminal or a commodity weighs half; at least one hour ([REQ-TRADE-121](docs/specs/trade-routes.md#req-trade-121--a-report-weighs-less-with-age-by-its-scales-half-life)). |
+| `traderoute.ratings.lifetime-half-lives` | `4` | After how many half-lives a report stops counting (`1`–`20`). |
+| `traderoute.ratings.min-members.value`, `.distribution` | `3`, `5` | From how many members on a stop rating and its distribution are shown; not below 3 and 5, which the privacy policy names ([REQ-TRADE-125](docs/specs/trade-routes.md#req-trade-125--below-the-minimum-count-there-is-no-aggregate-anywhere-and-for-nobody)). |
+| `traderoute.ratings.report-budget` | `60` | How many reports a member may make within an hour; at least 1. |
+| `traderoute.ratings.cleanup-cron` | `0 40 3 * * *` | When the daily deletion of ended reports starts, in UTC. |
+| `traderoute.flight.expiry` | `P7D` | After which time without a write a running flight ends as expired; at least one hour ([REQ-TRADE-149](docs/specs/trade-routes.md#req-trade-149--a-flight-ends-finished-abandoned-or-expired)). |
+| `traderoute.flight.history-retention` | `P90D` | How long an ended flight stays in its member's history; at least one day. |
+| `traderoute.flight.cleanup-cron` | `0 50 3 * * *` | When the daily job ends expired flights and deletes old history entries, in UTC. |
+| `traderoute.snapshot.max-age` | `PT15M` | How long a replica computes on its data before it reads them again without an announced change; at least one second. |
+| `traderoute.snapshot.check-interval` | `PT1M` | Pause between two checks whether the data in memory is current and the switch is on. |
+| `traderoute.time.stop-overhead.space-station`, `.outpost`, `.city`, `.other` | `4`, `5`, `10`, `5` | Minutes a stop costs beside the loading, per kind of place, unless the member sets their own (`0`–`120`). |
+| `traderoute.time.convoy-surcharge.space-station`, `.outpost`, `.city`, `.other` | `1`, `1`, `2`, `1` | Minutes each further loading ship of a convoy adds (`0`–`120`). |
+| `traderoute.time.elevator-per-box` | `PT20S` | What a box takes at a freight elevator; one second to one hour. |
+| `traderoute.time.dock-per-transfer` | `PT5M` | What a job takes at a loading dock; one second to one hour. |
+| `traderoute.time.auto-load.base-seconds`, `.base-fee` | `120`, `150` | Seconds and aUEC of an automatic loading job while the game's values are not imported; not negative. |
+| `traderoute.time.auto-load.box-seconds` | `2,3,5,8,12,15,18` | Seconds per box of 1, 2, 4, 8, 16, 24 and 32 SCU; exactly seven values. |
+| `traderoute.time.auto-load.box-fees` | `30,55,100,190,360,495,680` | aUEC per box of the same sizes; exactly seven values. |
 
 ### Travel model
 
@@ -493,13 +526,9 @@ and measures the way between them
 | `starmap.shops.old-after-days` | `30` | Age in days from which on an item price is marked as old at a shop; above zero. |
 | `starmap.filter.budget` (`STARMAP_FILTER_BUDGET`) | `120` | How often one member may ask per minute for the places with stock or with a commodity or item; at least one. Over it the backend answers `429` with `Retry-After`. |
 
-The starmap and the trade routes judge the age of a commodity price by the same two limits
-([REQ-TRADE-004](docs/specs/trade-routes.md#req-trade-004--a-price-is-fresh-stale-or-expired-by-its-uex-report-time)):
-
-| Property | Default | Contract |
-| --- | --- | --- |
-| `traderoute.prices.fresh-days` | `7` | Up to which age in days a price is fresh; at least one, and not above `expire-days`. |
-| `traderoute.prices.expire-days` | `15` | Up to which age in days a price counts; an older one shows muted and never counts as a best price. |
+The starmap judges the age of a commodity price by `traderoute.prices.fresh-days` and
+`traderoute.prices.expire-days` of the trade routes
+([REQ-TRADE-004](docs/specs/trade-routes.md#req-trade-004--a-price-is-fresh-stale-or-expired-by-its-uex-report-time)).
 
 ### Loaner matrix read
 

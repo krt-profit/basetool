@@ -36,6 +36,35 @@ the one narrowing on a transition named in [versioning](versioning.md).
 - **Fixed: `cargoScu` of `ships` is the normal cargo hold only.** It could hold the installed
   total, workbench storage included, such as 14 instead of 12 SCU for the Clipper. It is `null`
   while only that total is known. `cargoContainerScu` lists the sizes of the freight grids only.
+- **Added: trade routes.** The new route family `/exchange/v1/trade-routes` lets a client compute
+  trade routes as the Basetool's route tool does ([trade routes](resources/trade-routes.md)). It
+  answers `404 TRADE_ROUTES_DISABLED` until the tool is switched on, and no client holds its scopes
+  before its approval names them.
+  - `GET …/catalog` and `GET …/settings`: the catalogue a request is built from, with an `ETag`,
+    and the member's stop times.
+  - `POST …/jobs/search`, `GET …/jobs/{id}` and `POST …/jobs/{id}/stop`: a search as a job to poll.
+    A start takes no `Idempotency-Key`; a client starts at most 300 jobs per member and UTC day.
+  - `POST …/jobs/open-saved` and `…/jobs/open-shared`: a saved route, or a shared one by its code,
+    planned anew on today's data, with its deviations.
+  - `POST …/jobs/replan`, `…/optimise`, `…/candidates` and `…/alternatives`:
+    [edit steps](resources/trade-route-editing.md) on an earlier result of the client.
+  - `GET …/saved-routes`, `GET …/{id}`, `POST …/saved-routes` and `POST …/{id}/label`,
+    `…/content` and `…/delete`: the member's saved routes
+    ([saved trade routes](resources/saved-trade-routes.md)).
+  - `GET` and `POST …/flight`, `…/flight/position`, `…/loading-jobs/{id}`, `…/marks`, `…/undo`,
+    `…/redo`, `…/finish`, `…/abandon`, `GET …/flight/history` and `POST …/history/{id}/delete`: the
+    route the member flies. Edit jobs take the flight as `base`, and a job can end with status
+    `FLIGHT_CHANGED` ([the flown trade route](resources/trade-route-flight.md)).
+  - `GET …/stop-ratings`, `GET …/stop-ratings/mine`, `POST …/stop-ratings/reports` and
+    `POST …/reports/{id}/delete`: what members report about stops. An aggregate is absent while
+    fewer than three members report the object, and its `distribution` is `null` while fewer than five
+    do ([stop ratings](resources/stop-ratings.md)).
+  - A request may carry `stopTimes`, the minutes a stop costs, in place of the member's own
+    ([searching](resources/trade-routes.md#searching)).
+  - `dataAt` in a job result, a saved route and the flight tells when the prices were last synced.
+  - `frozenShipValues` in a job and in a saved route tells that its ships keep values of a shared
+    route, which `request` cannot carry ([the result](resources/trade-routes.md#the-result)).
+  - A problem may carry `starSystems`, and `errors` also with `TRADE_ROUTE_UNKNOWN_REFERENCE`.
 
 ## 2026-12-23
 

@@ -19,9 +19,9 @@
 
 package de.greluc.krt.profit.basetool.backend.controller;
 
+import static de.greluc.krt.profit.basetool.backend.support.RoleGates.granted;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import de.greluc.krt.profit.basetool.backend.app.api.SecurityConfig;
 import de.greluc.krt.profit.basetool.backend.hangar.web.HangarController;
 import de.greluc.krt.profit.basetool.backend.inventory.web.InventoryItemController;
 import de.greluc.krt.profit.basetool.backend.kernel.Permissions;
@@ -30,19 +30,10 @@ import java.lang.reflect.Method;
 import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Stream;
-import org.aopalliance.intercept.MethodInvocation;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
-import org.springframework.objenesis.ObjenesisStd;
-import org.springframework.security.access.expression.method.DefaultMethodSecurityExpressionHandler;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.security.authentication.TestingAuthenticationToken;
-import org.springframework.security.authorization.DefaultAuthorizationManagerFactory;
-import org.springframework.security.authorization.method.PreAuthorizeAuthorizationManager;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.authority.AuthorityUtils;
-import org.springframework.security.util.SimpleMethodInvocation;
 
 /**
  * Proves the role and authority gates that were lifted from the URL rules of {@code SecurityConfig}
@@ -50,21 +41,6 @@ import org.springframework.security.util.SimpleMethodInvocation;
  * role hierarchy and no HTTP layer, so the URL rule cannot be the one deciding.
  */
 class LiftedRoleGatesTest {
-
-  private static final ObjenesisStd OBJENESIS = new ObjenesisStd();
-
-  private static final PreAuthorizeAuthorizationManager MANAGER = manager();
-
-  private static PreAuthorizeAuthorizationManager manager() {
-    DefaultMethodSecurityExpressionHandler handler = new DefaultMethodSecurityExpressionHandler();
-    DefaultAuthorizationManagerFactory<MethodInvocation> factory =
-        new DefaultAuthorizationManagerFactory<>();
-    factory.setRoleHierarchy(SecurityConfig.roleHierarchy());
-    handler.setAuthorizationManagerFactory(factory);
-    PreAuthorizeAuthorizationManager manager = new PreAuthorizeAuthorizationManager();
-    manager.setExpressionHandler(handler);
-    return manager;
-  }
 
   private static Method method(Class<?> type, String name) {
     return Arrays.stream(type.getDeclaredMethods())
@@ -93,16 +69,6 @@ class LiftedRoleGatesTest {
   static Stream<Method> hangarGates() {
     return Stream.of("getSquadronOverview", "getSquadronConceptShips", "setHomeLocationForMyShips")
         .map(name -> method(HangarController.class, name));
-  }
-
-  private static boolean granted(Method method, String... authorities) {
-    Object target = OBJENESIS.newInstance(method.getDeclaringClass());
-    Authentication authentication =
-        new TestingAuthenticationToken(
-            "subject", "n/a", AuthorityUtils.createAuthorityList(authorities));
-    return MANAGER
-        .authorize(() -> authentication, new SimpleMethodInvocation(target, method))
-        .isGranted();
   }
 
   @ParameterizedTest(name = "{0}")

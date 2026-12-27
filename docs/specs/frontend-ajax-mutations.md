@@ -1426,11 +1426,12 @@ per-page sockets are forbidden for new surfaces (a second bespoke sync stack is 
 this requirement exists to prevent, #1102). A `subscribe` frame may carry `fallbackFirst: true`:
 for a class authorized by two reads, the relay then runs the fallback read first, for the subscribe
 and every re-authorization of that room, because the page performs that read itself; the verdict
-is the same either way. Covered topics and their section whitelists:
+is the same either way. Several listeners of one page may subscribe to the same room: they share its
+one subscription, each hears every signal, and the room is left with the last of them. Covered topics and their section whitelists:
 
 |          Topic           |                                                           Sections                                                            | Presence dots |                                        Subscribe authorization                                        |
 |--------------------------|-------------------------------------------------------------------------------------------------------------------------------|---------------|-------------------------------------------------------------------------------------------------------|
-| `mission:{id}`           | crew, finance, mgmt, overview, steps, objectives, frequencies, organisation                                                   | yes           | `GET /api/v1/missions/{id}`                                                                           |
+| `mission:{id}`           | crew, finance, mgmt, overview, steps, objectives, frequencies, organisation, routes (the mission's trade routes), flight (its mission flights, REQ-TRADE-185) | yes           | `GET /api/v1/missions/{id}`                                                                           |
 | `operation:{id}`         | overview, missions, payout, finance                                                                                           | no            | `GET /api/v1/operations/{id}`                                                                         |
 | `order:{id}`             | header, actions, dialogs, kpi, materials, aggregated, items, item-stock, handovers, item-handovers, item-handover-lines, blueprint-owners, assignees, participations, money | no            | `GET /api/v1/orders/{id}` (a requesting-owner is admitted; their re-fetches stay redacted)            |
 | `orders` (global queue)  | queue, demand (the cross-order material demand, REQ-ORDERS-034)                                                               | no            | capabilities `canViewOrderWorkspace` (requesters are refused)                                         |
@@ -1455,6 +1456,10 @@ is the same either way. Covered topics and their section whitelists:
 | `catalogue` (global) | catalogue, loaners (the column „Loaner" of `/ship-data`, REQ-ADMIN-001), starmap (changed map objects, REQ-MAP-014) | no | `ROLE_ADMIN`, `ROLE_LOGISTICIAN` or `ROLE_KRT_MEMBER` (local check, matching the member catalogue reads; the backend publishes it after a committed source sync, a changed P4K APPLY or review resolution, and a ship-type or manufacturer visibility change on `/ship-data`, REQ-DATA-007; it names `starmap` beside `catalogue` after a UEX sync and a P4K write, and alone after an admin's visibility, place-link or storage-place change, REQ-MAP-014) |
 | `catalogue-admin` (global) | blueprint-aliases (personal import proposals and review decisions, REQ-INV-014), starmap, shops (the admin starmap and shops pages, REQ-P4K-035, REQ-P4K-038, REQ-P4K-043), factions (the admin factions page, REQ-P4K-110), items (the admin items page, REQ-P4K-048), runs, review (the P4K import page's run history with its import-due banner and its review cases, REQ-P4K-014, REQ-P4K-016), scmdb (the P4K corrections page's scmdb panel, REQ-P4K-099), corrections (the P4K corrections page's list, REQ-P4K-108), loaner-revisions, loaner-texts, loaner-pairs (the tabs „Revisionen", „Texte" and „Paare" of the page „Loaner-Matrix", REQ-HANGAR-026, REQ-HANGAR-029, REQ-HANGAR-040) | no | `ROLE_ADMIN` or `CATALOGUE_CORRECT` (local check, REQ-SEC-095; the backend publishes it after an admin's link (starmap, shop or faction), visibility, obtainability or storage-place change, after a review resolution, after an APPLY, corrections after a curator's correction write or a review case that lifts or keeps one, with scmdb and corrections after an scmdb read, disable or enable, and with all three loaner sections after a read of the RSI loaner article, a text mapping, a pair override, a change of the revision in force, a ship-type merge, and a concept-ship override or P4K write that changed what the tabs show, REQ-HANGAR-040) |
 | `patch-change` (global) | history (the admin patch-change page's history and its form's previous values, REQ-PATCH-008, and the member's admin tab „Home Location", REQ-PATCH-022) | no | `ROLE_ADMIN` (local check; the backend publishes it after a trigger or a label correction, REQ-PATCH-008, and after a relocation or an early end of the home-location phase, REQ-PATCH-029) |
+| `traderoutes:{userId}` | jobs, saved, shares, overheads, reports, flight, flight-history (the member's own state in the route tool, REQ-TRADE-183) | no | the member whose id it is (local subject check, no backend call) |
+| `traderoutes-unit:{orgUnitId}` | list (an org unit's route list, REQ-TRADE-184) | no | `GET /api/v1/trade-routes/unit?orgUnitId={id}` |
+| `traderoutes-units` (global) | list (the unit route lists of a member who reads every unit, REQ-TRADE-184) | no | `GET /api/v1/trade-routes/unit/reach` answering `everyUnit: true` |
+| `traderoutes-data` (global) | data (a new version of the prices, the geometry or the rating aggregates, REQ-TRADE-186) | no | `ROLE_KRT_MEMBER` or `ROLE_ADMIN` (local check; only the backend publishes it, while the route tool is on) |
 | `supply-needs` (global) | needs, mine, stats (`/supply/needs`, `/supply/donations/mine` and `/supply/stats`, REQ-SUP-018) | no | authenticated (each viewer re-pulls its own view through the backend's gates) |
 | `supply-donations:{orgUnitId}` | donations (`/supply/donations/incoming` of one receiving unit, REQ-SUP-018) | no | `GET /api/v1/supply/donations?orgUnitId={orgUnitId}&size=1` (the unit's donation list, which only its managers and the governing leadership read) |
 | `purchasing-deals` (global) | deals (`/purchasing/deals`, the deal page, `/purchasing/partners` and `/purchasing/delegates`, REQ-PUR-027) | no | authenticated (each viewer re-pulls its own view through the backend's gates) |
@@ -1649,6 +1654,8 @@ itself, while `missions` (the embedded child-missions table) and `finance` (the 
 **cross-published from the mission detail page** — a child mission's core/finance edit maps mission
 `overview → missions` / `finance → finance` onto its parent `operation:{id}` (publishing needs no
 subscription), so an operation viewer refreshes those two sections in place without a reload (#1241).
+The backend publishes `missions` as well when the trade routes of a child mission change
+(REQ-TRADE-185).
 The mission page reads its parent operation id from `window.missionOperationId`; a mission with no
 operation forwards nothing. The operation page adds `overview` to every section it re-renders for a
 peer, and its own paid-out toggle refreshes `overview` too, because the head, the KPI bar and the
@@ -1843,12 +1850,14 @@ because an ordinary navigation also ends a socket after seconds and no threshold
 - [x] The end of an HTTP session (logout or expiry) closes every socket opened under it with `4401`
   and leaves the sockets of other sessions open.
 - [ ] A presence frame sent while its `subscribe` is still being authorized shows no dot.
+- [x] Two listeners of one room on a page both hear its changes, resyncs and denials; one that leaves
+  silences only itself, and the last one that leaves frees the room.
 - [x] A reconnect never overwrites an edited, unsaved form in a live-synced section, even with the
   focus elsewhere; the held-back section refreshes once the form is saved or reset, and sections
   without edits refresh on the resync as before.
 
 **Enforced by:** `krt-live-sync.test.mjs` (a section an unsaved form holds back, the pill that leaves
-it, the refresh when the mark is cleared) · `LiveSyncWebSocketHandlerTest` (topic parsing, cross-room isolation, per-topic
+it, the refresh when the mark is cleared, several listeners of one room) · `LiveSyncWebSocketHandlerTest` (topic parsing, cross-room isolation, per-topic
 whitelists, publish-without-subscription, per-session rate limit, topic cap, close cleanup, plus the
 F2/#1243 abuse bounds: per-user socket cap accept/refuse/decrement/per-user, per-topic publish
 throttle across publishers, idle-bucket reaping, the keepalive sweep and the socket-lifetime timer,
@@ -2966,6 +2975,13 @@ what it needs; the parameters start with `page` so that they cannot collide with
 - **The order is content, toast, tail**, as the pages had it: `toast.js` still loads after the page's
   content and before its tail scripts, and a page whose toast stood at the very end keeps its
   scripts in the content.
+- **The header names no domain's fragment.** Below its navigation it draws the registered `HeaderSlot`
+  beans (`kernel.layout`) in their order. A slot names a fragment of its own domain, which brings
+  its stylesheet and scripts, and decides from the page's model whether the page shows it. Each
+  slot renders apart from the page: one that fails is left out whole, and a page that shows none gets
+  no byte. The template engine logs a fragment that fails at every page; a fragment without markup
+  and a slot that cannot tell whether it shows are each logged once until the application restarts.
+  The import map covers the slots' modules (REQ-FE-035).
 - **Controllers are unaffected.** A page fragment a controller returns (`view :: fragment`) never
   includes the root `th:replace`, and no route, gate, model attribute or message changes.
 - **The rendered chrome is pinned per page** (`PageChromeSnapshotTest`, golden file
@@ -2983,9 +2999,13 @@ what it needs; the parameters start with `page` so that they cannot collide with
   attribute, and a layout that swaps header and sidebar, moves the content after the toast or
   ignores the bare shell each make the snapshot comparison fail.
 - [x] A page that copies the chrome again, or has a head without the layout call, is reported.
+- [x] A header slot that throws, or whose fragment is missing or fails half-way, leaves the page
+  and the other slots as they are and one line in the log.
+- [x] A kernel template that names a domain's fragment is reported.
 
-**Enforced by:** `PageChromeSnapshotTest`, `ChromeNeutraliserTest`, `PageLayoutCompositionTest` ·
-**Code:** `templates/kernel/fragments/layout.html` · **Related:** REQ-UI-026, REQ-FE-023, REQ-UI-023
+**Enforced by:** `PageChromeSnapshotTest`, `ChromeNeutraliserTest`, `PageLayoutCompositionTest`,
+`HeaderSlotsTest`, `KernelDomainReachTest` ·
+**Code:** `templates/kernel/fragments/layout.html`, `HeaderSlot`, `HeaderSlots` · **Related:** REQ-UI-026, REQ-FE-023, REQ-UI-023
 
 > **Amended (2026-10-12):** the head now also renders the page's import map (REQ-FE-035), so the
 > head's fixed part changed once in the golden file.

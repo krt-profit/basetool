@@ -38,6 +38,7 @@ import static de.greluc.krt.profit.basetool.frontend.navigation.model.Navigation
 import static de.greluc.krt.profit.basetool.frontend.navigation.model.NavigationFlag.SUPPLY;
 import static de.greluc.krt.profit.basetool.frontend.navigation.model.NavigationFlag.SUPPLY_INCOMING;
 import static de.greluc.krt.profit.basetool.frontend.navigation.model.NavigationFlag.SUPPLY_STATS;
+import static de.greluc.krt.profit.basetool.frontend.navigation.model.NavigationFlag.TRADE_ROUTES;
 import static de.greluc.krt.profit.basetool.frontend.navigation.model.NavigationTrait.EXTERNAL;
 import static de.greluc.krt.profit.basetool.frontend.navigation.model.NavigationTrait.LABEL_WITH_ICON;
 import static de.greluc.krt.profit.basetool.frontend.navigation.model.NavigationTrait.NOT_INDEXED;
@@ -119,6 +120,10 @@ public class NavigationRegistry {
           List.of("orders.own", "orders.assigned"),
           "admin.dataimports",
           List.of("admin.syncreports.uex", "admin.syncreports.scwiki", "admin.syncreports.rsi"));
+
+  /** The gate of the route tool: members and admins while it is on (REQ-TRADE-166). */
+  private static final NavigationGate ROUTE_TOOL_GATE =
+      NavigationGate.anyRole(Roles.KRT_MEMBER, Roles.ADMIN).andRequires(TRADE_ROUTES);
 
   private static final NavigationGate LEITUNG_GATE = NavigationGate.requires(OPEN_LEITUNG);
 
@@ -541,6 +546,19 @@ public class NavigationRegistry {
         of("materials.profit", "/materials/profit-calculation", "nav.materials.profit_calculation")
             .keywords("palette.keywords.profit")
             .with(PALETTE_ONLY),
+        of("traderoutes.planner", "/trade-routes", "nav.traderoutes.planner")
+            .keywords("palette.keywords.traderoutes")
+            .gate(ROUTE_TOOL_GATE)
+            .testId("nav-trade-routes"),
+        of("traderoutes.list", "/trade-routes/routes", "nav.traderoutes.list")
+            .keywords("palette.keywords.traderouteList")
+            .gate(ROUTE_TOOL_GATE)
+            .testId("nav-trade-route-list")
+            .with(PALETTE_ONLY),
+        of("traderoutes.ratings", "/trade-routes/ratings", "nav.traderoutes.ratings")
+            .keywords("palette.keywords.traderouteRatings")
+            .gate(ROUTE_TOOL_GATE)
+            .testId("nav-trade-route-ratings"),
         of("materialboerse.board", "/materialboerse", "nav.materialboerse")
             .keywords("palette.keywords.materialboerse")
             .testId("nav-materialboerse")
@@ -716,7 +734,11 @@ public class NavigationRegistry {
             "admin.items",
             "admin.syncreports"),
         NavigationPageTabs.of(
-            "admin.settings.general", "admin.supply", "admin.purchasing", "admin.dangerzone"));
+            "admin.settings.general",
+            "admin.supply",
+            "admin.purchasing",
+            "admin.traderoutes",
+            "admin.dangerzone"));
   }
 
   @NotNull

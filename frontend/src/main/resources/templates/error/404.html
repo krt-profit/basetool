@@ -20,7 +20,7 @@
     <div class="greeting hud-box error-container">
         <div class="error-code">404</div>
         <div class="error-title" th:text="#{error.404.title}">Signal Lost</div>
-        <p class="error-message" th:text="#{error.404.message}">The requested coordinates are invalid or the sector has been redacted.</p>
+        <p class="error-message" th:text="${lostReasonKey != null} ? #{${lostReasonKey}} : #{error.404.message}">The requested coordinates are invalid or the sector has been redacted.</p>
         <a th:href="@{/}" class="btn-return" th:text="#{error.return}">Return to Base</a>
     </div>
 </main>

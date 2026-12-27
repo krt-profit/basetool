@@ -329,8 +329,13 @@ outside its instance's prefixes, or when the result lacks exactly one `default` 
 | both | `monitoring` | `REDIS_SESSION_EXPORTER_PASSWORD` / `REDIS_EXPORTER_PASSWORD` | only the commands `redis-session-exporter` / `redis-shared-exporter` send (`PING`, `CLIENT SETNAME`/`SETINFO`, `COMMAND INFO`, `INFO`, `CONFIG GET`, `LATENCY LATEST`/`HISTOGRAM`); no key, no `SCAN` (a session key's name is a session id), no `CLIENT TRACKING`/`LIST`/`KILL`/`PAUSE`, no `SLOWLOG` |
 | `redis-session` | `basetool-frontend` | `REDIS_SESSION_FRONTEND_PASSWORD` | `basetool:session:*`, the session-event and keyspace-event channels, `SCAN`, `INFO` |
 | `redis-shared` | `basetool-frontend` | `REDIS_FRONTEND_PASSWORD` | `GETDEL` of `ingest:handoff:*`, publish/subscribe on `basetool:livesync:changed` and `:presence`, `INFO` |
-| `redis-shared` | `basetool-backend` | `REDIS_BACKEND_PASSWORD` | `GET`/`SET` on `exchange:*` (the exchange registry mirror, ADR-0221), publish/subscribe on `basetool:livesync:changed` and `basetool:notify:published`, `INFO` |
+| `redis-shared` | `basetool-backend` | `REDIS_BACKEND_PASSWORD` | `GET`/`SET` on `exchange:*` (the exchange registry mirror, ADR-0221), in an ACL selector of their own strings and sets on `traderoute:*` only (the route jobs, ADR-0473: `GET`, `SET`, `DEL`, `INCR`, `EXPIRE`, `PEXPIRE`, `SADD`, `SREM`, `SMEMBERS`), publish/subscribe on `basetool:livesync:changed` and `basetool:notify:published`, `INFO` |
 | `redis-shared` | `basetool-ingest` | `REDIS_INGEST_PASSWORD` | strings, lists and sorted sets on `ingest:*` (`GET`, `SET`, `SETEX`, `PSETEX`, `INCR`, `INCRBY`, `DECRBY`, `RPUSH`, `LPOP`, `ZADD`, `ZRANGE`, `ZRANGEBYSCORE`, `ZREM`, `ZSCORE`, `ZCARD`, `EXPIRE`, `PEXPIRE`, `DEL`) and the optimistic transactions of the exchange's budget, quotas and idempotency lock (`WATCH`, `UNWATCH`, `MULTI`, `EXEC`, `DISCARD`, ADR-0389); read-only `GET` of `exchange:*`; `INFO`; no script (`EVAL`/`EVALSHA`), no channel, no `SCAN` |
+
+The backend gives up on a Redis that does not answer after `SPRING_DATA_REDIS_TIMEOUT` per command and
+`SPRING_DATA_REDIS_CONNECT_TIMEOUT` per connection, 2 s each (`spring.data.redis.timeout` and
+`.connect-timeout`, at least 100 ms and at most 10 s; another value stops the start). Route jobs then
+answer `503`; a subscription is no command and keeps waiting for messages.
 
 `redis-session` knows no user of the backend or the gateway, and `redis-shared`'s frontend user
 reaches no session key. No user on either instance may run a script or `CLIENT TRACKING`:
@@ -1092,6 +1097,13 @@ host's scripts are not that release's, both commands need `--force`.
 > ([Step 4 → release rollback](archive/deployment-tls-network-cutovers.md#step-4--drop-the-old-certificate)); to 1.10.0 or older, additionally
 > Redis `default` back on ([The Redis ACL](#the-redis-acl)) and the confidential frontend client
 > back to public ([`OAUTH2_CONFIDENTIAL_CLIENT_MIGRATION.md`](archive/OAUTH2_CONFIDENTIAL_CLIENT_MIGRATION.md)).
+
+> [!warning] 1.31.0 does not go back to 1.30.4 without a restore
+> 1.31.0 drops, renames and retypes columns 1.30.4 reads, so 1.30.4 does not start on its schema and
+> the automatic rollback of the health gate cannot bring it back either. Going back is a restore of
+> the backup taken directly before the update ([`backup.md`](backup.md)); without it the way is a fix
+> forward. The migrations, and what each loses, are the single-phase exceptions in the
+> [migration rules](../backend/src/main/resources/db/migration/README.md).
 
 `--check-only` doubles as the signature preflight in the real `deploy` context and writes no metric.
 

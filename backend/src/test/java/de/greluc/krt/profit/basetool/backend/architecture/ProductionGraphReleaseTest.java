@@ -75,6 +75,7 @@ class ProductionGraphReleaseTest {
           "architecture/StockWriteOwnershipTest",
           "architecture/TenancyGuardTest",
           "architecture/TradeRouteArchitectureTest",
+          "architecture/TradeRouteHoldingsRuleTest",
           "architecture/fixture/P4kRunViewFixtures",
           "db/TableOwnershipTest",
           "web/PageCeilingTest");

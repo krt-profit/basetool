@@ -19,12 +19,17 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import lombok.Getter;
+import org.jetbrains.annotations.Nullable;
+
 /** Catalogue slices that have independently recorded external sync attempts. */
 public enum SyncAggregate {
   /** One complete source sweep over its independently applied slices. */
   CATALOGUE,
-  /** Tradable resources and their market prices. */
+  /** Tradable resources. */
   COMMODITY,
+  /** Market prices of tradable resources, stored by a job of their own (REQ-TRADE-002). */
+  COMMODITY_PRICE("prices"),
   /** Spacecraft and ground vehicles. */
   SHIP_TYPE,
   /** Player equipment and other game items. */
@@ -46,9 +51,9 @@ public enum SyncAggregate {
   /** Orbital location catalogue. */
   ORBIT,
   /** Jump tunnels between gateway orbits, the system graph (REQ-TRADE-028). */
-  JUMP_POINT,
+  JUMP_POINT("jump_points"),
   /** Orbit-to-orbit distances, the fallback of a leg without positions (REQ-TRADE-010). */
-  ORBIT_DISTANCE,
+  ORBIT_DISTANCE("distances"),
   /** City reference catalogue. */
   CITY,
   /** Outpost reference catalogue. */
@@ -68,5 +73,16 @@ public enum SyncAggregate {
   /** Refinery yield matrix. */
   REFINERY_YIELD,
   /** The RSI article's loaner matrix, read as kept revisions (REQ-HANGAR-023). */
-  LOANER_MATRIX
+  LOANER_MATRIX;
+
+  /** The job named in the audit summary of its runs, or {@code null} for a slice of a sweep. */
+  @Getter private final @Nullable String job;
+
+  SyncAggregate() {
+    this(null);
+  }
+
+  SyncAggregate(@Nullable String job) {
+    this.job = job;
+  }
 }

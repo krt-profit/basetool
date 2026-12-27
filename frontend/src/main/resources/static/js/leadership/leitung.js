@@ -8,6 +8,7 @@
 import { showKrtConfirm } from '/js/kernel/toast.js';
 import { krtModal } from '/js/kernel/krt-modal.js';
 import { krtFetch } from '/js/kernel/krt-fetch.js';
+import { revealTab } from '/js/kernel/krt-tab-strips.js';
 
 /** @type {Record<string, any>} */
 const i18n = /** @type {any} */ (window).leitungI18n || {};
@@ -135,7 +136,7 @@ function syncUrl() {
  * @returns {string} the key that is shown
  */
 function showTab(pane, key) {
-    const tabs = pane.querySelectorAll('[data-lt-tab]');
+    const tabs = /** @type {NodeListOf<HTMLElement>} */ (pane.querySelectorAll('[data-lt-tab]'));
     let shown = 'members';
     for (let i = 0; i < tabs.length; i++) {
         if (tabs[i].getAttribute('data-lt-tab') === key) {
@@ -146,7 +147,8 @@ function showTab(pane, key) {
         const on = tabs[i].getAttribute('data-lt-tab') === shown;
         tabs[i].classList.toggle('active', on);
         tabs[i].setAttribute('aria-selected', on ? 'true' : 'false');
-        /** @type {HTMLElement} */ (tabs[i]).tabIndex = on ? 0 : -1;
+        tabs[i].tabIndex = on ? 0 : -1;
+        if (on) revealTab(tabs[i]);
     }
     const panels = pane.querySelectorAll('[data-lt-panel]');
     for (let i = 0; i < panels.length; i++) {

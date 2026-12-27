@@ -57,8 +57,7 @@ public record RouteOfferFilters(
 
   private static final BigDecimal LOWEST_MEAN = new BigDecimal(RouteRequestLimits.LOWEST_MEAN);
   private static final BigDecimal HIGHEST_MEAN = new BigDecimal(RouteRequestLimits.HIGHEST_MEAN);
-  private static final BigDecimal MEAN_STEP = new BigDecimal("0.5");
-  private static final int PERCENT_STEP = 10;
+  private static final BigDecimal MEAN_STEP = new BigDecimal(RouteRequestLimits.MEAN_STEP);
 
   /**
    * Whether the danger and bug limits lie on half steps and the availability on a step of ten
@@ -72,7 +71,8 @@ public record RouteOfferFilters(
   public boolean isOnStep() {
     return isHalfStep(maxDanger)
         && isHalfStep(maxBugs)
-        && (minAvailabilityPercent == null || minAvailabilityPercent % PERCENT_STEP == 0);
+        && (minAvailabilityPercent == null
+            || minAvailabilityPercent % RouteRequestLimits.PERCENT_STEP == 0);
   }
 
   // All constraints run, whatever the range check says; a remainder expands a huge exponent.

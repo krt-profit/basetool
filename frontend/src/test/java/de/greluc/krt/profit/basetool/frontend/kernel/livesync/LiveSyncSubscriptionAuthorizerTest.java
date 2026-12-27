@@ -24,6 +24,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.ActiveSquadronRelayFilter;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendSideChannels;
 import de.greluc.krt.profit.basetool.frontend.kernel.livesync.LiveSyncSubscriptionAuthorizer.Decision;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
@@ -112,6 +113,73 @@ class LiveSyncSubscriptionAuthorizerTest {
         .isEqualTo(Decision.DENY_INDETERMINATE);
     assertThat(authorizer.authorize(blueprints, TOKEN, PIN, adminAuthorities, admin))
         .isEqualTo(Decision.DENY);
+    assertThat(server.getRequestCount()).isZero();
+  }
+
+  @Test
+  void aMembersRouteRoomAdmitsNobodyElse_notEvenAnAdmin() {
+    UUID member = UUID.randomUUID();
+    LiveSyncTopic routes = LiveSyncTopic.parse("traderoutes:" + member);
+
+    assertThat(authorizer.authorize(routes, TOKEN, PIN, Set.of(), member))
+        .isEqualTo(Decision.ALLOW);
+    assertThat(authorizer.authorize(routes, TOKEN, PIN, Set.of("ROLE_ADMIN"), UUID.randomUUID()))
+        .isEqualTo(Decision.DENY);
+    assertThat(authorizer.authorize(routes, TOKEN, PIN, Set.of(), null)).isEqualTo(Decision.DENY);
+    assertThat(server.getRequestCount()).isZero();
+  }
+
+  @Test
+  void aUnitsRouteRoomAdmitsWhoeverReadsTheUnitsRoutes() throws Exception {
+    UUID unit = UUID.randomUUID();
+    LiveSyncTopic topic = LiveSyncTopic.parse("traderoutes-unit:" + unit);
+    server.enqueue(new MockResponse().setResponseCode(200).setBody("[]"));
+    server.enqueue(new MockResponse().setResponseCode(403));
+
+    assertThat(authorizer.authorize(topic, TOKEN, PIN)).isEqualTo(Decision.ALLOW);
+    assertThat(authorizer.authorize(topic, TOKEN, PIN)).isEqualTo(Decision.DENY);
+
+    RecordedRequest request = server.takeRequest(2, TimeUnit.SECONDS);
+    assertThat(request).isNotNull();
+    assertThat(request.getPath()).isEqualTo("/api/v1/trade-routes/unit?orgUnitId=" + unit);
+  }
+
+  @Test
+  void theRoomOfAllUnitsRoutesAdmitsOnlyWhoReadsEveryUnit() throws Exception {
+    LiveSyncTopic topic = LiveSyncTopic.parse("traderoutes-units");
+    for (String body : List.of("{\"everyUnit\":true}", "{\"everyUnit\":false}", "{}")) {
+      server.enqueue(
+          new MockResponse()
+              .setResponseCode(200)
+              .setHeader("Content-Type", "application/json")
+              .setBody(body));
+    }
+    server.enqueue(new MockResponse().setResponseCode(403));
+
+    assertThat(authorizer.authorize(topic, TOKEN, PIN)).isEqualTo(Decision.ALLOW);
+    assertThat(authorizer.authorize(topic, TOKEN, PIN)).isEqualTo(Decision.DENY);
+    assertThat(authorizer.authorize(topic, TOKEN, PIN)).isNotEqualTo(Decision.ALLOW);
+    assertThat(authorizer.authorize(topic, TOKEN, PIN)).isEqualTo(Decision.DENY);
+
+    RecordedRequest request = server.takeRequest(2, TimeUnit.SECONDS);
+    assertThat(request).isNotNull();
+    assertThat(request.getPath()).isEqualTo("/api/v1/trade-routes/unit/reach");
+    assertThat(request.getHeader(ActiveSquadronRelayFilter.ACTIVE_ORG_UNIT_HEADER))
+        .isEqualTo(PIN.toString());
+  }
+
+  @Test
+  void theRouteDataRoomAdmitsMembersAndAdminsWithoutAskingTheBackend() {
+    LiveSyncTopic topic = LiveSyncTopic.parse("traderoutes-data");
+
+    assertThat(authorizer.authorize(topic, TOKEN, PIN, Set.of("ROLE_KRT_MEMBER"), null))
+        .isEqualTo(Decision.ALLOW);
+    assertThat(authorizer.authorize(topic, TOKEN, PIN, Set.of("ROLE_ADMIN"), null))
+        .isEqualTo(Decision.ALLOW);
+    assertThat(authorizer.authorize(topic, TOKEN, PIN, Set.of("ROLE_PENDING_APPROVAL"), null))
+        .isEqualTo(Decision.DENY);
+    assertThat(authorizer.authorize(topic, TOKEN, PIN, null, null))
+        .isEqualTo(Decision.DENY_INDETERMINATE);
     assertThat(server.getRequestCount()).isZero();
   }
 

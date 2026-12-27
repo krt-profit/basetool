@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
@@ -34,9 +35,12 @@ import de.greluc.krt.profit.basetool.backend.notification.api.RedisNotificationF
 import de.greluc.krt.profit.basetool.testsupport.containers.TestImages;
 import de.greluc.krt.profit.basetool.testsupport.redis.RedisAclTemplate;
 import de.greluc.krt.profit.basetool.testsupport.redis.RedisSubscriptions;
+import io.lettuce.core.ClientOptions;
 import io.lettuce.core.RedisURI;
+import io.lettuce.core.TimeoutOptions;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Clock;
+import java.time.Duration;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -51,6 +55,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataAccessException;
 import org.springframework.data.redis.connection.RedisConnection;
 import org.springframework.data.redis.connection.RedisStandaloneConfiguration;
+import org.springframework.data.redis.connection.lettuce.LettuceClientConfiguration;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.listener.ChannelTopic;
@@ -65,9 +70,9 @@ import org.testcontainers.utility.DockerImageName;
  * Runs the backend's two Redis fan-outs under its own ACL user, against the committed ACL template
  * with {@code default} switched off (REQ-SEC-068, ADR-0207).
  *
- * <p>The backend holds no key at all. It publishes and subscribes on the notification and live-sync
- * channels and asks {@code INFO} for its health indicator; everything else — a session key, a
- * handoff key, {@code SCAN}, the frontend's presence channel — is refused.
+ * <p>The backend writes the exchange registry and the route jobs, publishes and subscribes on the
+ * notification and live-sync channels and asks {@code INFO} for its health indicator; everything
+ * else — a session key, a handoff key, {@code SCAN}, the frontend's presence channel — is refused.
  */
 @Testcontainers
 class RedisAclBackendIntegrationTest {
@@ -160,6 +165,55 @@ class RedisAclBackendIntegrationTest {
   }
 
   @Test
+  void aSubscriptionOutlivesTheLimitOfACommand() {
+    Duration limit = Duration.ofMillis(200);
+    LettuceConnectionFactory impatient =
+        new LettuceConnectionFactory(
+            connectionFactory.getStandaloneConfiguration(),
+            LettuceClientConfiguration.builder()
+                .commandTimeout(limit)
+                .clientOptions(
+                    ClientOptions.builder().timeoutOptions(TimeoutOptions.enabled()).build())
+                .build());
+    impatient.afterPropertiesSet();
+    impatient.start();
+    RedisMessageListenerContainer subscriber = new RedisMessageListenerContainer();
+    try {
+      subscriber.setConnectionFactory(impatient);
+      subscriber.afterPropertiesSet();
+      CountDownLatch received = new CountDownLatch(1);
+      subscriber.addMessageListener(
+          (_, _) -> received.countDown(), new ChannelTopic(LIVESYNC_CHANNEL));
+      subscriber.start();
+      waitUntilListening(LIVESYNC_CHANNEL);
+
+      await()
+          .during(limit.multipliedBy(4))
+          .until(() -> subscriber.isListening() && received.getCount() == 1);
+      template.convertAndSend(LIVESYNC_CHANNEL, "{}");
+
+      await().until(() -> received.getCount() == 0);
+    } finally {
+      subscriber.stop();
+      impatient.destroy();
+    }
+  }
+
+  @Test
+  void theRegistryKeysTakeOnlyReadingAndWriting() {
+    template.opsForValue().set("exchange:any", "1");
+    template.opsForValue().set("traderoute:any", "1");
+
+    assertThat(template.delete("traderoute:any")).isTrue();
+    assertThatThrownBy(() -> template.delete("exchange:any"))
+        .isInstanceOf(DataAccessException.class);
+    assertThatThrownBy(() -> template.opsForSet().add("exchange:set", "1"))
+        .isInstanceOf(DataAccessException.class);
+    assertThatThrownBy(() -> template.expire("exchange:any", Duration.ofSeconds(1)))
+        .isInstanceOf(DataAccessException.class);
+  }
+
+  @Test
   void theHealthIndicatorsInfoAnswers() {
     try (RedisConnection connection = connectionFactory.getConnection()) {
       assertThat(connection.serverCommands().info("server")).isNotEmpty();
@@ -173,6 +227,7 @@ class RedisAclBackendIntegrationTest {
     ExchangeRegistrySnapshot snapshot =
         new ExchangeRegistrySnapshot(
             Set.of(ExchangeSwitch.GLOBAL),
+            false,
             new TreeMap<>(
                 Map.of(
                     "versekit",

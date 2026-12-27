@@ -87,6 +87,12 @@ public final class BackendSeeder {
   /** The output units of the goods row a seeded refinery order carries unless a test names them. */
   private static final int SEEDED_REFINERY_OUTPUT_UNITS = 100;
 
+  /** UEX's inventory grade of a side the terminal does not trade. */
+  private static final int GRADE_NOT_TRADED = 0;
+
+  /** UEX's inventory grade of a half-filled stock. */
+  private static final int GRADE_MEDIUM_STOCK = 4;
+
   /** JDBC coordinates of the ephemeral backend Postgres (published on the host loopback). */
   private static final String JDBC_URL = "jdbc:postgresql://localhost:15432/krt_basetool_e2e";
 
@@ -2805,9 +2811,9 @@ public final class BackendSeeder {
         ps.setObject(2, UUID.fromString(materialId));
         ps.setObject(3, terminalId);
         ps.setBigDecimal(4, sell);
-        ps.setBoolean(5, sell != null);
+        ps.setInt(5, sell == null ? GRADE_NOT_TRADED : GRADE_MEDIUM_STOCK);
         ps.setBigDecimal(6, buy);
-        ps.setBoolean(7, buy != null);
+        ps.setInt(7, buy == null ? GRADE_NOT_TRADED : GRADE_MEDIUM_STOCK);
         ps.executeUpdate();
       }
     } catch (Exception e) {
@@ -3513,6 +3519,23 @@ public final class BackendSeeder {
     throw new IllegalStateException(
         "docker/test-tls/basetool-test-truststore.p12 not found walking up from "
             + Paths.get("").toAbsolutePath());
+  }
+
+  /**
+   * Switches the route tool on. Safe to repeat.
+   *
+   * @param username Keycloak username of the (admin) test user
+   * @param password Keycloak password
+   */
+  public void switchTradeRoutesOn(String username, String password) {
+    String path = "/api/v1/trade-routes/admin/settings";
+    JsonObject settings =
+        JsonParser.parseString(getBody(username, password, path)).getAsJsonObject();
+    settings.addProperty("enabled", true);
+    int status = putForStatus(username, password, path, settings.toString());
+    if (status != 200) {
+      throw new IllegalStateException("The route tool must be switchable: " + status);
+    }
   }
 
   /**

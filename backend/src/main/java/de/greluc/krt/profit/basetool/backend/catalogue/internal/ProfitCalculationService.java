@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialCategory;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialPrice;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.OfferedShipTypes;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
@@ -32,6 +33,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
@@ -42,9 +44,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Computes the best per-material buy/sell margin for a chosen ship and optional star-system filter,
- * from the lowest auto-load buy and highest auto-load sell price, naming the terminal of each.
- * "Hull C"-class ships only get terminals with a loading dock.
+ * Computes the best per-material buy/sell margin for a chosen ship, optionally limited to star
+ * systems and to one commodity category, from the lowest auto-load buy and highest auto-load sell
+ * price, naming the terminal of each. "Hull C"-class ships only get terminals with a loading dock.
  */
 @Slf4j
 @Service
@@ -63,6 +65,7 @@ public class ProfitCalculationService {
 
   private final MaterialPriceRepository materialPriceRepository;
   private final ShipTypeRepository shipTypeRepository;
+  private final TradingCategoryService tradingCategoryService;
 
   /**
    * Calculates the profit table for one ship across the chosen star systems. Materials without both
@@ -71,13 +74,15 @@ public class ProfitCalculationService {
    *
    * @param shipId chosen ship type's id; supplies the SCU capacity
    * @param starSystemNames optional star-system filter; null/empty means "all auto-load terminals"
+   * @param categoryId the commodity category to keep with its subgroups, or {@code null} for all
    * @return profit rows, one per material with both buy and sell sides; alphabetically sorted
    * @throws IllegalArgumentException when {@code shipId} does not resolve to a ship type
    * @throws de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeNotOfferedException when
    *     the ship type is hidden, retired, unknown to the game files or a concept ship
    */
   @NotNull
-  public List<ProfitCalculationDto> calculateProfit(UUID shipId, List<String> starSystemNames) {
+  public List<ProfitCalculationDto> calculateProfit(
+      UUID shipId, List<String> starSystemNames, @Nullable UUID categoryId) {
     log.debug("Calculating profit for shipId: {} and starSystems: {}", shipId, starSystemNames);
 
     ShipType ship =
@@ -109,6 +114,11 @@ public class ProfitCalculationService {
                       && p.getTerminal().getHasLoadingDock())
               .toList();
       log.debug("Hull C filtering reduced prices to {}", prices.size());
+    }
+
+    if (categoryId != null) {
+      Set<UUID> categoryIds = tradingCategoryService.withSubgroups(categoryId);
+      prices = prices.stream().filter(p -> isIn(p.getMaterial(), categoryIds)).toList();
     }
 
     Map<Material, List<MaterialPrice>> pricesByMaterial =
@@ -144,6 +154,7 @@ public class ProfitCalculationService {
                     .multiply(BigDecimal.valueOf(100))
                     .divide(minBuy, 4, RoundingMode.HALF_UP)
                 : BigDecimal.ZERO;
+        MaterialCategory category = material.getCategory();
         results.add(
             new ProfitCalculationDto(
                 material.getId(),
@@ -158,13 +169,27 @@ public class ProfitCalculationService {
                 location(bestBuy.getTerminal()),
                 bestSell.getTerminal().getName(),
                 location(bestSell.getTerminal()),
-                material.getNameDe()));
+                material.getNameDe(),
+                category == null ? null : category.getId(),
+                category == null ? null : category.getName()));
       }
     }
 
     results.sort(Comparator.comparing(ProfitCalculationDto::materialName));
     log.debug("Calculation finished, returned {} results", results.size());
     return results;
+  }
+
+  /**
+   * Whether a material belongs to one of some categories.
+   *
+   * @param material the material
+   * @param categoryIds the categories
+   * @return {@code true} when its category is one of them
+   */
+  private static boolean isIn(@NotNull Material material, @NotNull Set<UUID> categoryIds) {
+    MaterialCategory category = material.getCategory();
+    return category != null && categoryIds.contains(category.getId());
   }
 
   /**

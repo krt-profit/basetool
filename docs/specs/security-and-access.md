@@ -1981,7 +1981,8 @@ cannot exist in one locale only) · **Text:** `terms.list_4_1_5`, `terms.p_4_2` 
 > own catch arm, or through the shared AJAX relay `BackendErrorResponses`, the frontend discards
 > that gate's cached verdict and hands the browser to the gate's page; only the layout chrome
 > degrades instead: the layout context with the capabilities, the org units and the notification
-> badge, the squadron list, the navigation preferences and the supply and purchasing switches.
+> badge, the squadron list, the navigation preferences and the supply, purchasing and
+> trade-route switches.
 > Every catch arm of a domain package whose caught type can hold the refusal hands it off first or
 > catches more narrowly (`SessionGateHandOffArmTest`). The legal pages and the open-source licences
 > stay readable for a held member: `SessionGateFilter` marks them like a gate's page, so a page
@@ -2487,6 +2488,7 @@ family decides, so a sub-family can differ from its parent.
 | `/api/v1/starmap/places/**` | the caller's own and unit stock at a place, beside its details, trade and shops |
 | `/api/v1/terms/**` | **new** — `/terms/status` is the caller's own acceptance |
 | `/api/v1/starmap/measurements/**` | what a member measures, the ship they fly and their own ships |
+| `/api/v1/trade-routes/**` | a member's own route jobs, ships, stop overheads, saved and shared routes (REQ-TRADE-014, REQ-TRADE-039, REQ-TRADE-080, REQ-TRADE-087); a share code opens the frozen copy behind it (REQ-TRADE-091). The aggregates of the stop ratings (REQ-TRADE-118); a member's own reports are theirs alone (REQ-TRADE-119), `POST …/ratings/reset` is `ADMIN` only (REQ-TRADE-120). The member's running flight and flight history are theirs alone; another member's id answers as an unknown one (REQ-TRADE-133, REQ-TRADE-150) |
 
 Revalidatable: `announcements/current` (the public banner), `app`, `blueprints`, `cities`, `frequency-types`, `game-items`,
 `job-types`, `kommando-groups`, `locations`, `manufacturers`, `material-categories`,
@@ -3816,8 +3818,9 @@ A participant whose module's writers take a lock before they reference an accoun
 `PreparedUserReassignmentParticipant`, and the merge takes that lock before it locks the two
 account rows: the job-order money identity lock comes first, as in every money writer and money
 notice, so a merge never deadlocks against a writer of either account
-(`JobOrderAccountMergeLockOrderIntegrationTest`). `UserReassignmentOrderTest` pins the participants, their order,
-columns and conflict keys.
+(`JobOrderAccountMergeLockOrderIntegrationTest`). The route tool locks both members' saved, shared
+and unit routes there, ordered by id (REQ-TRADE-170, `RouteLockOrderIntegrationTest`).
+`UserReassignmentOrderTest` pins the participants, their order, columns and conflict keys.
 
 **The classification is exhaustive by construction.** `UserAccountMergeCoverageTest` reads every
 foreign key into `app_user` out of the live schema, adds every `uuid` column without a foreign key
@@ -3942,6 +3945,48 @@ The member's stored choice of the active org unit (`member_active_org_unit.user_
 `ActiveOrgUnitChoiceUserReassignment`, position 70) stays with the source account: the surviving
 account keeps its own choice, because a choice is not a belonging that can be held twice.
 
+#### Amendment (REQ-TRADE-027)
+
+The member's stop overheads for trade routes (`trade_route_stop_overheads.user_id`,
+`TradeRouteUserReassignment`, position 232) stay with the source account for the same reason. Its
+saved routes (`trade_route_saved.user_id`) follow the member, also beyond the limit of 50, which
+only refuses a further save. Its shared routes (`trade_route_shared.user_id`) follow as well, with
+their codes (`share_code.owner_id`). Its reports about stops (`trade_route_stop_rating.user_id`)
+follow, except where the surviving account reported on the same object on the same day.
+
+Its running flight (`trade_route_flight.user_id`) and its flight history
+(`trade_route_flight_history.user_id`, both `FlightUserReassignment`, position 235) follow. A member
+flies one route, so when both accounts fly one, the source account's flight first ends as abandoned
+and follows as a history entry (REQ-TRADE-135). A start id both accounts used stays with the
+surviving account's entry, or with the flight that runs. The merge and the account deletion take the start locks
+of the accounts and then their flights before the account rows, since starting and ending a flight lock
+the flight first and reference the account afterwards. They lock the accounts' routes before their
+flights, in the order of a write that stores a flight's route in a saved or unit route: the stored
+route first, the flight after it, and never the other way round (`FlightAccountLocksTest`).
+
+**The order of locks is Profit hierarchy, sharing locks, loaner locks, ships, missions, mission units,
+job orders, routes, flights, accounts**: first the shared and advisory locks a write takes at its start, then
+the rows, each kind by its ids. The job orders' lock is an advisory one on the account; it stands
+where their rows stand. The merge and the account deletion take their locks in this order, the
+deletion through one
+step per module at the head of its `DELETE` phase (`SharingAccountLocks`, `HangarUserErasureLock`,
+`MissionUserErasureLock`, `JobOrderUserErasureLock`; `UserErasureOrderTest`), so a merge and a
+deletion of the same account queue on its loaner lock and never wait for each other in a circle.
+Both lock all ships of the accounts directly after the loaner locks
+(`ShipRepository#lockIdsOwnedBy`), since a unit that is given a ship holds the ship while it writes
+the unit and refers to its responsible member (`MissionEndLocksTest`). A route names a ship without
+locking it.
+
+A write to a mission holds the mission's row and ends or changes its routes and flights afterwards.
+So the merge (`MissionUserReassignment`) and the account deletion lock the missions the member owns
+or leads before the routes, and the deletion of a mission locks it with its sub-missions and its
+units first. After the missions the merge and the account deletion lock the units that name the member
+as responsible or carry a ship of theirs (`MissionUnitRepository#lockAllOfMembers`): the merge because
+an edit of a unit holds the unit while it refers to its responsible member, the deletion because it
+releases the ships after it locked the flights (`MissionEndLocksTest`). A transaction that writes several missions locks all of them at once before
+the first write, whatever order it found them in: the deletion of an operation, the reminders before
+a mission and the notice of a missing end (`MissionRepository#lockToWrite`, `MissionLockOrderTest`).
+
 #### Amendment (ADR-0298)
 
 > **Status: shipped** (ADR-0298, ADR-0299, map #2800). The root row, the favourites, the hidden
@@ -3975,10 +4020,10 @@ ADR-0298, ADR-0299
 #### Amendment (REQ-HANGAR-041)
 
 The member's loaners follow the ships (`HangarUserReassignment`, position 20, a
-`PreparedUserReassignmentParticipant`). It takes the loaner-grants lock shared and both accounts'
-loaner locks before the merge locks the account rows, as every hangar write that can change a
-member's loaners does, so a merge that meets a catalogue update holding the grants lock past 1.5 s
-is refused with `409 HANGAR_LOANERS_BUSY` and changes nothing (REQ-HANGAR-036). A loaner only the source held moves with its location, fitted mark, unit
+`PreparedUserReassignmentParticipant`). It takes the loaner-grants lock shared, both accounts'
+loaner locks and then their ships before the merge locks a mission or an account row, as every
+hangar write that can change a member's loaners does, so a merge that meets a catalogue update
+holding the grants lock past 1.5 s is refused with `409 HANGAR_LOANERS_BUSY` and changes nothing (REQ-HANGAR-036). A loaner only the source held moves with its location, fitted mark, unit
 and mission assignment. Where both held one of a type, the partial unique index would refuse the
 move, so the target's stays and the source's goes first, releasing its mission units with the gap
 notice (`LOANER_ENDED`) and recorded in `HANGAR_LOANERS_RECONCILED` with `trigger=ACCOUNT_MERGE`
@@ -6375,6 +6420,7 @@ the internet-facing ingest gateway above all — was a compromise of every membe
 | `redis-session` | `basetool-frontend` | `basetool:session:*` | `basetool:session:*`, the created-event pattern, `__keyevent@0__:del` / `:expired` | read, write, keyspace, hash, set, sorted set, string, pub/sub, transaction, `INFO`; no dangerous command, no `CONFIG` |
 | `redis-shared` | `basetool-frontend` | `ingest:handoff:*` | `basetool:livesync:changed` / `:presence` | `GETDEL`, `PUBLISH`, `SUBSCRIBE`, `UNSUBSCRIBE`, `INFO` |
 | `redis-shared` | `basetool-backend` | `exchange:*` | `basetool:livesync:changed`, `basetool:notify:published` | `PUBLISH`, `SUBSCRIBE`, `UNSUBSCRIBE`, `GET`, `SET`, `INFO` |
+| | the same user, by an ACL selector | `traderoute:*` | none | `GET`, `SET`, `DEL`, `INCR`, `EXPIRE`, `PEXPIRE`, `SADD`, `SREM`, `SMEMBERS` |
 | `redis-shared` | `basetool-ingest` | `ingest:*`, read-only `exchange:*` | none | `GET`, `SET`/`SETEX`/`PSETEX`, `INCR`/`INCRBY`/`DECRBY`, `ZADD`, `ZRANGE`/`ZRANGEBYSCORE`, `ZREM`, `ZSCORE`, `ZCARD`, `RPUSH`, `LPOP`, `EXPIRE`/`PEXPIRE`, `DEL`, `WATCH`/`UNWATCH`/`MULTI`/`EXEC`/`DISCARD`, `INFO`; no script |
 | both | `monitoring` | none | none | only what `redis_exporter` sends: `PING`, `CLIENT SETNAME`/`SETINFO`, `COMMAND INFO`, `INFO`, `CONFIG GET`, `LATENCY LATEST`/`HISTOGRAM`; **not** `SCAN` or `RANDOMKEY`, which are not key-checked and would list every session id, nor `CLIENT TRACKING`/`LIST`/`KILL`/`PAUSE` or `SLOWLOG` |
 | both | `admin` | all | all | all — the operator's, never in an application's environment |
@@ -6390,6 +6436,10 @@ the internet-facing ingest gateway above all — was a compromise of every membe
   optimistic transactions that check and record the budget, add to and refund a quota and release
   an idempotency claim atomically (`OptimisticTransactions`, ADR-0389). `WATCH` is key-checked like
   every other command.
+- **The route jobs' key family** (ADR-0473, REQ-TRADE-039…042). The backend's replicas share the route
+  jobs, their results, leases and budgets under `traderoute:*`; no other application user reaches it.
+  The commands for it stand in a selector of the backend's user, so none of them that `exchange:*`
+  does not need works on the registry's keys.
 - **No user but `admin` may track keys.** `CLIENT TRACKING` in broadcast mode is not key-checked:
   a user holding it would be sent the name — for a session, the id — of every key written under a
   prefix. Every application user drops `client|tracking` and `client|caching` after its
@@ -6406,8 +6456,8 @@ the internet-facing ingest gateway above all — was a compromise of every membe
   and refuses, naming variables only: a partial render, an unset `REDIS_DEFAULT_USER` (it has no
   default), one password under two variables — on one instance or across both —, an application
   user granted a key or channel outside its instance's prefixes (the session store:
-  `basetool:session:` and the keyspace events; the shared Redis: `ingest:`, `exchange:`, the
-  live-sync and notification channels), and a file without exactly one `default` line. The
+  `basetool:session:` and the keyspace events; the shared Redis: `ingest:`, `exchange:`,
+  `traderoute:`, the live-sync and notification channels), and a file without exactly one `default` line. The
   Testcontainers suites and the E2E stack load the same templates.
 - **Merging changes nothing for the applications.** A service uses its own user only when its
   `REDIS_<SVC>_USERNAME` is set; empty, it sends a password-only `AUTH` with the shared

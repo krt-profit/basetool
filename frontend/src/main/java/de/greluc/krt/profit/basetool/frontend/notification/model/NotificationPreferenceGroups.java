@@ -97,7 +97,7 @@ public final class NotificationPreferenceGroups {
   public static List<Group> group(@NotNull List<NotificationPreferenceDto> preferences) {
     Map<String, List<NotificationPreferenceDto>> byGroup = new LinkedHashMap<>();
     for (NotificationPreferenceDto preference : preferences) {
-      byGroup.computeIfAbsent(groupOf(preference.type()), key -> new ArrayList<>()).add(preference);
+      byGroup.computeIfAbsent(groupOf(preference.type()), _ -> new ArrayList<>()).add(preference);
     }
     return byGroup.entrySet().stream()
         .map(entry -> new Group(entry.getKey(), List.copyOf(entry.getValue())))

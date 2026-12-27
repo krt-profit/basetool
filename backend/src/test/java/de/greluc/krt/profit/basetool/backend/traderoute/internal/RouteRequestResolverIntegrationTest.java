@@ -40,12 +40,15 @@ class RouteRequestResolverIntegrationTest {
   @Test
   @DisplayName("a request reads the snapshot and is refused for a hangar ship nobody owns")
   void anUnknownHangarShipIsRefused() {
-    RouteShipEntry ship = new RouteShipEntry(null, null, UUID.randomUUID(), null, 0, null);
+    RouteShipEntry ship =
+        new RouteShipEntry(null, null, UUID.randomUUID(), null, 0, null, null, null);
     RouteRequest request =
         new RouteRequest(
             List.of(ship),
             null,
             false,
+            null,
+            null,
             null,
             null,
             null,

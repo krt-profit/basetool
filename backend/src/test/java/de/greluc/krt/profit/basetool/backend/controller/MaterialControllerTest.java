@@ -160,17 +160,19 @@ class MaterialControllerTest {
 
   @Test
   void getMaterialMatrixItems_relaysFilterParamsToService() {
+    UUID categoryId = UUID.randomUUID();
     when(materialService.getMatrixItems(
             eq(List.of("Aluminum")),
             eq(List.of("Stanton")),
             eq(Boolean.TRUE),
             eq(null),
+            eq(categoryId),
             any(Pageable.class)))
         .thenReturn(new PageImpl<>(List.of()));
 
     PageResponse<MaterialMatrixItemDto> result =
         materialController.getMaterialMatrixItems(
-            0, 100000, null, List.of("Aluminum"), List.of("Stanton"), true, null);
+            0, 100000, null, List.of("Aluminum"), List.of("Stanton"), true, null, categoryId);
 
     assertEquals(0, result.content().size());
     verify(materialService)
@@ -179,21 +181,22 @@ class MaterialControllerTest {
             eq(List.of("Stanton")),
             eq(Boolean.TRUE),
             eq(null),
+            eq(categoryId),
             any(Pageable.class));
   }
 
   @Test
   void getMaterialMatrixItems_withoutFilters_passesNullsForEveryDimension() {
     when(materialService.getMatrixItems(
-            eq(null), eq(null), eq(null), eq(null), any(Pageable.class)))
+            eq(null), eq(null), eq(null), eq(null), eq(null), any(Pageable.class)))
         .thenReturn(new PageImpl<>(List.of()));
 
     PageResponse<MaterialMatrixItemDto> result =
-        materialController.getMaterialMatrixItems(null, null, null, null, null, null, null);
+        materialController.getMaterialMatrixItems(null, null, null, null, null, null, null, null);
 
     assertEquals(0, result.content().size());
     verify(materialService)
-        .getMatrixItems(eq(null), eq(null), eq(null), eq(null), any(Pageable.class));
+        .getMatrixItems(eq(null), eq(null), eq(null), eq(null), eq(null), any(Pageable.class));
   }
 
   private static MaterialDto minimalDto(UUID id, String name, boolean visible) {

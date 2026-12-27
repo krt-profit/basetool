@@ -221,6 +221,73 @@ so does an entry that a migration claims after all or that lies above the tip.
 - **V597** — kept free and given up with V594.
 - **V598** — kept free and given up with V594.
 - **V599** — kept free and given up with V594.
+- **V623** — kept free for the loadout migrations of #2820, which ended below it; the trade-route
+  migrations already started at V650.
+- **V624** — kept free and given up with V623.
+- **V625** — kept free and given up with V623.
+- **V626** — kept free and given up with V623.
+- **V627** — kept free and given up with V623.
+- **V628** — kept free and given up with V623.
+- **V629** — kept free and given up with V623.
+- **V630** — kept free and given up with V623.
+- **V631** — kept free and given up with V623.
+- **V632** — kept free and given up with V623.
+- **V633** — kept free and given up with V623.
+- **V634** — kept free and given up with V623.
+- **V635** — kept free and given up with V623.
+- **V636** — kept free and given up with V623.
+- **V637** — kept free and given up with V623.
+- **V638** — kept free and given up with V623.
+- **V639** — kept free and given up with V623.
+- **V640** — kept free and given up with V623.
+- **V641** — kept free and given up with V623.
+- **V642** — kept free and given up with V623.
+- **V643** — kept free and given up with V623.
+- **V644** — kept free and given up with V623.
+- **V645** — kept free and given up with V623.
+- **V646** — kept free and given up with V623.
+- **V647** — kept free and given up with V623.
+- **V648** — kept free and given up with V623.
+- **V649** — kept free and given up with V623.
+- **V661** — kept free for the stop ratings of #4175, which needed only V660; the unit routes
+  already took V662.
+- **V664** — kept free for the trade-route migrations of #4175, which ended below it; the flight
+  migrations of #4298 already started at V700.
+- **V665** — kept free and given up with V664.
+- **V666** — kept free and given up with V664.
+- **V667** — kept free and given up with V664.
+- **V668** — kept free and given up with V664.
+- **V669** — kept free and given up with V664.
+- **V670** — kept free and given up with V664.
+- **V671** — kept free and given up with V664.
+- **V672** — kept free and given up with V664.
+- **V673** — kept free and given up with V664.
+- **V674** — kept free and given up with V664.
+- **V675** — kept free and given up with V664.
+- **V676** — kept free and given up with V664.
+- **V677** — kept free and given up with V664.
+- **V678** — kept free and given up with V664.
+- **V679** — kept free and given up with V664.
+- **V680** — kept free and given up with V664.
+- **V681** — kept free and given up with V664.
+- **V682** — kept free and given up with V664.
+- **V683** — kept free and given up with V664.
+- **V684** — kept free and given up with V664.
+- **V685** — kept free and given up with V664.
+- **V686** — kept free and given up with V664.
+- **V687** — kept free and given up with V664.
+- **V688** — kept free and given up with V664.
+- **V689** — kept free and given up with V664.
+- **V690** — kept free and given up with V664.
+- **V691** — kept free and given up with V664.
+- **V692** — kept free and given up with V664.
+- **V693** — kept free and given up with V664.
+- **V694** — kept free and given up with V664.
+- **V695** — kept free and given up with V664.
+- **V696** — kept free and given up with V664.
+- **V697** — kept free and given up with V664.
+- **V698** — kept free and given up with V664.
+- **V699** — kept free and given up with V664.
 
 A pull request that gives up a number after a higher one has merged adds the number here,
 with its reason, in the same change.
@@ -319,6 +386,21 @@ Rules:
     `location.starmap_object_id` and `location.reference_only` are dropped in the migration that
     gives a storage place and its starmap object one id (REQ-P4K-115). Going back needs the backup
     taken before the release; the alternative is a forward migration.
+  - **Owner-approved single-phase exception: V525** (`move_material_p4k_overrides_into_corrections`,
+    2026-12-23, REQ-P4K-024/025). `material.resource_group_manual` and
+    `material.refined_material_manual` are dropped in the migration that turns each manual override
+    into a P4K correction. An override without a known author, or whose value has no P4K identity,
+    becomes no correction and loses its flag. Going back to 1.30.4 needs the backup taken directly
+    before the update; otherwise the way is a fix forward, a migration that re-adds both columns.
+  - **Owner-approved single-phase exception: V650 / V651** (`material_price_inventory_grades`,
+    `ship_type_container_sizes_list`, 2026-12-23, #4177, #4186). V650 renames
+    `material_price.status_buy` and `status_sell` to `inventory_grade_buy` and
+    `inventory_grade_sell` and turns them from Boolean into the UEX grade 0 to 7; V651 turns
+    `ship_type.container_sizes` from text into a list of numbers. `true` became grade 1; what is lost
+    is `false`, which stood for every other grade and became `NULL` until the next price sync, and a
+    container-size text with an entry that is no number, which became `NULL` until the next vehicle
+    sync. Going back to 1.30.4 needs the backup taken directly before the update; otherwise the way
+    is a fix forward.
 * **Drop-then-add in one file is allowed only on tables that did not yet ship
   to production**, i.e. for migrations younger than the most recently
   deployed version. Use sparingly and only during the very first iteration of

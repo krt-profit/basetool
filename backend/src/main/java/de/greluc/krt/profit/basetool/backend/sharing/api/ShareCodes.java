@@ -80,6 +80,17 @@ public interface ShareCodes {
   Optional<ShareCode> codeOf(@NotNull ShareTarget target);
 
   /**
+   * Finds the codes of everything of one kind a member shares.
+   *
+   * @param kind the kind
+   * @param ownerId the member, an {@code app_user.id}
+   * @return the code of each shared target, by the target's id
+   */
+  @NotNull
+  @Unmodifiable
+  Map<UUID, ShareCode> codesOf(@NotNull ShareKind kind, @NotNull UUID ownerId);
+
+  /**
    * Finds the codes of many targets of one kind with one query.
    *
    * @param kind the targets' kind

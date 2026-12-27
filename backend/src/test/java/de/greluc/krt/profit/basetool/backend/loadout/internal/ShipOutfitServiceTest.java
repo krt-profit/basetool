@@ -40,6 +40,7 @@ import de.greluc.krt.profit.basetool.backend.loadout.api.ShipOutfitReader;
 import de.greluc.krt.profit.basetool.backend.loadout.api.SlotEntryRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.StandInPart;
 import de.greluc.krt.profit.basetool.backend.loadout.api.StandInReason;
+import de.greluc.krt.profit.basetool.backend.loadout.api.StoredLoadouts;
 import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
 import de.greluc.krt.profit.basetool.backend.support.StatementCounter;
 import de.greluc.krt.profit.basetool.backend.travel.api.DriveEstimate;
@@ -53,6 +54,7 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -77,6 +79,7 @@ class ShipOutfitServiceTest {
 
   @Autowired private ShipOutfitReader outfits;
   @Autowired private ShipDrives drives;
+  @Autowired private StoredLoadouts stored;
   @Autowired private OutfitResolver resolver;
   @Autowired private LoadoutService loadouts;
   @Autowired private LoadoutEquipmentService equipment;
@@ -152,6 +155,45 @@ class ShipOutfitServiceTest {
       assertThat(outfit.loadoutId()).isEqualTo(marked);
       assertThat(speed(outfit)).isEqualTo(OTHER_SPEED);
     }
+  }
+
+  @Test
+  void onlyAMembersOwnMarkedShipsFlyWithAStoredLoadout() {
+    activated(loadout(ship, "Marked"));
+    UUID unmarked = hangar.ship(member, parts.type).getId();
+    loadout(unmarked, "Never marked");
+    UUID stranger = hangar.user("stranger").getId();
+
+    assertThat(stored.withActiveLoadout(Set.of(ship, unmarked, UUID.randomUUID()), member.getId()))
+        .containsExactly(ship);
+    assertThat(stored.withActiveLoadout(Set.of(ship), stranger)).isEmpty();
+    assertThat(stored.withActiveLoadout(Set.of(), member.getId())).isEmpty();
+  }
+
+  @Test
+  void theShipOfAMembersLoadoutIsTold_andAForeignOneIsAbsentLikeAMissingOne() {
+    UUID mine = loadout(ship, "Mine");
+    UUID second = hangar.ship(member, parts.type).getId();
+    UUID elsewhere = loadout(second, "Elsewhere");
+    UUID foreign = foreignLoadout();
+
+    assertThat(stored.shipsOf(Set.of(mine, elsewhere, foreign, UUID.randomUUID()), member.getId()))
+        .containsOnly(Map.entry(mine, ship), Map.entry(elsewhere, second));
+    assertThat(stored.shipsOf(Set.of(), member.getId())).isEmpty();
+  }
+
+  @Test
+  void anotherMembersLoadoutAnswersLikeOneThatDoesNotExist() {
+    UUID marked = activated(loadout(ship, "Marked"));
+    UUID foreign = foreignLoadout();
+
+    ShipOutfit answer = outfits.read(Map.of(ship, new LoadoutChoice.Stored(foreign))).get(ship);
+
+    assertThat(answer)
+        .isEqualTo(
+            outfits.read(Map.of(ship, new LoadoutChoice.Stored(UUID.randomUUID()))).get(ship));
+    assertThat(answer.chosenGone()).isTrue();
+    assertThat(answer.loadoutId()).isEqualTo(marked);
   }
 
   @Test
@@ -398,6 +440,13 @@ class ShipOutfitServiceTest {
     equipment.save(
         member.getId(), id, new LoadoutEquipmentRequest(0L, List.of(entries), null, List.of()));
     return id;
+  }
+
+  private @NotNull UUID foreignLoadout() {
+    User other = hangar.member("other");
+    UUID onShip = hangar.ship(other, parts.type).getId();
+    entityManager.flush();
+    return loadouts.create(other.getId(), onShip, new LoadoutCreateRequest("Foreign", null)).id();
   }
 
   private @NotNull UUID activated(@NotNull UUID loadout) {

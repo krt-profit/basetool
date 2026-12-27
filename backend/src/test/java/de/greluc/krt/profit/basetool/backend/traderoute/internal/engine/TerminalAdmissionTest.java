@@ -25,6 +25,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.LoadingMode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.LocationKind;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.MonitoringFilter;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RoutePlaceFilters;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.StopViolation;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -50,14 +51,23 @@ class TerminalAdmissionTest {
 
   @ParameterizedTest(name = "{0}")
   @MethodSource("filtersAndTheTerminalsTheyRemove")
-  @DisplayName("each filter removes exactly the terminals it names")
+  @DisplayName("each filter removes exactly the terminals it names and is named itself")
   void eachFilterRemovesWhatItNames(
-      String name, RoutePlaceFilters filters, RouteTerminal removed, RouteTerminal kept) {
-    TerminalAdmission admission = new TerminalAdmission(RouteQueries.with(filters));
+      String name,
+      StopViolation filter,
+      RoutePlaceFilters filters,
+      RouteTerminal removed,
+      RouteTerminal kept) {
+    assertThat(new PlaceRules(filters).brokenBy(removed)).containsExactly(filter);
+    assertThat(new PlaceRules(filters).brokenBy(kept)).isEmpty();
+    TerminalAdmission admission =
+        new TerminalAdmission(RouteQueries.with(filters), RouteRatings.NONE);
 
     assertThat(admission.judge(removed)).isEqualTo(Admission.REFUSED);
     assertThat(admission.judge(kept)).isEqualTo(Admission.ADMITTED);
-    assertThat(new TerminalAdmission(RouteQueries.with(RoutePlaceFilters.DEFAULT)).judge(removed))
+    assertThat(
+            new TerminalAdmission(RouteQueries.with(RoutePlaceFilters.DEFAULT), RouteRatings.NONE)
+                .judge(removed))
         .as("a fresh form keeps the terminal")
         .isEqualTo(Admission.ADMITTED);
   }
@@ -82,30 +92,44 @@ class TerminalAdmissionTest {
     RouteTerminal unwatched = terminal(SYSTEM, city, auto, true, true, false);
     return Stream.of(
         Arguments.of(
-            "system", inSystem, terminal(UUID.randomUUID(), city, auto, true, true, true), FITTING),
-        Arguments.of("system unknown", inSystem, nowhere, FITTING),
+            "system",
+            StopViolation.STAR_SYSTEM,
+            inSystem,
+            terminal(UUID.randomUUID(), city, auto, true, true, true),
+            FITTING),
+        Arguments.of("system unknown", StopViolation.STAR_SYSTEM, inSystem, nowhere, FITTING),
         Arguments.of(
             "location kind",
+            StopViolation.LOCATION_KIND,
             new RoutePlaceFilters(anywhere, Set.of(city), ALL_MODES, false, false, any),
             terminal(SYSTEM, LocationKind.OUTPOST, auto, true, true, true),
             FITTING),
         Arguments.of(
             "loading mode",
+            StopViolation.LOADING_MODE,
             new RoutePlaceFilters(anywhere, ALL_KINDS, auto, false, false, any),
             terminal(SYSTEM, city, Set.of(LoadingMode.LOADING_DOCK), true, true, true),
             FITTING),
         Arguments.of(
             "refuelling",
+            StopViolation.REFUELLING,
             new RoutePlaceFilters(anywhere, ALL_KINDS, ALL_MODES, true, false, any),
             terminal(SYSTEM, city, auto, false, true, true),
             FITTING),
         Arguments.of(
-            "armistice", armistice, terminal(SYSTEM, city, auto, true, false, true), FITTING),
-        Arguments.of("armistice unknown", armistice, unknownPlace, FITTING),
-        Arguments.of("monitored", monitored, unwatched, FITTING),
-        Arguments.of("monitored unknown", monitored, unknownPlace, FITTING),
-        Arguments.of("unmonitored", unmonitored, FITTING, unwatched),
-        Arguments.of("unmonitored unknown", unmonitored, unknownPlace, unwatched));
+            "armistice",
+            StopViolation.ARMISTICE,
+            armistice,
+            terminal(SYSTEM, city, auto, true, false, true),
+            FITTING),
+        Arguments.of(
+            "armistice unknown", StopViolation.ARMISTICE, armistice, unknownPlace, FITTING),
+        Arguments.of("monitored", StopViolation.MONITORING, monitored, unwatched, FITTING),
+        Arguments.of(
+            "monitored unknown", StopViolation.MONITORING, monitored, unknownPlace, FITTING),
+        Arguments.of("unmonitored", StopViolation.MONITORING, unmonitored, FITTING, unwatched),
+        Arguments.of(
+            "unmonitored unknown", StopViolation.MONITORING, unmonitored, unknownPlace, unwatched));
   }
 
   @ParameterizedTest
@@ -115,7 +139,9 @@ class TerminalAdmissionTest {
     RouteTerminal terminal =
         terminal(SYSTEM, kind, Set.of(LoadingMode.FREIGHT_ELEVATOR), false, null, null);
 
-    assertThat(new TerminalAdmission(RouteQueries.with(RoutePlaceFilters.DEFAULT)).judge(terminal))
+    assertThat(
+            new TerminalAdmission(RouteQueries.with(RoutePlaceFilters.DEFAULT), RouteRatings.NONE)
+                .judge(terminal))
         .isEqualTo(Admission.ADMITTED);
   }
 
@@ -124,7 +150,9 @@ class TerminalAdmissionTest {
   void aTerminalWithoutALoadingModeIsNoStop() {
     RouteTerminal terminal = terminal(SYSTEM, LocationKind.CITY, Set.of(), true, true, true);
 
-    assertThat(new TerminalAdmission(RouteQueries.with(RoutePlaceFilters.DEFAULT)).judge(terminal))
+    assertThat(
+            new TerminalAdmission(RouteQueries.with(RoutePlaceFilters.DEFAULT), RouteRatings.NONE)
+                .judge(terminal))
         .isEqualTo(Admission.REFUSED);
   }
 
@@ -142,7 +170,7 @@ class TerminalAdmissionTest {
                 RouteQueries.with(outposts, id, null, Set.of(), Set.of()),
                 RouteQueries.with(outposts, null, id, Set.of(), Set.of())))
         .allSatisfy(query ->
-            assertThat(new TerminalAdmission(query).judge(FITTING))
+            assertThat(new TerminalAdmission(query, RouteRatings.NONE).judge(FITTING))
                 .isEqualTo(Admission.ADMITTED_MARKED));
   }
 
@@ -152,7 +180,8 @@ class TerminalAdmissionTest {
     RouteQuery query =
         RouteQueries.with(RoutePlaceFilters.DEFAULT, null, null, Set.of(FITTING.id()), Set.of());
 
-    assertThat(new TerminalAdmission(query).judge(FITTING)).isEqualTo(Admission.ADMITTED);
+    assertThat(new TerminalAdmission(query, RouteRatings.NONE).judge(FITTING))
+        .isEqualTo(Admission.ADMITTED);
   }
 
   @Test
@@ -161,7 +190,8 @@ class TerminalAdmissionTest {
     Set<UUID> id = Set.of(FITTING.id());
     RouteQuery query = RouteQueries.with(RoutePlaceFilters.DEFAULT, null, null, id, id);
 
-    assertThat(new TerminalAdmission(query).judge(FITTING).isAdmitted()).isFalse();
+    assertThat(new TerminalAdmission(query, RouteRatings.NONE).judge(FITTING).isAdmitted())
+        .isFalse();
   }
 
   private static RouteTerminal terminal(
@@ -172,6 +202,6 @@ class TerminalAdmissionTest {
       @Nullable Boolean armistice,
       @Nullable Boolean monitored) {
     return new RouteTerminal(
-        UUID.randomUUID(), system, kind, modes, refuelling, armistice, monitored);
+        UUID.randomUUID(), system, null, kind, modes, null, refuelling, armistice, monitored);
   }
 }

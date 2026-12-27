@@ -25,6 +25,7 @@ import static org.mockito.Mockito.*;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Terminal;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.CatalogueChange;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.TerminalRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.TerminalService;
 import java.util.Optional;
@@ -48,7 +49,22 @@ class TerminalServiceTest {
 
   @Mock private AuditRecorder auditRecorder;
 
+  @Mock private CatalogueChange catalogueChange;
   @InjectMocks private TerminalService service;
+
+  @Test
+  void everyAdminChangeIsAnnounced() {
+    UUID id = UUID.randomUUID();
+    when(terminalRepository.findById(id)).thenReturn(Optional.of(new Terminal()));
+
+    service.updateTerminalVisibility(id, true);
+    service.setLoadingDockOverride(id, true);
+    service.clearLoadingDockOverride(id);
+    service.setAutoLoadOverride(id, true);
+    service.clearAutoLoadOverride(id);
+
+    verify(catalogueChange, times(5)).terminalsChanged();
+  }
 
   @Test
   void setLoadingDockOverride_storesValueAndFlag() {

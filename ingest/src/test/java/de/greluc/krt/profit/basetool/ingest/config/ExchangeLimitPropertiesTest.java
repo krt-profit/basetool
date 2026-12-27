@@ -95,6 +95,7 @@ class ExchangeLimitPropertiesTest {
         memberPerMinute,
         clientPerMinute,
         transfersPerDay,
-        refsPerTransfer);
+        refsPerTransfer,
+        300);
   }
 }

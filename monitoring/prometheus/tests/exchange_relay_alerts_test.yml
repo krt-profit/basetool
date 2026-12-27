@@ -54,3 +54,31 @@ tests:
       - eval_time: 40m
         alertname: ExchangeGateRefusing
         exp_alerts: []
+
+  - name: silent - the refusals only the backend can decide
+    interval: 1m
+    input_series:
+      - series: 'basetool_exchange_gate_refused_total{job="basetool-backend", instance="backend:11261", reason="further_scope_missing"}'
+        values: "0+1x60"
+      - series: 'basetool_exchange_gate_refused_total{job="basetool-backend", instance="backend:11261", reason="trade_route_not_permitted"}'
+        values: "0+1x60"
+    alert_rule_test:
+      - eval_time: 40m
+        alertname: ExchangeGateRefusing
+        exp_alerts: []
+
+  - name: fires - the gateway keeps relaying trade routes while the route tool is off
+    interval: 1m
+    input_series:
+      - series: 'basetool_exchange_gate_refused_total{job="basetool-backend", instance="backend:11261", reason="trade_route_switch_off"}'
+        values: "0+1x60"
+    alert_rule_test:
+      - eval_time: 40m
+        alertname: ExchangeGateRefusing
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              reason: trade_route_switch_off
+            exp_annotations:
+              summary: "Backend exchange gate refusing (trade_route_switch_off)"
+              description: "The backend's ExchangeGate has been refusing exchange requests the gateway let through for 15 minutes (trade_route_switch_off). The gateway checks the same registry first, so a sustained backend refusal means the two disagree: a stale gateway cache, a mirror that is behind the database (see ExchangeMirrorWriteFailed), or a gateway that no longer relays capabilities or the connection time. Members' clients get the gateway's own code for the reason meanwhile (CLIENT_SUSPENDED, SCOPE_MISSING, CLIENT_REVOKED ...); under revocations_unreadable the backend cannot read the revocation mirror in redis-shared and answers 503 REGISTRY_UNAVAILABLE."

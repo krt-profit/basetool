@@ -68,4 +68,20 @@ public record TradePriceLimits(
         ? TradePriceAge.STALE
         : TradePriceAge.FRESH;
   }
+
+  /**
+   * Tells until when a price stays in its band.
+   *
+   * @param reportedAt when UEX's data was reported
+   * @param age the band it is in, never {@link TradePriceAge#EXPIRED}
+   * @return the last instant of the band
+   */
+  @NotNull
+  public Instant until(@NotNull Instant reportedAt, @NotNull TradePriceAge age) {
+    return switch (age) {
+      case FRESH -> reportedAt.plus(Duration.ofDays(freshDays));
+      case STALE -> reportedAt.plus(Duration.ofDays(expireDays));
+      case EXPIRED -> throw new IllegalArgumentException("An expired price stays expired");
+    };
+  }
 }

@@ -85,6 +85,7 @@ import de.greluc.krt.profit.basetool.backend.scope.web.ActiveOrgUnitChoiceContro
 import de.greluc.krt.profit.basetool.backend.supply.internal.CreateNeedRequest;
 import de.greluc.krt.profit.basetool.backend.supply.internal.PledgeRequest;
 import de.greluc.krt.profit.basetool.backend.supply.internal.RecordDonationRequest;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.unit.UnitRouteCreateRequest;
 import de.greluc.krt.profit.basetool.guardfixture.massassignment.FixtureMassAssignmentController;
 import de.greluc.krt.profit.basetool.guardfixture.massassignment.FixtureNestedRequest;
 import de.greluc.krt.profit.basetool.guardfixture.massassignment.FixtureOrderDto;
@@ -334,6 +335,12 @@ class MassAssignmentGuardTest {
                   "the owning unit is stamped from the parent mission",
                   "status",
                   LIFECYCLE)),
+          Map.entry(
+              UnitRouteCreateRequest.class,
+              Map.of(
+                  "owningOrgUnitId",
+                  "the unit that gets the route, in which UnitRouteService requires the caller to"
+                      + " be allowed to add one (REQ-TRADE-095)")),
           Map.entry(
               CreateMissionTemplateRequest.class,
               Map.of(

@@ -223,6 +223,14 @@ public class Mission extends AbstractEntity<UUID> {
   private Long objectivesVersion = 0L;
 
   /**
+   * Section counter of the order of the mission's trade routes (REQ-TRADE-098), independent of
+   * {@link AbstractEntity#getVersion()}. The routes themselves are rows of the traderoute module.
+   */
+  @Column(name = "routes_version", nullable = false)
+  @OptimisticLock(excluded = true)
+  private Long routesVersion = 0L;
+
+  /**
    * Section counter for reassigning {@link #owningOrgUnit}, independent of {@link
    * AbstractEntity#getVersion()} so a re-homing never conflicts with other section edits
    * (REQ-ORG-018).
