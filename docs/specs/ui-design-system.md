@@ -2759,7 +2759,7 @@ optimistic-lock version, so an edit in one never 409s another:
   next page load, an open dashboard on its 10-minute poll (REQ-UI-034).
 - A write that meets a version conflict (409) is dropped, only the affected section reloads, and
   the hint „In einem anderen Fenster geändert – bitte erneut versuchen" shows; the other sections
-  stay as they are.
+  stay as they are. A write queued behind it is sent once the navigation was read again.
 - A write that is stored while the navigation cannot be read again shows „Gespeichert. Die Anzeige
   konnte nicht aktualisiert werden." (REQ-FE-036); no control stays silent over an old list, and the
   full reset does not report success over one. A navigation the server rendered without the stored
@@ -2767,7 +2767,8 @@ optimistic-lock version, so an edit in one never 409s another:
 - A window never conflicts with itself: its writes run one at a time, and a write made while an
   earlier one is still being saved is sent with the version and the stored state that save
   returned. A move of the favourites is merged into the favourites stored by then, so one starred or
-  removed just before stays so; a move whose list was rendered again meanwhile shows the stored order.
+  removed just before stays so; a move whose list was rendered again meanwhile shows the stored order
+  and keeps the focus on the moved item.
 
 **Monitoring:** `basetool_navigation_preference_writes_total{section,outcome}` and
 `basetool_navigation_personalised_accounts{section}` (REQ-OBS-011); the endpoints count in

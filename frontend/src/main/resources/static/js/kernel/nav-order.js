@@ -47,6 +47,11 @@ const LINKS_SELECTOR = `${GROUP_SELECTOR} > .nav-group-links`;
 const ROW_SELECTOR = '.nav-row[data-entry-key]';
 const TOGGLE_SELECTOR = '[data-trigger="nav-edit-toggle"]';
 
+/** The attribute that names an item of a movable list, by its dataset key. */
+const KEY_ATTRIBUTES = { groupKey: 'data-group-key', entryKey: 'data-entry-key' };
+
+/** @typedef {import('/js/kernel/krt-reorder.js').KrtReorderMove} KrtReorderMove */
+
 /** @type {WeakSet<Element>} lists that already carry their reorder handlers */
 const attached = new WeakSet();
 
@@ -71,35 +76,49 @@ function versionField(mode) {
 }
 
 /**
+ * @param {'member' | 'admin'} mode the navigation mode
+ * @returns {string} selects the mode's list in the drawer
+ */
+function modeSelector(mode) {
+    return `#sidebar .nav-mode[data-nav-mode="${mode === 'admin' ? 'admin' : 'main'}"]`;
+}
+
+/**
  * Handles the 409 of an order write: the change is dropped, the lists are reloaded and the
  * member is told.
  *
  * @param {HTMLElement} state the preference state element
  * @param {number} status the response status
- * @returns {boolean} true when the status was handled here
+ * @returns {boolean | Promise<boolean>} true when the status was handled here, once the lists were
+ *     read again
  */
 function conflict(state, status) {
     if (status !== 409) {
         return false;
     }
     showFrontendErrorToast(state.dataset.conflict || '');
-    reloadMenu();
-    return true;
+    return reloadMenu().then(() => true);
 }
 
 /**
  * Takes over a stored move. The list on the page already shows it, unless the lists were rendered
- * again while the move waited for an earlier write; they are read again then.
+ * again while the move waited for an earlier write; they are read again then, and the focus goes
+ * to the control that moves the item on, or to the „Anpassen“ toggle when there is none.
  *
  * @param {Parameters<typeof takeOverStored>[0]} stored the sections of the write's answer
- * @param {HTMLElement[]} rows the moved list's items
+ * @param {KrtReorderMove} move the move
+ * @param {string} list selects the moved item's list
+ * @param {keyof typeof KEY_ATTRIBUTES} keyField the dataset key that names an item
  */
-async function showStoredMove(stored, rows) {
-    if (rows.every((row) => row.isConnected)) {
+async function showStoredMove(stored, { row, rows, from, to }, list, keyField) {
+    if (rows.every((item) => item.isConnected)) {
         takeOverStored(stored);
-    } else {
-        await renderSavedMenu(stored);
+        return;
     }
+    const key = CSS.escape(row.dataset[keyField] || '');
+    const direction = to < from ? 'up' : 'down';
+    const control = `${list} [${KEY_ATTRIBUTES[keyField]}="${key}"] [data-reorder-move="${direction}"]`;
+    await renderSavedMenu(stored, () => focusFirst([control, TOGGLE_SELECTOR]));
 }
 
 /**
@@ -109,17 +128,21 @@ async function showStoredMove(stored, rows) {
  *
  * @param {'member' | 'admin'} mode the navigation mode
  * @param {string} scope {@link GROUPS_SCOPE} or the key of the group whose links moved
- * @param {HTMLElement[]} rows the scope's items in their new order
- * @param {'groupKey' | 'entryKey'} keyField the dataset key that names an item
+ * @param {KrtReorderMove} move the move within the scope
+ * @param {keyof typeof KEY_ATTRIBUTES} keyField the dataset key that names an item
  * @returns {Promise<boolean>} whether the server accepted the order
  */
-async function saveScope(mode, scope, rows, keyField) {
+async function saveScope(mode, scope, move, keyField) {
     const state = stateElement();
     if (!state) {
         return false;
     }
     const field = versionField(mode);
-    const keys = rows.map((row) => row.dataset[keyField] || '');
+    const keys = move.rows.map((row) => row.dataset[keyField] || '');
+    const list =
+        scope === GROUPS_SCOPE
+            ? modeSelector(mode)
+            : `${modeSelector(mode)} [data-group-key="${CSS.escape(scope)}"]`;
     const result = await krtFetch.write({
         method: 'PUT',
         url: `${ORDER_URL}/${mode}/${scope}`,
@@ -136,7 +159,7 @@ async function saveScope(mode, scope, rows, keyField) {
                         button.disabled = false;
                     }
                 });
-            return showStoredMove({ order: { [mode]: body } }, rows);
+            return showStoredMove({ order: { [mode]: body } }, move, list, keyField);
         },
     });
     if (!result.ok) {
@@ -164,7 +187,7 @@ function attachGroups(container) {
         itemSelector: GROUP_SELECTOR,
         liveRegion: document.querySelector('[data-nav-live]'),
         owns: (target) => !target.closest('.nav-group-links'),
-        persist: ({ rows }) => saveScope(modeOf(container), GROUPS_SCOPE, rows, 'groupKey'),
+        persist: (move) => saveScope(modeOf(container), GROUPS_SCOPE, move, 'groupKey'),
     });
     groupLists.set(container, handle);
 }
@@ -188,7 +211,7 @@ function attachLinks(links) {
         container: links,
         itemSelector: ROW_SELECTOR,
         liveRegion: document.querySelector('[data-nav-live]'),
-        persist: ({ rows }) => saveScope(modeOf(links), groupKey, rows, 'entryKey'),
+        persist: (move) => saveScope(modeOf(links), groupKey, move, 'entryKey'),
     });
 }
 
@@ -199,15 +222,17 @@ function attachLinks(links) {
  * write is sent, so a favourite added or removed by an earlier queued write stays so. A failed save
  * puts the lists back as the server has them.
  *
- * @param {HTMLElement[]} rows the mode's favourites in their new order
+ * @param {'member' | 'admin'} mode the navigation mode
+ * @param {KrtReorderMove} move the move within the mode's favourites
  * @returns {Promise<boolean>} whether the server accepted the order
  */
-async function saveFavourites(rows) {
+async function saveFavourites(mode, move) {
     const state = stateElement();
     if (!state) {
         return false;
     }
-    const moved = rows.map((row) => row.dataset.entryKey || '');
+    const moved = move.rows.map((row) => row.dataset.entryKey || '');
+    const list = `${modeSelector(mode)} .nav-favourites`;
     const result = await krtFetch.write({
         method: 'PUT',
         url: FAVOURITES_URL,
@@ -219,7 +244,7 @@ async function saveFavourites(rows) {
         toast: false,
         errorMessage: state.dataset.error,
         onError: (status) => conflict(state, status),
-        onSuccess: (body) => showStoredMove({ favourites: body }, rows),
+        onSuccess: (body) => showStoredMove({ favourites: body }, move, list, 'entryKey'),
     });
     if (!result.ok) {
         if (result.status !== 409) {
@@ -248,7 +273,7 @@ function attachFavourites(block) {
         container: block,
         itemSelector: ROW_SELECTOR,
         liveRegion: document.querySelector('[data-nav-live]'),
-        persist: ({ rows }) => saveFavourites(rows),
+        persist: (move) => saveFavourites(modeOf(block), move),
     });
 }
 

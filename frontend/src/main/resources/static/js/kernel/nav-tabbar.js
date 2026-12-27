@@ -150,7 +150,7 @@ function barOf(state, mode) {
 /**
  * Writes one mode's bar through the relay, computing the new assignment when the write is sent so
  * a queued write starts from the state the previous one left. A version conflict drops the change,
- * reloads the lists and says so.
+ * reloads the lists before the next queued write is sent and says so.
  *
  * @param {string} mode `member` or `admin`
  * @param {(stored: (string | null)[], shown: (string | null)[]) => (string | null)[]} compute
@@ -181,8 +181,7 @@ function writeTabBar(mode, compute, options = {}) {
                 return false;
             }
             showFrontendErrorToast(state.dataset.conflict || '');
-            reloadMenu();
-            return true;
+            return reloadMenu().then(() => true);
         },
     });
 }

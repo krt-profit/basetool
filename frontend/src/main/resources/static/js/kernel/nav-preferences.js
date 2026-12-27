@@ -350,7 +350,7 @@ export async function renderSavedMenu(stored, onDone) {
  * Writes a change of the favourites, the hidden pages or both through the endpoint that checks
  * exactly the versions involved. The change is computed when the write is sent, so a queued write
  * starts from the state the previous one left. A version conflict drops the change, reloads the
- * lists and says so.
+ * lists before the next queued write is sent and says so.
  *
  * @param {(favourites: string[], hidden: string[]) => NavChange} compute derives the change from
  *     the stored state
@@ -413,8 +413,7 @@ export function writePreferences(compute, options = {}) {
                 return false;
             }
             showFrontendErrorToast(state.dataset.conflict || '');
-            reloadMenu();
-            return true;
+            return reloadMenu().then(() => true);
         },
     });
 }

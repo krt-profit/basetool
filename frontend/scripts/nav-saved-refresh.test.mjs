@@ -50,6 +50,9 @@ const SWAP = ['tabbar-swap', { tabbarMode: 'member', slotIndex: '0', direction: 
 const NOT_REFRESHED = ['error', 'saved, display old'];
 const CONFLICT = ['error', 'other window'];
 
+/** Ends the selector of a move control and names its item and its direction. */
+const MOVE_CONTROL = /-key="([^"]+)"\] \[data-reorder-move="(up|down)"\]$/;
+
 /** An element that only carries data attributes. */
 class FakeElement {
     /** @param {Record<string, string>} dataset the data attributes */
@@ -153,7 +156,19 @@ function load(modules, answers, favourites = 'orders.list') {
         '#sidebar .nav-favourites[data-favourites-mode]': new FakeElement({}),
     };
     const reordered = [];
+    const controls = new Set();
+    const focused = [];
+    const focusable = (name) =>
+        Object.assign(new FakeElement({}), {
+            getClientRects: () => [{}],
+            focus: () => focused.push([name, list.innerHTML]),
+        });
+    const moveControl = (selector) => {
+        const name = MOVE_CONTROL.exec(selector)?.slice(1).join(' ');
+        return controls.has(name) ? focusable(name) : null;
+    };
     const single = {
+        '[data-trigger="nav-edit-toggle"]': focusable('toggle'),
         '[data-favourites-state]': state,
         '[data-nav-live]': live,
     };
@@ -167,6 +182,7 @@ function load(modules, answers, favourites = 'orders.list') {
         toast: (kind, text) => toasts.push([kind, text]),
         Response,
         URL,
+        CSS: { escape: (key) => key },
         console: { warn() {} },
         setTimeout,
         HTMLElement: FakeElement,
@@ -196,7 +212,7 @@ function load(modules, answers, favourites = 'orders.list') {
         location: { origin: 'https://example.test' },
         krtFetchI18n: { refreshFailed: NOT_REFRESHED[1] },
         document: {
-            querySelector: (selector) => single[selector] ?? null,
+            querySelector: (selector) => single[selector] ?? moveControl(selector),
             querySelectorAll: (selector) => [containers[selector] ?? []].flat(),
             getElementById: () => null,
             addEventListener() {},
@@ -223,8 +239,10 @@ function load(modules, answers, favourites = 'orders.list') {
         list,
         live,
         reordered,
+        controls,
+        focused,
         /**
-         * Hands a move to the groups or the favourites as krtReorder does.
+         * Hands the first item's move up to the groups or the favourites as krtReorder does.
          *
          * @param {'groups' | 'favourites'} kind the moved list
          * @param {string[]} keys the keys in their new order
@@ -235,7 +253,7 @@ function load(modules, answers, favourites = 'orders.list') {
             const rows = keys.map((key) =>
                 Object.assign(new FakeElement({ groupKey: key, entryKey: key }), { isConnected }),
             );
-            return lists[kind === 'groups' ? 0 : 1].persist({ rows });
+            return lists[kind === 'groups' ? 0 : 1].persist({ row: rows[0], rows, from: 1, to: 0 });
         },
         toasts,
         requests,
@@ -457,6 +475,32 @@ for (const [module, press, request] of [
     });
 }
 
+for (const [module, press, request, field, versions] of [
+    ['nav-edit.js', UNHIDE, HIDDEN, 'hiddenVersion', [7, 9]],
+    [
+        'nav-order.js',
+        ['nav-order-reset', { mode: 'member' }],
+        ORDER_RESET,
+        'orderMemberVersion',
+        [2, 9],
+    ],
+    ['nav-tabbar.js', SWAP, TAB_BAR, 'tabbarMemberVersion', [4, 9]],
+]) {
+    test(`${module}: a change queued behind a conflict starts from the lists read again`, async () => {
+        const page = load(module, {
+            [request]: [json(409), json(500)],
+            [MENU]: [settled().then(() => menu({ loaded: 'true', [field]: '9' }))],
+        });
+
+        await Promise.all([page.press(...press), page.press(...press)]);
+
+        assert.deepEqual(
+            page.writes().map(([, body]) => body.version),
+            versions,
+        );
+    });
+}
+
 test('a refused change says why', async () => {
     const page = load('nav-edit.js', { [HIDDEN]: [json(500)] });
 
@@ -588,5 +632,27 @@ for (const { kind, writes } of [
         assert.equal(await unread.move(kind, ['b', 'a'], false), true);
 
         assert.deepEqual(unread.toasts, [NOT_REFRESHED]);
+    });
+
+    test(`${kind}: the focus stays with the moved item when its list was replaced`, async () => {
+        const [[request, , stored]] = writes;
+        const page = load(
+            'nav-order.js',
+            {
+                [request]: [json(200, stored), json(200, stored)],
+                [MENU]: [menu({ loaded: 'true' }), menu({ loaded: 'true' })],
+            },
+            'a b',
+        );
+
+        page.controls.add('b up');
+        await page.move(kind, ['b', 'a'], false);
+        page.controls.clear();
+        await page.move(kind, ['b', 'a'], false);
+
+        assert.deepEqual(page.focused, [
+            ['b up', 'new lists'],
+            ['toggle', 'new lists'],
+        ]);
     });
 }
