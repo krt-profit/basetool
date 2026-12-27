@@ -184,8 +184,8 @@ The model is recorded in [ADR-0471](../adr/0471-route-durations-come-from-an-own
 
 Route duration = Σ stops (unloading + loading + stop overhead, plus the convoy terms of
 REQ-TRADE-038) + Σ legs (jump overheads + quantum travel) + Σ jump-tunnel crossings. The duration
-is shown with its breakdown. "≈" stands before a route's duration and rate (REQ-TRADE-075), and before
-a leg's time when that is estimated (REQ-TRADE-076). A round trip's return belongs to the first stop:
+is shown with its breakdown. "≈" stands before a route's duration and rate (REQ-TRADE-075) and before
+every leg's time (REQ-TRADE-076); an unknown time has none. A round trip's return belongs to the first stop:
 it adds its unloading, with the convoy surcharge, and no second overhead, since the overhead covers
 arrival and departure together.
 
@@ -2589,6 +2589,9 @@ Recorded in
   estimated within the circle alone, and the history, which conceals it from everybody, not at all.
   *`TradeRouteTest`, `MissionRouteWithoutFleetTest`, `MissionFlightDrivesTest`.*
 - [x] A reader outside the circle sees "≈" at the duration of a withheld drive, and no reason.
+- [x] A stored route and the route of a flight are marked as an estimate only for a reason their ships
+  tell, already where they are written, so also for a connected application and in the member's data
+  export. *`RouteContentTest`, `FlightTest`, `ExchangeSavedTradeRoutesTest`, `SavedRouteServiceTest`.*
 - [x] A reader outside the circle sees an estimated hold marked, and neither a drive's reason nor a ship
   without room names a loadout to them.
 - [x] An operation lists its missions' routes and offers no write.

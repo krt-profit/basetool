@@ -63,6 +63,15 @@ public final class RandomRoutes {
 
   /** Makes a route with marks and a comparison, as an edit answers it. */
   public TradeRoute route() {
+    return route(Set.of(StopEstimate.values()[0]), Set.of(TravelEstimate.values()[0]));
+  }
+
+  /** Makes such a route that is marked as an estimate while no stop or leg says why. */
+  public TradeRoute routeWithoutReasons() {
+    return route(Set.of(), Set.of());
+  }
+
+  private TradeRoute route(Set<StopEstimate> atStops, Set<TravelEstimate> onLegs) {
     List<TradeRouteLot> lots = listed(LOTS, this::lot);
     return new TradeRoute(
         name() + " - " + name(),
@@ -75,8 +84,8 @@ public final class RandomRoutes {
         time(),
         true,
         true,
-        listed(STOPS, _ -> stop()),
-        listed(STOPS, _ -> leg()),
+        listed(STOPS, _ -> stop(atStops)),
+        listed(STOPS, _ -> leg(onLegs)),
         lots,
         listed(
             SHIPS,
@@ -87,7 +96,7 @@ public final class RandomRoutes {
         new TradeRouteChange(true, figures(), listed(LOTS, _ -> line())));
   }
 
-  private TradeRouteStop stop() {
+  private TradeRouteStop stop(Set<StopEstimate> estimates) {
     return new TradeRouteStop(
         UUID.randomUUID(),
         name(),
@@ -105,7 +114,7 @@ public final class RandomRoutes {
         random.nextDouble(900),
         random.nextDouble(900),
         random.nextDouble(900),
-        Set.of(StopEstimate.values()[0]),
+        estimates,
         Set.of(LoadingMode.values()[0]),
         random.nextLong(100_000));
   }
@@ -136,12 +145,12 @@ public final class RandomRoutes {
             .toList());
   }
 
-  private TradeRouteLeg leg() {
+  private TradeRouteLeg leg(Set<TravelEstimate> estimates) {
     return new TradeRouteLeg(
         random.nextDouble(900),
         random.nextDouble(1e12),
         null,
-        Set.of(TravelEstimate.values()[0]),
+        estimates,
         listed(5, _ -> new TradeRouteLegPoint(UUID.randomUUID(), name(), name())),
         listed(
             3,

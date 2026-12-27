@@ -29,6 +29,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipDrive;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipLoadout;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipValues;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRoute;
 import de.greluc.krt.profit.basetool.backend.travel.TestDrives;
 import de.greluc.krt.profit.basetool.backend.travel.api.DriveEstimate;
 import de.greluc.krt.profit.basetool.backend.travel.api.DriveSource;
@@ -119,6 +120,23 @@ class RouteContentTest {
 
     assertThat(copy.getRequest().ships()).extracting(RouteShipEntry::values).containsOnly(told);
     assertThat(copy.getShips()).extracting(RouteJobShip::values).containsOnly(told);
+  }
+
+  @Test
+  void aStoredRouteIsMarkedAsAnEstimateOnlyForAReasonItsShipsTell() {
+    RouteShipValues concealed = guessed(NEUTRAL).withDrive(null);
+
+    assertThat(storedWithoutReasons(guessed(NEUTRAL)).estimated()).isTrue();
+    assertThat(storedWithoutReasons(concealed).estimated()).isFalse();
+  }
+
+  private static TradeRoute storedWithoutReasons(RouteShipValues values) {
+    return new RouteContent(
+            RouteWorld.request(3, true),
+            List.of(new RouteJobShip(CATERPILLAR, null, 72, values, null)),
+            new RandomRoutes().routeWithoutReasons(),
+            "v1")
+        .getRoute();
   }
 
   @Test

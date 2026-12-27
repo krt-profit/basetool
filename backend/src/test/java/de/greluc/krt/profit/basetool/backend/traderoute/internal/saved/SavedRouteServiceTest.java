@@ -159,14 +159,32 @@ class SavedRouteServiceTest {
         .containsExactly(
             new RouteShipEntry(type, null, null, chosen, 0, null, null, brought.withDrive(null)));
     assertThat(content.getShips()).extracting(RouteJobShip::values).containsExactly(flown);
+    assertThat(exportedRoutes())
+        .contains(chosen.toString())
+        .doesNotContain(String.valueOf(theirs.itemId()));
+  }
+
+  @Test
+  void theExportMarksNoEstimateWhoseReasonTheShipsConceal() {
+    StoredRoute opened = service.read(member, saved("one").id());
+
+    service.refresh(member, opened, snapshot(opened, made.route()));
+    assertThat(exportedRoutes()).contains("\"estimated\": true");
+
+    service.refresh(member, opened, snapshot(opened, made.routeWithoutReasons()));
+    assertThat(exportedRoutes())
+        .contains("\"estimated\": false")
+        .doesNotContain("\"estimated\": true");
+  }
+
+  private String exportedRoutes() {
     entityManager.flush();
-    assertThat(export.export(member).sections())
-        .filteredOn(section -> section.key().equals("tradeRoutesSaved"))
-        .singleElement()
-        .satisfies(section ->
-            assertThat(section.rows().toString())
-                .contains(chosen.toString())
-                .doesNotContain(String.valueOf(theirs.itemId())));
+    return export.export(member).sections().stream()
+        .filter(section -> section.key().equals("tradeRoutesSaved"))
+        .findFirst()
+        .orElseThrow()
+        .rows()
+        .toString();
   }
 
   private static RouteShipDrive crafted(UUID item, QuantumDrive values) {
