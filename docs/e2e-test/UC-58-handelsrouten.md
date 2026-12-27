@@ -3,12 +3,12 @@
 | | |
 | --- | --- |
 | **Indexgruppe** | Weitere Bereiche |
-| **Testklasse** | [`TradeRoutesE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/TradeRoutesE2eTest.java) · [`TradeFlightE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/TradeFlightE2eTest.java) |
+| **Testklasse** | [`TradeRoutesE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/TradeRoutesE2eTest.java) · [`TradeFlightE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/TradeFlightE2eTest.java) · [`RouteMarksLayoutE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/RouteMarksLayoutE2eTest.java) |
 | **Tag** | `browser-sensitive`, `e2e` · [`trade-routes.md`](../specs/trade-routes.md) |
 
 ## Actor and preconditions
 
-Use the isolated E2E stack and `test-admin`, a member of the IRIDIUM squadron. `RoutePlannerSteps.prepare` seeds two terminals with one price each and a ship type over JDBC, so both classes run only on a stack they manage. `RouteTool.switchOn` switches the tool on and waits until its pages open, since the frontend keeps the last answer about the switch for half a minute.
+Use the isolated E2E stack and `test-admin`, a member of the IRIDIUM squadron. `RoutePlannerSteps.prepare` seeds two terminals with one price each and a ship type over JDBC, so `TradeRoutesE2eTest` and `TradeFlightE2eTest` run only on a stack they manage. `RouteMarksLayoutE2eTest` needs no stack. `RouteTool.switchOn` switches the tool on and waits until its pages open, since the frontend keeps the last answer about the switch for half a minute.
 
 ## Flow
 
@@ -27,6 +27,12 @@ Use the isolated E2E stack and `test-admin`, a member of the IRIDIUM squadron. `
 2. Fly on a phone and open the same flight on a desktop from the bar in the header. Lose the answer to a tick on the phone, tick on the desktop and abandon the flight on the phone.
 3. Start the flight of a mission route while a second tab shows the mission, then abandon it.
 4. During a flight scroll a mission page, on a phone and on a desktop.
+
+### Marks and lists of terminals (`RouteMarksLayoutE2eTest`)
+
+1. Without a stack draw a candidate with every mark and a mission route with a ship, each with the scripts of the route tool, at 360 px: once with a name of several words and once with a name of one very long word.
+2. Unfold the reasons of the candidate with the very long word at 360 px.
+3. Draw a terminal that is on the route already as a candidate and as a hit of the terminal search, at 360, 1025 and 1280 px and with text of 100 % and 125 %. No word stands on two lines.
 
 ## Expected result
 

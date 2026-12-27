@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal.deviation;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradePriceAge;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobLoadout;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipDrive;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteDetour;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteDeviations;
@@ -287,11 +288,27 @@ public class RouteDeviations {
     if (loadout.chosenGone()) {
       kinds.add(TradeRouteShipDeviation.Kind.CHOSEN_LOADOUT_GONE);
     }
-    if (before.plannedScu() != now.plannedScu()
-        || !Objects.equals(before.driveItemId(), now.driveItemId())) {
+    if (isLoadoutChanged(before, now)) {
       kinds.add(TradeRouteShipDeviation.Kind.LOADOUT_CHANGED);
     }
     return kinds;
+  }
+
+  private static boolean isLoadoutChanged(@NotNull RouteJobShip before, @NotNull RouteJobShip now) {
+    RouteShipDrive flown = before.values().drive();
+    RouteShipDrive flies = now.values().drive();
+    return !Objects.equals(before.driveItemId(), now.driveItemId())
+        || !before.values().withDrive(flies).performsLike(now.values())
+        || (flown != null && flies != null && isCraftedOtherwise(flown, flies));
+  }
+
+  /** Other values are another make of the drive only while the same game version states both. */
+  private static boolean isCraftedOtherwise(
+      @NotNull RouteShipDrive flown, @NotNull RouteShipDrive flies) {
+    return flown.crafted() != flies.crafted()
+        || (flown.gameVersion() != null
+            && flown.gameVersion().equals(flies.gameVersion())
+            && !RouteShipDrive.flySame(flown, flies));
   }
 
   @NotNull

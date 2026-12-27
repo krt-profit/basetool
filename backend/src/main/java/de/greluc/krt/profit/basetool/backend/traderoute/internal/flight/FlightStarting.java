@@ -26,6 +26,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.MemberFlight;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteBase;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteContent;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobRoutes;
@@ -149,11 +150,21 @@ public class FlightStarting {
         Objects.requireNonNullElse(request.sourceKind(), FlightSourceKind.COMPUTED), null, null);
   }
 
+  /**
+   * A route of a mission counts with the ships of others, whose loadouts the member may not keep.
+   */
   @NotNull
   private Flight flightOf(@NotNull JobRoute found, @NotNull UUID memberId, @NotNull Source source) {
+    RouteContent kept =
+        new RouteContent(found.request(), found.ships(), found.route(), found.dataVersion())
+            .withoutForeignLoadouts();
     Flight flight =
         Flight.of(
-            found.request(), found.ships(), found.route(), found.dataVersion(), clock.instant());
+            kept.getRequest(),
+            kept.getShips(),
+            found.route(),
+            found.dataVersion(),
+            clock.instant());
     flight.setUserId(memberId);
     flight.setSourceKind(source.kind());
     flight.setSourceId(source.id());

@@ -85,7 +85,7 @@ public class MissionFlightsController {
     @ApiResponse(responseCode = "404", description = "The tool is off or there is no such route."),
     @ApiResponse(
         responseCode = "409",
-        description = "The mission is over, or TRADE_ROUTE_FLIGHT_START_USED.")
+        description = "TRADE_ROUTE_MISSION_FINISHED or TRADE_ROUTE_FLIGHT_START_USED.")
   })
   public MemberFlight startMissionFlight(
       @PathVariable UUID missionId,

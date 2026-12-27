@@ -14,6 +14,9 @@
                 <button type="button" class="btn btn--cta" id="mission-routes-add" hidden th:text="#{traderoute.mission.add}">Route hinzuf&uuml;gen</button>
             </div>
         </div>
+        <div class="alert alert-info route-status" id="mission-routes-frozen" role="status" hidden>
+            <span th:text="#{traderoute.mission.frozen}">Der Einsatz ist vorbei.</span>
+        </div>
         <div class="alert alert-danger route-status" id="mission-routes-lost" role="alert" hidden>
             <span th:text="#{traderoute.mission.lost}">Die Routen lassen sich gerade nicht laden.</span>
             <button type="button" class="btn btn-outline" id="mission-routes-retry" th:text="#{traderoute.page.retry}">Erneut versuchen</button>

@@ -29,10 +29,13 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import de.greluc.krt.profit.basetool.backend.mission.api.LoadoutReach;
+import de.greluc.krt.profit.basetool.backend.mission.api.LoadoutSight;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionRouteBoard;
 import de.greluc.krt.profit.basetool.backend.mission.api.RouteMission;
 import de.greluc.krt.profit.basetool.backend.mission.api.RouteUnit;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.KindMinutes;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.MemberHoldings;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJob;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobChannel;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobKind;
@@ -60,6 +63,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.RouteReope
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.StoredRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobBudget;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.RouteJobs;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.RouteSearches;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.RouteTask;
@@ -71,9 +75,12 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.security.access.AccessDeniedException;
 
@@ -84,6 +91,7 @@ class MissionRouteJobsTest {
   private static final UUID ROUTE = UUID.randomUUID();
   private static final UUID SHIP_TYPE = UUID.randomUUID();
   private static final UUID HANGAR_SHIP = UUID.randomUUID();
+  private static final UUID OWN_SHIP = UUID.randomUUID();
   private static final JobOwner CALLER = new JobOwner(UUID.randomUUID(), RouteJobChannel.WEB);
   private static final RouteShipDrive CRAFTED =
       RouteShipDrive.of(TestDrives.known(TestDrives.TS_2));
@@ -147,7 +155,7 @@ class MissionRouteJobsTest {
 
   @Test
   void theCircleOpensTheRouteWithTheLoadoutsDriveAndTheRoutesStopTimes() {
-    readAs(true);
+    readAs(LoadoutReach.MISSION);
 
     jobs.open(CALLER, MISSION, ROUTE);
 
@@ -159,7 +167,7 @@ class MissionRouteJobsTest {
 
   @Test
   void aReaderOutsideTheCircleGetsACheckThatNamesNoLoadoutDrive() {
-    readAs(false);
+    readAs(LoadoutReach.OWN);
 
     jobs.open(CALLER, MISSION, ROUTE);
 
@@ -169,7 +177,7 @@ class MissionRouteJobsTest {
 
   @Test
   void aCopyForAReaderOutsideTheCircleFliesTheTypesDriveAndKeepsTheHold() {
-    readAs(false);
+    readAs(LoadoutReach.OWN);
 
     jobs.copy(CALLER, MISSION, ROUTE);
 
@@ -181,8 +189,59 @@ class MissionRouteJobsTest {
   }
 
   @Test
+  void anOwnerOutsideTheCircleOpensTheRouteWithTheDriveOfTheirOwnShip() {
+    readAs(LoadoutReach.OWN, OWN_SHIP);
+    flyWithAnOwnShip();
+
+    jobs.open(CALLER, MISSION, ROUTE);
+
+    assertThat(echo()).isEqualTo(new RouteEcho(RouteJobKind.CHECK, new ConcealedDrives(Set.of(0))));
+    assertThat(opened().content().getShips())
+        .extracting(ship -> ship.values().drive())
+        .containsExactly(null, CRAFTED);
+  }
+
+  @Test
+  void aCopyForAnOwnerOutsideTheCircleKeepsTheDriveOfTheirOwnShip() {
+    readAs(LoadoutReach.OWN, OWN_SHIP);
+    flyWithAnOwnShip();
+
+    jobs.copy(CALLER, MISSION, ROUTE);
+
+    assertThat(opened().content().getRequest().ships())
+        .extracting(RouteShipEntry::values)
+        .containsExactly(hold(RouteShipDrive.of(FACTORY)), hold(CRAFTED));
+    assertThat(opened().content().getShips())
+        .extracting(ship -> ship.values().drive())
+        .containsExactly(null, CRAFTED);
+  }
+
+  @Test
+  void aRouteWithoutAFleetTellsAnOutsiderNothingOfTheDriveBehindAChosenOne() {
+    readAs(LoadoutReach.OWN);
+    UUID chosen = flyAChosenDriveWithoutAFleet();
+
+    jobs.open(CALLER, MISSION, ROUTE);
+
+    assertThat(echo().concealed()).isEqualTo(ConcealedDrives.NONE);
+    assertThat(opened().content().getRequest().ships())
+        .containsExactly(alpha.entry(null, 0, chosen).withValues(hold(null)));
+  }
+
+  @Test
+  void aCopyOfARouteWithoutAFleetFliesTheChosenDriveAndNamesNoOther() {
+    readAs(LoadoutReach.OWN);
+    UUID chosen = flyAChosenDriveWithoutAFleet();
+
+    jobs.copy(CALLER, MISSION, ROUTE);
+
+    assertThat(opened().content().getRequest().ships())
+        .containsExactly(alpha.entry(null, 0, chosen).withValues(hold(null)));
+  }
+
+  @Test
   void aFleetThatLostItsShipsIsComputedWithTheStoredOnes() {
-    readAs(false);
+    readAs(LoadoutReach.OWN);
     when(fleets.read(MISSION)).thenReturn(new FleetBoard(List.of(bravo)));
 
     jobs.open(CALLER, MISSION, ROUTE);
@@ -190,6 +249,162 @@ class MissionRouteJobsTest {
     assertThat(opened().content().getRequest().ships())
         .containsExactly(alpha.entry(7_000L, 2, null));
     assertThat(echo().concealed().entries()).containsExactly(0);
+  }
+
+  @Test
+  void theCircleHearsNothingOfALoadoutWhoseOwnerLeftTheRoster() {
+    when(fleets.read(MISSION)).thenReturn(new FleetBoard(List.of(FleetShips.offRoster(alpha))));
+    readAs(LoadoutReach.MISSION);
+
+    jobs.open(CALLER, MISSION, ROUTE);
+
+    assertThat(opened().content().getShips().getFirst().values().drive()).isNull();
+    assertThat(opened().content().getRequest().ships().getFirst().values()).isNull();
+  }
+
+  @ParameterizedTest
+  @EnumSource
+  void aShipNoUnitCarriesAnyMoreTellsOnlyAnAdminItsDrive(LoadoutReach reach) {
+    when(fleets.read(MISSION)).thenReturn(new FleetBoard(List.of(escort)));
+    readAs(reach);
+    boolean isTold = reach == LoadoutReach.EVERY;
+
+    jobs.open(CALLER, MISSION, ROUTE);
+
+    assertThat(echo())
+        .isEqualTo(
+            isTold
+                ? RouteEcho.FULL
+                : new RouteEcho(RouteJobKind.CHECK, new ConcealedDrives(Set.of(0))));
+    assertThat(opened().content().getShips().getFirst().values().drive())
+        .isEqualTo(isTold ? CRAFTED : null);
+  }
+
+  @Test
+  void aCopyForTheCircleFliesTheTypesDriveOnceNoUnitCarriesTheShip() {
+    when(fleets.read(MISSION)).thenReturn(new FleetBoard(List.of(escort)));
+    readAs(LoadoutReach.MISSION);
+
+    jobs.copy(CALLER, MISSION, ROUTE);
+
+    assertThat(opened().content().getRequest().ships().getFirst().values())
+        .isEqualTo(hold(RouteShipDrive.of(FACTORY)));
+    assertThat(opened().content().getShips().getFirst().values().drive()).isNull();
+  }
+
+  @Test
+  void anOwnerKeepsTheDriveOfTheirShipAndLearnsNoneOfTheOneTheUnitGotSince() {
+    FleetShip swapped = ship("Alpha", UUID.randomUUID(), CRAFTED, null);
+    MissionRoute route = routes.findByIdAndMissionId(ROUTE, MISSION).orElseThrow();
+    route.store(
+        route.getContent(),
+        List.of(new FleetMember(swapped.unit().id(), "Alpha", HANGAR_SHIP, true, 7_000L, 2, null)),
+        Instant.EPOCH);
+    when(fleets.read(MISSION)).thenReturn(new FleetBoard(List.of(swapped)));
+    readAs(LoadoutReach.OWN, HANGAR_SHIP);
+
+    jobs.open(CALLER, MISSION, ROUTE);
+
+    assertThat(opened().content().getShips().getFirst().values().drive()).isEqualTo(CRAFTED);
+    assertThat(echo().concealed().entries()).containsExactly(0);
+  }
+
+  @Test
+  void aPlanStoredForAnotherShipTellsItsOwnerNothingOfTheOneItWasComputedWith() {
+    FleetShip swapped =
+        new FleetShip(
+            new RouteUnit(alpha.unit().id(), "Alpha", SHIP_TYPE, OWN_SHIP, null, false),
+            "Hauler",
+            null,
+            OWN_SHIP,
+            hold(RouteShipDrive.of(FACTORY)),
+            74,
+            null);
+    RouteShipDrive chosen = RouteShipDrive.of(TestDrives.known(TestDrives.HURACAN));
+    RouteShipEntry entry = alpha.entry(7_000L, 2, UUID.randomUUID());
+    FleetPlan plan =
+        FleetPlan.of(
+            new JobRoute(
+                RouteJobKind.REPLAN,
+                true,
+                RouteWorld.request(3, false).withShips(List.of(entry)).withStopTimes(TIMES),
+                List.of(new RouteJobShip(SHIP_TYPE, null, 72, hold(chosen), null)),
+                new RandomRoutes().route(),
+                "before",
+                MemberHoldings.NONE),
+            List.of(alpha.unit().id()),
+            new FleetBoard(List.of(swapped)));
+    routes
+        .findByIdAndMissionId(ROUTE, MISSION)
+        .orElseThrow()
+        .store(plan.content(), plan.fleet(), Instant.EPOCH);
+    when(fleets.read(MISSION)).thenReturn(new FleetBoard(List.of()));
+    when(missions.readable(MISSION))
+        .thenReturn(
+            new RouteMission(
+                MISSION, "Haul", null, 0, true, false, sight(LoadoutReach.OWN, OWN_SHIP)));
+
+    jobs.copy(CALLER, MISSION, ROUTE);
+
+    assertThat(opened().content().getRequest().ships())
+        .containsExactly(entry.withValues(hold(null)));
+    assertThat(opened().content().getShips().getFirst().values().drive()).isEqualTo(chosen);
+  }
+
+  @Test
+  void anOwnersCopyOutOfAMissionThatIsOverKeepsTheDriveOfTheirShip() {
+    when(missions.readable(MISSION))
+        .thenReturn(
+            new RouteMission(
+                MISSION, "Haul", null, 0, true, false, sight(LoadoutReach.OWN, HANGAR_SHIP)));
+    when(fleets.read(MISSION)).thenReturn(new FleetBoard(List.of()));
+
+    jobs.copy(CALLER, MISSION, ROUTE);
+
+    assertThat(opened().content().getRequest().ships().getFirst().values())
+        .isEqualTo(hold(CRAFTED));
+    assertThat(opened().content().getShips().getFirst().values().drive()).isEqualTo(CRAFTED);
+  }
+
+  @Test
+  void nothingIsComputedForAMissionThatIsOver() {
+    RouteMission over =
+        new RouteMission(MISSION, "Haul", null, 0, true, true, sight(LoadoutReach.EVERY));
+    when(missions.readable(MISSION)).thenReturn(over);
+    when(missions.manageable(MISSION)).thenReturn(over);
+
+    assertOver(() -> jobs.open(CALLER, MISSION, ROUTE));
+    assertOver(() -> jobs.plan(CALLER, MISSION, ROUTE, new MissionRoutePlanRequest(null, null)));
+    assertOver(() -> jobs.search(CALLER, MISSION, searchFor(bravo.unit().id())));
+    verifyNoInteractions(reopening, searches, edits);
+  }
+
+  @ParameterizedTest
+  @EnumSource
+  void aCopyOutOfAMissionThatIsOverFliesTheShipsOfThePlan(LoadoutReach reach) {
+    when(missions.readable(MISSION))
+        .thenReturn(new RouteMission(MISSION, "Haul", null, 0, true, false, sight(reach)));
+    FleetShip swapped =
+        new FleetShip(
+            new RouteUnit(alpha.unit().id(), "Alpha", UUID.randomUUID(), null, null, false),
+            "Other",
+            null,
+            null,
+            null,
+            12,
+            null);
+    when(fleets.read(MISSION)).thenReturn(new FleetBoard(List.of(swapped)));
+
+    jobs.copy(CALLER, MISSION, ROUTE);
+
+    assertThat(opened().content().getRequest().ships())
+        .containsExactly(
+            alpha
+                .entry(7_000L, 2, null)
+                .withValues(
+                    hold(reach == LoadoutReach.EVERY ? CRAFTED : RouteShipDrive.of(FACTORY))));
+    assertThat(opened().content().getShips().getFirst().values().drive())
+        .isEqualTo(reach == LoadoutReach.EVERY ? CRAFTED : null);
   }
 
   @Test
@@ -233,6 +448,28 @@ class MissionRouteJobsTest {
         .isInstanceOf(TradeRouteProblemException.class)
         .hasMessage("error.traderoute.unknown.missionUnit");
     verify(searches, never()).search(any(), any());
+  }
+
+  @Test
+  void onlyTheCircleHearsThatALoadoutLeavesNoRoom() {
+    FleetShip bomber = ship("Bomber", HANGAR_SHIP, CRAFTED, FleetObstacle.NO_CARGO_IN_LOADOUT);
+    when(fleets.read(MISSION)).thenReturn(new FleetBoard(List.of(bomber)));
+
+    manage(LoadoutReach.MISSION);
+    assertThatThrownBy(() -> jobs.search(CALLER, MISSION, searchFor(bomber.unit().id())))
+        .isInstanceOf(TradeRouteProblemException.class)
+        .hasMessage("error.traderoute.ship.noCargoInLoadout");
+
+    manage(LoadoutReach.OWN);
+    MissionRoutePlanRequest asked =
+        new MissionRoutePlanRequest(
+            List.of(new MissionFleetEntry(bomber.unit().id(), null, 0, null)), null);
+    assertThatThrownBy(() -> jobs.search(CALLER, MISSION, searchFor(bomber.unit().id())))
+        .isInstanceOf(TradeRouteProblemException.class)
+        .hasMessage("error.traderoute.ship.noCargo");
+    assertThatThrownBy(() -> jobs.plan(CALLER, MISSION, ROUTE, asked))
+        .isInstanceOf(TradeRouteProblemException.class)
+        .hasMessage("error.traderoute.ship.noCargo");
   }
 
   @Test
@@ -311,6 +548,47 @@ class MissionRouteJobsTest {
     assertThat(searchFor(bravo.unit().id()).isPinnedOnRoute()).isTrue();
   }
 
+  private static void assertOver(ThrowingCallable refused) {
+    assertThatThrownBy(refused)
+        .isInstanceOf(TradeRouteProblemException.class)
+        .hasMessage("error.traderoute.mission.finished");
+  }
+
+  /** Stores a fleet of another member's ship and one of the caller's. */
+  private void flyWithAnOwnShip() {
+    FleetShip own = ship("Own", OWN_SHIP, CRAFTED, null);
+    List<RouteShipEntry> entries = List.of(alpha.entry(null, 0, null), own.entry(null, 0, null));
+    RouteJobShip planned = new RouteJobShip(SHIP_TYPE, null, 74, hold(CRAFTED), null);
+    MissionRoute route = routes.findByIdAndMissionId(ROUTE, MISSION).orElseThrow();
+    RouteContent plan = route.getContent();
+    route.store(
+        new RouteContent(
+            plan.getRequest().withShips(entries),
+            List.of(planned, planned),
+            plan.getRoute(),
+            "before"),
+        List.of(alpha.member(entries.getFirst()), own.member(entries.getLast())),
+        Instant.EPOCH);
+    when(fleets.read(MISSION)).thenReturn(new FleetBoard(List.of(alpha, own)));
+    when(drives.effectiveOf(any())).thenReturn(List.of(FACTORY, FACTORY));
+  }
+
+  /** Stores another member's ship with a drive the manager chose, and no fleet. */
+  private UUID flyAChosenDriveWithoutAFleet() {
+    UUID chosen = UUID.randomUUID();
+    MissionRoute route = routes.findByIdAndMissionId(ROUTE, MISSION).orElseThrow();
+    RouteContent plan = route.getContent();
+    route.store(
+        new RouteContent(
+            plan.getRequest().withShips(List.of(alpha.entry(null, 0, chosen))),
+            List.of(new RouteJobShip(SHIP_TYPE, null, 74, hold(RouteShipDrive.of(FACTORY)), null)),
+            plan.getRoute(),
+            "before"),
+        List.of(),
+        Instant.EPOCH);
+    return chosen;
+  }
+
   private TradeRoute storedPlan() {
     return routes.findByIdAndMissionId(ROUTE, MISSION).orElseThrow().getContent().getRoute();
   }
@@ -324,14 +602,18 @@ class MissionRouteJobsTest {
         List.of(new MissionFleetEntry(unit, null, 0, null)), ROUTE, pinned);
   }
 
-  private void readAs(boolean seesEquipment) {
+  private void readAs(LoadoutReach reach, UUID... own) {
     when(missions.readable(MISSION))
-        .thenReturn(new RouteMission(MISSION, "Haul", null, 0, false, false, seesEquipment));
+        .thenReturn(new RouteMission(MISSION, "Haul", null, 0, false, false, sight(reach, own)));
   }
 
   private void manage() {
+    manage(LoadoutReach.MISSION);
+  }
+
+  private void manage(LoadoutReach reach) {
     when(missions.manageable(MISSION))
-        .thenReturn(new RouteMission(MISSION, "Haul", null, 0, false, true, true));
+        .thenReturn(new RouteMission(MISSION, "Haul", null, 0, false, true, sight(reach)));
   }
 
   private StoredRoute opened() {
@@ -346,6 +628,10 @@ class MissionRouteJobsTest {
     return echo.getValue();
   }
 
+  private static LoadoutSight sight(LoadoutReach reach, UUID... own) {
+    return new LoadoutSight(reach, Set.of(own));
+  }
+
   private static RouteShipValues hold(RouteShipDrive drive) {
     return new RouteShipValues(74, List.of(1, 8), false, drive);
   }
@@ -353,7 +639,7 @@ class MissionRouteJobsTest {
   private static FleetShip ship(
       String name, UUID hangarShip, RouteShipDrive drive, FleetObstacle obstacle) {
     return new FleetShip(
-        new RouteUnit(UUID.randomUUID(), name, SHIP_TYPE, hangarShip, null, false, false),
+        new RouteUnit(UUID.randomUUID(), name, SHIP_TYPE, hangarShip, null, false),
         "Hauler",
         null,
         hangarShip,

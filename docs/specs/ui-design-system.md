@@ -970,8 +970,9 @@ a geometric check had no rule for:
   non-empty cell starts a new line (`stack-line-end`, measured on the page and again whenever a stacked table
   changes size, such as when a web font arrives after the rows). A page that loads its rows after the
   document (the profit calculation, the price overview, both starmap lists, the place list and the
-  details of the star map, the lists of the shops, factions and items, and the job, run, report,
-  review and group lists of the P4K import) marks each result region
+  details of the star map, the lists of the shops, factions and items, the job, run, report, review
+  and group lists of the P4K import, the routes of a mission with the cards of its crew, and the
+  routes of an operation) marks each result region
   `aria-busy="true"` until its current request has rendered or failed; a list that polls, as the job
   list does, marks its first read only. A superseded request does not
   clear the current request's loading state, and independent lists finish independently.

@@ -325,6 +325,43 @@ test('a ship is described with the loadout the member picked', async () => {
     assert.match(tile(), /0 SCU.*refusal\.NO_CARGO_SPACE/s);
 });
 
+test('a chosen loadout that is gone flies the active one and says so', async () => {
+    const page = await formWith(
+        {
+            ships: [
+                {
+                    hangarShipId: 'mine',
+                    reservedScu: 0,
+                    loadout: { kind: 'STORED', loadoutId: 'deleted' },
+                },
+            ],
+        },
+        ownShips(OWN),
+    );
+    const tile = () => page.document.querySelector('[data-route-ship]').textContent;
+    assert.match(tile(), /10 SCU.*mark\.driveUnknown.*mark\.loadoutGone/s);
+
+    await choose(page, '[data-ship-loadout]', 'STORED:empty');
+    assert.doesNotMatch(tile(), /mark\.loadoutGone/);
+});
+
+test('a ship that is gone itself says nothing of its loadout', async () => {
+    const chosen = { kind: 'STORED', loadoutId: 'deleted' };
+    const page = await formWith(
+        { ships: [{ hangarShipId: 'mine', reservedScu: 0, loadout: chosen }] },
+        ownShips(OWN),
+    );
+    const ships = new page.module.RouteShips(
+        page.document.createElement('div'),
+        { ownById: new Map([['mine', OWN]]) },
+        async () => ({}),
+        () => {},
+    );
+
+    assert.equal(ships.loadoutGone({ hangarShipId: 'mine', loadout: chosen }), true);
+    assert.equal(ships.loadoutGone({ hangarShipId: 'sold', loadout: chosen }), false);
+});
+
 test('a ship with frozen values is described with the drive that counts', async () => {
     const drive = (...estimates) => ({ source: 'FACTORY', crafted: false, estimates, values: {} });
     const marksOf = async (known, frozen, chosen = {}) => {

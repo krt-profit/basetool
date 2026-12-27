@@ -38,6 +38,7 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param startingCapital the aUEC it starts with, or {@code null} for unlimited
  * @param reservedScu the SCU it keeps free
  * @param plannedScu the hold the plan fills
+ * @param scuEstimated whether the ship's hold is an estimate, which every reader learns
  * @param quantumDriveId the drive the mission manager chose, or {@code null} for the ship's own
  * @param drive the drive the plan counts with, or {@code null} when it is unknown or comes out of a
  *     loadout the caller may not see (REQ-TRADE-104)
@@ -53,6 +54,7 @@ public record MissionRouteShip(
     @Nullable Long startingCapital,
     int reservedScu,
     int plannedScu,
+    boolean scuEstimated,
     @Nullable UUID quantumDriveId,
     @Nullable RouteShipDrive drive,
     @NotNull @Unmodifiable Set<FleetChange> changes) {

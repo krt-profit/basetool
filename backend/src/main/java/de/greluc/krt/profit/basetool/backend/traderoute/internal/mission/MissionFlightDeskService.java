@@ -28,6 +28,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipValues;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.ConcealedDrives;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flight.FlightEvent;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flight.FlownUnit;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flight.MissionFlightDesk;
@@ -39,6 +40,7 @@ import java.util.stream.IntStream;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -79,8 +81,16 @@ class MissionFlightDeskService implements MissionFlightDesk {
   }
 
   @Override
-  public @NotNull Seat seatOf(@NotNull UUID routeId, @NotNull List<FlownUnit> fleet) {
+  public @NotNull Seat seatOf(
+      @NotNull UUID routeId,
+      @NotNull List<FlownUnit> fleet,
+      @NotNull List<RouteJobShip> ships,
+      @NotNull ConcealedDrives loadoutDrives) {
     RouteMission mission = missions.readable(missionOf(routeId));
+    FleetBoard board =
+        loadoutDrives.equals(ConcealedDrives.NONE)
+            ? new FleetBoard(List.of())
+            : fleets.read(mission.id());
     return new Seat(
         new MissionFlightPart(
             mission.id(),
@@ -88,7 +98,8 @@ class MissionFlightDeskService implements MissionFlightDesk {
             unitsOf(fleet),
             flyers.caller(mission).flies(fleet),
             mission.manageable()),
-        mission.seesEquipment(),
+        shipsToday(fleet, ships, board),
+        board.concealed(loadoutDrives, fleet, mission.loadouts()),
         Entities.require(routes.findName(routeId), NOT_FOUND));
   }
 
@@ -100,7 +111,15 @@ class MissionFlightDeskService implements MissionFlightDesk {
   @Override
   public @NotNull List<ShipToday> shipsToday(
       @NotNull UUID routeId, @NotNull List<FlownUnit> fleet, @NotNull List<RouteJobShip> ships) {
-    FleetBoard board = fleets.read(missionOf(routeId));
+    return shipsToday(fleet, ships, fleets.read(missionOf(routeId)));
+  }
+
+  @NotNull
+  @Unmodifiable
+  private static List<ShipToday> shipsToday(
+      @NotNull List<FlownUnit> fleet,
+      @NotNull List<RouteJobShip> ships,
+      @NotNull FleetBoard board) {
     return IntStream.range(0, fleet.size())
         .mapToObj(position -> today(fleet.get(position), ships.get(position), board))
         .toList();

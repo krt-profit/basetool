@@ -184,10 +184,10 @@ The model is recorded in [ADR-0471](../adr/0471-route-durations-come-from-an-own
 
 Route duration = Σ stops (unloading + loading + stop overhead, plus the convoy terms of
 REQ-TRADE-038) + Σ legs (jump overheads + quantum travel) + Σ jump-tunnel crossings. The duration
-is shown with its breakdown. "≈" stands before a route's duration and rate (REQ-TRADE-075), and before
-a leg's time when that is estimated (REQ-TRADE-076). A round trip's return belongs to the first stop:
-it adds its unloading, with the convoy surcharge, and no second overhead, since the overhead covers
-arrival and departure together.
+is shown with its breakdown. "≈" stands before a route's duration and rate (REQ-TRADE-075) and before
+every leg's time (REQ-TRADE-076); an unknown time has none. A round trip's return belongs to the
+first stop: it adds its unloading, with the convoy surcharge, and no second overhead, since the
+overhead covers arrival and departure together.
 
 **Acceptance**
 
@@ -359,6 +359,15 @@ a row cost their loading only, no second overhead.
   the game files (REQ-P4K-005), kept with the drive in every stored and copied route. Another
   version alone makes no drive another one. A reader who may not see a drive (REQ-TRADE-104) sees no
   version for it.
+- On the page an estimated drive marks the ship and, with its reason, every leg with a time. The "≈"
+  before a leg's time needs no reason. A cargo grid without a
+  readable capacity and a factory part that may change the hold mark the ship's hold, and a warning
+  names the ships whose hold nobody can read. The part is named by its ship, the kind of its slot and
+  the reason: the part is retired, it no longer fits, or the drive slot is empty. Two slots of a kind
+  with the same reason are named once with their number. The form marks the same; the stored plan of
+  a mission route marks an estimated drive and hold.
+- Whoever may not see a loadout learns that a drive is estimated and only the reason "factory drive
+  assumed" (REQ-TRADE-104).
 
 **Acceptance**
 
@@ -368,9 +377,11 @@ a row cost their loading only, no second overhead.
 - [x] A route names the game version of its drive data, and a new version with the same values
   changes no fleet.
 
-**Enforced by (the marker):** `RouteDescriberTest`, `:frontend:testRouteResultJs`; **(the median):**
-`DriveTableTest`, `QuantumDriveFactsIntegrationTest`; **(the
-loading):** `LoadingTimesTest`, `CatalogueLoadingRulesTest`; **(the version):**
+**Enforced by (the marker):** `RouteDescriberTest`, `:frontend:testRouteResultJs`,
+`:frontend:testMissionRoutesPageJs`; **(the median):** `DriveTableTest`,
+`QuantumDriveFactsIntegrationTest`; **(the loading):** `LoadingTimesTest`,
+`CatalogueLoadingRulesTest`; **(the ways):** `LegWithinSystemTest`; **(the loadout):**
+`EffectiveShipDrivesTest`, `RouteShipResolverTest`, `ShipChoicesTest`; **(the version):**
 `EffectiveShipDrivesTest`, `FleetBoardsTest`, `:frontend:testRouteResultJs`
 
 ### Ships
@@ -410,12 +421,15 @@ loading):** `LoadingTimesTest`, `CatalogueLoadingRulesTest`; **(the version):**
   not exist.
 - [x] A type with explicit values counts with them; values outside the bounds, or on a hangar ship,
   are refused.
+- [x] A chosen loadout that is gone is marked on the form, which shows the hold and the drive of the
+  active one, and named on the result with what counts instead.
 
 The choices name the hold and how well the drive is known for the active, the default and every
 stored loadout of a hangar ship; the form shows and judges the ship by the loadout picked.
 
 **Enforced by:** `RouteRequestValidationTest`, `RouteShipResolverTest`,
-`StoredQuantumDriveCatalogueTest`, `ShipChoicesTest`, `:frontend:testRouteFormJs`
+`StoredQuantumDriveCatalogueTest`, `ShipChoicesTest`, `:frontend:testRouteFormJs`,
+`:frontend:testRouteResultJs`
 
 #### REQ-TRADE-018 — Cargo capacity is the P4K freight, minus the reserve
 
@@ -1746,7 +1760,8 @@ label is in both message bundles. Phone means up to 768 px.
   Orte, Terminals, Sprungpunkte, Waren, Daten & Bewertungen; the first three open by default.
 - **Ships:** one tile per entry (name, hangar ship or catalogue type, SCU, "≈ Antrieb geschätzt"
   for a substitute drive, "Antrieb unbekannt" without one; the marks follow the chosen drive, else
-  the one a shared route froze, else the ship's), the drive select, reserve and starting capital, a
+  the one a shared route froze, else the ship's, and wrap inside the tile), the drive select, reserve
+  and starting capital, a
   count for a type, "+ Katalogtyp", "+ Hangarschiff", "n von höchstens 10 Schiffen", and "Konvoi:
   eine Stoppfolge für alle" from two ships.
 - **Stops:** "Stopps, höchstens" as one segment per value from 2 to the search limit, 3 in a fresh
@@ -1817,8 +1832,9 @@ new state changes only what differs, so the focus and opened parts stay (REQ-FE-
   per row.
 - A warning list under the tiles: detours with their total extra time, high danger (mean ≥ 3.5 from
   the minimum count), sales with unknown demand, stale prices, warning commodities aboard, the
-  estimated duration with its reasons, active marks, missing forced terminals, and the deadline or
-  stop hint.
+  estimated duration with its reasons, a chosen loadout that is gone with what counts instead (an
+  opened route names both among its deviations), factory parts standing in, an estimated hold, active
+  marks, missing forced terminals, and the deadline or stop hint.
 - In a convoy a per-ship table (capital needed, revenue, profit, aUEC/h) with the convoy total.
 
 **Acceptance**
@@ -1839,7 +1855,8 @@ new state changes only what differs, so the focus and opened parts stay (REQ-FE-
   a job).
 - The stop time with its parts: overhead + loading by mode + convoy surcharge × further loading
   ships; the auto-load fee "nicht abgezogen".
-- A leg: duration ("≈" when estimated, the reason as tooltip), Gm, jumps with the crossing constant,
+- A leg: duration with "≈" (REQ-TRADE-009) and, where the reader may know a reason, the marker
+  "≈ geschätzt" with the reason as tooltip, Gm, jumps with the crossing constant,
   aboard / hold, the gateway sequence of a cross-system leg, and the detour box (REQ-TRADE-030).
 - On phones a cargo line stacks in three rows (side and commodity; SCU, price, sum; age,
   availability, action).
@@ -1857,13 +1874,20 @@ Markers are labels with a tinted frame: "≈ geschätzt" and "Nachfrage unbekann
 "veraltet", "⚠ <reason>" for a warning commodity and "verletzt Filter" in the warning tint;
 "erzwungen" in the light accent; "ausverkauft (nur deine Route)" and an
 illegal commodity and an expired price in the danger tint; "neu", "geändert", "gekürzt",
-"eingefügt", "angehängt", "Start" and "Ziel" as edit markers.
+"eingefügt", "angehängt", "Start" and "Ziel" as edit markers. The markers of a candidate, a stop and a
+mission route, and the ships of a mission route, wrap inside their box, however long a name is. The
+button that takes a terminal stands below its text where there is no room beside it, so an ordinary
+word stays on one line.
 
 **Acceptance**
 
 - [x] Every marker of this file uses the shared label shape and its stated tint.
+- [x] On a phone neither the markers and the unfolded reasons of a candidate nor the ships of a mission
+  route leave their box or make the page scroll sideways, also with a name of one very long word.
+- [x] A candidate and a hit of the terminal search break no ordinary word, on a phone and on a desktop,
+  at the usual text size and at 125 %.
 
-**Enforced by:** `:frontend:testRouteResultJs`
+**Enforced by:** `:frontend:testRouteResultJs`, `RouteMarksLayoutE2eTest`
 
 #### REQ-TRADE-078 — A stop index on phones jumps to any stop of a long route
 
@@ -1991,7 +2015,10 @@ routes page and route pages below.
   resolve to today's state: a ship type's values, a hangar ship with the loadout its stored choice
   names, the member's current stop overheads and convoy surcharges.
 - When a loadout changed a ship's drive or capacity, the ship shows "Loadout geändert" with the old
-  value beside the new. A picked loadout that is gone counts as the active one, with a hint.
+  value beside the new. What counts is the hold, its box sizes, the drive's item, its "crafted" mark,
+  and the drive's values as long as the same game version states them. Values of another game version,
+  or of one nothing states, are new game data and no change of the member's. A picked loadout that is
+  gone counts as the active one, with a hint.
 - A hangar ship that no longer exists, or no longer belongs to the member, falls back to its type,
   marked "Hangarschiff fehlt · als Typ gerechnet".
 - An avoided connection or system no longer in the system graph is passed over and named in a hint;
@@ -2028,13 +2055,15 @@ routes page and route pages below.
 - [x] Opening starts one fast-lane job on the stored stops and no search.
 - [x] A deleted hangar ship is computed as its type with the marker.
 - [x] A deleted picked loadout falls back to the active one and says so.
+- [x] Other box sizes, a crafted drive of the same item and other values of one game version show
+  "Loadout geändert"; the values of a new game version alone do not.
 - [x] An avoidance gone from the graph yields a hint, and the stored request still holds it.
 - [x] Each case that keeps the route from being computed names its code.
 - [x] A hangar ship's type that only left the pickers still computes; one with an unknown drive or
   hold names that.
 
-**Enforced by:** `RouteReopeningTest`, `RouteDeviationsTest`, `RouteShipResolverTest`,
-`RouteRequestResolverTest`, `SavedRoutesControllerTest`
+**Enforced by:** `RouteReopeningTest`, `RouteDeviationsTest`, `RouteShipValuesTest`,
+`RouteShipResolverTest`, `RouteRequestResolverTest`, `SavedRoutesControllerTest`
 
 #### REQ-TRADE-085 — Deviations stand old beside new and mark hard ones per stop
 
@@ -2110,25 +2139,30 @@ Recorded in [ADR-0476](../adr/0476-shared-routes-are-frozen-copies-behind-a-memb
   sharer name and no member data.
 - Each ship travels as its type with its effective drive (REQ-TRADE-019) and its capacity
   (REQ-TRADE-018) as explicit values, crafted ones included, never as a hangar ship and never with
-  the id, name, notes, acquisition or link of a loadout.
+  the id, name, notes, acquisition or link of a loadout. An estimated hold or drive stays marked, and
+  the reason names no loadout (REQ-TRADE-104).
 - The **starting capital** stays with the sharer. The frozen stops and amounts stay as they are; a
   recipient plans without a money limit until they enter their own amount, and the field is empty.
 - The content comes from a job result or a stored source, as in REQ-TRADE-080.
-- A member under a sharing ban (REQ-LOADOUT-042) cannot share; the page says why.
+- A member under a sharing ban (REQ-LOADOUT-042) cannot share. Once the share is refused, the dialog says
+  why in place of its form. Opened again, it asks anew, so it shares as soon as the ban has ended.
 
 **Acceptance**
 
 - [x] A share made from a convoy with a hangar ship holds only types with their effective values.
 - [x] Updating or deleting the source leaves the share unchanged.
 - [x] A recipient's response carries no sharer, note or hangar ship.
+- [x] A recipient learns that a drive is estimated but no reason that speaks of a loadout, also when
+  today's data cannot compute the route.
 - [x] A recipient's response carries no starting capital, whatever the share was made from.
+- [x] A share refused for a ban shows the reason in place of the form, and another refusal keeps the form.
 
 The backend shares a job result or a saved route (`POST /api/v1/trade-routes/shared`); unit and
 mission routes join with their sections. The refusal of a member under a sharing ban comes with the ban
 itself (REQ-LOADOUT-042).
 
-**Enforced by:** `RouteContentTest`, `SharedRouteServiceTest`, `SharedRoutesControllerTest`,
-`RouteShipResolverTest`
+**Enforced by:** `RouteContentTest`, `RouteReopeningTest`, `SharedRouteServiceTest`,
+`SharedRoutesControllerTest`, `RouteShipResolverTest`, `:frontend:testRoutePlannerJs`
 
 #### REQ-TRADE-088 — A share code of ten Crockford Base32 characters opens a shared route
 
@@ -2346,6 +2380,7 @@ Recorded in
 - Its stop overheads and convoy surcharges are those the source was computed with; a saved, unit or
   shared route carries none and takes the puller's own. A mission manager may change them. A
   viewer's own never apply.
+- A mission that is over takes no further route (REQ-TRADE-197).
 - The **starting capital** a member set stays with them, as in REQ-TRADE-087: a route without a route
   fleet carries none, whatever it was pulled in from, and the planned amounts stay as they are. The
   mission manager sets the mission's own amounts per fleet entry (REQ-TRADE-099).
@@ -2395,8 +2430,8 @@ Recorded in
 - A ship in several units flies in each with the loadout chosen there.
 - The mission manager sets each fleet entry's starting capital, reserve and drive; pilots have no
   write path into a mission route.
-- What a fleet ship is today is read when the route is read; what the stored plan used stays with
-  the plan.
+- What a fleet ship is today is read when the route is read, until the mission is over
+  (REQ-TRADE-197); what the stored plan used stays with the plan.
 - While no fleet is selected, the ship list the source brought applies, marked "keine Flotte
   gewählt".
 - A mission unit may sit in the fleets of several routes of one mission.
@@ -2417,7 +2452,7 @@ Recorded in
   reader.
 - Opening computes a plan on current data and the current fleet and only marks the deviations
   against the stored one: price change, sold out, ship swapped, mission unit gone. Nothing is
-  written.
+  written. In a mission that is over opening shows the stored plan alone (REQ-TRADE-197).
 - A mission manager adopts the recomputation with "Route aktualisieren"; other readers see that a
   manager decides. The adoption echoes the content version the recomputation started from. When the
   plan changed since, the page offers to compute it anew instead.
@@ -2468,9 +2503,11 @@ Recorded in
   fleet holds it "Flotte geändert" and recomputes nothing. A deleted mission unit leaves the fleet;
   a new mission unit joins no fleet by itself.
 - A loadout that gives a fleet ship another drive, capacity or container sizes than the stored plan
-  used marks the route in the same way, compared when the route is read. Readers who may not see the
-  drive (REQ-TRADE-104) get the mark for a changed capacity only.
+  used marks the route in the same way, compared when the route is read. A drive is another one when
+  its item or its values differ, not when only the reason it counts for does. Readers who may not see
+  the drive (REQ-TRADE-104) get the mark for a changed capacity only.
 - "Flotte übernehmen" by a mission manager re-plans and stores the plan.
+- Once the mission is over nothing is compared and no route is marked (REQ-TRADE-197).
 
 **Acceptance**
 
@@ -2478,7 +2515,7 @@ Recorded in
   was.
 - [x] A changed loadout with the same drive, capacity and container sizes marks nothing.
 
-**Enforced by:** `MissionRoutesControllerTest`, `FleetBoardsTest`
+**Enforced by:** `MissionRoutesControllerTest`, `FleetBoardsTest`, `MissionRouteViewsTest`
 
 #### REQ-TRADE-103 — A route chain shows each ship's transfer legs
 
@@ -2501,15 +2538,33 @@ Recorded in
   does (`MissionPeerRedactor`).
 - **What comes from a loadout** follows who may see it (REQ-LOADOUT-033). Capacity, cargo and times are
   for every reader. The loadout's drive, its "crafted" mark and the reasons of a factory part standing
-  in are for the ship's owner, admins, and managers and registered participants until the mission is
-  `COMPLETED` or `CANCELLED`. A drive the mission manager chose is part of the plan and for everyone.
-  A route made from a saved, unit or shared route has no fleet. The drive of a loadout in it is for
-  admins, managers and registered participants alone, who see the equipment of every planned ship;
+  in are for admins, for the ship's owner, and for managers and registered participants. Managers and
+  participants see them until the mission is `COMPLETED` or `CANCELLED`, and only while the owner is on
+  the roster and the unit still carries the ship; after that a stored plan and a copy of it tell them
+  no more than everybody else. The owner sees those of their own ship, and of no other, also once they
+  left the roster, the unit got another ship or the mission ended. A plan stores which ship it counts
+  with, so its owner is the owner of that ship and is never read off the ship the unit carries today.
+  A ship deleted from the hangar has no owner any more, so only admins see its drive. Seeing one's own
+  ship here presupposes seeing the mission. An admin who narrowed their view to a unit counts as an
+  admin here only where they may manage the mission from there (REQ-ORG-032). A drive the mission
+  manager chose is part of the plan and for everyone.
+  A route made from a saved, unit or shared route has no fleet and no owner to ask. The drive of a
+  loadout in it is for admins, and for managers and registered participants until the mission ends;
   everybody else gets the route as with a concealed drive.
+- **Everybody else** may learn that a figure is estimated, never a reason that speaks of a loadout. The
+  mark "Frachtraum geschätzt" is for every reader: the capacity is public, and an unmarked figure would
+  claim too much. A drive's reason reads "Werksantrieb angenommen", and a ship that its loadout leaves
+  no room reads "kein Frachtraum".
 - **The mark of an estimate gives no concealed drive away.** For a reader who does not get the
   drive, the route is marked estimated (REQ-TRADE-016) only for another reason: a hold, a stop, a
-  leg or the drive of another ship. The answer tells that reason, except that the stored mission
-  route does not say when a hold is an estimate.
+  leg or the drive of another ship. The answer tells that reason. The "≈" stands before every duration
+  of a route or a leg and before every rate for every reader (REQ-TRADE-009), so it says nothing of a
+  drive.
+- **A stored plan speaks of the ships it is stored for.** What it says of a unit's hold and loadout is
+  what the ship the unit has at that moment brings, also when the route was computed while the unit had
+  another ship that holds and flies the same; for a ship that does not, the plan is refused. Where a
+  drive was chosen, no stored plan and no stored copy keeps anything of the drive the ship brought.
+  Without a fleet that drive is unknown once the choice is taken back.
 - **Accepted limit: the times are for every reader.** The participants need them. From the time and
   the length of a few legs a reader outside the circle can work out how fast the slowest ship flies
   and, compared with the catalogue, probably which drive it has and whether that is a crafted one.
@@ -2523,16 +2578,40 @@ Recorded in
 
 - [x] A fleet shows the same redaction as the crew board for the same reader.
 - [x] A reader outside the circle gets no field for the loadout's drive or its marks, with a fleet
-  and without one, in the list, the opened route, the flight and its history.
+  and without one, in the list, the opened route, the flight and its history, and learns neither which
+  loadout counts nor which parts stand in.
   *`MissionRouteViewsTest`, `MissionFlightDrivesTest`, `MissionRouteWithoutFleetTest`.*
+- [x] A manager or participant sees no drive of a ship whose owner left the roster or that its unit no
+  longer carries, neither in the stored plan and the opened route nor in a copy; the ship's
+  owner and an admin do.
+- [x] An owner outside the circle sees the drive of their own ship in the stored plan, in the opened
+  route and in a copy, and of no other ship; also where today's fleet has fewer ships and the route
+  cannot be computed.
+- [x] Nobody is in the circle of a mission they may not see, and an admin whose narrowed view does not
+  let them manage it sees only their own ships' loadouts. *`LoadoutCircleTest`.*
+- [x] A stored plan names no drive behind a chosen one, neither opened nor copied, with a fleet or
+  without, also after a flight took over the ships of today and was written back.
+  *`ChosenDriveKeepingTest`.*
+- [x] A plan computed for one ship and stored after the unit got another tells the new ship's owner
+  nothing of the first one's drive.
 - [x] Where the concealed drive is the only estimate, the route, a job and the flight are marked
   estimated within the circle alone, and the history, which conceals it from everybody, not at all.
   *`TradeRouteTest`, `MissionRouteWithoutFleetTest`, `MissionFlightDrivesTest`.*
+- [x] A reader outside the circle sees "≈" at the duration of a withheld drive, and no reason.
+- [x] A stored route and the route of a flight are marked as an estimate only for a reason their ships
+  tell, already where they are written, so also for a connected application and in the member's data
+  export. *`RouteContentTest`, `FlightTest`, `ExchangeSavedTradeRoutesTest`, `SavedRouteServiceTest`.*
+- [x] A reader outside the circle sees an estimated hold marked, and neither a drive's reason nor a ship
+  without room names a loadout to them.
 - [x] An operation lists its missions' routes and offers no write.
 
-**Enforced by:** `MissionRouteViewsTest`, `MissionRouteJobsTest`, `MissionRoutesControllerTest`,
-`MissionRouteWithoutFleetTest`, `MissionFlightDrivesTest`, `ConcealedDrivesTest`, `TradeRouteTest`,
-`OperationRoutesServiceTest` · **Code:** `ConcealedDrives`, `TradeRoute.toldWith`
+**Enforced by:** `RouteContentTest`, `FleetPlanTest`, `MissionRouteViewsTest`, `MissionRouteJobsTest`,
+`MissionRouteWithoutFleetTest`, `MissionFlightDrivesTest`, `LoadoutDriveReadersTest`,
+`ChosenDriveKeepingTest`, `ConcealedDrivesTest`, `RouteEchoTest`, `RouteReopeningTest`,
+`TradeRouteTest`, `LoadoutSightTest`, `LoadoutCircleTest`,
+`MissionRouteBoardServiceTest`, `MissionRoutesControllerTest`, `OperationRoutesServiceTest`,
+`:frontend:testMissionRoutesPageJs` · **Code:** `LoadoutCircle`, `LoadoutSight`, `ConcealedDrives`,
+`TradeRoute.toldWith`
 
 #### REQ-TRADE-105 — A route copied out of a mission turns hangar ships into types
 
@@ -2540,15 +2619,66 @@ Any reader saves a unit or mission route as their own saved route, into a unit, 
 copy out of a mission turns each hangar ship into its type with its effective drive and capacity. For
 a reader who may not see the loadout's drive (REQ-TRADE-104), the copy has the type's default drive and
 a recomputed duration; the capacity stays. The copy carries no stop times of the mission; its
-  reader's own apply.
+reader's own apply. A copy out of a mission that is over starts from the ships of the stored plan, not
+from today's (REQ-TRADE-197). Once stored, it says why a drive is estimated as REQ-TRADE-104 tells it
+outside the circle, whoever stores it, since it leaves the mission. A member's own flight on a mission
+route (REQ-TRADE-137) is such a stored copy.
 
 **Acceptance**
 
 - [x] A copy out of a mission holds no hangar ship.
+- [x] A stored copy names no reason of another member's loadout, and no drive behind a chosen one;
+  neither does the member's data export (REQ-SEC-058).
+- [x] A member's own flight on a mission route names no drive behind a chosen one, neither running nor
+  ended, planned again, saved, exported or read by a client. *`OwnFlightOfMissionRouteTest`.*
 - [x] A copy by a reader outside the circle holds neither the loadout's drive nor its duration, with
   a fleet and without one. *`MissionRouteJobsTest`, `MissionRouteWithoutFleetTest`.*
 
-**Enforced by:** `MissionRoutesControllerTest`, `MissionRouteJobsTest`
+**Enforced by:** `MissionRoutesControllerTest`, `MissionRouteJobsTest`, `RouteContentTest`,
+`SavedRouteServiceTest`, `OwnFlightOfMissionRouteTest`
+
+#### REQ-TRADE-197 — The routes of a mission that is over are frozen
+
+Decided by the owner on 2026-12-26.
+
+- While a mission is `COMPLETED` or `CANCELLED`, its routes show only what was planned then: stops,
+  cargo, times and fleet as stored, units and ship types as the plan names them. Nothing is compared
+  with today's ships, loadouts or prices, and there is neither "Flotte geändert" nor "Preis geändert",
+  also for a ship whose loadout nobody reads any more (REQ-LOADOUT-033).
+- Reading, renaming, reordering and removing a route stay possible, as does copying it into one's own
+  routes, into a unit or a share. The copy starts from the ships of the stored plan.
+- Opening on today's data, planning another fleet or other stop times, a fleet search, adopting a plan,
+  a write-back, adding a route and starting its flight answer `409` `TRADE_ROUTE_MISSION_FINISHED` and
+  change nothing. This holds as well for a computation that started before the mission was over:
+  adopting a plan and adding a route hold the mission's row, and starting a flight holds the route's,
+  which the end of the mission locks as well, so the end and the change never cross.
+- What a reader sees of a loadout follows REQ-TRADE-104 for the frozen plan and for its copy as well:
+  once the mission is over, the drive out of a loadout is for its owner and admins only.
+- Completing, cancelling and reopening a mission publishes the section `routes` (REQ-TRADE-185). An open
+  tab then drops a running computation, its result, a running fleet search and what the manager typed
+  and did not store, closes the dialog that adds a route, and shows the stored plan alone with a line
+  that says why. Reopening brings computing, the marks and adding back, for an opened plan at once.
+- A transfer leg of a route chain (REQ-TRADE-103) is stored nowhere. It is computed from the stored
+  stops and drives on the current map.
+
+**Acceptance**
+
+- [x] A route of a completed or cancelled mission shows no mark and names its units as the plan does,
+  whatever became of the ships since, also when it was planned with a ship and its loadout.
+- [x] Opening, planning, searching, adopting, adding and flying are refused; reading, renaming, reordering,
+  removing and copying are not.
+- [x] A plan computed before the mission was over is not stored after it, also when both happen at
+  the same time.
+- [x] A copy flies the ships of the stored plan and names a reader outside the circle no drive of a
+  loadout.
+- [x] A tab that is open while the mission ends leaves its computation, closes the dialog that adds a
+  route and shows the stored plan alone; once the mission is opened again it computes again.
+
+**Enforced by:** `MissionRouteViewsTest`, `MissionRouteJobsTest`, `MissionRouteFreezeTest`,
+`MissionRoutesControllerTest`, `RouteLockOrderIntegrationTest`, `MissionNotificationPublisherTest`,
+`MissionEndFleetTest`, `MissionEndLiveSyncTest`, `MissionFlightsTest`,
+`:frontend:testMissionRoutesPageJs`, `:frontend:testMissionRoutesJs`, `:frontend:testRouteSourceJs`,
+`:frontend:testRoutePlannerJs`
 
 ### Writing back an edited route
 
@@ -2571,6 +2701,9 @@ This completes REQ-TRADE-067 with each target's update.
   and otherwise as the member's own saved route.
 - A target deleted meanwhile answers `404`: the dialog reads "Inzwischen gelöscht" and offers only
   "Als neue speichern".
+- A mission that is over refuses the update with `409` `TRADE_ROUTE_MISSION_FINISHED`. That is no
+  conflict of the content: the page says so and keeps the working state, which can be saved as the
+  member's own route (REQ-TRADE-197).
 - A received share is never updated.
 
 **Acceptance**
@@ -3764,7 +3897,8 @@ Einkaufswert" beside it.
 Write-back follows REQ-TRADE-067 and REQ-TRADE-106 with the flight's route as content instead of a
 job result: "Gespeicherte Route aktualisieren" and "Als neue gespeicherte Route speichern"; a unit
 route under its rights; a shared route only "Als meine Route speichern"; a mission route only with
-`canManageMission`, followed by the notice of REQ-TRADE-100. The flight goes on unchanged. The ways
+`canManageMission`, followed by the notice of REQ-TRADE-100, and not once the mission is over
+(REQ-TRADE-197). The flight goes on unchanged. The ways
 stand below the timeline of "Route anpassen"; an update names the route and asks first, since a flight
 does not know what became of its source. It stores the plan with its stops and
 the figures of the moment of storing, never what was really bought, sold or paid, and the page says so
@@ -4850,8 +4984,8 @@ backend's registry where the backend publishes, under the section-map parity of 
 
 #### REQ-TRADE-185 — `mission:{id}` gains the sections `routes` and `flight`
 
-- `routes`: a mission's routes, their order and fleets (REQ-TRADE-112); `flight`: its mission
-  flights (REQ-TRADE-144). Authorized as the room is.
+- `routes`: a mission's routes, their order and fleets (REQ-TRADE-112), and whether they are frozen
+  (REQ-TRADE-197); `flight`: its mission flights (REQ-TRADE-144). Authorized as the room is.
 - The start and the end of a mission flight announce both sections to the mission's room, as the list of the
   routes shows whether a route is flown. Every other change of a flight announces `flight` alone.
 - A change of `routes` also reaches `operation:{id}` with its section `missions` when the mission

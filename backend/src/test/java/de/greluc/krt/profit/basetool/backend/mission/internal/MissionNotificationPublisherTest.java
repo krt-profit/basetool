@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.mission.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -34,6 +35,7 @@ import de.greluc.krt.profit.basetool.backend.mission.api.Mission;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionCrew;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionEndObserver;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionParticipant;
+import de.greluc.krt.profit.basetool.backend.mission.api.MissionStatusObserver;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionUnit;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionWithdrawalObserver;
 import de.greluc.krt.profit.basetool.backend.notification.api.NotificationEventType;
@@ -47,6 +49,8 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -64,6 +68,7 @@ class MissionNotificationPublisherTest {
   @Mock private MissionRecipientDirectoryImpl missionRecipients;
   @Mock private ShipRepository shipRepository;
   @Mock private MissionWithdrawalObserver withdrawal;
+  @Mock private MissionStatusObserver status;
   @Mock private MissionEndObserver end;
 
   private MissionNotificationPublisher publisher;
@@ -74,7 +79,13 @@ class MissionNotificationPublisherTest {
   void setUp() {
     publisher =
         new MissionNotificationPublisher(
-            eventPublisher, userService, missionRecipients, shipRepository, withdrawal, end);
+            eventPublisher,
+            userService,
+            missionRecipients,
+            shipRepository,
+            withdrawal,
+            status,
+            end);
     lenient().when(userService.currentActor()).thenAnswer(invocation -> actor);
     mission = new Mission();
     mission.setId(UUID.randomUUID());
@@ -114,6 +125,24 @@ class MissionNotificationPublisherTest {
 
     verify(withdrawal).missionWithdrawn(mission.getId());
     verify(end).missionEnded(mission.getId());
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "PLANNED,COMPLETED,true",
+    "ACTIVE,CANCELLED,true",
+    "COMPLETED,ACTIVE,true",
+    "CANCELLED,PLANNED,true",
+    "PLANNED,ACTIVE,false",
+    "COMPLETED,CANCELLED,false",
+    "COMPLETED,COMPLETED,false"
+  })
+  void onlyTheEndAndTheReopeningOfAMissionAreTold(String before, String after, boolean told) {
+    mission.setStatus(after);
+
+    publisher.statusChanged(mission, before);
+
+    verify(status, times(told ? 1 : 0)).finishedChanged(mission.getId());
   }
 
   @Test

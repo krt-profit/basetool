@@ -19,6 +19,7 @@
 
 /** The trade routes of an operation's missions, for reading only (REQ-TRADE-104). */
 
+import { busyWhile } from '/js/kernel/krt-busy.js';
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { patchHtml } from '/js/kernel/krt-patch.js';
@@ -67,7 +68,9 @@ async function refreshOperationRoutes(card) {
     const lost = /** @type {HTMLElement} */ (document.getElementById('operation-routes-lost'));
     try {
         const url = `/api/proxy/operations/${addressPart(card.dataset.operationId)}/trade-routes`;
-        const missions = await krtFetch.getJson(url, { key: 'operation-routes' });
+        const missions = await busyWhile(list, () =>
+            krtFetch.getJson(url, { key: 'operation-routes' }),
+        );
         heldDraw(list, () => patchHtml(list, operationRoutes(missions)))();
         lost.hidden = true;
         card.hidden = missions.length === 0;

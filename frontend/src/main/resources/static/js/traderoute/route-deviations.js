@@ -29,7 +29,7 @@ import {
     rate,
     signed,
 } from '/js/traderoute/route-format.js';
-import { shipLabel } from '/js/traderoute/route-timeline.js';
+import { goneLoadoutText, shipLabel } from '/js/traderoute/route-timeline.js';
 import { refusedText, routeText } from '/js/traderoute/route-text.js';
 
 /** @import { TimelineSource } from '/js/traderoute/route-timeline.js' */
@@ -146,6 +146,10 @@ export function deviationGroups(source) {
     }
     for (const { ship = 0, kinds = [], plannedScuBefore = 0, plannedScuNow } of ships) {
         for (const kind of kinds) {
+            if (kind === 'CHOSEN_LOADOUT_GONE') {
+                groups.hints.push(goneLoadoutText(source, ship));
+                continue;
+            }
             const scu =
                 typeof plannedScuNow === 'number' && plannedScuNow !== plannedScuBefore
                     ? ` (${decimal(plannedScuBefore)} → ${decimal(plannedScuNow)} SCU)`

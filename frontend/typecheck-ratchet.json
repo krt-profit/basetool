@@ -192,6 +192,7 @@
       "kernel/just-disabled.js",
       "kernel/krt-app-version.js",
       "kernel/krt-bank-account-search.js",
+      "kernel/krt-busy.js",
       "kernel/krt-catalog-search.js",
       "kernel/krt-chrome.js",
       "kernel/krt-client-error.js",
