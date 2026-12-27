@@ -59,6 +59,9 @@ final class E2eSupport {
   /** Number of attempts for the Keycloak login flow before a timeout propagates. */
   private static final int LOGIN_MAX_ATTEMPTS = 3;
 
+  /** The submit control of the Keycloak login form. */
+  private static final String KEYCLOAK_SUBMIT = "#kc-login";
+
   /** Number of clicks {@link #submitKeycloakLogin} spends on getting the credential POST out. */
   private static final int KEYCLOAK_SUBMIT_ATTEMPTS = 2;
 
@@ -294,7 +297,7 @@ final class E2eSupport {
    */
   static int submitKeycloakLogin(Page page, String username, String password) {
     page.waitForLoadState(LoadState.LOAD);
-    Locator submit = page.locator("#kc-login");
+    Locator submit = page.locator(KEYCLOAK_SUBMIT);
     submit.waitFor();
     for (int attempt = 1; ; attempt++) {
       fillUnlessHeld(page.locator("#username"), username);
@@ -317,6 +320,19 @@ final class E2eSupport {
             KEYCLOAK_SUBMIT_TIMEOUT_MILLIS);
       }
     }
+  }
+
+  /**
+   * Tells whether the submit button of the Keycloak login form ends inside the window without
+   * scrolling.
+   *
+   * @param page the page showing the Keycloak login form
+   * @return {@code true} when the button's lower edge is inside the window
+   */
+  static boolean isKeycloakSubmitInWindow(Page page) {
+    return (Boolean)
+        page.locator(KEYCLOAK_SUBMIT)
+            .evaluate("button => button.getBoundingClientRect().bottom <= window.innerHeight");
   }
 
   /**
