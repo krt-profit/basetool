@@ -572,6 +572,18 @@ test('a read that fails can be tried again, a switched off tool says so', async 
     assert.match(closed.element('starmap-message').markup, /map\.off/);
 });
 
+test('the list is busy while its flight is read', async () => {
+    const backend = new Backend(flying());
+    const answer = Promise.withResolvers();
+    backend.serve = () => answer.promise;
+    const page = await openFlight(null, { backend });
+    const isBusy = () => page.element(BODY).getAttribute('aria-busy');
+    assert.equal(isBusy(), 'true');
+    answer.reject(Object.assign(new Error('down'), { status: 500 }));
+    await page.pass(0);
+    assert.equal(isBusy(), 'false');
+});
+
 test('a flight that is read later by another part of the page takes the failure away', async () => {
     const backend = new Backend(ticked(flying()));
     backend.fails = true;

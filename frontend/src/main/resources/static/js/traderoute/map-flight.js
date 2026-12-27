@@ -86,7 +86,7 @@ export class FlightOnMap {
         this.reading = map.reading(
             async () => {
                 if (!isRouteAddress(place)) return 'map.notFound';
-                if (await ports.store.read()) return null;
+                if (await events.whileRead(() => ports.store.read())) return null;
                 const { failure } = ports.store;
                 const lost = failure && lostText(failure);
                 if (lost === null) throw failure ?? new Error('The flight was not read in time');

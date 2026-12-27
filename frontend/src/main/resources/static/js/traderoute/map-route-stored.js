@@ -64,6 +64,8 @@ import { routeText } from '/js/traderoute/route-text.js';
  * @property {() => void} onState hears of every change
  * @property {() => void} onReady hears that it is there for the first time
  * @property {(text: string | null) => void} onLost hears why there is none, null when the member was told
+ * @property {<T>(read: () => Promise<T>) => Promise<T>} whileRead runs the read the member waits for,
+ *     during which the list of the route is busy
  */
 
 /**
@@ -163,9 +165,14 @@ export class StoredOnMap {
         return writeMapRoute(this.place);
     }
 
+    /** @returns {MapRead<RouteAnswer>} the reading the member waits for: that of the chosen route, else the open one */
+    get awaited() {
+        return this.wanted ?? this.reading;
+    }
+
     /** @returns {ReadNote[]} what the map says while the route is read */
     get notes() {
-        const state = (this.wanted ?? this.reading).news;
+        const state = this.awaited.news;
         return state === null ? [] : [{ name: routeText('map.route'), retry: RETRY_ROUTE, state }];
     }
 
@@ -197,9 +204,10 @@ export class StoredOnMap {
      * @returns {MapRead<RouteAnswer>} its reading
      */
     readingOf(place) {
+        const read = () => readRoute(place);
         /** @type {MapRead<RouteAnswer>} */
         const reading = this.map.reading(
-            () => readRoute(place),
+            () => (reading === this.awaited ? this.events.whileRead(read) : read()),
             () => {
                 if (reading.resting) return;
                 if (reading.state === 'ready' && reading.answer) {
@@ -231,7 +239,7 @@ export class StoredOnMap {
 
     /** Reads the route, or the chosen one that is still missing, also again after a failure. */
     load() {
-        (this.wanted ?? this.reading).load();
+        this.awaited.load();
     }
 
     /**

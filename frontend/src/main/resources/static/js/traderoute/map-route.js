@@ -22,6 +22,7 @@
  * the computed ones of the tab, supplies the shown one to the map as a layer and lists it in the panel.
  */
 
+import { busyWhile } from '/js/kernel/krt-busy.js';
 import { FlightOnMap } from '/js/traderoute/map-flight.js';
 import { isFlight, readMapRoute, writeMapRoute } from '/js/traderoute/map-route-address.js';
 import { hasBegun, markBegun } from '/js/traderoute/map-route-entry.js';
@@ -173,6 +174,7 @@ export class MapRoute {
             },
             onChanged: () => this.map.say(routeText('map.changed')),
             onEnded: () => this.map.say(routeText('map.flight.ended')),
+            whileRead: (read) => busyWhile(this.parts.body, read),
         };
         const { liveSyncTopic } = this.parts.section.dataset;
         const opened = isFlight(address)

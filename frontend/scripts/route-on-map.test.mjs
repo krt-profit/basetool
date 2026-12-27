@@ -832,6 +832,25 @@ test('a saved route follows its changes in the room of the member', async () => 
     assert.match(page.voice(), /map\.changed/);
 });
 
+/** Whether the short list is marked as being read. */
+const isBusy = (page) => page.element(BODY).getAttribute('aria-busy');
+
+test('the list is busy while its route is read, also when that fails', async () => {
+    const { waiting, read } = answering();
+    const page = await openRoute({ readRoute: read });
+    assert.equal(isBusy(page), 'true');
+    waiting[0].resolve(await stored());
+    await page.rest();
+    assert.equal(isBusy(page), 'false');
+
+    await page.changed('traderoutes-unit:alpha', ['list']);
+    assert.equal(isBusy(page), 'true', 'a change of the route is read again');
+    waiting[1].reject(Object.assign(new Error('down'), { status: 500 }));
+    await page.rest();
+    assert.equal(isBusy(page), 'false');
+    assert.match(listOf(page), /Terminal Lorville/);
+});
+
 test('a route that is gone hands the focus to the map', async () => {
     let answer = stored();
     const page = await openRoute({ readRoute: () => answer });
@@ -893,6 +912,20 @@ test('another route of the mission takes its place with its answer', async () =>
     assert.match(listOf(page), /Terminal Second/);
     assert.match(listOf(page), /aria-pressed="true" data-map-route-choice="1"/);
     assert.ok(page.visited.at(-1).includes(`missionRoute=${TWO}`));
+});
+
+test('the list stays busy until the chosen route is there, not only the names', async () => {
+    const { waiting, read } = answering();
+    const page = await openMission({ list: runs, second: read });
+    assert.equal(isBusy(page), 'false');
+    await page.click(BODY, { mapRouteChoice: '1' });
+    await page.changed(`mission:${TWO}`, ['routes']);
+    assert.equal(isBusy(page), 'true');
+    waiting[0].resolve(await stored(SECOND));
+    await page.rest();
+    waiting[1].resolve(await stored(SECOND));
+    await page.rest();
+    assert.equal(isBusy(page), 'false');
 });
 
 test('the open route of the mission stays when the other one is gone', async () => {
@@ -1069,7 +1102,13 @@ test('late names of a mission that was left do not reach the page', async () => 
         { kind: 'mission', id: ONE, missionId: TWO },
         { join: () => () => {}, reading: (...parts) => new MapRead(...parts) },
         undefined,
-        { onState: () => (drawn += 1), onReady() {}, onLost() {}, onChanged() {} },
+        {
+            onState: () => (drawn += 1),
+            onReady() {},
+            onLost() {},
+            onChanged() {},
+            whileRead: (readIt) => readIt(),
+        },
     );
     opened.load();
     await turn();
