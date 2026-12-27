@@ -228,6 +228,18 @@ test('a refused job of a stored plan says once when to try again', async () => {
     }
 });
 
+test('a job of a stored plan whose start gets no answer is called lost', async () => {
+    for (const status of [0, 504]) {
+        const { page, submitFleet } = await tab({
+            answers: { [`POST ${ONE}/plan`]: () => ({ status }) },
+        });
+        await page.press('[data-mission-open]');
+        await submitFleet();
+        const told = [...page.did.errors, ...page.did.muted];
+        assert.deepEqual(told, ['mission.lost<{0}|{1}>'], `status ${status}`);
+    }
+});
+
 test('a fleet search keeps the stops the manager fixed, which outlive a new reading', async () => {
     const { page, signal } = await tab({
         answers: { [`POST ${ROUTES}/search`]: () => ({ body: job([PLAN]) }) },
