@@ -20,7 +20,7 @@
 /** The list of a mission's routes as a dialog stores into it, with the order it builds on (REQ-TRADE-111). */
 
 import { krtFetch } from '/js/kernel/krt-fetch.js';
-import { addressPart, missionRoutesUrl } from '/js/traderoute/route-address.js';
+import { missionRoutesUrl, storedRouteUrl } from '/js/traderoute/route-address.js';
 import { cargoOf, figuresOf } from '/js/traderoute/route-content.js';
 import { readMissionRoutes } from '/js/traderoute/route-reads.js';
 
@@ -57,10 +57,9 @@ export function missionList(missionId, shown, onRead) {
         holds: async (line, { figures, cargo }) => {
             if (figuresOf(line) !== figures) return false;
             if (cargo === null) return true;
+            const stored = storedRouteUrl('mission', { id: line.id, missionId });
             /** @type {ApiDto<'MissionRouteDetail'> | null} */
-            const detail = await krtFetch
-                .getJson(`${url}/${addressPart(line.id)}`)
-                .catch(() => null);
+            const detail = await krtFetch.getJson(stored).catch(() => null);
             return cargoOf(detail?.plan?.stops, line.ships) === cargo;
         },
     };
