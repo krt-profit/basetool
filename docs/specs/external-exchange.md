@@ -91,6 +91,15 @@ The [bank contract](bank-exchange.md) specifies its accounts, bookings, requests
 | `POST /exchange/v1/job-orders/{id}/cancel` | `exchange.joborders.write` | REQ-OXCH-005, REQ-OXCH-006 ([orders-exchange.md](orders-exchange.md)) |
 | `POST /exchange/v1/job-orders/{id}/target` | `exchange.joborders.write` | REQ-OXCH-005, REQ-OXCH-007 ([orders-exchange.md](orders-exchange.md)) |
 | `POST /exchange/v1/job-orders/{id}/comment` | `exchange.joborders.write` | REQ-OXCH-005, REQ-OXCH-008 ([orders-exchange.md](orders-exchange.md)) |
+| `GET /exchange/v1/trade-routes/catalog` · `…/settings` | `exchange.traderoutes.plan` | REQ-TXCH-007, REQ-TXCH-008 ([trade-routes-exchange.md](trade-routes-exchange.md)) |
+| `POST /exchange/v1/trade-routes/jobs/search` · `GET …/jobs/{id}` · `POST …/jobs/{id}/stop` | `exchange.traderoutes.plan` (+ `exchange.hangar.read` for a hangar ship) | REQ-TXCH-009…013 ([trade-routes-exchange.md](trade-routes-exchange.md)) |
+| `POST /exchange/v1/trade-routes/jobs/open-saved` · `…/open-shared` | `exchange.traderoutes.plan` (+ `exchange.traderoutes.read` for a saved route, + `exchange.hangar.read` for a hangar ship) | REQ-TXCH-014 ([trade-routes-exchange.md](trade-routes-exchange.md)) |
+| `POST /exchange/v1/trade-routes/jobs/replan` · `…/optimise` · `…/candidates` · `…/alternatives` | `exchange.traderoutes.plan` (+ `exchange.hangar.read` for a hangar ship) | REQ-TXCH-015, REQ-TXCH-016 ([trade-routes-exchange.md](trade-routes-exchange.md)) |
+| `GET /exchange/v1/trade-routes/saved-routes` · `GET …/{id}` | `exchange.traderoutes.read` | REQ-TXCH-017 ([trade-routes-exchange.md](trade-routes-exchange.md)) |
+| `POST /exchange/v1/trade-routes/saved-routes` · `POST …/{id}/label` · `…/content` · `…/delete` | `exchange.traderoutes.write` | REQ-TXCH-017 ([trade-routes-exchange.md](trade-routes-exchange.md)) |
+| `GET /exchange/v1/trade-routes/flight` · `GET …/flight/history` · `POST …/flight` · `…/flight/position` · `…/flight/loading-jobs/{id}` · `…/flight/marks` · `…/flight/undo` · `…/flight/redo` · `…/flight/finish` · `…/flight/abandon` · `…/flight/history/{id}/delete` | `exchange.traderoutes.fly` | REQ-TXCH-018 ([trade-routes-exchange.md](trade-routes-exchange.md)) |
+| `GET /exchange/v1/trade-routes/stop-ratings` · `GET …/stop-ratings/mine` | `exchange.stopratings.read` | REQ-TXCH-017 ([trade-routes-exchange.md](trade-routes-exchange.md)) |
+| `POST /exchange/v1/trade-routes/stop-ratings/reports` · `POST …/reports/{id}/delete` | `exchange.stopratings.write` | REQ-TXCH-017 ([trade-routes-exchange.md](trade-routes-exchange.md)) |
 
 The three `org-stock` rows are built: the read, as a snapshot and a feed (REQ-XCH-042), with
 `exchange.orgstock.details` (REQ-XCH-043), the writes `book-in`, `book-out`, `sell`,
@@ -110,6 +119,9 @@ paths `/api/v1/exchange/job-orders`, `/api/v1/exchange/job-orders/create-options
 `/api/v1/exchange/job-orders/{id}/comment` are on the acting list, the job-order family switch
 gates them and the writes switch the create, the cancel, the target change and the comment change
 (REQ-OXCH-009).
+
+The trade-route rows are built; their backend paths lie below `/api/v1/exchange/trade-routes`, are
+listed one by one on the acting list, and the route tool's switch gates them (REQ-TXCH-001).
 
 Every route is deny-by-default, uses only `GET` or `POST` (the ingest bot filter admits nothing
 else), and no route path collides with a prefix or suffix the bot filter blocks. The backend's
@@ -376,6 +388,11 @@ store lines (REQ-XCH-053).
 Loadouts add `exchange.loadouts.read` / `.write` / `.notes` / `.share`;
 `.read` is granted only with `exchange.hangar.read`, the other three only with `.read`
 ([REQ-LXCH-002](loadouts-exchange.md#req-lxch-002--four-scopes-each-with-its-consent-line)).
+
+Trade routes add `exchange.traderoutes.plan` / `.read` / `.write` / `.fly` and
+`exchange.stopratings.read` / `.write`. No client but the sandbox's `sandbox-client` is
+granted them; each `.write` is granted only with its `.read`
+([REQ-TXCH-002](trade-routes-exchange.md#req-txch-002--six-scopes-each-with-its-consent-line)).
 
 **Acceptance**
 
@@ -2100,6 +2117,7 @@ Responses carry `RateLimit` and `Retry-After` headers. The account check has its
 | catalogue requests per client, over all its members (`catalog-client-per-minute`) | 600 per minute — `catalogClientRequestsPerMinute` overrides it, at most 6000 | in-process bucket |
 | catalogue transfers per client, member and domain (`catalog-transfers-per-day`) | 10 per UTC day — `catalogTransfersPerDay` overrides it, at most 100 | Redis, `ingest:xch:catq:<client>:<member>:<domain>:<variant>:<day>` and the counted version's mark `ingest:xch:catv:<client>:<member>:<domain>:<variant>:<version>:<day>`; kept until the end of the following UTC day (REQ-CATX-014) |
 | write requests per client and member | 500 per UTC day — `writesPerDay` overrides it, at most 5000 | Redis, `ingest:xch:quota:<client>:<member>:<day>`, created with its expiry by `SET NX EX`, then `INCR`; kept until the end of the following UTC day |
+| trade-route job starts per client and member (`trade-route-jobs-per-day`) | 300 per UTC day, validated 1 to 5000 | Redis, `ingest:xch:trq:<client>:<member>:<day>`, written as the write quota's counter; `429 TRADE_ROUTE_DAILY_CAP` before the relay (REQ-TXCH-009) |
 | live DPoP proofs per member (`dpop-proofs-per-member`) | 600, per path scope | in-process `jti` replay cache (REQ-XCH-006) |
 | live DPoP proofs in total (`dpop-proofs-total`) | 100 000, per path scope | in-process `jti` replay cache (REQ-XCH-006) |
 | change sets of more than 100 ops relayed at once, over all clients and members | 4 | in-process bulkhead `exchangeLargeChangeSets` (`resilience4j.bulkhead.instances.…max-concurrent-calls`) |
@@ -2355,6 +2373,12 @@ A client that cannot set its `User-Agent` — a Chromium browser extension — s
 > `400 JOB_ORDER_UNITS_NOT_OFFERED`, one code for every side; the relay passes it with its fixed
 > detail (`ExchangeRelay.DETAILS`), and the registry names it
 > ([REQ-OXCH-004](orders-exchange.md#req-oxch-004--create-options-and-the-create-of-an-auec-order)).
+
+> [!note] Amended 2026-12-24 (REQ-TXCH-001) — `TRADE_ROUTES_DISABLED` is a gate code
+> The route tool's own switch closes the trade-route family: `404 TRADE_ROUTES_DISABLED` joins the
+> codes the backend's `@exchangeGate` re-checks with the gateway's own code and status. The gateway
+> answers it after the client and its scope are checked, without a `Retry-After`
+> ([REQ-TXCH-001](trade-routes-exchange.md#req-txch-001--trade-routes-are-a-route-family-of-their-own-behind-the-exchanges-gates)).
 
 > [!note] Amended 2026-11-23 (REQ-OXCH-009) — the job-order switch codes are gate codes
 > `503 JOB_ORDER_EXCHANGE_DISABLED` and `503 JOB_ORDER_WRITES_DISABLED` join the codes the backend's
@@ -3204,7 +3228,7 @@ succeeding, never succeeded).
 ### REQ-XCH-036 — The frozen exchange is pinned at build time
 
 The exchange contract and the backend surface the gateway relays to keep their behaviour
-byte-identical (D-05 of the domain modularisation plan): the 75 relay operations on 72 backend
+byte-identical (D-05 of the domain modularisation plan): the 107 relay operations on 102 backend
 paths (with the refinery-order feed, change set and store choices of REQ-XCH-051…056, the three
 bank reads of REQ-BXCH-002, the own requests of REQ-BXCH-003, their writes of REQ-BXCH-004,
 the staff queue of REQ-BXCH-005, the job-order snapshot of REQ-OXCH-003, the job-order create
@@ -3283,13 +3307,13 @@ Every identifier the modules exchange on the relay seam is declared once, in
 `test-support`'s `ExchangeSeam`, and each module's parity test asserts its own declarations against
 it, so a rename on one side alone fails that side's build:
 
-- the 75 relay operations with their gateway route, backend path, capability, paging and published
+- the 107 relay operations with their gateway route, backend path, capability, paging and published
   schemas — against the backend's twenty-three exchange controllers and their `@exchangeGate`
-  expressions, `ActingMemberFilter`'s 72 paths (each exact but for a whole `{id}` segment, as in
+  expressions, `ActingMemberFilter`'s 102 paths (each exact but for a whole `{id}` segment, as in
   the bank reads), the gateway's `ExchangeRoutes` and its relay
   prefix (`ExchangeRelaySeamParityTest` in both modules), and the paths the relay actually calls
   (`ExchangeGoldenAnswerTest`);
-- the five relay headers, the thirty-nine capability scopes (`exchange.orgstock.details` and
+- the five relay headers, the forty-five capability scopes (`exchange.orgstock.details` and
   `exchange.demand.details` the two that gate no route of their own), the gate codes with their statuses, the
   codes the gateway passes through (the shared `NOT_FOUND` of REQ-BXCH-002 and `NOT_BANK_STAFF` of REQ-BXCH-005 among them) and the
   four backend codes it translates;

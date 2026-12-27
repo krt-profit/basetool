@@ -1,0 +1,71 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.traderoute.internal.rating;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import de.greluc.krt.profit.basetool.backend.support.BoundProperties;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.LatestPatchChange;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingObject;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.StopRatingRequest;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteDataSource;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteWorld;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteLiveSync;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteProperties;
+import java.time.Clock;
+import java.time.ZoneOffset;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+import org.mockito.InOrder;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+
+/** A report holds no database connection while the route data is read. */
+class StopRatingTransactionTest {
+
+  @Test
+  void theRouteDataIsReadBeforeTheTransactionStarts() {
+    TradeRouteProperties properties = BoundProperties.defaults(TradeRouteProperties.class);
+    PlatformTransactionManager transactions = mock(PlatformTransactionManager.class);
+    RouteDataSource data = mock(RouteDataSource.class);
+    when(data.current()).thenReturn(new RouteWorld().terminals("A").data());
+    StopRatingService service =
+        new StopRatingService(
+            mock(StopRatingRepository.class),
+            data,
+            new StopRatingBudget(properties),
+            mock(StopRatingNames.class),
+            mock(LatestPatchChange.class),
+            properties,
+            mock(TradeRouteLiveSync.class),
+            Clock.fixed(RouteWorld.NOW, ZoneOffset.UTC),
+            new TransactionTemplate(transactions));
+
+    service.report(
+        UUID.randomUUID(), new StopRatingRequest(RatingObject.bugs(RouteWorld.id("A")), 3));
+
+    InOrder order = inOrder(data, transactions);
+    order.verify(data).current();
+    order.verify(transactions).getTransaction(any());
+  }
+}

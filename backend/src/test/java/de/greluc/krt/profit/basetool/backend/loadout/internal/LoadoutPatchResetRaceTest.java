@@ -34,6 +34,7 @@ import de.greluc.krt.profit.basetool.backend.hangar.api.ShipsBusyException;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarConceptMarks;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarService;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarUserErasure;
+import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarUserErasureLock;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.kernel.Roles;
 import de.greluc.krt.profit.basetool.backend.loadout.api.ActiveLoadoutRequest;
@@ -91,6 +92,7 @@ class LoadoutPatchResetRaceTest {
   @Autowired private ActiveLoadoutService activeLoadouts;
   @Autowired private HangarService hangarService;
   @Autowired private HangarUserErasure erasure;
+  @Autowired private HangarUserErasureLock erasureLock;
   @Autowired private HangarConceptMarks conceptMarks;
   @Autowired private ShipTypeRepository shipTypes;
 
@@ -184,7 +186,7 @@ class LoadoutPatchResetRaceTest {
             admin,
             () ->
                 transactions.execute(_ -> {
-                  erasure.prepareErasure(ada);
+                  erasureLock.prepareErasure(ada);
                   return erasure.erase(ada, admin.userId());
                 }));
 

@@ -26,6 +26,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueDisplayNameR
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Test;
@@ -154,6 +155,19 @@ class CatalogueDisplayNameReaderServiceTest {
 
     assertThat(service.starmapNames())
         .containsExactlyEntriesOf(Map.of(station.getP4kUuid(), "Port Olisar"));
+  }
+
+  @Test
+  void onlyTheAskedStarmapObjectsAreRead() {
+    StarmapObject station = new StarmapObject();
+    station.setId(UUID.randomUUID());
+    station.setP4kUuid(UUID.randomUUID());
+    station.setName("Port Olisar");
+    when(starmapObjects.findByP4kUuidIn(Set.of(station.getP4kUuid()))).thenReturn(List.of(station));
+
+    assertThat(service.starmapNames(Set.of(station.getP4kUuid())))
+        .containsExactlyEntriesOf(Map.of(station.getP4kUuid(), "Port Olisar"));
+    assertThat(service.starmapNames(Set.of())).isEmpty();
   }
 
   private static ReputationPerk perk(@Nullable String name) {

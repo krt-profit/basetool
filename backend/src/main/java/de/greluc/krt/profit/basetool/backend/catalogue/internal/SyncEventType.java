@@ -97,6 +97,13 @@ public enum SyncEventType {
   LINKED_VIA_NAME,
 
   /**
+   * UEX commodity price sync: the catalogue lacks the terminal of some price rows, which the run
+   * skipped; {@code external_name} is the terminal, {@code detail} its UEX id and the number of
+   * rows. The report holds those of the last run only (REQ-TRADE-002).
+   */
+  UNKNOWN_TERMINAL,
+
+  /**
    * Any sync: a once-per-run summary whose {@code detail} carries the run's tallies (visited /
    * created / updated / soft-deleted), emitted even when the run produced no other findings.
    */

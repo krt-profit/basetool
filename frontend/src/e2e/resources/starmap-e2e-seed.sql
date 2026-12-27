@@ -29,10 +29,11 @@ VALUES ('0e2e0000-0000-4000-8000-000000009201', 0, now(), now(), 900901, 'E2E St
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO material_price (id, version, created_at, updated_at, material_id, terminal_id,
-                            price_buy, price_sell, status_buy, status_sell, date_modified)
+                            price_buy, price_sell, inventory_grade_buy, inventory_grade_sell,
+                            date_modified)
 VALUES ('0e2e0000-0000-4000-8000-000000009301', 0, now(), now(),
         '0e2e0000-0000-4000-8000-000000009201', '0e2e0000-0000-4000-8000-000000009101',
-        4321, 5432, true, true, now())
+        4321, 5432, 4, 4, now())
 ON CONFLICT (id) DO NOTHING;
 
 -- Two shops of one name without items, which the map folds into one row (REQ-MAP-018).

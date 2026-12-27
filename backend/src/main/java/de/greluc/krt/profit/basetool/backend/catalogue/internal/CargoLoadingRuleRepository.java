@@ -19,10 +19,19 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import java.util.List;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
 /** Spring Data repository for the game's cargo loading records (REQ-P4K-120). */
 @Repository
-public interface CargoLoadingRuleRepository extends JpaRepository<CargoLoadingRule, UUID> {}
+public interface CargoLoadingRuleRepository extends JpaRepository<CargoLoadingRule, UUID> {
+
+  /**
+   * Finds the records the game still has and no administrator hid.
+   *
+   * @return the records by class name
+   */
+  List<CargoLoadingRule> findByP4kDeletedAtIsNullAndP4kHiddenAtIsNullOrderByClassName();
+}

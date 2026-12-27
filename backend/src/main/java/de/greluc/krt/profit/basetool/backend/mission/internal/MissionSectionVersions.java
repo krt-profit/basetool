@@ -147,6 +147,23 @@ public final class MissionSectionVersions {
         return repository.bumpObjectivesVersionIfMatches(missionId, expected);
       }
     },
+    /** The order of the mission's trade routes. */
+    ROUTES {
+      @Override
+      Long read(Mission mission) {
+        return mission.getRoutesVersion();
+      }
+
+      @Override
+      void write(Mission mission, Long value) {
+        mission.setRoutesVersion(value);
+      }
+
+      @Override
+      int bump(MissionRepository repository, UUID missionId, long expected) {
+        return repository.bumpRoutesVersionIfMatches(missionId, expected);
+      }
+    },
     /** The owning-org-unit assignment. */
     OWNING_ORG_UNIT {
       @Override

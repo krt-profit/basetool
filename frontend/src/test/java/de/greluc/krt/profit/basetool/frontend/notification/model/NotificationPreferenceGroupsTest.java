@@ -96,6 +96,14 @@ class NotificationPreferenceGroupsTest {
   }
 
   @Test
+  void theNoticeOfAChangedRoutePlanIsOfferedWithTheMissions() {
+    assertThat(
+            NotificationPreferenceGroups.group(List.of(pref("MISSION_ROUTE_PLAN_CHANGED", true))))
+        .singleElement()
+        .returns("missions", NotificationPreferenceGroups.Group::key);
+  }
+
+  @Test
   void noPreferencesGiveNoGroups() {
     assertThat(NotificationPreferenceGroups.group(List.of())).isEmpty();
   }

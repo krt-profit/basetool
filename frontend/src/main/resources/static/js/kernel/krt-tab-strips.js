@@ -21,11 +21,19 @@ function reveal(strip, tab) {
     strip.scrollLeft += left - box.left - margin;
 }
 
+/**
+ * Brings a tab into view in its strip, for a page that chooses the current tab itself.
+ *
+ * @param {HTMLElement} tab the tab
+ */
+export function revealTab(tab) {
+    if (tab.parentElement) reveal(tab.parentElement, tab);
+}
+
 /** @param {ParentNode} root the document, or a container whose content was just swapped */
 function revealIn(root) {
     for (const tab of root.querySelectorAll(CURRENT)) {
-        const strip = tab.parentElement;
-        if (tab instanceof HTMLElement && strip) reveal(strip, tab);
+        if (tab instanceof HTMLElement) revealTab(tab);
     }
 }
 

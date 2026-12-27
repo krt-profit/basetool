@@ -29,6 +29,7 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeCapabilit
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeGate;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeScopeTransitionProperties;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.JobOrderExchangeRoutes;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.TradeRouteExchangeRoutes;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogKind;
 import de.greluc.krt.profit.basetool.backend.identity.api.PendingApprovalAccessFilter;
 import de.greluc.krt.profit.basetool.backend.kernel.CoreProblemCode;
@@ -226,6 +227,12 @@ class ExchangeRelaySeamParityTest {
   }
 
   @Test
+  void theRouteToolsSwitchGatesTheSeamsTradeRouteFamily() {
+    assertThat(TradeRouteExchangeRoutes.PATH)
+        .isEqualTo(ExchangeSeam.RELAY_PREFIX + ExchangeSeam.TRADE_ROUTES_PATH);
+  }
+
+  @Test
   void everyCodeTheBackendRelaysIsOneTheGatewayPassesOrTranslates() throws Exception {
     assertRelayedCodes(ExchangeSeam.PASSED_THROUGH_CODES, ExchangeSeam.TRANSLATED_CODES.keySet());
     Set<String> withoutTerms = new HashSet<>(ExchangeSeam.PASSED_THROUGH_CODES);
@@ -244,7 +251,7 @@ class ExchangeRelaySeamParityTest {
     Map<String, String> expected = new TreeMap<>();
     ExchangeSeam.OPERATIONS.forEach(
         operation -> expected.put(operation.relayed(), operation.capability()));
-    assertThat(expected).as("the seam lists 75 relay operations").hasSize(75);
+    assertThat(expected).as("the seam lists 107 relay operations").hasSize(107);
     return expected;
   }
 
@@ -294,7 +301,7 @@ class ExchangeRelaySeamParityTest {
         }
       }
     }
-    assertThat(owners).as("the exchange controllers").hasSize(23);
+    assertThat(owners).as("the exchange controllers").hasSize(30);
     assertThat(served).isEqualTo(expected);
   }
 
@@ -390,7 +397,7 @@ class ExchangeRelaySeamParityTest {
   private static void assertActingMemberPaths(@NotNull Set<String> expected) {
     List<?> patterns = (List<?>) staticField(ActingMemberFilter.class, "EXCHANGE_PATHS");
     List<String> listed = patterns.stream().map(p -> ((PathPattern) p).getPatternString()).toList();
-    assertThat(listed).as("72 paths").hasSize(72).doesNotHaveDuplicates();
+    assertThat(listed).as("102 paths").hasSize(102).doesNotHaveDuplicates();
     assertThat(listed)
         .allSatisfy(path ->
             assertThat(path.replaceAll("/\\{[a-z]+}(?=/|$)", "/")).doesNotContain("*", "{"));
@@ -423,7 +430,7 @@ class ExchangeRelaySeamParityTest {
         Arrays.stream(ExchangeCapability.values())
             .map(ExchangeCapability::getScope)
             .collect(Collectors.toCollection(TreeSet::new));
-    assertThat(scopes).hasSize(39).isEqualTo(new TreeSet<>(expected));
+    assertThat(scopes).hasSize(45).isEqualTo(new TreeSet<>(expected));
   }
 
   /**
@@ -438,6 +445,7 @@ class ExchangeRelaySeamParityTest {
             ExchangeProblemException::bankExchangeDisabled,
             ExchangeProblemException::jobOrderExchangeDisabled,
             ExchangeProblemException::jobOrderWritesDisabled,
+            ExchangeProblemException::tradeRoutesDisabled,
             ExchangeProblemException::clientNotAllowed,
             ExchangeProblemException::clientSuspended,
             ExchangeProblemException::installationRevoked,
@@ -449,7 +457,7 @@ class ExchangeRelaySeamParityTest {
       ExchangeProblemException problem = refusal.get();
       answered.put(problem.code(), problem.status().value());
     }
-    assertThat(answered).hasSize(10).isEqualTo(new TreeMap<>(expected));
+    assertThat(answered).hasSize(11).isEqualTo(new TreeMap<>(expected));
   }
 
   /**
@@ -482,7 +490,8 @@ class ExchangeRelaySeamParityTest {
                 GlobalExceptionHandler.CODE_VALIDATION_FAILED,
                 GlobalExceptionHandler.CODE_BAD_REQUEST,
                 GlobalExceptionHandler.CODE_CONSTRAINT_VIOLATION,
-                GlobalExceptionHandler.CODE_OPTIMISTIC_LOCK))
+                GlobalExceptionHandler.CODE_OPTIMISTIC_LOCK,
+                CoreProblemCode.RATE_LIMIT_EXCEEDED.code()))
         .isEqualTo(translated);
   }
 

@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.ingest.gate;
 import de.greluc.krt.profit.basetool.ingest.auth.ExchangeTokenGateFilter;
 import de.greluc.krt.profit.basetool.ingest.config.ExchangeCorsProperties;
 import de.greluc.krt.profit.basetool.ingest.config.LoggingProperties;
+import de.greluc.krt.profit.basetool.ingest.contract.AreaRefusal;
 import de.greluc.krt.profit.basetool.ingest.contract.AreaSwitch;
 import de.greluc.krt.profit.basetool.ingest.contract.ExchangeRoutes;
 import de.greluc.krt.profit.basetool.ingest.observability.ExchangeLogContext;
@@ -60,14 +61,14 @@ import tools.jackson.databind.ObjectMapper;
  * The registry gate of the exchange routes, after the token gate: the route must exist, the
  * exchange be switched on and, for a switched area, its area switches too ({@link AreaSwitch}: the
  * bank route family, REQ-BXCH-006; the job-order route family and its {@code POST}s, REQ-OXCH-009;
- * while one is off, every path of its area answers its {@code 503} whether a route serves it or
- * not), the client be active in the registry, a browser origin be one approved for that client,
- * neither the installation key nor the client be revoked for this member, the route's capability be
- * both in the token and granted (or, for a route of the catalogue scope transition before its end,
- * any capability, REQ-CATX-028), and the client's version meet its minimum (REQ-XCH-001, -003,
- * -004, -008, -024, -027). An admitted request carries an {@link ExchangeRequestContext}, and every
- * request past the token gate is tagged in the log with its registry client and route ({@link
- * ExchangeLogContext}).
+ * the trade-route family, REQ-TXCH-001; while one is off, every path of its area answers its
+ * refusal whether a route serves it or not), the client be active in the registry, a browser origin
+ * be one approved for that client, neither the installation key nor the client be revoked for this
+ * member, the route's capability be both in the token and granted (or, for a route of the catalogue
+ * scope transition before its end, any capability, REQ-CATX-028), and the client's version meet its
+ * minimum (REQ-XCH-001, -003, -004, -008, -024, -027). An admitted request carries an {@link
+ * ExchangeRequestContext}, and every request past the token gate is tagged in the log with its
+ * registry client and route ({@link ExchangeLogContext}).
  *
  * <p>The registry comes through a five-second cache; the revocations are read on every request.
  * Anything unreadable fails closed with {@code 503 REGISTRY_UNAVAILABLE}.
@@ -77,13 +78,6 @@ public class ExchangeGateFilter extends OncePerRequestFilter {
 
   /** What a client should wait before retrying a {@code 503}. */
   public static final String RETRY_AFTER_SECONDS = "30";
-
-  /**
-   * What a client should wait before retrying an area an area switch stops ({@code 503
-   * BANK_EXCHANGE_DISABLED}, {@code JOB_ORDER_EXCHANGE_DISABLED}, {@code
-   * JOB_ORDER_WRITES_DISABLED}); the switch is an admin's decision, so the wait is longer.
-   */
-  public static final String AREA_RETRY_AFTER_SECONDS = "300";
 
   /** The detail of {@code 503 REGISTRY_UNAVAILABLE}. */
   public static final String REGISTRY_UNAVAILABLE_DETAIL =
@@ -213,7 +207,8 @@ public class ExchangeGateFilter extends OncePerRequestFilter {
     String clientId = jwt.getClaimAsString("azp");
     String label = ExchangeRefusals.clientLabel(clientId, registry);
     ExchangeLogContext.client(label);
-    if (refusedBySwitch(registry, label, areas, response)) {
+    if (refusedByGlobalSwitch(registry, label, response)
+        || refusedByArea(registry, label, areas, false, response)) {
       return null;
     }
     ExchangeRegistry.Client client = clientId == null ? null : registry.clients().get(clientId);
@@ -286,6 +281,9 @@ public class ExchangeGateFilter extends OncePerRequestFilter {
           SCOPE_MISSING_DETAIL);
       return null;
     }
+    if (refusedByArea(registry, label, areas, true, response)) {
+      return null;
+    }
     if (!ClientVersions.meets(
         ClientVersions.agent(
             request.getHeader(ClientVersions.CLIENT_AGENT_HEADER),
@@ -309,21 +307,17 @@ public class ExchangeGateFilter extends OncePerRequestFilter {
   }
 
   /**
-   * Refuses a request one of the switches stops: the global switch for every route, then the area
-   * switches that gate the request in their order (REQ-XCH-003, REQ-BXCH-006, REQ-OXCH-009). Every
-   * switch refusal comes before the quota and counts no write.
+   * Refuses every request while the global switch is off (REQ-XCH-003).
    *
    * @param registry the registry
    * @param label the {@code client_id} label of the request
-   * @param areas the area switches that gate the request, in the order they are checked
    * @param response the response a refusal is written to
    * @return {@code true} when the request was refused
    * @throws IOException if writing the refusal fails
    */
-  private boolean refusedBySwitch(
+  private boolean refusedByGlobalSwitch(
       @NotNull ExchangeRegistry registry,
       @NotNull String label,
-      @NotNull List<AreaSwitch> areas,
       @NotNull HttpServletResponse response)
       throws IOException {
     if (!registry.enabled()) {
@@ -336,14 +330,43 @@ public class ExchangeGateFilter extends OncePerRequestFilter {
           EXCHANGE_DISABLED_DETAIL);
       return true;
     }
-    for (AreaSwitch area : areas) {
-      if (!registry.isOn(area)) {
-        response.setHeader(HttpHeaders.RETRY_AFTER, AREA_RETRY_AFTER_SECONDS);
-        refuse(label, response, HttpStatus.SERVICE_UNAVAILABLE, area.getCode(), area.getDetail());
-        return true;
-      }
-    }
     return false;
+  }
+
+  /**
+   * Refuses a request the first switch of its areas that is off stops, among those checked at one
+   * point of the gate (REQ-BXCH-006, REQ-OXCH-009, REQ-TXCH-001). Every switch refusal comes before
+   * the quota and counts no write.
+   *
+   * @param registry the registry
+   * @param label the {@code client_id} label of the request
+   * @param areas the area switches that gate the request, in the order they are checked
+   * @param afterClientChecks which of them are checked now
+   * @param response the response a refusal is written to
+   * @return {@code true} when the request was refused
+   * @throws IOException if writing the refusal fails
+   */
+  private boolean refusedByArea(
+      @NotNull ExchangeRegistry registry,
+      @NotNull String label,
+      @NotNull List<AreaSwitch> areas,
+      boolean afterClientChecks,
+      @NotNull HttpServletResponse response)
+      throws IOException {
+    Optional<AreaSwitch> off =
+        areas.stream()
+            .filter(area -> area.getRefusal().isAfterClientChecks() == afterClientChecks)
+            .filter(area -> !registry.isOn(area))
+            .findFirst();
+    if (off.isEmpty()) {
+      return false;
+    }
+    AreaRefusal refusal = off.get().getRefusal();
+    if (refusal.getRetryAfterSeconds() != null) {
+      response.setHeader(HttpHeaders.RETRY_AFTER, refusal.getRetryAfterSeconds());
+    }
+    refuse(label, response, refusal.getStatus(), off.get().getCode(), off.get().getDetail());
+    return true;
   }
 
   /**
@@ -362,7 +385,9 @@ public class ExchangeGateFilter extends OncePerRequestFilter {
     ExchangeRegistry registry = registryReader.current();
     String label = ExchangeRefusals.clientLabel(jwt.getClaimAsString("azp"), registry);
     ExchangeLogContext.client(label);
-    if (!refusedBySwitch(registry, label, areas, response)) {
+    if (!refusedByGlobalSwitch(registry, label, response)
+        && !refusedByArea(registry, label, areas, false, response)
+        && !refusedByArea(registry, label, areas, true, response)) {
       refuseNotFound(label, response);
     }
   }

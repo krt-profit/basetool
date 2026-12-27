@@ -27,8 +27,10 @@ import de.greluc.krt.profit.basetool.backend.mission.api.events.MissionNotices;
 import de.greluc.krt.profit.basetool.backend.notification.api.TimedNoticeProducer;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.context.ApplicationEventPublisher;
@@ -62,16 +64,19 @@ public class MissionReminderNoticeProducer implements TimedNoticeProducer {
 
   @Override
   public int produce(@NotNull Instant now, int limit) {
+    List<Mission> dayAhead =
+        missionRepository.findDueForReminder24h(now.plus(DAY).minus(HOUR), now.plus(DAY));
+    List<Mission> hourAhead = missionRepository.findDueForReminder1h(now, now.plus(HOUR));
+    missionRepository.lockToWrite(Stream.concat(dayAhead.stream(), hourAhead.stream()).toList());
     int raised = 0;
-    for (Mission mission :
-        missionRepository.findDueForReminder24h(now.plus(DAY).minus(HOUR), now.plus(DAY))) {
+    for (Mission mission : dayAhead) {
       if (raised >= limit) {
         return raised;
       }
       mission.setReminder24hSentAt(now);
       raised += remind(mission, "24 h");
     }
-    for (Mission mission : missionRepository.findDueForReminder1h(now, now.plus(HOUR))) {
+    for (Mission mission : hourAhead) {
       if (raised >= limit) {
         return raised;
       }

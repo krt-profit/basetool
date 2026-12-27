@@ -670,6 +670,8 @@ second request is `GET /api/v1/loadouts/marks`.
 - One read takes at most ten ships. A ship the hangar does not hold has no answer.
 - The answer has no loadout name, note, acquisition or link.
 - The caller checks access. The module does not know what a route or a mission is.
+  `loadout.api.StoredLoadouts` tells it to which of a member's ships a loadout belongs; another
+  member's loadout is absent like an unknown one.
 - `loadout` implements the SPI through which `travel` reads a stored ship's drive, in place of the
   hangar ([`module-boundaries.md`](module-boundaries.md)). It answers with the drive of the active
   loadout.
@@ -682,15 +684,14 @@ second request is `GET /api/v1/loadouts/marks`.
 - [x] A cargo module the member mounts makes the cargo unknown, since the export states no use for
   its grid.
 - [x] A dormant loadout, chosen or active, answers like the default one.
-- [ ] The starmap and a trade route give the same flight time for a ship with an active loadout.
+- [x] The starmap and a trade route give the same flight time for a ship with an active loadout.
 
 The read is `loadout.api.ShipOutfitReader`. The flight values come from `travel.api.ShipDrives`, which the
 starmap and the trade routes ask as well, so an active loadout has one drive for all three. The
 measuring tool takes a ship of the member's own hangar with the drive of its active loadout
-(REQ-MAP-004). The box stays open because it also needs the trade route, which comes with the
-trade-route epic (#4175).
+(REQ-MAP-004).
 
-**Tests:** `ShipOutfitServiceTest`, `EffectiveShipDrivesTest`
+**Tests:** `ShipOutfitServiceTest`, `EffectiveShipDrivesTest`, `JourneyTimesAgreeTest`
 
 ### The editor
 
@@ -1379,7 +1380,7 @@ No notice carries a loadout's name, a code, a report's text or the reporter.
 A private note is free text, so REQ-SEC-060 searches it. A hit shows the area and the member and **leaves
 the text out**; the admin turns to the member. Loadout names and report texts are searched like any
 other text. An admin can thereby learn that a member has a note with the searched name in it; this is
-the one exception to REQ-LOADOUT-036 and accepted.
+an accepted exception to REQ-LOADOUT-036.
 
 **Acceptance**
 

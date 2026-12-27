@@ -23,6 +23,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
 
@@ -50,6 +51,12 @@ public final class ExchangeSeam {
    * gates and, for its {@code POST}s, the job-order writes switch.
    */
   public static final String JOB_ORDERS_PATH = "/job-orders";
+
+  /**
+   * The root of the trade-route family below either prefix, which closes with the route tool's
+   * switch.
+   */
+  public static final String TRADE_ROUTES_PATH = "/trade-routes";
 
   /**
    * The seconds a client waits after the {@code 503} of an area switch: {@code
@@ -85,11 +92,8 @@ public final class ExchangeSeam {
   /** The base capability every client holds. */
   public static final String CONNECT = "exchange.connect";
 
-  /**
-   * The relay operations, each with the gateway route that relays it, the capability both sides
-   * demand and the published schemas of its body and answer.
-   */
-  public static final @Unmodifiable List<RelayOperation> OPERATIONS =
+  /** The relay operations outside the trade-route family. */
+  private static final @Unmodifiable List<RelayOperation> SHARED_OPERATIONS =
       List.of(
           new RelayOperation(
               "GET",
@@ -693,6 +697,14 @@ public final class ExchangeSeam {
               "job-order-write.schema.json#/$defs/comment",
               "job-order-write.schema.json#/$defs/written"));
 
+  /**
+   * The 107 relay operations on 102 backend paths, each with the gateway route that relays it, the
+   * capability both sides demand and the published schemas of its body and answer.
+   */
+  public static final @Unmodifiable List<RelayOperation> OPERATIONS =
+      Stream.concat(SHARED_OPERATIONS.stream(), ExchangeTradeRouteSeam.OPERATIONS.stream())
+          .toList();
+
   /** The query parameters a paged relay operation passes on. */
   public static final @Unmodifiable List<String> PAGE_PARAMETERS = List.of("cursor", "limit");
 
@@ -726,7 +738,7 @@ public final class ExchangeSeam {
           INSTALLATION_HEADER,
           CONNECTED_AT_HEADER);
 
-  /** The thirty-nine capability scopes. */
+  /** The forty-five capability scopes. */
   public static final @Unmodifiable Set<String> CAPABILITY_SCOPES =
       Set.of(
           CONNECT,
@@ -767,7 +779,13 @@ public final class ExchangeSeam {
           "exchange.catalog.ships.read",
           "exchange.catalog.loadouts.read",
           "exchange.catalog.starmap.read",
-          "exchange.catalog.shops.read");
+          "exchange.catalog.shops.read",
+          "exchange.traderoutes.plan",
+          "exchange.traderoutes.read",
+          "exchange.traderoutes.write",
+          "exchange.traderoutes.fly",
+          "exchange.stopratings.read",
+          "exchange.stopratings.write");
 
   /**
    * The capability scopes that gate no route of their own and add to the answer of another route's
@@ -785,6 +803,7 @@ public final class ExchangeSeam {
           Map.entry("BANK_EXCHANGE_DISABLED", 503),
           Map.entry("JOB_ORDER_EXCHANGE_DISABLED", 503),
           Map.entry("JOB_ORDER_WRITES_DISABLED", 503),
+          Map.entry("TRADE_ROUTES_DISABLED", 404),
           Map.entry("REGISTRY_UNAVAILABLE", 503),
           Map.entry("CLIENT_NOT_ALLOWED", 403),
           Map.entry("CLIENT_SUSPENDED", 403),
@@ -798,6 +817,7 @@ public final class ExchangeSeam {
           "TERMS_NOT_ACCEPTED",
           "PENDING_APPROVAL",
           "NO_ROLE",
+          "RATE_LIMITED",
           "ACTING_MEMBER_REFUSED",
           "NOT_PERMITTED",
           "NOT_FOUND",
@@ -814,7 +834,6 @@ public final class ExchangeSeam {
           "SHARE_NOT_FOUND",
           "SHIP_TYPE_MISMATCH",
           "SHARE_NOT_COPYABLE",
-          "RATE_LIMITED",
           "CURSOR_EXPIRED",
           "MASS_CHANGE_CONFIRMATION_REQUIRED",
           "RELOCATION_PENDING",
@@ -835,7 +854,42 @@ public final class ExchangeSeam {
           "JOB_ORDER_MONEY_STARTED",
           "JOB_ORDER_TARGET_TOO_LOW",
           "CATALOG_VERSION_EXPIRED",
-          "CATALOG_NOT_READY");
+          "CATALOG_NOT_READY",
+          "TRADE_ROUTE_DAILY_CAP",
+          "TRADE_ROUTE_BUDGET_EXCEEDED",
+          "TRADE_ROUTE_SEARCH_BUSY",
+          "TRADE_ROUTE_LONG_SLOT_FULL",
+          "TRADE_ROUTE_FAST_LANE_BUSY",
+          "TRADE_ROUTE_EDIT_LIMIT_REACHED",
+          "TRADE_ROUTE_SAVED_LIMIT_REACHED",
+          "TRADE_ROUTE_JOB_EXPIRED",
+          "TRADE_ROUTE_BASE_NOT_USABLE",
+          "TRADE_ROUTE_UNKNOWN_REFERENCE",
+          "TRADE_ROUTE_SHIP_NOT_OFFERED",
+          "TRADE_ROUTE_SHIP_NO_SPACESHIP",
+          "TRADE_ROUTE_SHIP_NO_QUANTUM_DRIVE",
+          "TRADE_ROUTE_SHIP_DRIVE_NOT_OFFERED",
+          "TRADE_ROUTE_SHIP_DRIVE_NOT_FITTING",
+          "TRADE_ROUTE_SHIP_CARGO_UNKNOWN",
+          "TRADE_ROUTE_SHIP_NO_CARGO",
+          "TRADE_ROUTE_SHIP_RESERVE_ABOVE_CAPACITY",
+          "TRADE_ROUTE_DRIVE_UNKNOWN",
+          "TRADE_ROUTE_END_EXCLUDED",
+          "TRADE_ROUTE_TOO_MANY_TERMINALS",
+          "TRADE_ROUTE_STOPS_INVALID",
+          "TRADE_ROUTE_N_ABOVE_SEARCH_LIMIT",
+          "TRADE_ROUTE_SYSTEM_UNREACHABLE",
+          "TRADE_ROUTE_POSITION_INVALID",
+          "TRADE_ROUTE_MARK_INVALID",
+          "TRADE_ROUTE_PATH_NOT_FITTING",
+          "TRADE_ROUTE_BUILD_START_INVALID",
+          "TRADE_ROUTE_HOLD_NOT_ALLOWED",
+          "TRADE_ROUTE_NOT_FOUND",
+          "TRADE_ROUTE_SHARE_NOT_FOUND",
+          "TRADE_ROUTE_NO_FLIGHT",
+          "TRADE_ROUTE_FLIGHT_RUNNING",
+          "TRADE_ROUTE_FLIGHT_START_USED",
+          "TRADE_ROUTE_TICK_OUT_OF_BOUNDS");
 
   /** The backend-wide codes the gateway translates into a code of the exchange registry. */
   public static final @Unmodifiable Map<String, String> TRANSLATED_CODES =
@@ -844,7 +898,8 @@ public final class ExchangeSeam {
           "VALIDATION_FAILED", "SCHEMA_INVALID",
           "BAD_REQUEST", "SCHEMA_INVALID",
           "OPTIMISTIC_LOCK", "VERSION_CONFLICT",
-          "CONSTRAINT_VIOLATION", "SCHEMA_INVALID");
+          "CONSTRAINT_VIOLATION", "SCHEMA_INVALID",
+          "RATE_LIMIT_EXCEEDED", "RATE_LIMITED");
 
   /** The Redis key the backend writes the registry mirror under by default. */
   public static final String REGISTRY_KEY = "exchange:registry";
@@ -865,6 +920,7 @@ public final class ExchangeSeam {
           "bankEnabled",
           "jobOrdersEnabled",
           "jobOrderWritesEnabled",
+          "tradeRoutesEnabled",
           "clients");
 
   /** The members of one client in the registry mirror document. */
@@ -889,7 +945,7 @@ public final class ExchangeSeam {
       """
       {"schemaVersion":1,"revision":42,"writtenAt":"2026-10-01T12:00:00Z","enabled":true,\
       "bankEnabled":true,"jobOrdersEnabled":true,"jobOrderWritesEnabled":true,\
-      "clients":{\
+      "tradeRoutesEnabled":true,"clients":{\
       "sx-tool":{"displayName":"SC Extractor","status":"SUSPENDED",\
       "capabilities":["exchange.connect"],"minClientVersion":null,\
       "requestsPerMinute":null,"writesPerDay":null,"catalogMemberRequestsPerMinute":null,\

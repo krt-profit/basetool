@@ -121,7 +121,7 @@ public class ExchangeLoadoutShareController {
               + " content.")
   @ApiResponse(responseCode = "200", description = "What the code opens")
   @ApiResponse(responseCode = "404", description = "The code opens nothing (SHARE_NOT_FOUND)")
-  @ApiResponse(responseCode = "429", description = "The budget is spent (RATE_LIMITED)")
+  @ApiResponse(responseCode = "429", description = "The budget is spent (RATE_LIMIT_EXCEEDED)")
   public ResponseEntity<ExchangeOpenedShareDto> openShareCode(
       @NotNull @Valid @RequestBody ExchangeShareCodeRequest request,
       @NotNull Authentication authentication) {
@@ -160,7 +160,7 @@ public class ExchangeLoadoutShareController {
       description =
           "SHIP_TYPE_MISMATCH, SHARE_NOT_COPYABLE, LOADOUT_LIMIT, LOADOUT_DORMANT, the owner saved"
               + " it at the same moment, or HANGAR_LOANERS_BUSY")
-  @ApiResponse(responseCode = "429", description = "The budget is spent (RATE_LIMITED)")
+  @ApiResponse(responseCode = "429", description = "The budget is spent (RATE_LIMIT_EXCEEDED)")
   public ResponseEntity<ExchangeTakenOverLoadoutDto> takeOverLoadout(
       @NotNull @Valid @RequestBody ExchangeLoadoutTakeOverRequest request,
       @NotNull

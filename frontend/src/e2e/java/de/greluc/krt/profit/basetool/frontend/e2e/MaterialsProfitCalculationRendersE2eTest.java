@@ -42,8 +42,8 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 
 /**
  * Verifies that the {@code /materials/profit-calculation} results table settles into its rows or
- * its state line without a {@code style-src-attr} CSP violation (ADR-0093), and that a ready row
- * names the buy and the sell terminal of its route.
+ * its state line without a {@code style-src-attr} CSP violation (ADR-0093), that ready rows stand
+ * under category heads, and that a ready row names the buy and the sell terminal of its route.
  *
  * <p>Read-only; runs as {@code test-admin}. Without seeded ships only the console guard runs.
  */
@@ -80,8 +80,8 @@ class MaterialsProfitCalculationRendersE2eTest {
   /**
    * Loads {@code /materials/profit-calculation}, drives the ship selector to render the
    * client-built results rows, and asserts the results body populates without any {@code
-   * style-src-attr} CSP violation — the failure mode the ADR-0093 JS fix addresses. A ready table's
-   * first row must name a buy and a sell terminal.
+   * style-src-attr} CSP violation — the failure mode the ADR-0093 JS fix addresses. A ready table
+   * starts with a category head (REQ-TRADE-047), and its first row names a buy and a sell terminal.
    */
   @Test
   void profitCalculationRowsRenderWithoutCspViolation() {
@@ -107,6 +107,8 @@ class MaterialsProfitCalculationRendersE2eTest {
                           + " #profitResults[data-state='error']"))
               .isVisible(new LocatorAssertions.IsVisibleOptions().setTimeout(15_000));
           if (page.locator("#profitResults[data-state='ready']").count() > 0) {
+            assertThat(page.locator("#profitBody > tr").first())
+                .hasAttribute("data-testid", "profit-group");
             assertThat(
                     page.locator("[data-testid='profit-row']")
                         .first()
@@ -131,7 +133,8 @@ class MaterialsProfitCalculationRendersE2eTest {
   /**
    * Sorts a ready results table through its column headers (REQ-UI-030): the default order is Max.
    * Profit descending, a click on Marge orders the rows by margin with the highest first and marks
-   * that header, a second click reverses it, and every row keeps its profit rank.
+   * that header, a second click reverses it, and every row keeps its profit rank. The rows are read
+   * without category groups, where one order spans the whole table.
    */
   @Test
   void resultsSortByClickingTheColumnHeaders() {
@@ -156,6 +159,8 @@ class MaterialsProfitCalculationRendersE2eTest {
         if (page.locator("#shipSelect option").count() < 2) {
           return;
         }
+        page.locator("[data-testid='profit-group-switch']").click();
+        assertThat(page.locator("#profitGroupByCategory")).not().isChecked();
         page.locator("#shipSelect").selectOption(new SelectOption().setIndex(1));
         assertThat(
                 page.locator(

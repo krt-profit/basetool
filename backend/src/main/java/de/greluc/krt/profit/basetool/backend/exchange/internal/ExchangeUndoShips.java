@@ -21,8 +21,8 @@ package de.greluc.krt.profit.basetool.backend.exchange.internal;
 
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeClientWork.OthersWork;
 import de.greluc.krt.profit.basetool.backend.hangar.api.RestoredLoadouts;
-import de.greluc.krt.profit.basetool.backend.loadout.api.StoredLoadout;
-import de.greluc.krt.profit.basetool.backend.loadout.api.StoredShipLoadouts;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutRevision;
+import de.greluc.krt.profit.basetool.backend.loadout.api.ShipLoadoutRevisions;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -39,7 +39,7 @@ import org.jetbrains.annotations.Nullable;
 @RequiredArgsConstructor
 final class ExchangeUndoShips {
 
-  private final Map<UUID, StoredShipLoadouts> stored;
+  private final Map<UUID, ShipLoadoutRevisions> stored;
   private final OthersWork othersWork;
   private final Map<UUID, Outcome> outcomes = new HashMap<>();
 
@@ -59,7 +59,7 @@ final class ExchangeUndoShips {
    * @return its loadouts, or {@code null} when the member did not have the ship
    */
   @Nullable
-  StoredShipLoadouts storedOn(@NotNull UUID shipId) {
+  ShipLoadoutRevisions storedOn(@NotNull UUID shipId) {
     return stored.get(shipId);
   }
 
@@ -71,7 +71,7 @@ final class ExchangeUndoShips {
    */
   @Nullable
   UUID activeOn(@NotNull UUID shipId) {
-    StoredShipLoadouts loadouts = stored.get(shipId);
+    ShipLoadoutRevisions loadouts = stored.get(shipId);
     return loadouts == null ? null : loadouts.activeLoadoutId();
   }
 
@@ -92,10 +92,10 @@ final class ExchangeUndoShips {
    * @return whether it does
    */
   boolean holdOthersWork(@NotNull UUID shipId) {
-    StoredShipLoadouts loadouts = stored.get(shipId);
+    ShipLoadoutRevisions loadouts = stored.get(shipId);
     return loadouts != null
         && loadouts.loadouts().stream()
-            .map(StoredLoadout::id)
+            .map(LoadoutRevision::id)
             .anyMatch(othersWork.loadouts()::contains);
   }
 

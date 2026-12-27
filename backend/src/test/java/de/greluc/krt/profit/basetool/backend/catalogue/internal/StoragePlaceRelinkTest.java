@@ -182,6 +182,19 @@ class StoragePlaceRelinkTest {
   }
 
   @Test
+  void theDangerReportsOfAnObject_followItsGuid_evenWhenOneMemberRatedBothOnOneDay() {
+    UUID member = member();
+    danger(member, placeId, 5, "2954-06-14T10:00:00Z");
+    danger(member, targetId, 1, "2954-06-14T11:00:00Z");
+    danger(member(), placeId, 4, "2954-06-15T10:00:00Z");
+
+    relink();
+
+    assertThat(dangersOf(targetId)).containsExactly(5, 4);
+    assertThat(dangersOf(placeId)).containsExactly(1);
+  }
+
+  @Test
   void theFirstListingOfAnObject_followsItsGuid() {
     Instant listed = Instant.parse("2954-01-02T03:04:05Z");
     jdbc.update(
@@ -1043,16 +1056,12 @@ class StoragePlaceRelinkTest {
   private UUID ship() {
     ShipType type = new ShipType();
     type.setName("relink-type-" + UUID.randomUUID());
-    User owner = new User();
-    owner.setId(UUID.randomUUID());
-    owner.setUsername("relink-" + UUID.randomUUID());
-    owner.setApprovalStatus(ApprovalStatus.ACTIVE);
     UUID ship = UUID.randomUUID();
     jdbc.update(
         "INSERT INTO ship (id, name, ship_type_id, owner_id, location_id) VALUES (?, 'S', ?, ?, ?)",
         ship,
         shipTypeRepository.saveAndFlush(type).getId(),
-        userRepository.saveAndFlush(owner).getId(),
+        member(),
         placeId);
     return ship;
   }
@@ -1083,5 +1092,36 @@ class StoragePlaceRelinkTest {
     } catch (InterruptedException _) {
       Thread.currentThread().interrupt();
     }
+  }
+
+  private UUID member() {
+    User member = new User();
+    member.setId(UUID.randomUUID());
+    member.setUsername("relink-" + UUID.randomUUID());
+    member.setApprovalStatus(ApprovalStatus.ACTIVE);
+    return userRepository.saveAndFlush(member).getId();
+  }
+
+  private void danger(
+      @NotNull UUID member, @NotNull UUID objectId, int rating, @NotNull String reportedAt) {
+    jdbc.update(
+        """
+        INSERT INTO trade_route_stop_rating
+          (id, user_id, scale, place_id, rating, reported_at, report_day, origin)
+        VALUES (gen_random_uuid(), ?, 'DANGER', ?, ?, CAST(? AS TIMESTAMPTZ),
+                CAST(CAST(? AS TIMESTAMPTZ) AT TIME ZONE 'UTC' AS DATE), 'web')
+        """,
+        member,
+        objectId,
+        rating,
+        reportedAt,
+        reportedAt);
+  }
+
+  private List<Integer> dangersOf(@NotNull UUID objectId) {
+    return jdbc.queryForList(
+        "SELECT rating FROM trade_route_stop_rating WHERE place_id = ? ORDER BY reported_at",
+        Integer.class,
+        objectId);
   }
 }

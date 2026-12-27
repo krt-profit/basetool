@@ -40,6 +40,7 @@ import de.greluc.krt.profit.basetool.ingest.handoff.HandoffStagingService;
 import de.greluc.krt.profit.basetool.ingest.registry.ExchangeRegistryReader;
 import de.greluc.krt.profit.basetool.ingest.registry.ExchangeRevocationReader;
 import de.greluc.krt.profit.basetool.ingest.relay.ExchangeRelay;
+import de.greluc.krt.profit.basetool.ingest.relay.RefusalHints;
 import de.greluc.krt.profit.basetool.ingest.store.ExchangeBudget;
 import de.greluc.krt.profit.basetool.ingest.store.ExchangeIdempotency;
 import de.greluc.krt.profit.basetool.ingest.store.ExchangeQuotas;
@@ -161,12 +162,14 @@ class ExchangeLoadoutShareRouteTest {
   @Test
   void theSpentLookups_tellWhenToAskAgain() throws Exception {
     when(relay.forward(eq(HttpMethod.POST), eq(BACKEND + OPEN), any(), any(), any()))
-        .thenReturn(new ExchangeRelay.Result(429, null, "RATE_LIMITED", "Spent."));
+        .thenReturn(
+            new ExchangeRelay.Result(
+                429, null, "RATE_LIMITED", "Spent.", new RefusalHints("17", null, List.of())));
 
     post(OPEN, "{\"code\":\"" + CODE + "\"}")
         .andExpect(status().isTooManyRequests())
         .andExpect(jsonPath("$.code").value("RATE_LIMITED"))
-        .andExpect(header().string(HttpHeaders.RETRY_AFTER, "60"));
+        .andExpect(header().string(HttpHeaders.RETRY_AFTER, "17"));
   }
 
   @Test

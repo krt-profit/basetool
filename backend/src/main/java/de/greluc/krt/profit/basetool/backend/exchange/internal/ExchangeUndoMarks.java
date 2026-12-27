@@ -22,8 +22,8 @@ package de.greluc.krt.profit.basetool.backend.exchange.internal;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeEntryRestorer.UndoScope;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeJournalRepository.UndoneMark;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeMarkTrail.Step;
-import de.greluc.krt.profit.basetool.backend.loadout.api.StoredLoadoutReader;
-import de.greluc.krt.profit.basetool.backend.loadout.api.StoredShipLoadouts;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutRevisionReader;
+import de.greluc.krt.profit.basetool.backend.loadout.api.ShipLoadoutRevisions;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
@@ -51,7 +51,7 @@ class ExchangeUndoMarks {
       BinaryOperator.maxBy(Comparator.comparingLong(ExchangeJournalEntry::getSeq));
 
   private final ExchangeJournalRepository journalRepository;
-  private final StoredLoadoutReader loadouts;
+  private final LoadoutRevisionReader loadouts;
 
   /**
    * Reads how earlier undos moved the marks of some ships.
@@ -99,7 +99,7 @@ class ExchangeUndoMarks {
     if (entries.isEmpty()) {
       return;
     }
-    Map<UUID, StoredShipLoadouts> now = loadouts.onShips(scope.member(), entries.keySet());
+    Map<UUID, ShipLoadoutRevisions> now = loadouts.onShips(scope.member(), entries.keySet());
     entries.forEach((ship, entry) -> {
       long before = scope.ships().activeVersionOf(ship);
       long found = Math.min(before, marksFrom.getOrDefault(ship, before));

@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
+import de.greluc.krt.profit.basetool.backend.loadout.api.StoredLoadout;
 import jakarta.persistence.LockModeType;
 import java.time.Instant;
 import java.util.Collection;
@@ -73,6 +74,20 @@ public interface LoadoutRepository extends JpaRepository<Loadout, UUID> {
   @Query(MARKS + " AND s.owner.id = :ownerId" + BY_SHIP)
   List<ShipLoadoutMark> findMarksHeldBy(
       @Param("ownerId") UUID ownerId, @Param("shipIds") Collection<UUID> shipIds);
+
+  /**
+   * Reads the loadouts of every ship of a member.
+   *
+   * @param ownerId the member's {@code app_user.id}
+   * @return the loadouts, the oldest first
+   */
+  @Query(
+      """
+      SELECT new de.greluc.krt.profit.basetool.backend.loadout.api.StoredLoadout(l.id, s.id, l.name)
+      FROM Loadout l JOIN Ship s ON s.id = l.shipId
+      WHERE s.owner.id = :ownerId ORDER BY l.createdAt, l.id
+      """)
+  List<StoredLoadout> findStoredOf(@Param("ownerId") UUID ownerId);
 
   /** One row per loadout aliased {@code l} with its ship. */
   String WITH_SHIP =
@@ -226,6 +241,17 @@ public interface LoadoutRepository extends JpaRepository<Loadout, UUID> {
             Collectors.toMap(LoadoutHeader::loadoutId, Function.identity(), (first, _) -> first))
         .values();
   }
+
+  /**
+   * Reads the headers of some loadouts of a member.
+   *
+   * @param ids the loadouts
+   * @param ownerId the member
+   * @return the headers of those that are on a ship of the member
+   */
+  @Query(HEADERS + " WHERE l.id IN :ids AND s.owner.id = :ownerId")
+  List<LoadoutHeader> findHeadersOfOwner(
+      @Param("ids") Collection<UUID> ids, @Param("ownerId") UUID ownerId);
 
   /**
    * Reads the type and the mark of some ships, those without a loadout included.

@@ -31,10 +31,13 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Stream;
 import lombok.With;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
@@ -48,7 +51,8 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param roundTrip whether the route ends at its first stop
  * @param startTerminalId the first stop, or {@code null} for the engine's choice
  * @param endTerminalId the last stop, or {@code null} for the engine's choice
- * @param objective what the search optimises, profit per hour when left out
+ * @param objective what the search optimises; left out it is profit per hour, or maximum profit
+ *     while a ship has no known drive
  * @param timeLimitMinutes the longest duration, only for maximum profit
  * @param minimumProfit the least profit in aUEC, only for fastest and required there
  * @param places where stops may lie
@@ -57,16 +61,19 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param commodities which commodities may be traded
  * @param offers how good data and ratings must be
  * @param avoided the jump connections and star systems the route must not take
+ * @param plannedRuns how often the route is to be flown on today's stock, once when left out
+ * @param stopTimes the stop times to compute with, or {@code null} for the member's own
  */
 public record RouteRequest(
-    @NotNull @NotEmpty @Size(max = RouteRequestLimits.MAX_SHIPS)
+    @With @NotNull @NotEmpty @Size(max = RouteRequestLimits.MAX_SHIPS)
         List<@NotNull @Valid RouteShipEntry> ships,
-    @Nullable @Min(RouteRequestLimits.MIN_STOPS) Integer maxStops,
+    @With @Nullable @Min(RouteRequestLimits.MIN_STOPS) @Max(RouteRequestLimits.MAX_STOPS)
+        Integer maxStops,
     boolean roundTrip,
-    @Nullable UUID startTerminalId,
-    @Nullable UUID endTerminalId,
-    RouteObjective objective,
-    @Nullable @Min(1) Integer timeLimitMinutes,
+    @With @Nullable UUID startTerminalId,
+    @With @Nullable UUID endTerminalId,
+    @With @Nullable RouteObjective objective,
+    @Nullable @Min(1) @Max(RouteRequestLimits.MAX_TIME_LIMIT_MINUTES) Integer timeLimitMinutes,
     @Nullable @Min(1) @Max(RouteRequestLimits.MAX_AUEC) Long minimumProfit,
     @Valid RoutePlaceFilters places,
     @With @Unmodifiable @Size(max = DtoConstraints.MAX_LISTED) Set<@NotNull UUID> forcedTerminalIds,
@@ -74,17 +81,59 @@ public record RouteRequest(
         Set<@NotNull UUID> excludedTerminalIds,
     @With @Valid RouteCommodityFilters commodities,
     @Valid RouteOfferFilters offers,
-    @Valid RouteAvoidances avoided) {
+    @With @Valid RouteAvoidances avoided,
+    @With @Min(1) @Max(RouteRequestLimits.MAX_RUNS) Integer plannedRuns,
+    @With @Nullable @Valid RouteStopTimes stopTimes) {
 
   /** Copies the lists and fills in what the request leaves out. */
   public RouteRequest {
-    objective = objective == null ? RouteObjective.PROFIT_PER_HOUR : objective;
     places = places == null ? RoutePlaceFilters.DEFAULT : places;
     forcedTerminalIds = RequestSets.copyOr(forcedTerminalIds, Set.of());
     excludedTerminalIds = RequestSets.copyOr(excludedTerminalIds, Set.of());
     commodities = commodities == null ? RouteCommodityFilters.DEFAULT : commodities;
     offers = offers == null ? RouteOfferFilters.DEFAULT : offers;
     avoided = avoided == null ? RouteAvoidances.DEFAULT : avoided;
+    plannedRuns = plannedRuns == null ? 1 : plannedRuns;
+  }
+
+  /**
+   * Makes a fresh form's request.
+   *
+   * @param ships the ships that fly
+   * @return the request with every default
+   */
+  @NotNull
+  public static RouteRequest fresh(@NotNull List<RouteShipEntry> ships) {
+    return new RouteRequest(
+        ships,
+        null,
+        false,
+        null,
+        null,
+        null,
+        null,
+        null,
+        RoutePlaceFilters.DEFAULT,
+        Set.of(),
+        Set.of(),
+        RouteCommodityFilters.DEFAULT,
+        RouteOfferFilters.DEFAULT,
+        RouteAvoidances.DEFAULT,
+        1,
+        null);
+  }
+
+  /**
+   * Names the entry of each ship that flies.
+   *
+   * @return as many entries as ships, in their order
+   */
+  @NotNull
+  @Unmodifiable
+  public List<RouteShipEntry> entryPerShip() {
+    return ships.stream()
+        .flatMap(entry -> Collections.nCopies(entry.ships(), entry).stream())
+        .toList();
   }
 
   /**
@@ -99,6 +148,25 @@ public record RouteRequest(
     return ships == null
         || ships.stream().filter(Objects::nonNull).mapToInt(RouteShipEntry::ships).sum()
             <= RouteRequestLimits.MAX_SHIPS;
+  }
+
+  /**
+   * Whether each hangar ship flies once.
+   *
+   * @return {@code true} when no two entries name the same hangar ship
+   */
+  @JsonIgnore
+  @Schema(hidden = true)
+  @AssertTrue(message = "A hangar ship flies only once")
+  public boolean isEachHangarShipOnce() {
+    if (ships == null) {
+      return true;
+    }
+    Set<UUID> named = new HashSet<>();
+    return ships.stream()
+        .filter(Objects::nonNull)
+        .flatMap(ship -> Stream.ofNullable(ship.hangarShipId()))
+        .allMatch(named::add);
   }
 
   /**
@@ -124,7 +192,7 @@ public record RouteRequest(
   @AssertTrue(
       message = "Fastest needs a minimum profit, and only maximum profit takes a time limit")
   public boolean isObjectiveBounded() {
-    return switch (objective) {
+    return switch (objective == null ? RouteObjective.PROFIT_PER_HOUR : objective) {
       case MAX_PROFIT -> minimumProfit == null;
       case PROFIT_PER_HOUR -> minimumProfit == null && timeLimitMinutes == null;
       case FASTEST -> minimumProfit != null && timeLimitMinutes == null;

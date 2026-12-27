@@ -261,4 +261,13 @@ public interface PatchChangeRepository extends JpaRepository<PatchChange, UUID> 
       @Param("actors") Collection<UUID> actors,
       @Param("cutoff") Instant cutoff,
       @Param("sentinel") UUID sentinel);
+
+  /**
+   * Finds the live time of the newest patch change that is live.
+   *
+   * @param now the time to ask for
+   * @return the live time, or nothing when none went live yet
+   */
+  @Query("SELECT max(p.liveAt) FROM PatchChange p WHERE p.liveAt <= :now")
+  Optional<Instant> findLatestLiveTime(@Param("now") Instant now);
 }

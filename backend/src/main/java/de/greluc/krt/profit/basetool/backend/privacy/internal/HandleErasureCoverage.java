@@ -192,6 +192,15 @@ public final class HandleErasureCoverage {
           removed("ship_loadout.erkul_url", "See ship_loadout.name."),
           removed("ship_loadout_note.note", "See ship_loadout.name."),
           removed(
+              "trade_route_saved.name",
+              "The member's saved trade routes are deleted with the account."),
+          removed("trade_route_saved.note", "See trade_route_saved.name."),
+          removed(
+              "trade_route_shared.name",
+              "The member's shared trade routes are deleted with the account."),
+          removed(
+              "trade_route_flight.source_name", "The member's flight is deleted with the account."),
+          removed(
               "loadout_share_report.reported_name",
               "The name of the reported loadout; a report goes with the account it is about."),
           byHand(
@@ -277,6 +286,10 @@ public final class HandleErasureCoverage {
           byHand("mission_objective.title", "Prose on a surviving mission."),
           byHand("mission_step.title", "Prose on a surviving mission."),
           byHand("mission_step.meta", "Prose on a surviving mission."),
+          byHand("trade_route_unit.name", "Name on a route owned by an org unit."),
+          byHand("trade_route_unit.note", "Note on a route owned by an org unit."),
+          byHand("trade_route_mission.name", "Name on a route of a surviving mission."),
+          byHand("trade_route_mission.note", "Note on a route of a surviving mission."),
           byHand("mission_template.name", "Name on a template owned by an org unit."),
           byHand("mission_template.description", "Prose on an org unit's mission template."),
           byHand("mission_template.meeting_point", "Prose on an org unit's mission template."),

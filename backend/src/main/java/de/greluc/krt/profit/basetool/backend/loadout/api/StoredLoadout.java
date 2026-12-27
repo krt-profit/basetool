@@ -19,41 +19,14 @@
 
 package de.greluc.krt.profit.basetool.backend.loadout.api;
 
-import java.util.Map;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Unmodifiable;
 
 /**
- * A loadout as it is stored now, told by its counters alone.
+ * A stored loadout by its name.
  *
- * @param id its id
- * @param label the counter of name and link
- * @param equipment the counter of slots, paint and assignments
- * @param notes the counter of each private note by the note's id, without its slot or text
+ * @param id the loadout
+ * @param shipId its ship
+ * @param name the name its owner gave it
  */
-public record StoredLoadout(
-    @NotNull UUID id, long label, long equipment, @NotNull @Unmodifiable Map<UUID, Long> notes) {
-
-  /**
-   * Copies the notes.
-   *
-   * @param id its id
-   * @param label the counter of name and link
-   * @param equipment the counter of slots, paint and assignments
-   * @param notes the counter of each private note
-   */
-  public StoredLoadout {
-    notes = Map.copyOf(notes);
-  }
-
-  /**
-   * Tells whether nobody wrote the loadout after a known state, its notes aside.
-   *
-   * @param counters the counters of that state
-   * @return whether both counters are the same
-   */
-  public boolean isAt(@NotNull LoadoutCounters counters) {
-    return label == counters.label() && equipment == counters.equipment();
-  }
-}
+public record StoredLoadout(@NotNull UUID id, @NotNull UUID shipId, @NotNull String name) {}

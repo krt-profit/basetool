@@ -41,4 +41,10 @@ ALTER TABLE exchange_client_capability ADD CONSTRAINT ck_exchange_client_capabil
     'exchange.catalog.ships.read',
     'exchange.catalog.loadouts.read',
     'exchange.catalog.starmap.read',
-    'exchange.catalog.shops.read'));
+    'exchange.catalog.shops.read',
+    'exchange.traderoutes.plan',
+    'exchange.traderoutes.read',
+    'exchange.traderoutes.write',
+    'exchange.traderoutes.fly',
+    'exchange.stopratings.read',
+    'exchange.stopratings.write'));

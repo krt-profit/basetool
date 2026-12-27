@@ -33,7 +33,6 @@ import de.greluc.krt.profit.basetool.backend.hangar.api.ShipsBusyException;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
-import de.greluc.krt.profit.basetool.backend.kernel.RateLimitExceededException;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutRefusedException;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutShared;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutSharing;
@@ -244,8 +243,6 @@ public class ExchangeLoadoutShareService {
       return lookup.open(code, caller.member());
     } catch (NotFoundException _) {
       throw ExchangeProblemException.shareNotFound();
-    } catch (RateLimitExceededException spent) {
-      throw ExchangeProblemException.shareLookupsSpent(spent);
     }
   }
 

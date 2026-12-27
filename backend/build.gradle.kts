@@ -49,6 +49,7 @@ dependencies {
   implementation(libs.flyway.core)
   implementation(libs.flyway.postgresql)
 
+  implementation(libs.ojalgo.core)
   implementation(libs.openpdf.core)
   implementation(libs.zstd.jni)
   implementation(libs.guava)
@@ -235,6 +236,19 @@ suiteTasks.configureEach {
       listOf("-Ddashboard.catalogue.update=" + dashboardCatalogueUpdate.get())
     },
   )
+}
+
+tasks.register<JavaExec>("measureRouteSearch") {
+  group = "verification"
+  description =
+    "Reports the run times of the trade route search; -ProuteMarket=<folder> takes stored UEX answers."
+  dependsOn(tasks.named("testClasses"))
+  classpath = sourceSets["test"].runtimeClasspath
+  mainClass.set(
+    "de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search.RouteSearchMeasurement",
+  )
+  args(providers.gradleProperty("routeMarket").getOrElse(""))
+  maxHeapSize = "1g"
 }
 
 tasks.register<Test>(moduleDocumentationTask) {

@@ -21,9 +21,14 @@
         min-width: 0;
     }
 
-    .profit-inputs__systems {
+    .profit-inputs__systems,
+    .profit-inputs__category {
         flex: 0 1 240px;
         min-width: 0;
+    }
+
+    .profit-inputs__switch {
+        min-height: 44px;
     }
 
     .profit-inputs .form-group > label,
@@ -151,6 +156,24 @@
         display: inline;
     }
 
+    .profit-table .profit-group th {
+        height: auto;
+        padding: 0.6rem var(--space-4);
+        background: var(--color-surface-input);
+        border-bottom: var(--border-hairline);
+        color: var(--color-text-strong);
+        font-size: var(--fs-sm);
+        font-weight: var(--fw-bold);
+        letter-spacing: normal;
+        text-align: left;
+        text-transform: none;
+        white-space: normal;
+    }
+
+    .profit-table tbody tr.profit-group:hover {
+        background: none;
+    }
+
     .profit-row--top {
         background: color-mix(in srgb, var(--color-primary) 6%, transparent);
     }
@@ -217,8 +240,18 @@
 
     @media (width <= 768px) {
         .profit-inputs__ship,
-        .profit-inputs__systems {
+        .profit-inputs__systems,
+        .profit-inputs__category {
             flex: 1 1 100%;
+        }
+
+        .profit-table tr.profit-group {
+            padding: 0;
+        }
+
+        .profit-table .profit-group th {
+            display: block;
+            width: 100%;
         }
 
         .profit-inputs__note {

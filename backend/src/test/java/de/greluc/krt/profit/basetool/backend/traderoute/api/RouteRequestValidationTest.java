@@ -22,6 +22,8 @@ package de.greluc.krt.profit.basetool.backend.traderoute.api;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
+import de.greluc.krt.profit.basetool.backend.travel.api.DriveSource;
+import de.greluc.krt.profit.basetool.backend.travel.api.QuantumDrive;
 import de.greluc.krt.profit.basetool.backend.travel.api.RouteAvoidances;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validation;
@@ -29,10 +31,14 @@ import jakarta.validation.Validator;
 import java.lang.reflect.RecordComponent;
 import java.time.Duration;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Set;
+import java.util.UUID;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.DeserializationFeature;
@@ -60,7 +66,8 @@ class RouteRequestValidationTest {
     assertThat(violations(request)).isEmpty();
     assertThat(request.maxStops()).isNull();
     assertThat(request.roundTrip()).isFalse();
-    assertThat(request.objective()).isEqualTo(RouteObjective.PROFIT_PER_HOUR);
+    assertThat(request.objective()).isNull();
+    assertThat(request.plannedRuns()).isOne();
     assertThat(request.timeLimitMinutes()).isNull();
     assertThat(request.minimumProfit()).isNull();
     assertThat(request.forcedTerminalIds()).isEmpty();
@@ -92,6 +99,7 @@ class RouteRequestValidationTest {
   @ValueSource(
       strings = {
         "\"maxStops\":2",
+        "\"plannedRuns\":100",
         "\"avoided\":{}",
         "\"avoided\":{\"starSystemIds\":[\"" + ID + "\"]}",
         "\"avoided\":{\"connections\":[{\"gatewayOrbitId\":\""
@@ -121,6 +129,9 @@ class RouteRequestValidationTest {
         "\"avoided\":{\"connections\":[{\"gatewayOrbitId\":\"" + ID + "\"}]}",
         "\"roundTrip\":true,\"endTerminalId\":\"" + ID + "\"",
         "\"startTerminalId\":\"" + ID + "\",\"endTerminalId\":\"" + ID + "\"",
+        "\"plannedRuns\":0",
+        "\"plannedRuns\":101",
+        "\"timeLimitMinutes\":90",
         "\"objective\":\"FASTEST\"",
         "\"objective\":\"FASTEST\",\"minimumProfit\":0",
         "\"objective\":\"FASTEST\",\"minimumProfit\":1,\"timeLimitMinutes\":90",
@@ -151,7 +162,14 @@ class RouteRequestValidationTest {
         "[" + SHIP + "]",
         "[{\"shipTypeId\":\"" + ID + "\",\"count\":10}]",
         "[{\"shipTypeId\":\"" + ID + "\",\"count\":9}," + SHIP + "]",
-        "[{\"hangarShipId\":\"" + ID + "\",\"reservedScu\":5,\"startingCapital\":0}]"
+        "[{\"hangarShipId\":\"" + ID + "\",\"reservedScu\":5,\"startingCapital\":0}]",
+        "[{\"hangarShipId\":\"" + ID + "\"},{\"hangarShipId\":\"" + OTHER + "\"}]",
+        "[{\"hangarShipId\":\"" + ID + "\",\"loadout\":{\"kind\":\"DEFAULT\"}}]",
+        "[{\"hangarShipId\":\""
+            + ID
+            + "\",\"loadout\":{\"kind\":\"STORED\",\"loadoutId\":\""
+            + OTHER
+            + "\"}}]"
       })
   @DisplayName("one to ten ships, of a type or from the hangar, are accepted")
   void oneToTenShipsAreAccepted(String ships) {
@@ -171,11 +189,71 @@ class RouteRequestValidationTest {
         "[{\"shipTypeId\":\"" + ID + "\",\"hangarShipId\":\"" + ID + "\"}]",
         "[{\"hangarShipId\":\"" + ID + "\",\"count\":2}]",
         "[{\"shipTypeId\":\"" + ID + "\",\"reservedScu\":-1}]",
-        "[{\"shipTypeId\":\"" + ID + "\",\"startingCapital\":-1}]"
+        "[{\"shipTypeId\":\"" + ID + "\",\"startingCapital\":-1}]",
+        "[{\"hangarShipId\":\"" + ID + "\"},{\"hangarShipId\":\"" + ID + "\"}]",
+        "[{\"shipTypeId\":\"" + ID + "\",\"loadout\":{\"kind\":\"ACTIVE\"}}]",
+        "[{\"hangarShipId\":\"" + ID + "\",\"loadout\":{}}]",
+        "[{\"hangarShipId\":\"" + ID + "\",\"loadout\":{\"kind\":\"STORED\"}}]",
+        "[{\"hangarShipId\":\""
+            + ID
+            + "\",\"loadout\":{\"kind\":\"ACTIVE\",\"loadoutId\":\""
+            + OTHER
+            + "\"}}]"
       })
   @DisplayName("no ship, more than ten, or an entry that names no single source is refused")
   void anInvalidShipListIsRefused(String ships) {
     assertThat(violations(readShips(ships))).isNotEmpty();
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "72,300000,1,30,true",
+    "0,300000,1,30,true",
+    "-1,300000,1,30,false",
+    "200001,300000,1,30,false",
+    "72,999,1,30,false",
+    "72,1e300,1,30,false",
+    "72,300000,0.5,30,false",
+    "72,300000,1e300,30,false",
+    "72,300000,1,3601,false"
+  })
+  @DisplayName("explicit values of a ship type are accepted within bounds that keep times finite")
+  void explicitValuesAreBounded(
+      int scu, double speed, double acceleration, double spoolUp, boolean accepted) {
+    QuantumDrive drive = new QuantumDrive(speed, 10, acceleration, acceleration, spoolUp, 5);
+    RouteShipValues values =
+        new RouteShipValues(
+            scu,
+            List.of(1, 32),
+            false,
+            new RouteShipDrive(null, DriveSource.LOADOUT, true, Set.of(), drive, null));
+
+    assertThat(validator.validate(entry(ID, null, values)).isEmpty()).isEqualTo(accepted);
+  }
+
+  @Test
+  @DisplayName("a hangar ship brings no explicit values, and a box is 1 to 32 SCU")
+  void misplacedOrImpossibleValuesAreRefused() {
+    RouteShipValues values = new RouteShipValues(72, List.of(), false, null);
+
+    assertThat(validator.validate(entry(ID, null, values))).isEmpty();
+    assertThat(validator.validate(entry(null, ID, values))).isNotEmpty();
+    assertThat(
+            validator.validate(entry(ID, null, new RouteShipValues(72, List.of(33), false, null))))
+        .isNotEmpty();
+  }
+
+  private static RouteShipEntry entry(
+      @Nullable String type, @Nullable String hangarShip, RouteShipValues values) {
+    return new RouteShipEntry(
+        type == null ? null : UUID.fromString(type),
+        null,
+        hangarShip == null ? null : UUID.fromString(hangarShip),
+        null,
+        0,
+        null,
+        null,
+        values);
   }
 
   @ParameterizedTest

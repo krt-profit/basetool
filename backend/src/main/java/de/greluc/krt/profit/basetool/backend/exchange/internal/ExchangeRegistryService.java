@@ -470,7 +470,7 @@ public class ExchangeRegistryService {
 
   /**
    * Refuses a capability set without the base capability, or with a capability without its {@link
-   * ExchangeCapability#getPartner() partner} (REQ-PATCH-052, REQ-LXCH-002).
+   * ExchangeCapability#getPartner() partner} (REQ-PATCH-052, REQ-LXCH-002, REQ-TXCH-002).
    *
    * @param capabilities the requested capabilities
    * @throws BadRequestException when {@code exchange.connect} is missing, or naming the first

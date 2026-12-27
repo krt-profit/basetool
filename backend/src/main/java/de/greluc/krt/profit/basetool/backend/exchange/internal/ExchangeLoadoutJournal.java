@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.exchange.internal;
 
 import de.greluc.krt.profit.basetool.backend.loadout.api.ActiveLoadoutDto;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutRevision;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutState;
-import de.greluc.krt.profit.basetool.backend.loadout.api.StoredLoadout;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -129,7 +129,7 @@ class ExchangeLoadoutJournal {
    * @param stored the loadout as it is now
    * @return whether it is; its notes are not looked at
    */
-  boolean isOwnLoadout(@NotNull List<ExchangeJournalEntry> group, @NotNull StoredLoadout stored) {
+  boolean isOwnLoadout(@NotNull List<ExchangeJournalEntry> group, @NotNull LoadoutRevision stored) {
     return !group.isEmpty()
         && read(group) instanceof Changed changed
         && changed.before() == null

@@ -102,8 +102,20 @@ class ExchangeRegistrySnapshotTest {
   }
 
   @Test
+  void switchingTheRouteToolOffIsARestrictionThatTouchesOnlyTheRouteTool() {
+    ExchangeRegistrySnapshot toolOn =
+        new ExchangeRegistrySnapshot(EnumSet.allOf(ExchangeSwitch.class), true, new TreeMap<>());
+    ExchangeRegistrySnapshot toolOff = allOnBut();
+
+    assertThat(ExchangeRegistrySnapshot.restricts(toolOn, toolOff)).isTrue();
+    assertThat(ExchangeRegistrySnapshot.restrictiveMerge(toolOn, toolOff)).isEqualTo(toolOff);
+    assertThat(ExchangeRegistrySnapshot.restrictiveMerge(toolOff, toolOn)).isEqualTo(toolOff);
+    assertThat(ExchangeRegistrySnapshot.restricts(toolOff, toolOn)).isFalse();
+  }
+
+  @Test
   void aMissingSettingsRowAndASwitchedOffSnapshotGrantNoSwitch() {
-    ExchangeRegistrySnapshot none = ExchangeRegistrySnapshot.of(null, List.of());
+    ExchangeRegistrySnapshot none = ExchangeRegistrySnapshot.of(null, true, List.of());
 
     assertThat(none).isEqualTo(allOnBut(ExchangeSwitch.values()));
     assertThat(ExchangeRegistrySnapshot.switchedOff(new TreeMap<>())).isEqualTo(none);
@@ -125,6 +137,7 @@ class ExchangeRegistrySnapshotTest {
     ExchangeRegistrySnapshot after =
         new ExchangeRegistrySnapshot(
             EnumSet.allOf(ExchangeSwitch.class),
+            false,
             new TreeMap<>(
                 Map.of(
                     "app",
@@ -162,7 +175,7 @@ class ExchangeRegistrySnapshotTest {
     if (!enabled) {
       on.remove(ExchangeSwitch.GLOBAL);
     }
-    return new ExchangeRegistrySnapshot(on, new TreeMap<>(Map.of("app", client)));
+    return new ExchangeRegistrySnapshot(on, false, new TreeMap<>(Map.of("app", client)));
   }
 
   /**
@@ -174,7 +187,7 @@ class ExchangeRegistrySnapshotTest {
   private static @NotNull ExchangeRegistrySnapshot allOnBut(@NotNull ExchangeSwitch... off) {
     Set<ExchangeSwitch> on = EnumSet.allOf(ExchangeSwitch.class);
     List.of(off).forEach(on::remove);
-    return new ExchangeRegistrySnapshot(on, new TreeMap<>());
+    return new ExchangeRegistrySnapshot(on, false, new TreeMap<>());
   }
 
   /**

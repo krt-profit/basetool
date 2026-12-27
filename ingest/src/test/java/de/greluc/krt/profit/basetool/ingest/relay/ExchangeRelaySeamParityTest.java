@@ -122,6 +122,13 @@ class ExchangeRelaySeamParityTest {
   }
 
   @Test
+  void theRouteToolsSwitchGatesTheSeamsTradeRouteFamilyWithoutAWait() {
+    assertThat(ExchangeRoutes.TRADE_ROUTES_PATH)
+        .isEqualTo(ExchangeSeam.GATEWAY_PREFIX + ExchangeSeam.TRADE_ROUTES_PATH);
+    assertThat(ExchangeRelay.retryAfterSeconds("TRADE_ROUTES_DISABLED")).isNull();
+  }
+
+  @Test
   void theRelayPassesAndTranslatesTheSeamsCodes() {
     assertRelayedCodes(ExchangeSeam.PASSED_THROUGH_CODES, ExchangeSeam.TRANSLATED_CODES);
     Map<String, String> otherTranslation = new HashMap<>(ExchangeSeam.TRANSLATED_CODES);
@@ -209,7 +216,7 @@ class ExchangeRelaySeamParityTest {
       assertReadDiffers(renamed, "clients.versekit." + field);
       read.add(field);
     }
-    assertThat(read).hasSize(16);
+    assertThat(read).hasSize(17);
     assertThat(UNREAD_REGISTRY_FIELDS.keySet()).isSubsetOf(ExchangeSeam.REGISTRY_DOCUMENT_FIELDS);
   }
 
@@ -273,7 +280,7 @@ class ExchangeRelaySeamParityTest {
    */
   private static void assertGateStatuses(@NotNull Map<String, Integer> expected) {
     assertThat(new TreeMap<>(ExchangeRelay.GATE_STATUSES))
-        .hasSize(10)
+        .hasSize(11)
         .isEqualTo(new TreeMap<>(expected));
     Set<String> gateConstants =
         Set.of(
@@ -281,6 +288,7 @@ class ExchangeRelaySeamParityTest {
             AreaSwitch.BANK.getCode(),
             AreaSwitch.JOB_ORDERS.getCode(),
             AreaSwitch.JOB_ORDER_WRITES.getCode(),
+            AreaSwitch.TRADE_ROUTES.getCode(),
             ExchangeRefusals.REGISTRY_UNAVAILABLE,
             ExchangeRefusals.CLIENT_NOT_ALLOWED,
             ExchangeRefusals.CLIENT_SUSPENDED,
@@ -313,7 +321,7 @@ class ExchangeRelaySeamParityTest {
     Map<String, String> routes = new TreeMap<>();
     ExchangeSeam.OPERATIONS.forEach(
         operation -> routes.put(operation.gateway(), operation.capability()));
-    assertThat(routes).as("one gateway route per relay operation").hasSize(75);
+    assertThat(routes).as("one gateway route per relay operation").hasSize(107);
     return routes;
   }
 
@@ -335,7 +343,7 @@ class ExchangeRelaySeamParityTest {
         scopes.add(route.capability());
       }
     }
-    assertThat(routes).hasSize(75).isEqualTo(new TreeMap<>(expected));
+    assertThat(routes).hasSize(107).isEqualTo(new TreeMap<>(expected));
     assertThat(scopes).doesNotContainAnyElementsOf(ExchangeSeam.ADDITIVE_SCOPES);
     scopes.addAll(ExchangeSeam.ADDITIVE_SCOPES);
     assertThat(scopes).isEqualTo(new TreeSet<>(ExchangeSeam.CAPABILITY_SCOPES));

@@ -104,6 +104,11 @@ class DataExportEndStateTest {
   @Autowired private OrgUnitRepository orgUnitRepository;
 
   private static final String GOLDEN = "/privacy/personal-data-export-end-state.json";
+  private static final String RATED_ROUTE =
+      """
+      {"stops": [{"danger": {"members": 3}, "bugs": null, "violations": ["DANGER", "EXCLUDED"],
+        "trades": [{"scu": 5, "availability": {"members": 2}}]}]}
+      """;
 
   private static final String SUBJECT = "ZzzExportSubjectZzz";
   private static final String OTHER = "ZzzExportOtherZzz";
@@ -355,6 +360,79 @@ class DataExportEndStateTest {
         "INSERT INTO member_active_org_unit (user_id, org_unit_id) VALUES (?, NULL)",
         other.getId());
 
+    jdbc.update(
+        "INSERT INTO trade_route_stop_overheads (user_id, city_overhead_minutes) VALUES (?, 7)", s);
+    jdbc.update(
+        "INSERT INTO trade_route_stop_overheads (user_id, city_overhead_minutes) VALUES (?, 9)",
+        other.getId());
+    UUID ratedTerminal = UUID.randomUUID();
+    jdbc.update("INSERT INTO terminal (id, name) VALUES (?, 'Rated Terminal')", ratedTerminal);
+    for (UUID keeper : List.of(s, other.getId())) {
+      jdbc.update(
+          "INSERT INTO trade_route_saved (id, user_id, name, note, last_opened_at, request, ships,"
+              + " route, data_version, title, stop_count, ship_count, profit) VALUES (?, ?,"
+              + " 'Saved run', 'Saved note', now(), '{}', '[]', CAST(? AS jsonb), 'v1', 'A → B', 2,"
+              + " 1, 1500)",
+          UUID.randomUUID(),
+          keeper,
+          RATED_ROUTE);
+      jdbc.update(
+          "INSERT INTO trade_route_shared (id, user_id, name, request, ships, route,"
+              + " data_version, title, stop_count, ship_count, profit) VALUES (?, ?,"
+              + " 'Shared run', '{}', '[]', '{}', 'v1', 'A → B', 2, 1, 1500)",
+          UUID.randomUUID(),
+          keeper);
+      jdbc.update(
+          "INSERT INTO trade_route_unit (id, owning_org_unit_id, contributor_id, name, note,"
+              + " snapshot_at, request, ships, route, data_version, title, stop_count, ship_count,"
+              + " profit) VALUES (?, ?, ?, 'Unit run', 'Unit note', now(), '{}', '[]', '{}', 'v1',"
+              + " 'A → B', 2, 1, 1500)",
+          UUID.randomUUID(),
+          Squadron.IRIDIUM_ID,
+          keeper);
+      jdbc.update(
+          "INSERT INTO trade_route_stop_rating (id, user_id, scale, terminal_id, rating,"
+              + " reported_at, report_day, origin) VALUES (?, ?, 'BUGS', ?, 2,"
+              + " TIMESTAMP '2954-03-01 12:00:00', DATE '2954-03-01', 'web')",
+          UUID.randomUUID(),
+          keeper,
+          ratedTerminal);
+      UUID flight = UUID.randomUUID();
+      jdbc.update(
+          "INSERT INTO trade_route_flight (id, user_id, source_kind, source_id, source_name,"
+              + " started_at, last_write_at, last_device, position_step, request, ships, route,"
+              + " data_version, planned_profit, start_id, start_job_id, start_route_index)"
+              + " VALUES (?, ?, 'SAVED', ?, 'Own run', now(), now(), 'PHONE', 1, '{}', '[]',"
+              + " '{\"marks\": []}', 'v1', 1500, ?, ?, 0)",
+          flight,
+          keeper,
+          UUID.randomUUID(),
+          UUID.randomUUID(),
+          UUID.randomUUID());
+      jdbc.update(
+          "INSERT INTO trade_route_flight_loading (id, flight_id, stop_index, ship_index,"
+              + " commodity_id, side, planned_scu, planned_price, actual_scu, actual_price)"
+              + " VALUES (?, ?, 0, 0, ?, 'PURCHASE', 10, 5000, 8, 5100)",
+          UUID.randomUUID(),
+          flight,
+          UUID.randomUUID());
+      jdbc.update(
+          "INSERT INTO trade_route_flight_plan (id, flight_id, edit_step, route_counter, request,"
+              + " route, data_version) VALUES (?, ?, 0, 1, '{}', '{}', 'v1')",
+          UUID.randomUUID(),
+          flight);
+      jdbc.update(
+          "INSERT INTO trade_route_flight_history (id, user_id, source_kind, outcome,"
+              + " stop_reached, stop_count, ship_count, title, earned_profit, planned_profit,"
+              + " ended_at, request, ships, route, loading_jobs, data_version, start_id) VALUES"
+              + " (?, ?, 'COMPUTED', 'FINISHED', 2, 2, 1, 'A → B', 1400, 1500, now(), '{}', '[]',"
+              + " '{}', '[]', 'v1', ?)",
+          UUID.randomUUID(),
+          keeper,
+          UUID.randomUUID());
+      seedMissionFlightTick(keeper);
+    }
+
     Role role = new Role();
     role.setName("ZZZ Export Role");
     role.setCode("ZZZ_EXPORT_ROLE");
@@ -370,6 +448,37 @@ class DataExportEndStateTest {
         "ZXL",
         s);
     ownActs.identity();
+  }
+
+  /** Seeds the running flight of a mission's fleet with one job a member ticked. */
+  private void seedMissionFlightTick(UUID member) {
+    UUID mission = UUID.randomUUID();
+    UUID route = UUID.randomUUID();
+    UUID flight = UUID.randomUUID();
+    jdbc.update(
+        "INSERT INTO mission (id, name, version, status) VALUES (?, 'Fleet haul', 0, 'PLANNED')",
+        mission);
+    jdbc.update(
+        "INSERT INTO trade_route_mission (id, mission_id, order_index, name, snapshot_at, fleet,"
+            + " request, ships, route, data_version, title, stop_count, ship_count, profit)"
+            + " VALUES (?, ?, 0, 'Haul', now(), '[]', '{}', '[]', '{}', 'v1', 'A → B', 2, 1, 10)",
+        route,
+        mission);
+    jdbc.update(
+        "INSERT INTO trade_route_flight (id, mission_route_id, source_kind,"
+            + " started_at, last_write_at, position_step, request, ships, route, data_version,"
+            + " planned_profit) VALUES (?, ?, 'MISSION', now(), now(), 0, '{}', '[]', '{}',"
+            + " 'v1', 10)",
+        flight,
+        route);
+    jdbc.update(
+        "INSERT INTO trade_route_flight_loading (id, flight_id, stop_index, ship_index,"
+            + " commodity_id, side, planned_scu, planned_price, actual_scu, actual_price,"
+            + " ticked_by) VALUES (?, ?, 0, 0, ?, 'PURCHASE', 20, 7000, 19, 7100, ?)",
+        UUID.randomUUID(),
+        flight,
+        UUID.randomUUID(),
+        member);
   }
 
   /**

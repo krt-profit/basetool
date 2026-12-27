@@ -187,6 +187,22 @@ test('a dialog that asks names its cancel button', () => {
     assert.deepEqual(nameless, []);
 });
 
+test('the first quiet button of a route dialog closes it', () => {
+    const acting = [];
+    let feet = 0;
+    for (const [file, text] of TEMPLATES) {
+        if (!file.startsWith('traderoute')) continue;
+        for (const [, , foot] of text.matchAll(PARTS)) {
+            const quiet = foot.match(/<button\b[^>]*"btn btn-ghost[ "][^>]*>/)?.[0];
+            if (!quiet) continue;
+            feet += 1;
+            if (!quiet.includes('data-trigger="close-modal-display"')) acting.push(quiet);
+        }
+    }
+    assert.ok(feet > 10, `only ${feet} route dialogs found`);
+    assert.deepEqual(acting, []);
+});
+
 /** The cancel button of a foot, when the template gives it the first focus. */
 const SAFE = /<button\b[^>]*btn-ghost" autofocus/;
 

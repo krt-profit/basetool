@@ -38,9 +38,9 @@ import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutBatch;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutFormer;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutRestoration;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutRestorer;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutRevision;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutState;
-import de.greluc.krt.profit.basetool.backend.loadout.api.StoredLoadout;
-import de.greluc.krt.profit.basetool.backend.loadout.api.StoredShipLoadouts;
+import de.greluc.krt.profit.basetool.backend.loadout.api.ShipLoadoutRevisions;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -175,7 +175,7 @@ class ExchangeLoadoutUndo {
    */
   private record Target(
       @NotNull UUID shipId,
-      @NotNull Map<UUID, StoredLoadout> held,
+      @NotNull Map<UUID, LoadoutRevision> held,
       @Nullable Long activeVersion,
       @NotNull ExchangeMarkTrail trail,
       boolean setBack) {
@@ -211,7 +211,7 @@ class ExchangeLoadoutUndo {
                   Collectors.toMap(
                       RestoredLoadout::formerId,
                       loadout ->
-                          new StoredLoadout(
+                          new LoadoutRevision(
                               loadout.id(),
                               loadout.labelVersion(),
                               loadout.equipmentVersion(),
@@ -223,13 +223,13 @@ class ExchangeLoadoutUndo {
 
     private static @NotNull Target of(
         @NotNull UUID shipId,
-        @NotNull StoredShipLoadouts stored,
+        @NotNull ShipLoadoutRevisions stored,
         @NotNull ExchangeMarkTrail trail,
         boolean setBack) {
       return new Target(
           shipId,
           stored.loadouts().stream()
-              .collect(Collectors.toMap(StoredLoadout::id, Function.identity())),
+              .collect(Collectors.toMap(LoadoutRevision::id, Function.identity())),
           stored.activeVersion(),
           trail,
           setBack);
@@ -298,7 +298,7 @@ class ExchangeLoadoutUndo {
 
     private void restoreStanding(
         @NotNull UUID shipId, @NotNull ShipWrites writes, boolean setBack) {
-      StoredShipLoadouts stored = scope.ships().storedOn(shipId);
+      ShipLoadoutRevisions stored = scope.ships().storedOn(shipId);
       if (stored == null) {
         leave(writes, ExchangeUndoSkipReason.GONE);
       } else {
@@ -346,7 +346,7 @@ class ExchangeLoadoutUndo {
         LoadoutState before = changed.before();
         LoadoutState after = changed.after();
         LoadoutState deleted = changed.deleted();
-        StoredLoadout held = after == null ? null : target.held().get(after.id());
+        LoadoutRevision held = after == null ? null : target.held().get(after.id());
         if (after != null && (held == null || !held.isAt(after.counters()))) {
           decide(changed, ExchangeUndoSkipReason.CHANGED_AFTERWARDS);
         } else if (before != null) {

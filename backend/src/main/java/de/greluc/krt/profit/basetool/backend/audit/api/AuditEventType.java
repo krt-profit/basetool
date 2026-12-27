@@ -51,6 +51,7 @@ public sealed interface AuditEventType
         CatalogueAuditEventType,
         PatchChangeAuditEventType,
         ReputationAuditEventType,
+        TradeRouteAuditEventType,
         LoadoutAuditEventType {
 
   /**
@@ -129,6 +130,7 @@ public sealed interface AuditEventType
         case CATALOGUE -> List.of(CatalogueAuditEventType.values());
         case PATCH_CHANGE -> List.of(PatchChangeAuditEventType.values());
         case REPUTATION -> List.of(ReputationAuditEventType.values());
+        case TRADE_ROUTE -> List.of(TradeRouteAuditEventType.values());
         case LOADOUT -> List.of(LoadoutAuditEventType.values());
       };
     }

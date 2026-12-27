@@ -118,6 +118,26 @@ requires it and duplicating it into further files spreads personal data for no g
   choices, no free text),
   `member_active_org_unit` (the member's last chosen active org unit, or none for all of their
   units; exported, erased with the account, REQ-ORG-031),
+  `trade_route_stop_overheads` (the member's own stop times for trade routes in minutes per kind of
+  place, no free text; exported, erased with the account, REQ-TRADE-027),
+  `trade_route_saved` (a member's saved trade routes with name and note, both free text; exported,
+  erased with the account; the admin name search names the member of a hit in a note and never shows
+  its text, REQ-TRADE-080, REQ-TRADE-081),
+  `trade_route_shared` (frozen copies of trade routes the member shares by code, with a name in free
+  text that recipients read, without a hangar ship or a loadout; exported, deleted when the member
+  ends the share or with the account, REQ-TRADE-087, REQ-TRADE-092),
+  `trade_route_stop_rating` (the member's reports about the danger of a place, the bugs of a terminal
+  and the availability of a commodity, with time and origin, no free text; a corrected report keeps the
+  value it replaced until it no longer counts; other members, admins included, read only aggregates,
+  and those only while at least 3 members report the object, their distribution only from 5 on; an
+  admin reset names the number of reports only from 3 members on; exported, erased with the account,
+  else at the latest 120 days after the report, REQ-TRADE-117, REQ-TRADE-118, REQ-TRADE-120,
+  REQ-TRADE-123, REQ-TRADE-125),
+  `trade_route_flight`, `trade_route_flight_loading` and `trade_route_flight_plan` (the one trade route
+  a member flies at a time, with its progress, the traded quantities and prices and the edit steps, no
+  free text; exported, ended after 7 days without a write, erased with the account, REQ-TRADE-133),
+  `trade_route_flight_history` (the flights a member ended, without stop or leg times, no free text; at
+  most 100, deleted by the member, after 90 days or with the account; exported, REQ-TRADE-150),
   `material_exchange_*`, `material_claim`,
   `announcement`.
 - **Transient only:** while a member has a mission open, the frontend shares their handle and the
@@ -378,6 +398,19 @@ and a granted erasure request clears matching names (REQ-SEC-062).
   Basetool. The client keeps job-order data of every kind at most 7 days, outside cloud-synced
   folders, never in a backup or diagnostics and never forwarded, as its approval requires
   (REQ-OXCH-010).
+  For trade routes (ADR-0475, REQ-TXCH-001…021), a client approved for `exchange.traderoutes.plan`
+  computes and edits routes for the member and reads the member's own stop times and convoy
+  surcharges; with `exchange.traderoutes.read` it receives the member's saved routes with name and
+  note and opens a route by a share code, which names nobody; with `exchange.traderoutes.write` it
+  saves, renames, replaces and deletes the member's saved routes, audited with the client's id
+  and without name or note. With `exchange.stopratings.read` it receives the stop ratings as
+  aggregates that name nobody, none below 3 members and no distribution below 5, and the member's
+  own reports; with `exchange.stopratings.write` it makes and deletes the member's own reports. With `exchange.traderoutes.fly` it reads and changes
+  the one route the member flies and reads and deletes entries of their flight history; the flight
+  stores the client that wrote last, and no answer shows it. A report stores the client it came through; no answer
+  shows it. A counter per client, member and day of the started route jobs is kept beside the
+  write-quota counter. Of another member only the content of a route shared by code leaves the
+  Basetool.
 - **Legal basis:** Art. 6(1)(b) for the transfer the member asked for and the connection records;
   Art. 6(1)(f) for the journal and the audit attribution (detecting misuse, undoing it), and for
   other people's bank data on a client (coordinating the bank's work; the name withholding is

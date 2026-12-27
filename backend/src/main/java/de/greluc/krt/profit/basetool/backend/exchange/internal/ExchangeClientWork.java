@@ -19,8 +19,8 @@
 
 package de.greluc.krt.profit.basetool.backend.exchange.internal;
 
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutRevision;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutSharing;
-import de.greluc.krt.profit.basetool.backend.loadout.api.StoredLoadout;
 import de.greluc.krt.profit.basetool.backend.sharing.api.ShareCodes;
 import de.greluc.krt.profit.basetool.backend.sharing.api.ShareKind;
 import java.util.Collection;
@@ -61,7 +61,9 @@ class ExchangeClientWork {
    */
   @NotNull
   OthersWork othersOf(
-      @NotNull UUID member, @NotNull String clientId, @NotNull Collection<StoredLoadout> loadouts) {
+      @NotNull UUID member,
+      @NotNull String clientId,
+      @NotNull Collection<LoadoutRevision> loadouts) {
     if (loadouts.isEmpty()) {
       return OthersWork.NONE;
     }
@@ -106,10 +108,10 @@ class ExchangeClientWork {
   }
 
   private static @NotNull Set<UUID> idsOf(
-      @NotNull Collection<StoredLoadout> loadouts, @NotNull Predicate<StoredLoadout> wanted) {
+      @NotNull Collection<LoadoutRevision> loadouts, @NotNull Predicate<LoadoutRevision> wanted) {
     return loadouts.stream()
         .filter(wanted)
-        .map(StoredLoadout::id)
+        .map(LoadoutRevision::id)
         .collect(Collectors.toUnmodifiableSet());
   }
 

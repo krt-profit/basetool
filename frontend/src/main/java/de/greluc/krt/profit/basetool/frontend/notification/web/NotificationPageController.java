@@ -424,7 +424,7 @@ public class NotificationPageController {
       Locale locale,
       NotificationTargets.@org.jetbrains.annotations.NotNull Viewer viewer) {
     String href =
-        NotificationTargets.targetOf(dto.type(), dto.entityType(), dto.entityId(), viewer);
+        NotificationTargets.targetOf(dto.type(), NotificationTargets.Subject.of(dto), viewer);
     String unitLabel = unitLabel(dto, locale);
     UUID activeUnit = ActiveSquadronContext.get();
     String hint =

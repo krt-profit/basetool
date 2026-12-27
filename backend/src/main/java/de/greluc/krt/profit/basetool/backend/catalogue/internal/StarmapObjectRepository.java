@@ -167,6 +167,14 @@ public interface StarmapObjectRepository extends JpaRepository<StarmapObject, UU
   Optional<StarmapObject> findByP4kUuid(UUID p4kUuid);
 
   /**
+   * Finds objects by their GUIDs in the game files.
+   *
+   * @param p4kUuids the GUIDs
+   * @return the known objects
+   */
+  List<StarmapObject> findByP4kUuidIn(Collection<UUID> p4kUuids);
+
+  /**
    * Finds the objects of a set of ids.
    *
    * @param ids the ids

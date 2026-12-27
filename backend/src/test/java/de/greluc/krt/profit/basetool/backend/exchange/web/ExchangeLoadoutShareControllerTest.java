@@ -25,6 +25,7 @@ import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeLoadout
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -61,6 +62,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.web.FilterChainProxy;
@@ -247,14 +249,16 @@ class ExchangeLoadoutShareControllerTest {
 
     open(UNKNOWN_CODE)
         .andExpect(status().isTooManyRequests())
-        .andExpect(jsonPath("$.code").value("RATE_LIMITED"));
+        .andExpect(header().exists(HttpHeaders.RETRY_AFTER))
+        .andExpect(jsonPath("$.code").value("RATE_LIMIT_EXCEEDED"));
     takeOver(UNKNOWN_CODE, "shipId", ship, null)
         .andExpect(status().isTooManyRequests())
-        .andExpect(jsonPath("$.code").value("RATE_LIMITED"));
+        .andExpect(header().exists(HttpHeaders.RETRY_AFTER))
+        .andExpect(jsonPath("$.code").value("RATE_LIMIT_EXCEEDED"));
   }
 
   @Test
-  void aRoutesCode_opensNothing_whileNoModuleOwnsRoutes() throws Exception {
+  void theCodeOfARouteThatIsGone_opensNothing() throws Exception {
     String code =
         transactions.execute(_ ->
             shareCodes.share(new ShareTarget(ShareKind.ROUTE, UUID.randomUUID()), owner).value());

@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.orgunit.api;
 import de.greluc.krt.profit.basetool.backend.kernel.OrgUnitKind;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionParticipantDto;
 import java.util.UUID;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * Minimal org-unit reference for rendering a badge, embedded as a list in {@link
@@ -32,4 +33,5 @@ import java.util.UUID;
  * @param shorthand the short handle shown on the chip; may be {@code null}
  * @param kind distinguishes a Staffel from a Spezialkommando
  */
-public record OrgUnitReferenceDto(UUID id, String name, String shorthand, OrgUnitKind kind) {}
+public record OrgUnitReferenceDto(
+    UUID id, String name, @Nullable String shorthand, OrgUnitKind kind) {}

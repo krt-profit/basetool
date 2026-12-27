@@ -223,6 +223,27 @@ public class SyncReportService {
   }
 
   /**
+   * Replaces what the last run of a UEX aggregate found of one kind. For a sync that runs so often
+   * that keeping each run's findings would push the other UEX runs out of the retention.
+   *
+   * @param runId the current run's id (from {@link #beginRun()})
+   * @param eventType the kind of finding
+   * @param aggregate the aggregate the findings concern
+   * @param findings what this run found, empty when nothing
+   */
+  @Transactional
+  public void replaceUexFindings(
+      @NotNull UUID runId,
+      @NotNull SyncEventType eventType,
+      @NotNull String aggregate,
+      @NotNull List<SyncFinding> findings) {
+    repository.deleteFindings(SyncSourceSystem.UEX, eventType, aggregate);
+    for (SyncFinding finding : findings) {
+      logUexEvent(runId, eventType, aggregate, null, finding.externalName(), finding.detail());
+    }
+  }
+
+  /**
    * Records a UEX or SC Wiki value that differs from the value the P4K leads on a P4K-known row,
    * which keeps its value (REQ-P4K-020); a value that {@link P4kFields#agrees} with the P4K value
    * is no finding.

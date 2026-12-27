@@ -440,6 +440,18 @@ class LiveSyncWebSocketHandlerTest {
   }
 
   @Test
+  void deliverFromFanout_missionRoom_relaysTheFlightToWhoeverWasAdmitted() throws Exception {
+    String topic = missionTopic();
+    FakeSession crew = openSubscribed(topic, oidcUser("user-1", "Alice"));
+    crew.sent.clear();
+
+    handler.deliverFromFanout(topic, List.of("flight"));
+
+    assertThat(sectionsOf(lastBroadcast(crew))).containsExactly("flight");
+    verify(authorizer).authorize(eq(LiveSyncTopic.parse(topic)), any(), any(), any(), any(), any());
+  }
+
+  @Test
   void broadcasts_countSnapshotAndChangedRelayFrames() throws Exception {
     String topic = missionTopic();
     openSubscribed(topic, oidcUser("user-2", "Bob"));

@@ -1698,9 +1698,11 @@ reports.
   `basetool_scheduled_job_last_success_timestamp_seconds{task}` gauge,
   `basetool_scheduled_job_enabled{task}` gauge and — for the jobs that
   process a countable batch — `basetool_scheduled_job_items_total{task}` counter for the
-  twenty-three wrapped jobs (`user_sync`, `notification_retention`, `notification_timed`, `default_blueprint_provisioning`,
+  twenty-seven wrapped jobs (`user_sync`, `notification_retention`, `notification_timed`, `default_blueprint_provisioning`,
   `rejected_registration_retention`, `audit_retention`,
-  `bank_ledger_integrity`, `job_order_integrity`, `uex_sync`, `uex_jump_point_sync`, `uex_distance_sync`, `scwiki_sync`, `loaner_matrix_sync`,
+  `bank_ledger_integrity`, `job_order_integrity`, `uex_sync`, `uex_price_sync`, `uex_jump_point_sync`, `uex_distance_sync`, `scwiki_sync`,
+  `stop_rating_cleanup`, `traderoute_flight_cleanup`,
+  `loaner_matrix_sync`,
   `loaner_reconcile`, `loadout_status_recheck`, `business_metrics`,
   `exchange_registry_reconcile`, `exchange_change_retention`, `exchange_connection_retention`, `name_retention`,
   `erasure_register`, `job_order_exchange_fingerprint`, `job_order_exchange_window`, `loadout_report_cleanup`) via `TaskMetrics` (`record`
@@ -1724,14 +1726,14 @@ reports.
   annotation marks the cutover). The last-success gauge is the source of the
   staleness alerts — `UserSyncStale` (`user_sync`, > 26h — daily 05:00 cadence, see
   `app.keycloak.sync.cron`), `ExternalSyncStale` (the UEX and SC Wiki catalogue syncs, more than
-  48 h; the weekly RSI loaner article read stays out of it and out of `ScheduledJobStale`, see the
+  48 h; the hourly commodity prices have `TradeRoutePriceSyncStale`, more than 3 h, REQ-OBS-028; the weekly RSI loaner article read stays out of it and out of `ScheduledJobStale`, see the
   `LoanerMatrixReadStale` bullet below),
   `ScheduledJobStale` (`notification_retention` / `default_blueprint_provisioning` /
   `rejected_registration_retention` / `audit_retention` / `exchange_change_retention` /
   `exchange_connection_retention` / `name_retention` / `erasure_register` /
   `job_order_exchange_window` / `loaner_reconcile` / `exchange_catalog_snapshot_build` /
-  `exchange_catalog_snapshot_retention` / `uex_jump_point_sync` / `uex_distance_sync` /
-  `loadout_report_cleanup`, > 26 h),
+  `exchange_catalog_snapshot_retention` / `uex_jump_point_sync` / `uex_distance_sync` / `stop_rating_cleanup` /
+  `traderoute_flight_cleanup` / `loadout_report_cleanup`, > 26 h),
   `BankLedgerIntegritySweepStale` (`bank_ledger_integrity`, > 6 h, **critical** — while stale the
   violations gauge freezes and `BankLedgerIntegrityViolation` cannot fire),
   `JobOrderIntegritySweepStale` (`job_order_integrity`, > 6 h — same frozen-gauge trap for
@@ -2261,8 +2263,8 @@ reports.
   the zero registrations). The label is bounded by the registry, never by what a caller sends. The
   operations dashboard shows both per client beside the budget, and `ExchangeClientRefusalsSpike`
   (warning, 10 m) fires when one registered client is refused more than 30 times in 15 minutes for
-  anything but its own limits (`rate_limited`, `quota_exceeded`, `idempotency_in_progress`)
-  (REQ-XCH-028).
+  anything but its own limits and busy slots (`rate_limited`, `quota_exceeded`,
+  `idempotency_in_progress`, `relay_busy`, `daily_cap`, `exchange_slot_busy`) (REQ-XCH-028).
 - `basetool_exchange_clients{status}` gauge (backend) — the registry clients per status (`ACTIVE`,
   `SUSPENDED`), registered at zero for both. It is refreshed from the registry snapshot the mirror
   sync already reads — at startup, by the 60-second reconcile and after every committed registry
@@ -2293,7 +2295,9 @@ reports.
   `client_suspended`, `installation_revoked`, `client_revoked`, `scope_missing`,
   `client_version_unsupported`, `rate_limited`, `quota_exceeded`, `service_unavailable`,
   `idempotency_key_missing`, `idempotency_key_reused`, `idempotency_in_progress`,
-  `exchange_budget_exhausted`, `relay_busy` — registered at zero (REQ-XCH-028).
+  `exchange_budget_exhausted`, `relay_busy`, and for the trade routes `daily_cap` (the gateway's cap
+  on job starts) and `exchange_slot_busy` (the backend's busy search slot, counted by the relay;
+  REQ-TXCH-020) — registered at zero (REQ-XCH-028).
   `basetool_ingest_exchange_mass_changes_staged_total{client_id}` counts change sets the
   mass-change guard held back and the gateway staged for the member's confirmation (REQ-XCH-021;
   panel 74 of the operations dashboard).
@@ -2496,8 +2500,11 @@ reports.
 - `basetool_exchange_gate_refused_total{reason}` counter for every exchange-layer request the
   backend's `ExchangeGate` refused (`not_relayed` / `switch_off` / `client_unknown` /
   `client_suspended` / `scope_missing` / `installation_revoked` / `client_revoked` /
-  `revocations_unreadable`), registered at zero. The gateway checks first, so a
-  sustained rate means the two disagree: `ExchangeGateRefusing` (warning, 15 m). Each refusal of a
+  `revocations_unreadable` / `trade_route_switch_off` / `trade_route_not_permitted` /
+  `further_scope_missing`), registered at zero. The gateway checks first, so a
+  sustained rate means the two disagree: `ExchangeGateRefusing` (warning, 15 m). The alert leaves out
+  the two reasons only the backend can decide, a member without the route tool's role and a body
+  that needs a second scope (REQ-TXCH-001, REQ-TXCH-002). Each refusal of a
   relayed request answers the gateway gate's own code for it, which the relay passes to the client
   unchanged, so it is counted as the relay's `refused` outcome, not as `failed` (REQ-XCH-025). The relay's
   own refusals join `basetool_on_behalf_of_refused_total` as `forged_exchange_header`,
@@ -2582,6 +2589,9 @@ reports.
 - The `REPUTATION` audit domain ([REQ-REP-004](member-reputation.md#req-rep-004--the-audit-area-ruf))
   is excluded from `AuditDomainSilenceAnomaly`: members record a standing when they choose to, so a
   quiet month is normal (`audit_domain_silence_alerts_quiet_month_test.yml`).
+- The `TRADE_ROUTE` audit domain ([REQ-TRADE-170](trade-routes.md#req-trade-170--saved-shared-and-unit-routes-the-switch-and-the-rating-admin-are-audited-in-trade_route))
+  is excluded from `AuditDomainSilenceAnomaly`: the route tool's switch is off by default, so a quiet
+  month is normal (`audit_domain_silence_alerts_quiet_month_test.yml`).
 - The `LOADOUT` audit domain (REQ-LOADOUT-045) is excluded from `AuditDomainSilenceAnomaly` for the
   same reason: members change loadouts when they choose to.
 - `basetool_reputation_standings` gauge, sampled by the reputation module's `BusinessGaugeSource`
@@ -2852,7 +2862,7 @@ the role tab's `member`,
 `hangar_own` and `blueprints_own`, the personal loadouts room `loadouts_own`, the room of a shared loadout `loadout_share`, the room of a mission's loadouts `mission_loadouts` and the admin room `loadout_admin` (REQ-LOADOUT-048), the personal standings room `reputation_own` (REQ-REP-006), the unit standings room `reputation_units` (REQ-REP-007), the unit template room `mission_templates` (REQ-MISSION-035),
 and the unit hangar rooms `hangar_unit` and `hangar_units`,
 ADR-0260, the admin dashboard room `admin_dashboard`, ADR-0328, the member catalogue room
-`catalogue`, the admin starmap, shops and P4K import room `catalogue_admin`, the owner rooms `supply_needs`, `supply_donations` and `purchasing_deals`, and the admin patch-change room `patch_change` of REQ-PATCH-008), and
+`catalogue`, the admin starmap, shops and P4K import room `catalogue_admin`, the owner rooms `supply_needs`, `supply_donations` and `purchasing_deals`, the admin patch-change room `patch_change` of REQ-PATCH-008, and the route tool's rooms `traderoutes_own`, `traderoutes_unit`, `traderoutes_units` and `traderoutes_data` of REQ-TRADE-183, REQ-TRADE-184 and REQ-TRADE-186), and
 the meter names stay put — a rename would break the `07` panels and this alert set.
 
 The backend and frontend share the `catalogue` section allow-list. Committed source changes publish
@@ -5461,8 +5471,9 @@ REQ-OBS-011, REQ-OBS-012 · **Issues:** #3109
 
 ### REQ-OBS-028 — The route tool is measured and alerted
 
-> [!note] Built so far: the jobs `uex_jump_point_sync` and `uex_distance_sync` with their legs in
-> `ScheduledJobStale`; everything else is specified only. The route tool's own spec holds the rules
+> [!note] Built so far: the jobs `uex_price_sync` with `TradeRoutePriceSyncStale`,
+> `uex_jump_point_sync` and `uex_distance_sync` with their legs in `ScheduledJobStale`, the job
+> `stop_rating_cleanup` and `traderoute_flight_cleanup` with their legs, the flight counters, and the `TRADE_ROUTE` exclusion of the audit silence alert; everything else is specified only. The route tool's own spec holds the rules
 > ([`trade-routes.md`](trade-routes.md), REQ-TRADE-177…182); this entry is the map the monitoring
 > plane reads them from.
 

@@ -94,6 +94,7 @@ class NoStoreApiScopesTest {
         "/api/v1/starmap/places",
         "/api/v1/starmap/places/stock",
         "/api/v1/terms/status",
+        "/api/v1/trade-routes/jobs/00000000-0000-4000-8000-000000000000",
         "/api/v1/supply/needs",
         "/api/v1/purchasing/deals",
         "/api/v1/navigation/preferences",
@@ -210,7 +211,7 @@ class NoStoreApiScopesTest {
         .as(
             "the number of no-store families. Raise it here when you add one, and add the path to"
                 + " sensitiveFamiliesMatch in the same change")
-        .isEqualTo(44);
+        .isEqualTo(45);
     assertThat(NoStoreApiScopes.revalidateFamilies()).hasSize(30);
   }
 }

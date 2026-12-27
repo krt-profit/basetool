@@ -23,7 +23,7 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeUndoResul
 import de.greluc.krt.profit.basetool.backend.hangar.api.HeldLoaner;
 import de.greluc.krt.profit.basetool.backend.hangar.api.HeldShipRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipCommands;
-import de.greluc.krt.profit.basetool.backend.loadout.api.StoredLoadoutReader;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutRevisionReader;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -49,7 +49,7 @@ class ExchangeUndoLoaners {
       Comparator.comparing(LostLoadout::shipType).thenComparing(LostLoadout::loadout);
 
   private final HeldShipRepository ships;
-  private final StoredLoadoutReader loadouts;
+  private final LoadoutRevisionReader loadouts;
   private final ShipCommands shipCommands;
 
   /**

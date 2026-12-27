@@ -24,8 +24,8 @@ import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipCommands;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutBatch;
-import de.greluc.krt.profit.basetool.backend.loadout.api.StoredLoadoutReader;
-import de.greluc.krt.profit.basetool.backend.loadout.api.StoredShipLoadouts;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutRevisionReader;
+import de.greluc.krt.profit.basetool.backend.loadout.api.ShipLoadoutRevisions;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -42,7 +42,7 @@ class ExchangeUndoShipLocks {
   private final ShipCommands shipCommands;
   private final HeldShipRepository ships;
   private final ShipRepository shipRepository;
-  private final StoredLoadoutReader loadouts;
+  private final LoadoutRevisionReader loadouts;
   private final ExchangeClientWork clientWork;
   private final LoadoutBatch batch;
 
@@ -85,7 +85,7 @@ class ExchangeUndoShipLocks {
     }
     batch.holdMarks(locked);
     List<UUID> held = locked.stream().filter(shipIds::contains).toList();
-    Map<UUID, StoredShipLoadouts> stored = loadouts.onShips(member, held);
+    Map<UUID, ShipLoadoutRevisions> stored = loadouts.onShips(member, held);
     return new ExchangeUndoShips(
         stored,
         clientWork.othersOf(
