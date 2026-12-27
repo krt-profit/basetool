@@ -48,7 +48,7 @@ record P4kPlacedBlueprint(
   /**
    * Lists the items the stored blueprints of each produced item are linked to (REQ-P4K-054): those
    * the listed blueprints stand for, and those the run keeps whose stored item GUID stays: no
-   * listed blueprint stands for them, or its item cannot be read.
+   * listed blueprint stands for them, or its record gives no item.
    *
    * @param listed the listed blueprints
    * @param kept the stored blueprints the run does not drop
@@ -60,7 +60,7 @@ record P4kPlacedBlueprint(
     Map<UUID, Set<GameItem>> linked = new HashMap<>();
     Set<Blueprint> placed = Collections.newSetFromMap(new IdentityHashMap<>());
     for (P4kPlacedBlueprint blueprint : listed) {
-      if (!blueprint.blueprint().producedItemGuid().keepsStored()) {
+      if (blueprint.produced() != null) {
         placed.addAll(blueprint.place().rows());
       }
       add(linked, blueprint.produced(), blueprint.place(), kept);
