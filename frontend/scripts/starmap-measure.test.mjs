@@ -509,6 +509,79 @@ for (const view of ['top', 'schema', 'globe']) {
     assert.match(page.voice(), /A: hurston/);
 }
 
+/** The height of a point, of the way below it and of the total, in pixels. */
+const POINT = 44;
+const WAY = 34;
+const TOTAL = 30;
+
+/** Opens a page whose measurement shows so many pixels of its list, with the style's word for it. */
+async function lowPage(clientHeight, shows, measure = flown) {
+    const page = await open({ measure });
+    const section = page.element('starmap-measure');
+    const points = () => (panelOf(page).match(/data-measure-point=/g) || []).length;
+    const part = (top, height) => ({
+        getBoundingClientRect: () => ({
+            top: top() - section.scrollTop,
+            bottom: top() + height - section.scrollTop,
+        }),
+    });
+    const newestTop = () => (points() - 1) * (POINT + WAY);
+    section.clientHeight = clientHeight;
+    section.tokens = { '--measure-shows': shows };
+    section.querySelector = (selector) => {
+        if (points() === 0) return null;
+        if (selector === '.route-list > li:last-child') return part(newestTop, POINT);
+        const hasTotal = selector === '.measure__total' && points() > 1;
+        return hasTotal ? part(() => newestTop() + POINT, TOTAL) : null;
+    };
+    await page.click('starmap-list', { mapId: 'stanton' });
+    page.element('starmap-measure-toggle').fire('click');
+    return { page, section };
+}
+
+{
+    const { page, section } = await lowPage(83, ' newest');
+    for (const mapId of ['twin-a', 'lorville', 'twin-b']) {
+        await page.click('starmap-list', { mapId });
+    }
+    const end = 2 * (POINT + WAY) + POINT + TOTAL;
+    assert.equal(section.scrollTop, end - 83, 'a new point and the total come into view');
+    section.scrollTop = 0;
+    await page.click('starmap-list', { mapId: 'twin-b' });
+    assert.equal(section.scrollTop, 0, 'a refused point leaves the list where the member put it');
+}
+
+{
+    const { page, section } = await lowPage(59, 'newest');
+    await page.click('starmap-list', { mapId: 'twin-a' });
+    await page.click('starmap-list', { mapId: 'twin-b' });
+    assert.equal(section.scrollTop, POINT + WAY, 'without room for both the point stands on top');
+}
+
+{
+    const { page, section } = await lowPage(83, '');
+    await page.click('starmap-list', { mapId: 'twin-a' });
+    await page.click('starmap-list', { mapId: 'twin-b' });
+    assert.equal(section.scrollTop, 0, 'under fixed buttons the first way stays in view');
+}
+
+{
+    let answer = () => {};
+    const slow = ({ points }) =>
+        new Promise((resolve) => {
+            answer = () => flown({ points }).then(resolve);
+        });
+    const { page, section } = await lowPage(83, 'newest', slow);
+    await page.click('starmap-list', { mapId: 'twin-a' });
+    await page.click('starmap-list', { mapId: 'twin-b' });
+    assert.notEqual(section.scrollTop, 0);
+    section.fire('wheel');
+    section.scrollTop = 0;
+    answer();
+    await page.rest();
+    assert.equal(section.scrollTop, 0, 'the total does not undo the scrolling of the member');
+}
+
 {
     const page = await open({ measure: flown });
     await page.click('starmap-list', { mapId: 'stanton' });

@@ -30,6 +30,7 @@ import { Measurement } from '/js/starmap/starmap-measurement.js';
 import { measureLayer } from '/js/starmap/starmap-measure-layer.js';
 import { renderMeasurement, totalText } from '/js/starmap/starmap-measure-panel.js';
 import { askMeasurement, readChain, storeChain } from '/js/starmap/starmap-measure-ports.js';
+import { NewestPoint } from '/js/starmap/starmap-newest-point.js';
 import { updateRegion } from '/js/starmap/starmap-region.js';
 import { raiseSheet } from '/js/starmap/starmap-sheet.js';
 import { mapText } from '/js/starmap/starmap-text.js';
@@ -92,6 +93,7 @@ export class Measuring {
         this.hint = /** @type {string | null} */ (null);
         /** What a screen reader has not heard yet. */
         this.news = '';
+        this.newest = new NewestPoint(parts.section);
         const { model, loader, layers, url, choice, save, render } = page;
         const storage = () => window.sessionStorage;
         this.conditions = new MeasuringConditions(
@@ -208,7 +210,10 @@ export class Measuring {
         const done = this.measurement.add(id);
         const about = done === 'full' ? model.maxMeasuringPoints : name;
         this.hint = done === 'added' ? null : mapText(`measure.${done}`, about);
-        if (done === 'added') this.page.onPoint();
+        if (done === 'added') {
+            this.newest.want();
+            this.page.onPoint();
+        }
         const letter = this.measurement.view().points.at(-1)?.letter ?? '';
         this.news = this.hint ?? `${letter}: ${name}`;
     }
@@ -270,14 +275,16 @@ export class Measuring {
         const { focus } = this.page.map.place;
         const level = focus === null ? undefined : this.page.model.objects.get(focus);
         const shown = level && isEnterable(level) ? level : null;
+        const view = this.measurement.view();
         updateRegion(
             body,
-            renderMeasurement(this.measurement.view(), {
+            renderMeasurement(view, {
                 hint: this.hint,
                 body: shown,
                 flight: this.conditions.timed ? this.conditions : null,
             }),
         );
+        this.newest.show(view.state === 'asked');
     }
 
     /**

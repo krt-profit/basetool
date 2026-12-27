@@ -564,8 +564,8 @@ function initStarmap() {
         grip.textContent = measuring.active
             ? measuring.heading()
             : (extensions.heading ?? heading.textContent);
-        measuring.render();
         markSearching();
+        measuring.render();
         renderPlaceList(list, state);
         details.show(state.selected === state.focus ? null : state.selected);
         area.render();

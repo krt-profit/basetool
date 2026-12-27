@@ -710,6 +710,10 @@ accepted this.
 - The first way fits there without scrolling on a page from 667 px height and 375 px width, as long as it
   has no warning. With warnings, more ways or less room the measurement scrolls, and *Letzten Punkt
   entfernen* and *Beenden* stay in place below it.
+- Where they would leave less than 48 px, so hardly one point, as on a phone held sideways or an upright
+  one with little height, they scroll with the measurement instead, and the sheet stays half open for the map. A new
+  point and the total then come into view by themselves; without room for both the point does, and the grip
+  names the total.
 - The head and the tabs stay in place while three rows of 44 px fit under them; on a lower page the
   whole panel scrolls. It starts at its top when another place opens and at the least height.
 - These widths are those of the page itself, not of the window, so a pinned navigation rail counts. The
@@ -733,6 +737,8 @@ accepted this.
   (`StarmapMeasuringE2eTest`).
 - [x] On a phone of 667 x 375 px the button that measures a planet itself can be pressed, for the first
   point and for a later one (`StarmapMeasuringE2eTest`).
+- [x] In windows of 667 x 270, 568 x 320 and 320 x 480 px the newest point shows beside the map and every
+  button of the measurement can be pressed (`StarmapMeasuringE2eTest`, `starmap-measure.test.mjs`).
 - [x] A long name of a ship or drive ends in an ellipsis (`StarmapPatternsTest`).
 - [x] The measurement fades where it is cut (`krt-scroll-cue.test.mjs`).
 - [x] On a tablet the fade gives way to the open list of ships (`StarmapMeasuringE2eTest`).

@@ -230,6 +230,17 @@
             font-size: var(--fs-sm);
         }
     }
+
+    /* Half the page holds the grip, 48 px of points and the buttons: one row, or two below 350 px. */
+    @container map-page ((width < 768px) and (height < 314px)) or ((width < 350px) and (height < 418px)) {
+        .map-page__panel[data-sheet='half'] > .measure:has(.route-list) {
+            --chain-actions-height: 0px;
+            --measure-shows: newest;
+        }
+        .map-page__panel[data-sheet='half'] .route-list ~ .measure__actions--chain {
+            position: static;
+        }
+    }
     .place-note:not(:empty) {
         padding: var(--space-2) var(--space-3);
     }

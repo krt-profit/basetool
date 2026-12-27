@@ -466,6 +466,7 @@
       "starmap/starmap-name-room.js",
       "starmap/starmap-name-times.js",
       "starmap/starmap-navigator.js",
+      "starmap/starmap-newest-point.js",
       "starmap/starmap-node-signs.js",
       "starmap/starmap-notes.js",
       "starmap/starmap-overlay-svg.js",

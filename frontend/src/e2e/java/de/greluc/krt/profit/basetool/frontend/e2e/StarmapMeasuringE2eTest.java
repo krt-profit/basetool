@@ -39,6 +39,7 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /**
@@ -241,6 +242,40 @@ class StarmapMeasuringE2eTest {
       page.locator("[data-measure-do='body']").click();
       assertThat(page.locator("#starmap-measure-body [data-measure-point]"))
           .hasCount(first ? 1 : 2);
+    });
+  }
+
+  /**
+   * In a window too low for fixed buttons they scroll with the points: the newest point shows, the
+   * grip names the total, and the map stays in view (REQ-MAP-032).
+   *
+   * @param width the width of the window in pixels
+   * @param height its height in pixels
+   */
+  @ParameterizedTest
+  @CsvSource({"667, 270", "568, 320", "320, 480"})
+  void inALowWindowTheNewestPointShowsAndTheButtonsFollowIt(int width, int height) {
+    onTheMap(page -> {
+      measureOnAPhone(page, width, height);
+      assertThat(page.locator("#starmap-list-grip")).containsText(Pattern.compile("\\d"));
+      Assertions.assertTrue(
+          page.locator("#starmap .map-page__stage").boundingBox().height > 0, "the map shows");
+
+      BoundingBox section = page.locator("#starmap-measure").boundingBox();
+      BoundingBox newest =
+          page.locator("#starmap-measure-body [data-measure-point]").last().boundingBox();
+      Assertions.assertTrue(newest.y >= section.y - 1, "the newest point is not cut above");
+      Assertions.assertTrue(
+          newest.y + newest.height <= section.y + section.height + 1,
+          "the newest point is not cut below");
+
+      row(page, PLANET).click();
+      page.locator("[data-measure-do='body']").click();
+      assertThat(page.locator("#starmap-measure-body [data-measure-point]")).hasCount(4);
+      page.locator("[data-measure-do='back']").click();
+      assertThat(page.locator("#starmap-measure-body [data-measure-point]")).hasCount(3);
+      page.locator("[data-measure-do='end']").click();
+      assertThat(page.locator("#starmap-measure")).isHidden();
     });
   }
 

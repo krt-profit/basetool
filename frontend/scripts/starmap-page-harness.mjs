@@ -501,7 +501,9 @@ export async function open({
         queueMicrotask,
         requestAnimationFrame: (step) => waiting.frames.push(step),
         cancelAnimationFrame: () => {},
-        getComputedStyle: () => ({ getPropertyValue: () => '#808080' }),
+        getComputedStyle: ({ tokens }) => ({
+            getPropertyValue: (name) => tokens?.[name] ?? '#808080',
+        }),
         matchMedia: (query) => ({ matches: motion.reduced && query.includes('reduced-motion') }),
         setTimeout: (run, delay = 0) => {
             waiting.started += 1;
