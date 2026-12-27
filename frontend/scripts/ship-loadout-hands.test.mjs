@@ -774,17 +774,23 @@ test('an answer that closes the open menu leaves the focus on its button', async
     focused(it, it.find('#loadout-more-toggle'));
 });
 
+/** Confirms a question from its cancel button, which has the focus at first. */
+async function confirmByKeys({ page }) {
+    await page.tab();
+    await page.enter();
+}
+
 for (const [how, act] of [
     ['cancelled', (it) => it.page.click(it.find('.krt-confirm-cancel'))],
     ['cancelled with Escape', (it) => it.page.escape()],
+    ['cancelled with Enter', (it) => it.page.enter()],
     ['confirmed', (it) => it.page.click(it.find('.krt-confirm-ok'))],
-    ['confirmed with Enter', (it) => it.page.enter()],
+    ['confirmed with Tab and Enter', confirmByKeys],
 ]) {
     test(`a question that is ${how} gives the focus back`, async () => {
         const it = openLoadoutPage();
         await it.menu('share');
-        await it.page.clock.pass(100);
-        focused(it, it.find('.krt-confirm-ok'));
+        focused(it, it.find('.krt-confirm-cancel'));
         await act(it);
         focused(it, it.find('#loadout-more-toggle'), 'at once');
         assert.deepEqual(it.dialogs(), [], 'the key opens nothing again');
@@ -1070,7 +1076,7 @@ for (const [what, list, action] of [
         const remove = async (slot) => {
             await it.page.tabTo(button(slot));
             await it.page.enter();
-            if (what === 'note') await it.page.enter();
+            if (what === 'note') await confirmByKeys(it);
             await it.idle();
         };
         await remove('b');

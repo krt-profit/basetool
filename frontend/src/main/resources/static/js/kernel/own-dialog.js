@@ -60,5 +60,5 @@ export function openOwnDialog(id, options) {
  * @returns {boolean} true while one is open
  */
 export function isCovered() {
-    return krtModal.topmost() !== null || document.querySelector('.krt-confirm-overlay') !== null;
+    return krtModal.topmost() !== null;
 }

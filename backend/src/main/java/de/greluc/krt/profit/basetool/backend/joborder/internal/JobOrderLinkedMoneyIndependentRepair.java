@@ -56,8 +56,7 @@ class JobOrderLinkedMoneyIndependentRepair {
     if (prior.getRevision() != revision
         || prior.getAmount().compareTo(amount) != 0
         || prior.getProvision().compareTo(provision) != 0
-        || !prior.isActualPayment()
-        || order.getStatus() == JobOrderStatus.REJECTED) {
+        || !prior.isActualPayment()) {
       throw JobOrderLinkedMoneyAttempt.conflict();
     }
     if (!permitsIndependentFacts(order, prior)) {
@@ -77,7 +76,7 @@ class JobOrderLinkedMoneyIndependentRepair {
       return new JobOrderEditor.MoneyEdit<>(
           queries.projectOutcome(fact, source), JobOrderEdit.unchanged(order));
     }
-    if (!prior.replaceable()) {
+    if (order.getStatus() == JobOrderStatus.REJECTED || !prior.replaceable()) {
       throw JobOrderLinkedMoneyAttempt.conflict();
     }
     prior.supersede();

@@ -38,8 +38,9 @@ import org.springframework.stereotype.Component;
 public class LockWaitBound {
 
   /**
-   * How long a member's own write waits for the loaner locks, for the ships it locks and for the
-   * items it newly names. It stays well under the frontend's 3 s socket read timeout.
+   * How long a member's own write waits for the loaner locks, for each ship it locks, for the items
+   * it newly names and for the patch-change history. It stays well under the frontend's 3 s socket
+   * read timeout.
    */
   public static final Duration MEMBER_WRITE = Duration.ofMillis(1500);
 

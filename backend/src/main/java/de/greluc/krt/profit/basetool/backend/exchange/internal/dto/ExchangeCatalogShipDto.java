@@ -49,8 +49,11 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param crewSize the crew the type seats, or {@code null}
  * @param mass the mass in kilograms, or {@code null}
  * @param hullHealth the hull's health, or {@code null}
- * @param cargoScu the cargo capacity in SCU, or {@code null}
- * @param cargoContainerScu the container sizes in SCU the cargo grids take, or {@code null}
+ * @param cargoScu the normal cargo capacity in SCU, or {@code null}
+ * @param installedScu the capacity in SCU of every cargo grid together, or {@code null}
+ * @param craftingScu the storage in SCU of workbenches and fabricators, or {@code null}
+ * @param miningScu the storage in SCU of mined material, or {@code null}
+ * @param cargoContainerScu the container sizes in SCU the freight grids take, or {@code null}
  * @param itemPortTags the tags the type offers its item ports, or {@code null}
  * @param requiredItemTags the tags an item must carry to fit the type, or {@code null}
  * @param paints the paints that fit the type
@@ -76,6 +79,9 @@ public record ExchangeCatalogShipDto(
     @Nullable Double mass,
     @Nullable Double hullHealth,
     @Nullable BigDecimal cargoScu,
+    @Nullable BigDecimal installedScu,
+    @Nullable BigDecimal craftingScu,
+    @Nullable BigDecimal miningScu,
     @Nullable List<Double> cargoContainerScu,
     @Nullable List<String> itemPortTags,
     @Nullable List<String> requiredItemTags,

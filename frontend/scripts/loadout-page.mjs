@@ -583,10 +583,6 @@ export function openLoadoutPage({
             isPhone &&
             element.id === 'loadout-values-all' &&
             !element.parentNode.classList.contains('is-open'),
-        covers(element) {
-            const question = find('.krt-confirm-overlay');
-            return !!question && !question.contains(element);
-        },
         markup: `<meta name="krt-live-sync-sections" content="loadouts">
             <main><div class="page-title"><h1>Schiff</h1></div>${AROUND}
             <div id="loadout-editor" data-live-sync-topic="topic" data-page-url="${PAGE}" ${TEXTS}>${server.editor(loadout)}</div></main>`,
@@ -679,12 +675,10 @@ export function openLoadoutPage({
         writes: (method, end) =>
             requests.filter((it) => it.method === method && it.url.split('?')[0].endsWith(end)),
         /** The dialogs and questions the member sees. */
-        dialogs: () => [
-            ...page.document
+        dialogs: () =>
+            page.document
                 .querySelectorAll('.krt-modal-overlay')
                 .filter((el) => el.classList.contains('is-open')),
-            ...page.document.querySelectorAll('.krt-confirm-overlay'),
-        ],
         /** Whether leaving the page asks first. */
         asksToLeave() {
             const before = page.asked;

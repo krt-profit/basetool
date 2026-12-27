@@ -3851,7 +3851,7 @@
           }
         }
       ],
-      "description": "Ops external clients sent to the member's synced data (REQ-XCH-015…-017), by resource and outcome: applied, unchanged, unmatched, ambiguous or rejected; 'held' counts change sets the mass-change guard held back for the member's confirmation (REQ-XCH-021). The 'undo' series count the entries a member's undo restored or skipped (REQ-XCH-022). The 'confirmed' series count the held-back change sets members confirmed (REQ-XCH-021)."
+      "description": "Ops external clients sent to the member's synced data (REQ-XCH-015…-017), by resource and outcome: applied, unchanged, unmatched, ambiguous or rejected; 'held' counts change sets the mass-change guard held back for the member's confirmation (REQ-XCH-021). 'replayed' counts org-stock change sets repeated under their key and answered with the first result (REQ-XCH-045). The 'undo' series count the entries a member's undo restored or skipped (REQ-XCH-022). The 'confirmed' series count the held-back change sets members confirmed (REQ-XCH-021)."
     },
     {
       "id": 72,

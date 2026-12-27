@@ -315,10 +315,10 @@ export function createReviewDetail({ pageUrl, t, sections, onApplied, onConflict
         } else if (button.hasAttribute('data-review-preview')) {
             selected = Number(button.dataset.reviewPreview);
             render();
-            const confirm = content?.querySelector('button[data-review-confirm]');
-            if (confirm instanceof HTMLButtonElement) {
-                confirm.scrollIntoView({ block: 'nearest' });
-                confirm.focus({ preventScroll: true });
+            const cancel = content?.querySelector('button[data-review-cancel]');
+            if (cancel instanceof HTMLButtonElement) {
+                cancel.scrollIntoView({ block: 'nearest' });
+                cancel.focus({ preventScroll: true });
             }
         } else if (button.hasAttribute('data-review-confirm')) {
             apply(button);

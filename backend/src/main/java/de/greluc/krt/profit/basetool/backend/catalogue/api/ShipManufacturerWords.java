@@ -69,6 +69,16 @@ public final class ShipManufacturerWords {
   }
 
   /**
+   * The names of one manufacturer.
+   *
+   * @param name its name, or {@code null}
+   * @param nickname its nickname, or {@code null}
+   * @param abbreviation its abbreviation, or {@code null}
+   */
+  public record MakerNames(
+      @Nullable String name, @Nullable String nickname, @Nullable String abbreviation) {}
+
+  /**
    * Collects the words of every manufacturer the ship types carry.
    *
    * @param shipTypes a snapshot of the ship types
@@ -83,9 +93,24 @@ public final class ShipManufacturerWords {
         manufacturers.add(manufacturer);
       }
     }
+    return ofMakers(
+        manufacturers.stream()
+            .map(maker ->
+                new MakerNames(maker.getName(), maker.getNickname(), maker.getAbbreviation()))
+            .toList());
+  }
+
+  /**
+   * Collects the words of manufacturers.
+   *
+   * @param makers the manufacturers' names
+   * @return the manufacturer words
+   */
+  @NotNull
+  public static ShipManufacturerWords ofMakers(@NotNull Collection<MakerNames> makers) {
     Set<String> words = new HashSet<>();
-    for (Manufacturer manufacturer : manufacturers) {
-      List<String> nameWords = words(manufacturer.getName());
+    for (MakerNames maker : makers) {
+      List<String> nameWords = words(maker.name());
       if (!nameWords.isEmpty()) {
         words.add(nameWords.getFirst());
       }
@@ -96,8 +121,8 @@ public final class ShipManufacturerWords {
         initialled.forEach(word -> initials.append(word.charAt(0)));
         words.add(initials.toString());
       }
-      addWord(words, manufacturer.getNickname());
-      addWord(words, manufacturer.getAbbreviation());
+      addWord(words, maker.nickname());
+      addWord(words, maker.abbreviation());
     }
     return words.isEmpty() ? NONE : new ShipManufacturerWords(Set.copyOf(words));
   }

@@ -23,12 +23,14 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.Manufacturer;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigins;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipPowerPools;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipVehicleKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kClosedSet;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kComponentValue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalisedText;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipCargo;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipFuel;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipInsurance;
@@ -53,10 +55,11 @@ import org.springframework.stereotype.Component;
  * manufacturer, name, crew size ({@code crew_max}), role, career, mass, hull health ({@code
  * health}), size ({@code size_class}), vehicle kind, the vehicle's port tags ({@code
  * item_port_tags}, {@code required_item_tags}, REQ-P4K-102), the container sizes its cargo grids
- * take ({@code cargo_container_scu}, REQ-P4K-104), its freight capacity ({@code freight_scu},
- * {@code freight_complete}), its power pools ({@code power_pools}, REQ-P4K-119), the fuel capacity
- * its default loadout sums to ({@code fuel_hydrogen}, {@code fuel_quantum}) and the insurance
- * facts, plus the cargo ({@code scu}) when every cargo grid was read. A {@code null} catalogue
+ * take ({@code cargo_container_scu}, REQ-P4K-104), what its cargo grids hold by purpose ({@code
+ * freight_scu}, {@code crafting_scu}, {@code mining_scu}) and together ({@code installed_scu}), its
+ * power pools ({@code power_pools}, REQ-P4K-119), the fuel capacity its default loadout sums to
+ * ({@code fuel_hydrogen}, {@code fuel_quantum}) and the insurance facts, plus the cargo ({@code
+ * scu}), which is the complete freight and never the installed total. A {@code null} catalogue
  * value never clears a stored one, and one the catalogue cannot read is reported (REQ-P4K-003). An
  * APPLY attests the origin of each of these columns (REQ-P4K-085).
  */
@@ -80,6 +83,7 @@ class P4kShipBaseData {
   private static final String AGGREGATE = "ship_type";
 
   private final SyncReportService syncReportService;
+  private final ShipTypeRepository shipTypeRepository;
 
   /** Takes one led column; a method reference to a generic method implements it. */
   @FunctionalInterface
@@ -105,8 +109,8 @@ class P4kShipBaseData {
 
   /**
    * Writes the led columns of a matched ship, logging each change, lowers a minimum crew above the
-   * crew size to it, and reports a cargo value it keeps, a name it cannot take and what the
-   * catalogue cannot read.
+   * crew size to it, and reports a cargo it keeps, a name it cannot take and what the catalogue
+   * cannot read. A cargo that is only the former installed total goes with that total.
    *
    * @param row the matched ship
    * @param ship the record
@@ -126,26 +130,40 @@ class P4kShipBaseData {
         ShipType::getClassName,
         StringNormalization.blankToNull(ship.className()),
         row::setClassName);
+    Manufacturer manufacturer = context.shipManufacturer(ship).value();
     writer.lead(
         MANUFACTURER,
-        row.getManufacturer(),
-        context.shipManufacturer(ship).value(),
+        context.getShips().manufacturer(row),
+        manufacturer,
         row::setManufacturer,
-        Manufacturer::getName);
+        context.keys(P4kKind.MANUFACTURER, P4kRowKey.NAME, Manufacturer::getName));
+    context.getShips().leadManufacturer(row, manufacturer);
+    boolean outdatedTotal = isOutdatedInstalledTotal(row, ship);
     facts(row, ship, new Leading(writer));
+    if (outdatedTotal) {
+      writer.withdraw(SCU, row.getScu(), row::setScu, BigDecimal::toPlainString);
+    }
     if (context.isApply()) {
       row.capCrewMinAtCrewMax();
     }
     reportOutsideFacts(ship, context);
-    BigDecimal cargo = cargo(ship).value();
-    if (cargo == null) {
-      return;
-    }
-    if (cargoComplete(ship)) {
-      writer.lead(SCU, row.getScu(), cargo, row::setScu, BigDecimal::toPlainString);
-    } else {
-      reportKeptCargo(row, ship, cargo, context);
-    }
+    reportKeptCargo(row, ship, context);
+  }
+
+  /**
+   * Whether the stored cargo is only the installed total the catalogue now replaces, on a ship
+   * whose freight nobody has confirmed.
+   *
+   * @param row the matched ship before the run's writes
+   * @param ship the record
+   * @return {@code true} when the cargo would outlive the total that tells what it is
+   */
+  private static boolean isOutdatedInstalledTotal(@NotNull ShipType row, @NotNull P4kShipDto ship) {
+    BigDecimal installed = inCargoScale(ship.cargo().installedScu()).value();
+    return row.isScuInstalledTotal()
+        && freight(ship).value() == null
+        && installed != null
+        && installed.compareTo(row.getInstalledScu()) != 0;
   }
 
   /**
@@ -157,10 +175,6 @@ class P4kShipBaseData {
    */
   void seed(@NotNull ShipType row, @NotNull P4kShipDto ship) {
     facts(row, ship, P4kShipBaseData::setPresent);
-    BigDecimal cargo = cargo(ship).value();
-    if (cargo != null && cargoComplete(ship)) {
-      row.setScu(cargo);
-    }
   }
 
   /**
@@ -176,8 +190,8 @@ class P4kShipBaseData {
   }
 
   /**
-   * Reports the texts, the cargo total and the manufacturer of a ship, which are no led facts, when
-   * the catalogue cannot read them.
+   * Reports the texts and the manufacturer of a ship, which are no led facts, when the catalogue
+   * cannot read them.
    *
    * @param ship the record
    * @param context the run
@@ -187,7 +201,6 @@ class P4kShipBaseData {
     P4kImportReport report = context.getReport();
     report.ifUnreadable(P4kKind.SHIP, ship, P4kReportColumns.NAME, ship.name());
     report.ifUnreadable(P4kKind.SHIP, ship, "description_en", ship.description());
-    report.ifUnreadable(P4kKind.SHIP, ship, SCU, cargo(ship));
     report.ifUnreadable(P4kKind.SHIP, ship, MANUFACTURER, ship.manufacturerGuid());
   }
 
@@ -217,12 +230,7 @@ class P4kShipBaseData {
                     MANUFACTURER,
                     row.getManufacturer(),
                     manufacturer.value(),
-                    manufacturer.origin())
-                .confirm(
-                    SCU,
-                    row.getScu(),
-                    cargoComplete(ship) ? cargo(ship).value() : null,
-                    ship.cargoScu().origin()));
+                    manufacturer.origin()));
     facts(row, ship, attestation);
     row.setP4kValueOrigins(attestation.origins);
   }
@@ -245,7 +253,6 @@ class P4kShipBaseData {
       @NotNull P4kImportContext context) {
     if ((row.getManufacturer() != null
             && context.manufacturer(base.manufacturerGuid().value()) == null)
-        || (row.getScu() != null && (!cargoComplete(base) || cargo(base).value() == null))
         || (row.getNameDe() != null && P4kFields.germanName(base.name()) == null)
         || (row.getNameKey() != null
             && P4kFields.storedNameKey(P4kLocalisedText.keyOf(base.name())) == null)
@@ -440,18 +447,7 @@ class P4kShipBaseData {
         ship.cargoContainerScu(),
         row::setCargoContainerScu,
         List::toString);
-    sink.put(
-        "freight_scu",
-        row.getFreightScu(),
-        ship.freight().scu().map(P4kShipBaseData::inCargoScale),
-        row::setFreightScu,
-        BigDecimal::toPlainString);
-    sink.put(
-        "freight_complete",
-        row.getFreightComplete(),
-        ship.freight().complete(),
-        row::setFreightComplete,
-        String::valueOf);
+    cargoFacts(row, ship, sink);
     sink.put(
         "power_pools",
         row.getPowerPools(),
@@ -472,6 +468,59 @@ class P4kShipBaseData {
         row::setFuelQuantum,
         String::valueOf);
     insuranceFacts(row, ship.insurance(), sink);
+  }
+
+  /**
+   * Hands the cargo columns to a sink. The cargo and the freight are the complete freight; an
+   * incomplete freight leaves a confirmed one confirmed.
+   *
+   * @param row the ship
+   * @param ship the record
+   * @param sink takes one column
+   */
+  private static void cargoFacts(
+      @NotNull ShipType row, @NotNull P4kShipDto ship, @NotNull Sink sink) {
+    P4kSourced<BigDecimal> freight = freight(ship);
+    sink.put(SCU, row.getScu(), freight, row::setScu, BigDecimal::toPlainString);
+    sink.put(
+        "freight_scu", row.getFreightScu(), freight, row::setFreightScu, BigDecimal::toPlainString);
+    boolean confirmed = Boolean.TRUE.equals(row.getFreightComplete());
+    sink.put(
+        "freight_complete",
+        row.getFreightComplete(),
+        P4kSourced.of(freightComplete(ship, confirmed), freight.origin()),
+        row::setFreightComplete,
+        String::valueOf);
+    P4kShipCargo cargo = ship.cargo();
+    putScu(
+        sink, "installed_scu", row.getInstalledScu(), cargo.installedScu(), row::setInstalledScu);
+    putScu(sink, "crafting_scu", row.getCraftingScu(), cargo.craftingScu(), row::setCraftingScu);
+    putScu(sink, "mining_scu", row.getMiningScu(), cargo.miningScu(), row::setMiningScu);
+  }
+
+  /**
+   * Tells what a record says about the confirmation of the freight.
+   *
+   * @param ship the record
+   * @param confirmed whether the row holds a confirmed freight
+   * @return {@code true} for a record that states the freight, {@code false} for one that leaves it
+   *     open on a row without a confirmed one, else {@code null} to keep the stored state
+   */
+  @Nullable
+  private static Boolean freightComplete(@NotNull P4kShipDto ship, boolean confirmed) {
+    if (freight(ship).value() != null) {
+      return true;
+    }
+    return (confirmed || ship.cargo().freightComplete() == null) ? null : Boolean.FALSE;
+  }
+
+  private static void putScu(
+      @NotNull Sink sink,
+      @NotNull String column,
+      @Nullable BigDecimal current,
+      @NotNull P4kSourced<Double> scu,
+      @NotNull Consumer<BigDecimal> setter) {
+    sink.put(column, current, inCargoScale(scu), setter, BigDecimal::toPlainString);
   }
 
   /**
@@ -574,41 +623,40 @@ class P4kShipBaseData {
     if (target == null || target.equals(current)) {
       return;
     }
-    boolean held =
-        context.shipRows().byName(target).stream()
-            .anyMatch(other -> !other.getId().equals(row.getId()));
+    boolean held = context.shipRows().byName(target).stream().anyMatch(other -> !other.equals(row));
     if (held) {
       disagreement(row, ship, context, P4kFields.disagreement("name", current, target));
       return;
     }
+    context.getReleasedNames().take(P4kKind.SHIP, target, shipTypeRepository::flush);
     writer.leadKey(P4kRowKey.NAME, "name", row, ShipType::getName, target, row::setName);
   }
 
   /**
-   * Reports a catalogue cargo value the row keeps because the catalogue does not state its cargo
-   * total complete.
+   * Reports a stored cargo the row keeps because the catalogue leaves the freight open, when it
+   * differs from the installed total.
    *
    * @param row the matched ship
    * @param ship the record
-   * @param cargo the catalogue's cargo, a lower bound
    * @param context the run
    */
   private void reportKeptCargo(
-      @NotNull ShipType row,
-      @NotNull P4kShipDto ship,
-      @NotNull BigDecimal cargo,
-      @NotNull P4kImportContext context) {
+      @NotNull ShipType row, @NotNull P4kShipDto ship, @NotNull P4kImportContext context) {
     BigDecimal stored = row.getScu();
-    if (stored == null || P4kFields.sameValue(stored, cargo)) {
+    BigDecimal installed = inCargoScale(ship.cargo().installedScu()).value();
+    if (stored == null
+        || installed == null
+        || freight(ship).value() != null
+        || !Boolean.FALSE.equals(ship.cargo().freightComplete())
+        || P4kFields.sameValue(stored, installed)) {
       return;
     }
     disagreement(
         row,
         ship,
         context,
-        P4kFields.disagreement(SCU, stored.toPlainString(), cargo.toPlainString())
-            + ";cargoComplete="
-            + ship.cargoComplete());
+        P4kFields.disagreement(SCU, stored.toPlainString(), installed.toPlainString())
+            + ";freightComplete=false");
   }
 
   /**
@@ -637,36 +685,28 @@ class P4kShipBaseData {
   }
 
   /**
-   * Whether the catalogue states a ship's cargo total complete, so its cargo value is exact.
+   * Returns a record's complete freight in the scale of the cargo columns.
    *
    * @param ship the record
-   * @return {@code true} when {@code cargoComplete} is {@code true}
-   */
-  private static boolean cargoComplete(@NotNull P4kShipDto ship) {
-    return Boolean.TRUE.equals(ship.cargoComplete());
-  }
-
-  /**
-   * Returns a record's cargo in the scale of {@code ship_type.scu}.
-   *
-   * @param ship the record
-   * @return the cargo in SCU, unreadable when the column cannot hold it
+   * @return the freight in SCU, unreadable when it is negative or the columns cannot hold it
    */
   @NotNull
-  private static P4kSourced<BigDecimal> cargo(@NotNull P4kShipDto ship) {
-    return ship.cargoScu().map(P4kShipBaseData::inCargoScale);
+  private static P4kSourced<BigDecimal> freight(@NotNull P4kShipDto ship) {
+    return inCargoScale(ship.cargoScu());
   }
 
   /**
    * Converts an amount to the scale of the cargo columns.
    *
    * @param scu the amount in SCU
-   * @return the scaled amount, or {@code null} when the columns cannot hold it
+   * @return the scaled amount, unreadable when it is negative or the columns cannot hold it
    */
-  @Nullable
-  private static BigDecimal inCargoScale(@NotNull Double scu) {
-    BigDecimal scaled = BigDecimal.valueOf(scu).setScale(SCU_SCALE, RoundingMode.HALF_UP);
-    return scaled.precision() > SCU_PRECISION ? null : scaled;
+  @NotNull
+  private static P4kSourced<BigDecimal> inCargoScale(@NotNull P4kSourced<Double> scu) {
+    return scu.map(amount -> {
+      BigDecimal scaled = BigDecimal.valueOf(amount).setScale(SCU_SCALE, RoundingMode.HALF_UP);
+      return scaled.signum() < 0 || scaled.precision() > SCU_PRECISION ? null : scaled;
+    });
   }
 
   /**

@@ -806,8 +806,11 @@ and ships already at the target stay and are not counted (#3253 with its live-ti
 - The member's loaners (REQ-HANGAR-042) move with the ships under the same rule and are counted
   apart: `PATCH_CHANGE_RELOCATED` carries `ships` for the own ships and `loaners` beside it
   (`hangar.api.ShipRelocationMoved`).
-- The relocation waits at most 1.5 s for a ship another write holds. Past that the choice is refused
-  with `409 HANGAR_LOANERS_BUSY` (REQ-HANGAR-036), nothing moved, and the member can choose again.
+- The relocation waits at most 1.5 s for the patch-change history (REQ-PATCH-064) and then at most
+  1.5 s for each ship another write holds, so a choice that meets both a patch change and one held
+  ship waits up to 3 s. Past the first wait it is refused with `409 PESSIMISTIC_LOCK` and
+  `error.patch_change.history_busy`, past the second with `409 HANGAR_LOANERS_BUSY`
+  (REQ-HANGAR-036). Nothing moved then, and the member can choose again.
 
 **Acceptance**
 
@@ -1323,11 +1326,12 @@ request (REQ-PATCH-025, REQ-PATCH-026), recorded as chosen by `CLIENT`, and the 
 `PATCH_CHANGE_RELOCATED` names the client in `client` (REQ-PATCH-027). A second choice answers
 `409 HOME_LOCATION_ALREADY_CHOSEN`, a choice without an open phase asking the member
 `409 HOME_LOCATION_NOT_ASKED`, a choice for another phase than the open one
-`409 HOME_LOCATION_PHASE_CHANGED`, a location not on offer `400 HOME_LOCATION_NOT_OFFERED`, a ship
-another write holds past the bound `409 HANGAR_LOANERS_BUSY`, which the gateway never caches for the
-key (REQ-XCH-020); nothing moves then. The request needs an `Idempotency-Key` and counts one write
+`409 HOME_LOCATION_PHASE_CHANGED`, a location not on offer `400 HOME_LOCATION_NOT_OFFERED`, a
+patch change that holds the history past the bound `409 PESSIMISTIC_LOCK` and a ship another write
+holds past it `409 HANGAR_LOANERS_BUSY`, both of which the gateway never caches for the key
+(REQ-XCH-020); nothing moves then. The request needs an `Idempotency-Key` and counts one write
 against the daily quota (REQ-XCH-020); the answer names the chosen location and the moved row and ship counts. The
-gateway passes the five codes on with fixed details (`ExchangeRelay.DETAILS`).
+gateway passes the six codes on with fixed details (`ExchangeRelay.DETAILS`).
 
 **Acceptance**
 
@@ -1508,8 +1512,11 @@ write's check and its commit: the fitted reset leaves exactly the ships the lock
 counted them. Every later read of the write's transaction answers by the same phase.
 
 The trigger and the relocation take the history first, before the Profit hierarchy, the material
-scopes, the lots, the rows and the ships. A write takes it without waiting and refuses with `409`
-(`error.patch_change.history_busy`) while a trigger, a phase end or a label correction holds the
+scopes, the lots, the rows and the ships. A relocation holds no other lock while it waits, and it
+waits at most 1.5 s (`LockWaitBound#MEMBER_WRITE`): past that the choice is refused with `409
+PESSIMISTIC_LOCK` and the text of `error.patch_change.history_busy`, so it does not move anything
+after the page gave up. Any other write takes the history without waiting and refuses with the same
+code and text while a trigger, a phase end or a label correction holds the
 history or waits for it, so a write holding other locks never waits behind the trigger and the
 order cannot deadlock. A write that does not consult the phase takes no history lock.
 
@@ -1518,11 +1525,21 @@ order cannot deadlock. A write that does not consult the phase takes no history 
 - [x] A write after a trigger in the same request judges the lock by the new phase, not by the
   phase the request read before.
 - [x] While another transaction holds the history exclusively, a write that judges the lock is
-  refused with `error.patch_change.history_busy`; afterwards it is judged by the lock.
+  refused with `409 PESSIMISTIC_LOCK` and `error.patch_change.history_busy`; afterwards it is
+  judged by the lock.
+- [x] A connected app's change to a stored lot or ship beside a patch change is refused with that code,
+  which the gateway passes on and never caches, and the same request goes through afterwards.
+- [x] Beside a patch change, a connected app's rise of a material counted in SCU goes through, since it
+  books a new row; a rise of a game item or of a material counted in pieces is refused, since it can
+  merge into a stored row.
+- [x] A home-location choice that meets a held history is refused before the page stops waiting,
+  moves nothing, and succeeds once the history is free.
 
 **Enforced by:** `HomeLocationRelocationIntegrationTest`, `PatchChangeMergeCutoffTest`,
-`HangarRelocationGuardTest` · **Code:** `HomeLocationPhases#openForWrite`,
-`PatchChangeRepository#tryLockHistoryShared`, `RelocationLocks#writeCutoff`,
+`HangarRelocationGuardTest`, `ExchangePatchChangeControllerTest` ·
+**Code:** `HomeLocationPhases#openForWrite`,
+`PatchChangeRepository#tryLockHistoryShared`, `PatchChangeHistoryBusyException`,
+`MemberRelocations`, `RelocationLocks#writeCutoff`,
 `PatchChangeMergeCutoff#cutoffForWrite`, `InventoryRelocationGuard`, `HangarRelocationGuard`
 
 ### REQ-PATCH-065 — The trigger holds every order write off
@@ -1546,8 +1563,9 @@ whose ships the wipe removes or whose active loadouts the reset clears, together
 order. A hangar write of one of these members that can change loaners waits for the trigger at most
 1.5 s and is then refused with `409 HANGAR_LOANERS_BUSY` (REQ-HANGAR-036), so it does not commit
 behind the trigger after the member saw an error. A write that needs only a ship the trigger holds,
-such as a unit's ship assignment, a loadout's or a member's home-location choice, is refused after
-the same time. The wipe then locks all ships of the owners it wipes and the mission units of the
+such as a unit's ship assignment or a loadout's, is refused after the same time. A member's
+home-location choice waits for the trigger's history lock before any ship and is refused there with
+`409 PESSIMISTIC_LOCK` (REQ-PATCH-064). The wipe then locks all ships of the owners it wipes and the mission units of the
 ships and loaners that go, each in ascending id order. A member who joins them later, because an undo brought an old mark back for
 example, is locked without waiting; while a hangar write of that member runs, the trigger is refused
 with `409 PESSIMISTIC_LOCK` and rolls back whole.

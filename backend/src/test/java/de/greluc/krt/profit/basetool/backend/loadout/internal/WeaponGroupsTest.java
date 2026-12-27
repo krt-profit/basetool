@@ -289,6 +289,7 @@ class WeaponGroupsTest {
             unknownPart ? UUID.randomUUID() : null,
             false,
             itemId,
+            null,
             List.of());
     return new ResolvedSlot(
         path,

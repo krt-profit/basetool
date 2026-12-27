@@ -141,7 +141,7 @@ public class UserAccountMergeService {
   @NotNull
   public User merge(@NotNull UUID sourceUserId, @NotNull UUID targetUserId, @NotNull UUID adminId) {
     if (sourceUserId.equals(targetUserId)) {
-      throw new BusinessConflictException("An account cannot be merged into itself");
+      throw new BusinessConflictException("error.account_merge.same_account");
     }
     profitHierarchy.lockForOrderWrite();
     List<UserReassignmentParticipant> ordered = inRunOrder();
@@ -171,6 +171,7 @@ public class UserAccountMergeService {
         total += column.rows();
       }
     }
+    entityManager.flush();
     entityManager.clear();
 
     AuditDetails details = AuditDetails.of("fromUser", sourceUserId).with("rows", total);

@@ -76,6 +76,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 payload,
                 successMessage: SAVE_SUCCESS,
                 errorMessage: SAVE_ERROR,
+                severalWrites: true,
                 onSuccess(body) {
                     if (!body) {
                         return;

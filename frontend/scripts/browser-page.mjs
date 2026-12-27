@@ -415,8 +415,14 @@ class Element extends Node {
     }
 
     setAttribute(name, value) {
+        const oldValue = this.getAttribute(name);
         this.attributes.set(name, String(value));
-        this.ownerDocument.page.record({ type: 'attributes', target: this, attributeName: name });
+        this.ownerDocument.page.record({
+            type: 'attributes',
+            target: this,
+            attributeName: name,
+            oldValue,
+        });
     }
 
     removeAttribute(name) {
@@ -492,6 +498,11 @@ for (const property of ['hidden', 'disabled', 'open', 'required']) {
 }
 
 class HTMLElement extends Element {
+    dispatchEvent(event) {
+        finish(this.ownerDocument.page.deliver(this, event));
+        return !event.defaultPrevented;
+    }
+
     get inert() {
         return this.hasAttribute('inert');
     }
@@ -598,6 +609,11 @@ class HTMLSelectElement extends HTMLElement {
         return options.find((option) => option.defaultSelected) || options[0] || null;
     }
 
+    get selectedOptions() {
+        const chosen = [this.selected].filter(Boolean);
+        return Object.assign(chosen, { item: (index) => chosen[index] ?? null });
+    }
+
     get value() {
         return this.selected?.value ?? '';
     }
@@ -632,6 +648,10 @@ class HTMLOptionElement extends HTMLElement {
 class HTMLButtonElement extends HTMLElement {
     get type() {
         return this.getAttribute('type') || 'submit';
+    }
+
+    get value() {
+        return this.getAttribute('value') || '';
     }
 
     get form() {
@@ -691,7 +711,7 @@ class HTMLDialogElement extends HTMLElement {
         const { page } = this.ownerDocument;
         page.modals = page.modals.filter((dialog) => dialog !== this);
         if (page.active && this.contains(page.active)) page.active = null;
-        finish(page.deliver(this, new PageEvent('close')));
+        queueMicrotask(() => finish(page.deliver(this, new PageEvent('close'))));
     }
 }
 
@@ -891,7 +911,8 @@ export class BrowserPage {
                 this.records = [];
             }
 
-            observe() {
+            observe(_target, { attributeFilter } = {}) {
+                this.attributeFilter = attributeFilter;
                 page.observers.add(this);
             }
 
@@ -975,7 +996,14 @@ export class BrowserPage {
                 if (event.type === 'error') this.failures.push(event.error);
                 finish(this.deliver(window, event));
             },
-            fetch: (path, init = {}) => fetch(new URL(path, location.origin), init),
+            fetch: async (path, init = {}) => {
+                try {
+                    return await fetch(new URL(path, location.origin), init);
+                } finally {
+                    // An answer takes time, in which the browser renders the page.
+                    this.#dropFocus();
+                }
+            },
             ...globals,
         });
         window.window = window;
@@ -991,6 +1019,9 @@ export class BrowserPage {
     /** Hands a change of the document to the observers, which hear it in a microtask. */
     record(record) {
         this.observers?.forEach((observer) => {
+            const { attributeFilter } = observer;
+            const isAttribute = record.type === 'attributes';
+            if (isAttribute && attributeFilter?.includes(record.attributeName) === false) return;
             observer.records.push(record);
             if (observer.records.length > 1) return;
             queueMicrotask(() => {
@@ -1167,20 +1198,25 @@ export class BrowserPage {
         if (event.defaultPrevented) return;
         const stops = this.document
             .querySelectorAll(FOCUSABLE)
-            .filter((element) => this.takesFocus(element));
+            .filter((element) => element.localName !== 'dialog' && this.takesFocus(element));
         const at = stops.indexOf(this.active);
         await this.tabTo(stops.at(isBack ? Math.max(at, 0) - 1 : (at + 1) % stops.length));
     }
 
     /**
-     * Presses the enter key; the focused element is clicked unless a script takes the key.
+     * Presses the enter key; it clicks the focused button or link, and from an input the first
+     * submit button of its form, shown or not, unless a script takes the key.
      *
      * @param {boolean} [repeat] whether the key was held down before
      */
     async enter(repeat = false) {
         const event = new PageEvent('keydown', { key: 'Enter', repeat });
         await this.#act(this.deliver(this.document.activeElement, event));
-        if (!event.defaultPrevented && this.active) await this.#act(this.clickSteps(this.active));
+        if (event.defaultPrevented) return;
+        const pressed = this.active?.matches('input')
+            ? this.active.form?.elements.find((it) => it.matches('button') && it.type === 'submit')
+            : this.active?.closest('button, a[href], summary');
+        if (pressed) await this.#act(this.clickSteps(pressed));
     }
 
     /** Ends the composition in the focused field and keeps its text. */
@@ -1239,9 +1275,13 @@ export class BrowserPage {
         return true;
     }
 
-    /** Presses Escape: a question takes it, else the topmost dialog. */
-    async escape() {
-        const event = new PageEvent('keydown', { key: 'Escape' });
+    /**
+     * Presses Escape, which the topmost dialog takes unless a script does.
+     *
+     * @param {boolean} [repeat] whether the key was held down before
+     */
+    async escape(repeat = false) {
+        const event = new PageEvent('keydown', { key: 'Escape', repeat });
         await this.#act(this.deliver(this.document.activeElement, event));
         const dialog = this.modals.at(-1);
         if (event.defaultPrevented || !dialog) return;

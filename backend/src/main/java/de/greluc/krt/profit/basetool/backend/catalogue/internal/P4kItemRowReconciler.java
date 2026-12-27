@@ -93,6 +93,7 @@ abstract class P4kItemRowReconciler<R, V> {
       return;
     }
     List<UUID> kept = new ArrayList<>(plan.unconfirmed());
+    kept.addAll(plan.unattestedFirst());
     if (listed) {
       write(plan, removes);
     } else {
@@ -134,8 +135,9 @@ abstract class P4kItemRowReconciler<R, V> {
    * @param removed the items whose row the catalogue no longer supports
    * @param replaced the items whose row no longer holds the value
    * @param written the new rows, those of the replaced ones included
-   * @param unconfirmed the items whose row stays, or is a first one, although the catalogue does
-   *     not state its value
+   * @param unconfirmed the items whose stored row stays although the catalogue does not state its
+   *     value
+   * @param unattestedFirst the items that get a first row the catalogue does not attest
    * @param <R> the row type
    */
   private record Plan<R>(
@@ -143,7 +145,8 @@ abstract class P4kItemRowReconciler<R, V> {
       @NotNull List<UUID> removed,
       @NotNull List<UUID> replaced,
       @NotNull List<R> written,
-      @NotNull List<UUID> unconfirmed) {}
+      @NotNull List<UUID> unconfirmed,
+      @NotNull List<UUID> unattestedFirst) {}
 
   /**
    * Compares the stored rows with the readings.
@@ -165,6 +168,7 @@ abstract class P4kItemRowReconciler<R, V> {
     Plan<R> plan =
         new Plan<>(
             stored.size(),
+            new ArrayList<>(),
             new ArrayList<>(),
             new ArrayList<>(),
             new ArrayList<>(),
@@ -197,11 +201,11 @@ abstract class P4kItemRowReconciler<R, V> {
           }
         }
         case P4kItemReading.Unknown<V>(_, V first) -> {
-          if (current == null && first != null) {
-            plan.written().add(create(itemId, first));
-          }
-          if (current != null || first != null) {
+          if (current != null) {
             plan.unconfirmed().add(itemId);
+          } else if (first != null) {
+            plan.written().add(create(itemId, first));
+            plan.unattestedFirst().add(itemId);
           }
         }
       }

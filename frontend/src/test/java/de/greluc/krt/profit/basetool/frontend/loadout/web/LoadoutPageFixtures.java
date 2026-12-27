@@ -178,6 +178,24 @@ final class LoadoutPageFixtures {
         new LoadoutTravelDto(List.of(), List.of(), List.of()));
   }
 
+  /** Values with a cargo hold whose use the game data does not state. */
+  static LoadoutValuesDto withUnstatedHold(LoadoutValuesDto values) {
+    LoadoutResourcesDto resources = values.resources();
+    return new LoadoutValuesDto(
+        values.damage(),
+        values.defence(),
+        new LoadoutResourcesDto(
+            resources.power(),
+            resources.cooling(),
+            resources.powerPools(),
+            new LoadoutSumDto<>(
+                SumState.UNAVAILABLE,
+                null,
+                List.of(),
+                List.of(new SlotPartDto("hardpoint_cargo", null)))),
+        values.travel());
+  }
+
   /** The values of one gun whose rate is assumed and of a drain with a part that states none. */
   static LoadoutValuesDto values(String gunSlot) {
     Channels alpha = new Channels(Map.of("Physical", 540.4), 540.4);

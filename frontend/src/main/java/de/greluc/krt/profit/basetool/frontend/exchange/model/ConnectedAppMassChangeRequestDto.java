@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.frontend.exchange.model;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.DtoMirror;
 import java.time.Instant;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * A staged change set the page hands back to the backend for a preview or a confirmation
@@ -32,6 +33,7 @@ import org.jetbrains.annotations.NotNull;
  * @param resource {@code blueprints}, {@code stock} or {@code ships}
  * @param changeSet the change set as the client sent it, as JSON
  * @param stagedAt when the gateway staged it
+ * @param idempotencyKey the key the client sent it under, or {@code null} when none was staged
  */
 @DtoMirror
 public record ConnectedAppMassChangeRequestDto(
@@ -39,4 +41,5 @@ public record ConnectedAppMassChangeRequestDto(
     @NotNull String installationKey,
     @NotNull String resource,
     @NotNull String changeSet,
-    @NotNull Instant stagedAt) {}
+    @NotNull Instant stagedAt,
+    @Nullable String idempotencyKey) {}

@@ -47,6 +47,9 @@ public final class ExchangeProblemException extends DomainProblem {
   public static final String MASS_CHANGE_CONFIRMATION_REQUIRED =
       "MASS_CHANGE_CONFIRMATION_REQUIRED";
 
+  /** An idempotency key that stands for another request of the client (REQ-XCH-045). */
+  public static final String IDEMPOTENCY_KEY_REUSED = "IDEMPOTENCY_KEY_REUSED";
+
   /** The global exchange switch is off. */
   public static final String EXCHANGE_DISABLED = "EXCHANGE_DISABLED";
 
@@ -429,6 +432,19 @@ public final class ExchangeProblemException extends DomainProblem {
         HttpStatus.CONFLICT,
         MASS_CHANGE_CONFIRMATION_REQUIRED,
         "The change set removes more than the mass-change guard allows.");
+  }
+
+  /**
+   * The refusal of a write whose idempotency key the client used for another request; nothing was
+   * written.
+   *
+   * @return the {@code 422 IDEMPOTENCY_KEY_REUSED} refusal
+   */
+  public static @NotNull ExchangeProblemException idempotencyKeyReused() {
+    return new ExchangeProblemException(
+        HttpStatus.UNPROCESSABLE_CONTENT,
+        IDEMPOTENCY_KEY_REUSED,
+        "The idempotency key stands for a request of the client with other content.");
   }
 
   /**

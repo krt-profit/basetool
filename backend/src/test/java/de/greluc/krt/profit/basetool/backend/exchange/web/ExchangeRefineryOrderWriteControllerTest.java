@@ -709,7 +709,12 @@ class ExchangeRefineryOrderWriteControllerTest {
         massChangeService.confirm(
             member,
             new ConnectedAppMassChangeRequestDto(
-                client, KEY, "refinery-orders", "{\"ops\": [" + deletes + "]}", Instant.now()));
+                client,
+                KEY,
+                "refinery-orders",
+                "{\"ops\": [" + deletes + "]}",
+                Instant.now(),
+                null));
 
     assertThat(confirmed.applied()).isEqualTo(6);
     assertThat(ownedOrders()).isZero();
@@ -1520,7 +1525,8 @@ class ExchangeRefineryOrderWriteControllerTest {
             + refineryRef()
             + ", \"quality\": 500, \"quantity\": {\"amount\": 1, \"unit\": \"SCU\"}}]}]}";
     ConnectedAppMassChangeRequestDto request =
-        new ConnectedAppMassChangeRequestDto(client, KEY, "refinery-orders", staged, Instant.now());
+        new ConnectedAppMassChangeRequestDto(
+            client, KEY, "refinery-orders", staged, Instant.now(), null);
 
     assertThatThrownBy(() -> massChangeService.confirm(member, request))
         .isInstanceOfSatisfying(

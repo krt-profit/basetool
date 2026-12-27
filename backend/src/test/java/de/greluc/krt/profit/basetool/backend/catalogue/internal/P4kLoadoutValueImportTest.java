@@ -270,6 +270,42 @@ class P4kLoadoutValueImportTest {
     assertDraw(new UnstatedDrawValues(false, false), P4kValueOrigin.UNENCRYPTED);
   }
 
+  @Test
+  void aHoldOfTheDraws_endsWithARunThatJudgesEveryStoredRow_andStaysWithOneThatDoesNot() {
+    apply(withoutTheCannonsDraw());
+    ObjectNode shrunken = P4kTestCatalogues.reducedTree();
+    P4kReducedRecords.rows(shrunken, RESOURCES)
+        .removeAll()
+        .add(P4kValueRows.idleConsumer(new UUID(0, 1)));
+    ObjectNode unread = withoutTheCannonsDraw();
+    P4kReducedRecords.row(unread, RESOURCES, "ownerGuid", SALVAGE_HEAD.toString()).put("states", 5);
+
+    assertThat(runs.apply(P4kTestCatalogues.bytes(shrunken), true).sweeps())
+        .filteredOn(sweep -> P4kCatalogue.UNSTATED_DRAW.equals(sweep.dataset()))
+        .extracting(P4kImportResultDto.Sweep::outcome)
+        .containsExactly(P4kSweepOutcome.SKIPPED_MASS_GUARD);
+    assertThat(heldTables(unread)).contains(P4kCatalogue.UNSTATED_DRAW);
+    assertThat(unstatedDraws.findById(itemId(CANNON))).isEmpty();
+
+    assertThat(heldTables(withoutReadableDraw("states")))
+        .doesNotContain(P4kCatalogue.UNSTATED_DRAW);
+    assertDraw(new UnstatedDrawValues(true, true), null);
+  }
+
+  /** The catalogue without the component of the cannon, which then has no row. */
+  private static @NotNull ObjectNode withoutTheCannonsDraw() {
+    ObjectNode root = P4kTestCatalogues.reducedTree();
+    P4kReducedRecords.rows(root, RESOURCES)
+        .removeIf(row -> CANNON.toString().equals(row.at("/ownerGuid/value").asString()));
+    return root;
+  }
+
+  private @NotNull List<String> heldTables(@NotNull ObjectNode root) {
+    return runs.apply(P4kTestCatalogues.bytes(root), true).standingHolds().stream()
+        .map(P4kImportResultDto.Hold::dataset)
+        .toList();
+  }
+
   private void assertDraw(@NotNull UnstatedDrawValues values, @Nullable P4kValueOrigin origin) {
     GameItemUnstatedDraw stored = unstatedDraws.findById(itemId(CANNON)).orElseThrow();
     assertThat(stored.getValues()).isEqualTo(values);

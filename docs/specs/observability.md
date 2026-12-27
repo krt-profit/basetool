@@ -637,6 +637,21 @@ and the code in a share link, `/trade-routes/code/…` or `/loadouts/code/…` (
 `password` / `secret` / `token` / `apiKey`-named `String` or byte field must be on a reviewed list, and a listed class
 must declare its own, non-Lombok `toString()`.
 
+**A refused SQL statement keeps its values out of the log.** Hibernate logs what the driver says about
+a failed statement, and pgjdbc would add the statement with its bound values and PostgreSQL's
+`Detail:`, `Hint:` and `Where:` lines, whichever way the statement failed: a constraint, a deadlock,
+a lock timeout. The driver property `logServerErrorDetail: false`
+(`spring.datasource.hikari.data-source-properties`) switches all of them off for the serving pool, for
+Flyway inside the backend and for the one-shot migration step; the message still names the constraint
+and the error.
+
+**A failed migration still logs its hint** (`DatabaseMigrations.migrate`), and only the hint, because
+that is where a migration tells the operator what to do. PostgreSQL's own hints name settings, schema
+objects, types and JSON keys, never a row's value; a migration's hint is a text of this repository and
+names no row value either: the ids of the rows it refuses belong in its message.
+**Enforced by:** `DatabaseErrorLogTest`, `DatabaseLockTimeoutConfigTest`,
+`DatabaseMigrationModeTest`, `V562StoragePlaceIdMigrationTest`.
+
 **A domain refusal explains itself with an allow-list, never with a payload.** The WARN line of a
 `DomainProblem` says which check refused and with which figures through `AppException.logExtra()`:
 a reason enum name and entity ids and numbers, named per exception, never free text, never the request
@@ -2154,12 +2169,13 @@ reports.
   asserts no `http_server_requests_active_seconds_bucket` while `http_server_requests_seconds_bucket`
   is still exported.
 - `basetool_http_error_total{code}` counter at the `GlobalExceptionHandler` 409/401/403 methods
-  (`OPTIMISTIC_LOCK` = optimistic-locking regression indicator, `PESSIMISTIC_LOCK`,
-  `UNAUTHENTICATED`, `ACCESS_DENIED`, and `QUERY_TIMEOUT` for a write the general query timeout
-  ended, REQ-DATA-009: its answer is `409 PESSIMISTIC_LOCK`, so no 5xx shows it, and a wait for a
-  lock cannot be told from a slow statement. It is counted under `QUERY_TIMEOUT` alone, logged at
-  WARN, exists at zero from the start, and `BackendWriteQueryTimeouts` (`warning`) fires on every
-  one within 15 minutes; a read that meets the timeout stays a `500`) plus two filter-level codes that bypass the advice and are
+  (`OPTIMISTIC_LOCK` = optimistic-locking regression indicator, `PESSIMISTIC_LOCK` = a lock wait
+  that ran into its bound (REQ-DATA-009) or a deadlock, `QUERY_TIMEOUT` = a write the general query
+  timeout ended, `UNAUTHENTICATED`, `ACCESS_DENIED`; the answer to a `QUERY_TIMEOUT` is
+  `409 PESSIMISTIC_LOCK` too, so no 5xx shows it, but it is counted under `QUERY_TIMEOUT` alone. Both
+  series exist at zero from the start, so that `BackendLockWaitsEnded` and
+  `BackendWriteQueryTimeouts` (both `warning`) fire on each one within 15 minutes; a read that meets
+  the query timeout stays a `500`) plus two filter-level codes that bypass the advice and are
   incremented directly at their servlet-filter reject site: `SERVICE_UNAVAILABLE`
   (`IdentityProviderUnavailableFilter`, an unreachable Keycloak JWKS re-mapped to a retryable 503,
   REQ-SEC-024) and `PENDING_APPROVAL` (`PendingApprovalAccessFilter`, the REQ-SEC-017 403 that
@@ -2394,7 +2410,8 @@ reports.
   refinery-order writes of REQ-XCH-052 and their undo, `loaner` for the loaner change sets of
   REQ-XCH-060) and outcome (`applied` / `unchanged` / `unmatched` / `ambiguous` /
   `rejected`), plus `held` per change set the mass-change guard held back, an org-stock set once however
-  many of its pools are over the threshold; shown per day on panel 80 of the operations dashboard
+  many of its pools are over the threshold, and `replayed` per org-stock change set repeated under its
+  key and answered with the first result; shown per day on panel 80 of the operations dashboard
   (REQ-XCH-015…-017, REQ-XCH-021, REQ-XCH-045, REQ-XCH-046). `ExchangeGuardStorm`
   fires when more than 10 distinct batches of one client are held in an hour (a resend of a batch
   that still waits for the member never reaches the backend, ADR-0281), `ExchangeOrgStockRejectionSpike`

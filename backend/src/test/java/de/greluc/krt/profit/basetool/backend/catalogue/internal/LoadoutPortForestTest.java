@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.CargoPurpose;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutPort;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kPortVisibility;
 import java.util.List;
@@ -156,6 +157,24 @@ class LoadoutPortForestTest {
     assertThat(LoadoutPortForest.ofShip(ports).getFirst().ports())
         .extracting(LoadoutPort::name, LoadoutPort::pathShared)
         .containsExactly(tuple("left", false), tuple("gun", true));
+  }
+
+  @Test
+  void aPortTellsWhatTheShipUsesItsCargoGridFor_andNothingWhenItIsNotStated() {
+    ShipTypeLoadoutPort hold = port(null, 0, "hold", List.of());
+    hold.setCargoPurpose(CargoPurpose.FREIGHT);
+    ShipTypeLoadoutPort bench = port(null, 1, "bench", List.of());
+    ShipTypeLoadoutPort storage = port(bench, 0, "storage", List.of());
+    storage.setCargoPurpose(CargoPurpose.CRAFTING);
+
+    List<LoadoutPort> tree = LoadoutPortForest.ofShip(List.of(hold, bench, storage));
+
+    assertThat(tree)
+        .extracting(LoadoutPort::name, LoadoutPort::cargoPurpose)
+        .containsExactly(tuple("hold", CargoPurpose.FREIGHT), tuple("bench", null));
+    assertThat(tree.getLast().ports())
+        .extracting(LoadoutPort::cargoPurpose)
+        .containsExactly(CargoPurpose.CRAFTING);
   }
 
   @Test

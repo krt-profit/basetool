@@ -89,7 +89,7 @@ class ExchangeBulkUndoRejectionTest {
             mock(UserRepository.class),
             mock(AuditService.class),
             authHelperService,
-            new ExchangeChangeRetentionProperties(true, Duration.ofDays(90)),
+            new ExchangeChangeRetentionProperties(true, Duration.ofDays(90), Duration.ofDays(7)),
             mock(PlatformTransactionManager.class));
     ExchangeClient active = client(ExchangeClientStatus.ACTIVE);
     suspended = client(ExchangeClientStatus.SUSPENDED);

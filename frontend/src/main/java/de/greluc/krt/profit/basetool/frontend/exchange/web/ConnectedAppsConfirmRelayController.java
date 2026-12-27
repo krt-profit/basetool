@@ -169,7 +169,8 @@ public class ConnectedAppsConfirmRelayController {
             staged.installationKey(),
             staged.resource(),
             staged.changeSet().toString(),
-            staged.stagedAt());
+            staged.stagedAt(),
+            staged.idempotencyKey());
     keep(session, handoffId, request);
     return request;
   }
@@ -270,11 +271,13 @@ public class ConnectedAppsConfirmRelayController {
    * @param resource {@code blueprints}, {@code stock} or {@code ships}
    * @param changeSet the change set as the client sent it
    * @param stagedAt when the gateway staged it
+   * @param idempotencyKey the key the client sent it under
    */
   public record StagedMassChange(
       @Nullable String clientId,
       @Nullable String installationKey,
       @Nullable String resource,
       @Nullable JsonNode changeSet,
-      @Nullable Instant stagedAt) {}
+      @Nullable Instant stagedAt,
+      @Nullable String idempotencyKey) {}
 }

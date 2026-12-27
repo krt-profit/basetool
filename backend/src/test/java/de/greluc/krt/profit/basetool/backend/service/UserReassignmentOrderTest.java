@@ -106,10 +106,12 @@ class UserReassignmentOrderTest {
           "150:ExchangeUserReassignment|exchange_installation.user_id"
               + "[exchange_client_id+key_thumbprint],"
               + "exchange_ship_link.user_id[client_id+installation_key+external_id],"
-              + "exchange_refinery_order_link.user_id[client_id+client_key+retired_at]"
+              + "exchange_refinery_order_link.user_id[client_id+client_key+retired_at],"
+              + "exchange_keyed_write.user_id[client_id+idempotency_key]"
               + "|exchange_client_revocation.user_id,exchange_change.user_id,"
               + "exchange_journal.user_id,exchange_bulk_undo_run.requested_by,"
-              + "exchange_bulk_undo_skip.user_id,exchange_name_withholding.user_id",
+              + "exchange_bulk_undo_skip.user_id,exchange_name_withholding.user_id,"
+              + "exchange_job_order_fingerprint.announced_member_ids",
           "160:AuditUserReassignment||audit_event.actor_user_id,audit_event.target_user_id",
           "170:OperationUserReassignment|operation_payout_status.participant_key[operation_id]"
               + "|operation_payout_status.paid_out_by_user_id",
@@ -163,7 +165,7 @@ class UserReassignmentOrderTest {
   void noColumnIsDeclaredTwice() {
     List<String> all = new ArrayList<>(mergeService.followedColumns());
     all.addAll(mergeService.staysWithTheAct());
-    assertThat(all).doesNotHaveDuplicates().hasSize(115);
+    assertThat(all).doesNotHaveDuplicates().hasSize(117);
   }
 
   private static List<String> describe(List<UserReassignmentParticipant> participants) {

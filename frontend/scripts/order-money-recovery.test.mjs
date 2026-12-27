@@ -14,8 +14,10 @@ import { flattenModule, UI_STUBS } from './flatten-module.mjs';
 const source = flattenModule('joborder/orders-money-recovery.js', {
     ...UI_STUBS,
     '/js/kernel/krt-fetch.js': 'const krtFetch = transport;',
+    '/js/kernel/toast.js':
+        'function showFrontendErrorToast(text) { shown.push(text); }\nfunction showFrontendSuccessToast() {}',
     '/js/joborder/joborder-hooks.js':
-        'const joborderHooks = { refreshOrderSection: async () => [true] };',
+        'const joborderHooks = { refreshOrderSection: async () => { reads.push(1); return [true]; } };',
 });
 const draftUrl = '/orders/order/money/draft';
 
@@ -35,7 +37,12 @@ function fixture(command = 'provisions') {
     const retry = new Control();
     const check = new Control();
     const root = {
-        dataset: { orderId: 'order' },
+        dataset: {
+            orderId: 'order',
+            refused: 'Refused',
+            unchecked: 'Not checked',
+            provideError: 'Check the amount',
+        },
         querySelector: (selector) =>
             ({
                 '[data-money-recovery]': banner,
@@ -49,7 +56,9 @@ function fixture(command = 'provisions') {
         command,
         terms: { amount: '17', ...(command === 'bank-replacement' && { revision: 1 }) },
     };
-    const state = { draft: original, outcome: null, commands: [], lookups: [] };
+    const state = { draft: original, outcome: null, answer: null, commands: [], lookups: [] };
+    const shown = [];
+    const reads = [];
     const transport = {
         async getJson(url) {
             if (url === draftUrl) return state.draft;
@@ -68,6 +77,7 @@ function fixture(command = 'provisions') {
                 return { ok: true, status: 201 };
             }
             state.commands.push({ url, payload });
+            if (state.answer) return { ok: false, ...state.answer };
             return {
                 ok: true,
                 status: 200,
@@ -81,10 +91,12 @@ function fixture(command = 'provisions') {
         Error,
         crypto: { randomUUID },
         transport,
+        shown,
+        reads,
     });
     vm.runInContext(source, context);
     const recovery = context.bindMoneyRecovery(root, () => assert.fail('Unexpected refusal'));
-    return { original, state, recovery, banner, retry };
+    return { original, state, recovery, banner, retry, shown, reads };
 }
 
 test('retry sends the exact operation whose lookup returned 404', async () => {
@@ -166,5 +178,61 @@ for (const stateValue of [
         state.outcome = { operationId: original.operationId, state: stateValue };
         assert.equal(await recovery.recover(), true);
         assert.equal(state.draft, null);
+    });
+}
+
+/** Checks a staged replacement whose operation has moved on, with the scripted answer. */
+async function checkReplacement(answer) {
+    const page = fixture('bank-replacement');
+    page.state.outcome = {
+        operationId: page.original.operationId,
+        state: 'WAITING',
+        linkedRevision: 3,
+        amount: '17',
+    };
+    page.state.answer = answer;
+    page.resolved = await page.recovery.recover();
+    return page;
+}
+
+for (const code of ['PESSIMISTIC_LOCK', 'OPTIMISTIC_LOCK', 'DATA_INTEGRITY_VIOLATION', undefined]) {
+    test(`a check answered 409 ${code} keeps the replacement that may be booked`, async () => {
+        const { original, state, resolved, banner, shown } = await checkReplacement({
+            status: 409,
+            body: code ? { code } : null,
+        });
+        assert.equal(state.commands.length, 1);
+        assert.equal(resolved, false);
+        assert.equal(state.draft, original);
+        assert.equal(banner.hidden, false);
+        assert.deepEqual(shown, []);
+    });
+}
+
+for (const [status, code, text] of [
+    [403, 'ACCESS_DENIED', 'Not checked'],
+    [409, 'BUSINESS_CONFLICT', 'Refused'],
+]) {
+    test(`a check answered ${status} ${code} ends the replacement and says "${text}"`, async () => {
+        const { state, resolved, shown } = await checkReplacement({ status, body: { code } });
+        assert.equal(resolved, true);
+        assert.equal(state.draft, null);
+        assert.deepEqual(shown, [text]);
+    });
+}
+
+for (const [code, text, reads] of [
+    ['PESSIMISTIC_LOCK', 'Held by another write', 0],
+    ['OPTIMISTIC_LOCK', 'Check the amount', 1],
+]) {
+    test(`a first send answered 409 ${code} keeps the editor and says "${text}"`, async () => {
+        const page = fixture();
+        page.state.draft = null;
+        page.state.answer = { status: 409, body: { code, detail: 'Held by another write' } };
+        const { command, terms } = page.original;
+        assert.equal(await page.recovery.submit({ command, terms }, null), false);
+        assert.equal(page.state.draft, null);
+        assert.deepEqual(page.shown, [text]);
+        assert.equal(page.reads.length, reads);
     });
 }

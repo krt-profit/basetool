@@ -38564,6 +38564,16 @@
         "scu": 0.0,
         "complete": true,
         "containsEncryptedSource": false
+       },
+       "crafting": {
+        "scu": 0.0,
+        "complete": true,
+        "containsEncryptedSource": false
+       },
+       "mining": {
+        "scu": 0.0,
+        "complete": true,
+        "containsEncryptedSource": false
        }
       }
      },
@@ -38612,6 +38622,16 @@
         "scu": 0.0,
         "complete": true,
         "containsEncryptedSource": false
+       },
+       "crafting": {
+        "scu": 0.0,
+        "complete": true,
+        "containsEncryptedSource": false
+       },
+       "mining": {
+        "scu": 0.0,
+        "complete": true,
+        "containsEncryptedSource": false
        }
       }
      },
@@ -38657,6 +38677,16 @@
        "mining": {
         "autoLoadEligible": false,
         "observedScu": 0.0,
+        "scu": 0.0,
+        "complete": true,
+        "containsEncryptedSource": false
+       },
+       "crafting": {
+        "scu": 0.0,
+        "complete": true,
+        "containsEncryptedSource": false
+       },
+       "mining": {
         "scu": 0.0,
         "complete": true,
         "containsEncryptedSource": false
@@ -38720,15 +38750,11 @@
         "containsEncryptedSource": null
        },
        "crafting": {
-        "autoLoadEligible": false,
-        "observedScu": 0.0,
         "scu": 0.0,
         "complete": true,
         "containsEncryptedSource": null
        },
        "mining": {
-        "autoLoadEligible": false,
-        "observedScu": 0.0,
         "scu": 0.0,
         "complete": true,
         "containsEncryptedSource": null

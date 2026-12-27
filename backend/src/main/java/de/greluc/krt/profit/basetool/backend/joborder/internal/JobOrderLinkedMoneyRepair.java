@@ -35,6 +35,7 @@ import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.Nullable;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -60,10 +61,16 @@ public class JobOrderLinkedMoneyRepair {
   /**
    * Admits a corrected request for a durable failed operation or recovers its identical retry.
    *
+   * <p>A business conflict proves that the request is not and will not be booked. Facts that move
+   * between the reads are a version conflict instead, because an identical earlier request may have
+   * been booked.
+   *
    * @param orderId the order under current authority
    * @param operationId the existing logical operation
    * @param dto the failed revision and corrected terms
    * @return the new attempt's authoritative outcome
+   * @throws ObjectOptimisticLockingFailureException when the order starts to need the priority
+   *     queue or the affected accounts change before the order is locked
    */
   public JobOrderMoneyOutcome replace(
       UUID orderId, UUID operationId, ReplaceJobOrderBankAttemptDto dto) {
@@ -90,7 +97,7 @@ public class JobOrderLinkedMoneyRepair {
         order -> queueImpact.posting(order, impact.getKind(), amount),
         (order, locked) -> {
           if (!locked && queueImpact.posting(order, impact.getKind(), amount)) {
-            throw JobOrderLinkedMoneyAttempt.conflict();
+            throw new ObjectOptimisticLockingFailureException(JobOrder.class, orderId);
           }
           return replaceGuarded(order, operationId, dto, amount, actor, accounts);
         });
@@ -110,7 +117,8 @@ public class JobOrderLinkedMoneyRepair {
             .orElseThrow(JobOrderLinkedMoneyAttempt::conflict);
     var prior = attempts.findById(latestId).orElseThrow(JobOrderLinkedMoneyAttempt::conflict);
     if (!accounts.equals(new HashSet<>(attempts.identityAccounts(prior.getId())))) {
-      throw JobOrderLinkedMoneyAttempt.conflict();
+      throw new ObjectOptimisticLockingFailureException(
+          JobOrderLinkedMoneyAttempt.class, prior.getId());
     }
     if (!access.mayRepair(order, prior, actor, ledger.read(order.getId()))) {
       throw new AccessDeniedException("Caller may not replace this operation.");

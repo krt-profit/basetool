@@ -103,8 +103,9 @@ public class ExchangeLoanerController {
       responseCode = "409",
       description =
           "The member must confirm the batch (MASS_CHANGE_CONFIRMATION_REQUIRED), a pending"
-              + " relocation locks a loaner (RELOCATION_PENDING), or another change locks the"
-              + " member's ships and loaners and nothing was written (HANGAR_LOANERS_BUSY)")
+              + " relocation locks a loaner (RELOCATION_PENDING), a patch change is being recorded"
+              + " (PESSIMISTIC_LOCK), or another change locks the member's ships and loaners"
+              + " (HANGAR_LOANERS_BUSY); nothing was written")
   public ResponseEntity<ExchangeChangeResultDto> loanerChanges(
       @NotNull @Valid @RequestBody ExchangeLoanerChangeSet changeSet,
       @NotNull Authentication authentication) {

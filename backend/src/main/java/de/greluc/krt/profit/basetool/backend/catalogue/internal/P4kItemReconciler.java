@@ -36,8 +36,10 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalised
 import de.greluc.krt.profit.basetool.backend.kernel.StringNormalization;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Stream;
@@ -154,6 +156,7 @@ public class P4kItemReconciler {
             className,
             context.keys(P4kKind.ITEM, P4kRowKey.NAME, GameItem::getName));
     context.indexItemRows(rows);
+    P4kItemCoverage coverage = P4kItemCoverage.of(items, stored, p4kUuid, className);
     P4kRowMatcher<GameItem> matcher =
         new P4kRowMatcher<>(
             P4kKind.ITEM,
@@ -164,15 +167,19 @@ public class P4kItemReconciler {
             rows::byClassName,
             rows::byName,
             row -> row.getSourceSystems() == GameItemSourceSystem.P4K,
-            P4kItemCoverage.of(items, stored, p4kUuid, className));
+            coverage);
     P4kItemSeeding seeding = P4kItemSeeding.of(obtainableItems.of(catalogue), catalogue, loadouts);
+    List<P4kItemDto> covered = new ArrayList<>();
     seededRetirement.retire(stored, items, seeding, context);
     matcher.forEachMovesFirst(
         items,
         stored,
         context,
         gameItemRepository::flush,
-        item -> reconcileItem(item, seeding, matcher, rows, context));
+        item -> reconcileItem(item, seeding, matcher, rows, covered, context));
+    covered.forEach(item ->
+        context.coverItem(
+            Objects.requireNonNull(item.parsedGuid()), coverage.coveringItems(item, rows)));
     if (context.isApply()) {
       resolvedCases.settleRun(
           P4kKind.ITEM, SETTLED_REASONS, items, catalogue.head().isComplete(P4kKind.ITEM), context);
@@ -187,6 +194,7 @@ public class P4kItemReconciler {
    * @param seeding the seeding rules of the catalogue's items
    * @param matcher the run's item matcher
    * @param rows the item rows
+   * @param covered receives the record when another item's row covers it
    * @param context the run
    */
   private void reconcileItem(
@@ -194,6 +202,7 @@ public class P4kItemReconciler {
       @NotNull P4kItemSeeding seeding,
       @NotNull P4kRowMatcher<GameItem> matcher,
       @NotNull P4kRowIndex<GameItem> rows,
+      @NotNull List<P4kItemDto> covered,
       @NotNull P4kImportContext context) {
     String rawPlayability = item.playability().value();
     if (rawPlayability != null
@@ -208,7 +217,8 @@ public class P4kItemReconciler {
         context,
         rows,
         (row, _) -> enrich(row, item, values(item, context), context),
-        guid -> unmatched(item, guid, seeding.rule(item), context));
+        guid -> unmatched(item, guid, seeding.rule(item), context),
+        (_, _) -> covered.add(item));
   }
 
   /**
@@ -317,7 +327,7 @@ public class P4kItemReconciler {
         row.getManufacturer(),
         values.manufacturer(),
         row::setManufacturer,
-        Manufacturer::getName);
+        context.keys(P4kKind.MANUFACTURER, P4kRowKey.NAME, Manufacturer::getName));
     writer.lead(
         P4kReportColumns.NAME_DE,
         row.getNameDe(),
@@ -416,7 +426,8 @@ public class P4kItemReconciler {
   /**
    * Creates an unmatched item when the run's checkbox and the seeding rule allow it, else reports
    * it unmatched; an item without a usable name is only counted, one whose name the catalogue
-   * cannot give reported as well.
+   * cannot give reported as well. A preview keeps the unsaved row for the rest of its run, so it
+   * covers the later copies of the item as the saved one does.
    *
    * @param item the record
    * @param guid the record's GUID, or {@code null}
@@ -445,15 +456,13 @@ public class P4kItemReconciler {
       return;
     }
     manufacturerReconciler.seed(item.manufacturerGuid().value(), context);
-    if (context.isApply()) {
-      P4kItemValues resolved =
-          values.withManufacturer(context.manufacturer(item.manufacturerGuid().value()));
-      row.setManufacturer(resolved.manufacturer());
-      row.setP4kManufacturer(resolved.manufacturer());
-      attest(row, item, resolved);
-      context.stamp(P4kKind.ITEM, item, row, guid);
-      context.itemRows().add(gameItemRepository.save(row));
-    }
+    P4kItemValues resolved =
+        values.withManufacturer(context.manufacturer(item.manufacturerGuid().value()));
+    row.setManufacturer(resolved.manufacturer());
+    row.setP4kManufacturer(resolved.manufacturer());
+    attest(row, item, resolved);
+    context.stamp(P4kKind.ITEM, item, row, guid);
+    context.itemRows().add(context.isApply() ? gameItemRepository.save(row) : row);
     context.getReport().added(P4kKind.ITEM, item);
   }
 
@@ -462,7 +471,7 @@ public class P4kItemReconciler {
    *
    * @param item the record
    * @param values the P4K's values
-   * @return the unsaved row
+   * @return the row without its manufacturer, neither stamped nor saved
    */
   @NotNull
   private static GameItem newRow(@NotNull P4kItemDto item, @NotNull P4kItemValues values) {

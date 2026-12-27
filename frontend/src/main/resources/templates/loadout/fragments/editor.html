@@ -301,6 +301,8 @@
         th:text="${#strings.listJoin(line.types(), ' &middot; ')}">Physisch 1.000 &middot; Energie 234</dd>
     <dd th:if="${!#lists.isEmpty(line.missing())}" class="lo-value__note"
         th:text="#{loadout.values.missing(${#strings.listJoin(line.missing(), ', ')})}">Ohne Wert: Radar.</dd>
+    <dd th:if="${line.holdUnstated()}" class="lo-value__note" data-testid="loadout-hold-unstated"
+        th:text="#{loadout.values.holdUnstated}">Die Spieldaten sagen nicht, wie viel normale Fracht hier hineinpasst.</dd>
     <dd th:if="${line.disputed()}" class="lo-value__note" th:text="#{loadout.values.disputed}">Drei Mitglieder haben im Spiel einen anderen Wert gesehen.</dd>
 </div>
 

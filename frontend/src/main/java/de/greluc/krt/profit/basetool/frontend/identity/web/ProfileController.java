@@ -19,6 +19,8 @@
 
 package de.greluc.krt.profit.basetool.frontend.identity.web;
 
+import static de.greluc.krt.profit.basetool.frontend.kernel.web.BackendErrorResponses.propagateBackendError;
+
 import de.greluc.krt.profit.basetool.frontend.exchange.client.ExchangeBackendClient;
 import de.greluc.krt.profit.basetool.frontend.exchange.model.NameWithholdingRequest;
 import de.greluc.krt.profit.basetool.frontend.exchange.model.NameWithholdingResponse;
@@ -61,7 +63,6 @@ import org.jetbrains.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.MessageSource;
 import org.springframework.context.i18n.LocaleContextHolder;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -363,20 +364,19 @@ public class ProfileController {
   /**
    * AJAX variant of {@link #updateDescription} that answers with JSON (REQ-FE-001).
    *
-   * <p>Returns the user row's new {@code version}, shared by all profile forms. A backend conflict
-   * maps to an {@code OPTIMISTIC_LOCK} 409, validation errors to 400.
+   * <p>Returns the user row's new {@code version}, shared by all profile forms.
    *
    * @param form validated JSON payload
    * @param bindingResult validation errors of the JSON body
-   * @return 200 with {@code {version, description, displayName}}, otherwise an error body with a
-   *     localized {@code detail}
+   * @return 200 with {@code {version, description, displayName}}, 400 with a localized {@code
+   *     detail} for invalid input, or the relayed backend {@code problem+json}
    */
   @PostMapping(
       value = "/profile/description",
       headers = "X-Requested-With=XMLHttpRequest",
       consumes = MediaType.APPLICATION_JSON_VALUE,
       produces = MediaType.APPLICATION_JSON_VALUE)
-  public ResponseEntity<Map<String, Object>> updateDescriptionAjax(
+  public ResponseEntity<Object> updateDescriptionAjax(
       @Valid @RequestBody ProfileDescriptionForm form, BindingResult bindingResult) {
     if (bindingResult.hasErrors()) {
       return ResponseEntity.badRequest().body(Map.of("detail", firstFieldError(bindingResult)));
@@ -390,12 +390,7 @@ public class ProfileController {
     } catch (BackendServiceException e) {
       SectionFallback.rethrowHandOff(e);
       log.debug("AJAX profile description update failed", e);
-      if (e.getStatusCode() == 409 && "concurrency-conflict".equals(e.getProblemType())) {
-        return ResponseEntity.status(HttpStatus.CONFLICT)
-            .body(Map.of("code", "OPTIMISTIC_LOCK", "detail", msg("error.concurrency.conflict")));
-      }
-      return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
-          .body(Map.of("detail", msg("error.profile.update.failed")));
+      return propagateBackendError(e);
     }
     Map<String, Object> body = new LinkedHashMap<>();
     body.put("version", refreshedUserVersion(form.version()));
@@ -456,20 +451,19 @@ public class ProfileController {
   /**
    * AJAX variant of {@link #updatePayoutPreference} that answers with JSON (REQ-FE-001).
    *
-   * <p>Returns the payout setting's own new {@code version}. A backend conflict maps to an {@code
-   * OPTIMISTIC_LOCK} 409, validation errors to 400.
+   * <p>Returns the payout setting's own new {@code version}.
    *
    * @param form validated JSON payload
    * @param bindingResult validation errors of the JSON body
-   * @return 200 with {@code {version, defaultPayoutPreference}}, otherwise an error body with a
-   *     localized {@code detail}
+   * @return 200 with {@code {version, defaultPayoutPreference}}, 400 with a localized {@code
+   *     detail} for invalid input, or the relayed backend {@code problem+json}
    */
   @PostMapping(
       value = "/profile/payout-preference",
       headers = "X-Requested-With=XMLHttpRequest",
       consumes = MediaType.APPLICATION_JSON_VALUE,
       produces = MediaType.APPLICATION_JSON_VALUE)
-  public ResponseEntity<Map<String, Object>> updatePayoutPreferenceAjax(
+  public ResponseEntity<Object> updatePayoutPreferenceAjax(
       @Valid @RequestBody ProfilePayoutPreferenceForm form, BindingResult bindingResult) {
     if (bindingResult.hasErrors()) {
       return ResponseEntity.badRequest().body(Map.of("detail", firstFieldError(bindingResult)));
@@ -487,12 +481,7 @@ public class ProfileController {
     } catch (BackendServiceException e) {
       SectionFallback.rethrowHandOff(e);
       log.debug("AJAX payout-preference update failed", e);
-      if (e.getStatusCode() == 409 && "concurrency-conflict".equals(e.getProblemType())) {
-        return ResponseEntity.status(HttpStatus.CONFLICT)
-            .body(Map.of("code", "OPTIMISTIC_LOCK", "detail", msg("error.concurrency.conflict")));
-      }
-      return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
-          .body(Map.of("detail", msg("error.profile.update.failed")));
+      return propagateBackendError(e);
     }
     Map<String, Object> body = new LinkedHashMap<>();
     body.put("version", ownVersion(saved == null ? null : saved.version(), form.version()));
@@ -549,20 +538,19 @@ public class ProfileController {
   /**
    * AJAX variant of {@link #updateBlueprintSharing} that answers with JSON (REQ-FE-001).
    *
-   * <p>Returns the sharing setting's own new {@code version}. A backend conflict maps to an {@code
-   * OPTIMISTIC_LOCK} 409, validation errors to 400.
+   * <p>Returns the sharing setting's own new {@code version}.
    *
    * @param form validated JSON payload
    * @param bindingResult validation errors of the JSON body
-   * @return 200 with {@code {version, shareBlueprintsGlobally}}, otherwise an error body with a
-   *     localized {@code detail}
+   * @return 200 with {@code {version, shareBlueprintsGlobally}}, 400 with a localized {@code
+   *     detail} for invalid input, or the relayed backend {@code problem+json}
    */
   @PostMapping(
       value = "/profile/blueprint-sharing",
       headers = "X-Requested-With=XMLHttpRequest",
       consumes = MediaType.APPLICATION_JSON_VALUE,
       produces = MediaType.APPLICATION_JSON_VALUE)
-  public ResponseEntity<Map<String, Object>> updateBlueprintSharingAjax(
+  public ResponseEntity<Object> updateBlueprintSharingAjax(
       @Valid @RequestBody ProfileBlueprintSharingForm form, BindingResult bindingResult) {
     if (bindingResult.hasErrors()) {
       return ResponseEntity.badRequest().body(Map.of("detail", firstFieldError(bindingResult)));
@@ -576,12 +564,7 @@ public class ProfileController {
     } catch (BackendServiceException e) {
       SectionFallback.rethrowHandOff(e);
       log.debug("AJAX blueprint-sharing update failed", e);
-      if (e.getStatusCode() == 409 && "concurrency-conflict".equals(e.getProblemType())) {
-        return ResponseEntity.status(HttpStatus.CONFLICT)
-            .body(Map.of("code", "OPTIMISTIC_LOCK", "detail", msg("error.concurrency.conflict")));
-      }
-      return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
-          .body(Map.of("detail", msg("error.profile.update.failed")));
+      return propagateBackendError(e);
     }
     Map<String, Object> body = new LinkedHashMap<>();
     body.put("version", ownVersion(saved == null ? null : saved.version(), form.version()));

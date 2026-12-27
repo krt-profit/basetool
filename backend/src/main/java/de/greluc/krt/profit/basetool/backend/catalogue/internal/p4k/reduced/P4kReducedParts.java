@@ -195,7 +195,8 @@ final class P4kReducedParts {
   /**
    * Assembles the catalogue; the head gains the completeness of the pledge dataset, which the file
    * states in the dataset itself rather than in its completeness rows (REQ-P4K-087), and loses that
-   * of every kind built from rows whose key cannot be read (REQ-P4K-003).
+   * of every kind built from rows whose key cannot be read (REQ-P4K-003). Of several records of one
+   * GUID the catalogue lists the first (REQ-P4K-082).
    *
    * @param stated the head as the file states it
    * @return the catalogue
@@ -207,44 +208,47 @@ final class P4kReducedParts {
     P4kSourced<Map<P4kCargoShape, P4kValueOrigin>> containerShapes = items.containerShapes();
     boolean cargoComplete = head.isComplete(P4kCatalogue.CARGO_CONTAINERS);
     return new P4kCatalogue(
-        head.withCompleteness(
-            P4kKind.SHIP_PLEDGE,
-            shipStorePledges.isComplete(head.exportComplete()) && isPledgeReadable(head)),
-        listings.manufacturers(texts),
-        items.build(
-            texts,
-            stats,
-            fuelTanks,
-            miningLasers,
-            itemPorts,
-            head.isComplete(P4kKind.ITEM),
-            guid -> loadoutValues.of(guid, cargoGrids.grid(guid, containerShapes))),
-        ships.build(
-            texts,
-            guid -> cargoGrids.containerSizes(guid, containerShapes, cargoComplete),
-            powerPools),
-        resources.commodities(texts),
-        blueprints.blueprints(texts, head.isComplete(P4kKind.BLUEPRINT)),
-        starmap.build(
-            texts,
-            storage,
-            jumpPoints,
-            starmapAmenities,
-            jurisdictions,
-            head.isComplete(P4kKind.STARMAP_OBJECT)),
-        listings.shops(),
-        listings.storeSlugs(),
-        shipStorePledges,
-        listings.paints(),
-        resources.groups(texts, head.isComplete(P4kKind.RESOURCE_GROUP)),
-        resources.types(texts),
-        cargoLoading.build(),
-        blueprints.categories(texts),
-        blueprintPools.build(texts, head.isComplete(P4kKind.BLUEPRINT_POOL)),
-        blueprints.references(texts),
-        reputation.build(texts, perkLists.build(texts), gameFactions.build(texts)),
-        new P4kContractCatalogue(contracts.build(texts), scenarios.build()),
-        texts.byKey());
+            head.withCompleteness(
+                P4kKind.SHIP_PLEDGE,
+                shipStorePledges.isComplete(head.exportComplete()) && isPledgeReadable(head)),
+            listings.manufacturers(texts),
+            items.build(
+                texts,
+                stats,
+                fuelTanks,
+                miningLasers,
+                itemPorts,
+                head.isComplete(P4kKind.ITEM),
+                guid -> loadoutValues.of(guid, cargoGrids.grid(guid, containerShapes))),
+            ships.build(
+                texts,
+                guid ->
+                    cargoGrids.containerSizes(
+                        ships.cargo().freightMounts(guid), containerShapes, cargoComplete),
+                powerPools),
+            resources.commodities(texts),
+            blueprints.blueprints(texts, head.isComplete(P4kKind.BLUEPRINT)),
+            starmap.build(
+                texts,
+                storage,
+                jumpPoints,
+                starmapAmenities,
+                jurisdictions,
+                head.isComplete(P4kKind.STARMAP_OBJECT)),
+            listings.shops(),
+            listings.storeSlugs(),
+            shipStorePledges,
+            listings.paints(),
+            resources.groups(texts, head.isComplete(P4kKind.RESOURCE_GROUP)),
+            resources.types(texts),
+            cargoLoading.build(),
+            blueprints.categories(texts),
+            blueprintPools.build(texts, head.isComplete(P4kKind.BLUEPRINT_POOL)),
+            blueprints.references(texts),
+            reputation.build(texts, perkLists.build(texts), gameFactions.build(texts)),
+            new P4kContractCatalogue(contracts.build(texts), scenarios.build()),
+            texts.byKey())
+        .firstRecords();
   }
 
   private static boolean isPledgeReadable(@NotNull P4kCatalogueHead head) {

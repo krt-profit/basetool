@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.frontend.kernel.web;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -281,6 +282,23 @@ class GlobalExceptionHandlerTest {
     assertEquals("error.409.title", body.get("title"));
     assertEquals("corr-1", body.get("correlationId"));
     assertEquals(Boolean.TRUE, body.get("reloadHint"));
+  }
+
+  @Test
+  void pessimisticLock_ShouldRenderJsonWithoutReloadHint() {
+    BackendServiceException ex =
+        new BackendServiceException("held", null, 409, "PESSIMISTIC_LOCK", null, List.of(), null);
+
+    Object result = handler.handleBackendServiceException(ex, jsonRequest(), new ConcurrentModel());
+
+    ResponseEntity<?> response = assertInstanceOf(ResponseEntity.class, result);
+    assertEquals(HttpStatus.CONFLICT, response.getStatusCode());
+    @SuppressWarnings("unchecked")
+    Map<String, Object> body = (Map<String, Object>) response.getBody();
+    assertNotNull(body);
+    assertEquals("PESSIMISTIC_LOCK", body.get("code"));
+    assertEquals("error.pessimisticLock", body.get("message"));
+    assertNotEquals(Boolean.TRUE, body.get("reloadHint"));
   }
 
   @Test

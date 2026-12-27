@@ -86,6 +86,9 @@ final class P4kBlueprintRecipeReader {
   /** The run, for the unknown values. */
   @NotNull private final P4kImportContext context;
 
+  /** The recipe or its gap, {@code null} until it is read. */
+  @Nullable private P4kSourced<P4kBlueprintRecipe> recipe;
+
   /**
    * Creates the reader of one blueprint.
    *
@@ -106,7 +109,7 @@ final class P4kBlueprintRecipeReader {
   }
 
   /**
-   * Reads the recipe of the first tier.
+   * Returns the recipe of the first tier; it is read once, so its unknown values are reported once.
    *
    * @return the recipe with the strictest origin of the tier's cells (REQ-P4K-085); {@link
    *     P4kGap#UNREADABLE} when the catalogue does not give every cost of the tier or a stat one of
@@ -114,6 +117,19 @@ final class P4kBlueprintRecipeReader {
    */
   @NotNull
   P4kSourced<P4kBlueprintRecipe> recipe() {
+    if (recipe == null) {
+      recipe = readRecipe();
+    }
+    return recipe;
+  }
+
+  /**
+   * Reads the recipe of the first tier.
+   *
+   * @return the recipe as {@link #recipe} returns it
+   */
+  @NotNull
+  private P4kSourced<P4kBlueprintRecipe> readRecipe() {
     P4kBlueprintDto.Tier tier = tier(0);
     reportUnknown(tier);
     if (tier == null || !tier.givesRecipe()) {
@@ -200,7 +216,7 @@ final class P4kBlueprintRecipeReader {
           new P4kBlueprintRecipe.Return(
               resource,
               material,
-              material != null ? material.getName() : links.resourceName(resource),
+              material != null ? context.getRows().name(material) : links.resourceName(resource),
               quantity));
     }
     return new P4kSourced<>(returns, share.origin().and(tier.origin()).and(exclusion.origin()));
@@ -431,7 +447,7 @@ final class P4kBlueprintRecipeReader {
           null,
           material,
           null,
-          material != null ? material.getName() : links.resourceName(resource),
+          material != null ? context.getRows().name(material) : links.resourceName(resource),
           leaf.craftScu(),
           null,
           minQuality);
@@ -447,7 +463,7 @@ final class P4kBlueprintRecipeReader {
         itemGuid,
         null,
         item,
-        item == null ? null : item.getName(),
+        item == null ? null : context.getRows().name(item),
         null,
         leaf.craftUnits(),
         minQuality);

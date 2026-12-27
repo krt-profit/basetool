@@ -54,7 +54,7 @@ class ExchangeConnectionRetentionTaskTest {
     return new ExchangeConnectionRetentionTask(
         retentionService,
         new ExchangeConnectionRetentionProperties(true, connections),
-        new ExchangeChangeRetentionProperties(true, changes),
+        new ExchangeChangeRetentionProperties(true, changes, Duration.ofDays(7)),
         taskMetrics);
   }
 

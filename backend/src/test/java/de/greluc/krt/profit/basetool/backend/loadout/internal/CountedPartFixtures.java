@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.loadout.internal;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.QualityEffect;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintStatProperty;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CargoGridValues;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.CargoPurpose;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.DamageByType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemFact;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutItem;
@@ -111,18 +112,25 @@ final class CountedPartFixtures {
   }
 
   /**
-   * Mounts a cargo grid.
+   * Mounts a cargo grid, the factory part of its slot.
    *
    * @param slot the slot
    * @param scu its capacity, or {@code null} when it states none
-   * @param miningOnly whether it takes mined goods only
+   * @param miningOnly whether it takes mined goods only, or {@code null} when it does not state it
+   * @param purpose what the ship uses it for, or {@code null} when it is not stated
    * @return the part
    */
-  static @NotNull CountedPart grid(@NotNull String slot, @Nullable Double scu, boolean miningOnly) {
+  static @NotNull CountedPart grid(
+      @NotNull String slot,
+      @Nullable Double scu,
+      @Nullable Boolean miningOnly,
+      @Nullable CargoPurpose purpose) {
     CargoGridValues grid = scu == null ? null : new CargoGridValues(scu, miningOnly, List.of());
-    return known(
+    return mounted(
         slot,
         "CargoGrid",
+        item("CargoGrid"),
+        purpose,
         new LoadoutItemValues(
             Map.of(), Map.of(), List.of(), grid, null, null, null, null, null, null),
         QualityEffect.NONE);
@@ -178,7 +186,7 @@ final class CountedPartFixtures {
       @Nullable Double amount,
       @NotNull ResourceFlowUnit unit) {
     if (amount == null) {
-      return mounted(slot, "Radar", null, LoadoutItemValues.NONE, QualityEffect.NONE);
+      return mounted(slot, "Radar", null, null, LoadoutItemValues.NONE, QualityEffect.NONE);
     }
     GameItemFact fact = GameItemFact.COOLANT_CONSUMPTION;
     if (power) {
@@ -217,14 +225,24 @@ final class CountedPartFixtures {
       @NotNull String type,
       @NotNull LoadoutItemValues values,
       @NotNull QualityEffect quality) {
-    LoadoutItem item = new LoadoutItem(UUID.randomUUID(), type, null, type, null, 1, true, null);
-    return mounted(slot, type, item, values, quality);
+    return mounted(slot, type, item(type), null, values, quality);
+  }
+
+  /**
+   * Builds an item of size 1.
+   *
+   * @param type its item type, which is its name as well
+   * @return the item
+   */
+  static @NotNull LoadoutItem item(@NotNull String type) {
+    return new LoadoutItem(UUID.randomUUID(), type, null, type, null, 1, true, null);
   }
 
   private static @NotNull CountedPart mounted(
       @NotNull String slot,
       @NotNull String type,
       @Nullable LoadoutItem item,
+      @Nullable CargoPurpose purpose,
       @NotNull LoadoutItemValues values,
       @NotNull QualityEffect quality) {
     UUID itemId = item == null ? null : item.id();
@@ -245,6 +263,7 @@ final class CountedPartFixtures {
             UUID.randomUUID(),
             false,
             itemId,
+            purpose,
             List.of());
     return new CountedPart(
         new ResolvedSlot(

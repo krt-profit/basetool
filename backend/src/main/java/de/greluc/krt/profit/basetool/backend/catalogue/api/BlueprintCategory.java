@@ -112,7 +112,20 @@ public class BlueprintCategory extends AbstractEntity<UUID> implements P4kKeyedR
    *
    * @return the display name
    */
+  @Nullable
   public String displayName() {
+    return displayName(name, className);
+  }
+
+  /**
+   * Returns the name a category of a name and a class name shows.
+   *
+   * @param name the English name, or {@code null}
+   * @param className the class name
+   * @return the display name
+   */
+  @Nullable
+  public static String displayName(@Nullable String name, @Nullable String className) {
     return name == null || name.isBlank() ? className : name;
   }
 }

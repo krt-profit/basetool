@@ -76,7 +76,12 @@ public class P4kManufacturerReconciler {
     Function<Manufacturer, String> name =
         context.keys(P4kKind.MANUFACTURER, P4kRowKey.NAME, Manufacturer::getName);
     P4kRowIndex<Manufacturer> rows =
-        new P4kRowIndex<>(stored, p4kUuid, Manufacturer::getScwikiUuid, _ -> null, name);
+        new P4kRowIndex<>(
+            stored,
+            p4kUuid,
+            Manufacturer::getScwikiUuid,
+            context.keys(P4kKind.MANUFACTURER, P4kRowKey.CLASS_NAME, Manufacturer::getAbbreviation),
+            name);
     context.indexManufacturerRows(rows);
     Set<UUID> aliasGuids = new HashSet<>();
     for (ManufacturerP4kAlias alias : p4kAliases.findLinkedAliases()) {
@@ -286,6 +291,7 @@ public class P4kManufacturerReconciler {
     if (context.isApply()) {
       attest(row, held);
     }
+    context.getReleasedNames().take(P4kKind.MANUFACTURER, name, manufacturerRepository::flush);
     Manufacturer created = context.isApply() ? manufacturerRepository.save(row) : row;
     context.claimManufacturerName(name, created.getId());
     context.manufacturerRows().add(created);
@@ -379,9 +385,11 @@ public class P4kManufacturerReconciler {
       boolean borrower,
       @NotNull P4kImportContext context) {
     P4kRowWriter writer = new P4kRowWriter(context, P4kKind.MANUFACTURER, manufacturer);
-    writer.lead(
+    writer.leadKey(
+        P4kRowKey.CLASS_NAME,
         ABBREVIATION,
-        row.getAbbreviation(),
+        row,
+        Manufacturer::getAbbreviation,
         stripped(manufacturer.code().value()),
         row::setAbbreviation);
     context
@@ -481,6 +489,7 @@ public class P4kManufacturerReconciler {
               P4kKind.MANUFACTURER, manufacturer, guid, P4kReviewReason.NAME_CONFLICT, row.getId());
       return;
     }
+    context.getReleasedNames().take(P4kKind.MANUFACTURER, name, manufacturerRepository::flush);
     writer.leadKey(P4kRowKey.NAME, "name", row, Manufacturer::getName, name, row::setName);
     context.claimManufacturerName(name, row.getId());
   }

@@ -25,6 +25,7 @@ import static de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponAmmuniti
 import static de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponFireModeKind.BEAM;
 import static de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponFireModeKind.CHARGED;
 import static de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponFireModeKind.GATHERING;
+import static de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponFireModeKind.OTHER;
 import static de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponFireModeKind.RAPID;
 import static de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponFireModeKind.SALVAGE_REPAIR;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -713,6 +714,34 @@ class P4kWeaponModeImportTest {
         .toList();
   }
 
+  @ParameterizedTest
+  @ValueSource(strings = {"{}", "{\"type\":null}"})
+  void aNodeWhoseKindNamesNoType_makesAModeOfNoKnownKind_withoutAReport(@NotNull String kind) {
+    GameItem smg = item();
+    runs.apply(P4kTestCatalogues.fixtureBytes(), false);
+
+    UUID runId = runs.apply(nextBuild(withFirstKind(kind)), false).runId();
+
+    assertThat(modes(smg))
+        .extracting(GameItemWeaponMode::getModeKind)
+        .containsExactly(OTHER, CHARGED);
+    assertThat(unreadTypes(runId)).isEmpty();
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"{\"type\":5}", "{\"type\":\"volley\"}"})
+  void aNodeWhoseTypeCannotBeUsed_isReported_andKeepsTheModes(@NotNull String kind) {
+    GameItem smg = item();
+    runs.apply(P4kTestCatalogues.fixtureBytes(), false);
+
+    UUID runId = runs.apply(nextBuild(withFirstKind(kind)), false).runId();
+
+    assertThat(modes(smg))
+        .extracting(GameItemWeaponMode::getModeKind)
+        .containsExactly(RAPID, CHARGED);
+    assertThat(unreadTypes(runId)).containsExactly("unreadable");
+  }
+
   @Test
   void aPreview_writesNoMode() {
     GameItem smg = item();
@@ -720,6 +749,21 @@ class P4kWeaponModeImportTest {
     runs.preview(P4kTestCatalogues.fixtureBytes());
 
     assertThat(modes(smg)).isEmpty();
+  }
+
+  /** The fixture with another kind of the SMG's first action node, the action of its mode 0. */
+  private static ObjectNode withFirstKind(@NotNull String kind) {
+    ObjectNode root = P4kTestCatalogues.tree();
+    ObjectNode actions = P4kReducedRecords.row(root, WEAPON_ACTIONS, OWNER, SMG.toString());
+    ((ObjectNode) actions.get("actionNodes").get(0)).set("kind", MAPPER.readTree(kind));
+    return root;
+  }
+
+  private List<String> unreadTypes(@NotNull UUID runId) {
+    return P4kImportRuns.report(changeRepository, runId).stream()
+        .filter(change -> "weaponActions.actionNodes.kind.type".equals(change.getFieldName()))
+        .map(P4kImportChange::getNewValue)
+        .toList();
   }
 
   private GameItem item() {

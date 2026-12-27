@@ -150,6 +150,33 @@ class ShipTypeMergeService {
   }
 
   /**
+   * Whether the survivor of a merge takes the merged row's Wiki identity.
+   *
+   * @param retired the merged row's Wiki UUID, or {@code null}
+   * @param own the survivor's Wiki UUID, or {@code null}
+   * @param survivorGuid the P4K GUID the survivor holds once the run is through, or {@code null}
+   * @param sameShip whether the merged row's Wiki and UEX listings list the survivor's ship
+   * @return {@code true} when the UUID is the survivor's GUID, or the survivor has none and the
+   *     listings are those of its ship
+   */
+  static boolean handsOverWiki(
+      @Nullable UUID retired, @Nullable UUID own, @Nullable UUID survivorGuid, boolean sameShip) {
+    return retired != null && (retired.equals(survivorGuid) || (sameShip && own == null));
+  }
+
+  /**
+   * Whether the survivor of a merge takes the merged row's UEX identity.
+   *
+   * @param retired the merged row's UEX vehicle id, or {@code null}
+   * @param own the survivor's UEX vehicle id, or {@code null}
+   * @param sameShip whether the merged row's Wiki and UEX listings list the survivor's ship
+   * @return {@code true} when the survivor has none and the listings are those of its ship
+   */
+  static boolean handsOverUex(@Nullable Integer retired, @Nullable Integer own, boolean sameShip) {
+    return sameShip && retired != null && own == null;
+  }
+
+  /**
    * The Wiki and UEX identities of a merged row, kept while the row is deleted so the survivor can
    * take them without breaking their unique constraints.
    *
@@ -209,25 +236,22 @@ class ShipTypeMergeService {
      * @param sameShip whether the merged row's Wiki and UEX listings list the survivor's ship
      */
     void giveTo(@NotNull ShipType survivor, @Nullable UUID survivorGuid, boolean sameShip) {
-      boolean wiki = false;
-      if (externalUuid != null
-          && (externalUuid.equals(survivorGuid)
-              || (sameShip && survivor.getExternalUuid() == null))) {
-        survivor.setExternalUuid(externalUuid);
+      boolean wiki =
+          handsOverWiki(externalUuid, survivor.getExternalUuid(), survivorGuid, sameShip);
+      if (wiki) {
+        fill(externalUuid, survivor::setExternalUuid);
         fill(scwikiSlug, survivor::setScwikiSlug);
         fill(gameName, survivor::setGameName);
         fill(scwikiSyncedAt, survivor::setScwikiSyncedAt);
         survivor.setScwikiDeletedAt(scwikiDeletedAt);
-        wiki = true;
       }
-      boolean uex = false;
-      if (sameShip && uexVehicleId != null && survivor.getUexVehicleId() == null) {
-        survivor.setUexVehicleId(uexVehicleId);
+      boolean uex = handsOverUex(uexVehicleId, survivor.getUexVehicleId(), sameShip);
+      if (uex) {
+        fill(uexVehicleId, survivor::setUexVehicleId);
         fill(uexSlug, survivor::setUexSlug);
         fill(nameFull, survivor::setNameFull);
         fill(uexSyncedAt, survivor::setUexSyncedAt);
         survivor.setUexDeletedAt(uexDeletedAt);
-        uex = true;
       }
       GameItemSourceSystem source = Objects.requireNonNull(survivor.getSourceSystems());
       if ((wiki && source == GameItemSourceSystem.UEX_ONLY)

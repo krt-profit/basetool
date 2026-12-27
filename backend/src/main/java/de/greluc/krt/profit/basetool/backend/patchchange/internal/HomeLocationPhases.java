@@ -20,9 +20,9 @@
 package de.greluc.krt.profit.basetool.backend.patchchange.internal;
 
 import de.greluc.krt.profit.basetool.backend.identity.api.ApprovalStatus;
-import de.greluc.krt.profit.basetool.backend.kernel.BusinessConflictException;
 import de.greluc.krt.profit.basetool.backend.kernel.RequestMemo;
 import de.greluc.krt.profit.basetool.backend.patchchange.api.HomeLocationGateCheck;
+import de.greluc.krt.profit.basetool.backend.patchchange.api.PatchChangeHistoryBusyException;
 import de.greluc.krt.profit.basetool.backend.patchchange.internal.PatchChangeRelocationRepository.PhaseCounts;
 import java.time.Instant;
 import java.util.Collection;
@@ -85,8 +85,8 @@ public class HomeLocationPhases implements HomeLocationGateCheck {
    * the same phase.
    *
    * @return the phase, or empty when none is open
-   * @throws BusinessConflictException {@code error.patch_change.history_busy} while a trigger, a
-   *     phase end or a label correction holds the history's lock or waits for it
+   * @throws PatchChangeHistoryBusyException while a trigger, a phase end or a label correction
+   *     holds the history's lock or waits for it
    */
   @Transactional(propagation = Propagation.MANDATORY)
   public @NotNull Optional<HomeLocationPhase> openForWrite() {
@@ -95,7 +95,7 @@ public class HomeLocationPhases implements HomeLocationGateCheck {
       return Optional.ofNullable(written.phase);
     }
     if (!repository.tryLockHistoryShared()) {
-      throw new BusinessConflictException("error.patch_change.history_busy");
+      throw new PatchChangeHistoryBusyException();
     }
     Optional<HomeLocationPhase> phase = readOpen();
     TransactionSynchronizationManager.registerSynchronization(new WritePhase(phase.orElse(null)));

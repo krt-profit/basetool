@@ -245,12 +245,7 @@ class ValuePanelTest {
 
   @ParameterizedTest
   @ValueSource(
-      strings = {
-        "loadout.values.power",
-        "loadout.values.cooling",
-        "loadout.value.shieldCapacity",
-        "loadout.value.cargo"
-      })
+      strings = {"loadout.values.power", "loadout.values.cooling", "loadout.value.shieldCapacity"})
   void whatIsAddedUpOverTheParts_readsAsInstalled(String key) {
     assertThat(messages().getMessage(key, null, Locale.GERMAN)).containsIgnoringCase("installiert");
     assertThat(messages().getMessage(key, null, Locale.ENGLISH)).containsIgnoringCase("installed");
