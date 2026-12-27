@@ -252,6 +252,7 @@ final class ExchangeE2eSupport {
    */
   private static void assertConsentReadable(Page page) {
     assertAll(
+        () -> assertThat(page.locator("h1")).hasCount(1),
         () ->
             assertEquals(
                 Boolean.TRUE,

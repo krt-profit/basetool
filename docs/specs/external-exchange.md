@@ -496,6 +496,7 @@ accepted. The provisioner applied this on production only **after** the legacy s
   does not cover, and does not scroll sideways on a phone of 360 × 640 px, however many permissions it
   lists. The warning beside the code has the text colour of the box, not a dimmed one. *Every device
   login of the E2E suite: `ExchangeE2eSupport.approveOnTheDevicePage`.*
+- [x] The code page and the consent page show their heading once. *`KeycloakThemeHeadingTest`.*
 - [x] The consent page's intro claims only what the page lists („Die Anwendung erhält nur die unten
   aufgeführten Rechte."), never that the application does not learn name, e-mail or roles, which
   the template cannot know for every client (owner decision 2026-09-28, G5-L1 of #2092, ADR-0228
