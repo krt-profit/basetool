@@ -18,6 +18,7 @@
  */
 
 import { krtEvents } from '/js/kernel/event-delegation.js';
+import { isLockHeld } from '/js/kernel/krt-conflict.js';
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { applyAppearance } from '/js/kernel/nav-appearance.js';
 import { renderSavedMenu } from '/js/kernel/nav-preferences.js';
@@ -58,7 +59,8 @@ function reset(button) {
                 showFrontendSuccessToast(button.dataset.done || ''),
             );
         },
-        onError: () => {
+        onError: (_status, problem) => {
+            if (isLockHeld(problem)) return false;
             closeDialog();
             showFrontendErrorToast(button.dataset.error || '');
             return true;

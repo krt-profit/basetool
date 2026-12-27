@@ -21,6 +21,8 @@ package de.greluc.krt.profit.basetool.frontend.catalogue.web;
 
 import static de.greluc.krt.profit.basetool.frontend.support.ResponseTypeMatchers.anyTypeRef;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -38,8 +40,11 @@ import de.greluc.krt.profit.basetool.frontend.kernel.backend.CatalogueCacheEvict
 import de.greluc.krt.profit.basetool.frontend.kernel.model.PageResponse;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.http.ResponseEntity;
 import org.springframework.ui.ConcurrentModel;
 import org.springframework.ui.Model;
@@ -76,7 +81,7 @@ class AdminMaterialsPageControllerTest {
     MaterialUpdateAjaxRequest request =
         new MaterialUpdateAjaxRequest("QUANTITY_TYPE", null, null, "PIECE", null, null, null, 1L);
 
-    ResponseEntity<MaterialDto> response = controller.updateMaterialAjax(matId, request);
+    ResponseEntity<?> response = controller.updateMaterialAjax(matId, request);
 
     assertEquals(200, response.getStatusCode().value());
     assertEquals(updatedMaterial, response.getBody());
@@ -345,7 +350,7 @@ class AdminMaterialsPageControllerTest {
     when(backendApiClient.post(eq("/api/v1/materials"), eq(req), eq(MaterialDto.class)))
         .thenReturn(created);
 
-    ResponseEntity<MaterialDto> response = controller.createMaterialAjax(req);
+    ResponseEntity<?> response = controller.createMaterialAjax(req);
 
     assertEquals(200, response.getStatusCode().value());
     assertEquals(created, response.getBody());
@@ -368,9 +373,66 @@ class AdminMaterialsPageControllerTest {
     when(backendApiClient.post(eq("/api/v1/materials"), eq(req), eq(MaterialDto.class)))
         .thenThrow(new BackendServiceException("backend rejected", null, 400));
 
-    ResponseEntity<MaterialDto> response = controller.createMaterialAjax(req);
+    ResponseEntity<?> response = controller.createMaterialAjax(req);
 
     assertEquals(400, response.getStatusCode().value());
     verify(backendApiClient, org.mockito.Mockito.never()).evict(CacheDomain.MATERIAL);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"OPTIMISTIC_LOCK", "PESSIMISTIC_LOCK"})
+  void updateMaterialAjax_backendConflict_isRelayedAsItIs(String code) {
+    BackendApiClient backendApiClient = mock(BackendApiClient.class);
+    UUID id = UUID.randomUUID();
+    when(backendApiClient.get("/api/v1/materials/{id}", MaterialDto.class, id))
+        .thenReturn(
+            new MaterialDto(
+                id, "Alpha", "RAW", "SCU", "Desc", null, null, false, false, false, false, false,
+                false, true, 1L));
+    when(backendApiClient.put(
+            eq("/api/v1/materials/{id}"), any(), any(Class.class), any(Object[].class)))
+        .thenThrow(refusal(code));
+
+    assertRelayed(
+        code,
+        controller(backendApiClient)
+            .updateMaterialAjax(
+                id,
+                new MaterialUpdateAjaxRequest(
+                    "QUANTITY_TYPE", null, null, "PIECE", null, null, null, 1L)));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"OPTIMISTIC_LOCK", "PESSIMISTIC_LOCK"})
+  void createMaterialAjax_backendConflict_isRelayedAsItIs(String code) {
+    BackendApiClient backendApiClient = mock(BackendApiClient.class);
+    when(backendApiClient.post(eq("/api/v1/materials"), any(), eq(MaterialDto.class)))
+        .thenThrow(refusal(code));
+
+    assertRelayed(
+        code,
+        controller(backendApiClient)
+            .createMaterialAjax(
+                new MaterialCreateAjaxRequest(
+                    "X", "RAW", "SCU", null, null, null, true, false, false, false, false)));
+  }
+
+  private static AdminMaterialsPageController controller(BackendApiClient backendApiClient) {
+    return new AdminMaterialsPageController(
+        new CatalogueBackendClient(backendApiClient),
+        new CatalogueCacheEviction(backendApiClient),
+        new CatalogueListBackendClient(backendApiClient));
+  }
+
+  private static BackendServiceException refusal(String code) {
+    return new BackendServiceException(
+        "refused", null, 409, code, null, List.of(), "backend detail");
+  }
+
+  private static void assertRelayed(String code, ResponseEntity<?> response) {
+    assertEquals(409, response.getStatusCode().value());
+    Map<?, ?> body = assertInstanceOf(Map.class, response.getBody());
+    assertEquals(code, body.get("code"));
+    assertEquals("backend detail", body.get("detail"));
   }
 }

@@ -79,6 +79,8 @@ import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -1283,9 +1285,10 @@ class MissionPageControllerMvcTest {
         .andExpect(status().isOk());
   }
 
-  @Test
+  @ParameterizedTest
+  @ValueSource(strings = {"OPTIMISTIC_LOCK", "PESSIMISTIC_LOCK"})
   @WithMockUser(roles = {"KRT_MEMBER", "LOGISTICIAN", "MISSION_MANAGER"})
-  void updateActualTime_OptimisticLockConflict_ShouldReturn409() throws Exception {
+  void updateActualTime_backendConflict_isRelayedAsItIs(String code) throws Exception {
     UUID missionId = UUID.randomUUID();
     MissionDto current =
         new MissionDto(
@@ -1331,7 +1334,7 @@ class MissionPageControllerMvcTest {
             eq("/api/v1/missions/{id}/schedule"), any(), eq(Void.class), eq(missionId)))
         .thenThrow(
             new de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendServiceException(
-                "Conflict", null, 409));
+                "Conflict", null, 409, code, null, java.util.List.of(), "backend detail"));
 
     String body = "{\"field\":\"actualEndTime\",\"value\":\"2026-04-20T13:00:00Z\",\"version\":1}";
     mockMvc
@@ -1340,7 +1343,9 @@ class MissionPageControllerMvcTest {
                 .with(csrf())
                 .contentType("application/json")
                 .content(body))
-        .andExpect(status().isConflict());
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value(code))
+        .andExpect(jsonPath("$.detail").value("backend detail"));
   }
 
   @Test

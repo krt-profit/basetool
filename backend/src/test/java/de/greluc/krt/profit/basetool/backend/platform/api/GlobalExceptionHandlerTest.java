@@ -233,6 +233,9 @@ class GlobalExceptionHandlerTest {
 
     assertCommon(resp, HttpStatus.CONFLICT, GlobalExceptionHandler.CODE_PESSIMISTIC_LOCK);
     assertEquals("Resource busy", resp.getBody().getTitle());
+    assertEquals(
+        "This entry is being changed elsewhere right now. Please try again in a moment.",
+        resp.getBody().getDetail());
   }
 
   @Test

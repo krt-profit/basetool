@@ -23,6 +23,7 @@ import { formatNumber } from '/js/kernel/krt-number-format.js';
 import { showFrontendErrorToast } from '/js/kernel/toast.js';
 import { krtScuInput } from '/js/kernel/scu-decimal-input.js';
 import { krtNumberInput } from '/js/kernel/krt-number-input.js';
+import { isConflict } from '/js/kernel/krt-conflict.js';
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { renderOwnerPicker } from '/js/kernel/krt-owner-picker.js';
 import { krtPageSections } from '/js/kernel/krt-page-sections.js';
@@ -838,7 +839,7 @@ function initInventoryInput() {
             toast: false,
             errorMessage: INV_ADD_MSG.failed,
             onError(status, problem) {
-                if (status === 409) refreshInputProvisions(true);
+                if (isConflict(status, problem)) refreshInputProvisions(true);
                 let msg = INV_ADD_MSG.failed;
                 const ownerRequired = krtFetch.ownerOrgUnitRequiredMessage(problem);
                 const retired = krtFetch.catalogueRetiredMessage(problem);

@@ -427,7 +427,13 @@ Provide an authorised outcome lookup that distinguishes recorded success, waitin
 and unknown outcome. An unknown browser response is not proof of failure; do not create a second
 operation until the original is resolved. A retry sends only the same staging reference for which lookup offered
 it. A changed or empty slot is checked again. A response with a missing or unrecognised state
-leaves the submission pending. Lookup by UUID alone confers no access. It may project
+leaves the submission pending. The check of an uncertain Bank replacement ends it only with an
+accepted outcome, a `403` or a `409 BUSINESS_CONFLICT`, which says that another attempt took its
+revision. After a `403` the page does not call the operation refused: it says that the member's
+rights do not allow the check and that Bank staff can see whether the operation exists. Any other
+`409`, such as `PESSIMISTIC_LOCK` or `OPTIMISTIC_LOCK`, ended one request and leaves the submission
+pending. The replacement answers `OPTIMISTIC_LOCK` when the order starts to need the priority queue
+or the affected accounts change before the order is locked. Lookup by UUID alone confers no access. It may project
 only Bank information allowed by the integration contract. Bank request-level or connected-client
 idempotency is not proof of logical-operation idempotency.
 
@@ -441,6 +447,16 @@ idempotency is not proof of logical-operation idempotency.
 - [ ] A reload within one hour resumes the same submitted terms. Expiry and logout end recovery
   without leaving those terms in browser storage. A second tab cannot overwrite an outstanding
   draft or remove its successor.
+- [x] A held lock during the check of an uncertain Bank replacement keeps the submission; on a
+  first send it shows the server's message and keeps the editor
+  (`order-money-recovery.test.mjs`).
+- [x] A check answered `403` says that the booking could not be checked, not that it was refused
+  (`order-money-recovery.test.mjs`).
+- [x] A replacement whose facts change between its reads answers `OPTIMISTIC_LOCK`; one whose revision
+  another attempt has taken answers `BUSINESS_CONFLICT` (`JobOrderLinkedMoneyRepairRaceTest`).
+- [x] A repair recorded outside the Bank answers its repeat with the stored outcome, also after the
+  order was rejected (`aRecordedRepairAnswersItsRepeatAfterTheOrderWasRejected` in
+  `JobOrderLegacyLinkedAttemptIntegrationTest`).
 
 **Enforced by:** `JobOrderMoneyIntegrationTest` covers durable provision replay, refusal, terms
 and current authority against PostgreSQL. `JobOrderMoneyE2eTest` covers actual committed response

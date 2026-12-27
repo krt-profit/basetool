@@ -19,6 +19,7 @@
 
 import { krtEvents } from '/js/kernel/event-delegation.js';
 import { versionOf } from '/js/kernel/dataset-version.js';
+import { isConflict } from '/js/kernel/krt-conflict.js';
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { applyAppearance } from '/js/kernel/nav-appearance.js';
 import { NAV_START_PAGE_EVENT } from '/js/kernel/nav-preferences.js';
@@ -99,8 +100,8 @@ function write(mode, key, submitter) {
         toast: false,
         errorMessage: state.dataset.startError,
         onSuccess: (stored) => applyAppearance(stored),
-        onError: (status) => {
-            if (status !== 409) {
+        onError: (status, problem) => {
+            if (!isConflict(status, problem)) {
                 render();
                 return false;
             }

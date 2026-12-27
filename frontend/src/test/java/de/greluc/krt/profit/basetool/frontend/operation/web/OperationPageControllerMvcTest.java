@@ -39,6 +39,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
@@ -67,6 +68,8 @@ import java.util.UUID;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -1061,9 +1064,10 @@ class OperationPageControllerMvcTest {
         .andExpect(status().isOk());
   }
 
-  @Test
+  @ParameterizedTest
+  @ValueSource(strings = {"OPTIMISTIC_LOCK", "PESSIMISTIC_LOCK"})
   @WithMockUser(roles = "MISSION_MANAGER")
-  void updatePayoutStatus_mapsBackend409ToConflict_notServerError() throws Exception {
+  void updatePayoutStatus_backendConflict_isRelayedAsItIs(String code) throws Exception {
     UUID opId = UUID.randomUUID();
     UUID participantId = UUID.randomUUID();
 
@@ -1072,7 +1076,9 @@ class OperationPageControllerMvcTest {
             any(),
             eq(OperationPayoutStatusDto.class),
             eq(opId)))
-        .thenThrow(new BackendServiceException("payout toggle race", null, 409));
+        .thenThrow(
+            new BackendServiceException(
+                "refused", null, 409, code, null, java.util.List.of(), "backend detail"));
 
     mockMvc
         .perform(
@@ -1080,7 +1086,9 @@ class OperationPageControllerMvcTest {
                 .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"participantKey\":\"" + participantId + "\",\"paidOut\":true}"))
-        .andExpect(status().isConflict());
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value(code))
+        .andExpect(jsonPath("$.detail").value("backend detail"));
   }
 
   @Test
