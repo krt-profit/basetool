@@ -984,7 +984,8 @@ a geometric check had no rule for:
 - **A scrolling tab strip shows its current tab.** On `/purchasing/report` the active tab was the
   fourth of four and loaded off-screen; `krt-tab-strips.js` scrolls the strip, never the page, so
   the current `.tab-nav` or `.krt-segmented` item is in view. A page that chooses its tab in the
-  browser, as the mission page does, brings each tab it opens into view itself (`revealTab`).
+  browser, as the mission page does, brings each tab it opens into view itself (`revealTab`);
+  `tab-strip-pages.test.mjs` names those pages.
 
 **A sixth round, 2026-10-19: row buttons and tab strips on touch** (owner decision, after the
 design-system walk of every page on all six device classes):
