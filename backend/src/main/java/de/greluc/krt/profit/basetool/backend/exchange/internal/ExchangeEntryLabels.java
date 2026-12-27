@@ -136,13 +136,17 @@ public class ExchangeEntryLabels {
       }
     }
     Map<UUID, String> materials = new HashMap<>();
+    Set<UUID> materialIds = new HashSet<>(materialOf.values());
     materialRepository
-        .findAllById(new HashSet<>(materialOf.values()))
+        .findAllById(materialIds)
         .forEach(m -> materials.put(m.getId(), m.getName()));
+    nameMerged(materials, materialRepository.findLocalIdRedirects(materialIds));
     Map<UUID, String> items = new HashMap<>();
+    Set<UUID> itemIds = new HashSet<>(itemOf.values());
     gameItemRepository
-        .findAllById(new HashSet<>(itemOf.values()))
+        .findAllById(itemIds)
         .forEach(i -> items.put(i.getId(), i.getName()));
+    nameMerged(items, gameItemRepository.findLocalIdRedirects(itemIds));
     Map<UUID, UUID> typeOfShip = new HashMap<>();
     for (Ship ship : shipRepository.findAllById(new HashSet<>(shipOf.values()))) {
       typeOfShip.put(ship.getId(), ship.getShipType().getId());
@@ -153,14 +157,7 @@ public class ExchangeEntryLabels {
     for (ShipType type : shipTypeRepository.findAllById(typeIds)) {
       types.put(type.getId(), type.getName());
     }
-    shipTypeRepository
-        .findLocalIdRedirects(typeIds)
-        .forEach((merged, survivor) -> {
-          String name = types.get(survivor);
-          if (name != null) {
-            types.put(merged, name);
-          }
-        });
+    nameMerged(types, shipTypeRepository.findLocalIdRedirects(typeIds));
     put(labels, materialOf, materials);
     put(labels, itemOf, items);
     put(labels, shipTypeOf, types);
@@ -189,6 +186,22 @@ public class ExchangeEntryLabels {
       }
     }
     return names;
+  }
+
+  /**
+   * Gives ids merged into another catalogue entry the name of the one that stayed.
+   *
+   * @param names the names by catalogue id
+   * @param survivors the entry that stayed by merged id
+   */
+  private static void nameMerged(
+      @NotNull Map<UUID, String> names, @NotNull Map<UUID, UUID> survivors) {
+    survivors.forEach((merged, survivor) -> {
+      String name = names.get(survivor);
+      if (name != null) {
+        names.put(merged, name);
+      }
+    });
   }
 
   /**

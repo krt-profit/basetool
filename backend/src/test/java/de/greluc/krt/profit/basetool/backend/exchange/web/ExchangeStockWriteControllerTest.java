@@ -29,7 +29,10 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeCapabilit
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeClient;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeClientRepository;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeClientStatus;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeEntryLabels;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeJournalEntry;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeJournalRepository;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeResource;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeSettings;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeSettingsRepository;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.KnownExchangeClients;
@@ -95,6 +98,7 @@ class ExchangeStockWriteControllerTest {
   @Autowired private ExchangeClientRepository clientRepository;
   @Autowired private ExchangeSettingsRepository settingsRepository;
   @Autowired private ExchangeJournalRepository journalRepository;
+  @Autowired private ExchangeEntryLabels entryLabels;
   @Autowired private PlatformTransactionManager transactionManager;
   @Autowired private JdbcTemplate jdbc;
   @Autowired private KnownExchangeClients knownClients;
@@ -1221,6 +1225,23 @@ class ExchangeStockWriteControllerTest {
         inventoryItem,
         mission,
         amount);
+  }
+
+  @Test
+  void aLotOfAMaterialMergedAwaySince_isNamedByTheMaterialThatStays() {
+    UUID survivor = namedMaterial("Stays " + UUID.randomUUID(), "SCU");
+    ExchangeJournalEntry entry =
+        ExchangeJournalEntry.builder()
+            .id(UUID.randomUUID())
+            .resource(ExchangeResource.STOCK)
+            .entityKey("m:" + mergedInto(survivor))
+            .build();
+
+    assertThat(entryLabels.label(List.of(entry)))
+        .containsEntry(
+            entry.getId(),
+            jdbc.queryForObject(
+                "SELECT name FROM material WHERE id = ?", String.class, survivor));
   }
 
   /**

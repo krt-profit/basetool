@@ -20,10 +20,12 @@
 package de.greluc.krt.profit.basetool.backend.exchange.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemReassignmentParticipant;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeCaller;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeOrgStockWriteService;
@@ -50,6 +52,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
+import org.assertj.core.groups.Tuple;
 import org.awaitility.Awaitility;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -80,6 +83,7 @@ class ExchangeLoadoutItemRaceTest {
 
   private static final int PIECES = 2;
   private static final String PLACE = "Item race ";
+  private static final String CHANGED = "CHANGED_AFTERWARDS";
 
   @Autowired private WebApplicationContext context;
   @Autowired private LoadoutCommands commands;
@@ -88,6 +92,7 @@ class ExchangeLoadoutItemRaceTest {
   @Autowired private ExchangeOrgStockWriteService orgStockWrites;
   @Autowired private ObjectMapper objectMapper;
   @Autowired private GameItemRepository items;
+  @Autowired private List<GameItemReassignmentParticipant> participants;
   @Autowired private TransactionTemplate transactions;
   @Autowired private JdbcTemplate jdbc;
 
@@ -215,8 +220,9 @@ class ExchangeLoadoutItemRaceTest {
 
     assertThat(result.restored()).isZero();
     assertThat(result.skipped())
-        .extracting(ExchangeUndoResultDto.Skipped::reason)
-        .containsExactly("GONE");
+        .extracting(
+            ExchangeUndoResultDto.Skipped::label, ExchangeUndoResultDto.Skipped::reason)
+        .containsExactly(tuple(name(high), "GONE"));
     assertThat(pieces(high)).isZero();
   }
 
@@ -231,8 +237,9 @@ class ExchangeLoadoutItemRaceTest {
 
     assertThat(result.restored()).isZero();
     assertThat(result.skipped())
-        .extracting(ExchangeUndoResultDto.Skipped::reason)
-        .containsExactly("CHANGED_AFTERWARDS");
+        .extracting(
+            ExchangeUndoResultDto.Skipped::label, ExchangeUndoResultDto.Skipped::reason)
+        .containsExactly(tuple(name(high), CHANGED));
     assertThat(pieces(high)).isEqualTo(PIECES - 1);
   }
 
@@ -241,23 +248,81 @@ class ExchangeLoadoutItemRaceTest {
     UUID ship = stage.ship(member, false);
     UUID loadout = loadout(ship, "First", low);
     applied(slot(loadout, null), 1);
+    String part = name(low);
     mergeLowIntoHigh();
 
     ExchangeUndoResultDto result = undo();
 
     assertThat(result.restored()).isEqualTo(1);
-    assertThat(result.leftOutTotal()).isEqualTo(1);
+    assertThat(result.leftOut())
+        .extracting(
+            ExchangeUndoResultDto.LeftOutItem::loadout,
+            ExchangeUndoResultDto.LeftOutItem::part)
+        .containsExactly(tuple("First", part));
     assertThat(guns(ship)).isEmpty();
   }
 
-  /** Leaves what a merge leaves: the stock on the item that stays, and a redirect to it. */
+  @Test
+  void anUndoOfAPartWhoseItemWasMergedAwaySince_leavesTheLoadoutWithTheItemThatStays()
+      throws Exception {
+    UUID ship = stage.ship(member, false);
+    applied(slot(loadout(ship, "First", null), low), 1);
+    mergeLowIntoHigh();
+
+    assertLeftAlone(undo(), tuple("LOADOUT", "First", CHANGED));
+    assertThat(guns(ship)).containsExactly(high);
+  }
+
+  @Test
+  void anUndoOfANameWhoseLoadoutHoldsAnItemMergedAwaySince_leavesTheName() throws Exception {
+    UUID ship = stage.ship(member, false);
+    UUID loadout = loadout(ship, "First", low);
+    applied(
+        "{\"op\":\"update\",\"loadoutId\":\"%s\",\"version\":0,\"name\":\"Second\"}"
+            .formatted(loadout),
+        1);
+    mergeLowIntoHigh();
+
+    assertLeftAlone(undo(), tuple("LOADOUT", "Second", CHANGED));
+    assertThat(guns(ship)).containsExactly(high);
+  }
+
+  @Test
+  void anUndoOfACreatedShipWhoseLoadoutHoldsAnItemMergedAwaySince_leavesBoth()
+      throws Exception {
+    UUID ship = createdShip();
+    applied(
+        ("{\"op\":\"create\",\"externalId\":\"new\",\"shipId\":\"%s\",\"name\":\"New\","
+                + "\"slots\":[{\"slot\":\"%s\",\"itemBt\":\"%s\"}]}")
+            .formatted(ship, ExchangeLoadoutStage.NOSE, low),
+        1);
+    mergeLowIntoHigh();
+
+    assertLeftAlone(
+        undo(),
+        tuple("LOADOUT", "New", CHANGED),
+        tuple("SHIP", typeName(), "HOLDS_OWN_LOADOUTS"));
+    assertThat(guns(ship)).containsExactly(high);
+  }
+
+  private static void assertLeftAlone(
+      @NotNull ExchangeUndoResultDto result, @NotNull Tuple... skipped) {
+    assertThat(result.restored()).isZero();
+    assertThat(result.skipped())
+        .extracting(
+            ExchangeUndoResultDto.Skipped::resource,
+            ExchangeUndoResultDto.Skipped::label,
+            ExchangeUndoResultDto.Skipped::reason)
+        .containsExactlyInAnyOrder(skipped);
+  }
+
+  /**
+   * Merges one item into the other as the reconciliation does: every module moves its rows, and a
+   * redirect takes the retired item's place.
+   */
   private void mergeLowIntoHigh() {
     transactions.executeWithoutResult(_ -> {
-      jdbc.update(
-          "UPDATE inventory_item SET game_item_id = ?, version = version + 1"
-              + " WHERE game_item_id = ?",
-          high,
-          low);
+      participants.forEach(participant -> participant.reassignGameItem(low, high));
       jdbc.update(
           "INSERT INTO game_item_redirect (id, canonical_id, retired_snapshot)"
               + " VALUES (?, ?, '{}')",
@@ -267,6 +332,30 @@ class ExchangeLoadoutItemRaceTest {
       jdbc.update("DELETE FROM game_item WHERE id = ?", low);
     });
     assertThat(items.findById(low)).map(GameItem::getId).contains(high);
+  }
+
+  private @NotNull String name(@NotNull UUID item) {
+    return items.findById(item).orElseThrow().getName();
+  }
+
+  private @Nullable String typeName() {
+    return jdbc.queryForObject(
+        "SELECT name FROM ship_type WHERE id = ?", String.class, stage.type);
+  }
+
+  /** Lets the client add a ship to the member's hangar. */
+  private @NotNull UUID createdShip() throws Exception {
+    stage.changeShip(
+        mockMvc,
+        member,
+        ("{\"op\":\"upsert\",\"externalId\":\"vk-new\",\"shipType\":{\"bt\":\"%s\"},"
+                + "\"insurance\":{\"kind\":\"LTI\"}}")
+            .formatted(stage.type));
+    return Objects.requireNonNull(
+        jdbc.queryForObject(
+            "SELECT ship_id FROM exchange_ship_link WHERE user_id = ? AND external_id = 'vk-new'",
+            UUID.class,
+            member));
   }
 
   /**

@@ -249,8 +249,12 @@ The ports of the catalogue domains `loadouts` (REQ-CATX-025) and `items` (REQ-CA
   set holds its items after its ships instead (REQ-LXCH-006). The two orders never wait for each other,
   since both only keep a merge away; beside a merge of two of these items one of the three can be
   cancelled as a deadlock, and it then changes nothing.
-- **Stock and loadout parts whose item was merged away since do not move to the item that stays.** The
-  stock is left alone as `GONE` or `CHANGED_AFTERWARDS`, and a loadout returns without the part.
+- **An undo moves nothing to the item another was merged into.** A loadout that names the item at the
+  merge follows it to the item that stays (REQ-LOADOUT-020), so an undo leaves it alone as
+  `CHANGED_AFTERWARDS`, even one the client only renamed; a loadout the client created stays, and a
+  ship it created stays with it as `HOLDS_OWN_LOADOUTS`. A loadout that comes back from the journal
+  returns without the part. Stock is left alone as `GONE` or `CHANGED_AFTERWARDS`, named by the
+  item or material that stays.
 - **An undo locks the refinery orders it sets back before any stock row or ship,** after the items and the
   Profit hierarchy's shared lock (REQ-PATCH-065), since a patch change takes stock and ships under its exclusive one.
 - **The loadouts of a ship are set back together:** first the client's own go, then the others return in the
