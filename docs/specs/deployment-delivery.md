@@ -4820,6 +4820,13 @@ that fails on the code before the fix, and CI says on the pull request whether i
   listed and not run; a class that fails at the head or does not compile before the fix is
   inconclusive, never a pass. A class without a result before the fix runs once more alone, with
   the other selected classes of its module set back to the merge base.
+- **A run whose time is up still ends with a summary.** The single runs stop at the first class
+  that fails before the fix, since that settles the verdict. A time budget well below the job's
+  `timeout-minutes` (`--budget-minutes`) covers all test runs. A class left out for either reason
+  shows as `not-run`. When the budget ends with no class failing before the fix, the verdict is
+  `inconclusive`, never `passes-before`. The summary says that the
+  budget ran out and for how many classes. If no class with a finished check had a result before
+  the fix, it says that as well.
 
 **Acceptance**
 
@@ -4829,6 +4836,11 @@ that fails on the code before the fix, and CI says on the pull request whether i
 - [x] Run on historical fixes, the check reports `fails-before` for #3916 and #3918, both only
   through the single-class rerun, and `inconclusive` for #3935, whose tests call methods the fix
   changed from `void` to `boolean`.
+- [x] The self-test proves that the single runs stop at the first class that fails before the fix
+  and when the time is up, that a run is cut when its time is up and its classes count as not run,
+  that a half-written report says nothing about its class, that a class left out never leads to
+  `passes-before`, that the summary is written and says why the verdict is open, and that the
+  budget in `fail-before.yml` stays at least ten minutes below the job's timeout.
 - [ ] After a period of informative runs, a decision makes `passes-before` fail the job.
 
 **Enforced by:** `scripts/ci-fail-before.py` (`fail-before.yml`; self-test in `repo-lint.yml`,

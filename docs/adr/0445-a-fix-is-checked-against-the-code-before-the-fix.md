@@ -1,6 +1,6 @@
 # ADR-0445 — A fix is checked against the code before the fix
 
-- **Status:** Accepted
+- **Status:** Accepted — Amendment 1 bounds the runs of the check
 - **Date:** 2026-12-10
 - **Deciders:** Repository owner (@greluc) — point 4 of the review of build-enforced rules for
   agent-written Java, taken over 2026-12-10
@@ -69,3 +69,28 @@ not compile against the code before the fix.
   `--include-context`, `--enforce` and `--selftest`; the self-test runs in `repo-lint.yml`.
 - `.github/workflows/fail-before.yml` runs on `opened`, `synchronize`, `reopened` and on a title
   edit, sets up the JDK only for a fix, and checks out the head with full history for the merge base.
+
+## Amendment 1 (2026-12-27) — the runs end once the verdict is settled or the time is up
+
+Decision 5 gives every class without a result before the fix a Gradle run of its own. In a large
+pull request one class that does not compile there takes the result from its whole module, so
+one single run per class follows. #4552 changes 301 test classes: its single runs take about 18
+seconds each, and its job reached the timeout of 60 minutes without a verdict or a summary.
+
+1. **The single runs stop at the first class that fails before the fix.** One such class settles the
+   verdict `fails-before`, and further runs cannot change it.
+2. **`--budget-minutes` limits all test runs, counted from the start of the script.** When it is
+   over, the running Gradle call is ended and no further one starts. `fail-before.yml` sets 45 of
+   the job's 60 minutes; the self-test keeps at least ten minutes between the two. Without the
+   option, as in a local run, there is no limit.
+3. **A class left out is `not-run` and proves nothing.** While one is left out and none has failed
+   before the fix, the verdict is `inconclusive`, never `passes-before`. The summary names the
+   budget as the reason. If no class with a finished check had a result before the fix, it says
+   that as well, because more time would not have helped those classes. A report that Gradle was
+   still writing when it was cut counts as no result.
+4. **A scratch worktree that cannot be removed is reported and does not cost the verdict**, because
+   an ended build can still hold files in it for a moment.
+
+The budget covers the runs at the head too and not only the single runs, because a budget for the
+single runs alone could still end after the job's timeout. A higher timeout was rejected: the
+number of single runs grows with the pull request, so any fixed timeout is reached again.
