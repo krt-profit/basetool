@@ -229,7 +229,7 @@ class SupplyDonationServiceTest {
     SupplyNeed need = openNeed(0);
     need.setStatus(NeedStatus.PAUSED);
     callerIs(DONOR);
-    when(needRepository.findById(need.getId())).thenReturn(Optional.of(need));
+    when(needRepository.findWithCatalogueById(need.getId())).thenReturn(Optional.of(need));
 
     assertThatThrownBy(() -> service.pledge(plainPledge(need.getId(), 2, 500)))
         .isInstanceOfSatisfying(
@@ -256,9 +256,11 @@ class SupplyDonationServiceTest {
     SupplyNeed need = openNeed(0);
     need.setMaterial(null);
     need.setQualityTier(null);
-    need.setGameItem(retiredItem());
+    GameItem retired = retiredItem();
+    need.setGameItem(retired);
+    when(gameItemRepository.findById(retired.getId())).thenReturn(Optional.of(retired));
     callerIs(DONOR);
-    when(needRepository.findById(need.getId())).thenReturn(Optional.of(need));
+    when(needRepository.findWithCatalogueById(need.getId())).thenReturn(Optional.of(need));
     unitAccepts(true);
 
     assertThatThrownBy(() ->
@@ -280,7 +282,7 @@ class SupplyDonationServiceTest {
   void aPledgeBelowTheNeedsTierDoesNotFit() {
     SupplyNeed need = openNeed(800);
     callerIs(DONOR);
-    when(needRepository.findById(need.getId())).thenReturn(Optional.of(need));
+    when(needRepository.findWithCatalogueById(need.getId())).thenReturn(Optional.of(need));
     unitAccepts(true);
 
     assertThatThrownBy(() -> service.pledge(plainPledge(need.getId(), 2, 500)))
@@ -295,7 +297,7 @@ class SupplyDonationServiceTest {
   void aPledgeNamingAnotherUnitThanTheNeedsIsRefused() {
     SupplyNeed need = openNeed(0);
     callerIs(DONOR);
-    when(needRepository.findById(need.getId())).thenReturn(Optional.of(need));
+    when(needRepository.findWithCatalogueById(need.getId())).thenReturn(Optional.of(need));
 
     PledgeRequest request =
         new PledgeRequest(need.getId(), UUID.randomUUID(), material.getId(), null, 500, 2.0, null);
@@ -741,7 +743,7 @@ class SupplyDonationServiceTest {
   void theSourcesOfANeedAreTheCallersRowsAtItsTierWithAFreeAmount() {
     SupplyNeed need = openNeed(650);
     callerIs(DONOR);
-    when(needRepository.findById(need.getId())).thenReturn(Optional.of(need));
+    when(needRepository.findWithCatalogueById(need.getId())).thenReturn(Optional.of(need));
     StockRow good = ownRow(700, 12.4, 2.4);
     StockRow tooLow = org.mockito.Mockito.mock(StockRow.class);
     when(tooLow.getQuality()).thenReturn(400);

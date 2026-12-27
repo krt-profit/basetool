@@ -2013,9 +2013,10 @@ purchasing or Materialbörse entry, an item order and a write of a loadout wait 
 behind a P4K APPLY, at most as long as a member's write waits for a lock
 (`LockWaitBound#MEMBER_WRITE`; a loadout write's wait for its ship counts towards it), which is
 shorter than the frontend waits for the answer; past it the answer is `409 PESSIMISTIC_LOCK` and
-nothing is stored, so the member can safely repeat the write. The concurrency guide names the narrow
-case and the writers of each kind (`docs/agents/backend-concurrency.md`). A
-busy lot, a lock not granted in time or a deadlock rolls the whole merge back. The two item syncs
+nothing is stored, so the member can safely repeat the write (`SupplyDonationBusyItemTest`). The
+concurrency guide names the narrow case and the writers of each kind
+(`docs/agents/backend-concurrency.md`). A busy lot, a lock not granted in time or a deadlock rolls
+the whole merge back. The two item syncs
 then retry it in fresh transactions, five attempts in all with growing pauses. Exhaustion counts as a
 failed item of that sync and leaves the pair to its next run; the SC Wiki sync then also skips its
 cleanup, while the UEX sync still runs its own, which goes by the listings UEX sent. A merge an administrator confirms in the P4K review is

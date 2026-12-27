@@ -37,8 +37,6 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ExecutionException;
-import java.util.concurrent.Future;
-import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.AfterEach;
@@ -54,13 +52,11 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Holds an item, as a P4K APPLY does, while a loadout write that names it is sent: the write is
- * refused before the page gives up and stores nothing once the item is free (REQ-LOADOUT-020).
+ * refused while its sender still listens and stores nothing once the item is free
+ * (REQ-LOADOUT-020).
  */
 @SpringBootTest
 class BusyItemRefusalTest {
-
-  /** The frontend's socket read timeout, after which the page shows a failure. */
-  private static final Duration PAGE_GIVES_UP = Duration.ofSeconds(3);
 
   @Autowired private ApplicationContext context;
   @Autowired private TransactionTemplate transactions;
@@ -147,25 +143,11 @@ class BusyItemRefusalTest {
                     Boolean.class)));
   }
 
-  /**
-   * Sends a write while another transaction holds the item, waits as long as the page does, then
-   * frees the item and lets a write that still waits end.
-   *
-   * @param write the write, which opens its own transaction
-   * @return what the page got: the refusal, or a timeout when there was no answer in time
-   * @throws Exception when the item could not be held
-   */
   private Throwable refusalWhileTheItemIsHeld(@NotNull Supplier<?> write) throws Exception {
-    LockRace.Held<?> holder =
-        race.hold(
-            null,
-            () -> jdbc.queryForList("SELECT id FROM game_item WHERE id = ? FOR UPDATE", item));
-    Future<?> sent = race.start(LockRace.Caller.of(member.getId(), Roles.KRT_MEMBER), write);
-    Throwable answer =
-        catchThrowable(() -> sent.get(PAGE_GIVES_UP.toMillis(), TimeUnit.MILLISECONDS));
-    holder.commit();
-    catchThrowable(() -> LockRace.finish(sent));
-    return answer;
+    return race.refusalWhileLocked(
+        () -> jdbc.queryForList("SELECT id FROM game_item WHERE id = ? FOR UPDATE", item),
+        LockRace.Caller.of(member.getId(), Roles.KRT_MEMBER),
+        write);
   }
 
   private static void assertBusy(@NotNull Throwable refusal) {

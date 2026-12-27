@@ -161,6 +161,8 @@ public class SupplyDonationService {
    * @param request the pledge
    * @return the pledged donation
    * @throws RetiredGameItemException when the donated game item is retired or unobtainable
+   * @throws org.springframework.dao.PessimisticLockingFailureException when another transaction
+   *     held the item too long; nothing is stored
    */
   @Transactional
   public @NotNull DonationDto pledge(@NotNull PledgeRequest request) {
@@ -171,8 +173,8 @@ public class SupplyDonationService {
     requireAccepts(unitId);
 
     StockRow row = null;
-    Material material = need == null ? null : need.getMaterial();
-    GameItem item = need == null ? null : need.getGameItem();
+    Material material;
+    GameItem item;
     Integer quality = request.quality();
     if (request.sourceInventoryItemId() != null) {
       ownedUnstolenRow(request.sourceInventoryItemId(), donor);
@@ -181,21 +183,22 @@ public class SupplyDonationService {
               stockCommands.lockRow(request.sourceInventoryItemId()), "Stock row not found");
       requireOwnedUnstolenRow(row, donor);
       material = row.getMaterial();
-      item = row.getGameItem();
+      item = held(row.getGameItem());
       quality = row.getQuality();
-    } else if (need == null) {
+      if (need != null) {
+        requireFitsNeed(need, material, item, quality);
+      }
+    } else if (need != null) {
+      material = need.getMaterial();
+      item = held(need.getGameItem());
+      requireReachesTier(need, quality);
+    } else {
       material = request.materialId() == null ? null : requireMaterial(request.materialId());
       item =
           request.gameItemId() == null ? null : selectableGameItems.require(request.gameItemId());
     }
     if ((material == null) == (item == null)) {
       throw new BadRequestException("Name exactly one of material and game item");
-    }
-    if (item != null) {
-      selectableGameItems.requireSelectable(item);
-    }
-    if (need != null) {
-      requireFitsNeed(need, material, item, quality);
     }
     double amount = validAmount(material, item, request.amount());
 
@@ -243,6 +246,8 @@ public class SupplyDonationService {
    * @param request the received donation
    * @return the recorded donation
    * @throws RetiredGameItemException when the donated game item is retired or unobtainable
+   * @throws org.springframework.dao.PessimisticLockingFailureException when another transaction
+   *     held the item too long; nothing is stored
    */
   @Transactional
   public @NotNull DonationDto record(@NotNull RecordDonationRequest request) {
@@ -263,19 +268,16 @@ public class SupplyDonationService {
             : request.materialId() == null ? null : requireMaterial(request.materialId());
     GameItem item =
         need != null
-            ? need.getGameItem()
+            ? held(need.getGameItem())
             : request.gameItemId() == null
                 ? null
                 : selectableGameItems.require(request.gameItemId());
     if ((material == null) == (item == null)) {
       throw new BadRequestException("Name exactly one of material and game item");
     }
-    if (item != null) {
-      selectableGameItems.requireSelectable(item);
-    }
     Integer quality = material == null ? null : request.quality() == null ? 0 : request.quality();
     if (need != null) {
-      requireFitsNeed(need, material, item, quality);
+      requireReachesTier(need, quality);
     }
     double amount = validAmount(material, item, request.amount());
     if (request.donorUserId() != null) {
@@ -565,8 +567,21 @@ public class SupplyDonationService {
     return donation;
   }
 
+  /**
+   * Holds the item a need or a stock row names against a merge; a merge under way is waited for.
+   *
+   * @param named the item as it was read, or {@code null} for a material
+   * @return the item that survived, or {@code null} for a material
+   * @throws RetiredGameItemException when the item is retired or unobtainable
+   */
+  private @Nullable GameItem held(@Nullable GameItem named) {
+    return named == null ? null : selectableGameItems.require(named.getId());
+  }
+
+  /** Reads an open need with its item, which a merge may retire while the donation waits. */
   private @NotNull SupplyNeed loadOpenNeed(@NotNull UUID needId) {
-    SupplyNeed need = Entities.require(needRepository.findById(needId), "Need not found");
+    SupplyNeed need =
+        Entities.require(needRepository.findWithCatalogueById(needId), "Need not found");
     if (!SupplyMapper.acceptsPledges(need.getStatus())) {
       throw new SupplyProblemException(
           SupplyProblemCode.SUPPLY_NEED_NOT_OPEN, "The need is not open");
@@ -708,15 +723,23 @@ public class SupplyDonationService {
             : item != null
                 && need.getGameItem() != null
                 && need.getGameItem().getId().equals(item.getId());
-    boolean tierOk =
-        material == null
-            || need.getQualityTier() == null
-            || need.getQualityTier().isSatisfiedBy(quality);
-    if (!sameEntry || !tierOk) {
-      throw new SupplyProblemException(
-          SupplyProblemCode.SUPPLY_DONATION_DOES_NOT_FIT_NEED,
-          "The donation does not fit the need");
+    if (!sameEntry) {
+      throw doesNotFit();
     }
+    requireReachesTier(need, quality);
+  }
+
+  private static void requireReachesTier(@NotNull SupplyNeed need, @Nullable Integer quality) {
+    if (need.getMaterial() != null
+        && need.getQualityTier() != null
+        && !need.getQualityTier().isSatisfiedBy(quality)) {
+      throw doesNotFit();
+    }
+  }
+
+  private static @NotNull SupplyProblemException doesNotFit() {
+    return new SupplyProblemException(
+        SupplyProblemCode.SUPPLY_DONATION_DOES_NOT_FIT_NEED, "The donation does not fit the need");
   }
 
   private @NotNull StockRow ownedUnstolenRow(@NotNull UUID rowId, @NotNull UUID donor) {

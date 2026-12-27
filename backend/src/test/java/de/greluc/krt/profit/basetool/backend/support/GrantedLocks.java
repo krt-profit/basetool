@@ -46,4 +46,9 @@ public class GrantedLocks extends LockWaitBound {
   public <T> T reading(@NotNull Duration bound, @NotNull Supplier<T> lock) {
     return lock.get();
   }
+
+  @Override
+  public <T> T readingSinceStart(@NotNull Duration bound, @NotNull Supplier<T> lock) {
+    return lock.get();
+  }
 }
