@@ -231,7 +231,7 @@ public class ExchangeUndoService {
     }
     boolean coversShares = resource == null || resource == ExchangeResource.LOADOUT;
     List<List<ExchangeJournalEntry>> ships = of(groups, EnumSet.of(ExchangeResource.SHIP));
-    ExchangeLoadoutWrites loadouts =
+    final ExchangeLoadoutWrites loadouts =
         loadoutUndo.read(of(groups, EnumSet.of(ExchangeResource.LOADOUT)), ships);
     hierarchy.lockFor(coversShares, groups.values());
     waitBound.untilTransactionEnds(LockWaitBound.MEMBER_WRITE);
