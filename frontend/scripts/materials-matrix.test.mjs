@@ -39,7 +39,7 @@ const PAGE = `
      data-label-unsorted="Unsortiert" data-label-spread="Spanne"
      data-label-last-both="Zuletzt: Verkauf {0}, Einkauf {1}"
      data-label-last-sell="Zuletzt: Verkauf {0}" data-label-last-buy="Zuletzt: Einkauf {0}"></div>
-<div id="tableContainer"><div id="matrixScroll"><table id="matrixTable"><colgroup id="matrixColgroup"></colgroup>
+<div id="tableContainer"><div id="matrixScroll" class="scroller"><table id="matrixTable"><colgroup id="matrixColgroup"></colgroup>
 <thead id="matrixHead"></thead><tbody id="matrixBody"></tbody></table></div></div>
 <div id="matrixCellHint" class="scu-hint__bubble"></div>`;
 
@@ -67,12 +67,62 @@ const GRID = {
     ],
 };
 
+/** Enough rows to scroll beyond the drawn part. */
+const LONG_GRID = {
+    terminals: TERMINALS,
+    groups: [
+        {
+            kind: 'Metal',
+            rows: Array.from({ length: 60 }, (_, i) =>
+                row(`Ore ${i}`, ['A', 100 + i, 90 + i], ['B', 200, 200], ['C', 300, 300]),
+            ),
+        },
+    ],
+};
+
+/** The layout: the sizes of the visible part of the table, its head and its cells, in pixels. */
+const VIEW = { width: 260, height: 300 };
+const HEAD = { width: 100, height: 80 };
+const CELL = { width: 100, height: 52 };
+
+/** Lays an element of the table out by its line, its column and how far the table is scrolled. */
+function boxOf(element, scroller) {
+    const box = (left, top, width, height) => ({
+        left,
+        top,
+        width,
+        height,
+        right: left + width,
+        bottom: top + height,
+    });
+    if (element === scroller) return box(0, 0, VIEW.width, VIEW.height);
+    if (element.matches('.mtx-corner')) return box(0, 0, HEAD.width, HEAD.height);
+    const line = Number(element.closest('tr')?.getAttribute('data-line') ?? 0);
+    const col = Number(element.getAttribute('data-col') ?? -1);
+    const top = HEAD.height + line * CELL.height - scroller.scrollTop;
+    return col < 0
+        ? box(0, top, HEAD.width, CELL.height)
+        : box(HEAD.width + col * CELL.width - scroller.scrollLeft, top, CELL.width, CELL.height);
+}
+
 /** Loads the page's script and waits for its first grid. */
-async function open() {
+async function open(grid = GRID) {
     const document = miniDocument(PAGE);
     const MiniElement = document.body.constructor;
     const proto = MiniElement.prototype;
-    proto.getBoundingClientRect = () => ({ left: 0, top: 0, bottom: 0, width: 0, height: 0 });
+    const scroller = document.getElementById('matrixScroll');
+    Object.assign(scroller, {
+        scrollTop: 0,
+        clientWidth: VIEW.width,
+        clientHeight: VIEW.height,
+    });
+    proto.getBoundingClientRect = function boxOfThis() {
+        return boxOf(this, scroller);
+    };
+    const shown = [];
+    proto.scrollIntoView = function showThis(how) {
+        shown.push({ cell: this, how });
+    };
     const focus = proto.plainFocus ?? proto.focus;
     proto.plainFocus = focus;
     proto.focus = function focusAndTell() {
@@ -84,10 +134,11 @@ async function open() {
     document.documentElement.clientWidth = 1000;
     document.documentElement.clientHeight = 800;
     document.getElementsByClassName = () => [];
+    const heard = [];
     const window = {
-        testGrid: GRID,
+        testGrid: grid,
         krtI18nText: (value) => value ?? '',
-        addEventListener() {},
+        addEventListener: (type, hear) => type === 'scroll' && heard.push(hear),
         requestAnimationFrame: (draw) => draw(),
     };
     const context = vm.createContext({
@@ -103,14 +154,21 @@ async function open() {
     vm.runInContext(SOURCE, context);
     await new Promise((resolve) => setImmediate(resolve));
     const cell = (line, col) =>
-        document.querySelector(`tr[data-line="${line}"] td[data-col="${col}"]`);
+        document.querySelector(`tr[data-line="${line}"] [data-col="${col}"]`);
     const at = () => {
         const { activeElement } = document;
         const line = activeElement.closest('tr')?.getAttribute('data-line');
         return `${line}:${activeElement.getAttribute('data-col')}`;
     };
     const press = (key) => document.activeElement.fire('keydown', { key });
-    return { document, bubble, cell, at, press };
+    /** Scrolls the table as a wheel does. */
+    const scroll = (top, left = 0) => {
+        scroller.scrollTop = top;
+        scroller.scrollLeft = left;
+        heard.forEach((hear) => hear());
+        scroller.fire('scroll');
+    };
+    return { document, bubble, cell, at, press, scroll, shown };
 }
 
 const textOf = (element, selector) => element.querySelector(selector)?.textContent ?? null;
@@ -135,11 +193,19 @@ const textOf = (element, selector) => element.querySelector(selector)?.textConte
     assert.equal(textOf(cell(1, 0).parentNode, '.mtx-spread'), 'Spanne 50');
     assert.equal(document.getElementById('matrixTable').getAttribute('aria-rowcount'), '7');
     assert.equal(cell(1, 0).parentNode.getAttribute('aria-rowindex'), '4');
+    assert.deepEqual(
+        document.querySelectorAll('thead tr').map((line) => line.getAttribute('aria-rowindex')),
+        ['1', '2'],
+        'the head counts as well',
+    );
+    const name = document.querySelector('tr[data-line="1"] th');
+    assert.equal(name.getAttribute('scope'), 'row', 'the material heads its row');
+    assert.equal(textOf(name, '.mtx-name__text'), 'Agricium');
 }
 
 {
     const { document, bubble, cell, at, press } = await open();
-    const stops = document.querySelectorAll('td[tabindex="0"]');
+    const stops = document.querySelectorAll('[tabindex="0"]');
     assert.equal(stops.length, 1, 'the grid is one tab stop');
     assert.equal(cell(1, 0).getAttribute('tabindex'), '0');
 
@@ -149,7 +215,7 @@ const textOf = (element, selector) => element.querySelector(selector)?.textConte
 
     press('ArrowRight');
     assert.equal(at(), '1:1');
-    assert.equal(document.querySelectorAll('td[tabindex="0"]').length, 1);
+    assert.equal(document.querySelectorAll('[tabindex="0"]').length, 1);
     press('End');
     assert.equal(at(), '1:2');
     assert.ok(!bubble.matches('.is-open'), 'an untraded cell shows no hint');
@@ -166,9 +232,17 @@ const textOf = (element, selector) => element.querySelector(selector)?.textConte
     assert.equal(at(), '4:2');
     press('Home');
     assert.equal(at(), '4:0');
+    press('ArrowLeft');
+    assert.equal(at(), '4:-1', 'the keys reach the name of the material');
+    press('ArrowLeft');
+    assert.equal(at(), '4:-1', 'which is the edge');
+    press('ArrowUp');
+    assert.equal(at(), '2:-1', 'and move from name to name');
+    press('ArrowRight');
+    assert.equal(at(), '2:0');
 
     cell(1, 0).focus();
-    press('Escape');
+    document.dispatchEvent({ type: 'keydown', key: 'Escape' });
     assert.ok(!bubble.matches('.is-open'), 'Escape closes the hint');
     assert.equal(at(), '1:0', 'and keeps the focus');
 }
@@ -199,6 +273,54 @@ const textOf = (element, selector) => element.querySelector(selector)?.textConte
         'the pressed head keeps the focus',
     );
     assert.equal(cell(2, 0).getAttribute('tabindex'), '0', 'a new drawing keeps the tab stop');
+}
+
+{
+    const { document, cell, press, shown } = await open();
+    cell(1, 0).focus();
+    assert.deepEqual(shown, [], 'a click moves nothing');
+    press('ArrowRight');
+    assert.equal(shown.length, 1, 'a cell that is only partly in sight is scrolled in');
+    assert.equal(shown[0].cell, document.activeElement);
+    assert.deepEqual({ ...shown[0].how }, { block: 'nearest', inline: 'nearest' });
+    cell(1, 1).fire('keyup', { key: 'Tab' });
+    assert.equal(shown.length, 2, 'so is the cell the Tab key came to');
+}
+
+{
+    const { document, bubble, cell, at, press, scroll } = await open(LONG_GRID);
+    cell(3, 1).focus();
+    assert.ok(bubble.matches('.is-open'));
+    scroll(4 * CELL.height);
+    assert.ok(!bubble.matches('.is-open'), 'the hint closes under the head of the table');
+    assert.equal(at(), '3:1', 'and the cell keeps the focus');
+    scroll(0);
+    assert.ok(bubble.matches('.is-open'), 'it comes back with its cell');
+    scroll(0, 200);
+    assert.ok(!bubble.matches('.is-open'), 'it closes behind the names as well');
+
+    scroll(40 * CELL.height);
+    assert.equal(at(), '40:1', 'the focus goes to the first row in sight when its row is gone');
+    assert.ok(!bubble.matches('.is-open'), 'without a hint nobody asked for');
+    assert.equal(document.querySelectorAll('[tabindex="0"]').length, 1);
+    press('ArrowDown');
+    assert.equal(at(), '41:1', 'and the keys go on from there');
+}
+
+{
+    const { document, scroll } = await open(LONG_GRID);
+    scroll(30 * CELL.height);
+    const stop = document.querySelector('[tabindex="0"]');
+    assert.equal(stop.closest('tr').getAttribute('data-line'), '30', 'the tab stop is in sight');
+    assert.ok(!document.activeElement.matches('[data-col]'), 'the focus stays where it was');
+}
+
+{
+    const { document, bubble, cell } = await open();
+    cell(1, 1).fire('mouseover', { clientX: 1, clientY: 1 });
+    assert.ok(bubble.matches('.is-open'));
+    document.dispatchEvent({ type: 'keydown', key: 'Escape' });
+    assert.ok(!bubble.matches('.is-open'), 'Escape closes a hovered hint too');
 }
 
 console.log('materials-matrix: all assertions passed');

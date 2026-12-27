@@ -77,12 +77,15 @@ title carries the freshness chip „UEX · vor n min" (minutes, hours or days si
 The cells show each terminal's expected prices (REQ-DATA-030), and the rings and „Spanne" follow
 them, for sale and purchase alike; the line below the grid says which price is shown. The last
 reported prices stand in the cell's hint, a shared bubble that opens on hover and on keyboard focus,
-follows its cell and closes on Escape; the same text sits visually hidden in the cell, so a screen
-reader reads it with the cell. The table is a `role="grid"` with a single tab stop for its price
-cells: the arrow keys move between them and pass over the category heads, Home and End go to the
-first and last terminal, Page Up and Page Down move by a screenful, and a row outside the drawn
-window is scrolled to and drawn first. While a cell has the focus, only a moved pointer takes the
-hint away from it. Decided by the owner on 2026-12-27.
+follows its cell, is closed while the cell is scrolled out of sight and closes on Escape; the same
+text sits visually hidden in the cell, so a screen reader reads it with the cell. The table is a
+`role="grid"` with a single tab stop; the material's name is the header of its row. The arrow keys
+move between the cells, left of the first terminal to the name, and pass over the category heads.
+Home and End go to the first and last terminal, Page Up and Page Down move by a screenful. A cell
+the keys reach is scrolled fully into view, clear of the head and the name column, and a row outside
+the drawn window is drawn first. When scrolling removes the focused row, the focus goes to the first
+row in sight. While a cell has the focus, only a moved pointer takes the hint away from it. Decided
+by the owner on 2026-12-27.
 
 „+ Filter" also holds „Nur mit Einkaufsmöglichkeit": it hides every material row that has no
 positive purchase price in any of the shown terminals, and a category left without rows disappears
@@ -107,7 +110,8 @@ control (orange tint and border).
   re-fetch hides the stale grid; grouping / collapse do not re-fetch.
 - [ ] A cell shows the expected prices, the rings and „Spanne" follow them, and its hint names the
   last reported prices of the sides the terminal trades.
-- [ ] Every cell is reachable by keyboard from one tab stop, and its hint opens on focus.
+- [ ] Every cell and every material name is reachable by keyboard from one tab stop and fully in view
+  then; a cell's hint opens on focus and closes on Escape and out of sight.
 
 **Enforced by:** `MaterialMatrixQueryDataTest` (JPQL filters + intersection + hidden/active-side,
 averages) · `scripts/materials-matrix.test.mjs` (shown and last prices, rings, spread, keyboard) ·

@@ -20,11 +20,21 @@
 import { placeBubbleAt } from '/js/kernel/krt-hint-bubble.js';
 
 /**
- * A price cell by its line in the grid and its terminal column.
+ * A cell by its line in the grid and its column.
  *
  * @typedef {object} CellPosition
  * @property {number} line the index of its render line
- * @property {number} col the index of its terminal
+ * @property {number} col the index of its terminal, or {@link NAME_COL}
+ */
+
+/**
+ * An area of the window, in viewport pixels.
+ *
+ * @typedef {object} Sight
+ * @property {number} top its upper edge
+ * @property {number} right its right edge
+ * @property {number} bottom its lower edge
+ * @property {number} left its left edge
  */
 
 /**
@@ -36,10 +46,14 @@ import { placeBubbleAt } from '/js/kernel/krt-hint-bubble.js';
  * @property {() => number} page the number of lines one page key moves
  * @property {(line: number) => boolean} isRow whether a line is a material row, not a category head
  * @property {(line: number) => void} reveal renders a line that lies outside the rendered part
+ * @property {() => Sight} sight the part that shows prices, without the head and the name column
  */
 
-/** The price cells the keys reach. */
-const CELL = 'td[data-col]';
+/** The column of the material names, left of the first terminal. */
+export const NAME_COL = -1;
+
+/** The cells the keys reach: the names and the prices. */
+const CELL = '[data-col]';
 
 /**
  * The nearest material row from a line on, in one direction.
@@ -57,8 +71,9 @@ function rowFrom(grid, from, step) {
 }
 
 /**
- * The cell a key leads to: the arrow keys go to the neighbour and pass over category heads, Home
- * and End go to the first and the last terminal, the page keys one page up or down.
+ * The cell a key leads to: the arrow keys go to the neighbour, left of the first terminal to the
+ * material's name, and pass over category heads, Home and End go to the first and the last terminal,
+ * the page keys one page up or down.
  *
  * @param {string} key the `KeyboardEvent.key`
  * @param {CellPosition} at the current cell
@@ -71,7 +86,7 @@ export function cellAfterKey(key, at, grid) {
     const col = at.col;
     switch (key) {
         case 'ArrowLeft':
-            return { line: at.line, col: Math.max(0, col - 1) };
+            return { line: at.line, col: Math.max(NAME_COL, col - 1) };
         case 'ArrowRight':
             return { line: at.line, col: Math.min(lastCol, col + 1) };
         case 'Home':
@@ -96,8 +111,8 @@ export function cellAfterKey(key, at, grid) {
 }
 
 /**
- * Makes the price cells of the matrix reachable by keyboard and shows a cell's hint in one shared
- * bubble while the cell is hovered or focused. The grid is one tab stop; the keys of
+ * Makes the cells of the matrix reachable by keyboard and shows a price cell's hint in one shared
+ * bubble while the cell is hovered or focused and in sight. The grid is one tab stop; the keys of
  * {@link cellAfterKey} move inside it and Escape closes the bubble. The bubble repeats the hidden
  * `.mtx-last` text of the cell, which a screen reader reads with the prices.
  *
@@ -105,7 +120,7 @@ export function cellAfterKey(key, at, grid) {
  * @param {HTMLElement} bubble the shared `.scu-hint__bubble`
  * @param {CellGrid} grid the grid
  * @returns {{ renderWith: (draw: () => void) => void }} draws the lines and keeps the tab stop, and
- *     the focus when it lay in the replaced cell
+ *     the focus when it lay in a cell; both go to the first row in sight when their line is not drawn
  */
 export function initMatrixCellHints(body, bubble, grid) {
     /** @type {CellPosition | null} */
@@ -124,11 +139,41 @@ export function initMatrixCellHints(body, bubble, grid) {
     function cellAt(at) {
         return at === null
             ? null
-            : body.querySelector(`tr[data-line="${at.line}"] td[data-col="${at.col}"]`);
+            : body.querySelector(`tr[data-line="${at.line}"] [data-col="${at.col}"]`);
     }
 
     /**
-     * The price cell an event came from.
+     * The cell the tab stop moves to: in its column, in the first row below the head of the table.
+     *
+     * @returns {HTMLElement | null} the cell, or `null` without a row
+     */
+    function cellInSight() {
+        const { top } = grid.sight();
+        const rows = Array.from(body.querySelectorAll('tr[data-line]'));
+        const row = rows.find((drawn) => drawn.getBoundingClientRect().top >= top) ?? rows[0];
+        const col = Math.min(tabStop?.col ?? 0, grid.cols() - 1);
+        return row?.querySelector(`[data-col="${col}"]`) ?? null;
+    }
+
+    /**
+     * Whether a part of a price cell is in sight.
+     *
+     * @param {Element} cell the cell
+     * @returns {boolean} false once the table or the page scrolled it away
+     */
+    function isInSight(cell) {
+        const box = cell.getBoundingClientRect();
+        const { top, right, bottom, left } = grid.sight();
+        return (
+            box.bottom > Math.max(top, 0) &&
+            box.top < Math.min(bottom, document.documentElement.clientHeight) &&
+            box.right > left &&
+            box.left < right
+        );
+    }
+
+    /**
+     * The cell an event came from.
      *
      * @param {EventTarget | null} target the event target
      * @returns {HTMLElement | null} the cell
@@ -137,15 +182,29 @@ export function initMatrixCellHints(body, bubble, grid) {
         return target instanceof Element ? target.closest(CELL) : null;
     }
 
+    /** Shows the bubble at its cell while that is in sight. */
+    function placeBubble() {
+        const open = anchor !== null && isInSight(anchor);
+        bubble.classList.toggle('is-open', open);
+        if (anchor && open) placeBubbleAt(anchor, bubble);
+    }
+
     /** @param {Element | null} cell the cell to explain, or `null` to close the bubble */
     function explain(cell) {
         const text = cell ? cell.querySelector('.mtx-last')?.textContent || '' : '';
         anchor = text ? cell : null;
-        bubble.classList.toggle('is-open', anchor !== null);
-        if (anchor) {
-            bubble.textContent = text;
-            placeBubbleAt(anchor, bubble);
-        }
+        if (anchor) bubble.textContent = text;
+        placeBubble();
+    }
+
+    /**
+     * Scrolls a cell in that is cut off or covered, which the focus alone does only for a cell that is
+     * entirely out of sight.
+     *
+     * @param {HTMLElement} cell the cell
+     */
+    function scrollIn(cell) {
+        cell.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     }
 
     /**
@@ -163,7 +222,7 @@ export function initMatrixCellHints(body, bubble, grid) {
         cell.setAttribute('tabindex', '0');
     }
 
-    /** @returns {HTMLElement | null} the focused price cell */
+    /** @returns {HTMLElement | null} the focused cell */
     function focusedCell() {
         const cell = cellOf(document.activeElement);
         return cell && body.contains(cell) ? cell : null;
@@ -175,9 +234,12 @@ export function initMatrixCellHints(body, bubble, grid) {
         explain(null);
         draw();
         const kept = cellAt(tabStop);
-        const cell = kept || /** @type {HTMLElement | null} */ (body.querySelector(CELL));
-        if (cell) holdTabStop(cell);
-        if (kept && hadFocus) kept.focus({ preventScroll: true });
+        const cell = kept ?? cellInSight();
+        if (!cell) return;
+        holdTabStop(cell);
+        if (!hadFocus) return;
+        cell.focus({ preventScroll: true });
+        if (!kept) explain(null);
     }
 
     // Scrolling moves cells under a resting pointer; the hint then stays with the focused cell.
@@ -197,19 +259,25 @@ export function initMatrixCellHints(body, bubble, grid) {
     body.addEventListener('keydown', (event) => {
         const cell = cellOf(event.target);
         if (!cell || !tabStop || event.ctrlKey || event.altKey || event.metaKey) return;
-        if (event.key === 'Escape') {
-            explain(null);
-            return;
-        }
         const next = cellAfterKey(event.key, tabStop, grid);
         if (!next) return;
         event.preventDefault();
-        if (!cellAt(next)) grid.reveal(next.line);
-        cellAt(next)?.focus();
+        if (!cellAt(next)) {
+            tabStop = next;
+            grid.reveal(next.line);
+        }
+        const cellThere = cellAt(next);
+        if (!cellThere) return;
+        cellThere.focus({ preventScroll: true });
+        scrollIn(cellThere);
     });
-    window.addEventListener('scroll', () => anchor && placeBubbleAt(anchor, bubble), {
-        capture: true,
-        passive: true,
+    body.addEventListener('keyup', (event) => {
+        const cell = event.key === 'Tab' ? cellOf(event.target) : null;
+        if (cell) scrollIn(cell);
     });
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') explain(null);
+    });
+    window.addEventListener('scroll', placeBubble, { capture: true, passive: true });
     return { renderWith };
 }

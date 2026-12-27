@@ -147,9 +147,11 @@
     }
 
     .table-wrapper {
+        --mtx-name-width: 220px;
+
         overflow: auto;
         max-height: max(20rem, calc(var(--krt-panel-viewport-rest) - 16rem));
-        scroll-padding: 84px 0 0 220px;
+        scroll-padding: 84px 0 0 var(--mtx-name-width);
     }
 
     .mtx-hint {
@@ -284,7 +286,7 @@
         border-left: var(--border-hairline);
     }
 
-    .matrix-table th {
+    .matrix-table thead th {
         position: sticky;
         z-index: 20;
         background-color: var(--surface-bar);
@@ -356,9 +358,9 @@
     .matrix-table th:first-child,
     .matrix-table td:first-child,
     .matrix-table col.mtx-col-first {
-        width: 220px;
-        min-width: 220px;
-        max-width: 220px;
+        width: var(--mtx-name-width);
+        min-width: var(--mtx-name-width);
+        max-width: var(--mtx-name-width);
     }
 
     .matrix-table th:first-child,
@@ -380,6 +382,7 @@
         text-transform: uppercase;
     }
 
+    .matrix-table tbody th,
     .matrix-table tbody td {
         height: 52px;
         box-sizing: border-box;
@@ -392,11 +395,11 @@
         box-shadow: inset 2px 0 0 0 var(--mtx-stripe, transparent);
     }
 
-    .matrix-table td.col-terminal:focus {
+    .matrix-table [data-col]:focus {
         outline: none;
     }
 
-    .matrix-table td.col-terminal:focus-visible {
+    .matrix-table [data-col]:focus-visible {
         outline: 2px solid var(--color-primary);
         outline-offset: -4px;
     }
@@ -447,8 +450,13 @@
         color: var(--color-gray-3);
     }
 
-    .matrix-table td.mtx-name-cell {
+    .matrix-table .mtx-name-cell {
         padding-left: var(--space-4);
+        font-size: inherit;
+        font-weight: var(--fw-regular);
+        letter-spacing: 0;
+        text-transform: none;
+        scroll-margin-left: calc(-1 * var(--mtx-name-width));
     }
 
     .mtx-name {
@@ -504,7 +512,7 @@
         background-color: var(--table-stripe-bg);
     }
 
-    .matrix-table tbody tr.row-even td:first-child {
+    .matrix-table tbody tr.row-even .mtx-name-cell {
         background-color: var(--table-stripe-bg);
     }
 
@@ -575,15 +583,7 @@
         }
 
         .table-wrapper {
-            scroll-padding-left: 150px;
-        }
-
-        .matrix-table th:first-child,
-        .matrix-table td:first-child,
-        .matrix-table col.mtx-col-first {
-            width: 150px;
-            min-width: 150px;
-            max-width: 150px;
+            --mtx-name-width: 150px;
         }
     }
 }

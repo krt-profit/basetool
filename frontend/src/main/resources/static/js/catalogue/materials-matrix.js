@@ -22,7 +22,7 @@ import { krtHtml } from '/js/kernel/krt-html.js';
 import { krtI18nText } from '/js/kernel/krt-i18n.js';
 import { localisedName } from '/js/kernel/krt-localised-name.js';
 import { chosenCategory, restoreCategory } from '/js/catalogue/category-filter.js';
-import { initMatrixCellHints } from '/js/catalogue/matrix-cell-hints.js';
+import { NAME_COL, initMatrixCellHints } from '/js/catalogue/matrix-cell-hints.js';
 import { bestPrices, lastReportedText, positivePrice } from '/js/catalogue/matrix-prices.js';
 
 /** @typedef {import('/js/catalogue/matrix-prices.js').MatrixCell} MatrixCell */
@@ -155,6 +155,7 @@ function initMaterialsMatrix() {
             scroll.scrollTop = line * lineHeight();
             renderBody();
         },
+        sight: pricesInSight,
     });
 
     /** @returns {number} the measured height of a line in pixels, or the assumed one */
@@ -165,6 +166,23 @@ function initMaterialsMatrix() {
     /** @returns {number} the visible height of the grid in pixels, or the assumed one */
     function viewportHeight() {
         return scroll.clientHeight || ASSUMED_VIEWPORT;
+    }
+
+    /**
+     * The part of the scroll area that shows prices: below the head and right of the name column,
+     * which stay put.
+     *
+     * @returns {import('/js/catalogue/matrix-cell-hints.js').Sight} its edges
+     */
+    function pricesInSight() {
+        const area = scroll.getBoundingClientRect();
+        const corner = headEl.querySelector('.row-terminal .mtx-corner')?.getBoundingClientRect();
+        return {
+            top: corner?.bottom ?? area.top,
+            right: area.left + scroll.clientWidth,
+            bottom: area.top + scroll.clientHeight,
+            left: corner?.right ?? area.left,
+        };
     }
 
     /** Restores the saved filters, wires the controls and loads the first grid. */
@@ -560,7 +578,7 @@ function initMaterialsMatrix() {
         krtHtml.set(colgroupEl, cgHtml);
         krtHtml.set(
             headEl,
-            krtHtml`<tr class="row-system">${sysHtml}</tr><tr class="row-terminal">${termHtml}</tr>`,
+            krtHtml`<tr class="row-system" aria-rowindex="1">${sysHtml}</tr><tr class="row-terminal" aria-rowindex="2">${termHtml}</tr>`,
         );
     }
 
@@ -670,14 +688,14 @@ function initMaterialsMatrix() {
                     ? fmt(item.bestSell - item.bestBuy)
                     : DASH;
             bodyHtml.push(
-                krtHtml`<tr class="row-material${item.even ? ' row-even' : ''}" data-line="${line}" aria-rowindex="${line + HEAD_LINES + 1}"><td class="mtx-name-cell"><span class="mtx-name">`,
+                krtHtml`<tr class="row-material${item.even ? ' row-even' : ''}" data-line="${line}" aria-rowindex="${line + HEAD_LINES + 1}"><th scope="row" class="mtx-name-cell" data-col="${NAME_COL}" tabindex="-1"><span class="mtx-name">`,
             );
             appendWarnings(r);
             bodyHtml.push(
                 krtHtml`<span class="mtx-name__text">${localisedName(
                     r.materialName,
                     r.materialNameDe,
-                )}</span></span><span class="mtx-spread">${`${I18N.spread} ${spreadText}`}</span></td>`,
+                )}</span></span><span class="mtx-spread">${`${I18N.spread} ${spreadText}`}</span></th>`,
             );
             for (let i = 0; i < cols.length; i++) {
                 const c = cols[i];
