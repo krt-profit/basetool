@@ -78,7 +78,7 @@ function objective({ objective: chosen, timeLimitMinutes, minimumProfit }) {
     return line(
         [
             routeText(`objective.${chosen}`),
-            timeLimitMinutes !== null && routeText('summary.timeLimit', timeLimitMinutes),
+            timeLimitMinutes !== null && routeText('summary.timeLimit', decimal(timeLimitMinutes)),
             minimumProfit !== null && routeText('summary.minimumProfit', money(minimumProfit)),
         ],
         '',

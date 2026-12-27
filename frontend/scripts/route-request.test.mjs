@@ -187,7 +187,7 @@ test('each group sums up its values', () => {
         roundTrip: true,
         startTerminalId: 'a',
         objective: 'MAX_PROFIT',
-        timeLimitMinutes: 90,
+        timeLimitMinutes: 1_500,
         places: {
             starSystemIds: ['pyro'],
             locationKinds: ['CITY'],
@@ -204,7 +204,7 @@ test('each group sums up its values', () => {
 
     assert.equal(line('ships'), 'Rosi (Hull C)');
     assert.match(line('route'), /summary\.stops<3\|.*roundTrip.*summary\.start<Terminal a\|/);
-    assert.match(line('objective'), /objective\.MAX_PROFIT.*summary\.timeLimit<90\|/);
+    assert.match(line('objective'), /objective\.MAX_PROFIT.*summary\.timeLimit<1\.500\|/);
     assert.match(line('places'), /^Pyro · kind\.CITY.*refuelling/);
     assert.doesNotMatch(line('places'), /mode\./);
     assert.match(line('terminals'), /summary\.forced<1\|.*summary\.excluded<1\|/);
