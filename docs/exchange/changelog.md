@@ -18,9 +18,9 @@ the one narrowing on a transition named in [versioning](versioning.md).
   `SHIP_TYPE_MISMATCH` and `SHARE_NOT_COPYABLE`; `LOADOUT_LIMIT` and `NAME_NOT_ALLOWED` now also
   answer a whole request ([sharing by code](resources/loadouts.md#sharing-by-code)).
 - **Clarified: a change set whose answer was lost.** After a `502` the set may have been applied, and
-  its retry under the same key runs again. The guide lists what each op answers when it had been
-  applied ([when the answer was lost](sync-guide.md#when-the-answer-was-lost)). Nothing behaves
-  differently.
+  its retry under the same key runs again, except for org stock. The guide lists what each op
+  answers when it had been applied
+  ([when the answer was lost](sync-guide.md#when-the-answer-was-lost)). Nothing behaves differently.
 - **Fixed: a repeated org-stock change set is booked once.** Until now a repeat under the same
   `Idempotency-Key` could book a second time when the first answer was lost on the way or timed
   out. The server now keeps the key of a change set that applied at least one op for 7 days with its

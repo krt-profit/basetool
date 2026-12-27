@@ -248,9 +248,9 @@ a refusal included: a retry under the key runs again and tells the present state
 ### When the answer was lost
 
 After a `502` a change set may have been applied: the gateway stopped waiting, the answer is lost, and
-a retry under the same key runs the set again. When only your own connection broke, the gateway
-normally keeps the answer and the retry gets it. Without any answer you cannot tell which of the two
-happened.
+a retry under the same key runs the set again, except for org stock. When only your own connection
+broke, the gateway normally keeps the answer and the retry gets it. Without any answer you cannot
+tell which of the two happened.
 
 Retry the set under the same key. An [org-stock](resources/org-stock.md#a-repeated-change-set) set
 that was applied answers its first result for 7 days. An op of any other set that was applied then

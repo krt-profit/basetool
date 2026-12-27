@@ -28,6 +28,7 @@ import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -284,7 +285,7 @@ class ExchangeLoadoutShareRouteTest {
   }
 
   private void neverRelayed() {
-    verify(relay, never()).forward(any(), anyString(), any(), any(), any());
+    verifyNoInteractions(relay);
   }
 
   private void grant(@NotNull Set<String> capabilities) {

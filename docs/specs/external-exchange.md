@@ -1714,9 +1714,10 @@ the gateway — WP 3.2 (#2082); the extractor's side is WP 5.1 (#2088)
 Every write carries an `Idempotency-Key` (`400 IDEMPOTENCY_KEY_MISSING`), kept 1 h
 (`app.exchange.store.idempotency-ttl`, owner decision 2026-11-07, ADR-0221 amendment 3) and keyed per
 (client, member, key); a retry under the key after that runs as a new write, except where the
-backend keeps the key itself: org-stock change sets (REQ-XCH-045), bank raises (REQ-BXCH-004) and
-job-order creates (REQ-OXCH-004). Authentication, gates and rate limits run before the lookup; only results
-produced after them are cached — never `401`, `403`, `429`, `503`,
+backend keeps the key itself: org-stock change sets (REQ-XCH-045), bank raises (REQ-BXCH-004),
+job-order creates (REQ-OXCH-004) and take-overs of a shared loadout (REQ-LXCH-009).
+Authentication, gates and rate limits run before the lookup; only results produced after them are
+cached — never `401`, `403`, `429`, `503`,
 `MASS_CHANGE_CONFIRMATION_REQUIRED`, `PESSIMISTIC_LOCK`, `HANGAR_LOANERS_BUSY`,
 `RELOCATION_PENDING` or a `5xx`. A duplicate in flight gets `409 IDEMPOTENCY_IN_PROGRESS`; a reused key with a different request —
 another method, path or body — `422 IDEMPOTENCY_KEY_REUSED`.
@@ -1724,8 +1725,9 @@ These two and `400 IDEMPOTENCY_KEY_MISSING` are the filter's own answers about t
 before anything is claimed, and are never cached; the cached statuses below are those of the route
 behind the filter (`ExchangeIdempotencyFilter.cacheable`). An answer above
 `app.exchange.store.max-result-bytes` (32 KiB), one the byte budget cannot take or one whose store
-write fails is not cached, and a retry under its key runs again. The same holds for a write that outlasts
-the relay's read timeout (REQ-XCH-023): it answers `502`, the backend can still commit it, and the repeat
+write fails is not cached, and a retry under its key runs again, except where the
+backend keeps the key. The same holds for a write that outlasts the relay's read timeout
+(REQ-XCH-023): it answers `502`, the backend can still commit it, and the repeat
 then meets its own write instead of the lost answer. A repeated org-stock set gets its first
 result (REQ-XCH-045), a refinery `create` is `ALREADY_EXISTS`, a refinery `delete` `ORDER_UNKNOWN`, and any
 other op `unchanged` or `VERSION_CONFLICT`. A client connection that breaks loses nothing: the answer is stored and the repeat gets it.
