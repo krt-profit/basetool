@@ -28,11 +28,11 @@ import { routeFetch } from '/js/traderoute/route-write.js';
 /** @import { LiveRoute } from '/js/traderoute/live-route.js' */
 /** @import { OwnDialog } from '/js/traderoute/own-dialog.js' */
 
-/** The codes of a write that came from an older state. */
-const STALE = ['OPTIMISTIC_LOCK', 'PESSIMISTIC_LOCK'];
+/** The code of a write that came from an older state. */
+const STALE = 'OPTIMISTIC_LOCK';
 
 /** The codes of a write whose flight changed meanwhile. */
-const FLOWN_ON = ['TRADE_ROUTE_FLIGHT_CHANGED', ...STALE];
+const FLOWN_ON = ['TRADE_ROUTE_FLIGHT_CHANGED', STALE];
 
 /**
  * The keys of what the dialog says.
@@ -141,7 +141,7 @@ export async function storeRoute(dialog, known, storing) {
                     else dialog.say(reason);
                     return true;
                 }
-                if (!STALE.includes(body?.code)) return false;
+                if (body?.code !== STALE) return false;
                 await look(true);
                 return true;
             },

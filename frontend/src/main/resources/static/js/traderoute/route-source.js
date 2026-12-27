@@ -22,6 +22,7 @@
  * REQ-TRADE-110).
  */
 
+import { isConflict } from '/js/kernel/krt-conflict.js';
 import { showFrontendErrorToast } from '/js/kernel/toast.js';
 import { isEnded, JOB_EXPIRED } from '/js/traderoute/route-job.js';
 import { lossOf } from '/js/traderoute/lost-answer.js';
@@ -55,11 +56,8 @@ import { computedRoute, isStored, keyOf, stateOf } from '/js/traderoute/route-wo
  *     none
  */
 
-/** The answer to an update whose route changed meanwhile. */
-const CONFLICT = 409;
-
 /**
- * The refusals with that status whose stored route is as the page knows it: the mission's units bring
+ * The conflicts whose stored route is as the page knows it: the mission's units bring
  * other ships, or today's data cannot plan the route of the flight.
  */
 const NO_CONFLICT = ['TRADE_ROUTE_FLEET_CHANGED', 'TRADE_ROUTE_FLIGHT_NOT_PLANNABLE'];
@@ -343,7 +341,8 @@ export async function writeBack(url, payload, { fetch, onStored, onConflict }, o
         onError: (status, body) => {
             const { code = '' } = /** @type {{ code?: string }} */ (body ?? {});
             const gone = lossOf({ status, problem: body }) === 'gone' && code !== JOB_EXPIRED;
-            if ((status !== CONFLICT || NO_CONFLICT.includes(code)) && !gone) return false;
+            const isChanged = isConflict(status, body) && !NO_CONFLICT.includes(code);
+            if (!isChanged && !gone) return false;
             onConflict(gone ? 'deleted' : 'changed');
             return true;
         },

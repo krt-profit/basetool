@@ -264,6 +264,18 @@ test('an edit on an older state of the flight shows the same banner, which can b
     assert.equal(page.asked(REPLAN).length, 1);
 });
 
+test('an edit whose flight another write held is refused without a banner', async () => {
+    const page = await openFlight(flight(['a', 'b'], { pricesChanged: true }), {
+        [REPLAN]: () => ({
+            status: 409,
+            body: { code: 'PESSIMISTIC_LOCK', detail: 'held by another write' },
+        }),
+    });
+    await page.press('[data-route-edit="check"]');
+    assert.equal(page.notice(), 'held by another write');
+    assert.ok(banner(page) === null);
+});
+
 test('a refused edit brings its banner into view once and leaves the focus on its button', async () => {
     const state = flight(['a', 'b', 'c']);
     const page = await openFlight(state, {

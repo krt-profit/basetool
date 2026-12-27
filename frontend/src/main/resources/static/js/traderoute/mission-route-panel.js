@@ -19,6 +19,7 @@
 
 /** The opened tile of a mission route: plan, recomputation, fleet and actions (REQ-TRADE-112). */
 
+import { isConflict } from '/js/kernel/krt-conflict.js';
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { patchHtml } from '/js/kernel/krt-patch.js';
@@ -101,9 +102,6 @@ import { routeFetch } from '/js/traderoute/route-write.js';
  * @property {symbol | null} asking the last press that computes a route for the second tab
  * @property {FleetSearch | null} search the search whose route is stored, null for another route
  */
-
-/** The answer to a write that is based on an older state. */
-const OUT_OF_DATE = 409;
 
 /** The page of the planner. */
 const PLANNER_PAGE = '/trade-routes';
@@ -726,7 +724,7 @@ export class MissionRoutePanel {
             },
         });
         if (answer.ok && !(await isMoot())) showFrontendSuccessToast(routeText(done));
-        const isOpen = answer.status === OUT_OF_DATE || isLost(answer.status);
+        const isOpen = isConflict(answer.status, answer.body) || isLost(answer.status);
         if (!answer.ok && isOpen) await this.ports.onChanged();
         return answer;
     }

@@ -29,8 +29,8 @@ import { editStops } from '/js/traderoute/route-stops.js';
 /** @import { Flight, LoadingJob } from '/js/traderoute/flight-state.js' */
 /** @import { EditStop } from '/js/traderoute/route-stops.js' */
 
-/** The HTTP status of a write on an older state. */
-export const CONFLICT = 409;
+/** The HTTP status of a write the state of the flight refused. */
+const CONFLICT = 409;
 
 /**
  * What a tick states.

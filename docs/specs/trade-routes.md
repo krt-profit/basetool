@@ -2700,6 +2700,9 @@ in both message bundles. Phone means up to 768 px.
 - A `404` or `409` is a refusal and is told as one. It is read after only when an earlier request for
   the same change got no answer, and only for a stale version or a missing object, because then the
   earlier request may have done the work.
+- A `409 PESSIMISTIC_LOCK` is no stale version: another write holds the entry, nothing was saved, and
+  the same press may work a moment later. The page tells it as a refusal, keeps what was typed and
+  neither reads nor asks to reload (REQ-FE-003, ADR-0012 Amendment 1).
 - A refusal with `Retry-After` says once when to try again, on every page of the route tool, the
   settings page included: in seconds, from two minutes on in minutes. The time stands in place of the
   server's "shortly" or "later". A `503` with a problem code of the route tool, such as a full queue,
