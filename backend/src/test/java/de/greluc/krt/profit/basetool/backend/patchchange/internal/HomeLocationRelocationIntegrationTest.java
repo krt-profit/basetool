@@ -37,7 +37,9 @@ import de.greluc.krt.profit.basetool.backend.inventory.internal.InventoryAllocat
 import de.greluc.krt.profit.basetool.backend.inventory.internal.InventoryAllocationWriteDto;
 import de.greluc.krt.profit.basetool.backend.inventory.internal.InventoryItemNoteUpdateRequest;
 import de.greluc.krt.profit.basetool.backend.inventory.internal.InventoryItemService;
+import de.greluc.krt.profit.basetool.backend.kernel.AppException;
 import de.greluc.krt.profit.basetool.backend.kernel.BusinessConflictException;
+import de.greluc.krt.profit.basetool.backend.kernel.CoreProblemCode;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LivesyncMetricNames;
 import de.greluc.krt.profit.basetool.backend.patchchange.api.HomeLocationChoiceRefusedException;
 import de.greluc.krt.profit.basetool.backend.patchchange.api.HomeLocationChoiceRefusedException.Reason;
@@ -52,6 +54,7 @@ import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.sql.Timestamp;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -69,6 +72,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.security.authentication.AbstractAuthenticationToken;
@@ -97,6 +101,9 @@ class HomeLocationRelocationIntegrationTest {
   private static final Instant LIVE_AT = Instant.parse("2000-01-01T00:00:00Z");
   private static final Instant LATER_LIVE_AT = Instant.parse("2000-06-01T00:00:00Z");
   private static final Instant BEFORE = Instant.parse("1999-06-01T00:00:00Z");
+
+  /** The frontend's socket read timeout. */
+  private static final Duration PAGE_GIVES_UP = Duration.ofSeconds(3);
 
   @Autowired private PatchChangeTrigger trigger;
   @Autowired private PatchChangeHistory history;
@@ -443,6 +450,33 @@ class HomeLocationRelocationIntegrationTest {
               }))
           .isInstanceOf(PessimisticLockingFailureException.class);
     }
+  }
+
+  @Test
+  void aChoiceBehindAHeldHistory_isRefusedWhileItsPageListens_andMovesNothing()
+      throws InterruptedException {
+    UUID own = row(port, true, null, BEFORE);
+    PatchChangeDto recorded = trigger("0.1", LIVE_AT);
+    authenticate(member, false);
+
+    try (HeldHistory _ = HeldHistory.hold(transactionManager, jdbc)) {
+      long asked = System.nanoTime();
+      assertThatThrownBy(
+              () -> relocations.relocate(member, recorded.id(), home, RelocationChooser.SELF))
+          .isInstanceOfSatisfying(
+              AppException.class,
+              refused -> {
+                assertThat(refused.status()).isEqualTo(HttpStatus.CONFLICT);
+                assertThat(refused.code()).isEqualTo(CoreProblemCode.PESSIMISTIC_LOCK.code());
+              })
+          .hasMessage("error.patch_change.history_busy");
+      assertThat(Duration.ofNanos(System.nanoTime() - asked)).isLessThan(PAGE_GIVES_UP);
+    }
+    assertThat(locationOf(own)).isEqualTo(port);
+    assertThat(phases.mustChoose(member)).isTrue();
+
+    relocations.relocate(member, recorded.id(), home, RelocationChooser.SELF);
+    assertThat(locationOf(own)).isEqualTo(home);
   }
 
   @Test

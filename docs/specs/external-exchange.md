@@ -2241,7 +2241,8 @@ A client that cannot set its `User-Agent` — a Chromium browser extension — s
 > A ship or loaner change set, or a member's undo, that waits longer than the backend's 1.5 s bound
 > for the shared loaner-grants lock and the member's loaner lock, which a catalogue update, a patch
 > change or another write holds, is refused with `409 HANGAR_LOANERS_BUSY` and nothing is written,
-> as is a home-location choice that waits that long for a ship (REQ-PATCH-052);
+> as is a home-location choice that waits that long for a ship (REQ-PATCH-052), while one that waits
+> that long for a patch change being recorded is refused with `409 PESSIMISTIC_LOCK`;
 > the relay passes the code with its fixed detail (`ExchangeRelay.DETAILS`), the idempotency filter
 > never caches it, so the same request under the same key runs again
 > (`ExchangeIdempotencyFilter.NOT_CACHED_CODES`), and the registry names it.

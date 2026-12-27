@@ -203,7 +203,10 @@ A write that locks ships without a loaner lock has the same bound for each ship 
 for all together, and the same refusal (`ShipLockWait`): a unit's ship assignment, the writes of a
 loadout, the bulk changes, a ship's change of unit, the edit of a loaner, the home location, the
 home-location choice after a patch change and the reset of the fitted marks. Two of them would
-otherwise be stored twice by a retry, a unit with a ship and a shared loadout taken over. Their
+otherwise be stored twice by a retry, a unit with a ship and a shared loadout taken over. The
+home-location choice takes the patch-change history before its ships, with the same bound and `409
+PESSIMISTIC_LOCK`, because a patch change holds that lock to its commit: without the bound the choice
+would wait there and never reach the bounded ships. It waits up to 3 s when it meets both. The ships'
 refusals have a counter of their own, `basetool_ship_lock_refusals_total`, so the wait timer keeps
 describing the loaner locks alone; `LoanerWritesRefused` adds the two.
 

@@ -176,7 +176,9 @@ and applies the difference to their loaner rows, synchronously in the transactio
   for all together, and is refused with the same code and message (`ShipLockWait`): the assignment
   of a ship to a mission unit, every write of a loadout, the bulk changes of a hangar, a ship's
   change of unit, the edit of a loaner, the home location of all ships, the home-location choice
-  after a patch change (REQ-PATCH-025) and the reset of the fitted marks.
+  after a patch change (REQ-PATCH-025) and the reset of the fitted marks. The choice first waits at
+  most 1.5 s for the patch-change history and is refused there with `409 PESSIMISTIC_LOCK`
+  (REQ-PATCH-064).
 
   The account erasure, the account merge, a patch change and the administrator's bulk undo have
   this bound for the grants lock alone and wait for another write of the member up to 30 s

@@ -236,7 +236,7 @@ public class ExchangeRelay {
                   "The entry changed since it was read; pull, merge and retry."),
               Map.entry(
                   "PESSIMISTIC_LOCK",
-                  "Another write held an entry the change set needs; nothing was applied, retry"
+                  "Another write held an entry the request needs; nothing was applied, retry"
                       + " it."),
               Map.entry(
                   HANGAR_LOANERS_BUSY,
