@@ -176,7 +176,8 @@ class AdminExchangeClientsPageControllerMvcTest {
                 .string(
                     containsString(
                         "Deine Loadouts lesen, auch wie du an die Teile gekommen bist (Pledge"
-                            + " eingeschlossen)")))
+                            + " eingeschlossen), und in deinen Handelsrouten und Flügen sehen, mit"
+                            + " welchem Loadout gerechnet ist")))
         .andExpect(content().string(containsString("value=\"exchange.loadouts.write\"")))
         .andExpect(content().string(containsString("Deine Loadouts anlegen, ändern und löschen")))
         .andExpect(content().string(containsString("value=\"exchange.loadouts.notes\"")))

@@ -59,7 +59,7 @@ It is no field of the ship. Paths are below `/exchange/v1`:
 
 | Scope | Granted only with | Consent line (DE) |
 | --- | --- | --- |
-| `exchange.loadouts.read` | `exchange.hangar.read` | „Deine Loadouts lesen, auch wie du an die Teile gekommen bist (Pledge eingeschlossen)" |
+| `exchange.loadouts.read` | `exchange.hangar.read` | „Deine Loadouts lesen, auch wie du an die Teile gekommen bist (Pledge eingeschlossen), und in deinen Handelsrouten und Flügen sehen, mit welchem Loadout gerechnet ist" |
 | `exchange.loadouts.write` | `exchange.loadouts.read` | „Deine Loadouts anlegen, ändern und löschen" |
 | `exchange.loadouts.notes` | `exchange.loadouts.read` | „Deine privaten Notizen zu Loadouts lesen und ändern" |
 | `exchange.loadouts.share` | `exchange.loadouts.read` | „Deine Loadouts per Freigabecode teilen und Freigaben beenden" |
