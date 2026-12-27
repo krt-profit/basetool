@@ -35,8 +35,8 @@ The rule applies to both the grouped and flat card lists.
 
 ### REQ-UI-014 — The trade matrix is filtered server-side
 
-`GET /materials/overview` renders a virtual-scroll grid whose four filter dimensions — material
-names, star-system names, has-loading-dock, is-auto-load — are applied by the **backend**
+`GET /materials/overview` renders a virtual-scroll grid whose five filter dimensions — material
+names, star-system names, commodity category, has-loading-dock, is-auto-load — are applied by the **backend**
 `GET /api/v1/materials/matrix` endpoint as optional query parameters, not by an in-memory filter over
 the whole fetched universe. The frontend grid re-fetches `GET /materials/overview/data` with the
 current selection as parameters whenever a filter changes (debounced, with a stale-response guard),
@@ -56,7 +56,7 @@ presentation and trigger no re-fetch.
 
 The page is a wide data view (up to `--content-max-data`, REQ-UI-027). Its toolbar holds the two
 multi-selects as dropdown buttons that name their selection („Materialien: Alle", „System: Stanton",
-„Materialien: 6 von 42"), the boolean filters behind „+ Filter" with one removable chip each, the
+„Materialien: 6 von 42"), the category select (REQ-TRADE-047), the boolean filters behind „+ Filter" with one removable chip each, the
 „Nach Kategorie gruppieren" switch and the legend („bester Verkauf" / „bester Einkauf"). In every
 material row the cell with the highest sale price is ringed in the success colour and the cell with
 the lowest purchase price in the info colour (ties mark every tied cell); the material cell shows
@@ -77,7 +77,7 @@ control (orange tint and border).
 **Acceptance**
 
 - [ ] `GET /api/v1/materials/matrix` accepts optional `materialNames`, `starSystems`,
-  `hasLoadingDock`, `isAutoLoad`; each absent dimension is unconstrained and a bare call returns the
+  `hasLoadingDock`, `isAutoLoad`, `categoryId`; each absent dimension is unconstrained and a bare call returns the
   full matrix.
 - [ ] An empty `IN` collection is treated as "no filter" (no `IN ()` error).
 - [ ] Each filter and their intersection restrict the returned rows correctly, and hidden terminals
@@ -96,8 +96,8 @@ control (orange tint and border).
 
 ### REQ-UI-016 — The matrix filter selection persists per browser
 
-The four filter dimensions of REQ-UI-014 (material names, star-system names, has-loading-dock,
-is-auto-load) are **persisted per browser** in `localStorage` (single key
+The five filter dimensions of REQ-UI-014 (material names, star-system names, commodity category,
+has-loading-dock, is-auto-load) are **persisted per browser** in `localStorage` (single key
 `materials_matrix_filters`, one JSON object) and restored into the filter widgets **before the
 initial fetch**, so a reload — or a visit days later — reopens the matrix with the last-used
 selection already applied; the first data request carries it. The persistence follows the
@@ -106,7 +106,7 @@ zero) options checked is stored as `null` = "no filter", so options added to the
 are included automatically; absence of the key means "no saved preference" (server-rendered
 defaults: everything checked, booleans off). On restore, saved values whose option no longer
 exists are dropped; a saved subset none of whose values still exist falls back to the "all"
-default. The preference is a pure client-side concern — nothing is stored server-side, and a
+default, and so does a saved category the page no longer offers. The preference is a pure client-side concern — nothing is stored server-side, and a
 storage-denying privacy mode degrades to the defaults without breaking the page (same guard as
 REQ-UI-010). The select-all checkbox and the dropdown button's selection summary („Alle", the one
 picked name, or „n von N") are synchronised with the restored state. The purchase-option row

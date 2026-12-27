@@ -85,6 +85,7 @@ import de.greluc.krt.profit.basetool.backend.scope.web.ActiveOrgUnitChoiceContro
 import de.greluc.krt.profit.basetool.backend.supply.internal.CreateNeedRequest;
 import de.greluc.krt.profit.basetool.backend.supply.internal.PledgeRequest;
 import de.greluc.krt.profit.basetool.backend.supply.internal.RecordDonationRequest;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.unit.UnitRouteCreateRequest;
 import de.greluc.krt.profit.basetool.guardfixture.massassignment.FixtureMassAssignmentController;
 import de.greluc.krt.profit.basetool.guardfixture.massassignment.FixtureNestedRequest;
 import de.greluc.krt.profit.basetool.guardfixture.massassignment.FixtureOrderDto;
@@ -109,7 +110,7 @@ import org.junit.jupiter.api.Test;
  */
 class MassAssignmentGuardTest {
 
-  private static final JavaClasses PRODUCTION = ModuleSubjects.importBackendMainClasses();
+  private final JavaClasses production = ModuleSubjects.importBackendMainClasses();
 
   private static final JavaClasses FIXTURES =
       new ClassFileImporter()
@@ -335,6 +336,12 @@ class MassAssignmentGuardTest {
                   "status",
                   LIFECYCLE)),
           Map.entry(
+              UnitRouteCreateRequest.class,
+              Map.of(
+                  "owningOrgUnitId",
+                  "the unit that gets the route, in which UnitRouteService requires the caller to"
+                      + " be allowed to add one (REQ-TRADE-095)")),
+          Map.entry(
               CreateMissionTemplateRequest.class,
               Map.of(
                   "owningOrgUnitId",
@@ -436,7 +443,7 @@ class MassAssignmentGuardTest {
 
   @Test
   void noReturnedTypeIsBoundAsARequestBodyBeyondTheReviewedList() {
-    List<Handler> handlers = MassAssignmentGuardRules.handlers(PRODUCTION);
+    List<Handler> handlers = MassAssignmentGuardRules.handlers(production);
 
     assertThat(MassAssignmentGuardRules.dualUseViolations(handlers, DUAL_USE.keySet())).isEmpty();
     assertThat(handlers).hasSizeGreaterThanOrEqualTo(HANDLER_FLOOR);
@@ -448,7 +455,7 @@ class MassAssignmentGuardTest {
   void requestTypesCarryNoServerManagedComponentBeyondTheReviewedInputs() {
     assertThat(
             MassAssignmentGuardRules.serverManagedComponentViolations(
-                MassAssignmentGuardRules.handlers(PRODUCTION),
+                MassAssignmentGuardRules.handlers(production),
                 DUAL_USE.keySet(),
                 REVIEWED_CLIENT_INPUTS))
         .isEmpty();
@@ -485,7 +492,7 @@ class MassAssignmentGuardTest {
   @Test
   void everyRequestBodyIsValidated() {
     MassAssignmentGuardRules.ValidationReport report =
-        MassAssignmentGuardRules.unvalidatedBodies(MassAssignmentGuardRules.handlers(PRODUCTION));
+        MassAssignmentGuardRules.unvalidatedBodies(MassAssignmentGuardRules.handlers(production));
 
     assertThat(report.violations()).isEmpty();
     assertThat(report.bodies()).isGreaterThanOrEqualTo(REQUEST_BODY_FLOOR);

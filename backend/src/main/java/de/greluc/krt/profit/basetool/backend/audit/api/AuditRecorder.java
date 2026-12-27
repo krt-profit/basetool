@@ -55,6 +55,25 @@ public interface AuditRecorder {
       @Nullable CharSequence details);
 
   /**
+   * Appends one audit event for a named member, for work that a member started and that runs
+   * outside their request; otherwise like {@link #record}.
+   *
+   * @param actorUserId the member who acted
+   * @param eventType what happened; its domain pins the row's area
+   * @param subjectId the primary affected aggregate's id, or {@code null} for aggregate-less events
+   * @param subjectLabel the affected aggregate's label snapshot, or {@code null}
+   * @param details compact {@code key=value} payload without user free text, or {@code null}
+   * @throws org.springframework.transaction.IllegalTransactionStateException when no transaction is
+   *     active
+   */
+  void recordFor(
+      @NotNull UUID actorUserId,
+      @NotNull AuditEventType eventType,
+      @Nullable UUID subjectId,
+      @Nullable String subjectLabel,
+      @Nullable CharSequence details);
+
+  /**
    * Whether an event of one type was recorded about one subject at or after a time.
    *
    * @param eventType the event type; its domain narrows the lookup

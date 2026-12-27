@@ -117,6 +117,13 @@ public enum AuditDomain {
   REPUTATION,
 
   /**
+   * Trade routes (Handelsrouten, REQ-TRADE-170): saved, shared and unit routes, the tool switch and
+   * the admin side of the stop ratings. The subject of a route is labelled by its stop sequence,
+   * never by its name; the details carry ids, counts, enums and versions only.
+   */
+  TRADE_ROUTE,
+
+  /**
    * Loadouts of hangar ships (Loadouts, REQ-LOADOUT-045): a member's own loadouts. The subject is
    * the loadout labelled by its ship type, the target user is its owner; the details never carry
    * its name, its Erkul link or a part.

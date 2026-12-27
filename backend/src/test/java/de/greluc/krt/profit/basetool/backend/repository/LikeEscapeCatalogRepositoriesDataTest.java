@@ -274,8 +274,8 @@ class LikeEscapeCatalogRepositoriesDataTest {
     price.setTerminal(terminal);
     price.setPriceBuy(BigDecimal.TEN);
     price.setPriceSell(BigDecimal.ONE);
-    price.setStatusBuy(true);
-    price.setStatusSell(true);
+    price.setInventoryGradeBuy(4);
+    price.setInventoryGradeSell(4);
     materialPriceRepository.save(price);
   }
 

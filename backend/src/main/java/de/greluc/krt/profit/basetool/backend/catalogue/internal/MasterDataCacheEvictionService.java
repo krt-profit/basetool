@@ -60,6 +60,13 @@ public class MasterDataCacheEvictionService {
           CacheConfig.REFINING_METHODS_CACHE);
 
   /**
+   * Caches the commodity price job ({@code UexCommodityPriceScheduler}) can make stale: it creates
+   * or adopts the materials the price matrix names before the catalogue does.
+   */
+  static final List<String> UEX_PRICED_CACHES =
+      List.of(CacheConfig.MATERIALS_CACHE, CacheConfig.MATERIAL_BY_ID_CACHE);
+
+  /**
    * Caches the SC Wiki sweep ({@code ScWikiScheduler}) can make stale: it merges commodities
    * (materials), vehicles (ship types), manufacturers and rebuilds the blueprint master that backs
    * the blueprint variant-family index (CACHE-DIST-03 — that index has no per-write evict hook).
@@ -91,6 +98,11 @@ public class MasterDataCacheEvictionService {
   /** Evicts every cache the UEX sync sweep can make stale. Call after a UEX sweep completes. */
   public void evictUexSyncedMasterData() {
     evict(UEX_SYNCED_CACHES, "UEX");
+  }
+
+  /** Evicts every cache the commodity price job can make stale. Call after its last row. */
+  public void evictUexPricedMasterData() {
+    evict(UEX_PRICED_CACHES, "UEX price");
   }
 
   /** Evicts every cache the SC Wiki sync sweep can make stale. Call after an SC Wiki sweep. */

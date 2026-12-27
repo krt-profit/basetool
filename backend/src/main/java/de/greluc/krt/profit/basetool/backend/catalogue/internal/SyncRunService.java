@@ -208,19 +208,23 @@ public class SyncRunService {
 
   /**
    * Tells the open pages what a run that changed something wrote: a source sweep its catalogues, a
-   * UEX sweep the map objects too, and the jump-point run the connections of the starmap.
+   * UEX sweep the map objects too, the price run its prices, and the jump-point run the connections
+   * of the starmap.
    *
    * @param key the run's source and aggregate
    */
   private void announce(RunKey key) {
-    if (key.aggregate() == SyncAggregate.JUMP_POINT) {
-      catalogueLiveSync.starmapChanged();
-    } else if (key.aggregate() == SyncAggregate.CATALOGUE) {
-      if (key.source() == SyncSourceSystem.UEX) {
-        catalogueLiveSync.announceWithStarmapAfterCommit();
-      } else {
-        catalogueLiveSync.announceAfterCommit();
+    switch (key.aggregate()) {
+      case JUMP_POINT -> catalogueLiveSync.starmapChanged();
+      case COMMODITY_PRICE -> catalogueLiveSync.announceAfterCommit();
+      case CATALOGUE -> {
+        if (key.source() == SyncSourceSystem.UEX) {
+          catalogueLiveSync.announceWithStarmapAfterCommit();
+        } else {
+          catalogueLiveSync.announceAfterCommit();
+        }
       }
+      default -> {}
     }
   }
 
@@ -275,11 +279,7 @@ public class SyncRunService {
    * @param run the finished run
    */
   private void recordSummary(@NotNull ExternalSyncRun run) {
-    auditRecorder.record(
-        CatalogueAuditEventType.CATALOGUE_SYNC_RUN_FINISHED,
-        run.getId(),
-        run.getSourceSystem().name() + " " + run.getAggregate().name(),
-        null,
+    AuditDetails details =
         AuditDetails.of("source", run.getSourceSystem())
             .with("aggregate", run.getAggregate())
             .with("status", run.getStatus())
@@ -287,7 +287,14 @@ public class SyncRunService {
             .with("applied", run.getApplied())
             .with("skipped", run.getSkipped())
             .with("failed", run.getFailed())
-            .with("sweep", run.getSweepOutcome()));
+            .with("sweep", run.getSweepOutcome());
+    String job = run.getAggregate().getJob();
+    auditRecorder.record(
+        CatalogueAuditEventType.CATALOGUE_SYNC_RUN_FINISHED,
+        run.getId(),
+        run.getSourceSystem().name() + " " + run.getAggregate().name(),
+        null,
+        job == null ? details : details.with("job", job));
   }
 
   /**

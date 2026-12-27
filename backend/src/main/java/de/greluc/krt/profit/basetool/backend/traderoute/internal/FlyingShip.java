@@ -20,12 +20,18 @@
 package de.greluc.krt.profit.basetool.backend.traderoute.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LandingPadSize;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobLoadout;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipDrive;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipValues;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteShip;
 import de.greluc.krt.profit.basetool.backend.travel.api.Avoidances;
 import de.greluc.krt.profit.basetool.backend.travel.api.QuantumDrive;
+import de.greluc.krt.profit.basetool.backend.travel.api.ShipDrive;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelConditions;
 import java.util.Comparator;
 import java.util.List;
+import java.util.UUID;
 import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -34,11 +40,48 @@ import org.jetbrains.annotations.Nullable;
  * A ship of a route with what the travel model needs of it.
  *
  * @param ship the ship as the engine takes it
- * @param drive the values of the drive it flies with, or {@code null} when they are unknown
+ * @param hangarShipId the member's hangar ship, or {@code null} for a catalogue type
+ * @param hold its whole hold
+ * @param known the drive it flies with, or {@code null} when it is unknown
  * @param size its landing pad size, or {@code null} when unknown
+ * @param loadout what its loadout means, or {@code null} for a catalogue type
  */
 record FlyingShip(
-    @NotNull RouteShip ship, @Nullable QuantumDrive drive, @Nullable LandingPadSize size) {
+    @NotNull RouteShip ship,
+    @Nullable UUID hangarShipId,
+    @NotNull ShipHold hold,
+    ShipDrive.@Nullable Known known,
+    @Nullable LandingPadSize size,
+    @Nullable RouteJobLoadout loadout) {
+
+  /**
+   * Returns the values of its drive.
+   *
+   * @return the values, or {@code null} when they are unknown
+   */
+  @Nullable
+  QuantumDrive drive() {
+    return known == null ? null : known.values();
+  }
+
+  /**
+   * Tells the member what the route counts with for this ship.
+   *
+   * @return its values and what its loadout means
+   */
+  @NotNull
+  RouteJobShip described() {
+    return new RouteJobShip(
+        ship.shipTypeId(),
+        hangarShipId,
+        ship.plannedScu(),
+        new RouteShipValues(
+            hold.scu(),
+            hold.containerSizes(),
+            hold.certainty() == ShipHold.Certainty.ESTIMATED,
+            known == null ? null : RouteShipDrive.of(known)),
+        loadout);
+  }
 
   /**
    * Describes how ships fly a leg together: each different drive once and the size of the largest

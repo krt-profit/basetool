@@ -35,7 +35,11 @@ round-trip and **persisted per browser** in `localStorage` (guarded so a storage
 privacy mode degrades to the default grouped view rather than breaking the page), mirroring
 the existing sidebar-section and inventory-row persistence. It is **not** stored
 server-side and is independent of any data scope, role, or org-unit. Text filters and the
-matrix's material/system/loading-dock/auto-load filters keep working in both views.
+matrix's material/system/category/loading-dock/auto-load filters keep working in both views.
+
+The profit calculator (`GET /materials/profit-calculation`) carries the same switch over its result
+rows; its grouping follows REQ-TRADE-047 and its choice is stored with the calculator's other inputs
+(REQ-UI-017).
 
 **Acceptance**
 

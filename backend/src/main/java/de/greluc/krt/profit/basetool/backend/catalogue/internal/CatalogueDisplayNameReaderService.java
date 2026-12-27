@@ -25,6 +25,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import lombok.RequiredArgsConstructor;
@@ -101,8 +102,21 @@ class CatalogueDisplayNameReaderService implements CatalogueDisplayNameReader {
   @Override
   @Transactional(propagation = Propagation.MANDATORY)
   public Map<UUID, String> starmapNames() {
+    return namesOf(starmapObjects.findAll());
+  }
+
+  @NotNull
+  @Override
+  @Transactional(propagation = Propagation.MANDATORY)
+  public Map<UUID, String> starmapNames(@NotNull Set<UUID> guids) {
+    return guids.isEmpty() ? Map.of() : namesOf(starmapObjects.findByP4kUuidIn(guids));
+  }
+
+  @NotNull
+  @Unmodifiable
+  private static Map<UUID, String> namesOf(@NotNull List<StarmapObject> objects) {
     Map<UUID, String> names = new HashMap<>();
-    for (StarmapObject object : starmapObjects.findAll()) {
+    for (StarmapObject object : objects) {
       String name = object.getName();
       if (name != null) {
         names.put(object.getP4kUuid(), name);

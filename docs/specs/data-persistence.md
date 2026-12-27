@@ -595,11 +595,15 @@ inside its one transaction — by phase (`DELETE`, then `REASSIGN`, then `UNLINK
 position within the phase — clears the member's approval trail, registers the account in the
 erasure register (REQ-DATA-048), writes the deletion's audit rows from the counts the participants
 return and removes the account row. Each module that holds
-member data owns its participant: `MaterialExchangeOfferErasure`, `InventoryUserErasure`,
+member data owns its participant: `HangarUserErasureLock`, `MissionUserErasureLock` and
+`JobOrderUserErasureLock` erase nothing and only take their locks, in that order, loaners and ships
+first, before the locks on routes and flights (REQ-SEC-046); `MaterialExchangeOfferErasure`,
+`InventoryUserErasure`,
 `HangarUserErasure`, `PersonalInventoryErasureService`, `PersonalBlueprintUserErasure`
-and `NotificationUserErasure` purge; `LoadoutUserErasure` records how many loadouts go with the
-member's ships (`ship_loadout` cascades with `ship`, REQ-LOADOUT-045), deletes the reports about them and takes name
-  and text from the member's open reports (REQ-LOADOUT-050);
+and `NotificationUserErasure` purge; `TradeRouteUserErasure` records how many saved and shared routes go with the
+account; `LoadoutUserErasure` records how many loadouts go with the member's ships (`ship_loadout` cascades with
+`ship`, REQ-LOADOUT-045), deletes the reports about them and takes name and text from the member's open reports
+(REQ-LOADOUT-050);
 `MissionOwnerReassignment` and `RefineryOwnerReassignment` hand shared aggregates to the
 fallback admin; `OperationPayoutMemberUnlink`, `MissionMemberUnlink`, `JobOrderMemberUnlink`,
 `MaterialAliasAuthorUnlink` and `SupplyUserErasure` clear back-references.
@@ -930,17 +934,20 @@ Each writer therefore evicts the caches it can make stale **on completion**, thr
   a value stored on the cache itself, such as by `Cache.get` with a loader
   (`CacheEvictionDuringReadTest`, `CacheGuardRulesTest`).
 - **A write evicts before it announces.** The ship-type and manufacturer toggles, the concept-ship
-  override, and an admin's change of a storage place, a place link or an object's visibility do both
-  through `CatalogueChange`, inside their transaction. `@CacheEvict` evicts only after the transaction,
-  when the announcement is out, so a method that carries it must not announce the catalogue, neither
-  itself nor through what it calls. It may tell the `catalogue-admin` room, which evicts nothing, but
-  not by a method that names the `catalogue` room too, as those for map objects, place links and shop
-  links do (`CatalogueAnnouncementOrderTest`, `CacheGuardRulesTest`). The travel geometry (REQ-TRADE-043)
-  and a member's cached authorities (REQ-SEC-088) follow the same order through
-  `kernel.FirstAtCommit`: they are stale from the commit on, ahead of the announcement. A
+  override, and an admin's change of a terminal, a storage place, a place link or an object's
+  visibility do both through `CatalogueChange`, inside their transaction. The commodity price job
+  evicts after its last row and then announces the stored prices. `@CacheEvict` evicts only after
+  the transaction, when the announcement is out, so a method that carries it must not announce the
+  catalogue, neither itself nor through what it calls. It may tell the `catalogue-admin` room, which
+  evicts nothing, but not by a method that names the `catalogue` room too, as those for map objects,
+  place links and shop links do (`CatalogueAnnouncementOrderTest`, `CacheGuardRulesTest`). The travel
+  geometry and the route data (REQ-TRADE-043) and a member's cached authorities (REQ-SEC-088) follow
+  the same order through `kernel.FirstAtCommit`: they are stale from the commit on, ahead of the
+  announcement. A job that holds no transaction, such as the syncs of prices, jump points and orbit
+  distances, retires them the moment it announces (`FirstAtCommitTest`). A
   `@TransactionalEventListener` runs only after every announcement and after the listeners before it,
   so it may build the next value but not retire the old one (`TravelGeometryRefreshIntegrationTest`,
-  `RightsAtTheCommitTest`).
+  `RouteDataAnnouncementOrderTest`, `RightsAtTheCommitTest`).
 - The three per-writer cache-name sets (`UEX_SYNCED_CACHES`, `SCWIKI_SYNCED_CACHES`, `P4K_SYNCED_CACHES`)
   are the **single source of truth** for "this writer can make these stale". **A new cache added over a
   written table MUST be added to the matching set(s)**, or it silently lags the TTL again after a
@@ -1411,6 +1418,7 @@ once the transitional `privacy` module dissolves (plan §7.6).
 | `purchasing` | 11 | `purchasing_deal`, `purchasing_deal_delivery`, `purchasing_deal_settlement`, `purchasing_deal_tranche`, `purchasing_delegate`, `purchasing_partner`, `purchasing_risk_class`, `purchasing_setting`, `purchasing_setting_allowed_tier`, `purchasing_setting_governing_area`, `purchasing_unit_pause` |
 | `exchange` | 18 | `exchange_bulk_undo_run`, `exchange_bulk_undo_skip`, `exchange_catalog_page`, `exchange_catalog_version`, `exchange_change`, `exchange_client`, `exchange_client_capability`, `exchange_client_revocation`, `exchange_feed_horizon`, `exchange_installation`, `exchange_job_order_dirty`, `exchange_job_order_fingerprint`, `exchange_journal`, `exchange_keyed_write`, `exchange_name_withholding`, `exchange_refinery_order_link`, `exchange_settings`, `exchange_ship_link` |
 | `patchchange` | 5 | `patch_change`, `patch_change_effect_count`, `patch_change_relocation`, `patch_change_wipe_exception`, `patch_change_wipe_group` |
+| `traderoute` | 10 | `trade_route_flight`, `trade_route_flight_history`, `trade_route_flight_loading`, `trade_route_flight_plan`, `trade_route_mission`, `trade_route_saved`, `trade_route_shared`, `trade_route_stop_overheads`, `trade_route_stop_rating`, `trade_route_unit` |
 
 The listed crossings:
 
@@ -1891,11 +1899,17 @@ and leaves those of a full load open.
 
 The UEX sync stores these fields of UEX API 2.0, inside the key sets of REQ-DATA-015:
 
-- **`GET /commodities_prices_all` → `material_price`.** `price_buy_avg` and `price_sell_avg` as
-  `NUMERIC` like `price_buy`; `scu_buy_avg`, `scu_sell_avg` and `scu_sell_stock_avg` as `BIGINT`
-  like `scu_buy`, `scu_sell` and `scu_sell_stock`, since UEX delivers SCU figures beyond the
-  `INTEGER` range; `container_sizes` as `INTEGER[]` in UEX order. A blank or partly non-numeric
-  list (`UexValues.parseContainerSizes`) is stored as `NULL`, never half-parsed.
+- **`GET /commodities_prices_all` → `material_price`.** `status_buy` and `status_sell` as
+  `inventory_grade_buy` and `inventory_grade_sell`, UEX's inventory grade 0–7 of each side as an
+  `INTEGER` (REQ-TRADE-003); a value outside the scale, and a row the sweep cleared, is `NULL`. The
+  price lists show a row when either side is traded, which is a grade above 0, or has a positive
+  price. `price_buy_avg` and `price_sell_avg` as `NUMERIC` like `price_buy`; `scu_buy_avg`,
+  `scu_sell_avg` and `scu_sell_stock_avg` as `BIGINT` like `scu_buy`, `scu_sell` and
+  `scu_sell_stock`, since UEX delivers SCU figures beyond the `INTEGER` range; `container_sizes` as
+  `INTEGER[]` in UEX order. A blank or partly non-numeric list (`UexValues.parseContainerSizes`) is
+  stored as `NULL`, never half-parsed.
+- **`GET /vehicles` → `ship_type`.** `container_sizes` as `INTEGER[]`, parsed like the list of a
+  price row (REQ-TRADE-018).
 - **`GET /terminals` → `terminal`.** `max_container_size` as `INTEGER`; `is_refinery`, `is_refuel`
   and `is_repair` as nullable `BOOLEAN` (an absent flag stays `NULL`); `game_version` as text, a
   blank value as `NULL`. `is_refinery` is UEX's claim for the location and is set on terminals of
@@ -1909,16 +1923,22 @@ The UEX sync stores these fields of UEX API 2.0, inside the key sets of REQ-DATA
 
 **Acceptance**
 
-- [x] A price sync writes the five averages and the parsed container sizes; a terminal sync writes
-  the services, the container limit and the game version.
+- [x] A price sync writes both inventory grades, the five averages and the parsed container sizes; a
+  terminal sync writes the services, the container limit and the game version.
 - [x] `container_sizes` round-trips through PostgreSQL in UEX order via the detail price query.
+- [x] A vehicle sync writes a ship type's container sizes as a list; the texts stored before became
+  the same lists.
 - [x] The material detail page and the admin UEX terminal table render the values, and dashes where
   UEX has none.
 
-**Enforced by:** `ExternalCatalogueMappingTest`, `UexValuesTest`, `UexCommodityServiceTest`,
-`UexUniverseSyncServiceTest`, `MaterialMatrixQueryDataTest`, `MaterialTerminalPricesTest`,
-`MaterialsPageControllerMvcTest`, `AdminUexPageControllerMvcTest` · **Code:** `MaterialPrice`,
-`Terminal`, `UexCommodityService`, `UexUniverseSyncService`, `MaterialTerminalPrices`, V335
+**Enforced by:** `ExternalCatalogueMappingTest`, `UexValuesTest`,
+`UexCommodityPriceSyncServiceTest`, `UexUniverseSyncServiceTest`, `MaterialMatrixQueryDataTest`, `MaterialTerminalPricesTest`,
+`MaterialsPageControllerMvcTest`, `AdminUexPageControllerMvcTest`,
+`V650MaterialPriceInventoryGradesMigrationTest`, `UexVehicleServiceUuidMatchTest`,
+`V651ShipTypeContainerSizesMigrationTest` · **Code:** `MaterialPrice`, `ShipType`, `Terminal`,
+`UexCommodityPriceSyncService`, `UexVehicleService`, `UexUniverseSyncService`,
+`MaterialTerminalPrices`, V335,
+V650, V651
 
 ### REQ-DATA-031 — a material's UEX locations are a join to the location tables, replaced on every complete commodity sync
 
@@ -2556,10 +2576,12 @@ merged UEX commodity id and the number of moved references.
   listing at a shared terminal and goes to the survivor elsewhere (`UexCommodityServiceTest`).
 
 **Enforced by:** `UexCommodityTwinsTest`, `MaterialMergeIntegrationTest`,
-`UexCommodityTwinMergerTest`, `UexCommodityServiceTest` · **Code:** `MaterialMergeRule`,
+`UexCommodityTwinMergerTest`, `UexCommodityServiceTest`, `UexCommodityPriceSyncServiceTest` ·
+**Code:** `MaterialMergeRule`,
 `UexCommodityTwins`, `UexCommodityTwinMerger`, `MaterialMergeService`, `MaterialMergeIdentity`,
 `MaterialReferenceParticipant` and its implementations, `CatalogueMaterialReassignmentRepository`,
 `MaterialIdentityReferences`, `UexMergedListings`, `UexCommodityService`,
+`UexCommodityPriceSyncService`,
 `V438__create_material_redirect.sql` · **ADR:**
 [ADR-0396](../adr/0396-the-p4k-import-keys-commodities-by-their-resource-type.md)
 

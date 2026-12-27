@@ -103,6 +103,8 @@ Consequences worth stating:
   wait until the rendered ACL carries that grant. *On production both since the go-live of
   2026-09-28: the ACL rendered with the `exchange:*` grants, the mirror on, and ingest serving
   `/exchange/v1/**` as the internet-facing exchange endpoint.*
+  The backend alone reads and writes the `traderoute:*` family, the route jobs every replica shares
+  (REQ-TRADE-039, ADR-0473); until the rendered ACL grants it, route jobs answer `503`.
   `redis-session`'s unit carries `--notify-keyspace-events Egx`, and both units an unauthenticated
   `PING` health probe, so neither depends on which ACL users exist.
 - **Each service mounts its own keystore and an internal truststore** — `/run/secrets/keystore.p12`
@@ -223,7 +225,8 @@ distribution's own `dnf-automatic.timer` with a role drop-in; none rides the con
 
 The application's own scheduled jobs are no host timers: they run inside the backend as
 `ScheduledJob`s with task metrics (REQ-OBS-011). The route tool adds five of them, which run
-whatever its switch; so far `uex_jump_point_sync` and `uex_distance_sync` are built ([`trade-routes.md`](../specs/trade-routes.md), REQ-TRADE-169, REQ-TRADE-177).
+whatever its switch: `uex_price_sync`, `uex_jump_point_sync`, `uex_distance_sync`,
+`stop_rating_cleanup` and `traderoute_flight_cleanup` ([`trade-routes.md`](../specs/trade-routes.md), REQ-TRADE-169, REQ-TRADE-177).
 
 ### 7.4a The weekly cleanup never prunes volumes
 

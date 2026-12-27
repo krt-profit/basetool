@@ -72,8 +72,14 @@ rebooking and transfer notices to focused services; org-stock planning and execu
 sealed plan model beneath the change-set adapter. Mission HTTP handlers are grouped by core,
 schedule, roster, units/crew and steps/objectives while retaining every route, gate, transaction
 and section-version contract. The route/gate inventory is pinned by `MissionHttpRoutesParityTest`.
-Equivalent production bytecode imports use one class-loader-local `ModuleSubjects` graph; planted
-fixtures retain independent imports and every architecture selection floor remains binding.
+`ModuleSubjects` imports the production bytecode as one graph the test classes of a JVM share until
+memory pressure clears it; the next caller then imports it again. Beside it, Spring Modulith imports
+a graph of its own, and `CacheGuardRulesTest` names one production class next to its fixtures.
+Planted fixtures retain independent imports and every architecture selection floor remains binding.
+No static field keeps the shared graph, and a class that imports through Spring Modulith empties
+Modulith's caches in an `@AfterAll`. `ProductionGraphReleaseTest` checks this on the compiled test
+classes. The guard sees a static field written in the method that takes the graph, and a static
+method that takes it and returns an ArchUnit type; any other way to a static field is not seen.
 Test graphs construct real collaborators through explicit constructors (ADR-0365).
 
 ### REQ-MOD-002 — Every class belongs to exactly one module; no dead rule; unique simple names
@@ -150,7 +156,11 @@ yet; `LoadoutShipDrives` implements `travel.api.StoredShipDrives`, so `travel` f
 active loadout without naming a loadout type (REQ-LOADOUT-044).
 
 The module `traderoute` (rank 10, REQ-TRADE-032) reads the ships of `hangar`, will read loadouts and
-missions, and is read by `exchange`, so its rank lies above the former and below the latter.
+missions, and is read by `exchange`, so its rank lies above the former and below the latter. It asks for
+the live time of the latest patch through its own `traderoute.api.LatestPatchChange`, which
+`patchchange` (rank 12) implements. Its `StopRatingPlaceReassignment` implements
+`catalogue.api.StarmapObjectReassignmentParticipant` (`@ObserverSpi`), through which the catalogue
+moves the references of other modules when a storage place moves (REQ-P4K-116).
 
 The module `sharing` (rank 4, ADR-0494) owns the share codes, their lookup, its budget and the
 sharing ban. It depends on `identity` and lower ranks and knows a target by kind and id

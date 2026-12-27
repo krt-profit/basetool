@@ -270,6 +270,38 @@ GET /api/v1/exchange/public/catalog/domains/ships | ExchangePublicCatalogSnapsho
 GET /api/v1/exchange/public/catalog/domains/ships/v/{version}/{page} | ExchangePublicCatalogSnapshotController#publicShipsPage | pre=hasRole('INGEST_GATEWAY') and @exchangeGate.allowsPublicCatalog() | url=anyRequest -> authenticated
 GET /api/v1/exchange/public/catalog/domains/starmap | ExchangePublicCatalogSnapshotController#publicStarmap | pre=hasRole('INGEST_GATEWAY') and @exchangeGate.allowsPublicCatalog() | url=anyRequest -> authenticated
 GET /api/v1/exchange/public/catalog/domains/starmap/v/{version}/{page} | ExchangePublicCatalogSnapshotController#publicStarmapPage | pre=hasRole('INGEST_GATEWAY') and @exchangeGate.allowsPublicCatalog() | url=anyRequest -> authenticated
+GET /api/v1/exchange/trade-routes/catalog | ExchangeTradeRouteController#catalog | pre=@exchangeGate.allows('exchange.traderoutes.plan', authentication) | url=anyRequest -> authenticated
+GET /api/v1/exchange/trade-routes/flight | ExchangeTradeFlightController#read | pre=@exchangeGate.allows('exchange.traderoutes.fly', authentication) | url=anyRequest -> authenticated
+POST /api/v1/exchange/trade-routes/flight | ExchangeTradeFlightController#start | pre=@exchangeGate.allows('exchange.traderoutes.fly', authentication) | url=anyRequest -> authenticated
+POST /api/v1/exchange/trade-routes/flight/abandon | ExchangeTradeFlightController#abandon | pre=@exchangeGate.allows('exchange.traderoutes.fly', authentication) | url=anyRequest -> authenticated
+POST /api/v1/exchange/trade-routes/flight/finish | ExchangeTradeFlightController#finish | pre=@exchangeGate.allows('exchange.traderoutes.fly', authentication) | url=anyRequest -> authenticated
+GET /api/v1/exchange/trade-routes/flight/history | ExchangeTradeFlightController#history | pre=@exchangeGate.allows('exchange.traderoutes.fly', authentication) | url=anyRequest -> authenticated
+POST /api/v1/exchange/trade-routes/flight/history/{id}/delete | ExchangeTradeFlightController#deleteEnded | pre=@exchangeGate.allows('exchange.traderoutes.fly', authentication) | url=anyRequest -> authenticated
+POST /api/v1/exchange/trade-routes/flight/loading-jobs/{id} | ExchangeTradeFlightController#tick | pre=@exchangeGate.allows('exchange.traderoutes.fly', authentication) | url=anyRequest -> authenticated
+POST /api/v1/exchange/trade-routes/flight/marks | ExchangeTradeFlightController#mark | pre=@exchangeGate.allows('exchange.traderoutes.fly', authentication) | url=anyRequest -> authenticated
+POST /api/v1/exchange/trade-routes/flight/position | ExchangeTradeFlightController#step | pre=@exchangeGate.allows('exchange.traderoutes.fly', authentication) | url=anyRequest -> authenticated
+POST /api/v1/exchange/trade-routes/flight/redo | ExchangeTradeFlightController#redo | pre=@exchangeGate.allows('exchange.traderoutes.fly', authentication) | url=anyRequest -> authenticated
+POST /api/v1/exchange/trade-routes/flight/undo | ExchangeTradeFlightController#undo | pre=@exchangeGate.allows('exchange.traderoutes.fly', authentication) | url=anyRequest -> authenticated
+POST /api/v1/exchange/trade-routes/jobs/alternatives | ExchangeTradeRouteEditController#alternatives | pre=@exchangeGate.allows('exchange.traderoutes.plan', authentication) | url=anyRequest -> authenticated
+POST /api/v1/exchange/trade-routes/jobs/candidates | ExchangeTradeRouteEditController#candidates | pre=@exchangeGate.allows('exchange.traderoutes.plan', authentication) | url=anyRequest -> authenticated
+POST /api/v1/exchange/trade-routes/jobs/open-saved | ExchangeTradeRouteOpeningController#openSaved | pre=@exchangeGate.allows('exchange.traderoutes.plan', authentication) | url=anyRequest -> authenticated
+POST /api/v1/exchange/trade-routes/jobs/open-shared | ExchangeTradeRouteOpeningController#openShared | pre=@exchangeGate.allows('exchange.traderoutes.plan', authentication) | url=anyRequest -> authenticated
+POST /api/v1/exchange/trade-routes/jobs/optimise | ExchangeTradeRouteEditController#optimise | pre=@exchangeGate.allows('exchange.traderoutes.plan', authentication) | url=anyRequest -> authenticated
+POST /api/v1/exchange/trade-routes/jobs/replan | ExchangeTradeRouteEditController#replan | pre=@exchangeGate.allows('exchange.traderoutes.plan', authentication) | url=anyRequest -> authenticated
+POST /api/v1/exchange/trade-routes/jobs/search | ExchangeTradeRouteJobController#search | pre=@exchangeGate.allows('exchange.traderoutes.plan', authentication) | url=anyRequest -> authenticated
+GET /api/v1/exchange/trade-routes/jobs/{id} | ExchangeTradeRouteJobController#read | pre=@exchangeGate.allows('exchange.traderoutes.plan', authentication) | url=anyRequest -> authenticated
+POST /api/v1/exchange/trade-routes/jobs/{id}/stop | ExchangeTradeRouteJobController#stop | pre=@exchangeGate.allows('exchange.traderoutes.plan', authentication) | url=anyRequest -> authenticated
+GET /api/v1/exchange/trade-routes/saved-routes | ExchangeSavedTradeRouteController#list | pre=@exchangeGate.allows('exchange.traderoutes.read', authentication) | url=anyRequest -> authenticated
+POST /api/v1/exchange/trade-routes/saved-routes | ExchangeSavedTradeRouteController#save | pre=@exchangeGate.allows('exchange.traderoutes.write', authentication) | url=anyRequest -> authenticated
+GET /api/v1/exchange/trade-routes/saved-routes/{id} | ExchangeSavedTradeRouteController#read | pre=@exchangeGate.allows('exchange.traderoutes.read', authentication) | url=anyRequest -> authenticated
+POST /api/v1/exchange/trade-routes/saved-routes/{id}/content | ExchangeSavedTradeRouteController#replaceContent | pre=@exchangeGate.allows('exchange.traderoutes.write', authentication) | url=anyRequest -> authenticated
+POST /api/v1/exchange/trade-routes/saved-routes/{id}/delete | ExchangeSavedTradeRouteController#delete | pre=@exchangeGate.allows('exchange.traderoutes.write', authentication) | url=anyRequest -> authenticated
+POST /api/v1/exchange/trade-routes/saved-routes/{id}/label | ExchangeSavedTradeRouteController#changeLabel | pre=@exchangeGate.allows('exchange.traderoutes.write', authentication) | url=anyRequest -> authenticated
+GET /api/v1/exchange/trade-routes/settings | ExchangeTradeRouteController#settings | pre=@exchangeGate.allows('exchange.traderoutes.plan', authentication) | url=anyRequest -> authenticated
+GET /api/v1/exchange/trade-routes/stop-ratings | ExchangeStopRatingController#aggregates | pre=@exchangeGate.allows('exchange.stopratings.read', authentication) | url=anyRequest -> authenticated
+GET /api/v1/exchange/trade-routes/stop-ratings/mine | ExchangeStopRatingController#own | pre=@exchangeGate.allows('exchange.stopratings.read', authentication) | url=anyRequest -> authenticated
+POST /api/v1/exchange/trade-routes/stop-ratings/reports | ExchangeStopRatingController#report | pre=@exchangeGate.allows('exchange.stopratings.write', authentication) | url=anyRequest -> authenticated
+POST /api/v1/exchange/trade-routes/stop-ratings/reports/{id}/delete | ExchangeStopRatingController#delete | pre=@exchangeGate.allows('exchange.stopratings.write', authentication) | url=anyRequest -> authenticated
 GET /api/v1/frequency-types | FrequencyTypeController#getAllFrequencyTypes | pre=isAuthenticated() | url=anyRequest -> authenticated
 POST /api/v1/frequency-types | FrequencyTypeController#createFrequencyType | pre=hasRole('ADMIN') | url=anyRequest -> authenticated
 POST /api/v1/frequency-types/reorder | FrequencyTypeController#reorderFrequencyTypes | pre=hasRole('ADMIN') | url=anyRequest -> authenticated
@@ -418,6 +450,7 @@ GET /api/v1/manufacturers | ManufacturerController#getAllManufacturers | pre=isA
 GET /api/v1/manufacturers/{id} | ManufacturerController#getManufacturer | pre=isAuthenticated() | url=anyRequest -> authenticated
 PUT /api/v1/manufacturers/{id}/visibility | ManufacturerController#updateManufacturerVisibility | pre=hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') | url=anyRequest -> authenticated
 GET /api/v1/material-categories | MaterialCategoryController#getAll | pre=isAuthenticated() | url=anyRequest -> authenticated
+GET /api/v1/material-categories/trading | MaterialCategoryController#getTradingCategories | pre=isAuthenticated() | url=anyRequest -> authenticated
 GET /api/v1/material-categories/{id} | MaterialCategoryController#getById | pre=isAuthenticated() | url=anyRequest -> authenticated
 GET /api/v1/material-exchange/counts | MaterialExchangeController#counts | pre=hasRole('KRT_MEMBER') | url=anyRequest -> authenticated
 POST /api/v1/material-exchange/item-offers | MaterialExchangeController#releaseItem | pre=hasRole('KRT_MEMBER') | url=anyRequest -> authenticated
@@ -523,6 +556,21 @@ GET /api/v1/missions/{missionId}/finance-entries/sum | MissionFinanceEntryContro
 GET /api/v1/missions/{missionId}/finance-entries/summary | MissionFinanceEntryController#getFinanceSummary | pre=isAuthenticated() and @authHelperService.isMemberOrAbove() and @missionAccessPolicy.canSeeMission(#missionId) | url=anyRequest -> authenticated
 DELETE /api/v1/missions/{missionId}/finance-entries/{entryId} | MissionFinanceEntryController#deleteFinanceEntry | pre=isAuthenticated() | url=anyRequest -> authenticated
 PUT /api/v1/missions/{missionId}/finance-entries/{entryId} | MissionFinanceEntryController#updateFinanceEntry | pre=isAuthenticated() | url=anyRequest -> authenticated
+GET /api/v1/missions/{missionId}/trade-routes | MissionRoutesController#listMissionRoutes | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+POST /api/v1/missions/{missionId}/trade-routes | MissionRoutesController#addMissionRoute | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+PUT /api/v1/missions/{missionId}/trade-routes/order | MissionRoutesController#reorderMissionRoutes | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+POST /api/v1/missions/{missionId}/trade-routes/search | MissionRoutesController#searchMissionRoute | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+DELETE /api/v1/missions/{missionId}/trade-routes/{routeId} | MissionRoutesController#removeMissionRoute | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+GET /api/v1/missions/{missionId}/trade-routes/{routeId} | MissionRoutesController#getMissionRoute | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+PUT /api/v1/missions/{missionId}/trade-routes/{routeId}/content | MissionRoutesController#replaceMissionRouteContent | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+POST /api/v1/missions/{missionId}/trade-routes/{routeId}/copy | MissionRoutesController#copyMissionRoute | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+GET /api/v1/missions/{missionId}/trade-routes/{routeId}/flight | MissionFlightsController#showMissionFlight | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+POST /api/v1/missions/{missionId}/trade-routes/{routeId}/flight | MissionFlightsController#startMissionFlight | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+GET /api/v1/missions/{missionId}/trade-routes/{routeId}/flights | MissionFlightsController#listEndedMissionFlights | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+GET /api/v1/missions/{missionId}/trade-routes/{routeId}/flights/{entryId} | MissionFlightsController#showEndedMissionFlight | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+PUT /api/v1/missions/{missionId}/trade-routes/{routeId}/label | MissionRoutesController#changeMissionRouteLabel | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+POST /api/v1/missions/{missionId}/trade-routes/{routeId}/open | MissionRoutesController#openMissionRoute | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+POST /api/v1/missions/{missionId}/trade-routes/{routeId}/plan | MissionRoutesController#planMissionRoute | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
 GET /api/v1/missions/{missionId}/units/{unitId}/loadout | MissionUnitLoadoutController#readUnitLoadout | pre=isAuthenticated() | url=anyRequest -> authenticated
 PUT /api/v1/missions/{missionId}/units/{unitId}/loadout | MissionUnitLoadoutController#chooseUnitLoadout | pre=isAuthenticated() | url=anyRequest -> authenticated
 GET /api/v1/navigation/dashboard-widgets | NavigationDashboardCatalogueController#read | pre=isAuthenticated() | url=anyRequest -> authenticated
@@ -569,6 +617,7 @@ GET /api/v1/operations/{id}/finances | OperationController#getOperationFinances 
 GET /api/v1/operations/{id}/finances/{missionId} | OperationController#getMissionFinanceDetail | pre=isAuthenticated() and @operationAccessPolicy.canSeeOperationLedger(#id) | url=anyRequest -> authenticated
 GET /api/v1/operations/{id}/payouts | OperationController#getOperationPayouts | pre=isAuthenticated() and @operationAccessPolicy.canSeeOperation(#id) | url=anyRequest -> authenticated
 PUT /api/v1/operations/{id}/payouts/paid-out | OperationController#setPayoutStatus | pre=@operationAccessPolicy.canEditOperation(#id) and (#dto.paidOut() or @operationAccessPolicy.canClearPayout(#id)) | url=anyRequest -> authenticated
+GET /api/v1/operations/{id}/trade-routes | OperationRoutesController#listOperationRoutes | pre=hasAnyRole('KRT_MEMBER','ADMIN') and @operationAccessPolicy.canSeeOperation(#id) | url=anyRequest -> authenticated
 GET /api/v1/orders | JobOrderController#getAllJobOrders | pre=isAuthenticated() | url=anyRequest -> authenticated
 POST /api/v1/orders | JobOrderController#createJobOrder | pre=isAuthenticated() | url=anyRequest -> authenticated
 POST /api/v1/orders/auec | JobOrderMoneyController#createMoneyOrder | pre=isAuthenticated() | url=anyRequest -> authenticated
@@ -890,6 +939,59 @@ GET /api/v1/terms/admin | AdminTermsController#listAcceptanceStatus | pre=hasRol
 GET /api/v1/terms/admin/pending-count | AdminTermsController#getPendingCount | pre=hasRole('ADMIN') | url=/api/v1/*/admin/** -> hasAnyAuthority(ROLE_ADMIN)
 GET /api/v1/terms/document | TermsDocumentController#document | pre=permitAll() | url=GET /api/v1/terms/document -> permitAll
 GET /api/v1/terms/status | TermsController#getStatus | pre=isAuthenticated() | url=anyRequest -> authenticated
+GET /api/v1/trade-routes/admin/jobs | TradeRouteAdminController#listTradeDataJobs | pre=hasRole('ADMIN') | url=/api/v1/*/admin/** -> hasAnyAuthority(ROLE_ADMIN)
+GET /api/v1/trade-routes/admin/settings | TradeRouteAdminController#readTradeRouteSettings | pre=hasRole('ADMIN') | url=/api/v1/*/admin/** -> hasAnyAuthority(ROLE_ADMIN)
+PUT /api/v1/trade-routes/admin/settings | TradeRouteAdminController#updateTradeRouteSettings | pre=hasRole('ADMIN') | url=/api/v1/*/admin/** -> hasAnyAuthority(ROLE_ADMIN)
+GET /api/v1/trade-routes/choices | RouteChoicesController#readRouteChoices | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+GET /api/v1/trade-routes/choices/ships | RouteChoicesController#readRouteShipChoices | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+GET /api/v1/trade-routes/flight | FlightsController#showFlight | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+POST /api/v1/trade-routes/flight | FlightsController#startFlight | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+GET /api/v1/trade-routes/flight-history | FlightHistoryController#listEndedFlights | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+DELETE /api/v1/trade-routes/flight-history/{entryId} | FlightHistoryController#deleteEndedFlight | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+GET /api/v1/trade-routes/flight-history/{entryId} | FlightHistoryController#showEndedFlight | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+POST /api/v1/trade-routes/flight-history/{entryId}/replan | FlightHistoryController#replanEndedFlight | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+POST /api/v1/trade-routes/flight-history/{entryId}/save | FlightHistoryController#saveEndedFlight | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+POST /api/v1/trade-routes/flight/{flightId}/abandon | FlightsController#abandonFlight | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+POST /api/v1/trade-routes/flight/{flightId}/finish | FlightsController#finishFlight | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+PUT /api/v1/trade-routes/flight/{flightId}/loading-jobs/{loadingId} | FlightsController#tickLoadingJob | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+PUT /api/v1/trade-routes/flight/{flightId}/marks | FlightsController#markFlight | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+POST /api/v1/trade-routes/flight/{flightId}/position | FlightsController#moveFlight | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+POST /api/v1/trade-routes/flight/{flightId}/redo | FlightsController#redoFlightEdit | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+POST /api/v1/trade-routes/flight/{flightId}/ships | FlightsController#takeFlightShips | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+POST /api/v1/trade-routes/flight/{flightId}/undo | FlightsController#undoFlightEdit | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+POST /api/v1/trade-routes/jobs/alternatives | RouteJobsController#startRouteAlternatives | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+POST /api/v1/trade-routes/jobs/candidates | RouteJobsController#startRouteCandidates | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+POST /api/v1/trade-routes/jobs/optimise | RouteJobsController#startRouteOptimisation | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+POST /api/v1/trade-routes/jobs/replan | RouteJobsController#startRouteReplan | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+POST /api/v1/trade-routes/jobs/search | RouteJobsController#startRouteSearch | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+GET /api/v1/trade-routes/jobs/{jobId} | RouteJobsController#readRouteJob | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+POST /api/v1/trade-routes/jobs/{jobId}/stop | RouteJobsController#stopRouteJob | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+GET /api/v1/trade-routes/ratings | StopRatingsController#showStopRatings | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+POST /api/v1/trade-routes/ratings | StopRatingsController#reportStop | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+GET /api/v1/trade-routes/ratings/mine | StopRatingsController#listOwnStopRatings | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+DELETE /api/v1/trade-routes/ratings/mine/{reportId} | StopRatingsController#deleteOwnStopRating | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+POST /api/v1/trade-routes/ratings/reset | StopRatingsController#resetStopRatings | pre=hasRole('ADMIN') | url=anyRequest -> authenticated
+GET /api/v1/trade-routes/saved | SavedRoutesController#listSavedRoutes | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+POST /api/v1/trade-routes/saved | SavedRoutesController#saveRoute | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+DELETE /api/v1/trade-routes/saved/{routeId} | SavedRoutesController#deleteSavedRoute | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+PUT /api/v1/trade-routes/saved/{routeId}/content | SavedRoutesController#replaceSavedRouteContent | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+PUT /api/v1/trade-routes/saved/{routeId}/label | SavedRoutesController#changeSavedRouteLabel | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+POST /api/v1/trade-routes/saved/{routeId}/open | SavedRoutesController#openSavedRoute | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+GET /api/v1/trade-routes/shared | SharedRoutesController#listSharedRoutes | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+POST /api/v1/trade-routes/shared | SharedRoutesController#shareRoute | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+POST /api/v1/trade-routes/shared/open | SharedRoutesController#openSharedRoute | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+DELETE /api/v1/trade-routes/shared/{routeId} | SharedRoutesController#revokeSharedRoute | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+GET /api/v1/trade-routes/state | TradeRouteStateController#readTradeRouteState | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+GET /api/v1/trade-routes/stop-overheads | StopOverheadsController#readStopOverheads | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+PUT /api/v1/trade-routes/stop-overheads | StopOverheadsController#replaceStopOverheads | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+GET /api/v1/trade-routes/unit | UnitRoutesController#listUnitRoutes | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+POST /api/v1/trade-routes/unit | UnitRoutesController#addUnitRoute | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+GET /api/v1/trade-routes/unit/reach | UnitRoutesController#readUnitRouteReach | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+GET /api/v1/trade-routes/unit/targets | UnitRoutesController#listUnitRouteTargets | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+DELETE /api/v1/trade-routes/unit/{routeId} | UnitRoutesController#deleteUnitRoute | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+PUT /api/v1/trade-routes/unit/{routeId}/content | UnitRoutesController#replaceUnitRouteContent | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+PUT /api/v1/trade-routes/unit/{routeId}/label | UnitRoutesController#changeUnitRouteLabel | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
+POST /api/v1/trade-routes/unit/{routeId}/open | UnitRoutesController#openUnitRoute | pre=hasAnyRole('KRT_MEMBER','ADMIN') | url=anyRequest -> authenticated
 GET /api/v1/users | UserProfileController#getAllUsers | pre=hasAnyRole('ADMIN', 'KRT_MEMBER') | url=GET /api/v1/users -> hasAnyAuthority(ROLE_ADMIN,ROLE_KRT_MEMBER)
 GET /api/v1/users/admin/deletion-requests | AdminDeletionRequestController#pending | pre=hasRole('ADMIN') | url=/api/v1/*/admin/** -> hasAnyAuthority(ROLE_ADMIN)
 POST /api/v1/users/admin/deletion-requests/{id}/decline | AdminDeletionRequestController#decline | pre=hasRole('ADMIN') | url=/api/v1/*/admin/** -> hasAnyAuthority(ROLE_ADMIN)

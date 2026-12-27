@@ -18,6 +18,7 @@
  */
 
 import { krtFetch } from '/js/kernel/krt-fetch.js';
+import { revealTab } from '/js/kernel/krt-tab-strips.js';
 
 /** Look-back in days of each preset booking-history segment. */
 const PERIOD_DAYS = { '30d': 30, '90d': 90 };
@@ -254,8 +255,10 @@ function applyTabs(focus) {
         const on = t.getAttribute('data-tab') === key;
         t.classList.toggle('active', on);
         t.setAttribute('aria-selected', on ? 'true' : 'false');
-        if (on && focus) {
-            /** @type {HTMLElement} */ (t).focus();
+        if (on) {
+            const tab = /** @type {HTMLElement} */ (t);
+            revealTab(tab);
+            if (focus) tab.focus();
         }
     });
     document.querySelectorAll('main [data-tabpanel]').forEach((panel) => {

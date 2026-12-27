@@ -49,7 +49,7 @@ import org.junit.jupiter.api.io.TempDir;
  */
 class ModuleBaselineTest {
 
-  private static final JavaClasses CLASSES = ModuleSubjects.importBackendMainClasses();
+  private final JavaClasses classes = ModuleSubjects.importBackendMainClasses();
 
   private static final DomainMap MAP = DomainMap.load();
 
@@ -63,12 +63,12 @@ class ModuleBaselineTest {
 
   @Test
   void backendModuleDependenciesStayWithinTheFrozenBaseline() throws IOException {
-    ArchRule rule = ModuleDependencyRule.rule(MAP, CLASSES, ModuleDependencyRule.DESCRIPTION);
+    ArchRule rule = ModuleDependencyRule.rule(MAP, classes, ModuleDependencyRule.DESCRIPTION);
     ModuleBaselineStore store = new ModuleBaselineStore();
 
-    freeze(rule, store).check(CLASSES);
+    freeze(rule, store).check(classes);
 
-    List<String> actual = sortedDetails(rule.evaluate(CLASSES));
+    List<String> actual = sortedDetails(rule.evaluate(classes));
     assertThat(Files.readAllLines(store.fileFor(rule), StandardCharsets.UTF_8))
         .as("the frozen baseline lists exactly today's violations")
         .isEqualTo(actual);
@@ -77,7 +77,7 @@ class ModuleBaselineTest {
   @Test
   void theRuleSeesTheRealModuleGraphSoAnEmptyBaselineIsNotVacuous() {
     Set<String> edges = new TreeSet<>();
-    for (JavaClass origin : CLASSES) {
+    for (JavaClass origin : classes) {
       String from = moduleOf(origin);
       for (Dependency dependency : origin.getDirectDependenciesFromSelf()) {
         String to = moduleOf(dependency.getTargetClass().getBaseComponentType());
@@ -204,8 +204,8 @@ class ModuleBaselineTest {
     assertThat(Files.readString(file)).isEqualTo(FIXTURE_VIOLATION + "\n");
   }
 
-  private static String moduleOf(JavaClass javaClass) {
-    return MAP.ruleFor(ModuleSubjects.subjectOf(javaClass, CLASSES).getName())
+  private String moduleOf(JavaClass javaClass) {
+    return MAP.ruleFor(ModuleSubjects.subjectOf(javaClass, classes).getName())
         .map(DomainMap.Rule::module)
         .orElse("?");
   }

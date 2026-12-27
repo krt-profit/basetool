@@ -25,8 +25,10 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
+import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.AcceptedItemTypes;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kPatchVersionReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.QuantumDriveCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.QuantumDriveFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.QuantumDrivePort;
@@ -42,6 +44,7 @@ import de.greluc.krt.profit.basetool.backend.travel.api.StoredShipDrive;
 import de.greluc.krt.profit.basetool.backend.travel.api.StoredShipDrives;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.jetbrains.annotations.Nullable;
@@ -59,6 +62,7 @@ class EffectiveShipDrivesTest {
 
   private static final UUID TYPE = UUID.randomUUID();
   private static final UUID SHIP = UUID.randomUUID();
+  private static final String VERSION = "4.10.0";
 
   private static final QuantumDriveFacts FACTORY = drive(1, TestDrives.BEACON);
   private static final QuantumDriveFacts FITTED = drive(1, TestDrives.HURACAN);
@@ -79,6 +83,7 @@ class EffectiveShipDrivesTest {
 
   @Mock private QuantumDriveCatalogue catalogue;
   @Mock private StoredShipDrives storedDrives;
+  @Mock private P4kPatchVersionReader gameVersions;
   @InjectMocks private EffectiveShipDrives drives;
 
   @BeforeEach
@@ -87,6 +92,7 @@ class EffectiveShipDrivesTest {
         .when(catalogue.drives())
         .thenReturn(List.of(FACTORY, FITTED, CHOSEN, LARGE, INCOMPLETE));
     lenient().when(storedDrives.activeDrivesOf(any())).thenReturn(Map.of());
+    lenient().when(gameVersions.latestPatchVersion()).thenReturn(Optional.of(VERSION));
     port(1, 1, FACTORY.gameItemId());
   }
 
@@ -101,6 +107,16 @@ class EffectiveShipDrivesTest {
         .isEqualTo(own(FITTED, TestDrives.HURACAN, DriveSource.LOADOUT));
     assertThat(effective(null, null))
         .isEqualTo(own(FACTORY, TestDrives.BEACON, DriveSource.FACTORY));
+  }
+
+  @Test
+  @DisplayName("without an import of the game files the version stays unknown")
+  void noImportNoVersion() {
+    when(gameVersions.latestPatchVersion()).thenReturn(Optional.empty());
+
+    assertThat(effective(null, null))
+        .isInstanceOfSatisfying(
+            ShipDrive.Known.class, drive -> assertThat(drive.gameVersion()).isNull());
   }
 
   @Test
@@ -133,7 +149,8 @@ class EffectiveShipDrivesTest {
                 INCOMPLETE.gameItemId(),
                 DriveSource.LOADOUT,
                 false,
-                Set.of(DriveEstimate.SUBSTITUTE_VALUES)));
+                Set.of(DriveEstimate.SUBSTITUTE_VALUES),
+                VERSION));
   }
 
   @Test
@@ -156,7 +173,8 @@ class EffectiveShipDrivesTest {
                 FITTED.gameItemId(),
                 DriveSource.LOADOUT,
                 true,
-                Set.of()));
+                Set.of(),
+                VERSION));
   }
 
   @Test
@@ -296,12 +314,17 @@ class EffectiveShipDrivesTest {
   }
 
   private static ShipDrive own(QuantumDriveFacts drive, QuantumDrive values, DriveSource source) {
-    return new ShipDrive.Known(values, drive.gameItemId(), source, false, Set.of());
+    return new ShipDrive.Known(values, drive.gameItemId(), source, false, Set.of(), VERSION);
   }
 
   private static ShipDrive factoryFor(DriveEstimate reason) {
     return new ShipDrive.Known(
-        TestDrives.BEACON, FACTORY.gameItemId(), DriveSource.FACTORY, false, Set.of(reason));
+        TestDrives.BEACON,
+        FACTORY.gameItemId(),
+        DriveSource.FACTORY,
+        false,
+        Set.of(reason),
+        VERSION);
   }
 
   /** The median of size 3, whose only complete drive is the TS-2. */
@@ -311,6 +334,7 @@ class EffectiveShipDrivesTest {
         gameItemId,
         DriveSource.FACTORY,
         false,
-        Set.of(DriveEstimate.SUBSTITUTE_VALUES));
+        Set.of(DriveEstimate.SUBSTITUTE_VALUES),
+        VERSION);
   }
 }

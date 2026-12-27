@@ -41,6 +41,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 @SpringBootTest
 class TravelGeometryRefreshIntegrationTest {
 
+  private static final String STAR_SYSTEM = "Travel Geometry Refresh";
   private static final long LIMIT_SECONDS = 30;
 
   @RegisterExtension final CommittedRows committed = new CommittedRows();
@@ -49,12 +50,14 @@ class TravelGeometryRefreshIntegrationTest {
   @Autowired private StarmapAdminService admin;
   @Autowired private TransactionTemplate transactions;
   @Autowired private TravelGeometrySource geometry;
+  @Autowired private StarSystemRepository starSystems;
   @Autowired private ApplicationEventPublisher events;
 
   @Test
   @DisplayName("the geometry is replaced after the commit and not before it")
   void aCommittedChangeReplacesTheGeometry() {
-    StarmapObject object = placedObject();
+    StarmapObject object = shownObject();
+    transactions.executeWithoutResult(_ -> events.publishEvent(new TravelDataChangedEvent()));
     final String before = geometry.current().version();
 
     transactions.executeWithoutResult(_ -> {
@@ -69,7 +72,8 @@ class TravelGeometryRefreshIntegrationTest {
   @Test
   @DisplayName("whoever measures because the change was announced gets the new geometry")
   void anAnnouncedChangeFindsTheNewGeometry() {
-    StarmapObject object = placedObject();
+    StarmapObject object = shownObject();
+    transactions.executeWithoutResult(_ -> events.publishEvent(new TravelDataChangedEvent()));
     final String before = geometry.current().version();
     CompletableFuture<String> measured = new CompletableFuture<>();
 
@@ -92,19 +96,23 @@ class TravelGeometryRefreshIntegrationTest {
     assertThat(measured.join()).as("at the announcement").isNotEqualTo(before);
   }
 
-  /** Stores a visible object that the kept geometry already holds. */
-  private StarmapObject placedObject() {
+  private StarmapObject shownObject() {
+    StarSystem system = new StarSystem();
+    system.setName(STAR_SYSTEM);
+    system.setIsAvailableLive(true);
+    committed.starSystem(starSystems.saveAndFlush(system).getId());
     StarmapObject object = new StarmapObject();
     object.setP4kUuid(UUID.randomUUID());
     object.setClassName("TravelGeometryRefresh");
     object.setType("Manmade");
+    object.setStarSystem(STAR_SYSTEM);
+    object.setHideInStarmap(false);
     object.setPositionX(1.0);
     object.setPositionY(2.0);
     object.setPositionZ(3.0);
     object.setVisibilityOverride(StarmapVisibilityOverride.VISIBLE);
     StarmapObject stored = objects.saveAndFlush(object);
     committed.place(stored.getId());
-    events.publishEvent(new TravelDataChangedEvent());
     return stored;
   }
 }

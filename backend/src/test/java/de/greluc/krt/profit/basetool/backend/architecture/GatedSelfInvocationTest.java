@@ -54,7 +54,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 class GatedSelfInvocationTest {
 
   /** The backend's main classes. */
-  private static final JavaClasses CLASSES = ModuleSubjects.importBackendMainClasses();
+  private final JavaClasses classes = ModuleSubjects.importBackendMainClasses();
 
   /** Gated methods on 2026-10-02; fewer means the rule lost its subject. */
   private static final int GATED_METHOD_FLOOR = 593;
@@ -127,12 +127,12 @@ class GatedSelfInvocationTest {
   @DisplayName("no backend class calls one of its own gated methods")
   void noClassCallsItsOwnGatedMethods() {
     long gated =
-        CLASSES.stream().flatMap(c -> c.getMethods().stream()).filter(m -> isGated(m)).count();
+        classes.stream().flatMap(c -> c.getMethods().stream()).filter(m -> isGated(m)).count();
     assertThat(gated)
         .as("the rule must see every gated method, or it pins nothing")
         .isGreaterThanOrEqualTo(GATED_METHOD_FLOOR);
     long serviceGates =
-        CLASSES.stream()
+        classes.stream()
             .filter(c -> c.getSimpleName().endsWith("Service"))
             .flatMap(c -> c.getMethods().stream())
             .filter(m ->
@@ -142,7 +142,7 @@ class GatedSelfInvocationTest {
         .as("the service-level gates this rule protects")
         .isGreaterThanOrEqualTo(SERVICE_GATE_FLOOR);
 
-    NO_GATED_SELF_INVOCATION.check(CLASSES);
+    NO_GATED_SELF_INVOCATION.check(classes);
   }
 
   @Test

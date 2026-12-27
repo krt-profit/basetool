@@ -8,16 +8,16 @@ Area: `AUDIT` · Related: [`bank.md`](bank.md) (the bank's own audit trail, REQ-
 ## Context
 
 The Kartell bank already keeps an immutable, admin-only audit trail (REQ-BANK-012). The same
-guarantee is extended to the seventeen areas of `AuditDomain` — **Lagerverwaltung** (`InventoryItem`),
+guarantee is extended to the eighteen areas of `AuditDomain` — **Lagerverwaltung** (`InventoryItem`),
 **Auftragsverwaltung** (`JobOrder`), **Raffinerieverwaltung** (`RefineryOrder`), **Mein
 Inventar** (`PersonalInventoryItem`), **Missionen** (`Mission`, `MissionTemplate`), **Operationen** (`Operation`),
 **Rollen & Mitglieder** (`org_unit_membership`, epic #800), **Materialbörse** (`MaterialExchangeOffer` /
 `MaterialExchangeInterest`), **Hangar** (`Ship`), **Blueprints** (`PersonalBlueprint`,
 `DefaultBlueprint`), **Verbundene Anwendungen** (`ExchangeClient`, `ExchangeSettings`), **Bedarf & Spenden** (`SupplyNeed`, `SupplyDonation`), **Ankauf**
 (`PURCHASING`), **Katalog** (`CATALOGUE`), **Patchwechsel** (`PATCH_CHANGE`), **Ruf**
-(`REPUTATION`) and **Loadouts** (`LOADOUT`). Every
+(`REPUTATION`), **Handelsrouten** (`TRADE_ROUTE`) and **Loadouts** (`LOADOUT`). Every
 activity in each area is captured into a separate, admin-only
-log; all eighteen logs (the seventeen here plus the bank's) are read on one page with a tab switcher, and
+log; all nineteen logs (the eighteen here plus the bank's) are read on one page with a tab switcher, and
 each can be exported as a PDF or JSON for a chosen period.
 
 The generic areas share **one** physical table (`audit_event`) with a `domain` discriminator; the
@@ -732,8 +732,9 @@ The coverage list holds the **Katalog** area
     `source=RSI`, `aggregate=LOANER_MATRIX`, REQ-HANGAR-023), actor `system` for a scheduled run and
     the administrator for a "read now", subject the run
     id, recorded in the transaction that stores the run's outcome, with `source`, `aggregate`,
-    `status`, the committed counts (`fetched`, `applied`, `skipped`, `failed`) and `sweep`; the
-    detail stays in `external_sync_report`;
+    `status`, the committed counts (`fetched`, `applied`, `skipped`, `failed`) and `sweep`, and for
+    the UEX jobs with a schedule of their own `job` (`prices`, `distances`, `jump_points`,
+    REQ-TRADE-174); the detail stays in `external_sync_report`;
   - `CATALOGUE_LOANER_MATRIX_READ_REQUESTED`, an administrator's "read now" of the RSI loaner
     article (REQ-HANGAR-025), no target user, recorded after the read with `outcome`
     (`NEW_REVISION`, `UNCHANGED`, `RESHAPED` or `FAILED`); when the read kept or confirmed a
@@ -936,9 +937,9 @@ exhaustive domain switches carry the case. The area is exempt from `AuditDomainS
 
 #### The trade-route area (REQ-TRADE-170)
 
-> **Status: specified, not implemented** ([`trade-routes.md`](trade-routes.md), REQ-TRADE-170…175).
-> The counts of areas and tabs in this spec and in §8.8 of arc42 rise by one with the slice that adds
-> the domain.
+> **Status: the vocabulary is built, the writes are not** ([`trade-routes.md`](trade-routes.md),
+> REQ-TRADE-170…175). The area, its types and the types of the **Missionen** entry exist, with their
+> filter entries and labels; so far only the area's export and purge record a row.
 
 The coverage list gains the **Handelsrouten** area and entries in two existing areas:
 
@@ -948,9 +949,9 @@ The coverage list gains the **Handelsrouten** area and entries in two existing a
   (`UNIT_ROUTE_CREATED`, `UNIT_ROUTE_LABEL_CHANGED`, `UNIT_ROUTE_CONTENT_REPLACED`,
   `UNIT_ROUTE_DELETED`, the owning unit as `kind:id`), the tool switch
   (`TRADE_ROUTE_SETTINGS_CHANGED`), the admin reset of stop ratings (`STOP_RATINGS_RESET`: scale,
-  object, number removed), the daily rating cleanup as a system summary
-  (`STOP_RATING_CLEANUP_FINISHED`: ended by age, by patch change; a run that deleted nothing records
-  nothing), one summary per deleted account (`TRADE_ROUTES_PURGED_ON_USER_DELETION`: saved routes,
+  object, number removed when at least three members had reported), the daily
+  rating cleanup as a system summary (`STOP_RATING_CLEANUP_FINISHED`: ended by age, by patch change;
+  a run that deleted nothing records nothing), one summary per deleted account (`TRADE_ROUTES_PURGED_ON_USER_DELETION`: saved routes,
   shares, unit routes left without a contributor), and `TRADE_ROUTE_AUDIT_EXPORTED` /
   `TRADE_ROUTE_AUDIT_PURGED`. The subject label of a route is its stop sequence of UEX terminal names,
   never its name; name, note and share code never enter a row (REQ-TRADE-171). A client's write names
@@ -1011,10 +1012,10 @@ item merge in the catalogue, which moves entries and paints onto the surviving i
 
 ### REQ-AUDIT-002 — Unified admin audit viewer
 
-All eighteen logs are read on **one** admin page (`/admin/audit-log`) with a **tab switcher**
+All nineteen logs are read on **one** admin page (`/admin/audit-log`) with a **tab switcher**
 (Bank · Lager · Aufträge · Raffinerie · Mein Inventar · Missionen · Operationen · Rollen ·
 Materialbörse · Hangar · Blueprints · Verbundene Anwendungen · Bedarf & Spenden · Ankauf · Katalog ·
-Patchwechsel · Ruf · Loadouts) built from the design-system `.tab-nav` component. The bank tab reads
+Patchwechsel · Ruf · Handelsrouten · Loadouts) built from the design-system `.tab-nav` component. The bank tab reads
 the existing `/api/v1/bank/admin/audit` endpoint; the generic area tabs read `/api/v1/audit/{domain}`;
 both DTO
 shapes are adapted into one uniform row view so a single
@@ -1032,7 +1033,7 @@ of `AuditDomainSilenceAnomaly` (REQ-OBS-011); sync outages are reported by the s
 
 **Acceptance**
 
-- [ ] An admin sees one tab per audited area (eighteen); switching a tab loads that area's log; filtering/paging stays in place.
+- [ ] An admin sees one tab per audited area (nineteen); switching a tab loads that area's log; filtering/paging stays in place.
 - [ ] `/admin/bank-audit` redirects to `/admin/audit-log?domain=BANK`.
 - [x] The client filter is offered on **every** tab, the bank included; selecting it reaches the
   backend as a query parameter and survives paging.

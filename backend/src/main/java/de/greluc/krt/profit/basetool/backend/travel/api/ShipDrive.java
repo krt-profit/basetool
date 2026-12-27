@@ -36,13 +36,15 @@ public sealed interface ShipDrive {
    * @param source where the drive comes from
    * @param crafted whether crafting changed its speed
    * @param estimates why the values are an estimate, empty when they are the drive's own
+   * @param gameVersion the game version of the drive data, or {@code null} when nothing states it
    */
   record Known(
       @NotNull QuantumDrive values,
       @Nullable UUID gameItemId,
       @NotNull DriveSource source,
       boolean crafted,
-      @NotNull @Unmodifiable Set<DriveEstimate> estimates)
+      @NotNull @Unmodifiable Set<DriveEstimate> estimates,
+      @Nullable String gameVersion)
       implements ShipDrive {
 
     /** Copies the set. */

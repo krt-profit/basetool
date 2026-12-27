@@ -18,8 +18,9 @@
  */
 
 /**
- * Regression tests for the tab of the loadouts on the mission page (REQ-MISSION-039): a link to it
- * opens the overview while the member does not read them, and the tab comes and goes in place.
+ * Regression tests for the tabs of the mission page: a link to the loadouts opens the overview while
+ * the member does not read them, their tab comes and goes in place (REQ-MISSION-039), and the strip
+ * shows the tab that opens (REQ-UI-009).
  */
 
 import assert from 'node:assert/strict';
@@ -32,6 +33,7 @@ const STUBS = {
     '/js/kernel/krt-i18n.js': 'function krtI18nText(value, key) { return value || key; }',
     '/js/kernel/krt-drafts.js': 'function registerDraftAdapter() {}',
     '/js/kernel/krt-draft-flags.js': 'function readDraftFlags() { return {}; }',
+    '/js/kernel/krt-tab-strips.js': 'function revealTab(tab) { window.revealed.push(tab); }',
     '/js/kernel/krt-free-band.js': 'function freeBand() { return { top: 0, bottom: 0 }; }',
 };
 
@@ -64,6 +66,7 @@ function open({ search, readable, remembered }) {
     const keys = ['ueb', 'crew', 'loadouts', 'fin'];
     const tabs = keys.map(element);
     const panes = keys.map(element);
+    const revealed = [];
     const loadouts = tabs[keys.indexOf('loadouts')];
     loadouts.hidden = !readable;
     const bySelector = { '.tab-nav .tab[data-tab]': tabs, '.tab-pane': panes };
@@ -86,12 +89,15 @@ function open({ search, readable, remembered }) {
         addEventListener() {},
         location,
         missionId: '7',
+        revealed,
     });
     context.window = context;
     vm.runInContext(flattenModule('mission/mission-detail-tabs.js', STUBS), context);
     const active = (elements, mark) => keys.filter((_, index) => elements[index].shown(mark));
     return {
         loadouts,
+        press: (key) => tabs[keys.indexOf(key)].click(),
+        revealed: () => revealed.map((tab) => tab.getAttribute('data-tab')),
         shown() {
             const tab = active(tabs, 'active');
             assert.deepEqual(active(panes, 'on'), tab, 'the shown pane is the one of the tab');
@@ -102,6 +108,14 @@ function open({ search, readable, remembered }) {
 }
 
 const cases = {
+    async 'the strip shows the tab a link opens and the one the member opens next'() {
+        const page = open({ search: '?tab=fin', readable: true });
+        assert.deepEqual(page.revealed(), ['fin']);
+        page.press('loadouts');
+        await settle();
+        assert.deepEqual(page.revealed(), ['fin', 'loadouts']);
+    },
+
     'a link to the loadouts opens them for a member of the circle'() {
         const page = open({ search: '?tab=loadouts', readable: true });
         assert.deepEqual(page.shown(), ['loadouts']);

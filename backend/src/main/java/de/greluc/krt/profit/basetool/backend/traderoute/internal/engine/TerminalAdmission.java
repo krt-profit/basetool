@@ -19,8 +19,6 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.engine;
 
-import de.greluc.krt.profit.basetool.backend.traderoute.api.RoutePlaceFilters;
-import java.util.Collections;
 import java.util.Set;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
@@ -31,7 +29,7 @@ import org.jetbrains.annotations.NotNull;
  */
 public final class TerminalAdmission {
 
-  private final RoutePlaceFilters places;
+  private final TerminalRules rules;
   private final Set<UUID> excluded;
   private final Set<UUID> named;
 
@@ -39,9 +37,10 @@ public final class TerminalAdmission {
    * Reads the settings of a request.
    *
    * @param query the request
+   * @param ratings the aggregates its thresholds are compared with
    */
-  public TerminalAdmission(@NotNull RouteQuery query) {
-    places = query.places();
+  public TerminalAdmission(@NotNull RouteQuery query, @NotNull RouteRatings ratings) {
+    rules = new TerminalRules(query.places(), query.offers(), ratings);
     excluded = query.excludedTerminalIds();
     named = query.namedTerminalIds();
   }
@@ -50,36 +49,14 @@ public final class TerminalAdmission {
    * Judges one terminal.
    *
    * @param terminal the terminal
-   * @return whether it can be a stop; marked when it is named but fails a place filter
+   * @return whether it can be a stop; marked when it is named but fails a place filter or a rating
+   *     threshold
    */
   @NotNull
   public Admission judge(@NotNull RouteTerminal terminal) {
     if (excluded.contains(terminal.id())) {
       return Admission.REFUSED;
     }
-    return Admission.of(passesPlaceFilters(terminal), named.contains(terminal.id()));
-  }
-
-  private boolean passesPlaceFilters(@NotNull RouteTerminal terminal) {
-    return isInSystem(terminal)
-        && places.locationKinds().contains(terminal.locationKind())
-        && !Collections.disjoint(places.loadingModes(), terminal.loadingModes())
-        && (!places.refuellingOnly() || terminal.refuelling())
-        && (!places.armisticeOnly() || Boolean.TRUE.equals(terminal.armistice()))
-        && isMonitoredAsAsked(terminal);
-  }
-
-  private boolean isInSystem(@NotNull RouteTerminal terminal) {
-    return places.starSystemIds().isEmpty()
-        || (terminal.starSystemId() != null
-            && places.starSystemIds().contains(terminal.starSystemId()));
-  }
-
-  private boolean isMonitoredAsAsked(@NotNull RouteTerminal terminal) {
-    return switch (places.monitoring()) {
-      case ANY -> true;
-      case MONITORED -> Boolean.TRUE.equals(terminal.monitored());
-      case UNMONITORED -> Boolean.FALSE.equals(terminal.monitored());
-    };
+    return Admission.of(rules.brokenBy(terminal).isEmpty(), named.contains(terminal.id()));
   }
 }

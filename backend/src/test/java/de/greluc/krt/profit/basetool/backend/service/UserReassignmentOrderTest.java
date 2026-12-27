@@ -132,6 +132,8 @@ class UserReassignmentOrderTest {
           "220:PatchChangeUserReassignment||patch_change_relocation.user_id,"
               + "patch_change.triggered_by,patch_change.phase_ended_by",
           "230:SharingUserReassignment|share_code.owner_id|",
+          "232:TradeRouteUserReassignment|trade_route_saved.user_id,trade_route_shared.user_id,trade_route_unit.contributor_id,trade_route_stop_rating.user_id[rated_object+report_day]|trade_route_stop_overheads.user_id",
+          "235:FlightUserReassignment|trade_route_flight.user_id,trade_route_flight_history.user_id,trade_route_flight_loading.ticked_by|",
           "240:LoadoutUserReassignment|loadout_share_report.owner_id,"
               + "loadout_share_report.reporter_id[loadout_id+closed_at],"
               + "loadout_value_report.reporter_id|",
@@ -165,7 +167,7 @@ class UserReassignmentOrderTest {
   void noColumnIsDeclaredTwice() {
     List<String> all = new ArrayList<>(mergeService.followedColumns());
     all.addAll(mergeService.staysWithTheAct());
-    assertThat(all).doesNotHaveDuplicates().hasSize(117);
+    assertThat(all).doesNotHaveDuplicates().hasSize(125);
   }
 
   private static List<String> describe(List<UserReassignmentParticipant> participants) {

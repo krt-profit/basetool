@@ -124,10 +124,20 @@ export function linkModules(entry, stubs = {}) {
         seen.add(path);
         const source = path in stubs ? stubs[path] : read(path);
         importsOf(source).forEach(visit);
-        const names = Array.from(
+        const declared = Array.from(
             source.matchAll(/^export\s+(?:async\s+)?(?:function|const|let|class)\s+(\w+)/gm),
-            (match) => match[1],
+            ([, name]) => ({ name, shownAs: name }),
         );
+        const listed = Array.from(source.matchAll(EXPORT_LIST), ([statement]) =>
+            Array.from(
+                statement.matchAll(/(\w+)(?:\s+as\s+(\w+))?\s*[,}]/g),
+                ([, name, alias]) => ({
+                    name,
+                    shownAs: alias ?? name,
+                }),
+            ),
+        );
+        const exported = [...declared, ...listed.flat()];
         parts.push(
             `__modules['${path}'] = (() => {`,
             source
@@ -136,11 +146,23 @@ export function linkModules(entry, stubs = {}) {
                     return `const {${list}} = __modules['${from}'];\n`;
                 })
                 .replace(BARE_IMPORT, '')
+                .replace(EXPORT_LIST, '')
                 .replace(EXPORT_DECLARATION, '$1'),
-            `return { ${names.map((name) => `get ${name}() { return ${name}; }`).join(', ')} };`,
+            `return { ${exported.map(({ name, shownAs }) => `get ${shownAs}() { return ${name}; }`).join(', ')} };`,
             '})();',
         );
     };
     [entry].flat().forEach((path) => visit(`/js/${path}`));
     return parts.join('\n');
+}
+
+/**
+ * Links a module, or several, and their imports into one expression.
+ *
+ * @param {string | string[]} entry the entry module, relative to `static/js`
+ * @param {Record<string, string>} [stubs] module text to use instead of a module, keyed by its path
+ * @returns {string} an expression whose value holds the exports of every module
+ */
+export function bundleModule(entry, stubs = {}) {
+    return `(() => {\n${linkModules(entry, stubs)}\nreturn Object.assign({}, ...Object.values(__modules));\n})()`;
 }

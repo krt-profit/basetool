@@ -27,7 +27,10 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeCatalogueReader;
-import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeOfferFacts;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TradePriceAge;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TradePriceLimits;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.KindMinutes;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.LocationKind;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteCommodityFilters;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteObjective;
@@ -35,20 +38,27 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteOfferFilters;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RoutePlaceFilters;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteStopTimes;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.UnknownRouteReference;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteCommodity;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteOffer;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteQueries;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteQuery;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteRatings;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteShip;
-import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteSnapshot;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteTerminal;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.StopOverheads;
 import de.greluc.krt.profit.basetool.backend.travel.TestDrives;
 import de.greluc.krt.profit.basetool.backend.travel.api.RouteAvoidances;
 import de.greluc.krt.profit.basetool.backend.travel.internal.geometry.StarmapGeometry;
 import de.greluc.krt.profit.basetool.backend.travel.internal.geometry.TravelFactsBuilder;
 import de.greluc.krt.profit.basetool.backend.travel.internal.time.TravelTimes;
+import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -77,22 +87,55 @@ class RouteRequestResolverTest {
   private static final UUID UNKNOWN = UUID.randomUUID();
   private static final UUID WITHDRAWN = UUID.randomUUID();
 
-  private static final RouteSnapshot SNAPSHOT =
-      new RouteSnapshot(
+  private static final Instant NOW = Instant.parse("2954-06-15T12:00:00Z");
+  private static final PriceRules PRICE_RULES = new PriceRules(new TradePriceLimits(7, 15), 3, 5);
+
+  private static final RouteCatalogue CATALOGUE =
+      new RouteCatalogue(
           Set.of(SYSTEM),
           TERMINALS.stream()
               .map(id ->
-                  new RouteTerminal(id, SYSTEM, LocationKind.CITY, Set.of(), false, null, null))
+                  new RouteTerminal(
+                      id, SYSTEM, null, LocationKind.CITY, Set.of(), null, false, null, null))
               .collect(Collectors.toMap(RouteTerminal::id, Function.identity())),
           Set.of(CATEGORY),
-          Map.of(COMMODITY, new RouteCommodity(COMMODITY, Set.of(CATEGORY), false, Set.of())));
+          Map.of(COMMODITY, new RouteCommodity(COMMODITY, Set.of(CATEGORY), false, Set.of())),
+          RouteQueries.LOADING,
+          List.of(
+              new TradeOfferFacts(
+                  TERMINALS.getFirst(),
+                  COMMODITY,
+                  BigDecimal.TEN,
+                  5L,
+                  4,
+                  null,
+                  null,
+                  null,
+                  null,
+                  NOW)));
+
+  private static final RouteStopTimes OWN_TIMES =
+      new RouteStopTimes(new KindMinutes(1, 2, 3, 4), new KindMinutes(5, 6, 7, 8));
+
+  private static final RouteData DATA =
+      new RouteData(
+          CATALOGUE,
+          StarmapGeometry.of(new TravelFactsBuilder().build(), new TravelTimes(10, 300)),
+          PRICE_RULES,
+          RouteRatings.NONE,
+          "version",
+          Instant.EPOCH);
 
   private final RouteShipResolver ships = mock(RouteShipResolver.class);
+  private final MemberStopOverheadsService overheads = mock(MemberStopOverheadsService.class);
   private final TradeCatalogueReader catalogue = mock(TradeCatalogueReader.class);
+  private final Clock clock = mock(Clock.class);
 
   @BeforeEach
   void setUp() {
-    lenient().when(ships.resolve(any(), any())).thenReturn(List.of(ship(true)));
+    lenient().when(ships.resolve(any(), any(), any())).thenReturn(List.of(ship(true)));
+    lenient().when(overheads.effective(MEMBER)).thenReturn(OWN_TIMES);
+    lenient().when(clock.instant()).thenReturn(NOW);
   }
 
   @Test
@@ -105,6 +148,83 @@ class RouteRequestResolverTest {
     assertThat(query.objective()).isEqualTo(RouteObjective.PROFIT_PER_HOUR);
     assertThat(query.timeLimit()).isNull();
     assertThat(query.namedTerminalIds()).isEmpty();
+  }
+
+  @Test
+  @DisplayName("a ship list without a known drive becomes a query for maximum profit")
+  void aFreshFormWithoutADriveOptimisesTheProfit() {
+    lenient().when(ships.resolve(any(), any(), any())).thenReturn(List.of(ship(true), ship(false)));
+
+    assertThat(resolver(10).resolve(new Draft().build(), MEMBER).query().objective())
+        .isEqualTo(RouteObjective.MAX_PROFIT);
+  }
+
+  @Test
+  @DisplayName("the planned runs reach the query, one when left out")
+  void thePlannedRunsReachTheQuery() {
+    assertThat(resolver(10).resolve(new Draft().build(), MEMBER).query().plannedRuns()).isOne();
+    assertThat(
+            resolver(10).resolve(new Draft().plannedRuns(3).build(), MEMBER).query().plannedRuns())
+        .isEqualTo(3);
+  }
+
+  @Test
+  @DisplayName("an avoided system that does not exist is left out and counted")
+  void aVanishedAvoidanceIsCounted() {
+    RouteAvoidances avoided = new RouteAvoidances(Set.of(), Set.of(SYSTEM, UNKNOWN));
+
+    ResolvedRequest resolved = resolver(10).resolve(new Draft().avoided(avoided).build(), MEMBER);
+
+    assertThat(resolved.vanished()).isEqualTo(1);
+    assertThat(resolved.request().avoided())
+        .isEqualTo(new RouteAvoidances(Set.of(), Set.of(SYSTEM)));
+  }
+
+  @Test
+  @DisplayName("the query computes with the stop overheads of the member who asks")
+  void theQueryTakesTheMembersOverheads() {
+    assertThat(resolver(10).resolve(new Draft().build(), MEMBER).query().overheads())
+        .isEqualTo(StopOverheads.of(OWN_TIMES.stopOverheads(), OWN_TIMES.convoySurcharges()));
+  }
+
+  @Test
+  @DisplayName("stop times of the request count instead of the member's own")
+  void theQueryTakesTheRequestsStopTimes() {
+    RouteStopTimes asked = new RouteStopTimes(new KindMinutes(9, null, null, null), null);
+    KindMinutes overheadsWithDefaults = new KindMinutes(9, 5, 10, 5);
+    KindMinutes surcharges = new KindMinutes(1, 1, 2, 1);
+    when(overheads.withDefaults(asked))
+        .thenReturn(new RouteStopTimes(overheadsWithDefaults, surcharges));
+
+    ResolvedRequest resolved = resolver(10).resolve(new Draft().stopTimes(asked).build(), MEMBER);
+
+    assertThat(resolved.query().overheads())
+        .isEqualTo(StopOverheads.of(overheadsWithDefaults, surcharges));
+    assertThat(resolved.request().stopTimes()).isEqualTo(asked);
+  }
+
+  @Test
+  @DisplayName("the answer carries the data version it was checked against")
+  void theAnswerCarriesItsDataVersion() {
+    assertThat(resolver(10).resolve(new Draft().build(), MEMBER).data()).isSameAs(DATA);
+  }
+
+  @Test
+  @DisplayName("the prices are judged when the request is made, not when the data was read")
+  void thePricesAreJudgedAtTheTimeOfTheRequest() {
+    assertThat(offerAges()).containsExactly(TradePriceAge.FRESH);
+
+    when(clock.instant()).thenReturn(NOW.plus(Duration.ofDays(8)));
+    assertThat(offerAges()).containsExactly(TradePriceAge.STALE);
+
+    when(clock.instant()).thenReturn(NOW.plus(Duration.ofDays(16)));
+    assertThat(offerAges()).isEmpty();
+  }
+
+  private List<TradePriceAge> offerAges() {
+    return resolver(10).resolve(new Draft().build(), MEMBER).snapshot().offers().stream()
+        .map(RouteOffer::age)
+        .toList();
   }
 
   @Test
@@ -251,7 +371,7 @@ class RouteRequestResolverTest {
     assertThat(resolver(10).resolve(fits.build(), MEMBER).query().namedTerminalIds()).hasSize(3);
 
     Draft tooMany = fits.forced(Set.of(TERMINALS.get(2), TERMINALS.get(3)));
-    refuses(tooMany, "error.traderoute.terminals.moreThanStops");
+    refuses(tooMany, "TRADE_ROUTE_TOO_MANY_TERMINALS");
   }
 
   @Test
@@ -269,22 +389,22 @@ class RouteRequestResolverTest {
   @DisplayName("an excluded start or end is refused")
   void anExcludedEndIsRefused() {
     UUID terminal = TERMINALS.getFirst();
-    String messageKey = "error.traderoute.terminals.endExcluded";
+    String code = "TRADE_ROUTE_END_EXCLUDED";
 
-    refuses(new Draft().start(terminal).excluded(Set.of(terminal)), messageKey);
-    refuses(new Draft().end(terminal).excluded(Set.of(terminal)), messageKey);
+    refuses(new Draft().start(terminal).excluded(Set.of(terminal)), code);
+    refuses(new Draft().end(terminal).excluded(Set.of(terminal)), code);
   }
 
   @Test
   @DisplayName(
       "while a ship has no known drive only maximum profit without a time limit is planned")
   void anUnknownDriveDisablesTheTimes() {
-    lenient().when(ships.resolve(any(), any())).thenReturn(List.of(ship(true), ship(false)));
-    String messageKey = "error.traderoute.objective.unknownDrive";
+    lenient().when(ships.resolve(any(), any(), any())).thenReturn(List.of(ship(true), ship(false)));
+    String code = "TRADE_ROUTE_DRIVE_UNKNOWN";
 
-    refuses(new Draft(), messageKey);
-    refuses(new Draft().objective(RouteObjective.FASTEST, null, 1L), messageKey);
-    refuses(new Draft().objective(RouteObjective.MAX_PROFIT, 90, null), messageKey);
+    refuses(new Draft().objective(RouteObjective.PROFIT_PER_HOUR, null, null), code);
+    refuses(new Draft().objective(RouteObjective.FASTEST, null, 1L), code);
+    refuses(new Draft().objective(RouteObjective.MAX_PROFIT, 90, null), code);
     Draft profit = new Draft().objective(RouteObjective.MAX_PROFIT, null, null);
     assertThat(resolver(10).resolve(profit.build(), MEMBER).query().ships()).hasSize(2);
   }
@@ -301,20 +421,20 @@ class RouteRequestResolverTest {
         .isEqualTo(250_000L);
   }
 
-  private void refuses(Draft draft, String messageKey) {
+  private void refuses(Draft draft, String code) {
     assertThatThrownBy(() -> resolver(10).resolve(draft.build(), MEMBER))
-        .isInstanceOf(BadRequestException.class)
-        .hasMessage(messageKey);
+        .satisfies(thrown -> hasCode(thrown, code));
   }
 
   private RouteRequestResolver resolver(int searchLimit) {
     return new RouteRequestResolver(
-        () -> SNAPSHOT,
+        () -> DATA,
         ships,
         new RouteReferenceResolver(catalogue),
         new RouteReachability(catalogue),
-        () -> StarmapGeometry.of(new TravelFactsBuilder().build(), new TravelTimes(10, 300)),
-        new TradeRouteProperties(new TradeRouteProperties.Limits(searchLimit, 10)));
+        overheads,
+        TradeRouteSettings.withSearchLimit(searchLimit),
+        clock);
   }
 
   private static void hasCode(Throwable thrown, String code) {
@@ -337,8 +457,11 @@ class RouteRequestResolverTest {
 
   private static FlyingShip ship(boolean driveKnown) {
     return new FlyingShip(
-        new RouteShip(CATEGORY, null, 100, 0, null, null, driveKnown),
-        driveKnown ? TestDrives.TS_2 : null,
+        new RouteShip(CATEGORY, 100, null, driveKnown, List.of()),
+        null,
+        RouteWorld.hold(100),
+        driveKnown ? TestDrives.known(TestDrives.TS_2) : null,
+        null,
         null);
   }
 
@@ -348,19 +471,17 @@ class RouteRequestResolverTest {
     private @Nullable Integer maxStops;
     private @Nullable UUID start;
     private @Nullable UUID end;
-    private RouteObjective objective = RouteObjective.PROFIT_PER_HOUR;
+    private @Nullable RouteObjective objective;
     private @Nullable Integer timeLimit;
     private @Nullable Long minimumProfit;
     private RoutePlaceFilters places = RoutePlaceFilters.DEFAULT;
     private Set<UUID> forced = Set.of();
     private Set<UUID> excluded = Set.of();
     private RouteCommodityFilters commodities = RouteCommodityFilters.DEFAULT;
+    private RouteOfferFilters offers = RouteOfferFilters.DEFAULT;
     private RouteAvoidances avoided = RouteAvoidances.DEFAULT;
-
-    Draft avoided(RouteAvoidances avoidances) {
-      avoided = avoidances;
-      return this;
-    }
+    private @Nullable Integer plannedRuns;
+    private @Nullable RouteStopTimes stopTimes;
 
     Draft start(UUID terminal) {
       start = terminal;
@@ -408,9 +529,29 @@ class RouteRequestResolverTest {
       return this;
     }
 
+    Draft offers(RouteOfferFilters filters) {
+      offers = filters;
+      return this;
+    }
+
+    Draft avoided(RouteAvoidances places) {
+      avoided = places;
+      return this;
+    }
+
+    Draft stopTimes(RouteStopTimes times) {
+      stopTimes = times;
+      return this;
+    }
+
+    Draft plannedRuns(int runs) {
+      plannedRuns = runs;
+      return this;
+    }
+
     RouteRequest build() {
       return new RouteRequest(
-          List.of(new RouteShipEntry(UUID.randomUUID(), null, null, null, 0, null)),
+          List.of(new RouteShipEntry(UUID.randomUUID(), null, null, null, 0, null, null, null)),
           maxStops,
           false,
           start,
@@ -422,8 +563,10 @@ class RouteRequestResolverTest {
           forced,
           excluded,
           commodities,
-          RouteOfferFilters.DEFAULT,
-          avoided);
+          offers,
+          avoided,
+          plannedRuns,
+          stopTimes);
     }
 
     @Override

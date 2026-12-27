@@ -424,7 +424,8 @@ Two binding rules shape every UI change:
   dialog's `is-open`) win outright (REQ-UI-024, ADR-0212, `CascadeLayerOrderTest`). The `migration`
   layer went with `inline-migration.css` on 2026-10-04 (REQ-UI-027 phase 4, `NoMigrationClassTest`).
 - **One navigation chrome, rendered once** (2026-10-03). Every app page includes
-  `kernel/fragments/header.html` and `kernel/fragments/sidebar.html`; the drawer is also the phone menu sheet, and
+  `kernel/fragments/header.html` and `kernel/fragments/sidebar.html`; what a domain shows below the
+  header is its own `HeaderSlot` bean (REQ-FE-033); the drawer is also the phone menu sheet, and
   the `Ctrl`/`⌘` + `K` quick access indexes the links the server rendered into it and into the
   palette's own source lists, so the server alone decides which pages a member is offered; tabs
   whose visibility needs a backend decision are gated on capability flags of the layout read
@@ -529,9 +530,9 @@ removed with the `/v1` routes on 2026-09-28.)*
 
 ## 8.8 Audit
 
-Eighteen audited areas (Bank, Lager, Aufträge, Raffinerie, Mein Inventar, Missionen, Operationen,
+Nineteen audited areas (Bank, Lager, Aufträge, Raffinerie, Mein Inventar, Missionen, Operationen,
 Rollen, Materialbörse, Hangar, Blueprints, Verbundene Anwendungen, Bedarf & Spenden, Ankauf,
-Katalog, Patchwechsel, Ruf, Loadouts) log **every** state-mutating activity to an append-only trail. Adding a
+Katalog, Patchwechsel, Ruf, Handelsrouten, Loadouts) log **every** state-mutating activity to an append-only trail. Adding a
 mutation to an audited area without its audit event is an incomplete change — including the event
 type, the recording call, the viewer's per-area filter, the DE/EN labels and the coverage list. No
 user free text and no personal data in the details payload.
@@ -541,7 +542,7 @@ after-commit or asynchronous method records an audit row, no listener reads the 
 or security context, and an observer SPI implementation (`@ObserverSpi`) joins the caller's
 transaction as `MANDATORY` (`REQ-AUDIT-007`).
 
-The specified route tool adds the area Handelsrouten (`TRADE_ROUTE`) and five documented exceptions
+The area Handelsrouten (`TRADE_ROUTE`) of the route tool comes with five documented exceptions
 — route jobs, reading, personal settings, single rating reports and personal flights
 ([`trade-routes.md`](../specs/trade-routes.md), REQ-TRADE-170…175). The area Loadouts (`LOADOUT`) has
 three exceptions: writes of private notes, making a report, and reading

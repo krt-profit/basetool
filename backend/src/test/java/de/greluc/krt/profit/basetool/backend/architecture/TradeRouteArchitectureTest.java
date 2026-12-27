@@ -20,9 +20,12 @@
 package de.greluc.krt.profit.basetool.backend.architecture;
 
 import static com.tngtech.archunit.base.DescribedPredicate.describe;
+import static com.tngtech.archunit.base.DescribedPredicate.not;
 import static com.tngtech.archunit.core.domain.JavaClass.Predicates.belongToAnyOf;
 import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAPackage;
 import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAnyPackage;
+import static com.tngtech.archunit.core.domain.JavaClass.Predicates.type;
+import static com.tngtech.archunit.core.domain.properties.HasName.Predicates.name;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -33,6 +36,7 @@ import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.lang.ArchRule;
 import de.greluc.krt.profit.basetool.backend.architecture.fixture.TradeRouteFixtures;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TradePriceAge;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.UexClient;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -40,13 +44,13 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /**
- * The two rules of the trade-route module: its engine core knows no framework (REQ-TRADE-032), and
- * no code of the module reaches the UEX client (REQ-TRADE-001). Each rule is proven able to fail on
- * {@link TradeRouteFixtures}.
+ * The rules of the trade-route module: its engine core knows no framework (REQ-TRADE-032), one
+ * class alone uses ojAlgo (ADR-0472), and no code of the module reaches the UEX client
+ * (REQ-TRADE-001). Each rule is proven able to fail on {@link TradeRouteFixtures}.
  */
 class TradeRouteArchitectureTest {
 
-  private static final JavaClasses PRODUCTION = ModuleSubjects.importBackendMainClasses();
+  private final JavaClasses production = ModuleSubjects.importBackendMainClasses();
 
   private static final JavaClasses FIXTURES =
       new ClassFileImporter().importPackagesOf(TradeRouteFixtures.class);
@@ -58,24 +62,44 @@ class TradeRouteArchitectureTest {
   private static final DescribedPredicate<JavaClass> ENGINE_CORE =
       resideInAPackage(MODULE + ".internal.engine..");
 
-  /** What the core may use: itself, the module's request vocabulary, the JDK and nullity marks. */
+  /**
+   * What the core may use: itself, the module's request vocabulary, the catalogue's age band of a
+   * price, the JDK and nullity marks.
+   */
   private static final DescribedPredicate<JavaClass> CORE_VOCABULARY =
       ENGINE_CORE
           .or(resideInAPackage(MODULE + ".api"))
+          .or(type(TradePriceAge.class))
           .or(resideInAnyPackage("java..", "org.jetbrains.annotations..", "lombok.."));
 
+  private static final DescribedPredicate<JavaClass> SOLVER = resideInAPackage("org.ojalgo..");
+
   @Test
-  @DisplayName("the engine core depends on the JDK, the request vocabulary and itself only")
+  @DisplayName(
+      "the engine core depends on the JDK, the request vocabulary, the solver and itself only")
   void theEngineCoreKnowsNoFramework() {
-    assertThat(PRODUCTION.that(ENGINE_CORE)).isNotEmpty();
-    frameworkFree(ENGINE_CORE).check(PRODUCTION);
+    assertThat(production.that(ENGINE_CORE)).isNotEmpty();
+    frameworkFree(ENGINE_CORE).check(production);
+  }
+
+  @Test
+  @DisplayName("ojAlgo is used by the linear program alone")
+  void ojAlgoStaysBehindTheLinearProgram() {
+    ArchRule rule =
+        noClasses()
+            .that(not(name(MODULE + ".internal.engine.cargo.LinearProgram")))
+            .should()
+            .dependOnClassesThat(SOLVER)
+            .because("the class keeps ojAlgo off a system library (ADR-0472)");
+
+    rule.check(production);
   }
 
   @Test
   @DisplayName("no code path of the trade-route module reaches the UEX client")
   void noRouteCodeReachesTheUexClient() {
-    assertThat(PRODUCTION.that(ROUTE_CODE)).isNotEmpty();
-    withoutUexClient(ROUTE_CODE).check(PRODUCTION);
+    assertThat(production.that(ROUTE_CODE)).isNotEmpty();
+    withoutUexClient(ROUTE_CODE).check(production);
   }
 
   @ParameterizedTest
@@ -114,7 +138,7 @@ class TradeRouteArchitectureTest {
         .onlyDependOnClassesThat(
             describe(
                 "are the core's own vocabulary",
-                target -> CORE_VOCABULARY.test(target.getBaseComponentType())))
+                target -> CORE_VOCABULARY.or(SOLVER).test(target.getBaseComponentType())))
         .because("the engine is a pure function of its input (REQ-TRADE-032, ADR-0472)");
   }
 

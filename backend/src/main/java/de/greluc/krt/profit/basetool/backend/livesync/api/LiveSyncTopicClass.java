@@ -127,6 +127,12 @@ public enum LiveSyncTopicClass {
   MISSION("mission", true, "mission"),
 
   /**
+   * An operation's detail page, keyed by the operation's id; the backend pokes {@code missions}
+   * when the trade routes of one of its missions changed (REQ-TRADE-185).
+   */
+  OPERATION("operation", true, "operation"),
+
+  /**
    * The loadouts of a mission's ships, keyed by the mission's id; only its managers, registered
    * participants and administrators may listen, until it ends (REQ-LOADOUT-048).
    */
@@ -173,7 +179,22 @@ public enum LiveSyncTopicClass {
    * Global admin room of the patch-change page: the backend pokes {@code history} after a trigger
    * or a label correction; only administrators may listen (REQ-PATCH-008).
    */
-  PATCH_CHANGE("patch-change", false, "patch_change");
+  PATCH_CHANGE("patch-change", false, "patch_change"),
+
+  /** A member's own state in the route tool, keyed by the member's id (REQ-TRADE-183). */
+  TRADE_ROUTES_OWN("traderoutes", true, "traderoutes_own"),
+
+  /** An org unit's route list, keyed by the unit's id (REQ-TRADE-184). */
+  TRADE_ROUTES_UNIT("traderoutes-unit", true, "traderoutes_unit"),
+
+  /**
+   * Global room of all units' route lists for readers of every unit; the backend pokes {@code list}
+   * and names no unit (REQ-TRADE-184).
+   */
+  TRADE_ROUTES_UNITS("traderoutes-units", false, "traderoutes_units"),
+
+  /** Global route-data room; the backend pokes {@code data} for a new data version. */
+  TRADE_ROUTES_DATA("traderoutes-data", false, "traderoutes_data");
 
   private static final Set<String> INVENTORY_ALL_SECTIONS = Set.of("stock", "stock-levels");
   private static final Set<String> SHIPS_SECTIONS = Set.of("ships");
@@ -195,6 +216,8 @@ public enum LiveSyncTopicClass {
           "loaner-revisions",
           "loaner-texts",
           "loaner-pairs");
+  private static final Set<String> TRADE_ROUTES_OWN_SECTIONS =
+      Set.of("jobs", "saved", "shares", "overheads", "reports", "flight", "flight-history");
   private static final Set<String> ADMIN_DASHBOARD_SECTIONS =
       Set.of(
           AdminDashboardLiveSync.DELETION_REQUESTS,
@@ -266,7 +289,8 @@ public enum LiveSyncTopicClass {
       case LOADOUT_SHARE -> Set.of("share");
       case LOADOUT_ADMIN -> Set.of("bans", "reports");
       case MISSION_TEMPLATES -> Set.of("list");
-      case MISSION -> Set.of("crew", "finance");
+      case MISSION -> Set.of("crew", "finance", "routes", "flight");
+      case OPERATION -> Set.of("missions");
       case MATERIALBOARD -> MATERIALBOARD_SECTIONS;
       case REFINERY -> Set.of("queue");
       case REFINERY_ORDER -> Set.of("order", "store", "deleted");
@@ -275,6 +299,9 @@ public enum LiveSyncTopicClass {
       case ORGUNIT_BANK -> Set.of("orgUnitBank");
       case ADMIN_DASHBOARD -> ADMIN_DASHBOARD_SECTIONS;
       case PATCH_CHANGE -> Set.of("history");
+      case TRADE_ROUTES_OWN -> TRADE_ROUTES_OWN_SECTIONS;
+      case TRADE_ROUTES_UNIT, TRADE_ROUTES_UNITS -> Set.of("list");
+      case TRADE_ROUTES_DATA -> Set.of("data");
     };
   }
 

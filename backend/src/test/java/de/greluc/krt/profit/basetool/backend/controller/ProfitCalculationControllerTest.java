@@ -50,25 +50,27 @@ class ProfitCalculationControllerTest {
   @Test
   void shouldGetProfitCalculation() {
     UUID shipId = UUID.randomUUID();
+    UUID categoryId = UUID.randomUUID();
     List<String> systems = List.of("Stanton");
     ProfitCalculationDto dto = laranite(UUID.randomUUID());
 
-    when(profitCalculationService.calculateProfit(shipId, systems)).thenReturn(List.of(dto));
+    when(profitCalculationService.calculateProfit(shipId, systems, categoryId))
+        .thenReturn(List.of(dto));
 
     List<ProfitCalculationDto> result =
-        profitCalculationController.getProfitCalculation(shipId, systems);
+        profitCalculationController.getProfitCalculation(shipId, systems, categoryId);
 
     assertNotNull(result);
     assertEquals(1, result.size());
     assertEquals("Laranite", result.get(0).materialName());
-    verify(profitCalculationService, times(1)).calculateProfit(shipId, systems);
+    verify(profitCalculationService, times(1)).calculateProfit(shipId, systems, categoryId);
   }
 
   @Test
   void responseNamesTheBuyAndSellTerminalsOfEachRoute() throws Exception {
     UUID shipId = UUID.randomUUID();
     UUID materialId = UUID.randomUUID();
-    when(profitCalculationService.calculateProfit(shipId, List.of("Stanton", "Pyro")))
+    when(profitCalculationService.calculateProfit(shipId, List.of("Stanton", "Pyro"), null))
         .thenReturn(List.of(laranite(materialId)));
     MockMvc mockMvc = MockMvcBuilders.standaloneSetup(profitCalculationController).build();
 
@@ -83,8 +85,12 @@ class ProfitCalculationControllerTest {
         .andExpect(jsonPath("$[0].buyTerminalLocation").value("Hurston · Lorville"))
         .andExpect(jsonPath("$[0].sellTerminalName").value("Admin - ARC-L1"))
         .andExpect(jsonPath("$[0].sellTerminalLocation").value("Stanton · ARC-L1"))
-        .andExpect(jsonPath("$[0].maxProfitFullLoad").value(80));
+        .andExpect(jsonPath("$[0].maxProfitFullLoad").value(80))
+        .andExpect(jsonPath("$[0].categoryName").value("Metal"))
+        .andExpect(jsonPath("$[0].categoryId").value(METAL.toString()));
   }
+
+  private static final UUID METAL = UUID.fromString("00000000-0000-0000-0000-0000000000a1");
 
   private static ProfitCalculationDto laranite(UUID materialId) {
     return new ProfitCalculationDto(
@@ -99,6 +105,9 @@ class ProfitCalculationControllerTest {
         "TDD Lorville",
         "Hurston · Lorville",
         "Admin - ARC-L1",
-        "Stanton · ARC-L1");
+        "Stanton · ARC-L1",
+        null,
+        METAL,
+        "Metal");
   }
 }

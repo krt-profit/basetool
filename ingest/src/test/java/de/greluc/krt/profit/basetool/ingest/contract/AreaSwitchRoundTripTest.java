@@ -61,8 +61,8 @@ class AreaSwitchRoundTripTest {
   void aSwitchGatesItsOwnRouteAndRefusesWithTheSeamsCode(@NotNull AreaSwitch target) {
     assertThat(AreaSwitch.gating(method(target), path(target))).contains(target);
     assertThat(target.getCode()).isEqualTo(code(target));
-    assertThat(ExchangeSeam.GATE_STATUSES)
-        .containsEntry(target.getCode(), HttpStatus.SERVICE_UNAVAILABLE.value());
+    assertThat(ExchangeSeam.GATE_STATUSES).containsEntry(target.getCode(), status(target).value());
+    assertThat(target.getRefusal().getStatus()).isEqualTo(status(target));
   }
 
   /**
@@ -76,6 +76,7 @@ class AreaSwitchRoundTripTest {
       case BANK -> "bankEnabled";
       case JOB_ORDERS -> "jobOrdersEnabled";
       case JOB_ORDER_WRITES -> "jobOrderWritesEnabled";
+      case TRADE_ROUTES -> "tradeRoutesEnabled";
     };
   }
 
@@ -87,7 +88,7 @@ class AreaSwitchRoundTripTest {
    */
   private static @NotNull String method(@NotNull AreaSwitch target) {
     return switch (target) {
-      case BANK, JOB_ORDERS -> "GET";
+      case BANK, JOB_ORDERS, TRADE_ROUTES -> "GET";
       case JOB_ORDER_WRITES -> "POST";
     };
   }
@@ -102,6 +103,7 @@ class AreaSwitchRoundTripTest {
     return switch (target) {
       case BANK -> "/exchange/v1/bank/balance";
       case JOB_ORDERS, JOB_ORDER_WRITES -> "/exchange/v1/job-orders";
+      case TRADE_ROUTES -> "/exchange/v1/trade-routes/catalog";
     };
   }
 
@@ -116,6 +118,20 @@ class AreaSwitchRoundTripTest {
       case BANK -> "BANK_EXCHANGE_DISABLED";
       case JOB_ORDERS -> "JOB_ORDER_EXCHANGE_DISABLED";
       case JOB_ORDER_WRITES -> "JOB_ORDER_WRITES_DISABLED";
+      case TRADE_ROUTES -> "TRADE_ROUTES_DISABLED";
+    };
+  }
+
+  /**
+   * Names the status an area switch refuses with, written out apart from the constant.
+   *
+   * @param target the switch
+   * @return the status
+   */
+  private static @NotNull HttpStatus status(@NotNull AreaSwitch target) {
+    return switch (target) {
+      case BANK, JOB_ORDERS, JOB_ORDER_WRITES -> HttpStatus.SERVICE_UNAVAILABLE;
+      case TRADE_ROUTES -> HttpStatus.NOT_FOUND;
     };
   }
 }

@@ -57,7 +57,7 @@ import org.springframework.cache.interceptor.CacheableOperation;
  */
 class CacheGuardRulesTest {
 
-  private static final JavaClasses PRODUCTION = ModuleSubjects.importBackendMainClasses();
+  private final JavaClasses production = ModuleSubjects.importBackendMainClasses();
 
   private static final JavaClasses FIXTURES =
       new ClassFileImporter()
@@ -77,7 +77,7 @@ class CacheGuardRulesTest {
   @Test
   @DisplayName("no method stores a value past the eviction guard")
   void noMethodStoresPastTheGuard() {
-    assertThat(methods(PRODUCTION, CacheGuardRulesTest::storesPastTheGuard))
+    assertThat(methods(production, CacheGuardRulesTest::storesPastTheGuard))
         .as("@Cacheable(sync = true) and @CachePut, which EvictionGuardedCacheResolver refuses")
         .isEmpty();
   }
@@ -85,10 +85,10 @@ class CacheGuardRulesTest {
   @Test
   @DisplayName("no @CacheEvict method announces the catalogue")
   void noEvictingMethodAnnouncesTheCatalogue() {
-    assertThat(methods(PRODUCTION, CacheGuardRulesTest::evicts))
+    assertThat(methods(production, CacheGuardRulesTest::evicts))
         .as("@CacheEvict methods (an emptied selection would pass vacuously)")
         .isNotEmpty();
-    assertThat(methods(PRODUCTION, m -> evicts(m) && announcesTheCatalogue(m)))
+    assertThat(methods(production, m -> evicts(m) && announcesTheCatalogue(m)))
         .as(
             """
             @CacheEvict methods that announce the catalogue. The annotation evicts after the \
