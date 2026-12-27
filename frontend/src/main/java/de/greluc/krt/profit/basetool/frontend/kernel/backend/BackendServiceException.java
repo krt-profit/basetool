@@ -91,6 +91,12 @@ public class BackendServiceException extends RuntimeException {
    */
   public static final String CODE_HANGAR_LOANERS_BUSY = "HANGAR_LOANERS_BUSY";
 
+  /**
+   * Problem code of the {@code 409} the backend answers when the entry to create already exists.
+   * The default-blueprint batch branches on it to tell a skipped key from a failed one.
+   */
+  public static final String CODE_DUPLICATE_ENTITY = "DUPLICATE_ENTITY";
+
   private final int statusCode;
   private final @NotNull String problemCode;
   private final @Nullable String correlationId;

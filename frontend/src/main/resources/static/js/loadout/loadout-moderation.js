@@ -20,6 +20,7 @@
 /** What an administrator does about a share: end it, ban its owner and lift the ban. */
 
 import { krtEvents } from '/js/kernel/event-delegation.js';
+import { isConflict } from '/js/kernel/krt-conflict.js';
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { runOnce } from '/js/kernel/run-once.js';
 import { showFrontendErrorToast, showKrtConfirm } from '/js/kernel/toast.js';
@@ -27,8 +28,8 @@ import { showFrontendErrorToast, showKrtConfirm } from '/js/kernel/toast.js';
 /** The page whose relay endpoints take the writes. */
 export const REPORTS_URL = '/admin/loadout-reports';
 
-/** The answers that say the page shows an old state: the target is gone, or it changed. */
-const OUTDATED = [404, 409];
+/** The status of a target that is gone. */
+const HTTP_NOT_FOUND = 404;
 
 /**
  * Builds the writer of a page that shows its state anew after each write, and after a refusal
@@ -49,7 +50,7 @@ export function createModerator({ refresh, text }) {
             payload,
             successMessage: text(success),
             onError: async (/** @type {number} */ status, /** @type {any} */ body) => {
-                if (!OUTDATED.includes(status)) return false;
+                if (status !== HTTP_NOT_FOUND && !isConflict(status, body)) return false;
                 showFrontendErrorToast(body?.detail || text('loadError'));
                 await refresh();
                 return true;

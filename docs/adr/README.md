@@ -564,3 +564,4 @@ either end.
 | [0500](0500-a-release-can-be-installed-without-starting-it.md) | A release can be installed without starting it, and the timer waits until it is applied | Accepted |
 | [0501](0501-a-factory-part-without-an-item-keeps-its-values-by-game-guid.md) | A factory part without an item keeps its values by game GUID | Accepted |
 | [0502](0502-the-backends-tests-run-in-two-parallel-jobs.md) | The backend's tests run in two parallel jobs | Accepted |
+| [0503](0503-the-backend-keeps-the-idempotency-key-of-a-write-that-only-adds.md) | The backend keeps the idempotency key of a write that only adds | Accepted |

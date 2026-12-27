@@ -18,6 +18,7 @@
  */
 
 import { versionOf } from '/js/kernel/dataset-version.js';
+import { isConflict } from '/js/kernel/krt-conflict.js';
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { showFrontendErrorToast } from '/js/kernel/toast.js';
 
@@ -408,8 +409,8 @@ export function writePreferences(compute, options = {}) {
                 options.onDone,
             );
         },
-        onError: (status) => {
-            if (status !== 409) {
+        onError: (status, problem) => {
+            if (!isConflict(status, problem)) {
                 return false;
             }
             showFrontendErrorToast(state.dataset.conflict || '');

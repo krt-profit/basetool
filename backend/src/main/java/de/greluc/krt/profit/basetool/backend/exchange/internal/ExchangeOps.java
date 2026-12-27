@@ -48,6 +48,9 @@ final class ExchangeOps {
   /** The write counter's outcome of a change set the mass-change guard held back. */
   static final String HELD = "held";
 
+  /** The write counter's outcome of a change set repeated under its idempotency key. */
+  static final String REPLAYED = "replayed";
+
   /** Not instantiable. */
   private ExchangeOps() {}
 

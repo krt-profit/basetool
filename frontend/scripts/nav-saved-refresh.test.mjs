@@ -61,6 +61,9 @@ class FakeElement {
         this.disabled = false;
     }
 
+    /** Takes the focus the transport gives back after a held entry. */
+    focus() {}
+
     /** @returns {FakeElement} the element itself, which carries every attribute the modules look up */
     closest() {
         return this;
@@ -176,6 +179,7 @@ function load(modules, answers, favourites = 'orders.list') {
     const toasts = [];
     const requests = [];
     const lists = [];
+    const closed = [];
     const context = vm.createContext({
         handlers,
         lists,
@@ -210,11 +214,12 @@ function load(modules, answers, favourites = 'orders.list') {
         addEventListener() {},
         dispatchEvent() {},
         location: { origin: 'https://example.test' },
+        krtModal: { close: (dialog) => closed.push(dialog.id) },
         krtFetchI18n: { refreshFailed: NOT_REFRESHED[1] },
         document: {
             querySelector: (selector) => single[selector] ?? moveControl(selector),
             querySelectorAll: (selector) => [containers[selector] ?? []].flat(),
-            getElementById: () => null,
+            getElementById: (id) => (id === 'navigation-reset-modal' ? { id } : null),
             addEventListener() {},
             dispatchEvent(event) {
                 if (event.type === 'krt:nav-favourites-reordered') {
@@ -256,6 +261,7 @@ function load(modules, answers, favourites = 'orders.list') {
             return lists[kind === 'groups' ? 0 : 1].persist({ row: rows[0], rows, from: 1, to: 0 });
         },
         toasts,
+        closed,
         requests,
         /** @returns {Array<[string, object]>} the requests that wrote */
         writes: () => requests.filter(([request]) => request !== MENU),
@@ -472,6 +478,57 @@ for (const [module, press, request] of [
         assert.equal(page.requests.length, 2);
         assert.deepEqual(page.toasts, [CONFLICT]);
         assert.equal(page.list.innerHTML, 'old lists');
+    });
+}
+
+for (const [module, press, request] of [
+    ['nav-edit.js', UNHIDE, HIDDEN],
+    ['nav-order.js', ['nav-order-reset', { mode: 'member' }], ORDER_RESET],
+    ['nav-tabbar.js', SWAP, TAB_BAR],
+]) {
+    test(`${module}: a held entry is told by its message and the lists are not read again`, async () => {
+        const held = { code: 'PESSIMISTIC_LOCK', detail: 'held by another write' };
+        const page = load(module, { [request]: [json(409, held)] });
+
+        await page.press(...press);
+
+        assert.equal(page.requests.length, 1);
+        assert.deepEqual(page.toasts, [['error', 'held by another write']]);
+        assert.equal(page.list.innerHTML, 'old lists');
+    });
+}
+
+test('the full reset keeps its question open for a held entry', async () => {
+    const held = { code: 'PESSIMISTIC_LOCK', detail: 'held by another write' };
+    const page = load('nav-reset.js', { [RESET]: [json(409, held), json(500)] });
+
+    await page.press('nav-reset-confirm', { error: 'not reset' });
+    assert.deepEqual(page.toasts, [['error', 'held by another write']]);
+    assert.deepEqual(page.closed, []);
+
+    await page.press('nav-reset-confirm', { error: 'not reset' });
+    assert.deepEqual(page.closed, ['navigation-reset-modal']);
+});
+
+for (const [kind, request] of [
+    ['groups', GROUPS],
+    ['favourites', FAVOURITES],
+]) {
+    test(`a held move of the ${kind} is told by its message and goes back`, async () => {
+        const held = { code: 'PESSIMISTIC_LOCK', detail: 'held by another write' };
+        const page = load('nav-order.js', {
+            [request]: [json(409, held)],
+            [MENU]: [menu({ loaded: 'true' })],
+        });
+
+        assert.equal(await page.move(kind, ['orders.list', 'hangar.overview']), false);
+
+        assert.deepEqual(
+            page.requests.map(([sent]) => sent),
+            [request, MENU],
+        );
+        assert.deepEqual(page.toasts, [['error', 'held by another write']]);
+        assert.equal(page.list.innerHTML, 'new lists');
     });
 }
 

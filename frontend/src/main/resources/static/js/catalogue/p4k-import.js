@@ -1,4 +1,5 @@
 import { showFrontendErrorToast, showFrontendSuccessToast } from '/js/kernel/toast.js';
+import { isConflict, isLockHeld } from '/js/kernel/krt-conflict.js';
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { krtI18nText } from '/js/kernel/krt-i18n.js';
@@ -138,8 +139,13 @@ function gateTookOver() {
     jobPoll.leave();
 }
 
-function toastError() {
-    showFrontendErrorToast(krtI18nText(i18n().error, 'krtP4kImportI18n.error'));
+/**
+ * Shows an error toast.
+ *
+ * @param {string} [detail] the server's message, else the generic text
+ */
+function toastError(detail = '') {
+    showFrontendErrorToast(detail || krtI18nText(i18n().error, 'krtP4kImportI18n.error'));
 }
 
 /**
@@ -339,7 +345,7 @@ function upload() {
  * Reports an upload the server refused; the file stays chosen.
  *
  * @param {number} status the HTTP status
- * @param {unknown} body the parsed problem body
+ * @param {any} body the parsed problem body
  */
 function uploadRefused(status, body) {
     if (status === 400) {
@@ -347,7 +353,7 @@ function uploadRefused(status, body) {
     } else if (status === 413) {
         showFrontendErrorToast(krtI18nText(i18n().tooLarge, 'krtP4kImportI18n.tooLarge'));
     } else {
-        toastError();
+        toastError(isLockHeld(body) ? body.detail : '');
     }
 }
 
@@ -1157,16 +1163,17 @@ function cancelApply() {
  *
  * @param {number | null} status the HTTP status, null without an answer
  * @param {ApplyAttempt} attempt the refused attempt
+ * @param {any} [problem] the parsed problem body
  */
-function applyRefused(status, attempt) {
-    const running = status === 409;
+function applyRefused(status, attempt, problem) {
+    const running = status !== null && isConflict(status, problem);
     const unconfirmed = status === null || UNCONFIRMED_STATUSES.includes(status);
     if (running) {
         showFrontendErrorToast(krtI18nText(i18n().applyActive, 'krtP4kImportI18n.applyActive'));
     } else if (unconfirmed) {
         awaitJob(attempt);
     } else {
-        toastError();
+        toastError(isLockHeld(problem) ? problem.detail : '');
     }
     if ((running || unconfirmed) && isApplyOpenFor(attempt.previewId)) cancelApply();
     if (!unconfirmed) jobPoll.refresh();
@@ -1203,9 +1210,9 @@ function confirmApply() {
             url,
             submitter: applyConfirmBtn,
             toast: false,
-            onError(status) {
+            onError(status, problem) {
                 reported = true;
-                applyRefused(status, attempt);
+                applyRefused(status, attempt, problem);
                 return true;
             },
             onNetworkError() {

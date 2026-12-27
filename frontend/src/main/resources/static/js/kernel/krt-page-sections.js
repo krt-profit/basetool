@@ -17,6 +17,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { isConflict } from '/js/kernel/krt-conflict.js';
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtLiveSync } from '/js/kernel/krt-live-sync.js';
 import { krtI18nText } from '/js/kernel/krt-i18n.js';
@@ -181,8 +182,9 @@ function create(config) {
      * routing and the post-write re-render.
      *
      * @template {KrtWriteOpts | KrtSubmitFormOpts} T
-     * @param {T} opts the write options; `onConflict` runs instead of `onError` on a 409, is
-     *     awaited and replaces the conflict confirm unless it returns false; `propagateVersion` writes the
+     * @param {T} opts the write options; `onConflict` runs instead of `onError` on a conflict, a
+     *     409 other than `PESSIMISTIC_LOCK`, is awaited and replaces the conflict confirm unless it
+     *     returns false; `propagateVersion` writes the
      *     response version to every `[data-version]` of the section, `refresh` re-renders and
      *     broadcasts those sections after a 2xx and before `onSuccess`
      * @returns {T} the options for the transport
@@ -235,7 +237,7 @@ function create(config) {
                  * @returns {Promise<unknown>} truthy when the failure was handled
                  */
                 async onError(status, body, response) {
-                    if (status === 409) {
+                    if (isConflict(status, body)) {
                         return typeof onConflict === 'function'
                             ? (await onConflict(body, response)) !== false
                             : false;
@@ -257,8 +259,7 @@ function create(config) {
     }
 
     /**
-     * Writes through {@link KrtFetchApi.write}. A 409 shows the conflict confirm and neither
-     * re-renders nor broadcasts.
+     * Writes through {@link KrtFetchApi.write}. A refused write neither re-renders nor broadcasts.
      *
      * @param {KrtWriteOpts} opts the write options, see {@link decorate}
      * @returns {Promise<KrtWriteResult>} the outcome

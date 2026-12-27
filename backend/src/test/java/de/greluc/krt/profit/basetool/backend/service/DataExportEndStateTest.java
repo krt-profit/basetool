@@ -761,6 +761,13 @@ class DataExportEndStateTest {
         subject.getId(),
         UUID.randomUUID());
     jdbc.update(
+        "INSERT INTO exchange_keyed_write (id, user_id, client_id, idempotency_key, content_hash,"
+            + " result) VALUES (?, ?, 'zzz-export-client', 'request-1', ?, ?)",
+        UUID.randomUUID(),
+        subject.getId(),
+        "a".repeat(64),
+        "{\"applied\":1}");
+    jdbc.update(
         "INSERT INTO exchange_name_withholding (user_id, withhold_name) VALUES (?, TRUE)",
         subject.getId());
     jdbc.update(

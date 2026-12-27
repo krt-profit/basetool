@@ -19,6 +19,7 @@
 
 import { krtEvents } from '/js/kernel/event-delegation.js';
 import { versionOf } from '/js/kernel/dataset-version.js';
+import { isConflict } from '/js/kernel/krt-conflict.js';
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtReorder } from '/js/kernel/krt-reorder.js';
 import { mergeFavouriteOrder } from '/js/kernel/nav-favourite-order.js';
@@ -84,16 +85,17 @@ function modeSelector(mode) {
 }
 
 /**
- * Handles the 409 of an order write: the change is dropped, the lists are reloaded and the
+ * Handles the conflict of an order write: the change is dropped, the lists are reloaded and the
  * member is told.
  *
  * @param {HTMLElement} state the preference state element
  * @param {number} status the response status
- * @returns {boolean | Promise<boolean>} true when the status was handled here, once the lists were
+ * @param {any} problem the parsed problem body, or null
+ * @returns {boolean | Promise<boolean>} true when the refusal was handled here, once the lists were
  *     read again
  */
-function conflict(state, status) {
-    if (status !== 409) {
+function conflict(state, status, problem) {
+    if (!isConflict(status, problem)) {
         return false;
     }
     showFrontendErrorToast(state.dataset.conflict || '');
@@ -150,7 +152,7 @@ async function saveScope(mode, scope, move, keyField) {
         serialize: WRITE_LOCK,
         toast: false,
         errorMessage: state.dataset.orderError,
-        onError: (status) => conflict(state, status),
+        onError: (status, problem) => conflict(state, status, problem),
         onSuccess: (body) => {
             document
                 .querySelectorAll(`[data-trigger="nav-order-reset"][data-mode="${mode}"]`)
@@ -163,7 +165,7 @@ async function saveScope(mode, scope, move, keyField) {
         },
     });
     if (!result.ok) {
-        if (result.status !== 409) {
+        if (!isConflict(result.status, result.body)) {
             await reloadMenu();
         }
         focusFirst([TOGGLE_SELECTOR]);
@@ -243,11 +245,11 @@ async function saveFavourites(mode, move) {
         serialize: WRITE_LOCK,
         toast: false,
         errorMessage: state.dataset.error,
-        onError: (status) => conflict(state, status),
+        onError: (status, problem) => conflict(state, status, problem),
         onSuccess: (body) => showStoredMove({ favourites: body }, move, list, 'entryKey'),
     });
     if (!result.ok) {
-        if (result.status !== 409) {
+        if (!isConflict(result.status, result.body)) {
             await reloadMenu();
         }
         focusFirst([TOGGLE_SELECTOR]);
@@ -311,7 +313,7 @@ function resetOrder(button) {
         submitter: button,
         toast: false,
         errorMessage: state.dataset.orderError,
-        onError: (status) => conflict(state, status),
+        onError: (status, problem) => conflict(state, status, problem),
         onSuccess: (body) =>
             renderSavedMenu({ order: { [mode]: body } }, () => {
                 announce('announceOrderReset');

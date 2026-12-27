@@ -2410,7 +2410,8 @@ reports.
   refinery-order writes of REQ-XCH-052 and their undo, `loaner` for the loaner change sets of
   REQ-XCH-060) and outcome (`applied` / `unchanged` / `unmatched` / `ambiguous` /
   `rejected`), plus `held` per change set the mass-change guard held back, an org-stock set once however
-  many of its pools are over the threshold; shown per day on panel 80 of the operations dashboard
+  many of its pools are over the threshold, and `replayed` per org-stock change set repeated under its
+  key and answered with the first result; shown per day on panel 80 of the operations dashboard
   (REQ-XCH-015…-017, REQ-XCH-021, REQ-XCH-045, REQ-XCH-046). `ExchangeGuardStorm`
   fires when more than 10 distinct batches of one client are held in an hour (a resend of a batch
   that still waits for the member never reaches the backend, ADR-0281), `ExchangeOrgStockRejectionSpike`

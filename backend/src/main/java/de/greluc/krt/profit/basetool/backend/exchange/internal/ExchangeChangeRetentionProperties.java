@@ -26,12 +26,16 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 import org.springframework.validation.annotation.Validated;
 
 /**
- * How long the exchange change feed keeps its entries, and so its tombstones (REQ-XCH-013).
+ * How long the exchange change feed keeps its entries, and so its tombstones (REQ-XCH-013), and how
+ * long a write is kept under its idempotency key (REQ-XCH-045).
  *
  * @param enabled whether the nightly purge runs
  * @param maxAge how long an entry is kept
+ * @param keyedWriteMaxAge how long a write is kept under its idempotency key
  */
 @Validated
 @ConfigurationProperties(prefix = "app.exchange.change-retention")
 public record ExchangeChangeRetentionProperties(
-    @DefaultValue("true") boolean enabled, @DefaultValue("P90D") @NotNull Duration maxAge) {}
+    @DefaultValue("true") boolean enabled,
+    @DefaultValue("P90D") @NotNull Duration maxAge,
+    @DefaultValue("P7D") @NotNull Duration keyedWriteMaxAge) {}

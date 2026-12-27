@@ -5,6 +5,7 @@
  * SPDX-License-Identifier: GPL-3.0-only
  */
 
+import { isConflict } from '/js/kernel/krt-conflict.js';
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtModal } from '/js/kernel/krt-modal.js';
 import { krtPageSections } from '/js/kernel/krt-page-sections.js';
@@ -113,7 +114,7 @@ function bindReview() {
                 return true;
             },
         });
-        if (result.ok || result.status === 409) {
+        if (result.ok || isConflict(result.status, result.body)) {
             if (form.dataset.url === url) krtModal.close('alias-dialog');
             await sections.refresh('blueprint-aliases', { broadcast: false });
         }

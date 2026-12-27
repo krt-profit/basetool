@@ -22,6 +22,7 @@
 import { showFrontendErrorToast, showFrontendSuccessToast } from '/js/kernel/toast.js';
 import { krtScuInput } from '/js/kernel/scu-decimal-input.js';
 import { krtModal } from '/js/kernel/krt-modal.js';
+import { isLockHeld } from '/js/kernel/krt-conflict.js';
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtEvents } from '/js/kernel/event-delegation.js';
 import { krtHtml } from '/js/kernel/krt-html.js';
@@ -934,7 +935,7 @@ function _submitOrderCreate(form, invalidMessage, failedMessage, submitter) {
         toast: false,
         errorMessage: failedMessage,
         onError(status, problem) {
-            if (invalidMessage === undefined) return false;
+            if (invalidMessage === undefined || isLockHeld(problem)) return false;
             const retired = krtFetch.catalogueRetiredMessage(problem);
             const fallback = status === 400 ? invalidMessage : failedMessage;
             showFrontendErrorToast(retired || fallback);

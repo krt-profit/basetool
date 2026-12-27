@@ -90,7 +90,8 @@ public class ExchangeIdempotencyFilter extends OncePerRequestFilter {
           "MASS_CHANGE_CONFIRMATION_REQUIRED",
           "PESSIMISTIC_LOCK",
           "RELOCATION_PENDING",
-          "HANGAR_LOANERS_BUSY");
+          "HANGAR_LOANERS_BUSY",
+          ExchangeRefusals.IDEMPOTENCY_KEY_REUSED);
 
   /** The shape of an idempotency key. */
   private static final Pattern KEY = Pattern.compile("^[A-Za-z0-9._~-]{8,128}$");

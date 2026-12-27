@@ -193,6 +193,7 @@
       "kernel/krt-chrome.js",
       "kernel/krt-client-error.js",
       "kernel/krt-combobox-sources.js",
+      "kernel/krt-conflict.js",
       "kernel/krt-current-option.js",
       "kernel/krt-draft-dialog.js",
       "kernel/krt-draft-flags.js",

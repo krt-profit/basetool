@@ -19,6 +19,7 @@
 
 import { krtEvents } from '/js/kernel/event-delegation.js';
 import { versionOf } from '/js/kernel/dataset-version.js';
+import { isConflict } from '/js/kernel/krt-conflict.js';
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import {
     AUTOMATIC_SLOT,
@@ -176,8 +177,8 @@ function writeTabBar(mode, compute, options = {}) {
         toast: false,
         errorMessage: state.dataset.tabbarError,
         onSuccess: (body) => renderSavedMenu({ tabBars: { [mode]: body } }, options.onDone),
-        onError: (status) => {
-            if (status !== 409) {
+        onError: (status, problem) => {
+            if (!isConflict(status, problem)) {
                 return false;
             }
             showFrontendErrorToast(state.dataset.conflict || '');
