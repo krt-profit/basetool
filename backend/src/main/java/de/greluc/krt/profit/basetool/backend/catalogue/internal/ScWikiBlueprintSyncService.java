@@ -327,7 +327,8 @@ public class ScWikiBlueprintSyncService {
   }
 
   /**
-   * Whether the blueprint's output item is the one its P4K produced-item GUID names.
+   * Whether the blueprint's output item is the one its P4K produced-item GUID names, or the one
+   * covering that item (REQ-P4K-028).
    *
    * @param bp the blueprint
    * @return {@code true} when the P4K resolved the output item
@@ -336,7 +337,8 @@ public class ScWikiBlueprintSyncService {
     GameItem output = bp.getOutputItem();
     return output != null
         && bp.getProducedItemGuid() != null
-        && bp.getProducedItemGuid().equals(output.getP4kUuid());
+        && (bp.getProducedItemGuid().equals(output.getP4kUuid())
+            || bp.getP4kValueOrigins().originOf(P4kBlueprintValues.OUTPUT_ITEM, output) != null);
   }
 
   /**

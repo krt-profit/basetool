@@ -22,14 +22,14 @@
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { krtModal } from '/js/kernel/krt-modal.js';
+import { askLast, ReadFailure } from '/js/kernel/last-wish.js';
+import { openOwnDialog } from '/js/kernel/own-dialog.js';
 import { showKrtConfirm } from '/js/kernel/toast.js';
 import { answerWithin } from '/js/traderoute/answer-time.js';
 import { timers } from '/js/traderoute/browser-flight.js';
 import { amounts } from '/js/traderoute/flight-amounts.js';
 import { isTicked } from '/js/traderoute/flight-state.js';
-import { askLast, ReadFailure } from '/js/traderoute/last-wish.js';
 import { lossOf } from '/js/traderoute/lost-answer.js';
-import { openDialog } from '/js/traderoute/own-dialog.js';
 import { money } from '/js/traderoute/route-format.js';
 import { routeText } from '/js/traderoute/route-text.js';
 import { routeFetch } from '/js/traderoute/route-write.js';
@@ -153,7 +153,7 @@ export async function openEntry(url, own) {
             own.save(title);
         };
     }
-    openDialog(DIALOG);
+    openOwnDialog(DIALOG);
 }
 
 /**

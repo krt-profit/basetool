@@ -23,11 +23,13 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.LoanerGrantOutcome;
 import de.greluc.krt.profit.basetool.backend.hangar.api.LoanerSettlement;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipCommands;
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLeavesMissionsObserver;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLoadoutObserver;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRequestDto;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipUpdate;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
+import java.util.Collection;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
@@ -51,11 +53,24 @@ public class HangarShipCommands implements ShipCommands {
   private final MemberLoaners memberLoaners;
   private final ShipRepository shipRepository;
   private final ShipLoadoutObserver shipLoadoutObserver;
+  private final ShipLeavesMissionsObserver shipLeavesMissionsObserver;
 
   @Override
   @Transactional(propagation = Propagation.MANDATORY)
   public void lockLoaners(@NotNull UUID member) {
     memberLoaners.lock(member);
+  }
+
+  @Override
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void lockLoanersForRun(@NotNull UUID member) {
+    memberLoaners.lockForRun(member);
+  }
+
+  @Override
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void lockMissionUnits(@NotNull Collection<UUID> shipIds) {
+    shipLeavesMissionsObserver.lockUnitsOf(shipIds);
   }
 
   @Override

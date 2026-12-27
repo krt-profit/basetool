@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.api;
 
+import lombok.With;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -32,6 +33,7 @@ import org.jetbrains.annotations.Nullable;
  * @param heat the heat and spin-up of the action that fires, a charged mode's shot included
  * @param penetration the penetration of the projectile
  * @param falloff the damage falloff of the projectile, {@code null} for one that keeps its damage
+ * @param sequence the steps of the fire sequence that fire this shot, {@code null} for another mode
  */
 public record WeaponModeDetails(
     @Nullable DamageByType damagePerPellet,
@@ -39,9 +41,10 @@ public record WeaponModeDetails(
     @Nullable WeaponCharge charge,
     @Nullable WeaponHeat heat,
     @Nullable WeaponPenetration penetration,
-    @Nullable WeaponFalloff falloff) {
+    @Nullable WeaponFalloff falloff,
+    @With @Nullable WeaponSequence sequence) {
 
   /** The details of an entry that states none. */
   public static final WeaponModeDetails NONE =
-      new WeaponModeDetails(null, null, null, null, null, null);
+      new WeaponModeDetails(null, null, null, null, null, null, null);
 }

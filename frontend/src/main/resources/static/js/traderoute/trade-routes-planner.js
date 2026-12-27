@@ -25,7 +25,7 @@ import { rateOpenFlight } from '/js/traderoute/flight-layer.js';
 import { continueFlight } from '/js/traderoute/flight-opening.js';
 import { flightMapUrl } from '/js/traderoute/map-route-address.js';
 import { fly } from '/js/traderoute/flight-start.js';
-import { dropWish } from '/js/traderoute/last-wish.js';
+import { dropWish } from '/js/kernel/last-wish.js';
 import { FLIGHT_SECTION, memberFlight } from '/js/traderoute/member-flight.js';
 import { FLIGHT_HASH } from '/js/traderoute/route-address.js';
 import { askAboutConflict } from '/js/traderoute/route-conflict-dialog.js';

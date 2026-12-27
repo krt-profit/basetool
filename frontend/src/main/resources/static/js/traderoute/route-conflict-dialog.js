@@ -19,9 +19,9 @@
 
 /** The dialog about an update whose route changed or is gone meanwhile (REQ-TRADE-067, REQ-TRADE-106). */
 
-import { krtModal } from '/js/kernel/krt-modal.js';
+import { isCovered, openOwnDialog } from '/js/kernel/own-dialog.js';
 import { showFrontendErrorToast } from '/js/kernel/toast.js';
-import { openDialog, openedFor } from '/js/traderoute/own-dialog.js';
+import { openedFor } from '/js/traderoute/own-dialog.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
 /** @import { Conflict } from '/js/traderoute/route-source.js' */
@@ -43,7 +43,7 @@ export function askAboutConflict(conflict, holds) {
         showFrontendErrorToast(routeText('conflict.gone'));
         return Promise.resolve(null);
     }
-    if (krtModal.topmost()) {
+    if (isCovered()) {
         showFrontendErrorToast(routeText('conflict.later'));
         return Promise.resolve(null);
     }
@@ -56,7 +56,7 @@ export function askAboutConflict(conflict, holds) {
     reload.hidden = conflict === 'deleted';
     return new Promise((resolve) => {
         modal.addEventListener('close', () => resolve(null), { once: true });
-        const opening = openDialog(DIALOG, { focus: part('save') });
+        const opening = openOwnDialog(DIALOG);
         const choose = (/** @type {'reload' | 'save'} */ way) => () => {
             resolve(openedFor(opening, way, holds).current());
             opening.close();

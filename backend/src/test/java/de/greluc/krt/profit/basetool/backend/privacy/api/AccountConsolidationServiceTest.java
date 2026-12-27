@@ -213,9 +213,11 @@ class AccountConsolidationServiceTest {
     when(keycloakService.readDiscordLink(DUPLICATE_ID))
         .thenReturn(Optional.of(new KeycloakService.DiscordLink(SNOWFLAKE, "duplicate")));
 
-    assertThrows(
-        BusinessConflictException.class,
-        () -> service.consolidate(DUPLICATE_ID, TARGET_ID, 0L, ADMIN_ID));
+    BusinessConflictException refusal =
+        assertThrows(
+            BusinessConflictException.class,
+            () -> service.consolidate(DUPLICATE_ID, TARGET_ID, 0L, ADMIN_ID));
+    assertEquals("error.account_merge.other_discord_account", refusal.getMessage());
 
     verify(keycloakService, never()).linkDiscordIdentity(any(), any(), any());
     verify(keycloakService, never()).deleteUser(any());
@@ -224,9 +226,11 @@ class AccountConsolidationServiceTest {
 
   @Test
   void consolidate_intoItself_isRefused() {
-    assertThrows(
-        BusinessConflictException.class,
-        () -> service.consolidate(DUPLICATE_ID, DUPLICATE_ID, 0L, ADMIN_ID));
+    BusinessConflictException refusal =
+        assertThrows(
+            BusinessConflictException.class,
+            () -> service.consolidate(DUPLICATE_ID, DUPLICATE_ID, 0L, ADMIN_ID));
+    assertEquals("error.account_merge.same_account", refusal.getMessage());
     verifyNoInteractions(userRepository, keycloakService, userAccountMergeService);
   }
 
@@ -241,9 +245,11 @@ class AccountConsolidationServiceTest {
     duplicate.setId(ADMIN_ID);
     when(userRepository.findById(ADMIN_ID)).thenReturn(Optional.of(duplicate));
 
-    assertThrows(
-        BusinessConflictException.class,
-        () -> service.consolidate(ADMIN_ID, TARGET_ID, 0L, ADMIN_ID));
+    BusinessConflictException refusal =
+        assertThrows(
+            BusinessConflictException.class,
+            () -> service.consolidate(ADMIN_ID, TARGET_ID, 0L, ADMIN_ID));
+    assertEquals("error.account_merge.own_account", refusal.getMessage());
 
     verifyNoInteractions(keycloakService, userAccountMergeService, userDeletionService);
   }
@@ -256,9 +262,11 @@ class AccountConsolidationServiceTest {
     when(userRepository.findById(DUPLICATE_ID)).thenReturn(Optional.of(duplicate));
     when(userRepository.findById(TARGET_ID)).thenReturn(Optional.of(target));
 
-    assertThrows(
-        BusinessConflictException.class,
-        () -> service.consolidate(DUPLICATE_ID, TARGET_ID, 0L, ADMIN_ID));
+    BusinessConflictException refusal =
+        assertThrows(
+            BusinessConflictException.class,
+            () -> service.consolidate(DUPLICATE_ID, TARGET_ID, 0L, ADMIN_ID));
+    assertEquals("error.account_merge.target_inactive", refusal.getMessage());
 
     verifyNoInteractions(keycloakService, userAccountMergeService, userDeletionService);
   }

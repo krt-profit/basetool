@@ -279,7 +279,7 @@ class ExchangeLimitFilterTest {
   @Test
   void aLoanerChangeSetCountsAgainstTheMemberBucket() throws Exception {
     when(quotas.countWrite(CLIENT, member)).thenReturn(new ExchangeQuotas.Counted("q", 1L));
-    when(relay.forward(eq(HttpMethod.POST), anyString(), any(), any(), any()))
+    when(relay.forward(eq(HttpMethod.POST), anyString(), any(), any(), any(), any()))
         .thenReturn(ExchangeTestSupport.ok(CHANGE_RESULT));
 
     changeLoaners().andExpect(status().isOk());
@@ -288,7 +288,7 @@ class ExchangeLimitFilterTest {
         .andExpect(status().isTooManyRequests())
         .andExpect(header().exists(HttpHeaders.RETRY_AFTER))
         .andExpect(jsonPath("$.code").value("RATE_LIMITED"));
-    verify(relay, times(2)).forward(any(), anyString(), any(), any(), any());
+    verify(relay, times(2)).forward(any(), anyString(), any(), any(), any(), any());
   }
 
   @Test
@@ -296,7 +296,7 @@ class ExchangeLimitFilterTest {
     when(quotas.countWrite(CLIENT, member))
         .thenReturn(new ExchangeQuotas.Counted("q", 1L))
         .thenReturn(new ExchangeQuotas.Counted("q", 2L));
-    when(relay.forward(eq(HttpMethod.POST), anyString(), any(), any(), any()))
+    when(relay.forward(eq(HttpMethod.POST), anyString(), any(), any(), any(), any()))
         .thenReturn(ExchangeTestSupport.ok(CHANGE_RESULT));
 
     changeLoaners().andExpect(status().isOk());
@@ -306,7 +306,7 @@ class ExchangeLimitFilterTest {
         .andExpect(jsonPath("$.code").value("QUOTA_EXCEEDED"));
     verify(quotas, times(2)).countWrite(CLIENT, member);
     verify(quotas, never()).countFurtherOps(any(), anyLong());
-    verify(relay, times(1)).forward(any(), anyString(), any(), any(), any());
+    verify(relay, times(1)).forward(any(), anyString(), any(), any(), any(), any());
   }
 
   @Test

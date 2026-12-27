@@ -115,6 +115,7 @@ class P4kCorrectionsE2eTest {
         assertThat(rows.first()).containsText("\"E2EB\"");
 
         rows.first().getByTestId("p4k-correction-lift").click();
+        assertThat(page.locator("#krt-p4k-correction-lift-cancel")).isFocused();
         page.getByTestId("p4k-correction-lift-confirm").click();
         assertThat(rows).hasCount(0);
         page.locator("#krt-p4k-corrections-lifted").selectOption("true");

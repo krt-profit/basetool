@@ -45,10 +45,13 @@ import de.greluc.krt.profit.basetool.backend.traderoute.CommittedTradeMarket;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteLoadoutKind;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipDrive;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipLoadout;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipValues;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.saved.JobsForSaving;
+import de.greluc.krt.profit.basetool.backend.travel.TestDrives;
+import de.greluc.krt.profit.basetool.backend.travel.api.DriveSource;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.EnumSet;
@@ -57,6 +60,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -226,6 +230,52 @@ final class ExchangeTradeRouteWorld implements AutoCloseable {
             64,
             new RouteShipValues(64, List.of(), false, null),
             null));
+  }
+
+  /**
+   * Lists ships with values they were shared with: one with a drive of its own and a chosen one,
+   * one with only its own, one with only a chosen one and one without any.
+   *
+   * @param type the ships' type
+   * @param own the item of the drive they were shared with
+   * @param chosen the item of the chosen drive
+   * @return the entries, one ship each
+   */
+  @NotNull
+  static List<RouteShipEntry> frozenShips(
+      @NotNull UUID type, @NotNull UUID own, @NotNull UUID chosen) {
+    return List.of(
+        frozenShip(type, own, chosen),
+        frozenShip(type, own, null),
+        frozenShip(type, null, chosen),
+        frozenShip(type, null, null));
+  }
+
+  @NotNull
+  private static RouteShipEntry frozenShip(
+      @NotNull UUID type, @Nullable UUID own, @Nullable UUID chosen) {
+    RouteShipDrive drive =
+        own == null
+            ? null
+            : new RouteShipDrive(
+                own, DriveSource.LOADOUT, false, Set.of(), TestDrives.BEACON, null);
+    return new RouteShipEntry(
+        type, null, null, chosen, 0, null, null, new RouteShipValues(100, List.of(), false, drive));
+  }
+
+  /**
+   * Checks the drives an answer names for {@link #frozenShips}.
+   *
+   * @param answer the answer with the shown request
+   * @param own the item of the drive the ships were shared with
+   * @param chosen the item of the chosen drive
+   */
+  static void assertNamesFlownDrives(
+      @NotNull JsonNode answer, @NotNull UUID own, @NotNull UUID chosen) {
+    assertThat(answer.path("frozenShipValues").asBoolean()).isTrue();
+    assertThat(answer.at("/request/ships").valueStream())
+        .extracting(ship -> ship.at("/quantumDrive/bt").asString(""))
+        .containsExactly(chosen.toString(), own.toString(), chosen.toString(), "");
   }
 
   /**

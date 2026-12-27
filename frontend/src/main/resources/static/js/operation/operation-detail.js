@@ -23,6 +23,7 @@ import { showFrontendErrorToast } from '/js/kernel/toast.js';
 import { assignFormAction, safeSameOriginUrl } from '/js/kernel/safe-url.js';
 import { resetUnsavedChanges } from '/js/kernel/unsaved-changes.js';
 import { krtModal } from '/js/kernel/krt-modal.js';
+import { isLockHeld } from '/js/kernel/krt-conflict.js';
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtEvents } from '/js/kernel/event-delegation.js';
 import { krtPageSections } from '/js/kernel/krt-page-sections.js';
@@ -510,8 +511,9 @@ async function handlePayoutPaidToggle(checkbox) {
             url,
             payload: { participantKey, paidOut: desired },
             toast: false,
-            onError(status) {
+            onError(status, problem) {
                 checkbox.checked = previous;
+                if (isLockHeld(problem)) return false;
                 showFrontendErrorToast(
                     status === 401 || status === 403
                         ? MSG_PAYOUT_PAID_FORBIDDEN

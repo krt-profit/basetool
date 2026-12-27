@@ -68,7 +68,17 @@ class HangarPageControllerMvcTest {
     String html =
         hangarWith(
             new ShipCatalogueFacts(
-                0.71, 12.0, 2, 1000.0, 500.0, 7.8, 4.6, List.of(1.0, 2.0, 32.0), "4.10.2-LIVE"),
+                0.71,
+                12.0,
+                2,
+                1000.0,
+                500.0,
+                7.8,
+                4.6,
+                new BigDecimal("2.000"),
+                new BigDecimal("32.000"),
+                List.of(1.0, 2.0, 32.0),
+                "4.10.2-LIVE"),
             "en");
 
     assertThat(html)
@@ -76,6 +86,8 @@ class HangarPageControllerMvcTest {
             "hangar-catalogue-facts",
             "Inventory: 0.71 SCU",
             "Ore capacity: 12 SCU",
+            "Workbench: 2 SCU",
+            "Mining storage: 32 SCU",
             "Medical: T2",
             "Hull: 1,000",
             "Shields: 500",
@@ -90,7 +102,8 @@ class HangarPageControllerMvcTest {
   void aShipWhoseGridsTakeOneContainerSize_namesThatSize() throws Exception {
     String html =
         hangarWith(
-            new ShipCatalogueFacts(null, null, null, null, null, null, null, List.of(32.0), null),
+            new ShipCatalogueFacts(
+                null, null, null, null, null, null, null, null, null, List.of(32.0), null),
             "de");
 
     assertThat(html).contains("hangar-cargo-containers", "Container: 32 SCU");
@@ -101,13 +114,28 @@ class HangarPageControllerMvcTest {
   void aShipWithoutContainerGrids_orWithUnknownSizes_showsNoContainerChip() throws Exception {
     assertThat(
             hangarWith(
-                new ShipCatalogueFacts(null, null, null, null, null, null, null, List.of(), null),
+                new ShipCatalogueFacts(
+                    null, null, null, null, null, null, null, null, null, List.of(), null),
                 "en"))
         .doesNotContain("hangar-cargo-containers");
     assertThat(
             hangarWith(
-                new ShipCatalogueFacts(null, null, null, null, null, null, null, null, null), "en"))
+                new ShipCatalogueFacts(
+                    null, null, null, null, null, null, null, null, null, null, null),
+                "en"))
         .doesNotContain("hangar-cargo-containers");
+  }
+
+  @Test
+  @WithMockUser(roles = "KRT_MEMBER")
+  void aShipWithoutWorkbenchOrMiningStorage_showsNeitherChip() throws Exception {
+    String html =
+        hangarWith(
+            new ShipCatalogueFacts(
+                null, null, null, null, null, null, null, BigDecimal.ZERO, null, null, null),
+            "de");
+
+    assertThat(html).doesNotContain("hangar-cargo-crafting", "hangar-cargo-mining");
   }
 
   /**

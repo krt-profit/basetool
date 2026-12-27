@@ -1,6 +1,6 @@
 # ADR-0174 — The authorities cache TTL is an operational knob, defaulting to five minutes
 
-- **Status:** Accepted — implemented; **amended 2026-09-23** (the cache key, see *Amendment 1*). *Status corrected 2026-09-22:* it read "Proposed", but the change it decides has been on `main` since 2026-09-13 (`e401742db`: `support.AuthoritiesCacheProperties`, `APP_SECURITY_AUTHORITIES_CACHE_TTL`).
+- **Status:** Accepted — implemented; **amended 2026-09-23** (the cache key, see *Amendment 1*) and **2026-12-26** (what the TTL bounds, see *Amendment 2*). *Status corrected 2026-09-22:* it read "Proposed", but the change it decides has been on `main` since 2026-09-13 (`e401742db`: `support.AuthoritiesCacheProperties`, `APP_SECURITY_AUTHORITIES_CACHE_TTL`).
 - **Date:** 2026-09-13
 - **Deciders:** @greluc (pending)
 - **Related:** specs `REQ-SEC-056` (new), `REQ-DATA-016` (new) ·
@@ -154,3 +154,15 @@ hit; a refreshed token with a revoked realm role misses and no longer carries th
 misses; two `azp` values of one session never share an entry; the per-token claims are outside the
 fingerprint and everything else inside it; hits and misses reach the meters.
 `FirstLoginAuthoritiesIntegrationTest` stays green.
+
+## Amendment 2 — 2026-12-26: what waits for the TTL
+
+*A correction of the description; the TTL, its bounds and the behaviour they give stay as decided.*
+
+The lists above name a revoked role and a reversed or changed approval as bounded by the TTL. Neither
+is. A role assigned or withdrawn, a deletion and a departure evict the member's entries at their commit
+(REQ-SEC-088). A pending verdict is never cached, and an approval once given is not withdrawn: only a
+pending registration is decided and only a rejected one reopened.
+
+The TTL bounds the changes that evict nothing: a removed membership, a changed seat or membership flag,
+a deactivated unit, a moved parent unit, and a changed permission set of a role.

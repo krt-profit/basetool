@@ -135,7 +135,17 @@ writes and after its last write; `LoadoutImportObserver` compares the loadouts w
 `blueprint.api.CraftedItemValues` (REQ-LCALC-003). It asks `catalogue.api.LoadoutShipTypes` which ship types carry loadouts and reads and locks a
 member's ship through `hangar.api.ShipRepository`; the hangar names none of its types and reports ship
 changes through `hangar.api.ShipLoadoutObserver`, which `ShipLoadoutEffects` implements
-(REQ-LOADOUT-026). `loadout.api.ShipOutfitReader` answers for the drive and cargo of up to ten ships and has no reader
+(REQ-LOADOUT-026). It lists the ships of a unit's overview through `hangar.api.UnitOverviewShips` and
+announces a changed loadout to the open overviews through `hangar.api.UnitOverviewLiveSync`, which the
+hangar implements (REQ-HANGAR-003, REQ-HANGAR-013).
+
+The module `mission` (rank 9) stores which loadout a ship's owner chose for a mission. `loadout` names no
+mission type: `mission` implements `loadout.api.ChosenLoadoutObserver`, `MissionCircleShips` and
+`MissionCircleLiveSync` and asks `loadout.api.LoadoutChoiceGuard` before it stores a choice. Higher
+modules read a mission's ships with their loadouts through `mission.api.MissionLoadoutReader`
+(REQ-LOADOUT-025, REQ-LOADOUT-033, REQ-MISSION-040).
+
+`loadout.api.ShipOutfitReader` answers for the drive and cargo of up to ten ships and has no reader
 yet; `LoadoutShipDrives` implements `travel.api.StoredShipDrives`, so `travel` flies a stored ship with its
 active loadout without naming a loadout type (REQ-LOADOUT-044).
 
@@ -146,12 +156,12 @@ the live time of the latest patch through its own `traderoute.api.LatestPatchCha
 `catalogue.api.StarmapObjectReassignmentParticipant` (`@ObserverSpi`), through which the catalogue
 moves the references of other modules when a storage place moves (REQ-P4K-116).
 
-The module `sharing` (rank 4, ADR-0494) owns the share codes, their lookup and its budget; the sharing
-ban is specified, not built. It depends on `identity` and lower ranks and knows a target by kind and id
+The module `sharing` (rank 4, ADR-0494) owns the share codes, their lookup, its budget and the
+sharing ban. It depends on `identity` and lower ranks and knows a target by kind and id
 only: a module whose targets members share implements `sharing.api.ShareKindOwner`, which says whether a
 target opens for a member and ends a member's shares (REQ-TRADE-088 to REQ-TRADE-090,
-REQ-LOADOUT-042). No module implements it yet, so every lookup answers that the code is unknown;
-`loadout` and `traderoute` will.
+REQ-LOADOUT-042). `loadout` implements it; `traderoute` will, and until then a
+route's code is unknown to every lookup.
 
 A violation is reported once per class edge, folded onto source types, as
 `<from-module> -> <to-module>: <FromClass> -> <ToClass>`. Simple names keep a reported edge stable

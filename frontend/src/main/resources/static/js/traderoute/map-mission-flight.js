@@ -24,7 +24,7 @@ import { answerWithin } from '/js/traderoute/answer-time.js';
 import { flightAt, timers } from '/js/traderoute/browser-flight.js';
 import { sayChanges } from '/js/traderoute/flight-following.js';
 import { flightHeading } from '/js/traderoute/flight-head.js';
-import { askLast, ReadFailure } from '/js/traderoute/last-wish.js';
+import { askLast, ReadFailure } from '/js/kernel/last-wish.js';
 import { openMissionFlight } from '/js/traderoute/mission-flight-layer.js';
 import { missionRights } from '/js/traderoute/mission-flight-part.js';
 import { missionRoutesUrl, storedRouteUrl } from '/js/traderoute/route-address.js';

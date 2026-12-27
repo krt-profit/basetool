@@ -347,7 +347,8 @@ For a client with `exchange.loadouts.read` it carries the marks that come from a
 without, that hangar ships count with their default loadout (REQ-LXCH-010).
 
 `frozenShipValues` says that a ship counts with the values it was shared with (REQ-TRADE-087), which
-the shown request cannot carry; a client never sends such values.
+the shown request cannot carry; a client never sends such values. The request names the drive such a
+ship flies with: the chosen one, otherwise the one it was shared with.
 
 A saved route and a flight carry `dataAt` while the data they were computed on is in force.
 

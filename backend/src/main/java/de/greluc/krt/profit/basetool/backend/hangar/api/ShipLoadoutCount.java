@@ -27,11 +27,12 @@ import org.jetbrains.annotations.NotNull;
  *
  * @param loadouts the loadouts of the ships
  * @param activeMarks the active marks the change removed
+ * @param shares the shares by code the change ended
  */
-public record ShipLoadoutCount(long loadouts, long activeMarks) {
+public record ShipLoadoutCount(long loadouts, long activeMarks, long shares) {
 
   /** A change that concerns no loadout. */
-  public static final ShipLoadoutCount NONE = new ShipLoadoutCount(0, 0);
+  public static final ShipLoadoutCount NONE = new ShipLoadoutCount(0, 0, 0);
 
   /**
    * Adds up the counts of several ships.
@@ -45,6 +46,8 @@ public record ShipLoadoutCount(long loadouts, long activeMarks) {
             NONE,
             (sum, count) ->
                 new ShipLoadoutCount(
-                    sum.loadouts + count.loadouts, sum.activeMarks + count.activeMarks));
+                    sum.loadouts + count.loadouts,
+                    sum.activeMarks + count.activeMarks,
+                    sum.shares + count.shares));
   }
 }

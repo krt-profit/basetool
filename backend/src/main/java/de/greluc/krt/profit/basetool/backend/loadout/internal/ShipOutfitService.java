@@ -87,14 +87,9 @@ public class ShipOutfitService implements ShipOutfitReader {
     ResolvedSlot driveSlot = DriveSlot.of(loadout);
     List<StandInPart> named = new ArrayList<>();
     loadout.walk(slot -> {
-      if (slot.origin() == PartOrigin.STAND_IN && slot.entry() != null) {
-        named.add(
-            new StandInPart(
-                slot.path(),
-                slot.kind(),
-                slot.entry().retired()
-                    ? StandInReason.PART_RETIRED
-                    : StandInReason.PART_DOES_NOT_FIT));
+      StandInReason reason = slot.entry() == null ? null : slot.entry().standIn();
+      if (reason != null) {
+        named.add(new StandInPart(slot.path(), slot.kind(), reason));
       } else if (slot.equals(driveSlot)
           && slot.origin() == PartOrigin.ENTRY
           && slot.itemId() == null) {

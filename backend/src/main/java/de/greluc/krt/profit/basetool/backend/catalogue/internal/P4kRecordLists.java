@@ -184,6 +184,11 @@ public class P4kRecordLists {
     /** Whether the catalogue states the lists of every item. */
     private final boolean complete;
 
+    /** Whether {@link #stored} was read; every correction of the item asks for it anew. */
+    private boolean read;
+
+    @Nullable private StoredEntries stored;
+
     @Override
     @NotNull
     public String place() {
@@ -198,8 +203,12 @@ public class P4kRecordLists {
     @Override
     @Nullable
     public StoredEntries stored() {
-      UUID row = complete ? run.row(item.parsedGuid()) : null;
-      return row == null ? null : new StoredEntries(row, table.storedEntries(row));
+      if (!read) {
+        UUID row = complete ? run.row(item.parsedGuid()) : null;
+        stored = row == null ? null : new StoredEntries(row, table.storedEntries(row));
+        read = true;
+      }
+      return stored;
     }
 
     @Override

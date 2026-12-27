@@ -32,6 +32,8 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -87,6 +89,17 @@ class P4kReducedJumpPointsTest {
   void aGateWithAnUnreadablePart_isNotReadCompletely() {
     acceptConfiguration(7, 0, text("XL"));
     acceptGate(P4kCells.withState("unreadable").toString(), 0);
+
+    assertThat(jumpPoints.largestShipSize(GATE)).isEqualTo(P4kSourced.missing(P4kGap.UNREADABLE));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"5", "[5]", "[null]", "{\"unexpected\":true}"})
+  void aGateWithEntitiesOfAnotherForm_isNotReadCompletely(@NotNull String entities) {
+    acceptConfiguration(7, 0, text("XL"));
+    jumpPoints.accept(
+        "placements.jumpEndpoints",
+        read(object("starmapRecordGuid", text(GATE), "gate", object("entities", entities))));
 
     assertThat(jumpPoints.largestShipSize(GATE)).isEqualTo(P4kSourced.missing(P4kGap.UNREADABLE));
   }

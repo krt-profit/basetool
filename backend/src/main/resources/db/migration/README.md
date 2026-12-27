@@ -214,53 +214,41 @@ so does an entry that a migration claims after all or that lies above the tip.
 - **V587** — kept free and given up with V574.
 - **V588** — kept free and given up with V574.
 - **V589** — kept free and given up with V574.
-- **V591** — kept free for the measuring migrations of #4377, which ended below it; the loadout
+- **V594** — kept free for the measuring migrations of #4377, which ended below it; the loadout
   migrations already started at V600.
-- **V592** — kept free and given up with V591.
-- **V593** — kept free and given up with V591.
-- **V594** — kept free and given up with V591.
-- **V595** — kept free and given up with V591.
-- **V596** — kept free and given up with V591.
-- **V597** — kept free and given up with V591.
-- **V598** — kept free and given up with V591.
-- **V599** — kept free and given up with V591.
-- **V614** — kept free for the loadout migrations of #2820, which ended below it; the trade-route
+- **V595** — kept free and given up with V594.
+- **V596** — kept free and given up with V594.
+- **V597** — kept free and given up with V594.
+- **V598** — kept free and given up with V594.
+- **V599** — kept free and given up with V594.
+- **V623** — kept free for the loadout migrations of #2820, which ended below it; the trade-route
   migrations already started at V650.
-- **V615** — kept free and given up with V614.
-- **V616** — kept free and given up with V614.
-- **V617** — kept free and given up with V614.
-- **V618** — kept free and given up with V614.
-- **V619** — kept free and given up with V614.
-- **V620** — kept free and given up with V614.
-- **V621** — kept free and given up with V614.
-- **V622** — kept free and given up with V614.
-- **V623** — kept free and given up with V614.
-- **V624** — kept free and given up with V614.
-- **V625** — kept free and given up with V614.
-- **V626** — kept free and given up with V614.
-- **V627** — kept free and given up with V614.
-- **V628** — kept free and given up with V614.
-- **V629** — kept free and given up with V614.
-- **V630** — kept free and given up with V614.
-- **V631** — kept free and given up with V614.
-- **V632** — kept free and given up with V614.
-- **V633** — kept free and given up with V614.
-- **V634** — kept free and given up with V614.
-- **V635** — kept free and given up with V614.
-- **V636** — kept free and given up with V614.
-- **V637** — kept free and given up with V614.
-- **V638** — kept free and given up with V614.
-- **V639** — kept free and given up with V614.
-- **V640** — kept free and given up with V614.
-- **V641** — kept free and given up with V614.
-- **V642** — kept free and given up with V614.
-- **V643** — kept free and given up with V614.
-- **V644** — kept free and given up with V614.
-- **V645** — kept free and given up with V614.
-- **V646** — kept free and given up with V614.
-- **V647** — kept free and given up with V614.
-- **V648** — kept free and given up with V614.
-- **V649** — kept free and given up with V614.
+- **V624** — kept free and given up with V623.
+- **V625** — kept free and given up with V623.
+- **V626** — kept free and given up with V623.
+- **V627** — kept free and given up with V623.
+- **V628** — kept free and given up with V623.
+- **V629** — kept free and given up with V623.
+- **V630** — kept free and given up with V623.
+- **V631** — kept free and given up with V623.
+- **V632** — kept free and given up with V623.
+- **V633** — kept free and given up with V623.
+- **V634** — kept free and given up with V623.
+- **V635** — kept free and given up with V623.
+- **V636** — kept free and given up with V623.
+- **V637** — kept free and given up with V623.
+- **V638** — kept free and given up with V623.
+- **V639** — kept free and given up with V623.
+- **V640** — kept free and given up with V623.
+- **V641** — kept free and given up with V623.
+- **V642** — kept free and given up with V623.
+- **V643** — kept free and given up with V623.
+- **V644** — kept free and given up with V623.
+- **V645** — kept free and given up with V623.
+- **V646** — kept free and given up with V623.
+- **V647** — kept free and given up with V623.
+- **V648** — kept free and given up with V623.
+- **V649** — kept free and given up with V623.
 - **V661** — kept free for the stop ratings of #4175, which needed only V660; the unit routes
   already took V662.
 - **V664** — kept free for the trade-route migrations of #4175, which ended below it; the flight

@@ -120,8 +120,8 @@ class PageNode {
 /** Names a dialog, which a script hands over as its id or as its element. */
 const idOf = (dialog) => dialog.id ?? dialog;
 
-/** The codes of a refused write whose page can be loaded anew. */
-const STALE = ['OPTIMISTIC_LOCK', 'PESSIMISTIC_LOCK'];
+/** The code of a refused write whose page can be loaded anew. */
+const STALE = 'OPTIMISTIC_LOCK';
 
 /** Makes an answer that arrives when the test says so. */
 export function later() {
@@ -314,7 +314,7 @@ export async function openPage({
     /** Shows a refusal nobody took care of; one of an older state offers to load the page anew. */
     const refuse = async (status, body, errorMessage) => {
         showError(body?.detail ?? errorMessage);
-        if (status === 409 && STALE.includes(body?.code) && (await sure)) did.reloads += 1;
+        if (status === 409 && body?.code === STALE && (await sure)) did.reloads += 1;
     };
     let sure = agrees;
     const tab = storage();
@@ -391,11 +391,14 @@ export async function openPage({
             subscribe: rooms(did.topics),
             createReceiver: (receiver) => {
                 did.receivers[receiver.topic] = receiver;
-                return { apply() {}, retarget() {} };
+                return { apply() {}, beginRefresh: () => () => {}, retarget() {} };
             },
         },
         krtModal: {
-            open: (dialog) => {
+            open: (dialog, { focus } = {}) => {
+                if (focus?.closest('.krt-modal-foot')) {
+                    throw new Error(`${idOf(dialog)} opens on a button that acts`);
+                }
                 did.opened.push(idOf(dialog));
                 shown.add(idOf(dialog));
             },
@@ -431,6 +434,10 @@ export async function openPage({
         }
 
         observe() {}
+
+        takeRecords() {
+            return [];
+        }
     };
     globalThis.IntersectionObserver = class {
         constructor(seen) {

@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced.P4kReducedItemStats.Paths;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -38,6 +39,12 @@ final class P4kReducedWeaponPlaces {
 
   /** The path of the combat bases in the evidence. */
   private static final String BASES = "weaponCombatBases";
+
+  /** The name of the ammunition selections in a path. */
+  private static final String SELECTIONS = "weaponProjectileAmmoSelections";
+
+  /** The field of an ammunition selection naming the action it belongs to. */
+  private static final String ACTION = "actionSourceValueOrdinal";
 
   /** The field of a combat base holding its fire mode's slot. */
   private static final String MODE_INDEX = "modeIndex";
@@ -61,7 +68,7 @@ final class P4kReducedWeaponPlaces {
   /** The weapons whose entries have no certain place. */
   private final Set<String> unplaced = new HashSet<>();
 
-  /** The keys the combat bases of a weapon lack, by weapon. */
+  /** The keys the rows of a weapon lack, by weapon. */
   private final Map<String, Set<String>> lackingKeys = new HashMap<>();
 
   /** The weapons with an action cell the catalogue cannot read. */
@@ -109,12 +116,12 @@ final class P4kReducedWeaponPlaces {
     Integer modeIndex = P4kReducedCells.integer(modeCell);
     String type = P4kReducedCells.text(P4kReducedCells.child(modelCell, "type"));
     if (modeIndex == null) {
-      lack(owner, MODE_INDEX, modeCell);
+      lack(owner, BASES + '.' + MODE_INDEX, modeCell);
     }
     if (type == null) {
-      lack(owner, MODEL, modelCell);
+      lack(owner, BASES + '.' + MODEL, modelCell);
     }
-    Set<String> unread = P4kReducedCells.unreadable(row, BASES);
+    Set<String> unread = P4kReducedStatForms.unusable(Paths.COMBAT_BASES, row);
     boolean unreadValue = unread.removeIf(path -> isValue(path, type));
     if (!unread.isEmpty()) {
       unplaced.add(owner);
@@ -137,8 +144,11 @@ final class P4kReducedWeaponPlaces {
    * @param row the row
    */
   void acceptSelection(@NotNull String owner, @NotNull JsonNode row) {
-    if (!P4kReducedCells.unreadable(row, "").isEmpty()) {
+    if (!P4kReducedStatForms.unusable(Paths.AMMO_SELECTIONS, row).isEmpty()) {
       unplaced.add(owner);
+    }
+    if (P4kReducedCells.text(row.get(ACTION)) == null) {
+      lack(owner, SELECTIONS + '.' + ACTION, row.get(ACTION));
     }
   }
 
@@ -149,7 +159,7 @@ final class P4kReducedWeaponPlaces {
    * @param row the row
    */
   void acceptActions(@NotNull String owner, @NotNull JsonNode row) {
-    if (!P4kReducedCells.unreadable(row, "").isEmpty()) {
+    if (!P4kReducedStatForms.unusable(Paths.WEAPON_ACTIONS, row).isEmpty()) {
       unreadActions.add(owner);
     }
     if (!P4kReducedWeaponActions.isPlaced(row)) {
@@ -172,7 +182,8 @@ final class P4kReducedWeaponPlaces {
   }
 
   /**
-   * Lists the keys the combat bases of a weapon lack, which no cell marks as unreadable.
+   * Lists the keys the combat bases and ammunition selections of a weapon lack, which no cell marks
+   * as unreadable.
    *
    * @param guid the weapon's GUID
    * @return the paths of the fields
@@ -182,9 +193,9 @@ final class P4kReducedWeaponPlaces {
     return lackingKeys.getOrDefault(guid, Set.of());
   }
 
-  private void lack(@NotNull String owner, @NotNull String field, @Nullable JsonNode cell) {
+  private void lack(@NotNull String owner, @NotNull String path, @Nullable JsonNode cell) {
     if (P4kReducedCells.gap(cell) != P4kGap.UNSTATED) {
-      lackingKeys.computeIfAbsent(owner, _ -> new HashSet<>()).add(BASES + '.' + field);
+      lackingKeys.computeIfAbsent(owner, _ -> new HashSet<>()).add(path);
     }
   }
 

@@ -42,12 +42,10 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
-import java.util.function.Function;
 import java.util.function.LongSupplier;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -112,9 +110,9 @@ public class ExchangeRelay {
   public static final String CONNECTED_AT_HEADER = "X-Exchange-Connected-At";
 
   /**
-   * The header carrying the client's {@code Idempotency-Key} of a bank raise or a job-order create,
-   * which the idempotency filter admitted, so the backend can answer a retry with what it created
-   * first (REQ-BXCH-004, REQ-OXCH-004).
+   * The header carrying the client's {@code Idempotency-Key} of a bank raise, a job-order create or
+   * an org-stock change set, which the idempotency filter admitted, so the backend can answer a
+   * retry with what it wrote first (REQ-BXCH-004, REQ-OXCH-004, REQ-XCH-045).
    */
   public static final String IDEMPOTENCY_KEY_HEADER = "X-Exchange-Idempotency-Key";
 
@@ -137,8 +135,9 @@ public class ExchangeRelay {
   static final String JOB_ORDER_DAILY_CREATE_CAP = "JOB_ORDER_DAILY_CREATE_CAP";
 
   /**
-   * The backend's refusal of a ship or loaner change set while a catalogue update holds the
-   * member's loaners past the backend's bounded wait; nothing was written (REQ-HANGAR-036).
+   * The backend's refusal of a write while another change, such as a catalogue update or a patch
+   * change, holds the member's ships or loaners past the backend's bounded wait; nothing was
+   * written (REQ-HANGAR-036).
    */
   static final String HANGAR_LOANERS_BUSY = "HANGAR_LOANERS_BUSY";
 
@@ -159,14 +158,16 @@ public class ExchangeRelay {
    * contract code not listed here passes only below {@code 500}.
    */
   static final Map<String, Integer> FIXED_STATUSES =
-      withTradeRoutes(
+      CodeFamilies.withTradeRoutes(
           Map.of(
               CATALOG_VERSION_EXPIRED,
               HttpStatus.GONE.value(),
               CATALOG_NOT_READY,
               HttpStatus.SERVICE_UNAVAILABLE.value(),
               ExchangeRefusals.RATE_LIMITED,
-              HttpStatus.TOO_MANY_REQUESTS.value()),
+              HttpStatus.TOO_MANY_REQUESTS.value(),
+              ExchangeRefusals.IDEMPOTENCY_KEY_REUSED,
+              HttpStatus.UNPROCESSABLE_CONTENT.value()),
           refusal -> refusal.getStatus().value());
 
   /**
@@ -198,7 +199,7 @@ public class ExchangeRelay {
    * every {@link AreaSwitch} adds its code with the status of its refusal.
    */
   static final Map<String, Integer> GATE_STATUSES =
-      withAreaSwitches(
+      CodeFamilies.withAreaSwitches(
           Map.ofEntries(
               Map.entry(ExchangeRefusals.EXCHANGE_DISABLED, HttpStatus.SERVICE_UNAVAILABLE.value()),
               Map.entry(
@@ -216,7 +217,7 @@ public class ExchangeRelay {
    * every {@link AreaSwitch} adds its code with its detail.
    */
   static final Map<String, String> DETAILS =
-      withFamilies(
+      CodeFamilies.withFamilies(
           Map.ofEntries(
               Map.entry(
                   "TERMS_NOT_ACCEPTED",
@@ -246,12 +247,17 @@ public class ExchangeRelay {
                   "The entry changed since it was read; pull, merge and retry."),
               Map.entry(
                   "PESSIMISTIC_LOCK",
-                  "Another write held an entry the change set needs; nothing was applied, retry"
+                  "Another write held an entry the request needs; nothing was applied, retry"
                       + " it."),
               Map.entry(
+                  ExchangeRefusals.IDEMPOTENCY_KEY_REUSED,
+                  "This Idempotency-Key belongs to a request with other content; this request wrote"
+                      + " nothing. If it was meant as a repeat, read the entries first and send"
+                      + " only what is missing under a new key."),
+              Map.entry(
                   HANGAR_LOANERS_BUSY,
-                  "A catalogue update holds the member's ships and loaners; nothing was applied,"
-                      + " retry the same change set in a few seconds."),
+                  "Another change holds the member's ships and loaners; nothing was applied, retry"
+                      + " the same request in a few seconds."),
               Map.entry(
                   "CURSOR_EXPIRED",
                   "The cursor is older than the retained changes; reconcile against a full"
@@ -448,7 +454,7 @@ public class ExchangeRelay {
 
   /**
    * Relays one write together with the client's {@code Idempotency-Key}, which the backend keeps
-   * with what the write created, so a retry after a lost answer finds it (REQ-BXCH-004).
+   * with what the write did, so a retry after a lost answer finds it (REQ-BXCH-004, REQ-XCH-045).
    *
    * @param method the method
    * @param backendPath the backend path
@@ -548,6 +554,7 @@ public class ExchangeRelay {
    * @param body the change set
    * @param context what the gate established
    * @param acceptLanguage the caller's {@code Accept-Language}, or {@code null}
+   * @param idempotencyKey the key the idempotency filter admitted, or {@code null} to relay none
    * @return the backend's answer as the exchange contract allows it, or {@code 503 RELAY_BUSY}
    */
   public @NotNull Result forwardLarge(
@@ -555,13 +562,14 @@ public class ExchangeRelay {
       @NotNull String backendPath,
       @NotNull JsonNode body,
       @NotNull ExchangeRequestContext context,
-      @Nullable String acceptLanguage) {
+      @Nullable String acceptLanguage,
+      @Nullable String idempotencyKey) {
     if (!largeChangeSets.tryAcquirePermission()) {
       refusals.count(ExchangeRefusals.RELAY_BUSY, context.clientId());
       return Result.busy();
     }
     try {
-      return forward(method, backendPath, body, context, acceptLanguage);
+      return forward(method, backendPath, body, context, acceptLanguage, idempotencyKey);
     } finally {
       largeChangeSets.onComplete();
     }
@@ -684,7 +692,8 @@ public class ExchangeRelay {
             null,
             exchangeCode,
             detail,
-            fromTradeRoutes(exchangeCode) || ExchangeRefusals.RATE_LIMITED.equals(exchangeCode)
+            CodeFamilies.fromTradeRoutes(exchangeCode)
+                    || ExchangeRefusals.RATE_LIMITED.equals(exchangeCode)
                 ? RefusalHints.of(node, raw.retryAfter())
                 : RefusalHints.NONE);
       }
@@ -769,69 +778,6 @@ public class ExchangeRelay {
   private static @Nullable Integer fixedStatus(@NotNull String code) {
     Integer gateStatus = GATE_STATUSES.get(code);
     return gateStatus != null ? gateStatus : FIXED_STATUSES.get(code);
-  }
-
-  /**
-   * Adds the area switches and the trade-route refusals to values by code.
-   *
-   * @param others the other codes' values
-   * @param areaValue the value of an area switch
-   * @param refusalValue the value of a trade-route refusal
-   * @param <V> the value's type
-   * @return the values of every code
-   */
-  private static <V> @NotNull Map<String, V> withFamilies(
-      @NotNull Map<String, V> others,
-      @NotNull Function<AreaSwitch, V> areaValue,
-      @NotNull Function<TradeRouteRefusal, V> refusalValue) {
-    return withTradeRoutes(withAreaSwitches(others, areaValue), refusalValue);
-  }
-
-  /**
-   * Adds the trade-route refusals to values by code (REQ-TXCH-021).
-   *
-   * @param others the other codes' values
-   * @param value the value of a trade-route refusal
-   * @param <V> the value's type
-   * @return the values of every code
-   */
-  private static <V> @NotNull Map<String, V> withTradeRoutes(
-      @NotNull Map<String, V> others, @NotNull Function<TradeRouteRefusal, V> value) {
-    return Stream.concat(
-            others.entrySet().stream(),
-            Arrays.stream(TradeRouteRefusal.values())
-                .map(refusal -> Map.entry(refusal.name(), value.apply(refusal))))
-        .collect(Collectors.toUnmodifiableMap(Map.Entry::getKey, Map.Entry::getValue));
-  }
-
-  /**
-   * Tells whether a code belongs to the trade-route family.
-   *
-   * @param code the code
-   * @return {@code true} for a code of {@link TradeRouteRefusal}
-   */
-  private static boolean fromTradeRoutes(@NotNull String code) {
-    return Arrays.stream(TradeRouteRefusal.values())
-        .anyMatch(refusal -> refusal.name().equals(code));
-  }
-
-  /**
-   * Adds one entry per {@link AreaSwitch}, keyed by its problem code, to the entries of every other
-   * code.
-   *
-   * @param others the entries of every other code
-   * @param value the value of an area switch's entry
-   * @param <V> the value type
-   * @return the combined map
-   * @throws IllegalStateException when an area switch's code is among the others
-   */
-  private static <V> @NotNull Map<String, V> withAreaSwitches(
-      @NotNull Map<String, V> others, @NotNull Function<AreaSwitch, V> value) {
-    return Stream.concat(
-            others.entrySet().stream(),
-            Arrays.stream(AreaSwitch.values())
-                .map(area -> Map.entry(area.getCode(), value.apply(area))))
-        .collect(Collectors.toUnmodifiableMap(Map.Entry::getKey, Map.Entry::getValue));
   }
 
   /**

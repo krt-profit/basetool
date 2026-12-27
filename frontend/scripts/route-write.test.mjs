@@ -75,6 +75,13 @@ function kernel(answer) {
         document,
         window,
         location: window.location,
+        MutationObserver: class {
+            observe() {}
+
+            takeRecords() {
+                return [];
+            }
+        },
         fetch: async () => answer(),
     });
     const { routeFetch, openOwnDialog } = vm.runInThisContext(

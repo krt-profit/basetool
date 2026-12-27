@@ -29,7 +29,10 @@ import { load } from './route-harness.mjs';
 
 /** Notes the toasts of the page in the order they come. */
 const TOASTS = ['Error', 'Success']
-    .map((kind) => `function showFrontend${kind}Toast(text) { globalThis.toasts.push(text); }`)
+    .map(
+        (kind) =>
+            `export function showFrontend${kind}Toast(text) { globalThis.toasts.push(text); }`,
+    )
     .join('\n');
 
 const { FlightStore, FlightEditor, StartAttempt, sayChanges, ...intents } = load(

@@ -26,7 +26,10 @@ import org.springframework.http.HttpStatus;
 public enum MissionProblemCode implements ProblemCode {
 
   /** The selected template revision is unavailable to the mission draft. */
-  MISSION_TEMPLATE_STALE;
+  MISSION_TEMPLATE_STALE,
+
+  /** The mission is completed or cancelled and takes no such change any more. */
+  MISSION_FINISHED;
 
   /**
    * Returns the wire code for a mission planning failure.
@@ -39,7 +42,7 @@ public enum MissionProblemCode implements ProblemCode {
   }
 
   /**
-   * Returns the conflict status for an unavailable template revision.
+   * Returns the conflict status every mission planning failure has.
    *
    * @return the HTTP status carried by the problem
    */

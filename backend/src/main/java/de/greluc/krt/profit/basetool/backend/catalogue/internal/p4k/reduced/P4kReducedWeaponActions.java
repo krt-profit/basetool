@@ -25,10 +25,12 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponHeat;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.stream.IntStream;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import tools.jackson.databind.JsonNode;
@@ -96,8 +98,17 @@ final class P4kReducedWeaponActions {
   /** The field of a child entry and of a wrapping node naming the child. */
   private static final String WEAPON_ACTION = "weaponAction";
 
+  /** What the paths of a row begin with. */
+  private static final String DATASET = "weaponActions.";
+
   /** The path of a node's payload in a row. */
-  private static final String PAYLOAD = "weaponActions.actionNodes.kind.value";
+  private static final String PAYLOAD = DATASET + "actionNodes.kind.value";
+
+  /** The field of a row naming the node of its aim action. */
+  private static final String AIM_ACTION = "aimAction";
+
+  /** The field of a row naming the nodes of its fire actions. */
+  private static final String FIRE_ACTIONS = "fireActions";
 
   /** The paths of a payload's links to the node's children. */
   private static final Set<String> CHILD_LINKS =
@@ -159,14 +170,14 @@ final class P4kReducedWeaponActions {
   static Read read(@NotNull JsonNode row) {
     P4kReducedWeaponActions actions = new P4kReducedWeaponActions(row);
     List<Integer> fireRoots = new ArrayList<>();
-    P4kReducedCells.list(row.get("fireActions"))
+    P4kReducedCells.list(row.get(FIRE_ACTIONS))
         .forEach(root -> fireRoots.add(P4kReducedCells.integer(root)));
     List<P4kItemStats.FireAction> fireActions = new ArrayList<>();
     P4kReducedGraphWalk<Integer> fireModes = new P4kReducedGraphWalk<>(GRAPH);
     fireRoots.forEach(root -> actions.expand(root, fireModes, fireActions));
     List<Integer> order = new ArrayList<>();
     P4kReducedGraphWalk<Integer> reach = new P4kReducedGraphWalk<>(GRAPH);
-    actions.walk(P4kReducedCells.integer(row.get("aimAction")), reach, order);
+    actions.walk(P4kReducedCells.integer(row.get(AIM_ACTION)), reach, order);
     fireRoots.forEach(root -> actions.walk(root, reach, order));
     List<WeaponFireModeKind> modeKinds = new ArrayList<>(fireRoots.size());
     Map<Integer, P4kItemStats.Tool> modeTools = new HashMap<>();
@@ -193,11 +204,39 @@ final class P4kReducedWeaponActions {
    * @return {@code false} when a cell other than a value of one action cannot be read
    */
   static boolean isPlaced(@NotNull JsonNode row) {
-    return P4kReducedCells.unreadable(row, "weaponActions").stream()
+    return P4kReducedStatForms.unusable(P4kReducedItemStats.Paths.WEAPON_ACTIONS, row).stream()
         .allMatch(path ->
             !path.equals(PAYLOAD)
                 && P4kReducedCells.isWithin(path, PAYLOAD)
                 && CHILD_LINKS.stream().noneMatch(link -> P4kReducedCells.isWithin(path, link)));
+  }
+
+  /**
+   * Lists the links of a row to an action node it does not have.
+   *
+   * @param row the {@code configurations.weaponActions} row
+   * @return the paths, that of a node's payload for a link to a child
+   */
+  @NotNull
+  static Set<String> linksToNoNode(@NotNull JsonNode row) {
+    P4kReducedWeaponActions actions = new P4kReducedWeaponActions(row);
+    Set<String> paths = new HashSet<>();
+    if (actions.isBeyondNodes(P4kReducedCells.integer(row.get(AIM_ACTION)))) {
+      paths.add(DATASET + AIM_ACTION);
+    }
+    if (P4kReducedCells.list(row.get(FIRE_ACTIONS)).stream()
+        .map(P4kReducedCells::integer)
+        .anyMatch(actions::isBeyondNodes)) {
+      paths.add(DATASET + FIRE_ACTIONS);
+    }
+    if (IntStream.range(0, actions.nodes.size())
+        .mapToObj(actions::kind)
+        .filter(Objects::nonNull)
+        .flatMap(kind -> children(kind).stream())
+        .anyMatch(actions::isBeyondNodes)) {
+      paths.add(PAYLOAD);
+    }
+    return paths;
   }
 
   /**
@@ -553,11 +592,15 @@ final class P4kReducedWeaponActions {
    */
   @Nullable
   private JsonNode kind(@Nullable Integer index) {
-    if (index == null || index < 0 || index >= nodes.size()) {
+    if (index == null || isBeyondNodes(index)) {
       return null;
     }
     JsonNode kind = P4kReducedCells.value(nodes.get(index).get("kind"));
     return kind.isObject() && P4kReducedCells.text(kind.get(TYPE)) != null ? kind : null;
+  }
+
+  private boolean isBeyondNodes(@Nullable Integer index) {
+    return index != null && (index < 0 || index >= nodes.size());
   }
 
   /**

@@ -413,7 +413,7 @@ Every hangar mutation in this table — by the owner, by an admin on another mem
 
 ³ Backend only: the one UI control that calls it (`/ship-data`, „Alle unfitted") is `hasRole('ADMIN')` in the frontend, so an Officer has no button for it.
 
-² The unit tab „Org-Einheit <Kürzel>" of the hangar (a page of its own called „Org-Einheitsübersicht" until 2026-10-03, „Staffelübersicht" before that) spans **all** visible org units: without an actively pinned unit a Member sees the ships of all their own Staffeln and SKs, a Bereichsleitung additionally those of the subordinate units of their Bereich (REQ-ORG-015), and an OL member **every** ship in the system — including the ownerless ships of members entirely without an org unit (`owningOrgUnit == null`); this OL extension is read-only and limited to this one overview (ADR-0048). With a pinned unit the overview shows only that unit for every caller. The per-ship breakdown (owner/location/fitted, the chevron that opens a ship type's owner rows) needs officer reach in the ship's owning unit (REQ-SEC-015; Admin sees all) — a caller without it sees only the counters and the readiness bar. Held concept ships count in no type row; everyone who sees the tab sees them in the box „Nicht flugbereit" below the type table, whose owner rows take the same officer reach (REQ-HANGAR-001, -003). A loaner counts as a ship of its type in its own org unit; its owner row, under the same officer reach, carries the chip „Loaner" and never names the type that grants it.
+² The unit tab „Org-Einheit <Kürzel>" of the hangar (a page of its own called „Org-Einheitsübersicht" until 2026-10-03, „Staffelübersicht" before that) spans **all** visible org units: without an actively pinned unit a Member sees the ships of all their own Staffeln and SKs, a Bereichsleitung additionally those of the subordinate units of their Bereich (REQ-ORG-015), and an OL member **every** ship in the system — including the ownerless ships of members entirely without an org unit (`owningOrgUnit == null`); this OL extension is read-only and holds for two reads only, this overview and the reputation tab „Org-Einheit“ (REQ-REP-007, ADR-0048). With a pinned unit the overview shows only that unit for every caller. The per-ship breakdown (owner/location/fitted, the chevron that opens a ship type's owner rows) needs officer reach in the ship's owning unit (REQ-SEC-015; Admin sees all) — a caller without it sees only the counters and the readiness bar. Held concept ships count in no type row; everyone who sees the tab sees them in the box „Nicht flugbereit" below the type table, whose owner rows take the same officer reach (REQ-HANGAR-001, -003). A loaner counts as a ship of its type in its own org unit; its owner row, under the same officer reach, carries the chip „Loaner" and never names the type that grants it.
 
 ### 3.2a Data protection: export, erasure, name search (REQ-SEC-058/060/061/062)
 
@@ -947,7 +947,8 @@ OL seat (REQ-ROLE-005) does not count.
 > records who *did* something stays where it happened (REQ-SEC-046), the Discord identity is
 > re-linked in Keycloak, and the duplicate's row **and** its Keycloak user are removed. It refuses
 > rather than guesses: self-consolidation, the acting admin's own account, a target that is not
-> active, a target carrying a *different* Discord identity, two bank ledgers, or a stale version are
+> active, a target carrying a *different* Discord identity, two bank ledgers, a settled operation both
+> accounts have a part in, or a stale version are
 > each a `409`. While the duplicate is still `PENDING` the approval queue's cheaper „Verknüpfen“
 > (REQ-SEC-026) does the same job in one click and without a belongings move — this action exists
 > because approving the row takes that one away.
@@ -1329,8 +1330,22 @@ show it. ² Also the `Catalogue Curator`, as today (REQ-SEC-095).
 > **In progress** ([`hangar-loadouts.md`](docs/specs/hangar-loadouts.md),
 > [`loadout-calculator.md`](docs/specs/loadout-calculator.md)). Built: the owner creates, reads, equips,
 > copies, renames, links, activates, calculates and deletes the loadouts of an own ship, moves its parts between slots and writes private notes on them
-> (`/api/v1/loadouts/**`, `isAuthenticated()`,
-> the caller from the token); another member's ship or loadout answers `404`. Every signed-in member looks
+> (`/api/v1/loadouts/**`, the page `/hangar/ships/{shipId}/loadouts`, `isAuthenticated()`,
+> the caller from the token); another member's ship or loadout answers `404`. The owner shares an own
+> loadout by code and ends the share (`/api/v1/loadouts/{loadoutId}/share`, `isAuthenticated()`), and an
+> admin lists, sets and lifts sharing bans (`/api/v1/loadouts/sharing-bans`, `ADMIN`). Every signed-in member with the code reads a shared loadout
+> and takes it over onto an own ship of the same type (`/api/v1/loadouts/shared`, the page `/loadouts/code/{code}`, `isAuthenticated()`);
+> only an admin reads the owner there. The same member may report it
+> (`/api/v1/loadouts/shared/reports`, `isAuthenticated()`); an admin lists and closes the reports and ends
+> any share (`/api/v1/loadouts/reported-shares`, `ADMIN`). An admin reads the loadouts of a member without
+> anything about notes and deletes one (`/api/v1/loadouts/members/{memberId}/**`, in the member hangar, `ADMIN`). Officer reach in a ship's unit reads its active loadout
+> without name, link, acquisition and notes (`/api/v1/loadouts/unit-ships/**`, `HANGAR_READ`, `HANGAR_WRITE` or `ADMIN`).
+> Managers and registered participants of an open mission read the loadouts of its assigned ships in the same way
+> (`/api/v1/loadouts/missions/{missionId}/**`, `isAuthenticated()`, `404` for everyone else). The owner reports a wrong value of an own loadout
+> (`/api/v1/loadouts/{loadoutId}/value-reports`, `isAuthenticated()`), and an admin lists and closes these
+> reports (`/api/v1/loadouts/reported-values`, `ADMIN`), both on the page `/admin/loadout-reports`. The owner of a ship on a mission's roster chooses its loadout for the
+> mission (`/api/v1/missions/{missionId}/units/{unitId}/loadout`, `isAuthenticated()`); a unit without a ship
+> of the caller answers `404`, for managers and admins as well. Every signed-in member looks
 > up a share code (`/api/v1/share-codes/lookup`, `isAuthenticated()`, 30 a minute per member,
 > REQ-TRADE-090). The other rows are the
 > target the implementing slices pin in the authorization golden (`authorization-matrix.txt`,

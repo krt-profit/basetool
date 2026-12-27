@@ -148,6 +148,7 @@ class DataExportEndStateTest {
   private Ship ship;
   private InventoryItem subjectItem;
   private RefineryOrder subjectRefineryOrder;
+  private UUID subjectUnit;
   private OwnActSeeds ownActs;
 
   @Test
@@ -165,6 +166,7 @@ class DataExportEndStateTest {
     seedImportNamesAndPayouts();
     seedReputation();
     seedLoadout();
+    seedLoadoutReports();
     seedShare();
     entityManager.flush();
     entityManager.clear();
@@ -549,9 +551,49 @@ class DataExportEndStateTest {
         "INSERT INTO ship_active_loadout (ship_id, loadout_id, marked_at) VALUES (?, ?, now())",
         ship.getId(),
         loadout);
+    jdbc.update("UPDATE mission_unit SET ship_id = ? WHERE id = ?", ship.getId(), subjectUnit);
+    jdbc.update(
+        "INSERT INTO mission_unit_loadout_choice (mission_unit_id, ship_id, loadout_id)"
+            + " VALUES (?, ?, ?)",
+        subjectUnit,
+        ship.getId(),
+        loadout);
   }
 
-  /** Seeds one running share of the subject and one of the other member. */
+  /** Seeds a report the subject made, one about the subject's share and one about a value. */
+  private void seedLoadoutReports() {
+    String shareReport =
+        "INSERT INTO loadout_share_report (id, loadout_id, reported_name, ship_type_name, owner_id,"
+            + " reporter_id, report_text, reported_at, closed_at, outcome)"
+            + " VALUES (?, ?, ?, 'Zzz Export Hull', ?, ?, ?, now(), ";
+    jdbc.update(
+        shareReport + "NULL, NULL)",
+        UUID.randomUUID(),
+        UUID.randomUUID(),
+        "Loadout von " + OTHER,
+        other.getId(),
+        subject.getId(),
+        "Gemeldet von einem Freund von " + OTHER);
+    jdbc.update(
+        shareReport + "now(), 'CONFIRMED')",
+        UUID.randomUUID(),
+        UUID.randomUUID(),
+        "Loadout für " + OTHER,
+        subject.getId(),
+        other.getId(),
+        "Text von " + HIDDEN);
+    jdbc.update(
+        "INSERT INTO loadout_value_report (id, ship_type_id, ship_type_name, value_kind,"
+            + " build_version, formula_version, calculated, shown, setup, report_text, reporter_id,"
+            + " reported_at, closed_at, outcome) VALUES (?, ?, 'Zzz Export Hull', 'NOMINAL_DPS',"
+            + " '4.8.0-live.1', 2, 100, 90, '{}', ?, ?, now(), now(), 'REJECTED')",
+        UUID.randomUUID(),
+        shipType.getId(),
+        "Gemessen mit " + OTHER,
+        subject.getId());
+  }
+
+  /** Seeds a running share and a sharing ban of the subject and of the other member. */
   private void seedShare() {
     Map.of("R1KQ2M9X0D", subject.getId(), "7ZZZZZZZZZ", other.getId())
         .forEach((code, owner) -> {
@@ -563,6 +605,7 @@ class DataExportEndStateTest {
               code,
               UUID.randomUUID(),
               owner);
+          jdbc.update("INSERT INTO sharing_ban (user_id) VALUES (?)", owner);
         });
   }
 
@@ -827,6 +870,13 @@ class DataExportEndStateTest {
         subject.getId(),
         UUID.randomUUID());
     jdbc.update(
+        "INSERT INTO exchange_keyed_write (id, user_id, client_id, idempotency_key, content_hash,"
+            + " result) VALUES (?, ?, 'zzz-export-client', 'request-1', ?, ?)",
+        UUID.randomUUID(),
+        subject.getId(),
+        "a".repeat(64),
+        "{\"applied\":1}");
+    jdbc.update(
         "INSERT INTO exchange_name_withholding (user_id, withhold_name) VALUES (?, TRUE)",
         subject.getId());
     jdbc.update(
@@ -903,6 +953,7 @@ class DataExportEndStateTest {
     jdbc.update(
         "INSERT INTO mission_managers (mission_id, user_id) VALUES (?, ?)", owned, other.getId());
     UUID unit = UUID.randomUUID();
+    subjectUnit = unit;
     jdbc.update(
         "INSERT INTO mission_unit (id, mission_id, name, high_value_unit, version,"
             + " responsible_user_id, ship_type_id, note) VALUES (?, ?, ?, TRUE, 0, ?, ?, ?)",

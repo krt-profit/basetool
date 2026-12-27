@@ -118,6 +118,23 @@ final class P4kReducedRecords {
   /** The default loadouts of ships and vehicles. */
   static final String LOADOUTS = "loadouts";
 
+  /** The fields every port states besides its name. */
+  private static final List<String> PORT_FIELDS =
+      List.of(
+          "source",
+          "minSize",
+          "maxSize",
+          "types",
+          "flags",
+          "mountFlags",
+          "visibility",
+          "portTags",
+          "requiredTags",
+          "displayNameKey",
+          "itemGuid",
+          "unresolved",
+          "ports");
+
   /** The facility configurations, among them the cargo grids. */
   static final String FACILITIES = "configurations.facilities";
 
@@ -135,6 +152,12 @@ final class P4kReducedRecords {
 
   /** The field of a cargo-facts row holding its ship's GUID. */
   private static final String SHIP_GUID = "shipGuid";
+
+  /** The field naming the record index of a row's ship. */
+  private static final String SHIP_INDEX = "shipRecordIndex";
+
+  /** The field of a cargo object listing its mounted grids. */
+  private static final String CARGO_MOUNTS = "mounts";
 
   /** The datasets an item's stats come from, each row keyed by {@value #OWNER}. */
   static final List<String> ITEM_STATS =
@@ -697,18 +720,106 @@ final class P4kReducedRecords {
   }
 
   /**
+   * States a ship's cargo by purpose as p4kx 0.5.7 writes it, every value of origin {@code
+   * UNENCRYPTED}, and clears its mounts.
+   *
+   * @param root the envelope
+   * @param ship the ship's GUID
+   * @param freight the normal cargo in SCU, or {@code null} for an incomplete one
+   * @param crafting the workbench storage in SCU, or {@code null} for an incomplete one
+   * @param mining the mining storage in SCU, or {@code null} for an incomplete one
+   * @param installed every grid together in SCU
+   * @return the cargo object, to vary
+   */
+  @NotNull
+  static ObjectNode cargoByPurpose(
+      @NotNull ObjectNode root,
+      @NotNull UUID ship,
+      @Nullable Double freight,
+      @Nullable Double crafting,
+      @Nullable Double mining,
+      double installed) {
+    ObjectNode cargo = cargo(root, ship);
+    readCell(cargo, "scu").put(VALUE, installed);
+    cargo.put("scuComplete", true).put("unresolvedLoadout", false);
+    cargo.putArray(CARGO_MOUNTS);
+    cargoRole(cargo, "freight", freight);
+    cargoRole(cargo, "crafting", crafting);
+    cargoRole(cargo, "mining", mining);
+    return cargo;
+  }
+
+  /**
+   * States the capacity of one purpose.
+   *
+   * @param cargo the cargo object
+   * @param role the role's field
+   * @param scu the capacity in SCU, or {@code null} for an incomplete one
+   */
+  private static void cargoRole(
+      @NotNull ObjectNode cargo, @NotNull String role, @Nullable Double scu) {
+    cargo.putObject(role).put("scu", scu).put("complete", scu != null).put(ENCRYPTED, false);
+  }
+
+  /**
+   * Adds a cargo grid to the mounts of a ship's cargo.
+   *
+   * @param root the envelope
+   * @param ship the ship's GUID
+   * @param purpose the grid's purpose, or {@code null} for an unreadable one
+   * @param port the positions from the top level of the loadout down to the port
+   * @return the mount, to vary
+   */
+  @NotNull
+  static ObjectNode cargoMount(
+      @NotNull ObjectNode root, @NotNull UUID ship, @Nullable String purpose, int... port) {
+    ObjectNode mount = ((ArrayNode) cargo(root, ship).get(CARGO_MOUNTS)).addObject();
+    portPosition(mount, root, ship, port);
+    if (purpose == null) {
+      mount.putObject("purpose").put(STATE, "unreadable").putNull(VALUE).putNull(ENCRYPTED);
+    } else {
+      readCell(mount, "purpose").put(VALUE, purpose);
+    }
+    return mount;
+  }
+
+  /**
+   * Writes the place of a port of a ship's loadout.
+   *
+   * @param holder receives the {@code position} cell
+   * @param root the envelope
+   * @param ship the ship's GUID
+   * @param port the positions from the top level of the loadout down to the port
+   */
+  private static void portPosition(
+      @NotNull ObjectNode holder, @NotNull ObjectNode root, @NotNull UUID ship, int... port) {
+    ObjectNode position = readCell(holder, "position").putObject(VALUE);
+    position.put("loadoutRecordIndex", shipRecordIndex(root, ship));
+    ArrayNode ordinals = position.putArray("portOrdinals");
+    for (int ordinal : port) {
+      ordinals.add(ordinal);
+    }
+  }
+
+  private static long shipRecordIndex(@NotNull ObjectNode root, @NotNull UUID ship) {
+    return value(row(root, SHIP_FACTS, SHIP_GUID, ship.toString()).get(SHIP_INDEX)).asLong();
+  }
+
+  /**
    * Mounts a facility on a ship, as a loadout placement of origin {@code UNENCRYPTED}.
    *
    * @param root the envelope
    * @param ship the ship's GUID
    * @param owner the GUID of the facility's physical owner
    * @param ordinal the facility component's ordinal on its owner
+   * @param port the positions from the top level of the loadout down to the port
    */
   static void mountFacility(
-      @NotNull ObjectNode root, @NotNull UUID ship, @NotNull UUID owner, int ordinal) {
+      @NotNull ObjectNode root, @NotNull UUID ship, @NotNull UUID owner, int ordinal, int... port) {
     ObjectNode row = rows(root, FACILITY_MOUNTS).addObject();
     readCell(row, SHIP_GUID).put(VALUE, ship.toString());
-    row.putObject("source").put("kind", "loadout");
+    readCell(row, SHIP_INDEX).put(VALUE, shipRecordIndex(root, ship));
+    portPosition(row.putObject("source").put("kind", "loadout"), root, ship, port);
     ObjectNode facility =
         row.putArray("configurations").addObject().put("kind", "facility").putObject("owner");
     readCell(facility, OWNER).put(VALUE, owner.toString());
@@ -855,6 +966,20 @@ final class P4kReducedRecords {
       }
     }
     throw new IllegalArgumentException("No port " + name);
+  }
+
+  /**
+   * Adds a port with nothing but its name.
+   *
+   * @param holder a {@code loadouts} row or a port
+   * @param name the port's name
+   * @return the port
+   */
+  @NotNull
+  static ObjectNode addPort(@NotNull ObjectNode holder, @NotNull String name) {
+    ObjectNode port = ports(holder).addObject();
+    PORT_FIELDS.forEach(port::putNull);
+    return port.put("name", name);
   }
 
   /**
@@ -1065,6 +1190,33 @@ final class P4kReducedRecords {
   @NotNull
   static ObjectNode blueprint(@NotNull ObjectNode root, @NotNull UUID guid) {
     return row(root, BLUEPRINTS, GUID, guid.toString());
+  }
+
+  /**
+   * Appends a copy of a blueprint, its definition, its presentation and its tiers, under another
+   * GUID, class name and record index.
+   *
+   * @param root the envelope
+   * @param from the GUID of the blueprint to copy
+   * @param to the copy's GUID
+   * @param className the copy's class name
+   */
+  static void copyBlueprint(
+      @NotNull ObjectNode root, @NotNull UUID from, @NotNull UUID to, @NotNull String className) {
+    long index = 1;
+    for (JsonNode row : rows(root, BLUEPRINTS)) {
+      index = Math.max(index, value(row.get("recordIndex")).asLong() + 1);
+    }
+    for (String path : List.of(BLUEPRINT_PRESENTATION, BLUEPRINT_TIERS)) {
+      for (ObjectNode row : blueprintRows(root, path, from)) {
+        ObjectNode copy = row.deepCopy();
+        ((ObjectNode) value(copy.get("blueprint"))).put("recordIndex", index);
+        rows(root, path).add(copy);
+      }
+    }
+    copy(root, BLUEPRINTS, GUID, from.toString(), to.toString())
+        .put(CLASS_NAME, className)
+        .put("recordIndex", index);
   }
 
   /**

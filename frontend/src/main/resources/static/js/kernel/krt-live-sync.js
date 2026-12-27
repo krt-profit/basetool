@@ -28,8 +28,11 @@ function containerSelector(sectionValue) {
     return sectionValue && sectionValue.container ? sectionValue.container : null;
 }
 
+/** A question holds no edit, so it is none of the dialogs that hold a refresh back. */
+const EDIT_DIALOGS = '.krt-modal-overlay:not(.krt-confirm-overlay)';
+
 function anyModalOpen() {
-    return Array.prototype.some.call(document.querySelectorAll('.krt-modal-overlay'), (o) => {
+    return Array.prototype.some.call(document.querySelectorAll(EDIT_DIALOGS), (o) => {
         return window.getComputedStyle(o).display !== 'none';
     });
 }
@@ -365,9 +368,11 @@ function createReceiver(cfg) {
         return signalSections.indexOf(sectionKey) < 0;
     });
 
-    /** @type {Record<string, boolean>} */
+    /** The number of the latest change; a waiting section holds the number of its own latest one. */
+    let latestChange = 0;
+    /** @type {Record<string, number>} */
     const pendingNow = {};
-    /** @type {Record<string, boolean>} */
+    /** @type {Record<string, number>} */
     const deferred = {};
     /** @type {number | null} */
     let timer = null;
@@ -462,13 +467,14 @@ function createReceiver(cfg) {
     }
 
     function deferAllVisibleSections() {
+        latestChange += 1;
         let anyVisible = false;
         allSections.forEach((sectionKey) => {
             const sel = sectionContainers[sectionKey];
             if (!sel || !document.querySelector(sel)) {
                 return;
             }
-            deferred[sectionKey] = true;
+            deferred[sectionKey] = latestChange;
             anyVisible = true;
         });
         if (anyVisible) {
@@ -478,16 +484,16 @@ function createReceiver(cfg) {
 
     function flushTimer() {
         timer = null;
-        const keys = Object.keys(pendingNow);
-        keys.forEach((k) => {
+        const due = Object.entries(pendingNow);
+        due.forEach(([k]) => {
             delete pendingNow[k];
         });
         /** @type {string[]} */
         const ready = [];
         let nowDeferred = false;
-        keys.forEach((k) => {
+        due.forEach(([k, change]) => {
             if (sectionBusy(k)) {
-                deferred[k] = true;
+                deferred[k] = change;
                 nowDeferred = true;
             } else {
                 delete deferred[k];
@@ -503,7 +509,7 @@ function createReceiver(cfg) {
 
     /** @param {string} sectionKey the section to re-render after the coalescing delay */
     function schedule(sectionKey) {
-        pendingNow[sectionKey] = true;
+        pendingNow[sectionKey] = latestChange;
         if (!timer) {
             timer = setTimeout(flushTimer, coalesceMs + Math.random() * coalesceMs);
         }
@@ -515,6 +521,7 @@ function createReceiver(cfg) {
             Array.isArray(incomingSections) && incomingSections.length
                 ? incomingSections
                 : allSections;
+        latestChange += 1;
         let anyDeferred = false;
         keys.forEach((sectionKey) => {
             const sel = sectionContainers[sectionKey];
@@ -522,7 +529,7 @@ function createReceiver(cfg) {
                 return;
             }
             if (sectionBusy(sectionKey)) {
-                deferred[sectionKey] = true;
+                deferred[sectionKey] = latestChange;
                 anyDeferred = true;
             } else {
                 schedule(sectionKey);
@@ -531,6 +538,24 @@ function createReceiver(cfg) {
         if (anyDeferred) {
             showPill();
         }
+    }
+
+    /**
+     * Notes which changes a re-render the page starts by itself covers: those known when it starts.
+     *
+     * @returns {(refreshed: string[]) => void} drops the covered changes of the sections that were
+     *     re-rendered; a change that arrived meanwhile stays
+     */
+    function beginRefresh() {
+        const covered = latestChange;
+        return (refreshed) => {
+            refreshed.forEach((sectionKey) => {
+                for (const waiting of [pendingNow, deferred]) {
+                    if (waiting[sectionKey] <= covered) delete waiting[sectionKey];
+                }
+            });
+            hidePillIfEmpty();
+        };
     }
 
     /** @type {NonNullable<KrtReceiverConfig['events']>} */
@@ -588,7 +613,7 @@ function createReceiver(cfg) {
         retarget(cfg.topic);
     }
 
-    return { apply, retarget };
+    return { apply, beginRefresh, retarget };
 }
 
 /** @type {KrtLiveSyncApi} */

@@ -21,12 +21,12 @@
 
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtHtml } from '/js/kernel/krt-html.js';
+import { askLast } from '/js/kernel/last-wish.js';
 import { flightAt } from '/js/traderoute/browser-flight.js';
 import { openEntry } from '/js/traderoute/flight-entry.js';
 import { sayChanges } from '/js/traderoute/flight-following.js';
 import { flyRoute, sayNotStarted } from '/js/traderoute/flight-start.js';
 import { hiddenText, wordText } from '/js/traderoute/flight-text.js';
-import { askLast } from '/js/traderoute/last-wish.js';
 import { flightMapUrl } from '/js/traderoute/map-route-address.js';
 import { memberFlight } from '/js/traderoute/member-flight.js';
 import {
@@ -233,7 +233,7 @@ export class MissionFlight {
      *
      * @param {string} what what it opens
      * @param {string | undefined} unitId the unit whose card holds the button, none for the opened plan
-     * @returns {import('/js/traderoute/last-wish.js').Wish} the wish
+     * @returns {import('/js/kernel/last-wish.js').Wish} the wish
      */
     wish(what, unitId) {
         return { what, of: this.routeId, from: unitId && CREW, unitId };

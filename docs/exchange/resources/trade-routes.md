@@ -183,9 +183,10 @@ hangar ship needs scope `exchange.hangar.read`, otherwise `403 SCOPE_MISSING`.
 
 `request` shows what the job computes, every reference by `bt`; sent again, it starts the same
 job. The exception is `frozenShipValues: true`: a ship then counts with the values it was shared
-with, and `request` names only its type and, where known, its drive. Sent again, that request would
-be computed with the type's own values, so go on with an [edit step](trade-route-editing.md) that
-names the job as its `base` and sends no `request`; it keeps the values.
+with, and `request` names only its type and, where known, the drive it flies with: the one chosen for
+it, otherwise the one it was shared with. Sent again, that request would be computed with the type's
+own values, so go on with an [edit step](trade-route-editing.md) that names the job as its `base` and
+sends no `request`; it keeps the values.
 
 `result.routes` holds the best route at index 0 and, for a search, up to four alternatives.
 `routes` is empty when nothing fits; `refusal` then holds the code that says why, or `null` when the

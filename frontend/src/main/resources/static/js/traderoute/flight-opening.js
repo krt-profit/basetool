@@ -19,6 +19,7 @@
 
 /** Opens the member's own flight in the full-screen layer (REQ-TRADE-155). */
 
+import { askLast, ReadFailure } from '/js/kernel/last-wish.js';
 import { showFrontendErrorToast } from '/js/kernel/toast.js';
 import { answerWithin } from '/js/traderoute/answer-time.js';
 import { timers } from '/js/traderoute/browser-flight.js';
@@ -26,7 +27,6 @@ import { showEnd } from '/js/traderoute/flight-end.js';
 import { flightHeading } from '/js/traderoute/flight-head.js';
 import { openFlight } from '/js/traderoute/flight-layer.js';
 import { flightTools } from '/js/traderoute/flight-tools.js';
-import { askLast, ReadFailure } from '/js/traderoute/last-wish.js';
 import { memberFlight } from '/js/traderoute/member-flight.js';
 import { FLIGHT_HASH } from '/js/traderoute/route-address.js';
 import { routeText } from '/js/traderoute/route-text.js';

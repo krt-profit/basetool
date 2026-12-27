@@ -188,7 +188,10 @@ state.
 
 A retry under the same key within the hour gets the first answer. A choice made in the meantime,
 in the Basetool or by another installation, answers `409 HOME_LOCATION_ALREADY_CHOSEN`: read the
-patch change again and take the server's result.
+patch change again and take the server's result. The choice waits at most 1.5 seconds while a patch
+change is being recorded and then answers `409 PESSIMISTIC_LOCK`; it waits as long for a ship of the
+member another change holds and then answers `409 HANGAR_LOANERS_BUSY`. Nothing moved in either
+case: retry the same request under the same key after a few seconds.
 
 ## Pushing against what a patch change removed
 
@@ -229,7 +232,9 @@ names it for no entry. Every other gone entry stays `NOT_PERMITTED`.
 | `400 SCHEMA_INVALID` | The choice names no location or no `patchChange`, or one of them is no id. |
 | `400 HOME_LOCATION_NOT_OFFERED` | The location is not one of the home locations on offer; nothing moved. |
 | `403 SCOPE_MISSING` | Reading without `exchange.patch.read`, or choosing without `exchange.patch.write`. |
+| `409 HANGAR_LOANERS_BUSY` | Another change holds one of the member's ships while the choice would move them; nothing moved. Retry the same request under the same key after a few seconds. |
 | `409 HOME_LOCATION_ALREADY_CHOSEN` | The member chose in this phase already, anywhere; the choice is final. |
 | `409 HOME_LOCATION_NOT_ASKED` | No open phase asks the member: none is open, an admin ended it, or the account was created after the live time. |
 | `409 HOME_LOCATION_PHASE_CHANGED` | Another phase is open than the one `patchChange` names, after a later patch change asked again; nothing moved. Read the patch change again. |
+| `409 PESSIMISTIC_LOCK` | A patch change is being recorded, or a home-location phase ended, right now; nothing moved. Retry the same request under the same key after a few seconds. |
 | `409 RELOCATION_PENDING` | Not from this resource: a change set on the stock or ship feeds that writes a locked lot or ship while the member is `PENDING` ([errors](../errors.md#request-errors)). |

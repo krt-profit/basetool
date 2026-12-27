@@ -45,8 +45,12 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param crewSize the crew the type seats ({@code crew_max})
  * @param mass the mass in kilograms ({@code mass})
  * @param hullHealth the hull's health ({@code health})
- * @param cargoScu the cargo capacity in SCU ({@code scu})
- * @param cargoContainerScu the container sizes the cargo grids take ({@code cargo_container_scu})
+ * @param cargoScu the normal cargo capacity in SCU ({@code scu}), without a value while only the
+ *     installed total is known
+ * @param installedScu the capacity of every cargo grid together ({@code installed_scu})
+ * @param craftingScu the storage of workbenches and fabricators ({@code crafting_scu})
+ * @param miningScu the storage of mined material ({@code mining_scu})
+ * @param cargoContainerScu the container sizes the freight grids take ({@code cargo_container_scu})
  * @param itemPortTags the tags the type offers its item ports ({@code item_port_tags})
  * @param requiredItemTags the tags an item must carry to fit the type ({@code required_item_tags})
  * @param paints every paint that fits the type
@@ -72,6 +76,9 @@ public record CatalogueShipFacts(
     @NotNull CatalogueAttested<Double> mass,
     @NotNull CatalogueAttested<Double> hullHealth,
     @NotNull CatalogueAttested<BigDecimal> cargoScu,
+    @NotNull CatalogueAttested<BigDecimal> installedScu,
+    @NotNull CatalogueAttested<BigDecimal> craftingScu,
+    @NotNull CatalogueAttested<BigDecimal> miningScu,
     @NotNull CatalogueAttested<List<Double>> cargoContainerScu,
     @NotNull CatalogueAttested<List<String>> itemPortTags,
     @NotNull CatalogueAttested<List<String>> requiredItemTags,

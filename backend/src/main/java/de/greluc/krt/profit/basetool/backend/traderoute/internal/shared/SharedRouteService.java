@@ -100,18 +100,22 @@ public class SharedRouteService implements MemberRoutes {
   }
 
   /**
-   * Shares a copy of a route. Every call makes a new copy with a new code.
+   * Shares a copy of a route. Every call makes a new copy with a new code. The member's sharing
+   * lock comes first, since the new row refers to the account (REQ-SEC-046).
    *
    * @param owner the member and the channel a computed route was found through
    * @param request the route and its name
    * @return the share
    * @throws TradeRouteProblemException when the member has no such computed route
+   * @throws de.greluc.krt.profit.basetool.backend.sharing.api.SharingRefusedException when the
+   *     member is banned from sharing
    */
   @NotNull
   @Transactional
   public SharedRouteSummary share(
       @NotNull JobOwner owner, @NotNull SharedRouteCreateRequest request) {
     UUID memberId = owner.memberId();
+    codes.lockForShare(memberId);
     SharedRoute route = new SharedRoute();
     route.setUserId(memberId);
     route.setName(request.name());
@@ -150,7 +154,8 @@ public class SharedRouteService implements MemberRoutes {
   }
 
   /**
-   * Ends everything a member shares, for a sharing ban.
+   * Ends everything a member shares, for a sharing ban. Every code of the member ends, also one
+   * whose route is gone. The routes are locked before their codes, as when one share ends.
    *
    * @param memberId the member
    * @return how many shares ended
@@ -158,8 +163,14 @@ public class SharedRouteService implements MemberRoutes {
   @Transactional
   int endAll(@NotNull UUID memberId) {
     List<SharedRoute> own = routes.lockAllOwn(memberId);
-    own.forEach(route -> end(route, sizeOf(route).with("cause", CAUSE_SHARING_BAN)));
-    return own.size();
+    int ended = codes.endAll(ShareKind.ROUTE, memberId).size();
+    routes.deleteAll(own);
+    own.forEach(route ->
+        announce(
+            route,
+            TradeRouteAuditEventType.SHARED_ROUTE_REVOKED,
+            sizeOf(route).with("cause", CAUSE_SHARING_BAN)));
+    return ended;
   }
 
   private void end(@NotNull SharedRoute route, @NotNull AuditDetails details) {

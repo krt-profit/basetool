@@ -445,7 +445,7 @@
             </div>
             </div>
             <div class="krt-modal-foot">
-                <button type="button" class="btn btn-ghost" data-trigger="inv-admin-close-bookout" th:text="#{inventory.bookout.cancel}">Abbrechen</button>
+                <button type="button" class="btn btn-ghost" autofocus data-trigger="inv-admin-close-bookout" th:text="#{inventory.bookout.cancel}">Abbrechen</button>
                 <button type="submit" id="bookOutSubmitBtn" class="btn btn--cta"
                         th:data-text-discard="#{inventory.bookout.btn.discard}"
                         th:data-text-sell="#{inventory.bookout.btn.sell}"
@@ -637,7 +637,6 @@
         removed: /*[[#{inventory.note.success.removed}]]*/ 'Notiz entfernt',
         forbidden: /*[[#{inventory.note.error.forbidden}]]*/ 'Keine Berechtigung',
         conflict: /*[[#{inventory.note.error.conflict}]]*/ 'Konflikt, bitte neu laden',
-        tooLong: /*[[#{inventory.note.error.tooLong}]]*/ 'Notiz zu lang',
         generic: /*[[#{inventory.note.error.generic}]]*/ 'Fehler beim Speichern der Notiz',
         add: /*[[#{inventory.note.add}]]*/ 'Notiz hinzuf\u00fcgen',
         edit: /*[[#{inventory.note.edit}]]*/ 'Notiz bearbeiten',

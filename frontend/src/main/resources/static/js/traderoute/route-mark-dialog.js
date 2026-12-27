@@ -20,9 +20,10 @@
 /** The dialogs that mark a trade and find another way for it (REQ-TRADE-059, REQ-TRADE-060). */
 
 import { krtHtml } from '/js/kernel/krt-html.js';
+import { askLast, tellFailure } from '/js/kernel/last-wish.js';
+import { openOwnDialog as openDialog } from '/js/kernel/own-dialog.js';
 import { showFrontendSuccessToast } from '/js/kernel/toast.js';
-import { askLast, tellFailure } from '/js/traderoute/last-wish.js';
-import { openDialog, openedFor, openOwnDialog } from '/js/traderoute/own-dialog.js';
+import { openedFor, openOwnDialog } from '/js/traderoute/own-dialog.js';
 import { availabilityOf } from '/js/traderoute/rating-objects.js';
 import { sendReports } from '/js/traderoute/rating-report.js';
 import { decimal, money } from '/js/traderoute/route-format.js';
@@ -159,7 +160,7 @@ export class MarkDialog {
         );
         markPart('route-mark-left-label').textContent = routeText(`mark.left.${side}`);
         left.value = '0';
-        const opening = openDialog(MARK, { focus: left });
+        const opening = openDialog(MARK);
         const about = openedFor(opening, trade, this.editor.held());
         form.onsubmit = async (event) => {
             event.preventDefault();
@@ -195,7 +196,7 @@ export class MarkDialog {
         );
         markPart('route-other-way-insert').hidden = !sale || !this.canInsertAfter(trade.stop);
         markPart('route-other-way-take').hidden = sale;
-        const dialog = openOwnDialog(OTHER_WAY, { focus: markPart('route-other-way-replan') });
+        const dialog = openOwnDialog(OTHER_WAY);
         const about = { trade, terminalId, free };
         this.opening = { ...dialog, ...openedFor(dialog, about, editor.held()) };
         const stop = sale ? boughtAt(route, editor.earlier(), trade) : trade.stop;

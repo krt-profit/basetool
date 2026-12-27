@@ -20,7 +20,7 @@
 /** Loads modules of the route pages into the node tests and builds the data they work on. */
 
 import vm from 'node:vm';
-import { flattenModule } from './flatten-module.mjs';
+import { bundleModule } from './flatten-module.mjs';
 
 /** Texts that name their key and show every value they are filled with. */
 export const TEXTS = new Proxy({}, { get: (_target, key) => `${String(key)}<{0}|{1}>` });
@@ -36,6 +36,10 @@ export const TEXTS = new Proxy({}, { get: (_target, key) => `${String(key)}<{0}|
 export function load(modules, names, stubs = {}) {
     globalThis.MutationObserver = class {
         observe() {}
+
+        takeRecords() {
+            return [];
+        }
     };
     globalThis.window = {
         krtRouteI18n: TEXTS,
@@ -48,11 +52,13 @@ export function load(modules, names, stubs = {}) {
         querySelectorAll: () => [],
         getElementById: () => null,
     };
-    const source = flattenModule(
+    const source = bundleModule(
         modules.map((name) => `traderoute/${name}.js`),
         stubs,
     );
-    return vm.runInThisContext(`(() => { ${source}\nreturn { ${names.join(', ')} }; })()`);
+    return vm.runInThisContext(
+        `(({ ${names.join(', ')} }) => ({ ${names.join(', ')} }))(${source})`,
+    );
 }
 
 /** Ratings of a route's stops that show nothing. */

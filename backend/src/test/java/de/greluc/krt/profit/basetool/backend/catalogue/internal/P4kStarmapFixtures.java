@@ -62,6 +62,9 @@ record P4kStarmapFixtures(
   /** The placed jump points. */
   static final String JUMP_ENDPOINTS = "placements.jumpEndpoints";
 
+  /** The jurisdictions, which the trimmed fixture does not list. */
+  static final String JURISDICTIONS = "definitions.jurisdictions";
+
   /** The fields of a record a test may add to an object; one it leaves out states none. */
   private static final List<String> STATED_FIELDS =
       List.of(
@@ -177,11 +180,24 @@ record P4kStarmapFixtures(
   @NotNull
   static ObjectNode withGate(@NotNull ObjectNode object, @NotNull String shipSizeCode) {
     ObjectNode root = catalogue(object);
+    addGate(root, object.get("guid").asString(), shipSizeCode);
+    return root;
+  }
+
+  /**
+   * Places a jump gate at an object of a catalogue.
+   *
+   * @param root the catalogue tree
+   * @param objectGuid the object's GUID
+   * @param shipSizeCode the size code of the largest ship the gate admits
+   */
+  static void addGate(
+      @NotNull ObjectNode root, @NotNull String objectGuid, @NotNull String shipSizeCode) {
     configure(root, 0).put("largestShipSizeCode", shipSizeCode);
     ObjectNode entity =
         P4kReducedRecords.rows(root, JUMP_ENDPOINTS)
             .addObject()
-            .put("starmapRecordGuid", object.get("guid").asString())
+            .put("starmapRecordGuid", objectGuid)
             .putObject("gate")
             .putArray("entities")
             .addObject();
@@ -190,7 +206,22 @@ record P4kStarmapFixtures(
         .put("ownerGuid", GATE_OWNER_GUID)
         .put("ownerRecordIndex", GATE_OWNER);
     operate(entity.putArray("operatingConfigurations"), 0);
-    return root;
+  }
+
+  /**
+   * Adds a jurisdiction to a catalogue.
+   *
+   * @param root the catalogue tree
+   * @param guid the jurisdiction's GUID
+   * @return its row, without a name
+   */
+  @NotNull
+  static ObjectNode addJurisdiction(@NotNull ObjectNode root, @NotNull String guid) {
+    ObjectNode definitions = (ObjectNode) P4kReducedRecords.catalog(root).get("definitions");
+    if (!definitions.has("jurisdictions")) {
+      definitions.putObject("jurisdictions").put("availability", "available").putArray("rows");
+    }
+    return P4kReducedRecords.rows(root, JURISDICTIONS).addObject().put("guid", guid);
   }
 
   /**

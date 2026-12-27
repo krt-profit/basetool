@@ -183,12 +183,17 @@ Because the trigger and the preview run every effect for every org unit, the web
 80 seconds for either instead of the ordinary call budget, inside the edge's 90-second proxy read
 timeout; a trigger the backend commits within that time is never reported to the admin as failed.
 The trigger bounds each of its lock waits to 20 seconds (a transaction-local `lock_timeout`): behind
-a stalled transaction it rolls back and answers `409 PESSIMISTIC_LOCK`, so it records nothing
-instead of committing after the web stopped waiting.
+a stalled transaction it rolls back, records nothing and answers `409 PESSIMISTIC_LOCK`. A statement
+that waits for several locks in turn can reach the general query timeout of 30 seconds first
+(REQ-DATA-009) and is answered the same way. The bound holds for each wait, not for their sum: a
+trigger that waits several times, each time for less than 20 seconds, can still commit after the web
+stopped waiting; the history then lists the patch change.
 
 **Acceptance**
 
 - [x] The record, the effects' writes and the audit events of a trigger commit together.
+- [x] A trigger whose lock wait the general query timeout ends records nothing and answers
+  `409 PESSIMISTIC_LOCK`.
 - [x] An effect that refuses stops the rest; a wrong confirmation records nothing.
 - [x] The preview counts without writing.
 - [x] A preview and a trigger the backend answers after the ordinary call budget still succeed.
@@ -443,8 +448,8 @@ counts as before). A pledged ship, a ship of unknown origin and a ship whose ori
 pledge id locked stay. Each ship goes through the ordinary deletion path (`HangarShipRemoval`), so
 `ShipLeavesMissionsObserver` releases a mission unit that carried it with its notice (cause
 `DELETED`); the exchange ship feed records the removal under the `patch` source. Like every write
-that can change a member's loaners (REQ-HANGAR-036), the wipe takes the owners' loaner locks before
-it locks a ship and reconciles their loaners once the ships are gone (trigger `PATCH_CHANGE`): a
+that can change a member's loaners (REQ-HANGAR-036), the wipe runs under the owners' loaner locks,
+which the trigger takes before it locks a ship (REQ-PATCH-065), and reconciles their loaners once the ships are gone (trigger `PATCH_CHANGE`): a
 loaner only a wiped ship granted ends with it, one another ship still grants stays. A ship that
 became wipeable after its owner's loaner lock was taken refuses the trigger, which rolls back whole.
 
@@ -801,15 +806,21 @@ and ships already at the target stay and are not counted (#3253 with its live-ti
 - The member's loaners (REQ-HANGAR-042) move with the ships under the same rule and are counted
   apart: `PATCH_CHANGE_RELOCATED` carries `ships` for the own ships and `loaners` beside it
   (`hangar.api.ShipRelocationMoved`).
+- The relocation waits at most 1.5 s for the patch-change history (REQ-PATCH-064) and then at most
+  1.5 s for each ship another write holds, so a choice that meets both a patch change and one held
+  ship waits up to 3 s. Past the first wait it is refused with `409 PESSIMISTIC_LOCK` and
+  `error.patch_change.history_busy`, past the second with `409 HANGAR_LOANERS_BUSY`
+  (REQ-HANGAR-036). Nothing moved then, and the member can choose again.
 
 **Acceptance**
 
 - [x] Rows and ships from before the live time move to the target with a new version; later ones
   and those already there stay; the feed entries carry the `patch` source.
 - [x] The member's loaners move with the ships and are counted apart.
+- [x] A relocation that meets a ship another write holds is refused and moves nothing later.
 
-**Enforced by:** `HomeLocationRelocationIntegrationTest`, `HangarLoanerEntriesIntegrationTest` ·
-**Code:**
+**Enforced by:** `HomeLocationRelocationIntegrationTest`, `HangarLoanerEntriesIntegrationTest`,
+`BusyShipRefusalTest` · **Code:**
 `inventory.api.StockRelocation`, `InventoryStockRelocation`, `hangar.api.ShipRelocation`,
 `HangarShipRelocation`
 
@@ -1315,10 +1326,12 @@ request (REQ-PATCH-025, REQ-PATCH-026), recorded as chosen by `CLIENT`, and the 
 `PATCH_CHANGE_RELOCATED` names the client in `client` (REQ-PATCH-027). A second choice answers
 `409 HOME_LOCATION_ALREADY_CHOSEN`, a choice without an open phase asking the member
 `409 HOME_LOCATION_NOT_ASKED`, a choice for another phase than the open one
-`409 HOME_LOCATION_PHASE_CHANGED`, a location not on offer `400 HOME_LOCATION_NOT_OFFERED`; nothing
-moves then. The request needs an `Idempotency-Key` and counts one write against the daily quota
-(REQ-XCH-020); the answer names the chosen location and the moved row and ship counts. The
-gateway passes the four codes on with fixed details (`ExchangeRelay.DETAILS`).
+`409 HOME_LOCATION_PHASE_CHANGED`, a location not on offer `400 HOME_LOCATION_NOT_OFFERED`, a
+patch change that holds the history past the bound `409 PESSIMISTIC_LOCK` and a ship another write
+holds past it `409 HANGAR_LOANERS_BUSY`, both of which the gateway never caches for the key
+(REQ-XCH-020); nothing moves then. The request needs an `Idempotency-Key` and counts one write
+against the daily quota (REQ-XCH-020); the answer names the chosen location and the moved row and ship counts. The
+gateway passes the six codes on with fixed details (`ExchangeRelay.DETAILS`).
 
 **Acceptance**
 
@@ -1499,8 +1512,11 @@ write's check and its commit: the fitted reset leaves exactly the ships the lock
 counted them. Every later read of the write's transaction answers by the same phase.
 
 The trigger and the relocation take the history first, before the Profit hierarchy, the material
-scopes, the lots, the rows and the ships. A write takes it without waiting and refuses with `409`
-(`error.patch_change.history_busy`) while a trigger, a phase end or a label correction holds the
+scopes, the lots, the rows and the ships. A relocation holds no other lock while it waits, and it
+waits at most 1.5 s (`LockWaitBound#MEMBER_WRITE`): past that the choice is refused with `409
+PESSIMISTIC_LOCK` and the text of `error.patch_change.history_busy`, so it does not move anything
+after the page gave up. Any other write takes the history without waiting and refuses with the same
+code and text while a trigger, a phase end or a label correction holds the
 history or waits for it, so a write holding other locks never waits behind the trigger and the
 order cannot deadlock. A write that does not consult the phase takes no history lock.
 
@@ -1509,11 +1525,17 @@ order cannot deadlock. A write that does not consult the phase takes no history 
 - [x] A write after a trigger in the same request judges the lock by the new phase, not by the
   phase the request read before.
 - [x] While another transaction holds the history exclusively, a write that judges the lock is
-  refused with `error.patch_change.history_busy`; afterwards it is judged by the lock.
+  refused with `409 PESSIMISTIC_LOCK` and `error.patch_change.history_busy`; afterwards it is
+  judged by the lock.
+- [x] A connected app's change to a stored lot or ship beside a patch change is refused with that code,
+  which the gateway passes on and never caches, and the same request goes through afterwards.
+- [x] A home-location choice that meets a held history is refused before the page stops waiting,
+  moves nothing, and succeeds once the history is free.
 
 **Enforced by:** `HomeLocationRelocationIntegrationTest`, `PatchChangeMergeCutoffTest`,
 `HangarRelocationGuardTest` · **Code:** `HomeLocationPhases#openForWrite`,
-`PatchChangeRepository#tryLockHistoryShared`, `RelocationLocks#writeCutoff`,
+`PatchChangeRepository#tryLockHistoryShared`, `PatchChangeHistoryBusyException`,
+`MemberRelocations`, `RelocationLocks#writeCutoff`,
 `PatchChangeMergeCutoff#cutoffForWrite`, `InventoryRelocationGuard`, `HangarRelocationGuard`
 
 ### REQ-PATCH-065 — The trigger holds every order write off
@@ -1532,20 +1554,37 @@ web and exchange refinery-order writes, the decisions on a supply pledge, a purc
 the job-order money notice guard, the account erasure and the account merge. The effects run in one
 fixed order: stock, ships, refinery orders, money, reputation, active loadouts, home-location phase.
 
+Between the stock and the ships the trigger takes the loaner locks (REQ-HANGAR-036) of all members
+whose ships the wipe removes or whose active loadouts the reset clears, together in ascending key
+order. A hangar write of one of these members that can change loaners waits for the trigger at most
+1.5 s and is then refused with `409 HANGAR_LOANERS_BUSY` (REQ-HANGAR-036), so it does not commit
+behind the trigger after the member saw an error. A write that needs only a ship the trigger holds,
+such as a unit's ship assignment or a loadout's, is refused after the same time. A member's
+home-location choice waits for the trigger's history lock before any ship and is refused there with
+`409 PESSIMISTIC_LOCK` (REQ-PATCH-064). The wipe then locks all ships of the owners it wipes and the mission units of the
+ships and loaners that go, each in ascending id order. A member who joins them later, because an undo brought an old mark back for
+example, is locked without waiting; while a hangar write of that member runs, the trigger is refused
+with `409 PESSIMISTIC_LOCK` and rolls back whole.
+
 **Acceptance**
 
 - [x] The trigger takes the history, then the hierarchy exclusively, before any effect runs.
 - [x] The effects run stock, ships, refinery orders, currency, reputation, active loadouts, home
   location.
+- [x] The loaner locks of the ship wipe's and the loadout reset's members are taken together, after
+  the stock and before the first ship; a patch change without either takes none.
+- [x] A ship a member adds while the trigger holds their loaner lock is refused and is not added
+  after the trigger ended.
 - [x] A stock write under the exclusive hold takes no lot lock; any other takes one per lot.
 - [x] The refinery-order, exchange refinery-order, supply-pledge, purchasing-deal, money-notice,
   erasure and merge paths take the hierarchy lock before their row locks.
 
 **Enforced by:** `PatchChangeTriggerLockOrderTest`, `PatchChangeTriggerIntegrationTest`,
-`InventoryStockCommandsTest`, `RefineryOrderServiceLifecycleTest`,
+`MemberLockEffectTest`, `LoadoutPatchResetRaceTest`, `InventoryStockCommandsTest`, `RefineryOrderServiceLifecycleTest`,
 `RefineryExchangeWritesLockOrderTest`, `SupplyDonationServiceTest`, `PurchasingDealServiceTest`,
 `JobOrderMoneyNoticeGuardTest`, `UserDeletionServiceTest`, `UserAccountMergeLockOrderTest` ·
-**Code:** `PatchChangeTrigger`, `PatchEffectOrder`, `ProfitHierarchyService#lockExclusively`,
+**Code:** `PatchChangeTrigger`, `PatchEffectOrder`, `MemberLockEffect`,
+`ProfitHierarchyService#lockExclusively`,
 `ProfitHierarchyService#holdsExclusiveLock`, `OrderLinkedStockWriteObserver#holdsStockWritesOff`,
 `InventoryOrderWrites#lockStockLots`, `RefineryOrderService#lockRefineryOrder`,
 `RefineryExchangeWrites#lockOwn`, `SupplyDonationService`, `PurchasingDealService`,

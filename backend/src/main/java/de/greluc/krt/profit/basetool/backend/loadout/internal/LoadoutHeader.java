@@ -31,10 +31,12 @@ import org.jetbrains.annotations.Nullable;
  * @param ownerId the ship's owner
  * @param shipTypeId the ship's type
  * @param paintItemId the paint, or {@code null} for the factory one
+ * @param equipmentVersion the counter of slots, paint and weapon assignment
  */
 record LoadoutHeader(
     @NotNull UUID loadoutId,
     @NotNull UUID shipId,
     @NotNull UUID ownerId,
     @NotNull UUID shipTypeId,
-    @Nullable UUID paintItemId) {}
+    @Nullable UUID paintItemId,
+    long equipmentVersion) {}

@@ -419,9 +419,11 @@ stored loadout of a hangar ship; the form shows and judges the ship by the loado
 
 #### REQ-TRADE-018 — Cargo capacity is the P4K freight, minus the reserve
 
-- The capacity of a type is P4K `cargo.freight.scu` when the freight total is complete. Otherwise it
-  is `ship_type.scu` (REQ-P4K-031), and a type UEX flags `is_mining` and not `is_cargo` is not
+- The capacity of a type is the P4K's confirmed freight (`freight_scu`), workbench and mining storage
+  left out. Without one it is the normal cargo capacity of REQ-P4K-031, unknown for a type of which
+  only the installed total is known, and a type UEX flags `is_mining` and not `is_cargo` is not
   offered, since UEX lists its ore capacity as `scu`.
+- A ship of unknown capacity is refused as unknown, never as a ship without cargo space.
 - The route plans with the capacity minus the ship's **reserved SCU** (0 by default, at most the
   capacity).
 - For a hangar ship, a loadout that changes a part with a cargo grid replaces the type's value by the
@@ -436,11 +438,12 @@ stored loadout of a hangar ship; the form shows and judges the ship by the loado
 
 **Acceptance**
 
-- [x] A complete freight total wins; an incomplete one falls back with the mining exclusion.
+- [x] A confirmed freight wins; without one the type falls back with the mining exclusion, and an
+  installed total is never the capacity.
+- [x] A ship of unknown capacity and a ship without cargo space are refused with a reason of their own.
 - [x] The reserve lowers the planned capacity and cannot exceed it. A ship whose whole hold is
   reserved trades nothing.
 - [x] A loadout that changes no cargo grid leaves the type's value, its fallback included.
-- [x] An unknown capacity and a missing cargo space are refused with different reasons.
 
 #### REQ-TRADE-019 — The effective drive is the request's, else the loadout's, else the default
 
@@ -1051,8 +1054,9 @@ Recorded in [ADR-0474](../adr/0474-convoy-routes-share-one-stop-sequence-with-ca
   positions, obstructions and waypoints per map object, and the system graph. It is rebuilt after a
   P4K import, the distance or jump-point job or an admin change to a place's link or visibility, on
   the replica that made the change at once and on every other one after `travel.geometry.max-age`
-  (15 minutes) at the latest. Its version is a digest of the data, so equal data has equal versions on
-  every replica, and a rebuild that finds nothing new keeps the geometry.
+  (15 minutes) at the latest. The replica that made the change hands out no older geometry once it
+  announces the change to the open starmaps (REQ-DATA-011). Its version is a digest of the data, so
+  equal data has equal versions on every replica, and a rebuild that finds nothing new keeps the geometry.
 - While the switch is on, each replica builds a snapshot per **data version**: offers by terminal and
   commodity, terminal attributes, the ends of the legs taken from `travel`, and the rating
   aggregates. It is rebuilt after a price
@@ -1741,7 +1745,8 @@ label is in both message bundles. Phone means up to 768 px.
 - Eight collapsible groups, each head with a one-line summary of its values: Schiffe, Route, Ziel,
   Orte, Terminals, Sprungpunkte, Waren, Daten & Bewertungen; the first three open by default.
 - **Ships:** one tile per entry (name, hangar ship or catalogue type, SCU, "≈ Antrieb geschätzt"
-  for a substitute drive), the drive select, reserve and starting capital, a count for a type, "+
+  for a substitute drive, "Antrieb unbekannt" without one; the marks follow the chosen drive, else
+  the one a shared route froze, else the ship's), the drive select, reserve and starting capital, a count for a type, "+
   Katalogtyp", "+ Hangarschiff", "n von höchstens 10 Schiffen", and "Konvoi: eine Stoppfolge für
   alle" from two ships.
 - **Stops:** "Stopps, höchstens" as one segment per value from 2 to the search limit, 3 in a fresh
@@ -2148,13 +2153,19 @@ shared routes and shared loadouts alike ([ADR-0494](../adr/0494-shared-loadouts-
 - [x] Codes are unique, ten characters long and from the Crockford alphabet.
 - [x] A code typed in lower case, with hyphens or spaces, or with I, L or O opens the same route.
 - [ ] A signed-out visitor of a link reaches the route after sign-in.
-- [ ] A loadout's code entered on the planner opens the loadout, and a route's code in „Meine Schiffe"
-  the route.
+- [x] A loadout's code entered on the planner opens the loadout.
+- [x] A route's code entered in „Meine Schiffe" or on the page of a lost loadout leads to the route's
+  link.
 
 `issued_share_code` keeps every code ever handed out, without a member or a target, so an ended code
 never comes back. The code is stored as it is, because its owner sees it again.
 
-**Tests:** `ShareCodeTest`, `ShareCodeGeneratorTest`, `ShareCodeServiceTest`, `ShareCodeConcurrencyTest`
+**Tests:** `ShareCodeTest`, `ShareCodeGeneratorTest`, `ShareCodeServiceTest`, `ShareCodeConcurrencyTest`,
+`ShareCodeProxyControllerTest`, `HangarLoadoutWaysMvcTest`, `open-code.test.mjs`,
+`route-stored-page.test.mjs`
+
+> Built: "Code öffnen" in „Meine Schiffe" and on the page of a lost loadout. The form is the fragment
+> `sharing/open-code`, and `kernel/krt-share-code.js` alone turns a kind into its address.
 
 #### REQ-TRADE-089 — A share code reaches no log, trace or audit detail
 
@@ -2182,8 +2193,9 @@ applications passes `PiiMasker`, every URL attribute `ObservationPrivacy`.
   call comes back exactly one period after it was made. Beyond the budget the answer is `429` with
   `Retry-After`; a refused lookup spends nothing.
 - An unknown and a revoked code answer alike: `404`, and the page "Signal verloren – Dieser Code
-  wurde widerrufen oder ist unbekannt." with a code field and "Zum Routenplaner". The page is titled
-  "Code öffnen", since an unknown code does not say what it was for.
+  wurde widerrufen oder ist unbekannt." with a code field and the way back to "Zum Routenplaner" or, on
+  a loadout's link, to the hangar. The page is titled "Code öffnen", since an unknown code does not say
+  what it was for.
 
 **Acceptance**
 
@@ -2195,7 +2207,8 @@ applications passes `PiiMasker`, every URL attribute `ObservationPrivacy`.
 The web's lookup of both kinds and the exchange's lookup call the same `sharing.api.ShareLookup` and
 spend one budget. A malformed code spends a call and answers as an unknown one.
 
-**Tests:** `ShareLookupServiceTest`, `ShareCodeControllerTest`, `KeyedWindowBudgetTest`
+**Tests:** `ShareLookupServiceTest`, `ShareCodeControllerTest`, `KeyedWindowBudgetTest`,
+`ShareCodeProxyControllerTest`, `SharedLoadoutMvcTest`
 
 #### REQ-TRADE-091 — A recipient re-plans a shared route and writes nothing back
 
@@ -2229,11 +2242,11 @@ unknown one.
 **Acceptance**
 
 - [x] A revoked code answers `404` at once.
-- [ ] Every code of a banned member answers `404` at once.
+- [x] Every code of a banned member answers `404` at once.
 - [x] Deleting an account deletes its shares; the recipients' saved copies stay.
 - [x] Another member's share id answers `404` to a revoke.
 
-**Enforced by:** `SharedRouteServiceTest`, `SharedRoutesControllerTest`
+**Enforced by:** `SharingBanOnRoutesTest`, `SharedRouteServiceTest`, `SharedRoutesControllerTest`
 
 ### Unit routes
 
@@ -2377,7 +2390,9 @@ Recorded in
 - A selected unit brings its assigned hangar ship, otherwise its ship type. The hangar ship counts
   with the loadout its owner chose for this mission, else the active one (REQ-MISSION-040). The
   mission manager picks no loadout.
-- Once the owner has left the roster, the ship counts as its type from the next re-plan on.
+- Once the owner has left the roster, the ship counts as its type from the next re-plan on. In a
+  completed or cancelled mission every ship counts as its type.
+- A ship in several units flies in each with the loadout chosen there.
 - The mission manager sets each fleet entry's starting capital, reserve and drive; pilots have no
   write path into a mission route.
 - What a fleet ship is today is read when the route is read; what the stored plan used stays with
@@ -2391,7 +2406,7 @@ Recorded in
 **Acceptance**
 
 - [x] A unit without a ship, or with a mining ship, cannot be selected.
-- [ ] A fleet ship uses the owner's choice for the mission, and its type after the owner left.
+- [x] A fleet ship uses the owner's choice for the mission, and its type after the owner left.
 - [x] A fleet change stores a re-planned plan and bumps the content counter.
 
 **Enforced by:** `FleetBoardsTest`, `MissionRoutesControllerTest`
@@ -2686,6 +2701,9 @@ in both message bundles. Phone means up to 768 px.
 - A `404` or `409` is a refusal and is told as one. It is read after only when an earlier request for
   the same change got no answer, and only for a stale version or a missing object, because then the
   earlier request may have done the work.
+- A `409 PESSIMISTIC_LOCK` is no stale version: another write holds the entry, nothing was saved, and
+  the same press may work a moment later. The page tells it as a refusal, keeps what was typed and
+  neither reads nor asks to reload (REQ-FE-003, ADR-0012 Amendment 1).
 - A refusal with `Retry-After` says once when to try again, on every page of the route tool, the
   settings page included: in seconds, from two minutes on in minutes. The time stands in place of the
   server's "shortly" or "later". A `503` with a problem code of the route tool, such as a full queue,

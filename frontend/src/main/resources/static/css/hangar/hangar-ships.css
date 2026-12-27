@@ -53,6 +53,25 @@
         gap: var(--space-1) var(--space-2);
         margin-top: var(--space-1);
     }
+    .hangar-row__loadout {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--space-1) var(--space-2);
+        width: fit-content;
+        min-height: var(--touch-target-dense);
+        color: var(--color-gray-1);
+        font-size: var(--fs-sm);
+        text-decoration: none;
+    }
+    .hangar-row__loadout-name {
+        color: var(--color-text-strong);
+        text-decoration: underline;
+        overflow-wrap: anywhere;
+    }
+    .hangar-row__loadout:hover .hangar-row__loadout-name {
+        color: var(--color-primary);
+    }
     .hangar-row__pledge {
         color: var(--color-gray-2-text);
         font-size: var(--fs-2xs);

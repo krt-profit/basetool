@@ -22,9 +22,12 @@ package de.greluc.krt.profit.basetool.backend.platform.api;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import java.time.Duration;
 import org.jetbrains.annotations.NotNull;
+import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
+import org.springframework.cache.annotation.CachingConfigurer;
 import org.springframework.cache.annotation.EnableCaching;
 import org.springframework.cache.caffeine.CaffeineCacheManager;
+import org.springframework.cache.interceptor.CacheResolver;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -38,11 +41,12 @@ import org.springframework.context.annotation.Configuration;
  *   <li><b>Roles (2 min)</b> — short so permission changes propagate quickly.
  * </ul>
  *
- * <p>Caches use value-shape admission budgets, record statistics and never cache {@code null}.
+ * <p>Caches use value-shape admission budgets, record statistics and never cache {@code null}. An
+ * eviction also covers the reads that are under way ({@link EvictionGuardedCache}).
  */
 @Configuration
 @EnableCaching
-public class CacheConfig {
+public class CacheConfig implements CachingConfigurer {
 
   private static final int MEBIBYTE = 1024 * 1024;
 
@@ -145,8 +149,9 @@ public class CacheConfig {
    */
   @NotNull
   @Bean
+  @Override
   public CacheManager cacheManager() {
-    CaffeineCacheManager manager = new CaffeineCacheManager();
+    CaffeineCacheManager manager = new GuardedCacheManager();
     manager.setAllowNullValues(false);
 
     register(manager, CITIES_CACHE, MASTER_DATA_TTL);
@@ -169,6 +174,18 @@ public class CacheConfig {
     register(manager, ROLES_CACHE, ROLES_TTL);
 
     return manager;
+  }
+
+  /**
+   * Resolves the caches of every cache annotation.
+   *
+   * @return the resolver that opens a cache for one read
+   */
+  @NotNull
+  @Bean
+  @Override
+  public CacheResolver cacheResolver() {
+    return new EvictionGuardedCacheResolver(cacheManager());
   }
 
   /**
@@ -217,5 +234,17 @@ public class CacheConfig {
           2 * MEBIBYTE;
       default -> throw new IllegalArgumentException("No admission budget for cache " + name);
     };
+  }
+
+  /** Builds every cache as an {@link EvictionGuardedCache}. */
+  private static final class GuardedCacheManager extends CaffeineCacheManager {
+
+    @NotNull
+    @Override
+    protected Cache adaptCaffeineCache(
+        @NotNull String name,
+        com.github.benmanes.caffeine.cache.@NotNull Cache<Object, Object> cache) {
+      return new EvictionGuardedCache(name, cache);
+    }
   }
 }

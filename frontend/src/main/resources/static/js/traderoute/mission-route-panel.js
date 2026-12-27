@@ -19,20 +19,22 @@
 
 /** The opened tile of a mission route: plan, recomputation, fleet and actions (REQ-TRADE-112). */
 
+import { isConflict } from '/js/kernel/krt-conflict.js';
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { patchHtml } from '/js/kernel/krt-patch.js';
+import { askLast, dropWish, tellFailure } from '/js/kernel/last-wish.js';
 import {
     showFrontendErrorToast,
     showFrontendSuccessToast,
     showKrtConfirm,
 } from '/js/kernel/toast.js';
 import { heldDraw } from '/js/traderoute/held-draw.js';
-import { askLast, dropWish, tellFailure } from '/js/traderoute/last-wish.js';
 import { beginAsk } from '/js/traderoute/latest-ratings.js';
 import { isLost } from '/js/traderoute/lost-answer.js';
 import { mapUrl } from '/js/traderoute/map-route-address.js';
 import { CREW, flightActions, flightButton } from '/js/traderoute/mission-flight-part.js';
+import { unitsOf } from '/js/traderoute/mission-plan.js';
 import { MissionRouteForm } from '/js/traderoute/mission-route-form.js';
 import { computeRoute } from '/js/traderoute/mission-route-jobs.js';
 import { plannedShips } from '/js/traderoute/mission-route-tile.js';
@@ -41,6 +43,7 @@ import { oneAtATime } from '/js/traderoute/one-at-a-time.js';
 import { sayOnPage } from '/js/traderoute/page-notice.js';
 import { openReportDialog } from '/js/traderoute/rating-report.js';
 import { missionRoutesUrl, PLANNER_PAGE, storedRouteUrl } from '/js/traderoute/route-address.js';
+import { contentOf } from '/js/traderoute/route-content.js';
 import {
     openRenameDialog,
     openSaveDialog,
@@ -49,20 +52,18 @@ import {
     readUnits,
 } from '/js/traderoute/route-dialogs.js';
 import { RouteMaps } from '/js/traderoute/route-maps.js';
+import { replacedRoute } from '/js/traderoute/route-outcomes.js';
 import { showPlaceSymbols } from '/js/traderoute/route-place-symbols.js';
 import { RouteRatings } from '/js/traderoute/route-ratings.js';
-import { unitsOf } from '/js/traderoute/mission-plan.js';
-import { replacedRoute } from '/js/traderoute/route-outcomes.js';
 import { readDrives, readMissionRoutes, readRatings } from '/js/traderoute/route-reads.js';
 import { draftOf } from '/js/traderoute/route-request.js';
 import { routeCard } from '/js/traderoute/route-result.js';
-import { contentOf } from '/js/traderoute/route-content.js';
 import { missionSource } from '/js/traderoute/route-source.js';
 import { refusalText } from '/js/traderoute/route-status.js';
 import { bindStopIndex, stopIndex } from '/js/traderoute/route-stop-index.js';
 import { routeText } from '/js/traderoute/route-text.js';
-import { routeFetch } from '/js/traderoute/route-write.js';
 import { stateOf, storeWork, workOf } from '/js/traderoute/route-work.js';
+import { routeFetch } from '/js/traderoute/route-write.js';
 
 /** @import { EditedParts } from '/js/traderoute/mission-form-edits.js' */
 /** @import { MissionFlight } from '/js/traderoute/mission-flight.js' */
@@ -104,9 +105,6 @@ import { stateOf, storeWork, workOf } from '/js/traderoute/route-work.js';
  * @property {symbol | null} asking the last press that computes a route for the second tab
  * @property {FleetSearch | null} search the search whose route is stored, null for another route
  */
-
-/** The answer to a write that is based on an older state. */
-const OUT_OF_DATE = 409;
 
 /** The actions of every reader and those of a manager, each with the name of its text. */
 const READER_ACTIONS = { save: 'action.saveOwn', unit: 'action.unit', share: 'action.share' };
@@ -513,7 +511,7 @@ export class MissionRoutePanel {
      * Names what an action of this tile waits for.
      *
      * @param {string} what the action
-     * @returns {import('/js/traderoute/last-wish.js').Wish} the wish
+     * @returns {import('/js/kernel/last-wish.js').Wish} the wish
      */
     wish(what) {
         return { what, of: this.routeId };
@@ -733,7 +731,7 @@ export class MissionRoutePanel {
             },
         });
         if (answer.ok && !(await isMoot())) showFrontendSuccessToast(routeText(done));
-        const isOpen = answer.status === OUT_OF_DATE || isLost(answer.status);
+        const isOpen = isConflict(answer.status, answer.body) || isLost(answer.status);
         if (!answer.ok && isOpen) await this.ports.onChanged();
         return answer;
     }

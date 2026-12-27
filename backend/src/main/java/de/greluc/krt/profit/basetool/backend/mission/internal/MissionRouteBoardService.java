@@ -96,14 +96,13 @@ class MissionRouteBoardService implements MissionRouteBoard {
   @Override
   @Transactional(readOnly = true)
   public List<RouteUnit> units(@NotNull UUID missionId) {
-    Set<UUID> roster = participants.findRegisteredUserIdsByMission(missionId);
     UUID caller = callers.currentUserId().orElse(null);
     Set<UUID> flown = caller == null ? Set.of() : units.findFlownBy(missionId, caller);
     return units.findBoardByMissionId(missionId).stream()
         .sorted(
             Comparator.comparing(MissionUnit::getName, String.CASE_INSENSITIVE_ORDER)
                 .thenComparing(MissionUnit::getId))
-        .map(unit -> unitFor(unit, roster, caller, flown.contains(unit.getId())))
+        .map(unit -> unitFor(unit, caller, flown.contains(unit.getId())))
         .toList();
   }
 
@@ -173,8 +172,7 @@ class MissionRouteBoardService implements MissionRouteBoard {
   }
 
   @NotNull
-  private RouteUnit unitFor(
-      @NotNull MissionUnit unit, @NotNull Set<UUID> roster, @Nullable UUID caller, boolean aboard) {
+  private RouteUnit unitFor(@NotNull MissionUnit unit, @Nullable UUID caller, boolean aboard) {
     Ship ship = unit.getShip();
     UUID ownerId = ship == null ? null : ship.getOwner().getId();
     return new RouteUnit(
@@ -183,7 +181,6 @@ class MissionRouteBoardService implements MissionRouteBoard {
         typeIdOf(unit),
         ship == null ? null : ship.getId(),
         ship == null ? null : peer(ship.getOwner()),
-        ownerId != null && roster.contains(ownerId),
         caller != null && caller.equals(ownerId),
         aboard);
   }

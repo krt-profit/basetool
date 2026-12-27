@@ -533,7 +533,7 @@ public class InventoryWriteController {
    */
   @PutMapping("/{id}/note")
   @ResponseBody
-  public ResponseEntity<InventoryItemDto> updateInventoryItemNote(
+  public ResponseEntity<Object> updateInventoryItemNote(
       @PathVariable @NotNull UUID id, @RequestBody @Valid InventoryItemNoteUpdateRequest request) {
     try {
       InventoryItemDto updated = inventoryClient.updateNote(id, request);
@@ -542,7 +542,7 @@ public class InventoryWriteController {
       SectionFallback.rethrowHandOff(e);
       log.debug(
           "Failed to update inventory item note: status={}, {}", e.getStatusCode(), e.getMessage());
-      return ResponseEntity.status(e.getStatusCode()).build();
+      return propagateBackendError(e);
     }
   }
 

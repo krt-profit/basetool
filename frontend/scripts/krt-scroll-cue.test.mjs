@@ -19,7 +19,8 @@
 
 /**
  * Tests of the faded edges of what scrolls (REQ-UI-009): the marks follow the scroll position, the size
- * of the row or column and of its parts, and parts that come and go.
+ * of the row or column and of its parts, and parts that come and go, also in a row that a fragment
+ * swap brings in.
  */
 
 import assert from 'node:assert/strict';
@@ -55,6 +56,7 @@ class Row {
     }
 
     addEventListener(type, listen) {
+        assert.equal(this.listeners[type], undefined, 'a row keeps its one listener');
         this.listeners[type] = listen;
     }
 
@@ -85,17 +87,28 @@ class Column extends Row {
     }
 }
 
+/** The document, or a container, that holds rows. */
+function root(rows) {
+    return {
+        querySelectorAll: (selector) => rows.filter((row) => row.matches(selector)),
+    };
+}
+
 /** Starts the cues over rows and tells their observers what the browser would. */
 function start(rows) {
     const sized = new Set();
     const changed = new Map();
     let measure;
+    let swapped;
     const context = vm.createContext({
         HTMLElement: Row,
         Element: Object,
         document: {
-            querySelectorAll: (selector) =>
-                rows.filter((row) => selector.split(', ').includes(row.selector)),
+            ...root(rows),
+            addEventListener(type, listen) {
+                assert.equal(type, 'krt:swapped');
+                swapped = listen;
+            },
         },
         ResizeObserver: class {
             constructor(run) {
@@ -124,6 +137,8 @@ function start(rows) {
     vm.runInContext(`(() => { ${source}\ninitScrollCues(); })()`, context);
     return {
         sized,
+        /** Announces that a container, or none, got new content. */
+        swap: (container) => swapped({ detail: { container } }),
         /** Gives a part of a row, or the row itself, another size. */
         resize: (target) => sized.has(target) && measure([{ target }]),
         /** Renders the parts of a row anew. */
@@ -168,6 +183,28 @@ for (const selector of ['.tab-nav', '.map-top__row--chips']) {
     assert.deepEqual(row.edges(), [], 'and followed when they change their size');
     page.replace(row, [50]);
     assert.equal(page.sized.size, 2, 'parts that left are let go');
+}
+
+{
+    const page = start([]);
+    const row = new Row('.tab-nav', 300, [200, 200]);
+    page.swap(root([row]));
+    assert.deepEqual(row.edges(), [CLIPPED_END], 'a row that a swap brings in is marked');
+    row.scrollTo(100);
+    assert.deepEqual(row.edges(), [CLIPPED_START], 'and followed');
+    page.swap(root([row]));
+    page.swap(null);
+}
+
+{
+    const page = start([]);
+    const column = new Column('.measure', 300, [300, 300]);
+    for (const part of column.children) part.height = 200;
+    column.scrollTop = 0;
+    page.swap(root([column]));
+    assert.deepEqual(column.edges(), [CLIPPED_END], 'a column that a swap brings in is marked');
+    column.scrollDown(100);
+    assert.deepEqual(column.edges(), [CLIPPED_START], 'and followed downwards');
 }
 
 for (const name of ['.measure', '.map-section']) {

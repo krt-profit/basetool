@@ -26,7 +26,7 @@ import { flattenModule } from './flatten-module.mjs';
 
 /** Loads the module with a list of the errors it tells. */
 function load() {
-    const source = flattenModule(['traderoute/last-wish.js'], {
+    const source = flattenModule(['kernel/last-wish.js'], {
         '/js/kernel/toast.js': 'const showFrontendErrorToast = (text) => told.push(text);',
     });
     const told = [];

@@ -51,8 +51,8 @@ public class PatchChangeTrigger {
 
   /**
    * How long each lock the trigger takes may wait. A trigger behind a stalled transaction is
-   * refused with {@code PESSIMISTIC_LOCK} and records nothing while the web still waits for it
-   * (REQ-PATCH-005), instead of committing after the admin was shown a failure.
+   * refused with {@code PESSIMISTIC_LOCK} and records nothing (REQ-PATCH-005). The bound holds for
+   * each wait, not for their sum, so several waits in turn can outlast the web.
    */
   static final Duration LOCK_WAIT_BOUND = Duration.ofSeconds(20);
 

@@ -280,6 +280,28 @@ test('a flight that changed while the dialog was open is read again and then sav
     }
 });
 
+test('a route another write held stays typed, and the page says why', async () => {
+    const held = { status: 409, body: { code: 'PESSIMISTIC_LOCK', detail: 'held' } };
+    const answers = [held, { status: 201, body: { id: 's2' } }];
+    const page = await adjust(
+        { sourceKind: 'SAVED', savedRouteId: 's1' },
+        {
+            [`POST ${ROUTES}/saved`]: () => answers.shift(),
+            [`PUT ${ROUTES}/saved/s1/content`]: () => held,
+        },
+    );
+    await page.store('update');
+    assert.deepEqual(page.did.errors, ['held']);
+    assert.deepEqual(page.ways(), ['update', 'save']);
+
+    await page.store('save');
+    await page.submit('Mein Flug');
+    assert.deepEqual([page.did.closed, page.did.errors], [[], ['held', 'held']]);
+    assert.equal(page.said(), null);
+    await page.submit('Mein Flug');
+    assert.deepEqual(page.did.closed, ['route-save-modal']);
+});
+
 test('an update nobody can plan today says so and takes the source for unchanged', async () => {
     const page = await adjust(
         { sourceKind: 'SAVED', savedRouteId: 's1' },

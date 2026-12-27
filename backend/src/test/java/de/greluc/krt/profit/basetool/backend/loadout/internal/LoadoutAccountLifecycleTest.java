@@ -36,6 +36,7 @@ import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutEquipmentRequest
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutNoteCreateRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutNoteDto;
 import de.greluc.krt.profit.basetool.backend.privacy.api.UserAccountMergeService;
+import de.greluc.krt.profit.basetool.backend.sharing.api.SharingBans;
 import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
 import jakarta.persistence.EntityManager;
 import java.util.List;
@@ -64,6 +65,8 @@ class LoadoutAccountLifecycleTest {
   @Autowired private LoadoutNoteService notes;
   @Autowired private LoadoutUserErasure erasure;
   @Autowired private UserAccountMergeService mergeService;
+  @Autowired private LoadoutShareService sharing;
+  @Autowired private SharingBans bans;
   @Autowired private ShipRepository ships;
   @Autowired private ApplicationContext context;
   @Autowired private EntityManager entityManager;
@@ -104,6 +107,27 @@ class LoadoutAccountLifecycleTest {
     assertThat(notes.view(target.getId(), loadout.id()).notes()).containsExactly(noted);
     assertThat(moved.active().loadoutId()).isEqualTo(active.loadoutId());
     assertThat(moved.active().activeVersion()).isEqualTo(active.activeVersion());
+  }
+
+  @Test
+  void aMergeIntoABannedAccount_recordsEveryShareItEnds() {
+    User target = hangar.user("target", RANKED_OUTSIDE_KEYCLOAK);
+    User admin = hangar.user("admin", RANKED_OUTSIDE_KEYCLOAK);
+    Ship ship = hangar.ship(member, type);
+    LoadoutDto escort = create(ship, "Escort");
+    LoadoutDto racing = create(ship, "Racing");
+    sharing.share(member.getId(), escort.id());
+    sharing.share(member.getId(), racing.id());
+    bans.ban(target.getId());
+
+    mergeService.merge(member.getId(), target.getId(), admin.getId());
+    entityManager.flush();
+
+    assertThat(service.view(target.getId(), ship.getId()).sharing().shares()).isEmpty();
+    assertThat(fixtures.audits(target.getId()))
+        .filteredOn(row -> "LOADOUT_SHARE_ENDED".equals(row.get("event_type")))
+        .hasSize(2)
+        .allSatisfy(row -> assertThat(row).containsEntry("details", "endedBy=BAN"));
   }
 
   @Test
@@ -148,7 +172,7 @@ class LoadoutAccountLifecycleTest {
     assertThat(rows).hasSize(before + 1);
     assertThat(rows.getLast())
         .containsEntry("event_type", "LOADOUTS_PURGED_ON_USER_DELETION")
-        .containsEntry("details", "loadouts=2");
+        .containsEntry("details", "loadouts=2 shares=0");
   }
 
   @Test

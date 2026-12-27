@@ -323,6 +323,10 @@ class MiniElement {
         );
     }
 
+    get isConnected() {
+        return this.page.document.body.contains(this);
+    }
+
     contains(node) {
         for (let at = node; at; at = at.parentNode) if (at === this) return true;
         return false;

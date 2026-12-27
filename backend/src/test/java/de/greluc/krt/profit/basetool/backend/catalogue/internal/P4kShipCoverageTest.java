@@ -25,6 +25,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipStoreSlug;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
@@ -93,7 +94,7 @@ class P4kShipCoverageTest {
             P4kShipRsiBinding.of(
                 List.of(
                     new P4kShipStoreSlug(
-                        RSI_ID, "carrack-expedition", null, null, EDITION.toString(), false)),
+                        RSI_ID, "carrack-expedition", null, EDITION.toString(), false, Map.of())),
                 List.of(
                     ShipTypeRsiIdentityFixtures.identity(
                         pledged.getId(), RSI_ID, "carrack-expedition", "Carrack Expedition")),

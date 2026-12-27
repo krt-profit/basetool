@@ -27,6 +27,9 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
+import java.util.function.Predicate;
+import java.util.stream.Collectors;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import tools.jackson.databind.JsonNode;
@@ -50,6 +53,9 @@ final class P4kReducedFlowFacts {
   /** The field of a resource component holding its states. */
   static final String STATES = "states";
 
+  /** What the paths of a resource component's unusable values begin with. */
+  private static final String COMPONENT = "resourceComponents.";
+
   /** The paths that tell the states apart. */
   private static final Set<String> STATE_KEYS = Set.of(STATES, STATES + ".name");
 
@@ -60,6 +66,19 @@ final class P4kReducedFlowFacts {
           STATES + ".deltas",
           STATES + ".deltas.generation",
           STATES + ".deltas.generation.resource");
+
+  /** The paths that tell which resource a state consumes. */
+  private static final Set<String> CONSUMPTION_KEYS =
+      Set.of(
+          STATES,
+          STATES + ".name",
+          STATES + ".deltas",
+          STATES + ".deltas.kind",
+          STATES + ".deltas.consumption",
+          STATES + ".deltas.consumption.resource");
+
+  /** What the paths of what a delta consumes begin with. */
+  private static final String CONSUMPTION = STATES + ".deltas.consumption.";
 
   /** The power resource. */
   static final String POWER = "Power";
@@ -188,13 +207,17 @@ final class P4kReducedFlowFacts {
   /**
    * Tells whether a component draws a resource without a readable amount while online: its online
    * state consumes it in a form the import does not read, or it has no online state and another
-   * state consumes it.
+   * state consumes it. A component whose states or consumed resources cannot be read counts as
+   * drawing it.
    *
    * @param row the {@code configurations.resourceComponents} row
    * @param resource the resource, e.g. {@code Power}
    * @return {@code false} for a component that states its draw or draws nothing
    */
   static boolean drawsUnstated(@NotNull JsonNode row, @NotNull String resource) {
+    if (!unread(row, CONSUMPTION_KEYS::contains).isEmpty()) {
+      return true;
+    }
     boolean online = false;
     boolean drawnElsewhere = false;
     for (JsonNode state : P4kReducedCells.list(row.get(STATES))) {
@@ -236,7 +259,7 @@ final class P4kReducedFlowFacts {
    */
   @NotNull
   static Set<String> unreadStates(@NotNull JsonNode row) {
-    return unread(row, STATE_KEYS);
+    return unread(row, STATE_KEYS::contains);
   }
 
   /**
@@ -247,16 +270,30 @@ final class P4kReducedFlowFacts {
    */
   @NotNull
   static Set<String> unreadGeneration(@NotNull JsonNode row) {
-    return unread(row, GENERATION_KEYS);
+    return unread(row, GENERATION_KEYS::contains);
+  }
+
+  /**
+   * Lists what keeps the import from telling what a component draws: the resources or an amount.
+   *
+   * @param row the {@code configurations.resourceComponents} row
+   * @return the paths that cannot be read
+   */
+  @NotNull
+  static Set<String> unreadDraws(@NotNull JsonNode row) {
+    return unread(row, path -> CONSUMPTION_KEYS.contains(path) || path.startsWith(CONSUMPTION));
   }
 
   @NotNull
-  private static Set<String> unread(@NotNull JsonNode row, @NotNull Set<String> keys) {
+  private static Set<String> unread(@NotNull JsonNode row, @NotNull Predicate<String> asked) {
     JsonNode states = row.get(STATES);
-    Set<String> paths = P4kReducedCells.unreadable(states, STATES);
-    paths.retainAll(keys);
-    if (!P4kReducedCells.value(states).isArray()
-        && P4kReducedCells.gap(states) != P4kGap.UNSTATED) {
+    Set<String> paths =
+        P4kReducedStatForms.unusable(P4kReducedItemStats.Paths.RESOURCE_COMPONENTS, row).stream()
+            .filter(path -> path.startsWith(COMPONENT))
+            .map(path -> path.substring(COMPONENT.length()))
+            .filter(asked)
+            .collect(Collectors.toCollection(TreeSet::new));
+    if (P4kReducedCells.gap(states) == P4kGap.UNKNOWN) {
       paths.add(STATES);
     }
     return paths;

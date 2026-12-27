@@ -38,9 +38,11 @@ import de.greluc.krt.profit.basetool.backend.kernel.DuplicateEntityException;
 import de.greluc.krt.profit.basetool.backend.kernel.EntityInUseException;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import de.greluc.krt.profit.basetool.backend.kernel.ProblemResponseFactory;
+import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import jakarta.persistence.EntityNotFoundException;
+import jakarta.persistence.LockTimeoutException;
 import jakarta.persistence.OptimisticLockException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolation;
@@ -59,10 +61,12 @@ import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.context.support.ResourceBundleMessageSource;
 import org.springframework.core.MethodParameter;
 import org.springframework.dao.PessimisticLockingFailureException;
+import org.springframework.dao.QueryTimeoutException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -231,6 +235,77 @@ class GlobalExceptionHandlerTest {
 
     assertCommon(resp, HttpStatus.CONFLICT, GlobalExceptionHandler.CODE_PESSIMISTIC_LOCK);
     assertEquals("Resource busy", resp.getBody().getTitle());
+    assertEquals(
+        "This entry is being changed elsewhere right now. Please try again in a moment.",
+        resp.getBody().getDetail());
+  }
+
+  @Test
+  void handlePessimisticLocking_jpaVariant_returns409AndIsCountedFromZero() {
+    Counter counted =
+        meterRegistry
+            .get(MetricNames.HTTP_ERROR)
+            .tag(MetricNames.TAG_CODE, GlobalExceptionHandler.CODE_PESSIMISTIC_LOCK)
+            .counter();
+    assertEquals(0.0d, counted.count(), "the series exists before the first conflict");
+
+    ResponseEntity<ProblemDetail> resp =
+        handler.handlePessimisticLocking(new LockTimeoutException("busy"), request);
+
+    assertCommon(resp, HttpStatus.CONFLICT, GlobalExceptionHandler.CODE_PESSIMISTIC_LOCK);
+    assertHttpErrorCounted(GlobalExceptionHandler.CODE_PESSIMISTIC_LOCK);
+  }
+
+  @Test
+  void aWriteTheQueryTimeoutEnded_isAnsweredLikeALostLock_andAReadAsAnUnexpectedError() {
+    QueryTimeoutException timeout = new QueryTimeoutException("canceling statement");
+    MockHttpServletRequest write = new MockHttpServletRequest("POST", "/api/v1/test");
+    MockHttpServletRequest read = new MockHttpServletRequest("GET", "/api/v1/test");
+
+    assertCommon(
+        handler.handleQueryTimeout(timeout, write),
+        HttpStatus.CONFLICT,
+        GlobalExceptionHandler.CODE_PESSIMISTIC_LOCK);
+    assertCommon(
+        handler.handleQueryTimeout(timeout, read),
+        HttpStatus.INTERNAL_SERVER_ERROR,
+        GlobalExceptionHandler.CODE_INTERNAL_ERROR);
+  }
+
+  @Test
+  void aWriteTheQueryTimeoutEnded_isCountedApartFromALostLock_andWarned() {
+    Counter timeouts =
+        meterRegistry
+            .get(MetricNames.HTTP_ERROR)
+            .tag(MetricNames.TAG_CODE, "QUERY_TIMEOUT")
+            .counter();
+    assertEquals(0.0d, timeouts.count(), "the series exists before the first timeout");
+    Logger logger = (Logger) LoggerFactory.getLogger(GlobalExceptionHandler.class);
+    ListAppender<ILoggingEvent> appender = new ListAppender<>();
+    appender.start();
+    logger.addAppender(appender);
+    try {
+      handler.handleQueryTimeout(
+          new QueryTimeoutException("canceling statement"),
+          new MockHttpServletRequest("POST", "/api/v1/test"));
+    } finally {
+      logger.detachAppender(appender);
+    }
+
+    assertEquals(1.0d, timeouts.count());
+    assertEquals(
+        0.0d,
+        meterRegistry
+            .get(MetricNames.HTTP_ERROR)
+            .tag(MetricNames.TAG_CODE, GlobalExceptionHandler.CODE_PESSIMISTIC_LOCK)
+            .counter()
+            .count());
+    assertTrue(
+        appender.list.stream()
+            .anyMatch(line ->
+                line.getLevel() == Level.WARN
+                    && line.getFormattedMessage()
+                        .startsWith("A write ran into the query timeout for POST")));
   }
 
   @Test

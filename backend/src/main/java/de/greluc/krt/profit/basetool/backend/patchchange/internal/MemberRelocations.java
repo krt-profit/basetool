@@ -30,7 +30,9 @@ import de.greluc.krt.profit.basetool.backend.patchchange.api.HomeLocationChoiceR
 import de.greluc.krt.profit.basetool.backend.patchchange.api.HomeLocationChoiceRefusedException.Reason;
 import de.greluc.krt.profit.basetool.backend.patchchange.api.PatchChangeExchangeView;
 import de.greluc.krt.profit.basetool.backend.patchchange.api.PatchChangeExchangeWriter;
+import de.greluc.krt.profit.basetool.backend.patchchange.api.PatchChangeHistoryBusyException;
 import de.greluc.krt.profit.basetool.backend.patchchange.api.PatchChangeWrites;
+import de.greluc.krt.profit.basetool.backend.platform.api.LockWaitBound;
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
@@ -38,6 +40,7 @@ import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -54,6 +57,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 public class MemberRelocations implements PatchChangeExchangeWriter {
 
   private final PatchChangeRepository repository;
+  private final LockWaitBound waitBound;
   private final PatchChangeRelocationRepository relocations;
   private final HomeLocationPhases phases;
   private final HomeLocationOffer offer;
@@ -75,6 +79,8 @@ public class MemberRelocations implements PatchChangeExchangeWriter {
    * @throws HomeLocationChoiceRefusedException without an open phase, when another phase than the
    *     shown one is open, when the phase does not ask the member, when the member chose before, or
    *     when the location is not a curated home location on offer
+   * @throws PatchChangeHistoryBusyException when a patch change or the end of a phase holds the
+   *     history past {@link LockWaitBound#MEMBER_WRITE}
    */
   public @NotNull RelocationResultDto relocate(
       @NotNull UUID member,
@@ -144,7 +150,7 @@ public class MemberRelocations implements PatchChangeExchangeWriter {
       @NotNull UUID locationId,
       @NotNull RelocationChooser chooser,
       @Nullable String clientId) {
-    repository.lockHistoryShared();
+    shareHistory();
     HomeLocationPhase phase =
         repository
             .findFirstByHomeLocationPromptTrueOrderByLiveAtDesc()
@@ -184,6 +190,19 @@ public class MemberRelocations implements PatchChangeExchangeWriter {
         clientId == null ? details : details.with("client", clientId));
     liveSync.historyChanged();
     return new RelocationResultDto(chosen, rows, shipCount);
+  }
+
+  /**
+   * Takes the history's lock in shared mode, waiting only as long as a member's page listens.
+   *
+   * @throws PatchChangeHistoryBusyException when the wait ran out
+   */
+  private void shareHistory() {
+    try {
+      waitBound.within(LockWaitBound.MEMBER_WRITE, repository::lockHistoryShared);
+    } catch (PessimisticLockingFailureException e) {
+      throw new PatchChangeHistoryBusyException(e);
+    }
   }
 
   /**

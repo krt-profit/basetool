@@ -403,11 +403,11 @@ function fakeContainer(forms = [], others = []) {
  * document listeners that `dispatchEvent` reaches. The order section holds a form with a save
  * button and, outside the form, a filter field.
  *
- * @returns {{page: object, modal: {open: boolean}, pills: object[], orderForm: object,
+ * @returns {{page: object, modal: {open: boolean, asks: boolean}, pills: object[], orderForm: object,
  *     saveButton: object, filterField: object}} the fake page and its state
  */
 function sectionPage() {
-    const modal = { open: false };
+    const modal = { open: false, asks: false };
     const pills = [];
     const saveButton = {};
     const filterField = {};
@@ -425,11 +425,21 @@ function sectionPage() {
             (listeners[event.type] || []).forEach((fn) => fn(event));
             return true;
         },
-        querySelectorAll: (sel) => (sel === '.krt-modal-overlay' && modal.open ? [{}] : []),
+        querySelectorAll: (sel) => {
+            if (!sel.startsWith('.krt-modal-overlay')) return [];
+            const seesQuestions = !sel.includes(':not(.krt-confirm-overlay)');
+            return modal.open || (modal.asks && seesQuestions) ? [{}] : [];
+        },
         querySelector: (sel) => containers[sel] || null,
-        getElementById: () => null,
+        getElementById: (id) => pills.find((pill) => pill.id === id && !pill.removed) || null,
         createElement: () => {
-            const pill = { listeners: {}, remove() {} };
+            const pill = {
+                listeners: {},
+                removed: false,
+                remove() {
+                    pill.removed = true;
+                },
+            };
             pill.addEventListener = (type, fn) => {
                 pill.listeners[type] = fn;
             };
@@ -446,7 +456,7 @@ function signalReceiver() {
     const fake = sectionPage();
     const h = harness(0.5, fake.page);
     const refreshed = [];
-    h.sync.createReceiver({
+    const receiver = h.sync.createReceiver({
         topic: 'refinery-order:1',
         sections: {
             order: { container: '#order' },
@@ -458,7 +468,9 @@ function signalReceiver() {
     ws.open();
     ws.message({ type: 'subscribed', topic: 'refinery-order:1' });
     const flush = () => h.live().forEach((timer) => h.fire(timer));
-    return { h, ws, fake, refreshed, flush };
+    const change = (...sections) =>
+        ws.message({ type: 'changed', topic: 'refinery-order:1', sections });
+    return { h, ws, fake, receiver, refreshed, flush, change };
 }
 
 test('a resync refreshes every section except a signal section', () => {
@@ -475,6 +487,15 @@ test('a signal section is applied while a modal defers the others', () => {
     r.flush();
     assert.deepEqual(r.refreshed, [['deleted']]);
     assert.equal(r.fake.pills.length, 1);
+});
+
+test('a question on the page holds no section back', () => {
+    const r = signalReceiver();
+    r.fake.modal.asks = true;
+    r.ws.message({ type: 'changed', topic: 'refinery-order:1', sections: ['order'] });
+    r.flush();
+    assert.deepEqual(r.refreshed, [['order']]);
+    assert.equal(r.fake.pills.length, 0);
 });
 
 test('a subscribe denial and its pill never refresh a signal section', () => {
@@ -539,4 +560,58 @@ test('clearing an unmarked form refreshes nothing', () => {
     r.h.marks.clear(r.fake.orderForm);
     r.flush();
     assert.deepEqual(r.refreshed, []);
+});
+
+test('a finished own refresh drops the change it has covered and the pill', () => {
+    const r = signalReceiver();
+    r.fake.modal.open = true;
+    r.change('order');
+    assert.equal(r.fake.pills.length, 1);
+    r.receiver.beginRefresh()(['order']);
+    assert.equal(r.fake.pills[0].removed, true);
+    r.fake.modal.open = false;
+    r.fake.pills[0].listeners.click();
+    assert.deepEqual(r.refreshed, []);
+});
+
+test('a change that arrives during an own refresh stays held back', () => {
+    const r = signalReceiver();
+    r.fake.modal.open = true;
+    r.change('order');
+    const finish = r.receiver.beginRefresh();
+    r.change('order');
+    finish(['order']);
+    assert.equal(r.fake.pills[0].removed, false);
+    r.fake.modal.open = false;
+    r.fake.pills[0].listeners.click();
+    assert.deepEqual(r.refreshed, [['order']]);
+});
+
+test('an own refresh that failed keeps the change held back', () => {
+    const r = signalReceiver();
+    r.fake.modal.open = true;
+    r.change('order');
+    r.receiver.beginRefresh()([]);
+    assert.equal(r.fake.pills[0].removed, false);
+});
+
+test('an own refresh covers a change that waits for its coalescing delay', () => {
+    const r = signalReceiver();
+    r.change('order');
+    r.receiver.beginRefresh()(['order']);
+    r.fake.modal.open = true;
+    r.flush();
+    assert.deepEqual(r.refreshed, []);
+    assert.equal(r.fake.pills.length, 0);
+});
+
+test('a change that waits for its delay keeps its age when it is held back', () => {
+    const r = signalReceiver();
+    r.change('order');
+    const finish = r.receiver.beginRefresh();
+    r.fake.modal.open = true;
+    r.flush();
+    assert.equal(r.fake.pills.length, 1);
+    finish(['order']);
+    assert.equal(r.fake.pills[0].removed, true);
 });

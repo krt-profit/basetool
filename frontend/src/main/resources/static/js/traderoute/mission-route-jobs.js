@@ -19,9 +19,9 @@
 
 /** Runs a route job to its end for an action that needs its result (REQ-TRADE-105). */
 
+import { ReadFailure } from '/js/kernel/last-wish.js';
 import { answerWithin } from '/js/traderoute/answer-time.js';
 import { timers } from '/js/traderoute/browser-flight.js';
-import { ReadFailure } from '/js/traderoute/last-wish.js';
 import { isLost } from '/js/traderoute/lost-answer.js';
 import { sayOnPage, takeBackOnPage } from '/js/traderoute/page-notice.js';
 import { isEnded, RouteJobs } from '/js/traderoute/route-job.js';

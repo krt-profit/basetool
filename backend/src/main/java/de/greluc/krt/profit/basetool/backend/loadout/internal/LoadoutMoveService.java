@@ -40,11 +40,11 @@ import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Moves an entry with its origin, its note and everything below it to another slot of the same
- * loadout (REQ-LOADOUT-018). The weapon assignment stays with its slot.
+ * loadout (REQ-LOADOUT-018). The weapon assignment stays with its slot. It runs in the transaction
+ * of its caller and decides everything before it writes.
  */
 @Service
 @RequiredArgsConstructor
@@ -73,7 +73,6 @@ public class LoadoutMoveService {
    *     confirm to replace
    * @throws ObjectOptimisticLockingFailureException when the counter is stale
    */
-  @Transactional
   public @NotNull LoadoutMoveDto move(
       @NotNull UUID userId,
       @NotNull UUID loadoutId,

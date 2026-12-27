@@ -23,9 +23,9 @@
  * (REQ-TRADE-143, REQ-TRADE-144).
  */
 
+import { isConflict } from '/js/kernel/krt-conflict.js';
 import { answerWithin } from '/js/traderoute/answer-time.js';
 import {
-    CONFLICT,
     endAim,
     marksAim,
     sharedStartAim,
@@ -77,14 +77,14 @@ const START_USED = 'TRADE_ROUTE_FLIGHT_START_USED';
  * Whether an answer of the server says for certain that a write does not count.
  *
  * @param {number} status the HTTP status
- * @param {string | undefined} code the problem code
+ * @param {{ code?: string } | null} problem the problem body
  * @returns {boolean} false where only the flight itself tells: on an older state and for a flight that is
  *     over
  */
-function isRefused(status, code) {
+function isRefused(status, problem) {
     return (
-        REFUSALS.includes(code ?? '') ||
-        (status >= REFUSED && status !== NOT_THERE && status !== CONFLICT)
+        REFUSALS.includes(problem?.code ?? '') ||
+        (status >= REFUSED && status !== NOT_THERE && !isConflict(status, problem))
     );
 }
 
@@ -605,7 +605,7 @@ export class FlightStore {
                 onError: (status, problem) => {
                     sent.status = status;
                     sent.message = problem?.detail ?? null;
-                    sent.refused = isRefused(status, problem?.code);
+                    sent.refused = isRefused(status, problem);
                     sent.used = problem?.code === START_USED;
                     sent.isOver = problem?.code === NO_FLIGHT;
                     sent.told = false;

@@ -18,6 +18,7 @@
  */
 
 import { versionOf } from '/js/kernel/dataset-version.js';
+import { isConflict } from '/js/kernel/krt-conflict.js';
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtEvents } from '/js/kernel/event-delegation.js';
 import { krtModal } from '/js/kernel/krt-modal.js';
@@ -294,15 +295,15 @@ async function writeLayout(extra = []) {
             submitter: false,
             toast: false,
             errorMessage: element.dataset.saveError,
-            onError: (status) => {
-                if (status !== 409) return false;
+            onError: (status, problem) => {
+                if (!isConflict(status, problem)) return false;
                 conflict();
                 return true;
             },
             onSuccess: applyStored,
         }),
     );
-    if (!result.ok && result.status !== 409) {
+    if (!result.ok && !isConflict(result.status, result.body)) {
         await reloadBoard();
     }
     return result.ok;
@@ -478,8 +479,8 @@ async function saveOptions(form, submitter) {
             }),
             toast: false,
             errorMessage: board()?.dataset.saveError,
-            onError: (status) => {
-                if (status !== 409 && status !== 404) return false;
+            onError: (status, problem) => {
+                if (!isConflict(status, problem) && status !== 404) return false;
                 krtModal.close(OPTIONS_MODAL);
                 conflict();
                 return true;
@@ -503,8 +504,8 @@ async function resetToDefault() {
             toast: false,
             serialize: WRITE_LOCK,
             errorMessage: element.dataset.saveError,
-            onError: (status) => {
-                if (status !== 409) return false;
+            onError: (status, problem) => {
+                if (!isConflict(status, problem)) return false;
                 krtModal.close(RESET_MODAL);
                 conflict();
                 return true;

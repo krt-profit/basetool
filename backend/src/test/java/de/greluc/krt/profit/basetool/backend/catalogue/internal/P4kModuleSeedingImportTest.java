@@ -27,10 +27,12 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepositor
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import java.util.UUID;
 import java.util.function.Consumer;
+import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -100,6 +102,29 @@ class P4kModuleSeedingImportTest {
 
     assertThat(items.findByP4kUuid(MODULE)).get().extracting(GameItem::getP4kHiddenAt).isNull();
     assertThat(hasCase()).isFalse();
+  }
+
+  @ParameterizedTest
+  @MethodSource("catalogueThatLeavesTheModuleOpen")
+  void aStoredModuleTheCatalogueDoesNotDecideOn_staysShown_withoutACase(
+      @NotNull Consumer<ObjectNode> change) {
+    runs.apply(catalogue(_ -> {}), true);
+
+    runs.apply(catalogue(change), true);
+
+    assertThat(items.findByP4kUuid(MODULE)).get().extracting(GameItem::getP4kHiddenAt).isNull();
+    assertThat(hasCase()).isFalse();
+  }
+
+  private static @NotNull Stream<Consumer<ObjectNode>> catalogueThatLeavesTheModuleOpen() {
+    return Stream.of(
+        root -> slot(root).put("types", 5),
+        root ->
+            P4kReducedRecords.ship(root, P4kTestCatalogues.PLAYER_SHIP)
+                .put("playability", "somewhere"),
+        root -> P4kReducedRecords.item(root, MODULE).put("playability", "somewhere"),
+        root -> P4kReducedRecords.attachment(root, MODULE).put("itemType", 5),
+        root -> P4kReducedRecords.itemLocalization(root, MODULE).put("name", 5));
   }
 
   @ParameterizedTest

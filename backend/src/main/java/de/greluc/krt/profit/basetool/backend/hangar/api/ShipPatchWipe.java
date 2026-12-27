@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.hangar.api;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.Set;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
@@ -53,6 +54,42 @@ public interface ShipPatchWipe {
   Set<UUID> endingWithWipe(@NotNull Instant liveAt);
 
   /**
+   * Lists the members who own a ship {@link #wipe} would remove now, without writing.
+   *
+   * @param liveAt the patch's live time
+   * @return the ids of the owners
+   */
+  @NotNull
+  @Unmodifiable
+  Set<UUID> ownersToWipe(@NotNull Instant liveAt);
+
+  /**
+   * Takes the loaner locks of every member whose ships or active loadouts a patch change touches,
+   * waiting for their running hangar writes (REQ-HANGAR-036). The caller takes them once, before it
+   * locks a ship or the mark of an active loadout.
+   *
+   * @param members the members
+   * @throws org.springframework.transaction.IllegalTransactionStateException when no transaction is
+   *     active
+   * @throws ShipsBusyException when a catalogue trigger held the loaner-grants lock past its bound
+   */
+  void lockMembers(@NotNull Collection<UUID> members);
+
+  /**
+   * Takes the loaner locks of the members the patch change turns out to touch, those {@link
+   * #lockMembers} took included. It waits for no member's write, since the transaction holds ships
+   * by now.
+   *
+   * @param members the members
+   * @throws org.springframework.transaction.IllegalTransactionStateException when no transaction is
+   *     active
+   * @throws ShipsBusyException when a catalogue trigger held the loaner-grants lock past its bound
+   * @throws org.springframework.dao.PessimisticLockingFailureException when a hangar write of one
+   *     of the members is running; the caller's transaction can only roll back
+   */
+  void lockFurtherMembers(@NotNull Collection<UUID> members);
+
+  /**
    * Deletes the ships through the ordinary deletion path inside the caller's transaction, so a
    * mission unit that carried one is released with its notice, and brings their owners' loaners in
    * line with the ships they keep (REQ-HANGAR-036); records one summary event in the hangar's trail
@@ -64,8 +101,9 @@ public interface ShipPatchWipe {
    * @return the ships removed and their owners
    * @throws org.springframework.transaction.IllegalTransactionStateException when no transaction is
    *     active
-   * @throws LoanerGrantsBusyException when a catalogue trigger held the loaner-grants lock past its
-   *     bound
+   * @throws ShipsBusyException when a catalogue trigger held the loaner-grants lock past its bound
+   * @throws org.springframework.dao.PessimisticLockingFailureException when a hangar write of an
+   *     owner whose locks the caller did not take is running
    * @throws org.springframework.orm.ObjectOptimisticLockingFailureException when a ship became
    *     wipeable after its owner's loaners were locked; the caller's transaction can only roll back
    */

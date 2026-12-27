@@ -19,9 +19,9 @@
 
 /** What every surface that shows a flight hands to its view. */
 
+import { askLast } from '/js/kernel/last-wish.js';
 import { timers } from '/js/traderoute/browser-flight.js';
 import { flightFetch } from '/js/traderoute/flight-fetch.js';
-import { askLast } from '/js/traderoute/last-wish.js';
 import { openReportDialog } from '/js/traderoute/rating-report.js';
 import { openSaveDialog, openUnitDialog, readUnits } from '/js/traderoute/route-dialogs.js';
 import { editDialogs } from '/js/traderoute/route-edit-dialogs.js';

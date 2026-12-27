@@ -104,7 +104,9 @@ public class SharedRoutesController {
     @ApiResponse(
         responseCode = "404",
         description = "The tool is off, there is no such saved route or the job has expired."),
-    @ApiResponse(responseCode = "409", description = "TRADE_ROUTE_BASE_NOT_USABLE."),
+    @ApiResponse(
+        responseCode = "409",
+        description = "TRADE_ROUTE_BASE_NOT_USABLE or SHARING_BANNED."),
     @ApiResponse(responseCode = "503", description = "The jobs cannot be read right now.")
   })
   public SharedRouteSummary shareRoute(

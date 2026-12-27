@@ -167,7 +167,7 @@ deliberately not pins opts out with an `image-pin-gate: ignore-file` marker in i
   exporters get theirs from the role's `exporter-web.yml.j2`. `scripts/check-monitoring-tls.py`
   (CI: repo-lint) fails a listener without client verification, a client without its leaf, or
   anything below TLS 1.3.
-- **`grafana/provisioning/{datasources,dashboards}`** + **`grafana/dashboards/*.json`** — 16
+- **`grafana/provisioning/{datasources,dashboards}`** + **`grafana/dashboards/*.json`** — 17
   dashboards, provisioned **read-only** (see the sandbox-export workflow below). `15-exchange.json`
   („Exchange") is the per-client view of the third-party exchange, with a `client_id` variable
   that filters its metrics and its gateway log panel, a row „Hangar" for the hangar reads (see
@@ -180,7 +180,9 @@ deliberately not pins opts out with an `image-pin-gate: ignore-file` marker in i
   loaner and concept-ship panels (see *Dashboard 12: the Loaner row* below). `17-starmap.json`
   („Starmap") shows the map objects by kind, the requests, errors and answer times of the map, the
   cache of the star systems, the refused filter requests (REQ-MAP-036), and the measurements by
-  outcome, their duration and those over the budget (REQ-OBS-029).
+  outcome, their duration and those over the budget (REQ-OBS-029). `18-loadouts.json`
+  („Loadouts") shows the calculator's durations and outcomes, the loadouts by state, the share
+  codes, the reports, and the guns and port types the calculator does not expect (REQ-OBS-030).
 
 > **Client attribution of relayed exchange calls (operator note).** `basetool_api_client_requests_total`
 > counts a call the ingest gateway relays for an exchange client under that client's registered id
@@ -317,10 +319,10 @@ REQ-OBS-022). Its panels carry no alert of their own.
 | 20 Open loaner matrix texts | `basetool_loaner_matrix_open_texts` | The waiting revision's texts that are neither confirmed nor ignored. At 0 the revision applies on its own unless it waits past the half-rows threshold (REQ-HANGAR-031). |
 | 21 Loaner changes by trigger | `sum by (trigger, change) (increase(basetool_loaner_changes_total[1h]))` | The loaners the reconciler added and removed per hour, by trigger (`ship_write`, `import`, `exchange`, `concept_mark`, `revision`, `mapping`, `override`, `pair_override`, `erasure`, `ship_type_merge`, `account_merge`, `patch_change`, `repair`; REQ-HANGAR-036, REQ-HANGAR-041, REQ-PATCH-015); a rollback counts as `revision`. A spike of catalogue removals above 20 an hour is `LoanerMassRemoval`. |
 | 22 Loaner repairs (24h) | `sum by (change) (increase(basetool_loaner_repairs_total[24h]))` | The loaners the daily repair run `loaner_reconcile` added and removed within a day. Red from 1, when `LoanerDriftRepaired` fires: any repair is a difference no trigger reconciled (REQ-HANGAR-036). |
-| 23 Loaner writes refused (1h) | `sum(increase(basetool_loaner_grants_wait_seconds_count{outcome="refused"}[1h]))` | Member writes refused with `HANGAR_LOANERS_BUSY` within an hour, because a catalogue trigger held the loaner-grants lock past the 1.5 s bound. Orange from 1, red from 6; `LoanerWritesRefused` fires above 5 within 15 minutes (REQ-HANGAR-036). |
+| 23 Ship or loaner writes refused (1h) | `sum(increase(basetool_loaner_grants_wait_seconds_count{outcome="refused"}[1h]))`, `sum(increase(basetool_ship_lock_refusals_total[1h]))` | Writes refused with `HANGAR_LOANERS_BUSY` within an hour, because another change held the loaner locks or a ship past the 1.5 s bound. Orange from 1, red from 6; `LoanerWritesRefused` fires above 5 of both together within 15 minutes (REQ-HANGAR-036). |
 | 24 P4K loaner settlements (24h) | `sum by (source, outcome) (increase(basetool_p4k_loaner_settlements_total[24h]))` | The settlements of what a P4K APPLY left for after its commit: `apply` right after the commit, `repair` by the daily repair run for a failed or lost one; a `failed` or a `repair` series above 0 is `P4kLoanerSettlementMissed` (REQ-HANGAR-036, REQ-P4K-081). |
 | 25 Longest P4K APPLY (30d) | `max(max_over_time(basetool_p4k_apply_duration_seconds_max{outcome="succeeded"}[30d]))` | The longest committed APPLY transaction of 30 days. Members' writes do not wait for it, since the APPLY takes no loaner-grants lock unless it merges ship-type twins (REQ-OBS-022). |
-| 26 Members' loaner lock wait | p95 of `basetool_loaner_grants_wait_seconds_bucket` and max of `basetool_loaner_grants_wait_seconds_max`, over 5 minutes | How long the members' writes waited for the shared loaner-grants lock; near zero while no catalogue trigger runs, and 1.5 s only for a refused write (REQ-HANGAR-036). |
+| 26 Members' loaner lock wait | p95 of `basetool_loaner_grants_wait_seconds_bucket` and max of `basetool_loaner_grants_wait_seconds_max`, over 5 minutes | How long the members' writes waited for the loaner locks; near zero while no catalogue trigger and no patch change runs, and 1.5 s only for a refused write (REQ-HANGAR-036). |
 
 ## Dashboard 15: the Hangar row
 
@@ -1005,22 +1007,30 @@ scripts/check-grafana-dashboards.test.sh
 
 ### What a rule test costs
 
-promtool evaluates every rule a test file's `rule_files` load once per `evaluation_interval`, from 0
-up to the latest `eval_time` of each test group. A group that runs to 170 hours at the default
-`1m` evaluates `business.yml` 10,201 times. `scripts/check-promtool-test-cost.py` sums these rule
-evaluations over all files and fails `Container checks` above its budget, listing the costliest
+promtool evaluates every rule a test file's `rule_files` load once per `evaluation_interval`, from
+the start of each test group up to its latest `eval_time`. A group that runs to 170 hours at the
+default `1m` evaluates `business.yml` 10,201 times. `scripts/check-promtool-test-cost.py` sums these
+rule evaluations over all files and fails `Container checks` above its budget, listing the costliest
 files (REQ-OPS-069, ADR-0434).
 
-A long test gets cheaper with a coarser `evaluation_interval`, and its result stays exact when:
+A long test gets cheaper with a coarser `evaluation_interval`, and its result stays exact, within the
+limits below, when:
 
 - the interval divides every `eval_time` in the file and the `for:` and `keep_firing_for:` of each
-  alert the file tests;
+  alert the file tests, which the cost check verifies;
 - the tested alert reads no recorded series (`basetool:*`), which the coarser grid would record
-  more sparsely;
+  more sparsely, unless the recording rule stands before the alert in the same rule group;
 - every test group sets its own input `interval:`, which otherwise follows `evaluation_interval` and
   would thin out the input series.
 
 The surge tests, for example, evaluate at `5m` or `15m`, the length of their alerts' `for:`.
+
+Exact holds in one direction, and only for an alert without `keep_firing_for:`: what is silent on
+the coarse grid is silent on the fine one. An alert that fires on the coarse grid need not fire on
+the fine one, because a gap between two grid points that resets `for:` is not seen. A silent check
+pins `for:` only to within one grid step, so a check that is there to hold `for:` in place needs a
+step well below it. A file on a coarser grid than one minute, above all one whose alert has a
+`keep_firing_for:`, also has to pass at `30s`, production's interval; run it once with that value.
 
 A grid finer than a group's input `interval:` also evaluates between two input samples. There an
 instant selector (a gauge, `up`, a timestamp) finds no sample once the samples lie more than 5
@@ -1028,3 +1038,12 @@ minutes apart, Prometheus' lookback, and the alert drops out of that evaluation.
 inputs at most `5m` apart. The audit-domain silence, loaner-matrix and never-succeeded-sentinel
 tests evaluate at `15m` or `10m`, and their groups whose alert reads an instant selector take inputs
 every `5m`.
+
+Three more ways to keep a test short without losing a case:
+
+- a group that only waits for an age (`time() - <gauge> > 8d`) starts shortly before the check:
+  `start_timestamp` sets the group's clock in seconds, and every `eval_time` counts from there. An
+  alert with a range such as `increase(...[7d])` still needs the whole range as input;
+- cases of one alert over the same long timeline share a group, one `client_id` or `domain` per
+  case; `exp_alerts` is the exact set that fires, so a silent case fails by its label;
+- a long group moves out of a file whose other groups need a fine grid.

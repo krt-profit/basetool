@@ -312,6 +312,7 @@ test('a refusal of the state as it is names its reason and is no foreign change'
         'TRADE_ROUTE_FLIGHT_CARGO_ABOARD',
         'TRADE_ROUTE_BASE_NOT_USABLE',
         'TRADE_ROUTE_FLIGHT_NOT_PLANNABLE',
+        'PESSIMISTIC_LOCK',
     ]) {
         const { store, backend } = await opened(flight(['a', 'b']));
         const write = store.takeShips(store.flight);

@@ -24,6 +24,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipStoreSlug;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -119,6 +120,6 @@ class P4kShipRsiBindingTest {
   @NotNull
   private static P4kShipStoreSlug binding(
       @Nullable Integer rsiId, @Nullable String shipGuid, @Nullable Boolean retired) {
-    return new P4kShipStoreSlug(rsiId, "ATLS", "ATLS", "ARGO_ATLS", shipGuid, retired);
+    return new P4kShipStoreSlug(rsiId, "ATLS", "ATLS", shipGuid, retired, Map.of());
   }
 }

@@ -738,6 +738,24 @@ test('a route a unit took late leaves the dialog of another one open', async () 
     assert.deepEqual(page.did.closed, ['route-unit-modal']);
 });
 
+test('a member who may not share is told why, and the dialog stays open', async () => {
+    const page = await planner({
+        work: kept(),
+        answers: {
+            [`GET ${JOBS}/old`]: () => ({ body: found('old') }),
+            'POST /api/proxy/trade-routes/shared': () => ({
+                status: 409,
+                body: { code: 'SHARING_BANNED', detail: 'no sharing' },
+            }),
+        },
+    });
+    await page.press('[data-route-action="share"]');
+    await submit(page, 'route-share-form');
+
+    assert.deepEqual([page.did.errors, page.did.closed], [['no sharing'], []]);
+    assert.equal(page.document.getElementById('route-share-done').hidden, true);
+});
+
 test('the code of a share never shows in the dialog of another one', async () => {
     const send = later();
     const page = await planner({
@@ -1859,6 +1877,26 @@ test('an update refused under an open dialog leaves the dialog alone and asks th
     await page.press('[data-route-action="update"]');
     assert.equal(page.asked(update).length, 2);
     assert.equal(page.did.opened.at(-1), 'route-conflict-modal');
+});
+
+test('an update refused under an open question leaves the question alone', async () => {
+    const send = later();
+    const page = await planner({
+        work: kept({ source: { ...SAVED, kind: 'saved', stored: 'before' } }),
+        answers: {
+            [`GET ${JOBS}/old`]: () => ({ body: found('old') }),
+            'PUT /api/proxy/trade-routes/saved/r1/content': () => send.answer,
+        },
+    });
+    await page.press('[data-route-action="update"]');
+    const question = page.document.createElement('div');
+    question.id = 'question';
+    page.document.body.append(question);
+    page.window.krtModal.open(question);
+    await send.arrive({ status: 409, body: { code: 'OPTIMISTIC_LOCK' } });
+
+    assert.deepEqual(page.did.opened, ['question']);
+    assert.deepEqual(page.did.errors, ['conflict.later<{0}|{1}>']);
 });
 
 test('an update refused while the route tool is off does not call the route deleted', async () => {

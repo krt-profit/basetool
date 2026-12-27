@@ -226,7 +226,7 @@ class LoadoutNoteServiceTest {
         .extracting(LoadoutNoteDto::slot, LoadoutNoteDto::text)
         .containsExactly(org.assertj.core.groups.Tuple.tuple(SHIELD, TEXT));
 
-    loadouts.delete(member.getId(), copy.id());
+    loadouts.delete(member.getId(), copy.id(), null);
     entityManager.flush();
     assertThat(count(copy.id())).isZero();
     assertThat(count(loadout.id())).isEqualTo(1);

@@ -31,7 +31,8 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * The patch change's part of the account merge (REQ-PATCH-022): a home-location choice answers one
  * phase for the account that chose. It stays with that account and goes with it; the surviving
- * account keeps its own choices and, where it has none, is asked like any member.
+ * account keeps its own choices and, where it has none, is asked like any member. Who announced a
+ * patch change and who ended its phase stay as well.
  */
 @Component
 @Transactional(propagation = Propagation.MANDATORY)
@@ -51,7 +52,10 @@ public class PatchChangeUserReassignment implements UserReassignmentParticipant 
 
   @Override
   public @NotNull List<String> staysWithTheAct() {
-    return List.of("patch_change_relocation.user_id");
+    return List.of(
+        "patch_change_relocation.user_id",
+        "patch_change.triggered_by",
+        "patch_change.phase_ended_by");
   }
 
   @Override

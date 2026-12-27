@@ -200,7 +200,7 @@ public class Blueprint extends AbstractEntity<UUID> implements P4kKeyedRow {
   private Integer unlockingMissionsCount;
 
   /** Game version in which the Wiki last reported this blueprint. */
-  @Column(name = "game_version_seen")
+  @Column(name = "game_version_seen", length = 64)
   private String gameVersionSeen;
 
   /** Optional Wiki detail evidence, independent of canonical recipe ownership. */

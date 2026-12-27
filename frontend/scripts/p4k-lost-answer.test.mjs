@@ -27,7 +27,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import vm from 'node:vm';
-import { flattenModule } from './flatten-module.mjs';
+import { flattenModule, UI_STUBS } from './flatten-module.mjs';
 
 const JOBS_URL = '/admin/p4k-import/jobs';
 
@@ -41,6 +41,7 @@ const SIZE = 700;
 const LOST_ANSWERS = [502, 504, null];
 
 const SOURCE = flattenModule('catalogue/p4k-import.js', {
+    '/js/kernel/just-disabled.js': UI_STUBS['/js/kernel/just-disabled.js'],
     '/js/kernel/krt-html.js': [
         'function krtHtml(strings, ...values) { return { strings, values }; }',
         'krtHtml.set = (el, markup) => { el.markup = markup; };',
@@ -311,3 +312,19 @@ test('a refused upload shows its reason as a toast and may be sent again at once
     assert.equal(page.element('upload-note').hidden, true);
     assert.equal(page.element('upload-btn').disabled, false);
 });
+
+for (const [code, detail, toast] of [
+    ['PESSIMISTIC_LOCK', 'held by another write', 'held by another write'],
+    ['P4K_JOB_ACTIVE', 'other text', 'krtP4kImportI18n.applyActive'],
+]) {
+    test(`an APPLY answered 409 ${code} says "${toast}"`, async () => {
+        const page = new Page();
+        page.jobs = [EARLIER];
+        page.run('jobPoll.refresh(); applyTargetId = "p-0"; confirmApply()');
+        await settle();
+        await page.answer(409, { code, detail });
+
+        assert.deepEqual(page.toasts(), [toast]);
+        assert.equal(page.element('apply-note').hidden, true);
+    });
+}

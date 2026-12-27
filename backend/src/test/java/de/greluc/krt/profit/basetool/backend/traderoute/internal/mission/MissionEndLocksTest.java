@@ -33,8 +33,10 @@ import de.greluc.krt.profit.basetool.backend.mission.internal.MissionStructureSe
 import de.greluc.krt.profit.basetool.backend.privacy.api.UserAccountMergeService;
 import de.greluc.krt.profit.basetool.backend.privacy.api.UserDeletionService;
 import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
+import de.greluc.krt.profit.basetool.backend.support.CrossedMissionUnits;
 import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
 import de.greluc.krt.profit.basetool.backend.support.HeldRows;
+import de.greluc.krt.profit.basetool.backend.support.LockRace;
 import de.greluc.krt.profit.basetool.backend.support.MissionCopies;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightLoadingJob;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.FlightTickRequest;
@@ -43,11 +45,13 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteBase;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flight.FlightEnding;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flight.FlightProgress;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flight.FlightWriter;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.Callable;
+import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
@@ -60,6 +64,7 @@ import org.springframework.context.ApplicationContext;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * The end of a mission whose routes are flown, beside the end of an account that ticked in them or
@@ -222,6 +227,29 @@ class MissionEndLocksTest {
     assertThat(together(flight.id(), deletingTheAccount(), merging(responsible)))
         .containsExactly(DONE, DONE);
     assertThat(responsible()).isEqualTo(surviving);
+  }
+
+  @Test
+  void aDeletionReleasesTheShipsOfAMemberInTheOrderOfTheirUnits() throws Exception {
+    List<UUID> ships =
+        Stream.of(shipOfThePilot(), shipOfThePilot())
+            .sorted(Comparator.comparing(UUID::toString))
+            .toList();
+    CrossedMissionUnits crossed =
+        CrossedMissionUnits.carrying(jdbc, committed, ships.getFirst(), ships.getLast());
+    jdbc.update("UPDATE app_user SET in_keycloak = false WHERE id = ?", world.pilot.memberId());
+
+    try (LockRace race = new LockRace(context.getBean(TransactionTemplate.class), jdbc)) {
+      crossed.besideAUnitWriter(
+          race,
+          null,
+          () -> {
+            deletions.deleteUser(world.pilot.memberId());
+            return DONE;
+          });
+    }
+
+    assertThat(crossed.ships()).hasSize(2).containsOnlyNulls();
   }
 
   @Test

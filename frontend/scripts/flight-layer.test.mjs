@@ -134,7 +134,7 @@ test('a view that is closed waits for nothing', async () => {
 
 /** Loads the layer on stand-ins, whose view counts how often it reads its ratings. */
 function bareLayer() {
-    const source = flattenModule(['traderoute/flight-layer.js', 'traderoute/last-wish.js'], {
+    const source = flattenModule(['traderoute/flight-layer.js', 'kernel/last-wish.js'], {
         ...UI_STUBS,
         '/js/kernel/krt-html.js': '',
         '/js/traderoute/flight-view.js':

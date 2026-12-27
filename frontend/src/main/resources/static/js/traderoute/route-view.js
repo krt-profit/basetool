@@ -22,16 +22,16 @@
  * (REQ-TRADE-074 to REQ-TRADE-078).
  */
 
+import { applyWidths } from '/js/kernel/inline-style-apply.js';
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { patchHtml } from '/js/kernel/krt-patch.js';
-import { applyWidths } from '/js/kernel/inline-style-apply.js';
+import { askLast, dropWish, ReadFailure, tellFailure } from '/js/kernel/last-wish.js';
+import { showFrontendErrorToast } from '/js/kernel/toast.js';
 import { heldDraw } from '/js/traderoute/held-draw.js';
-import { askLast, dropWish, ReadFailure, tellFailure } from '/js/traderoute/last-wish.js';
 import { mapUrl } from '/js/traderoute/map-route-address.js';
 import { openOnMap } from '/js/traderoute/map-route-tab.js';
 import { contentOf } from '/js/traderoute/route-content.js';
 import { keepFocus } from '/js/traderoute/route-focus.js';
-import { showFrontendErrorToast } from '/js/kernel/toast.js';
 import { time } from '/js/traderoute/route-format.js';
 import { askedFor, isEnded, isHeld, jobsUrl, RouteJobs } from '/js/traderoute/route-job.js';
 import { RouteMaps } from '/js/traderoute/route-maps.js';
@@ -50,7 +50,7 @@ import { stopIndex } from '/js/traderoute/route-stop-index.js';
 import { routeText } from '/js/traderoute/route-text.js';
 import { computedRoute, isShown, keyOf, stateOf } from '/js/traderoute/route-work.js';
 
-/** @import { Wish } from '/js/traderoute/last-wish.js' */
+/** @import { Wish } from '/js/kernel/last-wish.js' */
 /** @import { StorableRoute } from '/js/traderoute/route-content.js' */
 /** @import { RouteChoices } from '/js/traderoute/route-choices.js' */
 /** @import { JobRefusal, RouteJob } from '/js/traderoute/route-job.js' */

@@ -164,13 +164,28 @@ and applies the difference to their loaner rows, synchronously in the transactio
   the key. A member-side write takes both at its start, so a ship added or retyped while a concept
   mark is set reads the mark as the trigger commits it; the account erasure and the account merge
   take them before any row, the missions' and the accounts' included (`HangarUserErasureLock`,
-  `HangarUserReassignment`; REQ-SEC-046). It waits for the grants lock at most 1.5 s, under a
-  transaction-local `lock_timeout` it then puts back (`LoanerLocks`), and is otherwise refused with
-  `409 HANGAR_LOANERS_BUSY`: nothing is written, the page shows „Der Katalog wird gerade
-  aktualisiert …" after an in-place write and, as `error.hangar.loanersBusy`, in the form
-  fallbacks of „Meine Schiffe" (`HangarFailureToasts`), and an Exchange client gets the same code;
-  it waits for another write of the same member without a bound. The daily repair run waits for
-  the grants lock as long as a trigger runs.
+  `HangarUserReassignment`; REQ-SEC-046). A write on „Meine Schiffe" or in a member's hangar, an
+  Exchange change set and a member's own undo wait for both locks together at most 1.5 s, under a
+  transaction-local `lock_timeout` they then put back (`LoanerLocks`, `LockWaitBound`), and are
+  otherwise refused with `409 HANGAR_LOANERS_BUSY`: nothing is written, the page shows „Betroffene
+  Schiffe oder Loaner sind gerade durch eine andere Änderung gesperrt …" after an in-place write
+  and, as `error.hangar.loanersBusy`, in the form fallbacks of „Meine Schiffe"
+  (`HangarFailureToasts`), and an Exchange client gets the same code.
+
+  A write that locks ships without a loaner lock waits at most 1.5 s for each of them, not
+  for all together, and is refused with the same code and message (`ShipLockWait`): the assignment
+  of a ship to a mission unit, every write of a loadout, the bulk changes of a hangar, a ship's
+  change of unit, the edit of a loaner, the home location of all ships, the home-location choice
+  after a patch change (REQ-PATCH-025) and the reset of the fitted marks. The choice first waits at
+  most 1.5 s for the patch-change history and is refused there with `409 PESSIMISTIC_LOCK`
+  (REQ-PATCH-064).
+
+  The account erasure, the account merge, a patch change and the administrator's bulk undo have
+  this bound for the grants lock alone and wait for another write of the member up to the general
+  lock timeout (REQ-DATA-009), a patch change up to 20 s. The daily repair run waits for the grants
+  lock up to the general lock timeout. A member the run could not repair fails the run, and the next
+  one tries again. A patch change takes both for all members whose ships it wipes or
+  whose active loadouts it clears, before its first ship (REQ-PATCH-065).
   An edit of a loaner's location, fitted mark or unit takes neither. A catalogue trigger takes no
   member lock and holds the grants lock exclusively for its own transaction: a revision, a mapping
   edit, a pair or concept-ship override, a ship-type merge and a P4K review attaching a GUID from
@@ -204,9 +219,10 @@ and applies the difference to their loaner rows, synchronously in the transactio
   removed; the alert `LoanerMassRemoval` fires when catalogue triggers remove more than 20 loaners
   within an hour. `basetool_loaner_repairs_total{change}` counts what the repair run repaired, and
   `LoanerDriftRepaired` fires on any repair; the run joins `ScheduledJobStale` (REQ-OBS-011).
-  `basetool_loaner_grants_wait_seconds{outcome}` times every member-side wait for the grants lock,
-  `acquired` or `refused`, and `LoanerWritesRefused` fires on more than 5 refusals within 15
-  minutes; `basetool_p4k_loaner_settlements_total{source,outcome}` counts the P4K import's
+  `basetool_loaner_grants_wait_seconds{outcome}` times every bounded wait for the loaner locks,
+  `acquired` or `refused`, `basetool_ship_lock_refusals_total` counts the writes refused behind a
+  ship without a loaner lock, and `LoanerWritesRefused` fires on more than 5 refusals of both
+  together within 15 minutes; `basetool_p4k_loaner_settlements_total{source,outcome}` counts the P4K import's
   settlements, and `P4kLoanerSettlementMissed` fires on a failed one or one the repair run had to
   make up for (REQ-OBS-022).
 - **Live update.** Every member whose loaners changed, a rewrite of a kept loaner's granting types
@@ -229,9 +245,16 @@ and applies the difference to their loaner rows, synchronously in the transactio
   reconciles every member who holds a loaner or a granting ship.
 - [x] A P4K GUID arriving on a matrix-marked type ends its loaners with the cause `P4K`; one leaving
   brings them back.
-- [x] A member-side write waits while a catalogue trigger holds the loaner-grants lock, at most
-  1.5 s: past it the write is refused with `HANGAR_LOANERS_BUSY`, keeps its own `lock_timeout`
-  otherwise, and every wait is timed; the repair run waits past the bound.
+- [x] A member's own write waits while a catalogue trigger holds the loaner-grants lock or another
+  write the member's lock, at most 1.5 s for both together: past it the write is refused with
+  `HANGAR_LOANERS_BUSY`, keeps its own `lock_timeout` otherwise, and every wait is timed; the repair
+  run waits past the bound for the trigger, a patch change and a bulk undo for the member's write.
+- [x] A ship added while a patch change holds its owner's lock is refused and does not exist
+  afterwards.
+- [x] A unit with a ship, a shared loadout taken over, a loadout shared or its share ended, the home
+  location, the home-location choice after a patch change, a ship's change of unit, the edit of a
+  loaner, a bulk change and the reset of the fitted marks are refused with the same code while
+  another write holds the ship, counted, and nothing of them is stored later.
 - [x] A busy refusal shows its own message after an in-place write and in the form fallbacks of
   „Meine Schiffe" for add, edit and delete.
 - [x] A member-side write runs beside a running P4K import; a concept-ship override during it waits
@@ -275,7 +298,7 @@ and applies the difference to their loaner rows, synchronously in the transactio
 `tests/p4k_loaner_settlement_missed_test.yml`, `tests/loaner_writes_refused_test.yml` ·
 **Code:** `hangar/internal/LoanerHoldings`, `hangar/internal/LoanerPlanner`,
 `hangar/internal/LoanerLocks`, `hangar/internal/MemberLoaners`,
-`hangar/api/LoanerGrantsBusyException`, `hangar/internal/HangarCatalogueLoaners`,
+`hangar/api/ShipsBusyException`, `hangar/internal/HangarCatalogueLoaners`,
 `hangar/internal/LoanerRepairRun`, `hangar/internal/LoanerRepairTask`,
 `hangar/internal/HangarLoanerGrantsLiveSync`,
 `hangar/internal/LoanerMetrics`, `catalogue/api/LoanerGrantsObserver`,
@@ -323,7 +346,7 @@ their active mark; a dropped one takes its loadouts with it (REQ-LOADOUT-019, RE
   the types the target holds;
   the source's other loaners move with its ships. The merge moves the source's unit
   responsibilities only later (`MissionUserReassignment`), so a dropped loaner leaves its units
-  through `ShipLeavesMissionsObserver#shipLeaves` with the merge's `AccountMerge`: a unit the source
+  through `ShipLeavesMissionsObserver#shipsLeave` with the merge's `AccountMerge`: a unit the source
   is responsible for addresses its gap notice to the target, any other unit to its responsible
   member as before, and the mission leadership is told as always. The target is reconciled
   afterwards (`ACCOUNT_MERGE`). A dropped duplicate is in `HANGAR_LOANERS_RECONCILED` against the source

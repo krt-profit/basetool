@@ -40,7 +40,7 @@ import org.springframework.transaction.annotation.Transactional;
 class TradeRouteUserReassignment extends OwnedRowsReassignment
     implements PreparedUserReassignmentParticipant {
 
-  private static final int POSITION = 240;
+  private static final int POSITION = 232;
 
   private final MemberRouteLocks locks;
 

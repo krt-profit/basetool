@@ -44,12 +44,12 @@ import org.springframework.data.jpa.repository.JpaRepository;
  * item and what it does with the rows the catalogue no longer supports. An APPLY writes only while
  * the catalogue lists every item's value ({@link #listsEveryValue}): it adds the row of a listed
  * item with a value, replaces a row that no longer holds its item's value, removes the row of a
- * listed item without a value, keeps the row of one whose value cannot be read, and a complete item
- * kind also removes the rows of items it no longer lists. Removing more than the mass guard allows
- * needs the admin's override (REQ-P4K-012); without it every such row is kept. Any other run keeps
- * the stored rows. An APPLY withdraws the origin of each row it keeps without the catalogue's
- * confirmation (REQ-P4K-085). {@code R} is the row type, keyed by its item's id; {@code V} is the
- * type of the value a row holds.
+ * listed item without a value, keeps the row of one whose value cannot be read or gives it a first
+ * one that is unattested, and a complete item kind also removes the rows of items it no longer
+ * lists. Removing more than the mass guard allows needs the admin's override (REQ-P4K-012); without
+ * it every such row is kept. Any other run keeps the stored rows. An APPLY withdraws the origin of
+ * each row it keeps without the catalogue's confirmation (REQ-P4K-085). {@code R} is the row type,
+ * keyed by its item's id; {@code V} is the type of the value a row holds.
  */
 @Slf4j
 @RequiredArgsConstructor(access = AccessLevel.PROTECTED)
@@ -76,7 +76,7 @@ abstract class P4kItemRowReconciler<R, V> {
    */
   final void reconcile(@NotNull P4kCatalogue catalogue, @NotNull P4kImportContext context) {
     List<P4kItemReading<V>> readings = readings(catalogue, context);
-    P4kTableSweep sweep = new P4kTableSweep(catalogue.head(), context);
+    P4kTableSweep sweep = new P4kTableSweep(P4kKind.ITEM, catalogue.head(), context);
     P4kSweepOutcome unlistedKept =
         sweep.keepsUnlisted(P4kKind.ITEM.getCatalogueField(), !catalogue.items().isEmpty());
     Plan<R> plan = plan(catalogue, readings, unlistedKept == null, context);
@@ -93,6 +93,7 @@ abstract class P4kItemRowReconciler<R, V> {
       return;
     }
     List<UUID> kept = new ArrayList<>(plan.unconfirmed());
+    kept.addAll(plan.unattestedFirst());
     if (listed) {
       write(plan, removes);
     } else {
@@ -101,7 +102,7 @@ abstract class P4kItemRowReconciler<R, V> {
     if (!removes) {
       kept.addAll(plan.removed());
     }
-    new P4kItemAttestations(entityManager, entity, "gameItemId").withdraw(kept);
+    new P4kRowAttestations(entityManager, entity, "gameItemId").withdraw(kept);
   }
 
   /**
@@ -118,7 +119,7 @@ abstract class P4kItemRowReconciler<R, V> {
     for (P4kItemDto item : catalogue.items()) {
       P4kItemReading<V> reading = read(item);
       readings.add(reading);
-      if (reading instanceof P4kItemReading.Unknown<V>(Set<String> fields)) {
+      if (reading instanceof P4kItemReading.Unknown<V>(Set<String> fields, _)) {
         fields.stream()
             .sorted()
             .forEach(field -> context.getReport().unreadable(P4kKind.ITEM, item, field));
@@ -134,7 +135,9 @@ abstract class P4kItemRowReconciler<R, V> {
    * @param removed the items whose row the catalogue no longer supports
    * @param replaced the items whose row no longer holds the value
    * @param written the new rows, those of the replaced ones included
-   * @param unconfirmed the items whose row stays although the catalogue does not state its value
+   * @param unconfirmed the items whose stored row stays although the catalogue does not state its
+   *     value
+   * @param unattestedFirst the items that get a first row the catalogue does not attest
    * @param <R> the row type
    */
   private record Plan<R>(
@@ -142,7 +145,8 @@ abstract class P4kItemRowReconciler<R, V> {
       @NotNull List<UUID> removed,
       @NotNull List<UUID> replaced,
       @NotNull List<R> written,
-      @NotNull List<UUID> unconfirmed) {}
+      @NotNull List<UUID> unconfirmed,
+      @NotNull List<UUID> unattestedFirst) {}
 
   /**
    * Compares the stored rows with the readings.
@@ -167,6 +171,7 @@ abstract class P4kItemRowReconciler<R, V> {
             new ArrayList<>(),
             new ArrayList<>(),
             new ArrayList<>(),
+            new ArrayList<>(),
             new ArrayList<>());
     Set<UUID> listed = new HashSet<>();
     for (int index = 0; index < readings.size(); index++) {
@@ -178,10 +183,16 @@ abstract class P4kItemRowReconciler<R, V> {
       switch (readings.get(index)) {
         case P4kItemReading.Stated<V>(V value) -> {
           if (current == null || !holds(current, value)) {
-            plan.written().add(create(itemId, value));
-          }
-          if (current != null && !holds(current, value)) {
-            plan.replaced().add(itemId);
+            R row = create(itemId, value);
+            boolean storable = P4kColumnLimits.isStorable(row);
+            if (storable) {
+              plan.written().add(row);
+            } else {
+              context.getReport().unreadable(P4kKind.ITEM, catalogue.items().get(index), dataset);
+            }
+            if (current != null) {
+              (storable ? plan.replaced() : plan.unconfirmed()).add(itemId);
+            }
           }
         }
         case P4kItemReading.None<V> _ -> {
@@ -189,9 +200,12 @@ abstract class P4kItemRowReconciler<R, V> {
             plan.removed().add(itemId);
           }
         }
-        case P4kItemReading.Unknown<V> _ -> {
+        case P4kItemReading.Unknown<V>(_, V first) -> {
           if (current != null) {
             plan.unconfirmed().add(itemId);
+          } else if (first != null) {
+            plan.written().add(create(itemId, first));
+            plan.unattestedFirst().add(itemId);
           }
         }
       }

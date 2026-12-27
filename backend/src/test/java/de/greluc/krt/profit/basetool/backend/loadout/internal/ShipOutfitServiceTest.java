@@ -26,7 +26,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintStatProperty;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemFact;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.CargoPurpose;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutSlotKind;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.loadout.api.Acquisition;
@@ -73,6 +73,7 @@ class ShipOutfitServiceTest {
   private static final String DRIVE = "drive";
   private static final String FRONT = "front_module";
   private static final String REAR = "rear_module";
+  private static final String MIDDLE = "middle_module";
   private static final double FACTORY_SPEED = 100_000_000;
   private static final double OTHER_SPEED = 200_000_000;
 
@@ -289,34 +290,42 @@ class ShipOutfitServiceTest {
   }
 
   @Test
-  void changedCargoModules_answerWithTheirSum_andUnchangedGridsAsTheType() {
-    UUID torpedoes = parts.item("Torpedo module", "Module", 1);
-    parts.shipPort(null, FRONT, "Module", 1, torpedoes);
-    parts.shipPort(null, REAR, "Module", 1, torpedoes);
-    UUID front = cargoModule("Front cargo", 36.0, false, List.of(1.0, 2.0, 4.0));
-    UUID rear = cargoModule("Rear cargo", 38.0, false, List.of(1.0, 8.0));
+  void aRemovedCargoModule_leavesTheSumOfTheOthers_andUnchangedGridsAnswerAsTheType() {
+    stockModule(FRONT, 36.0, List.of(1.0, 2.0, 4.0), CargoPurpose.FREIGHT);
+    UUID rear = stockModule(REAR, 38.0, List.of(1.0, 8.0), CargoPurpose.FREIGHT);
+    stockModule(MIDDLE, 5.0, List.of(16.0), CargoPurpose.FREIGHT);
+    UUID bare = parts.moduleWithoutGrid("Bare module");
+    OutfitCargo both = new OutfitCargo.Amount(74.0, List.of(1.0, 2.0, 4.0, 8.0));
 
-    assertThat(cargo(entry(FRONT, front), entry(REAR, rear)))
-        .isEqualTo(new OutfitCargo.Amount(74.0, List.of(1.0, 2.0, 4.0, 8.0)));
+    assertThat(cargo(entry(MIDDLE, bare))).isEqualTo(both);
+    assertThat(cargo(entry(MIDDLE, bare), entry(REAR, rear))).isEqualTo(both);
     assertThat(cargo(entry(SHIELD, parts.otherShield))).isEqualTo(new OutfitCargo.AsType());
   }
 
   @Test
-  void aGridForMinedOre_doesNotCount_andOneOfUnknownCapacity_makesTheCargoUnknown() {
+  void onlyTheFreightHoldCounts_andAModuleOfTheMember_whoseGridHasNoStatedUse_isUnknown() {
+    stockModule(FRONT, 2.0, List.of(1.0), CargoPurpose.CRAFTING);
+    stockModule(REAR, 12.0, List.of(1.0), CargoPurpose.FREIGHT);
+    stockModule(MIDDLE, 32.0, List.of(), CargoPurpose.MINING);
     UUID bare = parts.moduleWithoutGrid("Bare module");
-    parts.shipPort(null, FRONT, "Module", 1, bare);
-    UUID stock = parts.shipPort(null, REAR, "Module", 1, parts.item("Stock cargo", "Module", 1));
-    UUID stockGrid = parts.item("Stock cargo grid", "CargoGrid", 1);
-    values.grid(stockGrid, 12.0, false, List.of(1.0));
-    parts.shipPort(stock, "grid", "CargoGrid", 1, stockGrid);
     UUID ore = cargoModule("Ore pod", 32.0, true, List.of());
-    UUID unstated = cargoModule("Unstated", 8.0, null, List.of(1.0));
-    UUID anySize = cargoModule("Any size", 8.0, false, null);
+    UUID crates = cargoModule("Crates", 8.0, false, List.of(1.0));
+    OutfitCargo hold = new OutfitCargo.Amount(12.0, List.of(1.0));
 
-    assertThat(cargo(entry(FRONT, ore))).isEqualTo(new OutfitCargo.Amount(12.0, List.of(1.0)));
-    assertThat(cargo(entry(FRONT, unstated))).isEqualTo(new OutfitCargo.Unknown());
-    assertThat(cargo(entry(FRONT, anySize))).isEqualTo(new OutfitCargo.Amount(20.0, null));
+    assertThat(cargo(entry(MIDDLE, bare))).isEqualTo(hold);
+    assertThat(cargo(entry(MIDDLE, ore))).isEqualTo(hold);
+    assertThat(cargo(entry(MIDDLE, crates))).isEqualTo(new OutfitCargo.Unknown());
     assertThat(cargo(entry(REAR, bare))).isEqualTo(new OutfitCargo.Amount(0.0, List.of()));
+  }
+
+  @Test
+  void aGridThatDoesNotStateItsContainers_leavesTheSizesOpen() {
+    stockModule(FRONT, 36.0, List.of(1.0), CargoPurpose.FREIGHT);
+    stockModule(REAR, 12.0, List.of(1.0), CargoPurpose.FREIGHT);
+    stockModule(MIDDLE, 8.0, null, CargoPurpose.FREIGHT);
+
+    assertThat(cargo(entry(FRONT, parts.moduleWithoutGrid("Bare module"))))
+        .isEqualTo(new OutfitCargo.Amount(20.0, null));
   }
 
   @Test
@@ -331,11 +340,11 @@ class ShipOutfitServiceTest {
 
   @Test
   void aFactoryGridTheCatalogueDoesNotKnow_makesAChangedCargoUnknown() {
-    parts.shipPort(null, FRONT, "Module", 1, parts.item("Bare module", "Module", 1));
+    stockModule(FRONT, 36.0, List.of(1.0), CargoPurpose.FREIGHT);
     parts.unknownPart(parts.shipPort(null, "hold", "Cargo", 1, null));
-    UUID module = cargoModule("Cargo", 36.0, false, List.of(1.0));
 
-    assertThat(cargo(entry(FRONT, module))).isEqualTo(new OutfitCargo.Unknown());
+    assertThat(cargo(entry(FRONT, parts.moduleWithoutGrid("Bare module"))))
+        .isEqualTo(new OutfitCargo.Unknown());
     assertThat(cargo(entry(SHIELD, parts.otherShield))).isEqualTo(new OutfitCargo.AsType());
   }
 
@@ -448,13 +457,21 @@ class ShipOutfitServiceTest {
 
   private @NotNull UUID drive(@NotNull String name, double speed) {
     UUID drive = parts.item(name, "QuantumDrive", 1);
-    values.stat(drive, BlueprintStatProperty.QUANTUM_SPEED, speed);
-    values.fact(drive, GameItemFact.QUANTUM_ENGAGE_SPEED, speed / 10);
-    values.fact(drive, GameItemFact.QUANTUM_STAGE_ONE_ACCEL_RATE, 1_000_000);
-    values.fact(drive, GameItemFact.QUANTUM_STAGE_TWO_ACCEL_RATE, 2_000_000);
-    values.fact(drive, GameItemFact.QUANTUM_SPOOL_UP_TIME, 5);
-    values.fact(drive, GameItemFact.QUANTUM_COOLDOWN_TIME, 10);
+    values.quantumDrive(drive, speed);
     return drive;
+  }
+
+  private @NotNull UUID stockModule(
+      @NotNull String slot,
+      double scu,
+      @Nullable List<Double> containers,
+      @NotNull CargoPurpose purpose) {
+    UUID module = parts.item("Stock " + slot, "Module", 1);
+    UUID grid = parts.item("Stock grid " + slot, "CargoGrid", 1);
+    values.grid(grid, scu, false, containers);
+    UUID port = parts.shipPort(null, slot, "Module", 1, module);
+    parts.cargoPurpose(parts.shipPort(port, "grid", "CargoGrid", 1, grid), purpose);
+    return module;
   }
 
   private @NotNull UUID cargoModule(

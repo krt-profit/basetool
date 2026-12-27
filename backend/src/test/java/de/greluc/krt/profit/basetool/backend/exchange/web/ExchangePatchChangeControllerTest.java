@@ -46,10 +46,12 @@ import de.greluc.krt.profit.basetool.backend.patchchange.api.WipeExceptionMode;
 import de.greluc.krt.profit.basetool.backend.patchchange.api.WipeExceptionTarget;
 import de.greluc.krt.profit.basetool.backend.patchchange.internal.PatchChangeDto;
 import de.greluc.krt.profit.basetool.backend.patchchange.internal.PatchChangeOptions;
+import de.greluc.krt.profit.basetool.backend.patchchange.internal.PatchChangeRepository;
 import de.greluc.krt.profit.basetool.backend.patchchange.internal.PatchChangeTrigger;
 import de.greluc.krt.profit.basetool.backend.patchchange.internal.TriggerPatchChangeRequest;
 import de.greluc.krt.profit.basetool.backend.patchchange.internal.WipeException;
 import de.greluc.krt.profit.basetool.backend.platform.api.ActingMemberHeader;
+import de.greluc.krt.profit.basetool.backend.support.LockRace;
 import de.greluc.krt.profit.basetool.backend.support.TestPlaces;
 import java.sql.Timestamp;
 import java.time.Instant;
@@ -115,6 +117,7 @@ class ExchangePatchChangeControllerTest {
   @Autowired private ExchangeSettingsRepository settingsRepository;
   @Autowired private KnownExchangeClients knownClients;
   @Autowired private PatchChangeTrigger trigger;
+  @Autowired private PatchChangeRepository patchChanges;
   @Autowired private ShipTypeRepository shipTypeRepository;
   @Autowired private PlatformTransactionManager transactionManager;
   @Autowired private JdbcTemplate jdbc;
@@ -524,6 +527,87 @@ class ExchangePatchChangeControllerTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.results[0].reason").value("REMOVED_ELSEWHERE"))
         .andExpect(jsonPath("$.results[0].patchChange.id").value(recorded.id().toString()));
+  }
+
+  @Test
+  void aStockChangeSetBesideAPatchChange_isRefusedWithAContractCode_andGoesThroughAfterwards()
+      throws Exception {
+    row(port, null);
+
+    assertRefusedOnlyWhileTheHistoryIsHeld(
+        "/api/v1/exchange/me/stock/changes",
+        "exchange.stock.write",
+        """
+        {"ops":[{"op":"set-quantity","material":{"bt":"%s"},
+                 "location":{"name":"%s"},"quality":500,"stolen":false,
+                 "quantity":{"amount":0,"unit":"SCU"},
+                 "expectedQuantity":{"amount":1,"unit":"SCU"}}]}
+        """
+            .formatted(material, nameOf(port)));
+  }
+
+  @Test
+  void aShipChangeSetBesideAPatchChange_isRefusedWithAContractCode_andGoesThroughAfterwards()
+      throws Exception {
+    UUID ship = UUID.randomUUID();
+    jdbc.update(
+        "INSERT INTO ship (id, version, name, ship_type_id, owner_id, insurance, created_at)"
+            + " VALUES (?, 0, 'Kept', ?, ?, 'LTI', ?)",
+        ship,
+        shipType,
+        member,
+        Timestamp.from(BEFORE));
+
+    assertRefusedOnlyWhileTheHistoryIsHeld(
+        "/api/v1/exchange/me/ships/changes",
+        "exchange.hangar.write",
+        """
+        {"ops":[{"op":"upsert","externalId":"vk-3","shipId":"%s","version":0,
+                 "shipType":{"bt":"%s"},"name":"Renamed",
+                 "insurance":{"kind":"LTI"}}]}
+        """
+            .formatted(ship, shipType));
+  }
+
+  /**
+   * Pushes a change set while another transaction holds the patch-change history, and once more
+   * after it ended.
+   *
+   * @param path the change set's path
+   * @param capability the capability it needs
+   * @param changeSet the change set, of one op
+   * @throws Exception if a request fails
+   */
+  private void assertRefusedOnlyWhileTheHistoryIsHeld(
+      @NotNull String path, @NotNull String capability, @NotNull String changeSet)
+      throws Exception {
+    try (LockRace race = new LockRace(new TransactionTemplate(transactionManager), jdbc)) {
+      LockRace.Held<Integer> patchChange = race.hold(null, patchChanges::lockHistory);
+      push(path, capability, changeSet)
+          .andExpect(status().isConflict())
+          .andExpect(jsonPath("$.code").value("PESSIMISTIC_LOCK"));
+      patchChange.commit();
+    }
+
+    push(path, capability, changeSet)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.applied").value(1));
+  }
+
+  /**
+   * Posts a change set as the member's client.
+   *
+   * @param path the change set's path
+   * @param capability the capability it needs
+   * @param changeSet the change set
+   * @return the result
+   * @throws Exception if the request fails
+   */
+  private @NotNull ResultActions push(
+      @NotNull String path, @NotNull String capability, @NotNull String changeSet)
+      throws Exception {
+    return mockMvc.perform(
+        relayed(post(path), capability).contentType(MediaType.APPLICATION_JSON).content(changeSet));
   }
 
   /**

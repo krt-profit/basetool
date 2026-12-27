@@ -24,17 +24,22 @@ import de.greluc.krt.profit.basetool.backend.blueprint.api.CraftingRecipeReader;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.PersonalBlueprint;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.PersonalBlueprintRepository;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.ProductKeys;
+import de.greluc.krt.profit.basetool.backend.blueprint.api.QualitySlot;
 import de.greluc.krt.profit.basetool.backend.blueprint.internal.quality.QualityRecipes;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Blueprint;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintRecipePosition;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintRequirementGroup;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintRequirementModifier;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
+import de.greluc.krt.profit.basetool.backend.kernel.StringNormalization;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -42,6 +47,7 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -122,7 +128,36 @@ class CraftingRecipeService implements CraftingRecipeReader {
    * @return the recipe with the positions that take a quality
    */
   private static @NotNull CraftingRecipe recipe(@NotNull Blueprint recipe) {
-    return new CraftingRecipe(recipe.getId(), recipe.getP4kUuid(), qualityPositions(recipe));
+    return new CraftingRecipe(
+        recipe.getId(), recipe.getP4kUuid(), recipe.getOutputName(), qualitySlots(recipe));
+  }
+
+  /**
+   * Lists the positions that take a quality with the ingredient slot each belongs to.
+   *
+   * @param recipe the recipe
+   * @return the positions in recipe order
+   */
+  private static @NotNull List<QualitySlot> qualitySlots(@NotNull Blueprint recipe) {
+    Map<BlueprintRecipePosition, QualitySlot> named = new LinkedHashMap<>();
+    collect(recipe.getRecipeModifiers(), null, named);
+    for (BlueprintRequirementGroup group : recipe.getRequirementGroups()) {
+      collect(group.getModifiers(), StringNormalization.blankToNull(group.getName()), named);
+    }
+    named.keySet().retainAll(qualityPositions(recipe));
+    return List.copyOf(named.values());
+  }
+
+  private static void collect(
+      @NotNull List<BlueprintRequirementModifier> modifiers,
+      @Nullable String slotName,
+      @NotNull Map<BlueprintRecipePosition, QualitySlot> named) {
+    for (BlueprintRequirementModifier modifier : modifiers) {
+      BlueprintRecipePosition position = modifier.getRecipePosition();
+      if (position != null) {
+        named.putIfAbsent(position, new QualitySlot(position, slotName));
+      }
+    }
   }
 
   /**

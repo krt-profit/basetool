@@ -20,6 +20,9 @@
 /** The page of a unit route or of a route opened by its share code (REQ-TRADE-091, REQ-TRADE-108). */
 
 import { krtHtml } from '/js/kernel/krt-html.js';
+import { NOT_FOUND } from '/js/kernel/krt-share-code.js';
+import { dropWish } from '/js/kernel/last-wish.js';
+import { openReportDialog } from '/js/traderoute/rating-report.js';
 import {
     bindCodeForm,
     openSaveDialog,
@@ -27,15 +30,12 @@ import {
     openUnitDialog,
     readUnits,
 } from '/js/traderoute/route-dialogs.js';
-import { dropWish } from '/js/traderoute/last-wish.js';
-import { NOT_FOUND } from '/js/kernel/krt-share-code.js';
 import { fly } from '/js/traderoute/flight-start.js';
 import { FLIGHT_SECTION, memberFlight } from '/js/traderoute/member-flight.js';
 import { factList, sharedFacts, unitFacts } from '/js/traderoute/route-facts.js';
 import { FLIGHT_PAGE, PLANNER_PAGE } from '/js/traderoute/route-address.js';
 import { isEnded } from '/js/traderoute/route-job.js';
 import { hearRoutes } from '/js/traderoute/route-live.js';
-import { openReportDialog } from '/js/traderoute/rating-report.js';
 import { readRatings, readRouteChoices } from '/js/traderoute/route-reads.js';
 import { draftOf } from '/js/traderoute/route-request.js';
 import { pageButtons, sharedSource, unitSource } from '/js/traderoute/route-source.js';

@@ -20,6 +20,13 @@
 package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.City;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CityRepository;
@@ -28,6 +35,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeStatus;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeStatusChange;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeStatusObserver;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner.LoanerMatrixFixture;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin;
@@ -41,11 +49,16 @@ import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarImportService
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarLoanerVisibility;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarService;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
+import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
+import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncPublisher;
+import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopic;
+import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopicClass;
 import de.greluc.krt.profit.basetool.backend.loadout.api.ActiveLoadoutRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCreateRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutDto;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutEquipmentRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutNoteCreateRequest;
+import de.greluc.krt.profit.basetool.backend.sharing.api.ShareLookup;
 import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
 import de.greluc.krt.profit.basetool.backend.support.TestPlaces;
 import jakarta.persistence.EntityManager;
@@ -57,11 +70,15 @@ import java.util.Objects;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.mockito.verification.VerificationMode;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationContext;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.annotation.Transactional;
 
 /** Covers what each change of a hangar ship does to its loadouts (REQ-LOADOUT-019). */
@@ -76,10 +93,13 @@ class ShipLoadoutEffectsTest {
   @Autowired private ActiveLoadoutService activeLoadouts;
   @Autowired private LoadoutEquipmentService equipment;
   @Autowired private LoadoutNoteService notes;
+  @Autowired private LoadoutShareService shares;
+  @Autowired private ShareLookup lookup;
   @Autowired private LoadoutMarksService marks;
   @Autowired private HangarService hangarService;
   @Autowired private HangarImportService fleetImport;
   @Autowired private HangarConceptMarks conceptMarks;
+  @Autowired private List<ShipTypeStatusObserver> statusObservers;
   @Autowired private HangarLoanerVisibility loanerVisibility;
   @Autowired private ShipPatchWipe patchWipe;
   @Autowired private ShipRepository ships;
@@ -88,6 +108,7 @@ class ShipLoadoutEffectsTest {
   @Autowired private ApplicationContext context;
   @Autowired private EntityManager entityManager;
   @Autowired private JdbcTemplate jdbc;
+  @MockitoSpyBean private LiveSyncPublisher publisher;
 
   private LoadoutFixtures fixtures;
   private HangarFixtures hangar;
@@ -121,7 +142,43 @@ class ShipLoadoutEffectsTest {
         .singleElement()
         .asString()
         .contains("shipType")
-        .endsWith("loadouts=2 activeMarks=1");
+        .endsWith("loadouts=2 activeMarks=1 shares=0");
+  }
+
+  @Test
+  void aTypeChange_tellsTheOwnersOpenPages() {
+    ShipType other = fixtures.withPorts(hangar.shipType("Arrow", true));
+    clearInvocations(publisher);
+
+    hangarService.updateShip(member.getId(), ship.getId(), request(ship, other, "Renamed"));
+
+    assertAnnounced(times(1));
+  }
+
+  @Test
+  void anEditThatKeepsTheType_announcesNoLoadoutChange() {
+    clearInvocations(publisher);
+
+    hangarService.updateShip(member.getId(), ship.getId(), request(ship, type, "Renamed"));
+
+    assertAnnounced(never());
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "FLIGHT_READY, CONCEPT_SHIP, 1",
+    "CONCEPT_SHIP, FLIGHT_READY, 1",
+    "IN_PRODUCTION, NOT_IN_GAME, 1",
+    "IN_CONCEPT, IN_PRODUCTION, 0"
+  })
+  void aConceptMarkSetOrLifted_tellsTheOwnersOpenPages(
+      ShipTypeStatus from, ShipTypeStatus to, int announcements) {
+    clearInvocations(publisher);
+    List<ShipTypeStatusChange> changes = List.of(new ShipTypeStatusChange(type.getId(), from, to));
+
+    statusObservers.forEach(observer -> observer.typeStatusesChanged(changes));
+
+    assertAnnounced(times(announcements));
   }
 
   @Test
@@ -177,7 +234,7 @@ class ShipLoadoutEffectsTest {
     assertThat(details("HANGAR_SHIP_UPDATED"))
         .singleElement()
         .asString()
-        .endsWith("cause=CONCEPT_MARK loadouts=2 activeMarks=1");
+        .endsWith("cause=CONCEPT_MARK loadouts=2 activeMarks=1 shares=0");
   }
 
   @Test
@@ -200,7 +257,7 @@ class ShipLoadoutEffectsTest {
 
     assertGone(ship, active);
     assertThat(details("HANGAR_SHIP_DELETED"))
-        .containsExactly("detachedUnits=0 loadouts=2 activeMarks=1");
+        .containsExactly("detachedUnits=0 loadouts=2 activeMarks=1 shares=0");
     assertThat(fixtures.audits(member.getId())).hasSize(rows);
   }
 
@@ -224,7 +281,7 @@ class ShipLoadoutEffectsTest {
     assertGone(ship, active);
     assertGone(second, other);
     assertThat(details("HANGAR_EMPTIED"))
-        .containsExactly("ships=2 detachedUnits=0 loadouts=3 activeMarks=2");
+        .containsExactly("ships=2 detachedUnits=0 loadouts=3 activeMarks=2 shares=0");
   }
 
   @Test
@@ -248,7 +305,7 @@ class ShipLoadoutEffectsTest {
                     + " AND subject_id = ?",
                 String.class,
                 patchChange))
-        .endsWith("loadouts=1 activeMarks=1");
+        .endsWith("loadouts=1 activeMarks=1 shares=0");
   }
 
   @Test
@@ -262,6 +319,7 @@ class ShipLoadoutEffectsTest {
     Ship pledged = hangarService.addShip(pledger.getId(), request(null, concept, null));
     Ship loaner = loanerOf(pledger);
     LoadoutDto kept = equipped(loaner, "Escort");
+    LoadoutShareDto share = shares.share(pledger.getId(), kept.id());
 
     loanerVisibility.setHidden(pledger.getId(), loaner.getId(), true);
     assertThat(activeLoadouts.of(loaner.getId()).loadoutId()).isEqualTo(kept.id());
@@ -278,7 +336,9 @@ class ShipLoadoutEffectsTest {
                 pledger.getId()))
         .last()
         .asString()
-        .endsWith("loadouts=1 activeMarks=1");
+        .endsWith("loadouts=1 activeMarks=1 shares=1");
+    assertThatThrownBy(() -> lookup.open(share.code(), member.getId()))
+        .isInstanceOf(NotFoundException.class);
 
     hangarService.addShip(pledger.getId(), request(null, concept, null));
     assertThat(service.view(pledger.getId(), loanerOf(pledger).getId()).loadouts()).isEmpty();
@@ -401,5 +461,11 @@ class ShipLoadoutEffectsTest {
         service.create(of.getOwner().getId(), of.getId(), new LoadoutCreateRequest(name, null));
     entityManager.flush();
     return created;
+  }
+
+  private void assertAnnounced(VerificationMode announcements) {
+    verify(publisher, announcements)
+        .publishAfterCommit(
+            eq(LiveSyncTopic.of(LiveSyncTopicClass.LOADOUTS_OWN, member.getId())), any());
   }
 }

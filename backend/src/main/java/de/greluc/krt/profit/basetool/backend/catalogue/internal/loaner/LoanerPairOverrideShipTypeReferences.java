@@ -29,6 +29,7 @@ import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -42,6 +43,7 @@ import org.springframework.transaction.annotation.Transactional;
  * audit event counts every changed row, and the merge reconciles the members afterwards.
  */
 @Component
+@Order(20)
 @RequiredArgsConstructor
 public class LoanerPairOverrideShipTypeReferences
     implements ShipTypeReferenceParticipant, ShipTypeReassignmentParticipant {

@@ -53,16 +53,6 @@ public interface ShipTypeLoadoutDigestRepository
   @Query("DELETE FROM ShipTypeLoadoutDigest d WHERE d.shipTypeId IN :shipTypeIds")
   int deleteDigests(@Param("shipTypeIds") Collection<UUID> shipTypeIds);
 
-  /**
-   * Deletes the digests of every ship type a complete loadouts kind no longer lists.
-   *
-   * @param shipTypeIds the ship types the run stored a tree for; never empty
-   * @return the digests deleted
-   */
-  @Modifying(flushAutomatically = true)
-  @Query("DELETE FROM ShipTypeLoadoutDigest d WHERE d.shipTypeId NOT IN :shipTypeIds")
-  int deleteDigestsExcept(@Param("shipTypeIds") Collection<UUID> shipTypeIds);
-
   /** A stored digest as {@link #findAllDigests} reads it. */
   interface StoredDigest {
 

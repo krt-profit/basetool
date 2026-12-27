@@ -22,13 +22,13 @@
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { patchHtml } from '/js/kernel/krt-patch.js';
+import { askLast, dropWish, ReadFailure } from '/js/kernel/last-wish.js';
 import { showFrontendErrorToast } from '/js/kernel/toast.js';
 import { answerWithin } from '/js/traderoute/answer-time.js';
 import { timers } from '/js/traderoute/browser-flight.js';
 import { readOnReturn } from '/js/traderoute/flight-following.js';
 import { rateOpenFlight } from '/js/traderoute/flight-layer.js';
 import { heldDraw } from '/js/traderoute/held-draw.js';
-import { askLast, dropWish, ReadFailure } from '/js/traderoute/last-wish.js';
 import { crewCards, ownChains } from '/js/traderoute/mission-crew-card.js';
 import { plainFleet, startingFleet } from '/js/traderoute/mission-fleet-form.js';
 import { MissionFlight } from '/js/traderoute/mission-flight.js';

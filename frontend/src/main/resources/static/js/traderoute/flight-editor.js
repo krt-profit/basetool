@@ -22,7 +22,8 @@
  * the flight changed meanwhile (REQ-TRADE-141, REQ-TRADE-145, REQ-TRADE-146).
  */
 
-import { CONFLICT, editAim } from '/js/traderoute/flight-aims.js';
+import { isConflict } from '/js/kernel/krt-conflict.js';
+import { editAim } from '/js/traderoute/flight-aims.js';
 import { basisOf } from '/js/traderoute/flight-request.js';
 import { SeenRoute } from '/js/traderoute/flight-seen-route.js';
 import { isLost } from '/js/traderoute/lost-answer.js';
@@ -331,7 +332,7 @@ export class FlightEditor {
     refuse(refusal) {
         const { status, code } = refusal;
         const isNamed = code?.startsWith(ROUTE_PROBLEM) ?? false;
-        const stale = status === CONFLICT && !isNamed;
+        const stale = isConflict(status, refusal) && !isNamed;
         if (stale || code === FLIGHT_CHANGED) return this.conflict();
         if (isLost(status) && !isNamed) return this.settle(null);
         return this.fail(refusalText(refusal, this.choices.limits.shortSearchStops));

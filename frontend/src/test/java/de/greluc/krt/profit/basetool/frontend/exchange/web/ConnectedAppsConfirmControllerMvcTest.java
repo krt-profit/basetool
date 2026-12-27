@@ -364,6 +364,18 @@ class ConnectedAppsConfirmControllerMvcTest {
   }
 
   @Test
+  void thePageCarriesTheTextForAKeyThatStandsForAnotherChangeSet() throws Exception {
+    mockMvc
+        .perform(
+            get("/connected-apps/confirm")
+                .param("handoff", HANDOFF)
+                .param("lang", "en")
+                .with(user("member").roles("KRT_MEMBER")))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("data-key-reused=\"Nothing was changed: ")));
+  }
+
+  @Test
   void anExpiredHandoffIsNotFound() throws Exception {
     when(ingestHandoffService.consume(eq(SUB), eq(HANDOFF), eq(HandoffKind.MASS_CHANGE), any()))
         .thenReturn(Optional.empty());
@@ -429,7 +441,8 @@ class ConnectedAppsConfirmControllerMvcTest {
         "key-1",
         "blueprints",
         "{\"ops\":[{\"op\":\"remove\",\"key\":\"k\"}]}",
-        stagedAt);
+        stagedAt,
+        "key-of-the-request");
   }
 
   /**
@@ -452,7 +465,8 @@ class ConnectedAppsConfirmControllerMvcTest {
                     JsonMapper.builder()
                         .build()
                         .readTree("{\"ops\":[{\"op\":\"remove\",\"key\":\"k\"}]}"),
-                    stagedAt)));
+                    stagedAt,
+                    "key-of-the-request")));
   }
 
   private ResultActions step(@NotNull String step, @NotNull MockHttpSession session)

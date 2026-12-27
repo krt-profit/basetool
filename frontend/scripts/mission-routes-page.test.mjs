@@ -1450,6 +1450,23 @@ test('a refused fleet is told as refused and stays typed, whatever the plan look
     }
 });
 
+test('only a fleet refused on an older state lets the page read the routes again', async () => {
+    const reads = [];
+    for (const code of ['OPTIMISTIC_LOCK', 'PESSIMISTIC_LOCK']) {
+        const { page } = await applying({
+            change: reserve,
+            found: planJob({ reservedScu: 20 }),
+            answer: { status: 409, body: { code, detail: 'refused' } },
+            stored: planned(3),
+        });
+        const calls = page.did.asked.map(({ call }) => call);
+        const later = calls.slice(calls.indexOf(`PUT ${ONE}/content`));
+        reads.push(later.includes(`GET ${ROUTES}`));
+        assert.deepEqual(page.did.errors, ['refused'], code);
+    }
+    assert.deepEqual(reads, [true, false]);
+});
+
 test('a fleet a peer stored meanwhile is never taken for the refused one', async () => {
     const { page, field, hinted } = await applying({
         change: reserve,

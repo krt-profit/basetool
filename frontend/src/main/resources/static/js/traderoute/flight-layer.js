@@ -20,11 +20,11 @@
 /** The full-screen layer a flight opens in (REQ-TRADE-155). */
 
 import { krtModal } from '/js/kernel/krt-modal.js';
+import { dropWish } from '/js/kernel/last-wish.js';
+import { openOwnDialog } from '/js/kernel/own-dialog.js';
 import { showFrontendSuccessToast } from '/js/kernel/toast.js';
 import { flightKey } from '/js/traderoute/flight-text.js';
 import { FlightView } from '/js/traderoute/flight-view.js';
-import { dropWish } from '/js/traderoute/last-wish.js';
-import { openDialog } from '/js/traderoute/own-dialog.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
 /** @import { Flight } from '/js/traderoute/flight-state.js' */
@@ -166,7 +166,7 @@ export function openFlight(ports) {
     letGo = gone;
     layer.addEventListener('close', closed);
     name();
-    openDialog(LAYER, { focus: host.querySelector('#flight-step') });
+    openOwnDialog(LAYER, { focus: host.querySelector('#flight-step') });
 }
 
 /** Closes the layer when it is open, and cancels an opening that is under way. */

@@ -36,11 +36,15 @@ final class LoadoutAuditMarks {
    *
    * @param count the numbers
    * @param details the event's details
-   * @return the details with {@code loadouts} and {@code activeMarks}, unchanged without a loadout
+   * @return the details with {@code loadouts}, {@code activeMarks} and {@code shares}, unchanged
+   *     without a loadout
    */
   static @NotNull AuditDetails of(@NotNull ShipLoadoutCount count, @NotNull AuditDetails details) {
     return count.loadouts() == 0
         ? details
-        : details.with("loadouts", count.loadouts()).with("activeMarks", count.activeMarks());
+        : details
+            .with("loadouts", count.loadouts())
+            .with("activeMarks", count.activeMarks())
+            .with("shares", count.shares());
   }
 }

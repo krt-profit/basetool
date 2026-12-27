@@ -40,7 +40,7 @@ import org.springframework.transaction.annotation.Transactional;
 class FlightUserReassignment extends OwnedRowsReassignment
     implements PreparedUserReassignmentParticipant {
 
-  private static final int POSITION = 260;
+  private static final int POSITION = 235;
 
   private final FlightRepository repository;
   private final EndedFlightRepository history;

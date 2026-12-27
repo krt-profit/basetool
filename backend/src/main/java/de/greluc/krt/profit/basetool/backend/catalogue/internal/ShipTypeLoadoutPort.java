@@ -19,14 +19,19 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.CargoPurpose;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Table;
 import java.util.UUID;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.ToString;
+import org.jetbrains.annotations.Nullable;
 
 /** One port of a ship type's default loadout, the P4K's port tree (REQ-P4K-040). */
 @Entity
@@ -40,4 +45,21 @@ public class ShipTypeLoadoutPort extends LoadoutPortColumns {
   /** The ship type whose default the tree describes. */
   @Column(name = "ship_type_id", nullable = false)
   private UUID shipTypeId;
+
+  /**
+   * What the ship uses the port's default cargo grid for (REQ-P4K-031), {@code null} when unknown
+   * and for a port without a cargo grid.
+   */
+  @Getter(onMethod_ = @__(@Override))
+  @Nullable
+  @Enumerated(EnumType.STRING)
+  @Column(name = "cargo_purpose", length = 16)
+  private CargoPurpose cargoPurpose;
+
+  /** The origin of the purpose, {@code null} when the last import did not confirm it. */
+  @Getter(onMethod_ = @__(@Override))
+  @Nullable
+  @Enumerated(EnumType.STRING)
+  @Column(name = "cargo_purpose_value_origin", length = 16)
+  private P4kValueOrigin cargoPurposeValueOrigin;
 }

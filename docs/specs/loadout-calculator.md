@@ -4,12 +4,10 @@
 > [ADR-0491](../adr/0491-a-loadout-stores-only-what-the-member-set.md),
 > [ADR-0501](../adr/0501-a-factory-part-without-an-item-keeps-its-values-by-game-guid.md)
 > **Status:** In progress: the backend computes the values of a ship's slots on request
-> (REQ-LCALC-001, REQ-LCALC-003 to REQ-LCALC-005, REQ-LCALC-007). The weapon groups, the comparison,
-> the reports and every surface are specified and not implemented. The decisions come from the
-> wayfinder map
-> [#4316](https://github.com/krt-profit/basetool/issues/4316); building it belongs to the roadmap
+> (REQ-LCALC-001, REQ-LCALC-003 to REQ-LCALC-011), and the loadout page shows them. The decisions
+> come from the wayfinder map [#4316](https://github.com/krt-profit/basetool/issues/4316); building it belongs to the roadmap
 > item [#2820](https://github.com/krt-profit/basetool/issues/2820). The formulas are those of p4kx's
-> formula version 2.
+> formula version 3, which adds to versions 1 and 2 and changes none of their rules.
 
 # Loadout calculator
 
@@ -41,10 +39,13 @@ the page is in REQ-LOADOUT-028 and REQ-LOADOUT-035.
 - A sum with an estimated contribution is estimated.
 - Four assumptions make a value estimated until p4kx confirms them or a measurement stands beside the
   contract: the effect of crafting quality on the **fire rate of ship weapons**, the **damage-type
-  names of the six shield ranges** (REQ-P4K-111), that a gun whose fire mode is a **sequence**
-  fires at the rate of its step, and that a **part the export mounts without defining it**, such as a
-  display or a window, draws neither power nor coolant. The catalogue does not state the delay between
-  the steps, so the assumption holds for a sequence of a single step as well.
+  names of the six shield ranges** (REQ-P4K-111), the **timing of a fire sequence**, and that a
+  **part the export mounts without defining it**, such as a display or a window, draws neither power
+  nor coolant.
+- **The timing of a fire sequence** is the assumption of formula version 3: each repetition of a step
+  fires once and advances after its delay, the last one included, and triggers and restarts add no
+  time. It holds for a sequence of a single step as well. The nominal rate of a step's action is no
+  estimate of its delay and stands for none.
 - **The assumption on undefined parts** is shown beside the sum, in German and in English. Decided by the
   owner on 2026-12-24.
 - Any other estimate appears only once measurements on at least three ships stand in p4kx's contract
@@ -60,14 +61,15 @@ the page is in REQ-LOADOUT-028 and REQ-LOADOUT-035.
 - [x] A gun that fires a sequence shows its DPS as estimated, with the assumption, and so does each
   sum that holds it; its alpha stays evidenced.
 - [x] A drawn sum of a ship with a part the export does not define carries that assumption.
-- [ ] The page shows the assumption beside the sum, in German and in English.
+- [x] The page shows the assumption beside the sum, in German and in English.
 - [x] A value without a rule is absent from the answer, not empty or zero.
 
 The answer carries the assumptions of a value; an empty list means evidenced. The recipe view shows the
-same mark on one crafted ship weapon (REQ-INV-075).
+same mark on one crafted ship weapon, and the same DPS with it for a gun that fires a sequence
+(REQ-INV-075).
 
 **Tests:** `RecipeQualitiesTest`, `CraftedItemValueServiceTest`, `GameItemFactTest`,
-`LoadoutCalculationServiceTest`
+`LoadoutCalculationServiceTest`, `ValuePanelTest`, `LoadoutDraftMvcTest`
 
 #### REQ-LCALC-002 — Every formula is p4kx's
 
@@ -82,13 +84,14 @@ exception; it belongs to the trade routes and the starmap.
 
 **Acceptance**
 
-- [ ] The parity test compares every loadout sum and every rule of the preset in p4kx's vectors.
+- [x] The parity test compares every loadout sum and every rule of the preset in p4kx's vectors.
 - [x] The answer names Build and formula version.
 
-The parity test runs the calculator's own classes on the vectors and compares every sum; the rules of
-the preset join it with the weapon groups (REQ-LCALC-006).
+The parity tests run the calculator's own classes on the vectors: one compares every sum, one every
+rule of the preset (REQ-LCALC-006).
 
-**Tests:** `LoadoutFormulaParityTest`, `QualityFormulaParityTest`, `LoadoutCalculationServiceTest`
+**Tests:** `LoadoutFormulaParityTest`, `WeaponGroupsTest`, `QualityFormulaParityTest`,
+`LoadoutCalculationServiceTest`
 
 ### The values
 
@@ -96,7 +99,7 @@ the preset join it with the weapon groups (REQ-LCALC-006).
 
 | Group | Values | Rule |
 | --- | --- | --- |
-| Damage | alpha and nominal DPS per weapon, weapon group and ship, in total and per damage type | formula version 1 |
+| Damage | alpha and nominal DPS per weapon, weapon group and ship, in total and per damage type | formula version 1; the DPS of a fire sequence version 3 |
 | Beam weapons | damage per second as stored, in a row of its own | stored |
 | Burst and charge | damage per burst; charge and cooldown times | formula version 2; stored |
 | Missiles and torpedoes | damage installed, per damage type | formula version 2 |
@@ -126,9 +129,11 @@ one at a time, quantum range first, each after its measurements and its rule in 
 - [x] The default loadout of a ship gives the values of the vectors' rules for its parts.
 - [x] None of the values named as not in the first release appears.
 
-The sums per weapon group come with REQ-LCALC-006.
+The sums per weapon group come with REQ-LCALC-006. On the page, values that no rule adds up, such as
+ballistics, resistances and signatures, stand per part below the sums, equal parts once with their
+number.
 
-**Tests:** `LoadoutCalculationServiceTest`, `LoadoutFormulaParityTest`
+**Tests:** `LoadoutCalculationServiceTest`, `LoadoutFormulaParityTest`, `PartDetailsTest`
 
 #### REQ-LCALC-004 — A sum says what it adds and what it lacks
 
@@ -138,13 +143,18 @@ The sums per weapon group come with REQ-LCALC-006.
   mixed, and neither a balance nor a difference between the two is shown.
 - **Shields** read „installierte Schildkapazität", since backup shields can be included.
 - **Beam DPS** is not part of the DPS sum, and missile damage is not part of the alpha.
-- **Cargo** leaves out grids that only hold mined goods.
+- **Cargo** is the normal cargo hold: the grids the ship uses for freight. The storage of a
+  workbench or fabricator and of mined goods is left out (REQ-P4K-031).
 - **Fire mode.** Each weapon counts with one mode. If a ship weapon has several, the first counts and
   the calculator names it.
 - Conditional alternatives of a weapon are not added up. A fire mode with several entries, such as one
   per ammunition, has no value of its own, and neither has a charged one. The steps of a sequence that
-  differ in nothing but their rate share one damage per discharge: such a gun keeps its alpha and has
-  no DPS.
+  differ in nothing but their rate share one damage per discharge: such a gun keeps its alpha.
+- **A fire sequence** has one DPS for all its steps: the damage of every discharge over the time all
+  delays take (REQ-P4K-119 stores them). The fire rate stays the nominal rate of the step's action, and
+  a crafted fire rate changes that rate alone, not the delays. There is no DPS, and the gun is named,
+  while a step has no positive delay, no known unit or no damage, fires a burst or a charge, or has two
+  ammunitions to choose from, while the mode is unknown, and until an export of p4kx 0.5.7 was imported.
 - **A damage type that is not stated** leaves the damage unknown; the types that are stated are not
   shown as if they were all.
 - **A factory part that is no item** counts with what the catalogue states about it (REQ-P4K-123) and is
@@ -159,17 +169,25 @@ The sums per weapon group come with REQ-LCALC-006.
 - **A sum to which nothing contributes** is absent, unless an assumption says so: then it has no value and
   carries the assumption. A sum without any known value keeps its assumptions as well.
 - Each sum names a missing part once.
-- A cargo grid whose restriction is not stated has no value. A part of unknown type on a port that
-  takes a grid may be one and is named; a part known to be none is not.
+- The use of a cargo grid belongs to its port on the ship. It counts for the factory grid of that
+  port, also inside a factory module, and never for another part a member mounts. A grid without a
+  stated use is left out when it takes nothing but mined goods; any other has no value and is named.
+- A part of unknown type on a port that takes a grid may be one and is named; a part known to be
+  none is not.
 
 **Acceptance**
 
 - [x] A loadout with one weapon without a modelled value gives the sum of the others, marked and with
   that weapon named.
 - [x] Two power plants with different units give two sums.
-- [x] A ship with a mining-only grid does not count it.
+- [x] A ship counts its freight grids and neither its workbench nor its storage of mined goods.
+- [x] A grid without a stated use is not counted when it is mining-only, else it is named; so is a
+  grid a member mounts in place of the factory one.
 - [x] A weapon and a missile with a damage type that is not stated have no value and are named.
-- [x] A gun whose steps differ only in their rate keeps its alpha and is named in the DPS sum.
+- [x] A gun whose steps differ only in their rate keeps its alpha, and one whose steps differ in their
+  damage has no alpha; both have the DPS of the whole sequence.
+- [x] A sequence with a step the formula has no value for has no DPS and is named in the DPS sum.
+- [x] A crafted fire rate changes no DPS of a sequence, a crafted damage does.
 - [x] A shield, a cargo grid, a flight controller and a consumer that are no items count with their
   stored values; a door and a crate are not named.
 - [x] A part the export does not define leaves the drawn sums complete, with the assumption.
@@ -178,7 +196,8 @@ The sums per weapon group come with REQ-LCALC-006.
 - [x] An undefined part on a port that takes a grid is named in the cargo sum.
 - [x] An assumption stays with a sum that has no known value.
 
-**Tests:** `InstalledSumTest`, `LoadoutCalculationServiceTest`, `LoadoutFormulaParityTest`
+**Tests:** `InstalledSumTest`, `WeaponValuesTest`, `LoadoutCalculationServiceTest`,
+`LoadoutFormulaParityTest`, `CargoGridsTest`, `LoadoutPortForestTest`
 
 #### REQ-LCALC-005 — The calculator works on the resolved loadout
 
@@ -218,16 +237,20 @@ An unknown crew size matches rule 2 for no ship. The preset is part of formula v
 corrects it, the contract counts and this list follows. It is an inference and was not checked in the
 game.
 
-- **The pilot's sum and each group's sum stand apart.** The ship's sum adds all of them.
+- **The pilot's sum and each group's sum stand apart.** The ship's sum adds all of them. A group
+  without a weapon is left out, and a weapon in no group of its own is the pilot's.
+- The crew size is the largest crew of the ship type.
 
 **Known limit:** on a ship with a larger crew, rule 3 can take a weapon from the pilot that the pilot
 fires. The member assigns it back.
 
 **Acceptance**
 
-- [ ] Each rule decides its case, in this order, and an assignment overrides rules 2 to 5.
-- [ ] A turret with four guns is one group.
-- [ ] A weapon group and the pilot's group add up to the ship's sum.
+- [x] Each rule decides its case, in this order, and an assignment overrides rules 2 to 5.
+- [x] A turret with four guns is one group.
+- [x] A weapon group and the pilot's group add up to the ship's sum.
+
+**Tests:** `WeaponGroupsTest`, `LoadoutCalculationServiceTest`, `ValuePanelTest`
 
 ### Working with it
 
@@ -246,12 +269,12 @@ test before the release checks it.
 - [x] An unsaved change is in the answer, and nothing is stored.
 - [x] A state for a ship of another member is refused.
 - [x] In a state with a part the fit rule refuses, the factory part counts in its place and is named.
-- [ ] The editor, a mission and the unit overview show the same values for one saved loadout.
+- [x] The editor, a mission and the unit overview show the same values for one saved loadout.
 
 `POST /api/v1/loadouts/ships/{shipId}/calculation` takes the slots the member sets and names the ship
 instead of a loadout, so a loadout that was never saved is computed as well.
 
-**Tests:** `LoadoutCalculationServiceTest`, `LoadoutAccessMvcTest`
+**Tests:** `LoadoutCalculationServiceTest`, `LoadoutAccessMvcTest`, `LoadoutSurfacesAgreeTest`
 
 #### REQ-LCALC-008 — A value can be compared with one basis
 
@@ -271,9 +294,20 @@ is another loadout. Differences then come from parts and quality alone.
 
 **Acceptance**
 
-- [ ] A loadout compared with itself shows no difference, whatever its assignment.
-- [ ] An incomplete sum shows no difference.
-- [ ] A loadout of another ship type and one the member may not see are refused as a basis.
+- [x] A loadout compared with itself shows no difference, whatever its assignment.
+- [x] An incomplete sum shows no difference.
+- [x] The editor and the page of a share start with the default loadout; „Kein Vergleich" stays chosen when
+  the page follows a change.
+- [x] A loadout of another ship type and one the member may not see are refused as a basis.
+
+`GET /api/v1/loadouts/ships/{shipId}/comparison` lists the member's stored loadouts of the ship's
+type, at most 200, and `POST` to the same address computes the chosen basis. A loadout of another ship
+type is refused like one that does not exist. In the list the loadout on view stands for its saved
+state, so unsaved changes can be compared with it.
+
+**Tests:** `LoadoutComparisonServiceTest`, `LoadoutAccessMvcTest`, `ValuePanelTest`,
+`BasisChoiceTest`, `LoadoutDraftMvcTest`, `ShipLoadoutPageMvcTest`, `SharedLoadoutMvcTest`,
+`ship-loadout-draft.test.mjs`, `shared-loadout.test.mjs`
 
 ### When the game shows something else
 
@@ -286,14 +320,23 @@ game showed, with an optional sentence on the setup.
   weapon assignment, the calculator's value and the member's. **It never holds notes, the loadout's
   name or its Erkul link.**
 - The backend computes the calculator's value itself and takes none from the request.
-- The number of reports per member and hour is limited (REQ-LOADOUT-049).
+- The number of reports per member and hour is limited (REQ-LOADOUT-049). A report that is sent again
+  because its answer got lost is stored twice and counts twice towards the limit.
 - A report never changes a value.
 
 **Acceptance**
 
-- [ ] A report holds what is listed and nothing of the notes, the name or the link.
-- [ ] A calculator value sent along is ignored.
-- [ ] Over the limit, the report is refused with the reason.
+- [x] A report holds what is listed and nothing of the notes, the name or the link.
+- [x] A calculator value sent along is ignored.
+- [x] Over the limit, the report is refused with the reason.
+
+**Tests:** `LoadoutValueReportServiceTest`, `LoadoutValueReportControllerTest`,
+`LoadoutDraftMvcTest`, `ship-loadout-values.test.mjs`
+
+> Built: `POST /api/v1/loadouts/{loadoutId}/value-reports`, for the sums of REQ-LCALC-003 and the health of
+> the hull (`LoadoutValueKind`). A flow stated in several units has no one number and cannot be
+> reported. The dialog in the editor sends the slots and the assignment on view, unsaved ones
+> included.
 
 #### REQ-LCALC-010 — Admins close reports as confirmed or rejected
 
@@ -302,8 +345,12 @@ An admin takes a confirmed one to p4kx as an issue by hand; the Basetool sends n
 
 **Acceptance**
 
-- [ ] Only an admin reads and closes reports.
-- [ ] Closing changes no value.
+- [x] Only an admin reads and closes reports.
+- [x] Closing changes no value.
+
+**Tests:** `LoadoutValueReportControllerTest`, `LoadoutValueReportServiceTest`
+
+> Built: `GET /api/v1/loadouts/reported-values`, `GET …/reports` and `POST …/close`. The page is open.
 
 #### REQ-LCALC-011 — Three agreeing reports mark a value as disputed
 
@@ -319,9 +366,14 @@ An admin takes a confirmed one to p4kx as an issue by hand; the Basetool sends n
 
 **Acceptance**
 
-- [ ] Three reports by one member, two above and one below, and three within 2 % set no mark.
-- [ ] The mark shows on that ship type only, and goes with a new Build or formula version.
-- [ ] After its confirmed reports are deleted, the mark stays.
+- [x] Three reports by one member, two above and one below, and three within 2 % set no mark.
+- [x] The mark shows on that ship type only, and goes with a new Build or formula version.
+- [x] After its confirmed reports are deleted, the mark stays.
+
+**Tests:** `LoadoutValueReportServiceTest`
+
+> Built: the mark, in the answers of the calculator and of a shared loadout (`disputed`), and on
+> their pages.
 
 ## Specified elsewhere
 

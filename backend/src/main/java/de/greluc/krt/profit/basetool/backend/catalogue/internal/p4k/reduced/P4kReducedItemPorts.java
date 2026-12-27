@@ -172,7 +172,7 @@ final class P4kReducedItemPorts {
       @NotNull P4kValueOrigin origin) {
 
     /**
-     * Resolves the display name; a text id the tables lack stores no name and leaves the origin.
+     * Resolves the display name; a text without a key names nothing and leaves the origin.
      *
      * @param texts the text tables
      * @return the port
@@ -261,7 +261,7 @@ final class P4kReducedItemPorts {
      *
      * @param texts the text tables
      * @return the ports in the order of container and ordinal, none when one has no certain place,
-     *     with the unreadable fields
+     *     with the unreadable fields, among them a display name the tables lack
      */
     @NotNull
     private P4kItemPorts build(@NotNull P4kReducedTexts texts) {
@@ -269,6 +269,11 @@ final class P4kReducedItemPorts {
           unplaced
               ? List.of()
               : ports.stream().sorted(ORDER).map(port -> port.resolve(texts)).toList();
+      if (ports.stream()
+          .map(port -> texts.resolve(port.displayNameId()))
+          .anyMatch(P4kLocalisedText::isUnreadable)) {
+        unreadable.add(DISPLAY_NAME);
+      }
       return new P4kItemPorts(placed, unreadable);
     }
 

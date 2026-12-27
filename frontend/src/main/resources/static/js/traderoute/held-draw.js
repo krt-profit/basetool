@@ -19,7 +19,7 @@
 
 /** Draws an element only while no press on it runs (REQ-FE-038). */
 
-import { pressHolds, pressSettled } from '/js/kernel/krt-press.js';
+import { isHeld, pressSettled } from '/js/kernel/krt-press.js';
 
 /**
  * Wraps a drawing so that it waits for a press to end: a control that is replaced under the pointer
@@ -33,7 +33,7 @@ export function heldDraw(element, draw) {
     let waiting = false;
     return () => {
         if (waiting) return;
-        if (!pressHolds(element)) {
+        if (!isHeld(element)) {
             draw();
             return;
         }

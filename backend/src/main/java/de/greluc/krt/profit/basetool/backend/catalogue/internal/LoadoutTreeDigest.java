@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.CargoPurpose;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kPortEditability;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kPortVisibility;
@@ -108,6 +109,8 @@ final class LoadoutTreeDigest {
    * @param itemUnresolved whether the export could not resolve the default item
    * @param gameItemId the default item's row, or {@code null}
    * @param origin the origin of its values, or {@code null} when not attested
+   * @param cargoPurpose what its default cargo grid is used for, or {@code null}
+   * @param cargoPurposeOrigin the origin of the purpose, or {@code null}
    */
   public record DigestedPort(
       int parentPlace,
@@ -128,7 +131,9 @@ final class LoadoutTreeDigest {
       @Nullable UUID itemGuid,
       boolean itemUnresolved,
       @Nullable UUID gameItemId,
-      @Nullable P4kValueOrigin origin) {
+      @Nullable P4kValueOrigin origin,
+      @Nullable CargoPurpose cargoPurpose,
+      @Nullable P4kValueOrigin cargoPurposeOrigin) {
 
     /**
      * Takes the digested values of one port.
@@ -157,7 +162,9 @@ final class LoadoutTreeDigest {
           port.getItemGuid(),
           port.isItemUnresolved(),
           port.getGameItemId(),
-          port.getP4kValueOrigin());
+          port.getP4kValueOrigin(),
+          port.getCargoPurpose(),
+          port.getCargoPurposeValueOrigin());
     }
   }
 

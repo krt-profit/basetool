@@ -63,22 +63,38 @@ class OutfitResolver {
   @Unmodifiable
   List<ResolvedOutfit> resolve(
       @NotNull Map<UUID, LoadoutChoice> choices, @NotNull Predicate<ResolvedSlot> wanted) {
-    if (choices.isEmpty()) {
-      return List.of();
-    }
+    return choices.isEmpty() ? List.of() : resolved(selections(choices), wanted);
+  }
+
+  /**
+   * Finds the loadout a ship flies with.
+   *
+   * @param shipId the ship
+   * @param choice the choice
+   * @return the loadout, or {@code null} when the default one counts
+   */
+  @Nullable
+  UUID loadoutOf(@NotNull UUID shipId, @NotNull LoadoutChoice choice) {
+    return selections(Map.of(shipId, choice)).stream()
+        .map(Selection::loadout)
+        .filter(Objects::nonNull)
+        .map(LoadoutHeader::loadoutId)
+        .findFirst()
+        .orElse(null);
+  }
+
+  private @NotNull @Unmodifiable List<Selection> selections(
+      @NotNull Map<UUID, LoadoutChoice> choices) {
     List<FlownShip> ships = loadouts.findFlownShips(choices.keySet());
     Map<UUID, LoadoutHeader> headers =
         loadouts.findHeadersOf(choices.keySet()).stream()
             .collect(Collectors.toUnmodifiableMap(LoadoutHeader::loadoutId, Function.identity()));
     Set<UUID> carrying =
         shipTypes.carrying(ships.stream().map(FlownShip::shipTypeId).collect(Collectors.toSet()));
-    List<Selection> selections =
-        ships.stream()
-            .map(ship ->
-                selection(
-                    ship, Objects.requireNonNull(choices.get(ship.shipId())), headers, carrying))
-            .toList();
-    return resolved(selections, wanted);
+    return ships.stream()
+        .map(ship ->
+            selection(ship, Objects.requireNonNull(choices.get(ship.shipId())), headers, carrying))
+        .toList();
   }
 
   /**

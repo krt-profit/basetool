@@ -21,12 +21,12 @@ function markClippedEdges(scroller) {
 }
 
 /**
- * Keeps the clipped-edge marks of every such row and column on the page current across scrolling,
- * resizes and parts that come and go. A row or column itself has to be there from the start.
+ * Keeps the clipped-edge marks of every such row and column current across scrolling, resizes and
+ * parts that come and go, for those of the page and those a fragment swap brings in.
  */
 export function initScrollCues() {
-    const scrollers = document.querySelectorAll(SCROLLERS);
-    if (scrollers.length === 0) return;
+    /** @type {WeakSet<HTMLElement>} */
+    const followed = new WeakSet();
     const sizes = new ResizeObserver((entries) => {
         for (const { target } of entries) {
             const scroller = target.closest(SCROLLERS);
@@ -40,12 +40,25 @@ export function initScrollCues() {
             if (target instanceof HTMLElement) markClippedEdges(target);
         }
     });
-    for (const scroller of scrollers) {
-        if (!(scroller instanceof HTMLElement)) continue;
-        scroller.addEventListener('scroll', () => markClippedEdges(scroller), { passive: true });
-        sizes.observe(scroller);
-        parts.observe(scroller, { childList: true });
-        for (const part of scroller.children) sizes.observe(part);
-        markClippedEdges(scroller);
+
+    /** @param {ParentNode} root the document, or a container whose content was just swapped */
+    function follow(root) {
+        for (const scroller of root.querySelectorAll(SCROLLERS)) {
+            if (!(scroller instanceof HTMLElement) || followed.has(scroller)) continue;
+            followed.add(scroller);
+            scroller.addEventListener('scroll', () => markClippedEdges(scroller), {
+                passive: true,
+            });
+            sizes.observe(scroller);
+            parts.observe(scroller, { childList: true });
+            for (const part of scroller.children) sizes.observe(part);
+            markClippedEdges(scroller);
+        }
     }
+
+    follow(document);
+    document.addEventListener('krt:swapped', (event) => {
+        const container = event.detail.container;
+        if (container) follow(container);
+    });
 }

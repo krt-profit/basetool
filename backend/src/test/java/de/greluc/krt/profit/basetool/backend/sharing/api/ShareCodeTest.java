@@ -69,11 +69,6 @@ class ShareCodeTest {
   }
 
   @Test
-  void aPageShowsThreeGroups() {
-    assertThat(new ShareCode(CODE).grouped()).isEqualTo("R1KQ-2M9X-0D");
-  }
-
-  @Test
   void theTextForm_andARefusal_doNotTellTheCode() {
     assertThat(new ShareCode(CODE).toString()).doesNotContain(CODE);
     assertThatThrownBy(() -> new ShareCode("R1KQ2M9XUD"))

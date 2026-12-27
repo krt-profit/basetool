@@ -25,7 +25,7 @@ import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Reacts to a ship leaving the missions that carry it, inside the transaction that causes it (plan
+ * Reacts to ships leaving the missions that carry them, inside the transaction that causes it (plan
  * §5.3); implemented by the mission module, whose units may carry the ship. Every implementation
  * joins the caller's transaction ({@code MANDATORY}).
  */
@@ -33,29 +33,42 @@ import org.jetbrains.annotations.NotNull;
 public interface ShipLeavesMissionsObserver {
 
   /**
-   * A ship leaves the mission units that carry it, for the given cause: every unit, or only those
-   * of unfinished missions when {@link ShipLeaveCause#leavesFinishedMissions()} says the finished
-   * ones keep it. It is called while the ship's row still exists, so for {@link
-   * ShipLeaveCause#DELETED} before the ship is deleted.
+   * Locks the mission units that carry the given ships, in ascending id order. A transaction that
+   * releases ships in more than one call locks the units of all of them before the first one; the
+   * caller holds the ships' row locks.
    *
-   * @param shipId the ship that leaves its missions
-   * @param cause why it leaves them, carried by the gap notice
-   * @return the number of mission units released
+   * @param shipIds the ships that may leave their missions
    */
-  int shipLeaves(@NotNull UUID shipId, @NotNull ShipLeaveCause cause);
+  void lockUnitsOf(@NotNull Collection<UUID> shipIds);
 
   /**
-   * A ship of an account merge's source leaves the mission units that carry it, as {@link
-   * #shipLeaves(UUID, ShipLeaveCause)} does, before the merge moves the source's unit
+   * Ships leave the mission units that carry them, for the given cause: every unit, or only those
+   * of unfinished missions when {@link ShipLeaveCause#leavesFinishedMissions()} says the finished
+   * ones keep their ship. The units are locked as {@link #lockUnitsOf(Collection)} does. It is
+   * called while the ships' rows still exist, so for {@link ShipLeaveCause#DELETED} before the
+   * ships are deleted.
+   *
+   * @param shipIds the ships that leave their missions
+   * @param cause why they leave them, carried by the gap notice
+   * @return the number of mission units released
+   */
+  int shipsLeave(@NotNull Collection<UUID> shipIds, @NotNull ShipLeaveCause cause);
+
+  /**
+   * Ships of an account merge's source leave the mission units that carry them, as {@link
+   * #shipsLeave(Collection, ShipLeaveCause)} does, before the merge moves the source's unit
    * responsibilities onto the target: a unit the source is responsible for addresses its gap notice
    * to the target (REQ-HANGAR-041).
    *
-   * @param shipId the ship that leaves its missions
-   * @param cause why it leaves them, carried by the gap notice
-   * @param merge the account merge the ship leaves in
+   * @param shipIds the ships that leave their missions
+   * @param cause why they leave them, carried by the gap notice
+   * @param merge the account merge the ships leave in
    * @return the number of mission units released
    */
-  int shipLeaves(@NotNull UUID shipId, @NotNull ShipLeaveCause cause, @NotNull AccountMerge merge);
+  int shipsLeave(
+      @NotNull Collection<UUID> shipIds,
+      @NotNull ShipLeaveCause cause,
+      @NotNull AccountMerge merge);
 
   /**
    * Every ship of a departing member is about to be removed by the one set-based delete of the

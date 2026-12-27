@@ -282,7 +282,7 @@ public class P4kImportService {
     }
     reconcilers.reviewMaterials(reconciled, context);
     productKeyReview.follow(context, context.getNow());
-    conceptOverrideCheck.report(context.getReport());
+    conceptOverrideCheck.report(context);
     context.getMassGuard().standing().forEach(context.getReport()::holdStands);
     return overridden;
   }
@@ -300,6 +300,7 @@ public class P4kImportService {
       @NotNull P4kCatalogue catalogue,
       @NotNull P4kImportContext context) {
     catalogue.head().unreadKeys().forEach(context.getReport()::unreadableKey);
+    catalogue.head().repeatedRecords().forEach(context.getReport()::repeatedRecords);
     return reconcilers.reconcile(
         catalogue,
         action ->
