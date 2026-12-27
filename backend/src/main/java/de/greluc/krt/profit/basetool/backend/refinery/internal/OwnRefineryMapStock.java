@@ -20,12 +20,15 @@
 package de.greluc.krt.profit.basetool.backend.refinery.internal;
 
 import de.greluc.krt.profit.basetool.backend.platform.api.AuthHelperService;
+import de.greluc.krt.profit.basetool.backend.starmap.api.MapStockCount;
 import de.greluc.krt.profit.basetool.backend.starmap.api.MapStockPage;
 import de.greluc.krt.profit.basetool.backend.starmap.api.MapStockSection;
 import de.greluc.krt.profit.basetool.backend.starmap.api.MapStockSource;
+import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Unmodifiable;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -56,5 +59,16 @@ class OwnRefineryMapStock implements MapStockSource {
                 caller, RefineryMapRows.at(placeId), RefineryMapRows.byEnd(page)))
         .map(found -> MapStockPage.own(rows.of(found, false), found.getTotalElements()))
         .orElse(MapStockPage.EMPTY);
+  }
+
+  @Override
+  @NotNull
+  @Unmodifiable
+  @Transactional(readOnly = true)
+  public List<MapStockCount> places() {
+    return authHelperService
+        .currentUserId()
+        .map(caller -> orders.countByLocation(caller, true, RefineryMapRows.STATUSES))
+        .orElse(List.of());
   }
 }

@@ -77,12 +77,14 @@ class StoredMapPlaces implements MapPlaceReader {
   @NotNull
   private MapPlaceDetails detailsOf(@NotNull MapObjectFacts facts, @NotNull StarmapObject object) {
     List<PlaceStatementRow> stated = places.findStatements(facts.id());
+    String jurisdiction = object.getJurisdictionName();
     return new MapPlaceDetails(
         facts,
         firstOf(stated, PlaceStatementRow::getArmistice),
         firstOf(stated, PlaceStatementRow::getMonitored),
         firstOf(stated, PlaceStatementRow::getFaction),
-        firstOf(stated, PlaceStatementRow::getJurisdiction),
+        jurisdiction == null ? firstOf(stated, PlaceStatementRow::getJurisdiction) : jurisdiction,
+        jurisdiction == null ? null : object.getJurisdictionNameDe(),
         object.getDescription(),
         object.getDescriptionDe(),
         MapPlaceEquipment.withoutEquipment(StoredMapCatalogue.amenitiesOf(object)),

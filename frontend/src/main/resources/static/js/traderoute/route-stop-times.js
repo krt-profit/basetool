@@ -20,8 +20,11 @@
 /** The dialog "Meine Stoppzeiten" with the member's stop overheads and surcharges (REQ-TRADE-027). */
 
 import { krtFetch } from '/js/kernel/krt-fetch.js';
-import { krtModal } from '/js/kernel/krt-modal.js';
+import { openOwnDialog } from '/js/traderoute/own-dialog.js';
 import { routeText } from '/js/traderoute/route-text.js';
+import { routeFetch } from '/js/traderoute/route-write.js';
+
+/** @import { OwnDialog } from '/js/traderoute/own-dialog.js' */
 
 /** @typedef {ApiDto<'StopOverheadsResponse'>} StopTimes */
 /** @typedef {ApiDto<'KindMinutes'>} KindMinutes */
@@ -85,36 +88,79 @@ function typed() {
     return times;
 }
 
-/** Opens the dialog. */
+/**
+ * Compares the stored minutes of every field with the sent ones.
+ *
+ * @param {StopTimes} times the stored minutes
+ * @param {ReturnType<typeof typed>} sent the sent ones
+ * @returns {boolean} whether they are the same
+ */
+function hold(times, sent) {
+    let same = true;
+    eachField((_field, list, kind) => {
+        same &&= (times[list]?.[kind] ?? null) === (sent[list][kind] ?? null);
+    });
+    return same;
+}
+
+/**
+ * Stores the minutes of the fields.
+ *
+ * @param {OwnDialog} dialog the dialog
+ * @param {number | null | undefined} version the state the member started from
+ * @param {HTMLButtonElement} submitter the pressed button
+ */
+function save(dialog, version, submitter) {
+    const sent = typed();
+    routeFetch.write({
+        method: 'PUT',
+        url: STOP_TIMES,
+        payload: { version, ...sent },
+        reread: async () => {
+            const today = await krtFetch.getJson(STOP_TIMES);
+            return hold(today, sent) ? today : null;
+        },
+        successMessage: routeText('times.done'),
+        errorMessage: routeText('times.failed'),
+        submitter,
+        onSuccess: dialog.close,
+        dialog,
+    });
+}
+
+/** Opens the dialog. Nothing can be typed or saved before the stored minutes show. */
 export async function openStopTimes() {
     const form = /** @type {HTMLFormElement} */ (document.getElementById('route-times-form'));
     const problem = /** @type {HTMLElement} */ (document.getElementById('route-times-problem'));
+    const button = /** @type {HTMLButtonElement} */ (document.getElementById('route-times-save'));
+    const defaults = /** @type {HTMLButtonElement} */ (
+        document.getElementById('route-times-defaults')
+    );
+    form.onsubmit = (event) => event.preventDefault();
+    const allow = (/** @type {boolean} */ allowed) => {
+        button.disabled = !allowed;
+        defaults.disabled = !allowed;
+        eachField((field) => (field.disabled = !allowed));
+    };
+    allow(false);
     problem.hidden = true;
-    krtModal.open(MODAL);
+    defaults.onclick = () => eachField((field) => (field.value = ''));
+    const dialog = openOwnDialog(MODAL);
     /** @type {StopTimes} */
     let times;
     try {
         times = await krtFetch.getJson(STOP_TIMES);
     } catch (_ignored) {
+        if (!dialog.isShown()) return;
         problem.textContent = routeText('times.lost');
         problem.hidden = false;
         return;
     }
+    if (!dialog.isShown()) return;
     show(times);
-    const defaults = /** @type {HTMLButtonElement} */ (
-        document.getElementById('route-times-defaults')
-    );
-    defaults.onclick = () => eachField((field) => (field.value = ''));
+    allow(true);
     form.onsubmit = (event) => {
         event.preventDefault();
-        krtFetch.write({
-            method: 'PUT',
-            url: STOP_TIMES,
-            payload: { version: times.version, ...typed() },
-            successMessage: routeText('times.done'),
-            errorMessage: routeText('times.failed'),
-            submitter: event.submitter,
-            onSuccess: () => void krtModal.close(MODAL),
-        });
+        save(dialog, times.version, button);
     };
 }

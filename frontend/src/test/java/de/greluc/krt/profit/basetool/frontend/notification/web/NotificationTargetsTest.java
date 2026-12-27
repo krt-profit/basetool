@@ -102,6 +102,10 @@ class NotificationTargetsTest {
     assertEquals("/refinery-orders/" + ID, target("REFINERY_ORDER_READY", "REFINERY_ORDER"));
     assertEquals("/hangar", target("LOADOUT_ACTIVE_CLEARED_BY_PATCH", "LOADOUTS"));
     assertEquals("/hangar", target("LOADOUT_STALE_AFTER_IMPORT", "LOADOUTS"));
+    assertEquals("/hangar", target("SHARING_BAN_SET", "LOADOUTS"));
+    assertEquals("/hangar", target("SHARING_BAN_LIFTED", "LOADOUTS"));
+    assertEquals("/hangar", target("LOADOUT_SHARE_ENDED_BY_ADMIN", "LOADOUTS"));
+    assertEquals("/hangar", target("LOADOUT_DELETED_BY_ADMIN", "LOADOUTS"));
     assertEquals("/hangar", target("HANGAR_LOADOUTS_LOST", "HANGAR"));
     assertEquals(
         "/refinery-orders/" + ID, target("REFINERY_ORDER_CHANGED_BY_OTHER", "REFINERY_ORDER"));
@@ -236,6 +240,16 @@ class NotificationTargetsTest {
 
   @Test
   void adminAndOfficerPagesLinkOnlyForViewersWhoCanOpenThem() {
+    assertEquals(
+        "/admin/loadout-reports",
+        NotificationTargets.targetOf(
+            "LOADOUT_SHARE_REPORTED", new Subject("LOADOUT_REPORT", ID, Map.of()), ADMIN));
+    assertNull(target("LOADOUT_SHARE_REPORTED", "LOADOUT_REPORT"));
+    assertEquals(
+        "/admin/loadout-reports?tab=values",
+        NotificationTargets.targetOf(
+            "LOADOUT_VALUE_DISPUTED", new Subject("LOADOUT_VALUE", ID, Map.of()), ADMIN));
+    assertNull(target("LOADOUT_VALUE_DISPUTED", "LOADOUT_VALUE"));
     assertEquals(
         "/admin/discord-registrations?focus=" + ID,
         NotificationTargets.targetOf(

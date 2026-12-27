@@ -274,6 +274,23 @@ class BackendErrorResponsesTest {
         .hasCause(refusal);
   }
 
+  /** A refusal over a budget tells the caller how long to wait. */
+  @Test
+  void withBackendStatus_keepsTheWaitOfARefusal() {
+    HttpHeaders headers = new HttpHeaders();
+    headers.set(HttpHeaders.RETRY_AFTER, "42");
+    WebClientResponseException answer =
+        WebClientResponseException.create(429, "Too Many Requests", headers, new byte[0], null);
+
+    assertThatThrownBy(() ->
+            BackendErrorResponses.withBackendStatus(() -> {
+              throw new BackendServiceException("refused", answer, 429);
+            }))
+        .isInstanceOfSatisfying(
+            ResponseStatusException.class,
+            e -> assertThat(e.getHeaders().getFirst(HttpHeaders.RETRY_AFTER)).isEqualTo("42"));
+  }
+
   /**
    * A session gate's refusal is never relayed as an ordinary problem: it reaches the global
    * handler, which discards the gate's cached verdict and answers with the gate's header

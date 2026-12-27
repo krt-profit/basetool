@@ -27,10 +27,14 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeSide;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.PriceRules;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteCatalogue;
 import java.math.BigDecimal;
+import java.util.Arrays;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
 
 /**
  * Checks what a report rates against the terminals of the route tool (REQ-TRADE-115,
@@ -58,6 +62,24 @@ record StopRatingRules(@NotNull RouteCatalogue catalogue) {
       }
       case null -> throw new IllegalArgumentException("A rated object has a scale");
     }
+  }
+
+  /**
+   * Lists the commodity sides whose availability a member can report.
+   *
+   * @param terminals the terminals
+   * @return the sides they trade, each once
+   */
+  @NotNull
+  @Unmodifiable
+  Set<RatingObject> tradedAt(@NotNull Set<UUID> terminals) {
+    return catalogue.prices().stream()
+        .filter(row -> terminals.contains(row.terminalId()))
+        .flatMap(row ->
+            Arrays.stream(TradeSide.values())
+                .filter(side -> trades(row, side))
+                .map(side -> RatingObject.availability(row.terminalId(), row.commodityId(), side)))
+        .collect(Collectors.toUnmodifiableSet());
   }
 
   private void requirePlace(@NotNull UUID placeId) {

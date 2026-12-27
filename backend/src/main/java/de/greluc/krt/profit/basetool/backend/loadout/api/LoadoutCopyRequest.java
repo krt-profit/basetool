@@ -30,8 +30,8 @@ import jakarta.validation.constraints.Size;
  */
 public record LoadoutCopyRequest(@NotBlank @Size(max = LoadoutLimits.MAX_NAME) String name) {
 
-  /** Strips the name. */
+  /** Strips and composes the name. */
   public LoadoutCopyRequest {
-    name = StringNormalization.trimToNull(name);
+    name = StringNormalization.stripAndCompose(name);
   }
 }

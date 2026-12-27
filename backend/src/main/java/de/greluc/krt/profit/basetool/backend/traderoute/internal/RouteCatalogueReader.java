@@ -29,6 +29,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.LoadingMode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.LocationKind;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteCommodity;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteTerminal;
+import java.time.Instant;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
@@ -38,6 +39,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
 /** Reads the route data from the catalogue. */
@@ -47,6 +49,16 @@ class RouteCatalogueReader {
 
   private final TradeCatalogueReader catalogue;
   private final CatalogueLoadingRules loading;
+
+  /**
+   * Tells when the prices were last synced (REQ-TRADE-008).
+   *
+   * @return the time, or {@code null} when no successful sync is recorded
+   */
+  @Nullable
+  Instant pricesSyncedAt() {
+    return catalogue.pricesSyncedAt();
+  }
 
   /**
    * Reads the whole route data. The caller's transaction decides whether a sync can show half its

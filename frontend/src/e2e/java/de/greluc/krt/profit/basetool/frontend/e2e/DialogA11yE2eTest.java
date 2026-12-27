@@ -147,7 +147,7 @@ class DialogA11yE2eTest {
     if (STACK.managesStack()) {
       BackendSeeder seeder = new BackendSeeder();
       seeder.ensureIridiumMembership(USERNAME, PASSWORD);
-      seeder.switchTradeRoutesOn(USERNAME, PASSWORD);
+      RouteTool.switchOn(browser, STACK.baseUrl(), USERNAME, PASSWORD);
       SEEDED_DETAILS.add("/trade-routes/code/0000000000");
       String missionId = seeder.createMission(USERNAME, PASSWORD, "E2E Dialog Mission", false);
       SEEDED_DETAILS.add("/missions/" + missionId);
@@ -208,6 +208,11 @@ class DialogA11yE2eTest {
       String adminId = seeder.getUserId(USERNAME, PASSWORD);
       SEEDED_DETAILS.add("/admin/members/" + adminId + "/hangar");
       SEEDED_DETAILS.add("/admin/members/" + adminId + "/home-location");
+      String shipId =
+          seeder.seedShipWithSlots(USERNAME, PASSWORD, "E2E Dialog Ship " + UUID.randomUUID());
+      SEEDED_DETAILS.add("/hangar/ships/" + shipId + "/loadouts");
+      SEEDED_DETAILS.add(
+          "/loadouts/code/" + seeder.shareNewLoadout(USERNAME, PASSWORD, shipId, "E2E Dialog"));
     }
   }
 

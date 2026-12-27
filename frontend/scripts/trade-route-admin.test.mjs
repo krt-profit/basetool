@@ -30,7 +30,7 @@ import { fakePage } from './fake-page.mjs';
 import { flattenModule } from './flatten-module.mjs';
 
 const SOURCE = flattenModule('traderoute/trade-route-admin.js', {
-    '/js/kernel/krt-fetch.js': `const krtFetch = {
+    '/js/traderoute/route-write.js': `const routeFetch = {
         write(opts) {
             __ui.writes.push(opts.payload);
             if (__ui.answer) opts.onSuccess(__ui.answer);

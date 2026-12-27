@@ -19,10 +19,11 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal;
 
+import java.util.Collection;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 
-/** Trade routes that go with a deleted account, for its one audit summary (REQ-TRADE-170). */
+/** One kind of trade route a member's account holds (REQ-TRADE-170). */
 public interface MemberRoutes {
 
   /**
@@ -40,4 +41,12 @@ public interface MemberRoutes {
    * @return how many there are
    */
   long countOf(@NotNull UUID memberId);
+
+  /**
+   * Locks some members' routes of this kind until the transaction ends, one after the other by
+   * their ids.
+   *
+   * @param memberIds the members
+   */
+  void lockOf(@NotNull Collection<UUID> memberIds);
 }

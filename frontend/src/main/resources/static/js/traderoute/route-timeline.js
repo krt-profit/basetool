@@ -22,17 +22,27 @@
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { localisedName } from '/js/kernel/krt-localised-name.js';
 import { age, decimal, distance, duration, money, signed } from '/js/traderoute/route-format.js';
+import { availabilityText } from '/js/traderoute/rating-markup.js';
 import { commodityMarkers, label, marker } from '/js/traderoute/route-markers.js';
-import { countText, routeText } from '/js/traderoute/route-text.js';
+import { countText, estimateText, routeText } from '/js/traderoute/route-text.js';
+import {
+    crossings,
+    detourText,
+    placeOfStop,
+    stopTime,
+    terminalSymbols,
+} from '/js/traderoute/route-way.js';
 
 /** @import { RouteChoices } from '/js/traderoute/route-choices.js' */
+/** @import { RouteRatings } from '/js/traderoute/route-ratings.js' */
+/** @import { TradeAtStop } from '/js/traderoute/route-marks.js' */
 
 /** @typedef {ApiDto<'TradeRoute'>} Route */
 /** @typedef {ApiDto<'TradeRouteStop'>} Stop */
 /** @typedef {ApiDto<'TradeRouteTrade'>} Trade */
+/** @typedef {NonNullable<Trade['side']>} TradeSide */
 /** @typedef {ApiDto<'TradeRouteLeg'>} Leg */
 /** @typedef {ApiDto<'RouteJob'>} RouteJob */
-/** @typedef {ApiDto<'RatingAggregate'>} Rating */
 /** @typedef {ApiDto<'TradeRouteTradeDeviation'>} TradeDeviation */
 
 /**
@@ -42,54 +52,63 @@ import { countText, routeText } from '/js/traderoute/route-text.js';
  * @property {Route} route the route
  * @property {RouteJob} job its job, with the request and the ships
  * @property {RouteChoices} choices the choices, which know the terminals and commodities
+ * @property {Pick<RouteRatings, 'at'>} ratings the ratings of its stops
+ * @property {EditMarkup} [editing] the controls that change the route, left out where nobody edits it
+ * @property {PlannedShip[]} [fleet] the names of its ships, left out where the choices name them
+ */
+
+/**
+ * A ship of a route that a mission unit flies.
+ *
+ * @typedef {{ name: string, own: boolean }} PlannedShip its name and whether the member flies along
+ */
+
+/**
+ * The controls of an edited route.
+ *
+ * @typedef {object} EditMarkup
+ * @property {string} step what the last step did
+ * @property {KrtHtml} bar undo, redo and what works on the whole route
+ * @property {KrtHtml} pins how many stops are fixed and the search for the others
+ * @property {number} done how many stops at the start are behind the convoy of a flight
+ * @property {(index: number) => KrtHtml | null} stop the controls of a stop, null for a round trip's
+ *     return
+ * @property {(position: number) => KrtHtml | null} gap the button that adds a stop at a position,
+ *     null where none can go
+ * @property {(trade: TradeAtStop) => KrtHtml | null} trade the button that marks a trade, null for one
+ *     that is done
+ * @property {(index: number, sides: string[]) => KrtHtml[]} marks a row per mark of a stop
+ * @property {(index: number) => 'start' | 'end' | 'appended' | null} role what a stop is to a route
+ *     that is built stop by stop, null for every other route
+ * @property {string} full why no further stop fits, empty while one does
  */
 
 /**
  * Names a ship of a route.
  *
+ * @param {Pick<TimelineSource, 'job' | 'choices' | 'fleet'>} source what the route is drawn from
+ * @param {number} index its position among the ships of the route
+ * @returns {string} its name
+ */
+export function shipName({ job, choices, fleet }, index) {
+    return (
+        fleet?.[index]?.name ??
+        choices.shipName(job.ships?.[index] ?? {}) ??
+        routeText('ship.unknown')
+    );
+}
+
+/**
+ * Names a ship of a route by its place in the convoy.
+ *
  * @param {TimelineSource} source what the route is drawn from
  * @param {number} index its position among the ships of the route
  * @returns {string} its name, numbered in a convoy
  */
-export function shipLabel({ job, choices }, index) {
-    const ships = job.ships ?? [];
-    const name = choices.shipName(ships[index] ?? {}) ?? routeText('ship.unknown');
+export function shipLabel(source, index) {
+    const ships = source.job.ships ?? [];
+    const name = shipName(source, index);
     return ships.length > 1 ? `${index + 1} · ${name}` : name;
-}
-
-/**
- * Renders a member rating.
- *
- * @param {'danger' | 'bugs'} scale what is rated
- * @param {Rating | null | undefined} rating the rating
- * @returns {KrtHtml} the mean with its members, or that there is no report
- */
-function rated(scale, rating) {
-    if (!rating) {
-        return krtHtml`<span class="text-muted">${routeText(`rating.${scale}`)}: ${routeText('rating.none')}</span>`;
-    }
-    const { value = 0, members = 0, conclusive, ageDays = 0 } = rating;
-    return krtHtml`<span>${routeText(`rating.${scale}`)}: <strong>${decimal(value, 1)}</strong> <span class="text-muted">(${countText(
-        'rating.members',
-        members,
-    )}, ${countText('rating.age', ageDays)})</span>${
-        conclusive ? '' : krtHtml` ${marker('fewReports')}`
-    }</span>`;
-}
-
-/**
- * Renders a symbol of a stop, struck through where the place lacks what it stands for.
- *
- * @param {string} key the text of what it stands for
- * @param {boolean | null | undefined} present whether the place has it
- * @returns {KrtHtml} the symbol
- */
-function symbol(key, present) {
-    return present
-        ? krtHtml`<span class="route-symbol">${routeText(key)}</span>`
-        : krtHtml`<s class="route-symbol"><span class="visually-hidden">${routeText(
-              'symbol.without',
-          )} </span>${routeText(key)}</s>`;
 }
 
 /**
@@ -127,32 +146,86 @@ function dropped({ side, commodityName, plannedScu = 0, remainingScu, kinds = []
 }
 
 /**
- * Whether an opened route plans a trade its stored plan did not have.
+ * Adds up what the plan before and the shown one trade of a commodity at a terminal.
+ *
+ * @param {Pick<Trade, 'side' | 'commodityId'>} trade the commodity and what the route does with it
+ * @param {string | undefined} terminalId the terminal
+ * @param {Route} route the route
+ * @returns {{ before: number, after: number } | null} both amounts, or null without a plan before
+ */
+export function amountsOf({ side, commodityId }, terminalId, { change }) {
+    if (!change) return null;
+    const lines = (change.lines ?? []).filter(
+        (line) =>
+            line.commodityId === commodityId &&
+            (side === 'SALE' ? line.sellTerminalId : line.buyTerminalId) === terminalId,
+    );
+    return {
+        before: lines.reduce((sum, { scuBefore = 0 }) => sum + scuBefore, 0),
+        after: lines.reduce((sum, { scuAfter = 0 }) => sum + scuAfter, 0),
+    };
+}
+
+/**
+ * Renders what an edit did to a line of cargo.
  *
  * @param {Trade} trade the trade
  * @param {string | undefined} terminalId its terminal
  * @param {TimelineSource} source what the route is drawn from
- * @returns {boolean} true for a new line of an opened route
+ * @returns {KrtHtml | null} the mark, or null for a line that stayed
  */
-function isNew({ side, commodityId }, terminalId, { route, job }) {
-    if (!job.result?.deviations) return false;
-    return (route.change?.lines ?? []).some(
-        (line) =>
-            line.status === 'NEW' &&
-            line.commodityId === commodityId &&
-            (side === 'SALE' ? line.sellTerminalId : line.buyTerminalId) === terminalId,
+function changeMark(trade, terminalId, { route, job }) {
+    const amounts = amountsOf(trade, terminalId, route);
+    if (!amounts || amounts.before === amounts.after) return null;
+    if (amounts.before === 0) return marker('new');
+    if (job.result?.deviations) return null;
+    const before = routeText('before', `${decimal(amounts.before)} SCU`);
+    return krtHtml`${marker(route.change?.keptPlan ? 'reduced' : 'changed')}<span class="text-muted">${before}</span>`;
+}
+
+/**
+ * Renders the cargo the plan before had at a stop and the shown one has not.
+ *
+ * @param {Stop} stop the stop
+ * @param {TradeSide[]} sides what the route can do there
+ * @param {TimelineSource} source what the route is drawn from
+ * @returns {KrtHtml[]} the struck rows with their reasons
+ */
+function lost({ terminalId, trades = [] }, sides, { route, job }) {
+    if (job.result?.deviations) return [];
+    return sides.flatMap((side) =>
+        (route.change?.lines ?? [])
+            .filter(
+                (line) =>
+                    (line.scuAfter ?? 0) === 0 &&
+                    (side === 'SALE' ? line.sellTerminalId : line.buyTerminalId) === terminalId &&
+                    !trades.some(
+                        (trade) => trade.side === side && trade.commodityId === line.commodityId,
+                    ),
+            )
+            .map(
+                ({ status, commodityName, scuBefore = 0 }) =>
+                    krtHtml`<li class="route-cargo route-cargo--dropped" data-side="${side}"><s>${routeText(
+                        `side.${side}`,
+                    )} ${commodityName} · ${decimal(scuBefore)} SCU</s> <span class="text-muted">${routeText(
+                        status === 'NOT_SELLABLE_AS_PLANNED'
+                            ? 'change.unsellable'
+                            : 'change.dropped',
+                    )}</span></li>`,
+            ),
     );
 }
+
 /**
  * Renders a line of cargo.
  *
  * @param {Trade} trade the trade
- * @param {string | undefined} terminalId its terminal
+ * @param {{ index: number, terminalId: string | undefined }} at the position of its stop and its terminal
  * @param {TradeDeviation | undefined} deviation what became of it since the route was stored
  * @param {TimelineSource} source what the route is drawn from
  * @returns {KrtHtml} the row
  */
-function cargo(trade, terminalId, deviation, source) {
+function cargo(trade, { index, terminalId }, deviation, source) {
     const { side, commodityId, commodityName, scu = 0, price = 0, offeredScu } = trade;
     const { availability, reportedAt, scuPerShip = [] } = trade;
     const open = offeredScu === null || offeredScu === undefined;
@@ -168,7 +241,7 @@ function cargo(trade, terminalId, deviation, source) {
             source.choices.commodity(commodityId),
         )}${trade.age === 'STALE' ? marker('stale') : ''}${
             side === 'SALE' && open ? marker('demandUnknown') : ''
-        }${isNew(trade, terminalId, source) ? marker('new') : ''}</span>
+        }${changeMark(trade, terminalId, source)}</span>
         <span class="route-cargo__sum"><span>${`${decimal(scu)} SCU`}</span><span>${`${decimal(
             price,
             2,
@@ -181,17 +254,9 @@ function cargo(trade, terminalId, deviation, source) {
         }</span>
         <span class="route-cargo__trust text-muted"><span>${routeText('price.age', age(reportedAt))}</span><span>${
             open ? '' : routeText(`offered.${side}`, decimal(offeredScu))
-        }</span>${
-            availability
-                ? krtHtml`<span>${routeText(
-                      'rating.availability',
-                      decimal(availability.value ?? 0),
-                  )} (${countText('rating.members', availability.members ?? 0)})</span>${
-                      availability.conclusive ? '' : marker('fewReports')
-                  }`
-                : ''
-        }</span>
+        }</span>${availabilityText(availability)}</span>
         ${scuPerShip.length > 1 ? krtHtml`<span class="route-cargo__split text-muted">${split}</span>` : ''}
+        ${source.editing && side && commodityId ? source.editing.trade({ stop: index, commodityId, side }) : ''}
     </li>`;
 }
 
@@ -205,7 +270,7 @@ function cargo(trade, terminalId, deviation, source) {
 function perShip({ trades = [] }, source) {
     const ships = source.job.ships ?? [];
     if (ships.length < 2) return null;
-    return krtHtml`<details class="route-per-ship"><summary>${routeText('perShip')}</summary><ul>${ships.map(
+    return krtHtml`<details class="route-group route-per-ship"><summary><span class="route-group__name">${routeText('perShip')}</span></summary><ul>${ships.map(
         (_ship, index) => {
             const own = trades.filter(({ scuPerShip = [] }) => (scuPerShip[index] ?? 0) > 0);
             const jobs = own
@@ -214,44 +279,11 @@ function perShip({ trades = [] }, source) {
                         `${routeText(`side.${side}`)} ${commodityName} ${decimal(scuPerShip[index])} SCU`,
                 )
                 .join(', ');
-            return krtHtml`<li><strong>${shipLabel(source, index)}</strong> ${
+            return krtHtml`<li${source.fleet?.[index]?.own ? krtHtml` class="route-own"` : ''}><strong>${shipLabel(source, index)}</strong> ${
                 jobs || routeText('perShip.idle')
             }</li>`;
         },
     )}</ul></details>`;
-}
-
-/**
- * Renders how long a stop takes and what that consists of.
- *
- * @param {Stop} stop the stop
- * @returns {KrtHtml} the line
- */
-function stopTime({
-    overheadSeconds = 0,
-    surchargeSeconds = 0,
-    loadingSeconds = 0,
-    loadingModes = [],
-    estimates = [],
-    autoLoadFee,
-}) {
-    const modes = loadingModes.map((mode) => routeText(`mode.${mode}`)).join(' + ');
-    const parts = [
-        overheadSeconds > 0 && routeText('time.overhead', duration(overheadSeconds)),
-        loadingSeconds > 0 && routeText('time.loading', duration(loadingSeconds), modes),
-        surchargeSeconds > 0 && routeText('time.surcharge', duration(surchargeSeconds)),
-    ].filter(Boolean);
-    const reasons = estimates.map((reason) => routeText(`estimate.${reason}`)).join(', ');
-    return krtHtml`<p class="route-stop__time">${routeText(
-        'time.stop',
-        duration(overheadSeconds + surchargeSeconds + loadingSeconds),
-    )}${parts.length > 0 ? krtHtml` <span class="text-muted">(${parts.join(' + ')})</span>` : ''} ${
-        reasons ? marker('estimated', reasons) : ''
-    }${
-        typeof autoLoadFee === 'number'
-            ? krtHtml`<br><span class="text-muted">${routeText('time.fee', money(autoLoadFee))}</span>`
-            : ''
-    }</p>`;
 }
 
 /**
@@ -266,9 +298,7 @@ function stopTile(stop, index, source) {
     const { route, job, choices } = source;
     const last = index === (route.stops ?? []).length - 1;
     const back = last && route.roundTrip === true;
-    const { terminalId, terminalName, locationKind, bodyName, starSystemName } = stop;
-    const { violations = [], trades = [], danger, bugs } = stop;
-    const terminal = choices.terminal(terminalId);
+    const { terminalId, terminalName, violations = [], trades = [] } = stop;
     /** @type {Partial<ApiDto<'RouteRequest'>>} */
     const request = job.request ?? {};
     const deviation = (job.result?.deviations?.stops ?? []).find((entry) => entry.stop === index);
@@ -282,41 +312,44 @@ function stopTile(stop, index, source) {
             !trades.some((trade) => trade.side === side && trade.commodityId === commodityId),
     );
     const broken = deviation?.obstacle || changed.some(({ kinds = [] }) => kinds.length > 0);
+    /** @type {TradeSide[]} */
+    const sides = back
+        ? ['SALE']
+        : route.roundTrip && index === 0
+          ? ['PURCHASE']
+          : ['SALE', 'PURCHASE'];
+    const vanished = [...gone.map(dropped), ...lost(stop, sides, source)];
+    const marked = source.editing?.marks(index, sides) ?? [];
+    const pinned = source.editing && stop.pinned && !back;
     const forced = (request.forcedTerminalIds ?? []).includes(terminalId ?? '');
-    const place = [routeText(`kind.${locationKind}`), bodyName, starSystemName]
-        .filter(Boolean)
-        .join(' · ');
-    return krtHtml`<li class="card card--inset route-stop${broken ? ' route-stop--broken' : ''}" id="route-stop-${index}" data-route-stop-tile="${index}" tabindex="-1">
-        <div class="route-stop__head"><span class="route-stop__number" aria-hidden="true">${index + 1}</span>
-        <div><h4 class="route-stop__name"><span class="visually-hidden">${routeText(
+    const role = back ? null : source.editing?.role(index);
+    const isStart = terminalId === request.startTerminalId && index === 0;
+    const isEnd = terminalId === request.endTerminalId && last;
+    return krtHtml`<li class="card card--inset trade-stop${broken ? ' trade-stop--broken' : ''}${pinned ? ' trade-stop--pinned' : ''}${index < (source.editing?.done ?? 0) ? ' trade-stop--done' : ''}" id="route-stop-${index}" data-route-stop-tile="${index}" tabindex="-1">
+        <div class="trade-stop__head"><span class="trade-stop__number" aria-hidden="true">${index + 1}</span>
+        <div><h4 class="trade-stop__name"><span class="visually-hidden">${routeText(
             'stop.number',
             index + 1,
-        )} </span>${terminalName}</h4><p class="text-muted">${place}${
+        )} </span>${terminalName}</h4><p class="text-muted">${placeOfStop(stop)}${
             back ? ` · ${routeText('stop.back')}` : ''
         }</p></div></div>
         <div class="route-marks">${forced ? marker('forced') : ''}${
-            terminalId === request.startTerminalId && index === 0 ? marker('start') : ''
-        }${terminalId === request.endTerminalId && last ? marker('end') : ''}${
-            stop.inserted ? marker('inserted') : ''
+            isStart || role === 'start' ? marker('start') : ''
+        }${isEnd || role === 'end' ? marker('end') : ''}${
+            role === 'appended' ? marker('appended') : stop.inserted ? marker('inserted') : ''
         }${violations.map((violation) =>
             label(routeText('marker.violates', routeText(`violation.${violation}`)), 'warning'),
         )}</div>
-        ${
-            terminal
-                ? krtHtml`<p class="route-symbols">${symbol('refuelling', terminal.refuelling)}${symbol(
-                      'armistice',
-                      terminal.armistice,
-                  )}${symbol('monitored', terminal.monitored)}</p>`
-                : ''
-        }
+        ${terminalSymbols(choices.terminal(terminalId))}
         ${deviation?.obstacle ? krtHtml`<p class="text-danger">${routeText(`obstacle.${deviation.obstacle}`)}</p>` : ''}
-        <p class="route-ratings">${rated('danger', danger)}${rated('bugs', bugs)}</p>
+        ${source.ratings.at(stop, index)}
         ${
-            trades.length + gone.length > 0
-                ? krtHtml`<ul class="route-cargos">${trades.map((trade) => cargo(trade, terminalId, became(trade), source))}${gone.map(dropped)}</ul>`
+            trades.length + vanished.length + marked.length > 0
+                ? krtHtml`<ul class="route-cargos">${trades.map((trade) => cargo(trade, { index, terminalId }, became(trade), source))}${vanished}${marked}</ul>`
                 : krtHtml`<p class="text-muted">${routeText('stop.empty')}</p>`
         }
         ${perShip(stop, source)}${stopTime(stop)}
+        ${back ? '' : (source.editing?.stop(index) ?? '')}
     </li>`;
 }
 
@@ -335,41 +368,14 @@ export function aboard({ stops = [] }) {
 }
 
 /**
- * Lists the systems a leg crosses.
- *
- * @param {Leg} leg the leg
- * @returns {{ from: string, to: string }[]} the crossed jump connections in their order
- */
-function crossings({ sections = [] }) {
-    return sections.flatMap(({ tunnel }) =>
-        tunnel ? [{ from: tunnel.fromSystemName ?? '?', to: tunnel.toSystemName ?? '?' }] : [],
-    );
-}
-
-/**
  * Renders the box that tells which way not to fly (REQ-TRADE-030).
  *
  * @param {Leg} leg the leg
  * @returns {KrtHtml | null} the box, or null without a detour
  */
 function detourBox(leg) {
-    const { detour } = leg;
-    if (!detour) return null;
-    const closed = (detour.closed ?? [])
-        .map(
-            ({ tunnel, reason }) =>
-                `${tunnel?.fromSystemName} – ${tunnel?.toSystemName} (${routeText(`closed.${reason}`)})`,
-        )
-        .join(', ');
-    const systems = crossings(leg);
-    const by = systems.slice(0, -1).map(({ to }) => to);
-    const extra =
-        typeof detour.extraSeconds === 'number'
-            ? duration(detour.extraSeconds)
-            : distance(detour.extraMetres);
-    return krtHtml`<p class="alert alert-warning route-detour">${routeText('detour.not', closed)}${
-        by.length > 0 ? ` ${routeText('detour.via', by.join(', '))}` : ''
-    } ${routeText('detour.extra', extra)}</p>`;
+    const text = detourText(leg);
+    return text === null ? null : krtHtml`<p class="alert alert-warning route-detour">${text}</p>`;
 }
 
 /**
@@ -382,12 +388,12 @@ function detourBox(leg) {
  */
 function legLine(leg, loaded, hold) {
     const { seconds, metres, gap, estimates = [], points = [] } = leg;
-    const reasons = estimates.map((reason) => routeText(`estimate.${reason}`)).join(', ');
+    const reasons = estimates.map(estimateText).join(', ');
     const jumps = crossings(leg);
     const crossing = (leg.sections ?? []).some(({ kind }) => kind === 'CROSSING');
     const gateways = [jumps[0]?.from, ...jumps.map(({ to }) => to)].filter(Boolean).join(' → ');
     const way = points.map(({ name, nameDe }) => localisedName(name, nameDe)).join(' → ');
-    return krtHtml`<li class="route-leg"${way ? krtHtml` title="${way}"` : ''}><span class="route-leg__figures"><strong>${
+    return krtHtml`<li class="trade-leg"${way ? krtHtml` title="${way}"` : ''}><span class="trade-leg__figures"><strong>${
         reasons ? '≈ ' : ''
     }${gap ? routeText(`gap.${gap}`) : duration(seconds)}</strong><span>${distance(metres)}</span>${
         jumps.length > 0
@@ -407,15 +413,20 @@ function legLine(leg, loaded, hold) {
  * @returns {KrtHtml} the stops with the legs between them
  */
 export function timeline(source) {
-    const { stops = [], legs = [] } = source.route;
+    const { route, editing } = source;
+    const { stops = [], legs = [] } = route;
+    const gap = (/** @type {number} */ position) => {
+        const button = editing?.gap(position);
+        return button ? krtHtml`<li class="trade-leg">${button}</li>` : null;
+    };
     const loaded = aboard(source.route);
     const hold = (source.job.ships ?? []).reduce((sum, { plannedScu = 0 }) => sum + plannedScu, 0);
     return krtHtml`<ol class="route-timeline">${stops.map(
         (stop, index) =>
-            krtHtml`${index > 0 && legs[index - 1] ? legLine(legs[index - 1], loaded[index - 1], hold) : ''}${stopTile(
+            krtHtml`${index > 0 && legs[index - 1] ? legLine(legs[index - 1], loaded[index - 1], hold) : ''}${gap(index)}${stopTile(
                 stop,
                 index,
                 source,
             )}`,
-    )}</ol>`;
+    )}${gap(stops.length)}</ol>${editing?.full ? krtHtml`<p class="form-hint">${editing.full}</p>` : ''}`;
 }

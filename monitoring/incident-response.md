@@ -86,7 +86,7 @@ The backend serves requests with a login that owns, or may act as the owner of, 
 
 ### PostgresDeadlocks
 
-The PostgreSQL log names both statements; in the backend it is usually two transactions locking the same rows in opposite order — check the multi-step transaction rules in `docs/agents/backend-concurrency.md`.
+The PostgreSQL log names the statement that was ended, not the other one, because `log_error_verbosity=terse` leaves out the detail that lists both; in the backend it is usually two transactions locking the same rows in opposite order — check the multi-step transaction rules in `docs/agents/backend-concurrency.md`.
 
 ### PostgresLongTransaction
 
@@ -276,6 +276,10 @@ The RSI loaner article (`source="RSI"`, `aggregate="LOANER_MATRIX"`) has had no 
 
 The newest kept revision of the RSI loaner article has waited more than 7 days since its first read (`basetool_loaner_matrix_revision_waiting_age_seconds`, REQ-HANGAR-031…033); the applied revision stays in force and members keep its loaners. `reason="open_texts"`: texts of it are neither confirmed nor ignored (`basetool_loaner_matrix_open_texts` counts them); confirm or ignore them on the tab „Revisionen" of `/admin/loaner-matrix`, and the revision applies on its own with the last one. `reason="row_threshold"`: every text is resolved, but it drops more than half of the applied revision's rows; compare „Neu" and „Entfällt" in its frame with the article, then apply it with „Diese Revision anwenden" or wait for the next revision. The administrators already got the notice „Loaner-Matrix wartet".
 
+### LoadoutReportWaiting
+
+The oldest open report about a loadout is older than 7 days (`basetool_loadout_report_oldest_open_seconds`, REQ-LOADOUT-041, REQ-LOADOUT-054). The reported share still runs, and nothing deletes an open report. An administrator lists the open reports (`GET /api/v1/loadouts/reported-shares`), then confirms or rejects them; ending the share and banning the member are steps of their own. The administrators already got the notice of the first report on each share.
+
 ### LoanerMassRemoval
 
 Catalogue triggers removed more than 20 loaners within an hour (`basetool_loaner_changes_total{change="removed"}` with `trigger` `concept_mark`, `override`, `pair_override`, `revision`, `mapping` or `ship_type_merge`, REQ-HANGAR-036, REQ-HANGAR-041); the members' own writes, Exchange writes, account merges and erasures do not count. Members whose removed loaner sat in a mission unit got a gap notice. Find the trigger in the audit log: the `CATALOGUE_*` event carries `members`, `loanersAdded` and `loanersRemoved`, and each member's `HANGAR_LOANERS_RECONCILED` names the removed types. A revision that dropped many rows or was rolled back to, a remapped or ignored loaner text, a pair set to „Nicht gewähren“, a ship-type merge or a concept-ship override is the usual cause; correct the mapping, the pair override or the concept-ship override on `/admin/loaner-matrix` or `/ship-data` when it was not intended, or apply the revision before again, and the next reconcile gives the loaners back.
@@ -290,7 +294,7 @@ Within 24 hours the settlement a P4K APPLY runs right after its commit failed (`
 
 ### LoanerWritesRefused
 
-More than 5 member writes that can change loaners were refused with `409 HANGAR_LOANERS_BUSY` within 15 minutes (`basetool_loaner_grants_wait_seconds_count{outcome="refused"}`, REQ-HANGAR-036): a catalogue trigger held the loaner-grants lock longer than the 1.5 s a member's write waits. Nothing was written; the members saw „Der Katalog wird gerade aktualisiert …“ and retry. Find the long holder: a P4K APPLY that merges ship-type twins holds the lock from before its first ship-type write to its commit (the APPLY's `CATALOGUE_SHIP_TYPE_MERGED` events, the P4K import page); a revision, a mapping edit, a pair or concept-ship override or a ship-type merge holds it for its reconcile of every affected member (the latest `CATALOGUE_*` events). The panel „Members' loaner lock wait“ shows how long the waits ran. It clears once the holder commits.
+More than 5 writes were refused with `409 HANGAR_LOANERS_BUSY` within 15 minutes, because another change held what they lock longer than the 1.5 s they wait (REQ-HANGAR-036): the loaner locks (`basetool_loaner_grants_wait_seconds_count{outcome="refused"}`) or a ship itself (`basetool_ship_lock_refusals_total`: a mission unit's ship, a loadout, a bulk change, a home location, a unit change, a loaner edit). Nothing was written; the members saw „Betroffene Schiffe oder Loaner sind gerade durch eine andere Änderung gesperrt …“ and retry. Find the long holder: a patch change holds the loaner locks of the members whose ships it wipes or whose active loadouts it clears until it commits (the latest `PATCH_CHANGE_*` events); a P4K APPLY that merges ship-type twins holds the lock from before its first ship-type write to its commit (the APPLY's `CATALOGUE_SHIP_TYPE_MERGED` events, the P4K import page); a revision, a mapping edit, a pair or concept-ship override or a ship-type merge holds it for its reconcile of every affected member (the latest `CATALOGUE_*` events). A holder of ships alone is one of these as well or a write of the member that hangs; look for it in the backend log and in `pg_stat_activity`. The panel „Ship or loaner writes refused“ tells the two apart, and „Members' loaner lock wait“ shows how long the waits for the loaner locks ran. `BackendWriteQueryTimeouts` counts other answers: such a refusal is never a `PESSIMISTIC_LOCK`. It clears once the holder commits.
 
 ### CatalogueAttemptIncomplete
 
@@ -327,6 +331,19 @@ The SC-Wiki page walk came back INCOMPLETE on three consecutive daily runs. Sinc
 ### P4kWeaponFireModesMissing
 
 `max(basetool_catalogue_weapons_with_fire_modes) == 0` for 48h while P4K stat base values exist: no weapon has a row in `game_item_weapon_mode`, so the recipe view falls back to one damage and one fire rate per weapon. Re-apply the current Build (REQ-P4K-004 allows it); if the rows stay missing, check that the export's `projections.weaponCombatBases` rows of model `nominalBullet` carry values and that `P4kReducedWeaponModes` reads them (REQ-P4K-030, REQ-OBS-023, ADR-0449).
+
+### WeaponWithSeveralFireModes
+
+`basetool_catalogue_weapons_several_fire_modes` is above 0: guns of the type `WeaponGun` have entries of more than one fire mode in `game_item_weapon_mode`, which the loadout calculator does not expect (REQ-LOADOUT-054). It counts the first mode and names the gun, so the sums are right for that mode only (REQ-LCALC-004). Several entries of one mode, such as one per ammunition, do not count, and neither do mining lasers and salvage heads. This read-only query names the guns:
+
+```sql
+SELECT i.name, count(DISTINCT m.mode_index)
+FROM game_item_weapon_mode m JOIN game_item i ON i.id = m.game_item_id
+WHERE i.p4k_type = 'WeaponGun'
+GROUP BY i.id, i.name HAVING count(DISTINCT m.mode_index) > 1;
+```
+
+Compare them with the export of the last APPLY. If the modes are real, the calculator needs a choice of the fire mode: open an issue; the alert stays until then, so silence it in Alertmanager with the issue's number.
 
 ### P4kItemFactsMissing
 
@@ -592,6 +609,14 @@ A token whose `azp` names no known client drove `/api/**` for 10 minutes. Either
 
 Check recent deploys; look for a coarse lock or a missed `data-version` propagation on the affected surface.
 
+### BackendWriteQueryTimeouts
+
+The general query timeout (30 s) ended a statement of a request that can write; the user got `409 PESSIMISTIC_LOCK` and nothing was saved, so the 5xx rate does not show it. A single wait for a lock ends sooner and fires `BackendLockWaitsEnded`, so the statement waited for several locks one after the other or was slow itself. In Loki, the backend's WARN line `A write ran into the query timeout` names the route and the correlation id. A patch change, a catalogue import or another long transaction at that time points to locks: `basetool_loaner_grants_wait_seconds` and the audit log show it. If there was none, or the same route returns, the statement itself is slow: look at its plan and at the backend latency on dashboard `03`.
+
+### BackendLockWaitsEnded
+
+A request waited for a database lock until its bound ended it — the general lock timeout of 25 s (REQ-DATA-009), the patch-change trigger's 20 s — or PostgreSQL ended a deadlock. The backend saved nothing and answered `409 PESSIMISTIC_LOCK`: an Exchange client gets that answer, a web user has usually seen the page's timeout message before. An account merge that finds the accounts still joining operations gives the same answer without a lock wait. On the route `/api/v1/exchange/org-stock/changes` it can also be an Exchange client that repeated a change set while its own first request still ran; that repeat booked nothing. In Loki, the backend's WARN line `Pessimistic locking conflict` names the route and the correlation id; the audit log shows a patch change or a catalogue import at that time. A single one behind such a run needs nothing more. If it returns, find the session that holds the lock while it lasts: `pg_stat_activity` with `pg_blocking_pids(pid)` names it, and `HikariPoolPending` shows whether the pool runs short.
+
 ### IdentityProviderUnavailable
 
 Check Keycloak reachability / DNS before 5xx surfaces to users. The ingest gateway's 503 for a full DPoP replay store is subtracted (its auth-failure reason `dpop_store_full`); `IngestDpopReplayCacheFull` covers that.
@@ -712,6 +737,18 @@ The backend could not map or remove the Keycloak realm role `Admin` (the admin-O
 
 Check the last successful APPLY, the upstream game version and the due signal. For a channel rejection check the uploaded file and select a LIVE export. For an incomplete-export rejection export the catalogue again with the archive key; the refused file's `source.archiveKey` or `source.encryptedEntriesUnread` shows why.
 
+### PortTypeUnknown
+
+`basetool_catalogue_port_types_unknown` is above 0: ship loadouts of the last APPLY name port types on neither list of REQ-LOADOUT-029, so members cannot fill these ports on the loadout page. The run's change report lists them as `UNKNOWN_VALUE` rows with the field `types`. Add each type to `LoadoutSlotKind` (a slot) or to the types left out in `LoadoutPortTypes`; the gauge falls to 0 with the next APPLY after that release.
+
+### LoadoutCalculatorSlow
+
+95 % of the calculations of a loadout should take at most 300 ms on the server (REQ-LCALC-007); for 15 minutes they took longer, with at least 20 of them in 15 minutes. The dashboard „Loadouts" shows the percentiles and the number of calculations. The time starts once the request holds a connection, so the cause is the database itself or the CPU of the backend; waits for the pool are `HikariPoolPending`. If only the number rose, look at the CPU and at the dashboard of PostgreSQL. If the duration rose at a steady number, compare with the last P4K import: more ports or parts per ship make every calculation larger.
+
+### LoadoutCalculatorFailures
+
+More than 5 % of the calculations of the last 30 minutes ended as `failed`, an unexpected error; a request that names a ship, item or slot it may not ends as `refused` and does not count (REQ-OBS-030). With few calculations a single failure is enough, so read their number on the dashboard „Loadouts" first. The backend log has the exception. If it began with a P4K import, a part or ship of that Build breaks the calculation: note its id for the issue. Nothing is lost, since a calculation stores nothing.
+
 ### P4kImportUnknownValues / P4kImportItemClassNullShareRose
 
 Inspect `UNKNOWN_VALUE` entries in the change report for unmapped grades or classes. Compare the last two APPLY runs for a jump in missing classes.
@@ -734,7 +771,11 @@ For more than seven days the scmdb list in force has not been the one for the im
 
 ### StoragePlaceUnconfirmed
 
-For more than seven days a live UEX city or space station has had no storage place (REQ-P4K-086), so members cannot store there. Open `/admin/starmap`. A place named by a proposal: create its storage place, or dismiss the proposal when it needs none. A place under *Wartet auf ein Kartenobjekt*: import the current P4K catalogue, or link it by hand under *UEX-Verknüpfungen* when the import does not match its name. The alert clears once every place has a storage place or a dismissed proposal.
+For more than seven days a live UEX city or space station has had no storage place (REQ-P4K-086), so members cannot store there. Open `/admin/starmap`. A place named by a proposal: create its storage place, or dismiss the proposal when it needs none. A place under *Wartet auf ein Kartenobjekt*: import the current P4K catalogue, or link it by hand under *UEX-Verknüpfungen* when the import does not match its name or its object left the game or was hidden. The alert clears once every place has a storage place or a dismissed proposal.
+
+### StarmapObjectsMissing
+
+The starmap shows no map objects, or over 20 % fewer than the day before (REQ-MAP-036). The panel *Map objects by kind* of the dashboard „Starmap" names the kinds that fell. After a P4K import read its report on `/admin/p4k-import`: objects that left the game are right to go, and the alert clears once the day before is as small. A broken export: fix it in p4kx and import again. Without an import look on `/admin/starmap` for objects an admin hid and for a star system without its UEX link. No objects at all right after a first installation: import the P4K catalogue.
 
 ### JobOrderStale / RefineryOrderStale / OperationStale
 
@@ -896,13 +937,38 @@ Every pass of the `acme` unit in the last 26h failed, at least two of them (its 
 
 A promoted release did not ship. Read why in Loki: `{app="ops-deploy"} \|~ "rolling back\|SECURITY: cosign\|health check failed\|FATAL"`, then widen to `{app="ops-deploy"}`. **Not** `journalctl -u basetool-deploy.service`: the unit appends its output to `/var/log/basetool/deploy.log`. Determine the cause before re-promoting.
 
+**When `DeployFailed` ends.** `/var/lib/basetool/deploy/deploy-failure.target` names the release whose failure is reported: its digests in the order backend, frontend, ingest, config, provider JAR, Keycloak, then `release` or `installation` (an `--install-only`). An empty digest was not resolvable.
+
+- A failure of the deployed release (the digests are those of `last-deployed.digests` beside it) ends with the next tick that finds the release in place, or with a completed `deploy.sh --reapply`.
+- A failed `--install-only` ends with a completed `deploy.sh --reapply`.
+- A failure of any other release ends only when a release ships (REQ-OPS-003). When that release is **withdrawn**, so that `:stable` names the deployed one again, nothing ships and the report stays until the next release does. A report without the file, from a `deploy.sh` that did not write it yet, stays in the same way.
+
+**Ending the report of a withdrawn release by hand.** A host write, on production only with the owner's yes ([`production-host-access.md`](../docs/agents/production-host-access.md)):
+
+1. Confirm that the release is withdrawn: the newest tick in `{app="ops-deploy"}` says `no change — already at target digests`. With any other line the release is not withdrawn or the stack is not in place, and the next failing tick would report it again.
+2. Compare the two files. The first one is absent when an older `deploy.sh` reported the failure:
+
+   ```bash
+   cd / && sudo -u deploy cat /var/lib/basetool/deploy/deploy-failure.target /var/lib/basetool/deploy/last-deployed.digests
+   ```
+3. Set the failure's time to 0 and remove its target, under the deploy lock so that no run writes at the same moment:
+
+   ```bash
+   cd / && sudo -u deploy flock /run/lock/basetool-deploy.lock sh -c '
+     sed -i "s/^basetool_deploy_last_failure_timestamp .*/basetool_deploy_last_failure_timestamp 0/" /var/lib/basetool/textfile/deploy.prom \
+       && rm -f /var/lib/basetool/deploy/deploy-failure.target'
+   grep '^basetool_deploy_last_failure_timestamp' /var/lib/basetool/textfile/deploy.prom   # 0
+   ```
+
+The alert resolves with the next scrape and evaluation, later runs keep the 0, and a new failure is reported as usual. To undo it, put the old value back.
+
 ### DeployHealthRestartFailing
 
 The deployed release could not be restored: a container runs the target image but is unhealthy and the targeted restart will not stick, or (since 2026-09-25) a re-apply of the deployed release — a drift re-apply after a missing container or a wrong image, or (since 2026-09-26) an operator's `deploy.sh --reapply` — did not bring it up; it is retried after 300 s, doubling to 1 h. A runtime fault, deliberately not a rollback: the rollback anchors still name the release before it. `{app="ops-deploy"} \|~ "health drift\|re-appl\|did not come up"` names the service(s).
 
 ### DeployHeartbeatStale
 
-No tick has found the stack at target and healthy for over an hour (or the heartbeat was never written): the deployer stopped, is stuck on its lock, aborts before writing, or is deliberately skipping. `systemctl list-timers basetool-deploy.timer`, `systemctl status basetool-deploy.service`, then `{app="ops-deploy"}` for the last tick. A gated stateful-infra change and a post-rollback backoff also stop it — `DeployConfigBlocked` / `DeployRolledBack` name those.
+No tick has found the stack at target and healthy for over an hour (or the heartbeat was never written): the deployer stopped, is stuck on its lock, aborts before writing, or is deliberately skipping. `systemctl list-timers basetool-deploy.timer`, `systemctl status basetool-deploy.service`, then `{app="ops-deploy"}` for the last tick. A gated stateful-infra change and a post-rollback backoff also stop it — `DeployConfigBlocked` / `DeployRolledBack` name those. So does a release installed with `deploy.sh --install-only` and not applied since (REQ-OPS-075): finish the restore, then `deploy.sh --reapply`, or give it up ([`docs/deployment.md`](../docs/deployment.md#troubleshooting), the row of `--install-only has run on this host`).
 
 ### DeployConfigBlocked
 
@@ -926,7 +992,7 @@ No successful drill for 8 days (one weekly drill missed; 35 days until 2026-09-2
 
 ### HostScriptDrift
 
-A script the role installs under `/opt/basetool/scripts` is not the deployed release's (`differs`) or is absent (`missing`); the `file` label names it. `{app="ops-deploy"} \|~ "host scripts:"` lists them. Scripts reach a host only through the role: run it from the release's tag with `--tags deploy,scripts` ([`docs/deployment.md`](../docs/deployment.md) → *Before a promotion: the host scripts*). A stale `deploy.sh`, `lib/` or `render-env-d.py` also makes the next release be refused (`HOST SCRIPTS:`, `DeployFailed`).
+A script the role installs under `/opt/basetool/scripts` is not the deployed release's (`differs`) or is absent (`missing`); the `file` label names it. `{app="ops-deploy"} \|~ "host scripts:"` lists them. Scripts reach a host only through the role: run it from the release's tag with `--tags deploy,scripts` ([`docs/deployment.md`](../docs/deployment.md) → *Before a promotion: the host scripts*). A stale `deploy.sh`, `lib/` or `render-env-d.py` also makes the next release be refused (`HOST SCRIPTS:`, `DeployFailed`). During a restore ([`docs/backup.md`](../docs/backup.md)), before `install-only.hold` exists too, leave the scripts alone: those of an older release know no hold.
 
 ### PrometheusTsdbApproachingCap
 

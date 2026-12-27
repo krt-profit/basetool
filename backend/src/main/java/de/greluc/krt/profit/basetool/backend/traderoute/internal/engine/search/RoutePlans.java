@@ -103,9 +103,11 @@ record RoutePlans(@NotNull RouteMarket market, @NotNull RouteClock clock) {
     for (int commodity : traded(route, landing, CargoLot::sellStop)) {
       trades.add(line(route, landing, commodity, CargoLot::sellStop, candidate.saleOf(commodity)));
     }
-    for (int commodity : traded(route, landing, CargoLot::buyStop)) {
-      trades.add(
-          line(route, landing, commodity, CargoLot::buyStop, candidate.purchaseOf(commodity)));
+    if (!clock.isAboard(route.order(), landing)) {
+      for (int commodity : traded(route, landing, CargoLot::buyStop)) {
+        trades.add(
+            line(route, landing, commodity, CargoLot::buyStop, candidate.purchaseOf(commodity)));
+      }
     }
     return new PlannedStop(
         candidate.terminal().id(),
@@ -158,9 +160,11 @@ record RoutePlans(@NotNull RouteMarket market, @NotNull RouteClock clock) {
     return route.plans().stream()
         .flatMap(plan -> plan.lots().stream())
         .flatMap(lot ->
-            Stream.of(
-                offersAt(route, lot.buyStop()).purchaseOf(lot.commodity()),
-                offersAt(route, lot.sellStop()).saleOf(lot.commodity())))
+            Stream.concat(
+                clock.isAboard(route.order(), lot.buyStop())
+                    ? Stream.empty()
+                    : Stream.of(offersAt(route, lot.buyStop()).purchaseOf(lot.commodity())),
+                Stream.of(offersAt(route, lot.sellStop()).saleOf(lot.commodity()))))
         .map(RouteOffer::reportedAt)
         .min(Comparator.naturalOrder())
         .orElse(null);

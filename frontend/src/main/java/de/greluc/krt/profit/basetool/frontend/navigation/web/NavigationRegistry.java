@@ -469,6 +469,9 @@ public class NavigationRegistry {
         of("hangar.overview", "/hangar", "nav.hangar")
             .keywords("palette.keywords.hangar")
             .testId("nav-hangar"),
+        of("starmap.map", "/starmap", "nav.starmap")
+            .keywords("palette.keywords.starmap")
+            .testId("nav-starmap"),
         of("hangar.catalog", "/ship-data", "nav.page.shipCatalog")
             .keywords("palette.keywords.shipCatalog")
             .with(PALETTE_ONLY),
@@ -552,6 +555,10 @@ public class NavigationRegistry {
             .gate(ROUTE_TOOL_GATE)
             .testId("nav-trade-route-list")
             .with(PALETTE_ONLY),
+        of("traderoutes.ratings", "/trade-routes/ratings", "nav.traderoutes.ratings")
+            .keywords("palette.keywords.traderouteRatings")
+            .gate(ROUTE_TOOL_GATE)
+            .testId("nav-trade-route-ratings"),
         of("materialboerse.board", "/materialboerse", "nav.materialboerse")
             .keywords("palette.keywords.materialboerse")
             .testId("nav-materialboerse")

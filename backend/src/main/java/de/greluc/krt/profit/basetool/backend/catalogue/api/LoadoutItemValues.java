@@ -36,7 +36,9 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param output what the item generates, or {@code null}
  * @param signature the item's signature, or {@code null}
  * @param flight the limits of a flight controller, or {@code null}
- * @param unstatedDraw the resources it draws without a stated amount, or {@code null} for none
+ * @param unstatedDraw the resources it draws without a stated amount, or {@code null} without a
+ *     resource component
+ * @param pilotControl whether the pilot can fire a turret, or {@code null} when it is not stated
  */
 public record LoadoutItemValues(
     @NotNull @Unmodifiable Map<BlueprintStatProperty, Double> stats,
@@ -47,11 +49,13 @@ public record LoadoutItemValues(
     @Nullable ResourceOutputValues output,
     @Nullable SignatureValues signature,
     @Nullable FlightValues flight,
-    @Nullable UnstatedDrawValues unstatedDraw) {
+    @Nullable UnstatedDrawValues unstatedDraw,
+    @Nullable PilotControlValues pilotControl) {
 
   /** The values of an item the catalogue states none for. */
   public static final LoadoutItemValues NONE =
-      new LoadoutItemValues(Map.of(), Map.of(), List.of(), null, null, null, null, null, null);
+      new LoadoutItemValues(
+          Map.of(), Map.of(), List.of(), null, null, null, null, null, null, null);
 
   /**
    * Copies the collections.
@@ -65,6 +69,7 @@ public record LoadoutItemValues(
    * @param signature the signature
    * @param flight the flight limits
    * @param unstatedDraw the resources drawn without a stated amount
+   * @param pilotControl who can fire it
    */
   public LoadoutItemValues {
     stats = Map.copyOf(stats);

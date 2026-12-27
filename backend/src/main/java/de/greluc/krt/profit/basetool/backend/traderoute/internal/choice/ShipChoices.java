@@ -26,12 +26,12 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipVehicleKind;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutChoice;
 import de.greluc.krt.profit.basetool.backend.loadout.api.ShipOutfit;
-import de.greluc.krt.profit.basetool.backend.loadout.api.ShipOutfitReader;
 import de.greluc.krt.profit.basetool.backend.loadout.api.StoredLoadout;
 import de.greluc.krt.profit.basetool.backend.loadout.api.StoredLoadouts;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.ShipHold;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.choice.ShipChoicesResponse.OwnShipChoice;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.choice.ShipChoicesResponse.ShipLoadoutChoice;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.choice.ShipChoicesResponse.ShipOutfitChoice;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.choice.ShipChoicesResponse.ShipTypeChoice;
 import de.greluc.krt.profit.basetool.backend.travel.api.MemberShip;
 import de.greluc.krt.profit.basetool.backend.travel.api.MemberShips;
@@ -40,14 +40,12 @@ import de.greluc.krt.profit.basetool.backend.travel.api.ShipDriveQuery;
 import de.greluc.krt.profit.basetool.backend.travel.api.ShipDrives;
 import java.util.Collection;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
-import java.util.stream.Gatherers;
 import java.util.stream.IntStream;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
@@ -75,7 +73,7 @@ public class ShipChoices {
   private final QuantumDriveCatalogue quantumDrives;
   private final ShipDrives shipDrives;
   private final MemberShips memberShips;
-  private final ShipOutfitReader outfits;
+  private final HangarOutfits outfits;
   private final StoredLoadouts storedLoadouts;
 
   /**
@@ -94,15 +92,11 @@ public class ShipChoices {
         memberShips.shipsOf(memberId).stream()
             .filter(ship -> flying.containsKey(ship.shipTypeId()))
             .toList();
-    Map<UUID, ShipOutfit> flownWith = outfitsOf(own);
-    Map<UUID, List<ShipLoadoutChoice>> loadouts =
-        storedLoadouts.ofOwner(memberId).stream()
-            .collect(
-                Collectors.groupingBy(
-                    StoredLoadout::shipId,
-                    Collectors.mapping(
-                        loadout -> new ShipLoadoutChoice(loadout.id(), loadout.name()),
-                        Collectors.toList())));
+    List<StoredLoadout> stored = storedLoadouts.ofOwner(memberId);
+    Map<UUID, Map<LoadoutChoice, ShipOutfit>> flownWith =
+        outfits.read(own.stream().map(MemberShip::id).toList(), stored);
+    Map<UUID, List<StoredLoadout>> loadouts =
+        stored.stream().collect(Collectors.groupingBy(StoredLoadout::shipId));
     return new ShipChoicesResponse(
         own.stream()
             .filter(ship -> flownWith.containsKey(ship.id()))
@@ -118,38 +112,38 @@ public class ShipChoices {
   }
 
   @NotNull
-  private Map<UUID, ShipOutfit> outfitsOf(@NotNull List<MemberShip> ships) {
-    Map<UUID, ShipOutfit> read = new HashMap<>();
-    ships.stream()
-        .gather(Gatherers.windowFixed(ShipOutfitReader.MAX_SHIPS))
-        .map(window ->
-            window.stream()
-                .collect(
-                    Collectors.<MemberShip, UUID, LoadoutChoice>toMap(
-                        MemberShip::id, _ -> new LoadoutChoice.Active())))
-        .map(outfits::read)
-        .forEach(read::putAll);
-    return read;
-  }
-
-  @NotNull
   private static OwnShipChoice own(
       @NotNull MemberShip ship,
       @NotNull ShipType type,
-      @NotNull ShipOutfit outfit,
-      @NotNull List<ShipLoadoutChoice> loadouts) {
-    ShipHold hold = ShipHold.of(type, outfit.cargo());
+      @NotNull Map<LoadoutChoice, ShipOutfit> outfits,
+      @NotNull List<StoredLoadout> loadouts) {
+    Function<LoadoutChoice, ShipOutfitChoice> with =
+        choice -> outfit(type, Objects.requireNonNull(outfits.get(choice)));
     return new OwnShipChoice(
         ship.id(),
         type.getId(),
         ship.name(),
         type.getName(),
         type.getNameDe(),
+        with.apply(new LoadoutChoice.Active()),
+        with.apply(new LoadoutChoice.Default()),
+        loadouts.stream()
+            .map(loadout ->
+                new ShipLoadoutChoice(
+                    loadout.id(),
+                    loadout.name(),
+                    with.apply(new LoadoutChoice.Stored(loadout.id()))))
+            .toList());
+  }
+
+  @NotNull
+  private static ShipOutfitChoice outfit(@NotNull ShipType type, @NotNull ShipOutfit outfit) {
+    ShipHold hold = ShipHold.of(type, outfit.cargo());
+    return new ShipOutfitChoice(
         hold.scu(),
         hold.certainty() == ShipHold.Certainty.ESTIMATED,
         hold.reasonOfNoRoom(outfit.cargo()),
-        knowledgeOf(outfit.drive()),
-        loadouts);
+        knowledgeOf(outfit.drive()));
   }
 
   @NotNull

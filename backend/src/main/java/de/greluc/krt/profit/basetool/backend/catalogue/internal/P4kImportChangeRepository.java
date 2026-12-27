@@ -78,6 +78,23 @@ public interface P4kImportChangeRepository extends JpaRepository<P4kImportChange
       P4kChangeType changeType, Collection<UUID> runIds, Collection<UUID> guids);
 
   /**
+   * Lists the rows of one change type the newest applied run reported for some fields.
+   *
+   * @param changeType the change type
+   * @param fieldNames the {@code field_name}s that count
+   * @return the rows, in no particular order
+   */
+  @Query(
+      """
+      SELECT c FROM P4kImportChange c JOIN P4kImportRun r ON r.id = c.runId
+      WHERE c.changeType = :changeType AND c.fieldName IN :fieldNames
+      AND NOT EXISTS (SELECT l.id FROM P4kImportRun l WHERE l.appliedAt > r.appliedAt)
+      """)
+  List<P4kImportChange> findNewestRunsChanges(
+      @Param("changeType") P4kChangeType changeType,
+      @Param("fieldNames") Collection<String> fieldNames);
+
+  /**
    * Deletes the rows of one change type and some kinds that every run but one wrote (REQ-P4K-014);
    * flushes the persistence context first, so the kept run's pending rows are written before.
    *

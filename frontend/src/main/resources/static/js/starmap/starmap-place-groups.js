@@ -92,7 +92,9 @@ export function placeGroups(model, focus, visible = () => true) {
      * @param {(object: MapObject) => boolean} accept which members to take
      */
     const collect = (id, body, accept) => {
-        const members = model.membersOf(id).filter(accept);
+        const members = model
+            .membersOf(id)
+            .filter((object) => model.lists(object) && accept(object));
         const rows = members.filter((object) => isPlace(object) || object.body === 'STAR');
         if (body || rows.length > 0) groups.push({ body, rows: rows.sort(comparePlaces) });
         members

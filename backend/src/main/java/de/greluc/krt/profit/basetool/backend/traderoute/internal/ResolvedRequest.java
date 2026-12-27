@@ -27,6 +27,7 @@ import de.greluc.krt.profit.basetool.backend.travel.api.TravelConditions;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import lombok.With;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
 
@@ -45,7 +46,7 @@ import org.jetbrains.annotations.Unmodifiable;
  */
 public record ResolvedRequest(
     @NotNull RouteRequest request,
-    @NotNull RouteQuery query,
+    @With @NotNull RouteQuery query,
     @NotNull @Unmodifiable Set<UUID> forced,
     @NotNull RouteData data,
     @NotNull RouteSnapshot snapshot,
@@ -57,5 +58,14 @@ public record ResolvedRequest(
   public ResolvedRequest {
     forced = Set.copyOf(forced);
     ships = List.copyOf(ships);
+  }
+
+  /**
+   * Tells whether the ships alone make every duration an estimate (REQ-TRADE-016).
+   *
+   * @return {@code true} when something stands in for the hold or the drive of one of them
+   */
+  boolean hasEstimatedShip() {
+    return ships.stream().anyMatch(ship -> ship.values().restOnEstimate());
   }
 }

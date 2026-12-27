@@ -21,16 +21,20 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal.job;
 
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJob;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobStatus;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobsUnavailableException;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteResult;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteLiveSync;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteProperties;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.metrics.RouteJobOutcome;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.stereotype.Service;
 
@@ -38,6 +42,7 @@ import org.springframework.stereotype.Service;
  * Starts, reads and stops route jobs (REQ-TRADE-039 to REQ-TRADE-042). A job answers only to its
  * member through the channel that started it.
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class RouteJobs {
@@ -45,6 +50,7 @@ public class RouteJobs {
   private final RouteJobStore store;
   private final JobLanes lanes;
   private final RouteRunner runner;
+  private final ResultWriter writer;
   private final TradeRouteLiveSync liveSync;
   private final TradeRouteProperties properties;
   private final Clock clock;
@@ -61,20 +67,44 @@ public class RouteJobs {
    */
   @NotNull
   public RouteJob start(@NotNull RouteTask task, @NotNull JobOwner owner) {
-    Started started = join(task, owner).orElseGet(() -> begin(task, owner));
-    if (task.kind().isSearch()) {
+    return shown(join(task, owner).orElseGet(() -> begin(task, owner)));
+  }
+
+  /**
+   * Makes a job the one search of its member and channel and one of those its member keeps. The
+   * older search leaves before the new one takes its name, so that a start the store interrupts
+   * hides it from no later one.
+   */
+  private void enrol(@NotNull JobTicket ticket) {
+    if (ticket.kind().isSearch()) {
+      JobOwner owner = ticket.owner();
+      Optional<UUID> older = store.searchOf(owner);
+      older.ifPresent(search -> discard(search, owner));
       store
-          .replaceSearch(started.ticket())
-          .flatMap(older -> store.find(older, owner))
-          .ifPresent(older -> leave(older, RouteJobStatus.DISCARDED));
+          .replaceSearch(ticket)
+          .filter(replaced -> !older.equals(Optional.of(replaced)))
+          .ifPresent(search -> discard(search, owner));
     }
-    store.keep(started.ticket(), properties.jobs().kept()).forEach(this::drop);
-    return shown(started);
+    keep(ticket);
+  }
+
+  private void keep(@NotNull JobTicket ticket) {
+    store.keep(ticket, properties.jobs().kept()).forEach(this::drop);
+  }
+
+  /** Whether a newer search of its member and channel took a job's place. */
+  private boolean isOvertaken(@NotNull JobTicket ticket) {
+    return ticket.kind().isSearch()
+        && !store.searchOf(ticket.owner()).equals(Optional.of(ticket.id()));
+  }
+
+  private void discard(@NotNull UUID searchId, @NotNull JobOwner owner) {
+    store.find(searchId, owner).ifPresent(older -> leave(older, RouteJobStatus.DISCARDED));
   }
 
   /** Takes a forgotten job off its computation and forgets one nobody holds any more. */
   private void drop(@NotNull JobTicket ticket) {
-    UUID runId = ticket.runId();
+    UUID runId = store.currentRunOf(ticket);
     if (store.find(runId).filter(run -> !run.status().isEnded()).isPresent()) {
       tally.ended(ticket, RouteJobOutcome.DISCARDED);
     }
@@ -108,7 +138,8 @@ public class RouteJobs {
   }
 
   /**
-   * Ends a job and keeps the best it found so far. A job that ended stays as it is.
+   * Ends a job and keeps the best it found so far, also in its target. A job that ended, that was
+   * stopped already or whose result is being written stays as it is.
    *
    * @param jobId the job
    * @param owner who asks
@@ -127,9 +158,15 @@ public class RouteJobs {
   private Started find(@NotNull UUID jobId, @NotNull JobOwner owner) {
     return store
         .find(jobId, owner)
-        .flatMap(ticket -> store.find(ticket.runId()).map(run -> new Started(ticket, run)))
+        .flatMap(ticket -> currentRunOf(ticket).map(run -> new Started(ticket, run)))
         .filter(found -> isReadable(found, clock.instant()))
         .orElseThrow(RouteJobs::expired);
+  }
+
+  /** Asks twice, since the job may get its own computation just before the old one is forgotten. */
+  @NotNull
+  private Optional<RouteRun> currentRunOf(@NotNull JobTicket ticket) {
+    return store.find(store.currentRunOf(ticket)).or(() -> store.find(store.currentRunOf(ticket)));
   }
 
   @NotNull
@@ -155,19 +192,35 @@ public class RouteJobs {
     if (equal.isEmpty()) {
       return Optional.empty();
     }
-    UUID runId = equal.get().id();
-    JobTicket ticket = ticket(task, owner, equal.get(), true);
+    RouteRun run = equal.get();
+    JobTicket ticket = ticket(task, owner, run, true);
     JobHolder holder = JobHolder.of(ticket);
-    store.save(ticket, equal.get());
-    store.hold(equal.get(), holder);
-    Optional<RouteRun> held = reusable(task).filter(run -> run.id().equals(runId));
-    if (held.isEmpty() || !settled(ticket, held.get())) {
-      store.release(runId, holder);
-      store.forget(ticket);
-      return Optional.empty();
+    try {
+      store.save(ticket, run);
+      store.hold(run, holder);
+      Optional<RouteRun> held = reusable(task).filter(now -> now.id().equals(run.id()));
+      if (held.isEmpty() || !settled(ticket, held.get())) {
+        store.release(run.id(), holder);
+        store.forget(ticket);
+        return Optional.empty();
+      }
+      enrol(ticket);
+      tally.served(ticket, held.get());
+      return Optional.of(new Started(ticket, held.get()));
+    } catch (RuntimeException e) {
+      takeBack(e, () -> store.release(run.id(), holder));
+      takeBack(e, () -> store.forget(ticket));
+      throw e;
     }
-    tally.served(ticket, held.get());
-    return Optional.of(new Started(ticket, held.get()));
+  }
+
+  /** Undoes a step of a failed start, as far as the store answers. */
+  private static void takeBack(@NotNull RuntimeException failure, @NotNull Runnable step) {
+    try {
+      step.run();
+    } catch (RouteJobsUnavailableException e) {
+      failure.addSuppressed(e);
+    }
   }
 
   @NotNull
@@ -188,23 +241,37 @@ public class RouteJobs {
     return store.keepReadable(run.id());
   }
 
+  /**
+   * Starts a computation of its own. Everything the start stores is stored before the computation
+   * begins, so that a start the store interrupts leaves nothing that computes or writes.
+   */
   @NotNull
   private Started begin(@NotNull RouteTask task, @NotNull JobOwner owner) {
     JobLane.Place place = lanes.take(LaneKind.of(task.kind(), task.stops()), owner);
+    RouteRun run = RouteRun.queued(task.currentUntil(), place.ahead());
+    JobTicket ticket = ticket(task, owner, run, false);
     try {
-      RouteRun run = RouteRun.queued(task.currentUntil(), place.ahead());
-      JobTicket ticket = ticket(task, owner, run, false);
       store.lease(run.id());
       store.save(run);
       store.save(ticket, run);
       store.hold(run, JobHolder.of(ticket));
+      enrol(ticket);
       if (!store.claim(task.fingerprint(), run.id())) {
+        store.forget(ticket);
         Optional<Started> winner = join(task, owner);
         if (winner.isPresent()) {
           place.giveUp();
-          store.forget(ticket);
-          store.forget(run.id());
+          forgetUnused(run.id());
           return winner.get();
+        }
+        store.save(ticket, run);
+        keep(ticket);
+        if (isOvertaken(ticket)) {
+          final Started left =
+              leave(ticket, RouteJobStatus.DISCARDED).orElseThrow(RouteJobs::expired);
+          place.giveUp();
+          forgetUnused(run.id());
+          return left;
         }
         store.replace(task.fingerprint(), run.id());
       }
@@ -212,12 +279,25 @@ public class RouteJobs {
       return new Started(ticket, run);
     } catch (RuntimeException e) {
       place.giveUp();
+      takeBack(e, () -> store.withdraw(task.fingerprint(), run.id()));
+      takeBack(e, () -> store.forget(ticket));
+      takeBack(e, () -> store.forget(run.id()));
       throw e;
     }
   }
 
+  /** Forgets a computation that never began; one the store keeps expires by itself. */
+  private void forgetUnused(@NotNull UUID runId) {
+    try {
+      store.forget(runId);
+    } catch (RouteJobsUnavailableException e) {
+      log.warn("The unused route computation {} stays until it expires.", runId, e);
+    }
+  }
+
   /**
-   * Takes a job off its computation with the best found so far, unless it is over already.
+   * Takes a job off its computation with the best found so far, unless it is over already, writes
+   * its result, or another call took the job off.
    *
    * @param ticket the job
    * @param how why it leaves
@@ -226,28 +306,81 @@ public class RouteJobs {
   @NotNull
   private Optional<Started> leave(@NotNull JobTicket ticket, @NotNull RouteJobStatus how) {
     runner.publish(ticket.runId());
-    return store
-        .find(ticket.runId())
-        .map(run -> run.status().isEnded() ? new Started(ticket, run) : splitOff(ticket, run, how));
+    return currentRunOf(ticket)
+        .flatMap(run ->
+            isLeavable(ticket, run)
+                ? splitOff(ticket, run, how)
+                : Optional.of(new Started(ticket, run)));
   }
 
+  private boolean isLeavable(@NotNull JobTicket ticket, @NotNull RouteRun run) {
+    return run.id().equals(ticket.runId()) && !run.status().isEnded() && !store.isWriting(run.id());
+  }
+
+  /**
+   * Gives a job a computation of its own. It is there with its holder before it is decided, and the
+   * old holder goes afterwards, so that a reader finds the job at every moment.
+   */
   @NotNull
-  private Started splitOff(
+  private Optional<Started> splitOff(
       @NotNull JobTicket ticket, @NotNull RouteRun run, @NotNull RouteJobStatus how) {
-    RouteRun kept = run.leftBy(how, clock.instant());
-    JobTicket left = ticket.withRunId(kept.id());
+    RouteRun own = run.splitOff();
+    TradeRouteResult found = own.result();
+    boolean writes = ticket.target() != null && how == RouteJobStatus.STOPPED && found != null;
+    RouteRun kept = writes ? own : own.ended(how, clock.instant(), found, own.currentUntil());
+    if (writes) {
+      store.lease(kept.id());
+    }
     store.save(kept);
-    store.save(left, kept);
-    store.hold(kept, JobHolder.of(left));
+    store.hold(kept, JobHolder.of(ticket));
+    UUID decided = store.decide(ticket.id(), kept.id());
+    if (!decided.equals(kept.id())) {
+      store.forget(kept.id());
+      return store.find(decided).map(other -> new Started(ticket, other));
+    }
     store.release(run.id(), JobHolder.of(ticket));
-    tally.ended(
-        ticket,
-        how == RouteJobStatus.STOPPED ? RouteJobOutcome.STOPPED : RouteJobOutcome.DISCARDED);
     runner.review(run.id());
+    RouteRun last = writes ? written(ticket, kept, Objects.requireNonNull(found)) : kept;
+    tally.ended(ticket, counted(last.status()));
+    store.save(ticket, last);
     if (!ticket.owner().channel().isExchange()) {
       liveSync.jobsChanged(ticket.owner().memberId());
     }
-    return new Started(left, kept);
+    return Optional.of(new Started(ticket, last));
+  }
+
+  /** A stopped job whose result could not be written ends aborted. */
+  @NotNull
+  private static RouteJobOutcome counted(@NotNull RouteJobStatus left) {
+    return switch (left) {
+      case STOPPED -> RouteJobOutcome.STOPPED;
+      case DISCARDED -> RouteJobOutcome.DISCARDED;
+      case QUEUED, RUNNING, COMPLETED, DEADLINE, ABORTED -> RouteJobOutcome.FAILED;
+    };
+  }
+
+  /**
+   * Writes what a stopped job shows to its target and stores the end. Without a sign of life in
+   * time the job counts as aborted, and then nothing is written any more.
+   */
+  @NotNull
+  private RouteRun written(
+      @NotNull JobTicket ticket, @NotNull RouteRun kept, @NotNull TradeRouteResult found) {
+    RouteRun end;
+    try {
+      end =
+          writer
+              .write(ticket, found, () -> store.renewLease(kept.id()))
+              .map(answer ->
+                  kept.ended(RouteJobStatus.STOPPED, clock.instant(), answer, Instant.MIN))
+              .orElseGet(() -> kept.aborted(clock.instant()));
+    } catch (RuntimeException e) {
+      log.error("What the stopped route job {} found could not be written.", ticket.id(), e);
+      end = kept.aborted(clock.instant());
+    }
+    boolean effective = store.saveEnd(end, ticket.id());
+    store.settle(kept.id());
+    return effective ? end : store.find(kept.id()).orElseGet(() -> kept.aborted(clock.instant()));
   }
 
   @NotNull
@@ -264,6 +397,8 @@ public class RouteJobs {
         task.request(),
         task.ships(),
         task.vanished(),
+        task.target(),
+        task.basedOn(),
         joined);
   }
 

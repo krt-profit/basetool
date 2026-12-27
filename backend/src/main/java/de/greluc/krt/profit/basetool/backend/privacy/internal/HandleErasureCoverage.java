@@ -199,6 +199,19 @@ public final class HandleErasureCoverage {
               "trade_route_shared.name",
               "The member's shared trade routes are deleted with the account."),
           removed(
+              "trade_route_flight.source_name", "The member's flight is deleted with the account."),
+          removed(
+              "loadout_share_report.reported_name",
+              "The name of the reported loadout; a report goes with the account it is about."),
+          byHand(
+              "loadout_share_report.report_text",
+              "Another member's report about someone else's loadout, which can name the member; the"
+                  + " member's own text is cleared when the account goes."),
+          byHand(
+              "loadout_value_report.report_text",
+              "Another member's report about a calculator value, which can name the member; the"
+                  + " member's own reports go with the account."),
+          removed(
               "exchange_installation.label",
               "The member's exchange installations cascade away with the account."),
           removed(
@@ -273,6 +286,10 @@ public final class HandleErasureCoverage {
           byHand("mission_objective.title", "Prose on a surviving mission."),
           byHand("mission_step.title", "Prose on a surviving mission."),
           byHand("mission_step.meta", "Prose on a surviving mission."),
+          byHand("trade_route_unit.name", "Name on a route owned by an org unit."),
+          byHand("trade_route_unit.note", "Note on a route owned by an org unit."),
+          byHand("trade_route_mission.name", "Name on a route of a surviving mission."),
+          byHand("trade_route_mission.note", "Note on a route of a surviving mission."),
           byHand("mission_template.name", "Name on a template owned by an org unit."),
           byHand("mission_template.description", "Prose on an org unit's mission template."),
           byHand("mission_template.meeting_point", "Prose on an org unit's mission template."),

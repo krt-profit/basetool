@@ -166,15 +166,18 @@ export function createReviewWorkspace({ pageUrl, readJson, t, sections, kinds, r
     }
 
     /**
-     * Renders the current readiness of a review group or singleton case.
+     * Renders the reason of a review group or case with its current readiness. The reason is an
+     * element of its own, so the stacked table sets its separator between the two.
      *
+     * @param {string | null | undefined} reason the reason code
      * @param {string | null} [readiness] the evaluated group status
-     * @returns {KrtHtml | string} the status label when available
+     * @returns {KrtHtml} the cell's markup
      */
-    function readinessLabel(readiness) {
+    function reasonCell(reason, readiness) {
+        const label = krtHtml`<span>${t(`reason.${reason}`)}</span>`;
         return readiness
-            ? krtHtml`<span class="cell-sub">${t(`reviewReadiness.${readiness}`)}</span>`
-            : '';
+            ? krtHtml`${label}<span class="cell-sub">${t(`reviewReadiness.${readiness}`)}</span>`
+            : label;
     }
 
     /**
@@ -193,7 +196,7 @@ export function createReviewWorkspace({ pageUrl, readJson, t, sections, kinds, r
                 : '';
         return krtHtml`<tr data-testid="p4k-case-row" data-case-id="${entry.id}" data-case-version="${String(
             entry.version,
-        )}"><td>${t(`kind.${entry.kind}`)}</td><td>${t(`reason.${entry.reason}`)}${readinessLabel(readiness)}</td><td><span class="cell-title">${name}</span>
+        )}"><td>${t(`kind.${entry.kind}`)}</td><td>${reasonCell(entry.reason, readiness)}</td><td><span class="cell-title">${name}</span>
             ${classLine}<span class="cell-sub data-value--mono">${entry.guid}</span></td><td>${
                 entry.rowName || t('noRow')
             }</td><td>${formatTimestamp(entry.createdAt)}</td><td class="cell-actions">${member ? batch.checkbox(entry) : ''} ${caseActions(entry)}</td></tr>`;
@@ -209,7 +212,7 @@ export function createReviewWorkspace({ pageUrl, readJson, t, sections, kinds, r
         if (group.count === 1 && group.representative)
             return caseRow(group.representative, false, group.readiness);
         return krtHtml`<tr data-testid="p4k-review-group"><td>${t(`kind.${group.kind}`)}</td>
-            <td>${t(`reason.${group.reason}`)}${readinessLabel(group.readiness)}</td>
+            <td>${reasonCell(group.reason, group.readiness)}</td>
             <td><span class="cell-title">${group.name}</span>
             <span class="cell-sub p4k-review-source-path">${group.contextPath}</span>
             <span class="cell-sub">${t('reviewGroupCount').replace('{0}', String(group.count))}</span></td>

@@ -25,9 +25,21 @@ public enum P4kGap {
   /** The source leaves the fact out or explicitly stores none, so a stored value is outdated. */
   UNSTATED,
 
+  /** The source links to a record the game does not have, so a stored link is outdated. */
+  DANGLING,
+
   /** The source states the fact and the catalogue cannot read it, so a stored value stays. */
   UNREADABLE,
 
   /** The catalogue does not tell about the fact at all, so a stored value stays. */
-  UNKNOWN
+  UNKNOWN;
+
+  /**
+   * Whether a stored value outlives the missing one.
+   *
+   * @return {@code true} when the catalogue does not give a value the source may state
+   */
+  public boolean keepsStored() {
+    return this == UNREADABLE || this == UNKNOWN;
+  }
 }

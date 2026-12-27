@@ -40,6 +40,20 @@ export function waitNote(pressed = null) {
 }
 
 /**
+ * Renders that what stands on screen could not be read again, with the button that tries again.
+ *
+ * @param {KrtHtml} action the data attribute of the button
+ * @param {boolean} pressed whether the button was pressed and is waiting
+ * @returns {KrtHtml} the note
+ */
+export function staleNote(action, pressed) {
+    const button = pressed
+        ? krtHtml`<button type="button" class="map-note__action" aria-disabled="true" ${action}><span class="krt-spinner" aria-hidden="true"></span> ${mapText('details.loading')}</button>`
+        : krtHtml`<button type="button" class="map-note__action" ${action}>${mapText('retry')}</button>`;
+    return krtHtml`<p class="alert alert-danger map-note">${mapText('details.stale')} ${button}</p>`;
+}
+
+/**
  * Renders that something could not be read, with the button that tries again.
  *
  * @param {KrtHtml} action the data attribute of the button

@@ -22,6 +22,9 @@
 import { formatNumber } from '/js/kernel/krt-number-format.js';
 import { mapText } from '/js/starmap/starmap-text.js';
 
+/** The ages of a price that are named beside its time. */
+const NAMED_AGES = new Set(['STALE', 'EXPIRED']);
+
 /** The units an age is told in and their length in seconds, the longest first. */
 const AGE_UNITS = /** @type {const} */ ([
     ['day', 86_400],
@@ -93,4 +96,16 @@ export function ageText(time, now = Date.now()) {
     const reported = time ? Date.parse(time) : NaN;
     if (Number.isNaN(reported)) return mapText('age.unknown');
     return distanceText(-Math.max(0, (now - reported) / 1_000));
+}
+
+/**
+ * Tells how long ago a price was reported and whether that is long.
+ *
+ * @param {string} age the backend's band, such as `STALE`
+ * @param {string | null | undefined} time the time, or nothing when it is unknown
+ * @returns {string} the text
+ */
+export function reportText(age, time) {
+    const told = ageText(time);
+    return NAMED_AGES.has(age) ? mapText(`age.${age}`, told) : told;
 }

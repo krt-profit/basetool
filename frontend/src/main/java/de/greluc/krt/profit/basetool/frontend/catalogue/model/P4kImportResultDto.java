@@ -76,6 +76,11 @@ import java.util.List;
  *     existed
  * @param massGuardPercent the share of a kind's known rows above which the sweep holds the kind
  *     back, or {@code null} when the result names none
+ * @param standingHolds what the mass guard holds back since an earlier run and the run leaves
+ *     standing, or {@code null} in a result stored without them
+ * @param basedOnRunId the newest applied run when the run was computed, or {@code null}
+ * @param massGuardIgnored why the ticked mass-guard box did not count, or not everywhere, or {@code
+ *     null}
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 @DtoMirror
@@ -107,7 +112,20 @@ public record P4kImportResultDto(
     long ingredientsResolved,
     String runId,
     List<Sweep> sweeps,
-    Integer massGuardPercent) {
+    Integer massGuardPercent,
+    List<Hold> standingHolds,
+    String basedOnRunId,
+    @BackendEnumAsString String massGuardIgnored) {
+
+  /**
+   * What the mass guard still holds back since an earlier run (REQ-P4K-012).
+   *
+   * @param kind the kind
+   * @param dataset the name of the table, or {@code null} for the kind itself
+   * @param known the rows there were before the held run
+   */
+  @JsonIgnoreProperties(ignoreUnknown = true)
+  public record Hold(@BackendEnumAsString String kind, String dataset, long known) {}
 
   /**
    * What the sweep did, or in a preview would do, with one kind (REQ-P4K-011, REQ-P4K-012) or with
@@ -120,6 +138,8 @@ public record P4kImportResultDto(
    * @param toStamp the rows the sweep stamps, or would have stamped
    * @param vanished the rows the sweep stamped; in a preview the rows it would stamp
    * @param reappeared stamped rows the run matched again
+   * @param stored the rows stored when the run started, when {@code known} counts only those there
+   *     were before a run whose removal the mass guard still held back; else {@code null}
    */
   @JsonIgnoreProperties(ignoreUnknown = true)
   public record Sweep(
@@ -129,7 +149,8 @@ public record P4kImportResultDto(
       long known,
       long toStamp,
       long vanished,
-      long reappeared) {}
+      long reappeared,
+      Long stored) {}
 
   /**
    * The Build of the imported catalogue and the patch version derived from it.

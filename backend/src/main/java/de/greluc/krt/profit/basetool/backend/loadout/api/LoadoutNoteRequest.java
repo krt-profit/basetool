@@ -34,9 +34,9 @@ import jakarta.validation.constraints.Size;
 public record LoadoutNoteRequest(
     @NotBlank @Size(max = LoadoutLimits.MAX_NOTE) String text, @NotNull @Min(0) Long version) {
 
-  /** Strips the text. */
+  /** Strips and composes the text. */
   public LoadoutNoteRequest {
-    text = StringNormalization.trimToNull(text);
+    text = StringNormalization.stripAndCompose(text);
   }
 
   /**

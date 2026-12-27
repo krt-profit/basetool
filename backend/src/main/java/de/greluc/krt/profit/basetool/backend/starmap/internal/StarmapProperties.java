@@ -35,13 +35,15 @@ import org.springframework.validation.annotation.Validated;
  * @param grouping how places are grouped
  * @param measure the limits of measuring
  * @param shops how the shops of a place show
+ * @param filter the limits of the filters
  */
 @Validated
 @ConfigurationProperties(prefix = "starmap")
 public record StarmapProperties(
     @DefaultValue @NotNull @Valid Grouping grouping,
     @DefaultValue @NotNull @Valid Measure measure,
-    @DefaultValue @NotNull @Valid Shops shops) {
+    @DefaultValue @NotNull @Valid Shops shops,
+    @DefaultValue @NotNull @Valid Filter filter) {
 
   /**
    * The limits of measuring (REQ-MAP-001, REQ-MAP-007).
@@ -59,6 +61,13 @@ public record StarmapProperties(
     /** The most points of a measurement, which the settings can only lower. */
     public static final int MAX_POINTS = 10;
   }
+
+  /**
+   * The limits of the filters (REQ-MAP-035).
+   *
+   * @param budget how many filter reads a member may send per minute
+   */
+  public record Filter(@DefaultValue("120") @Min(1) int budget) {}
 
   /**
    * How the shops of a place show (REQ-MAP-018).

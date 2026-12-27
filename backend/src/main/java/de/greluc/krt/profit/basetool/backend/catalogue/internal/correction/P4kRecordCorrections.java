@@ -19,10 +19,11 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.correction;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kRecordLists.StoredEntries;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kRecord;
 import java.util.List;
-import java.util.Objects;
-import java.util.function.Function;
-import java.util.function.UnaryOperator;
+import java.util.Map;
+import java.util.UUID;
 import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -35,18 +36,31 @@ import org.jetbrains.annotations.Nullable;
 public final class P4kRecordCorrections {
 
   /** The corrections of a record without any. */
-  public static final P4kRecordCorrections NONE = new P4kRecordCorrections(List.of());
+  public static final P4kRecordCorrections NONE =
+      new P4kRecordCorrections(null, List.of(), Map.of());
+
+  @Nullable private final P4kRecord raw;
 
   /** The applied corrections, in the order they were applied. */
   private final List<Step> steps;
 
+  /** The corrected entries of the lists the run keeps as stored, by place. */
+  private final Map<String, StoredEntries> kept;
+
   /**
    * Collects the corrections of a record.
    *
+   * @param raw the record as the catalogue lists it
    * @param steps the applied corrections, in the order they were applied
+   * @param kept the stored entries of each list the run keeps and a correction changed, by place
    */
-  P4kRecordCorrections(@NotNull List<Step> steps) {
+  P4kRecordCorrections(
+      @Nullable P4kRecord raw,
+      @NotNull List<Step> steps,
+      @NotNull Map<String, StoredEntries> kept) {
+    this.raw = raw;
     this.steps = List.copyOf(steps);
+    this.kept = Map.copyOf(kept);
   }
 
   /**
@@ -54,17 +68,8 @@ public final class P4kRecordCorrections {
    *
    * @param place the place of the corrected value
    * @param cleared whether the corrected value is {@code null}
-   * @param entry what it did to the first list on its path, or {@code null} without a list
    */
-  record Step(@NotNull String place, boolean cleared, @Nullable Entry entry) {}
-
-  /**
-   * What a correction did to the first list on its path.
-   *
-   * @param list the list's place
-   * @param correction the correction of the entry
-   */
-  record Entry(@NotNull String list, @NotNull P4kEntryCorrection<Object> correction) {}
+  record Step(@NotNull String place, boolean cleared) {}
 
   /**
    * Tells whether two places overlap: they are the same, or one lies in the other.
@@ -79,6 +84,34 @@ public final class P4kRecordCorrections {
 
   private static boolean within(@NotNull String place, @NotNull String outer) {
     return place.equals(outer) || place.startsWith(outer + P4kCorrectionPath.SEPARATOR);
+  }
+
+  /**
+   * Returns the record without its corrections.
+   *
+   * @return the record as the catalogue lists it, {@code null} for one without corrections
+   */
+  @Nullable
+  public P4kRecord raw() {
+    return raw;
+  }
+
+  /**
+   * Returns the entries of a list the run keeps as stored, with their corrections.
+   *
+   * @param place the list's place
+   * @param type the entries' class
+   * @param rowId the row the caller writes the list of
+   * @param <E> the entry type
+   * @return the entries in stored order, or {@code null} when no correction changed one of this row
+   */
+  @Nullable
+  public <E extends Record> List<E> kept(
+      @NotNull String place, @NotNull Class<E> type, @NotNull UUID rowId) {
+    StoredEntries stored = kept.get(place);
+    return stored == null || !stored.rowId().equals(rowId)
+        ? null
+        : stored.entries().stream().map(type::cast).toList();
   }
 
   /**
@@ -102,65 +135,13 @@ public final class P4kRecordCorrections {
   }
 
   /**
-   * Settles a list the catalogue cannot read completely: the stored one with the corrections of its
-   * entries, or the catalogue's when a correction replaces the list or what holds it.
+   * Tells whether a correction replaces a value or what holds it.
    *
-   * @param place the list's place
-   * @param read the catalogue's corrected list
-   * @param stored the stored list
-   * @param type the entries' class
-   * @param key the key an entry is found by in the other list
-   * @param <E> the entry type
-   * @return the list to store
-   */
-  @NotNull
-  public <E> List<E> settle(
-      @NotNull String place,
-      @NotNull List<E> read,
-      @NotNull List<E> stored,
-      @NotNull Class<E> type,
-      @NotNull Function<E, ?> key) {
-    return replace(place) ? read : P4kEntryCorrection.over(stored, entries(place, type), key);
-  }
-
-  /**
-   * Tells whether a correction replaces a list or what holds it.
-   *
-   * @param place the list's place
+   * @param place the value's place, which leads through no list
    * @return {@code true} when one does
    */
   public boolean replace(@NotNull String place) {
-    return steps.stream()
-        .anyMatch(step ->
-            within(place, step.place())
-                && (step.entry() == null || !step.entry().list().equals(place)));
-  }
-
-  /**
-   * Lists the corrections of a list's entries.
-   *
-   * @param place the list's place
-   * @param type the entries' class
-   * @param <E> the entry type
-   * @return the corrections in the order they were applied
-   */
-  @NotNull
-  public <E> List<P4kEntryCorrection<E>> entries(@NotNull String place, @NotNull Class<E> type) {
-    return steps.stream()
-        .map(Step::entry)
-        .filter(Objects::nonNull)
-        .filter(entry -> entry.list().equals(place))
-        .map(entry -> typed(entry.correction(), type))
-        .toList();
-  }
-
-  @NotNull
-  private static <E> P4kEntryCorrection<E> typed(
-      @NotNull P4kEntryCorrection<Object> correction, @NotNull Class<E> type) {
-    Object after = correction.after();
-    UnaryOperator<E> redo = entry -> type.cast(correction.redo().apply(entry));
-    return new P4kEntryCorrection<>(
-        type.cast(correction.before()), after == null ? null : type.cast(after), redo);
+    return steps.stream().anyMatch(step -> within(place, step.place()));
   }
 
   @NotNull

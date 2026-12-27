@@ -226,7 +226,7 @@ class RouteRequestValidationTest {
             scu,
             List.of(1, 32),
             false,
-            new RouteShipDrive(null, DriveSource.LOADOUT, true, Set.of(), drive));
+            new RouteShipDrive(null, DriveSource.LOADOUT, true, Set.of(), drive, null));
 
     assertThat(validator.validate(entry(ID, null, values)).isEmpty()).isEqualTo(accepted);
   }

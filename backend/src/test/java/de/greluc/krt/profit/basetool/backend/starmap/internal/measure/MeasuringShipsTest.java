@@ -85,7 +85,7 @@ class MeasuringShipsTest {
   void aShipWithoutCargoSpaceCanBeChosen() {
     type.setScu(BigDecimal.ZERO);
     ShipDrive.Known beacon =
-        new ShipDrive.Known(TestDrives.BEACON, DRIVE, DriveSource.CHOSEN, false, Set.of());
+        new ShipDrive.Known(TestDrives.BEACON, DRIVE, DriveSource.CHOSEN, false, Set.of(), null);
     hasDrive(beacon);
 
     MeasuringShips.Resolved ship = ships.resolve(ASKED);
@@ -132,7 +132,7 @@ class MeasuringShipsTest {
   void anOwnShipFliesWithItsOwnDrive() {
     type.setHidden(true);
     ShipDrive.Known fitted =
-        new ShipDrive.Known(TestDrives.HURACAN, DRIVE, DriveSource.LOADOUT, false, Set.of());
+        new ShipDrive.Known(TestDrives.HURACAN, DRIVE, DriveSource.LOADOUT, false, Set.of(), null);
     lenient()
         .when(memberShips.find(OWN, MEMBER))
         .thenReturn(Optional.of(new MemberShip(OWN, TYPE, "Mine")));

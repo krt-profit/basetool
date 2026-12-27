@@ -49,16 +49,13 @@ class ShopPlacesTest {
     hangar = builder.add("Seraphim Hangar", "Manmade", station);
   }
 
-  private UUID id(UUID guid) {
-    return builder.object(guid).getId();
-  }
-
   private static P4kStarmapObjectDto placedBy(UUID guid, String entityName) {
     return new P4kStarmapObjectDto(
         guid.toString(),
         null,
         null,
         P4kValueOrigin.ENCRYPTED,
+        null,
         null,
         P4kSourced.absent(),
         P4kSourced.absent(),
@@ -81,16 +78,16 @@ class ShopPlacesTest {
 
   @Test
   void aPlace_isFollowedByItsAncestors_upToTheFirstCelestialBody() {
-    ShopPlaces places = new ShopPlaces(builder.objects(), List.of());
+    ShopPlaces places = new ShopPlaces(builder.build(), List.of());
 
-    assertThat(places.scopes(id(hangar), List.of())).containsExactly(id(hangar), id(station));
+    assertThat(places.scopes(hangar, List.of())).containsExactly(hangar, station);
   }
 
   @Test
   void aCelestialPlace_standsAlone() {
-    ShopPlaces places = new ShopPlaces(builder.objects(), List.of());
+    ShopPlaces places = new ShopPlaces(builder.build(), List.of());
 
-    assertThat(places.scopes(id(daymar), List.of())).containsExactly(id(daymar));
+    assertThat(places.scopes(daymar, List.of())).containsExactly(daymar);
   }
 
   @Test
@@ -98,20 +95,18 @@ class ShopPlacesTest {
     UUID outpost = builder.add("Shubin SCD-1", "Outpost", daymar);
     ShopPlaces places =
         new ShopPlaces(
-            builder.objects(),
+            builder.build(),
             List.of(placedBy(daymar, "Stanton2b_Daymar"), placedBy(outpost, "Shubin_SCD1")));
 
-    assertThat(places.scopes(id(daymar), List.of("OOC_Stanton", "stanton2b_daymar", "SHUBIN_SCD1")))
-        .containsExactly(id(outpost));
+    assertThat(places.scopes(daymar, List.of("OOC_Stanton", "stanton2b_daymar", "SHUBIN_SCD1")))
+        .containsExactly(outpost);
   }
 
   @Test
   void aContainerPlacingAnObjectElsewhere_refinesNothing() {
     UUID outpost = builder.add("Shubin SCD-1", "Outpost", daymar);
-    ShopPlaces places =
-        new ShopPlaces(builder.objects(), List.of(placedBy(outpost, "Shubin_SCD1")));
+    ShopPlaces places = new ShopPlaces(builder.build(), List.of(placedBy(outpost, "Shubin_SCD1")));
 
-    assertThat(places.scopes(id(hangar), List.of("Shubin_SCD1")))
-        .containsExactly(id(hangar), id(station));
+    assertThat(places.scopes(hangar, List.of("Shubin_SCD1"))).containsExactly(hangar, station);
   }
 }

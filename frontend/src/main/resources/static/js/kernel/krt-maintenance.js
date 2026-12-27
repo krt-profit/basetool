@@ -213,10 +213,11 @@ function leave(updated) {
     }
     if (updated && !updateDismissed) {
         offerReload();
-        return;
+    } else {
+        show('back');
+        hideTimer = window.setTimeout(hide, BACK_NOTICE_MS);
     }
-    show('back');
-    hideTimer = window.setTimeout(hide, BACK_NOTICE_MS);
+    document.dispatchEvent(new CustomEvent('krt:reachable'));
 }
 
 /**

@@ -28,7 +28,7 @@ import {
 
 /**
  * Puts every star in line with the stored favourites: pressed for a favourite, disabled for an
- * entry that cannot be added at the cap, and the label that says what a press does.
+ * entry that cannot be added at the cap, which the title then explains. The name stays the same.
  */
 function renderStars() {
     const state = stateElement();
@@ -43,10 +43,9 @@ function renderStars() {
             return;
         }
         const pressed = keys.includes(star.dataset.entryKey || '');
-        const label = (pressed ? star.dataset.labelRemove : star.dataset.labelAdd) || '';
+        const name = star.getAttribute('aria-label') || '';
         star.setAttribute('aria-pressed', String(pressed));
-        star.setAttribute('aria-label', label);
-        star.title = !pressed && full ? state.dataset.full || label : label;
+        star.title = !pressed && full ? state.dataset.full || name : name;
         star.disabled = !loaded || (!pressed && full);
     });
 }

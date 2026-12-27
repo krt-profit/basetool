@@ -164,12 +164,10 @@ class P4kBlueprintPoolImportTest {
 
     assertThat(result.blueprintPools()).isNotNull();
     assertThat(result.blueprintPools().enriched()).isEqualTo(1);
-    List<String> applied =
-        P4kImportRuns.lines(
-            P4kImportRuns.report(changeRepository, result.runId()), P4kKind.BLUEPRINT_POOL);
-    assertThat(applied).containsExactly("CHANGED " + VAUGHN_CLASS + " total_weight");
-    assertThat(P4kImportRuns.lines(previewed, P4kKind.BLUEPRINT_POOL))
-        .containsExactlyElementsOf(applied);
+    List<P4kImportChange> applied = P4kImportRuns.report(changeRepository, result.runId());
+    assertThat(P4kImportRuns.lines(applied, P4kKind.BLUEPRINT_POOL))
+        .containsExactly("CHANGED " + VAUGHN_CLASS + " total_weight");
+    P4kImportRuns.assertAlike(previewed, applied, P4kKind.BLUEPRINT_POOL);
     assertThat(stored(VAUGHN).getTotalWeight()).isEqualTo(12.0);
   }
 

@@ -31,7 +31,6 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kChangeNumber;
-import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.util.List;
@@ -95,7 +94,7 @@ class P4kImportServiceBuildOrderTest {
     double refusalsBefore = olderBuildRefusals();
 
     assertThatThrownBy(() -> runs.apply(P4kTestCatalogues.withChangeNumber("12900000"), false))
-        .isInstanceOf(BadRequestException.class);
+        .isInstanceOf(P4kImportRefusedException.class);
 
     assertThat(runRepository.count()).isEqualTo(runsBefore);
     assertThat(shield.getP4kUuid()).isNull();
@@ -108,7 +107,7 @@ class P4kImportServiceBuildOrderTest {
     double refusalsBefore = olderBuildRefusals();
 
     assertThatThrownBy(() -> runs.previewWithReport(P4kTestCatalogues.withChangeNumber("12900000")))
-        .isInstanceOf(BadRequestException.class)
+        .isInstanceOf(P4kImportRefusedException.class)
         .hasMessageContaining("older than the last applied one");
 
     assertThat(olderBuildRefusals()).isEqualTo(refusalsBefore + 1);
@@ -138,7 +137,7 @@ class P4kImportServiceBuildOrderTest {
     double refusalsBefore = refusals("same_build");
 
     assertThatThrownBy(() -> runs.apply(P4kTestCatalogues.fixtureBytes(), NO_REAPPLY))
-        .isInstanceOf(BadRequestException.class)
+        .isInstanceOf(P4kImportRefusedException.class)
         .hasMessageContaining("is the one the last applied run carries");
 
     assertThat(runRepository.count()).isEqualTo(runsBefore);
@@ -186,7 +185,7 @@ class P4kImportServiceBuildOrderTest {
     runs.apply(P4kTestCatalogues.withChangeNumber("10"), false);
 
     assertThatThrownBy(() -> runs.apply(P4kTestCatalogues.withChangeNumber("9"), false))
-        .isInstanceOf(BadRequestException.class);
+        .isInstanceOf(P4kImportRefusedException.class);
   }
 
   private List<AuditEventDto> reapplyEvents(UUID runId) {

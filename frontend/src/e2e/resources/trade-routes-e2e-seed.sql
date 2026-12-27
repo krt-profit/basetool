@@ -12,8 +12,9 @@ VALUES ('0e2e0000-0000-4000-8000-000000009204', '0e2e0000-0000-4000-8000-0000000
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO star_system (id, version, created_at, updated_at, name, is_available_live,
-                         starmap_object_id)
-VALUES ('0e2e0000-0000-4000-8000-000000009200', 0, now(), now(), 'E2E Trade System', true, NULL)
+                         id_system, starmap_object_id)
+VALUES ('0e2e0000-0000-4000-8000-000000009200', 0, now(), now(), 'E2E Trade System', true,
+        9200, NULL)
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO outpost (id, version, created_at, updated_at, name, star_system_name,
@@ -48,7 +49,8 @@ VALUES ('0e2e0000-0000-4000-8000-000000009241', 0, now(), now(),
         NULL, 25, NULL, 500, now())
 ON CONFLICT (id) DO NOTHING;
 
-INSERT INTO ship_type (id, version, created_at, updated_at, name, hidden, p4k_uuid, scu, is_cargo)
+INSERT INTO ship_type (id, version, created_at, updated_at, name, hidden, p4k_uuid, scu, is_cargo,
+                       vehicle_kind, is_quantum_capable)
 VALUES ('0e2e0000-0000-4000-8000-000000009250', 0, now(), now(), 'E2E Trade Hauler', false,
-        '0e2e0000-0000-4000-8000-0000000092c0', 100, true)
+        '0e2e0000-0000-4000-8000-0000000092c0', 100, true, 'SPACESHIP', true)
 ON CONFLICT (id) DO NOTHING;

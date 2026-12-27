@@ -72,7 +72,6 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import org.springframework.web.util.UriComponentsBuilder;
-import reactor.netty.http.client.HttpClientRequest;
 
 /**
  * Typed backend client of the identity domain: the member's own profile, RSI handle, home location,
@@ -826,18 +825,8 @@ public class IdentityBackendClient {
     return backendApiClient.execute(
         HttpMethod.GET,
         uri,
-        webClient ->
-            webClient
-                .get()
-                .uri(uri, uriVariables)
-                .attribute(
-                    de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendCallPolicy
-                        .RESPONSE_BUDGET,
-                    responseTimeout)
-                .httpRequest(request -> {
-                  HttpClientRequest nativeRequest = request.getNativeRequest();
-                  nativeRequest.responseTimeout(responseTimeout);
-                }),
-        spec -> spec.toEntity(byte[].class));
+        webClient -> webClient.get().uri(uri, uriVariables),
+        spec -> spec.toEntity(byte[].class),
+        responseTimeout);
   }
 }

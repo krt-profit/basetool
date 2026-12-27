@@ -23,6 +23,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.ReopenedRo
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
+import lombok.With;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -55,7 +56,7 @@ public record SavedRouteSummary(
     @Nullable Double seconds,
     @Nullable BigDecimal profitPerHour,
     long labelVersion,
-    long contentVersion,
+    @With long contentVersion,
     @NotNull Instant createdAt,
     @NotNull Instant lastOpenedAt,
     @NotNull ReopenedRoute.State lastOpen) {}

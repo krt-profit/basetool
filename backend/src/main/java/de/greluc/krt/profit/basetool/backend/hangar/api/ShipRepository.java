@@ -24,6 +24,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationReferenceDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnit;
+import de.greluc.krt.profit.basetool.backend.starmap.api.MapStockCount;
 import jakarta.persistence.LockModeType;
 import java.time.Instant;
 import java.util.Collection;
@@ -46,7 +47,10 @@ import org.springframework.stereotype.Repository;
 /** Spring Data repository for Ship. */
 @Repository
 public interface ShipRepository
-    extends JpaRepository<Ship, UUID>, ShipRepositoryAssignmentLockFragment {
+    extends JpaRepository<Ship, UUID>,
+        ShipRepositoryAssignmentLockFragment,
+        HeldShipQueries,
+        OwnedShipLocks {
 
   /** The JPQL constructor of a {@link ShipTypeCounts} row. */
   String SHIP_TYPE_COUNTS =
@@ -117,28 +121,6 @@ public interface ShipRepository
   Optional<Ship> lockOwnedById(@Param("id") UUID id, @Param("owner") UUID owner);
 
   /**
-   * Finds an entry of a member's hangar, own ship or loaner; another member's is not returned.
-   *
-   * @param id the ship's id
-   * @param owner the member
-   * @return the ship, if it exists and the member holds it
-   */
-  @Query("SELECT s FROM Ship s WHERE s.id = :id AND s.owner.id = :owner")
-  Optional<Ship> findHeldBy(@Param("id") UUID id, @Param("owner") UUID owner);
-
-  /**
-   * Locks an entry of a member's hangar, own ship or loaner, so that writes of what belongs to the
-   * ship queue; another member's is neither returned nor locked.
-   *
-   * @param id the ship's id
-   * @param owner the member
-   * @return the ship, locked for this transaction, if it exists and the member holds it
-   */
-  @Lock(LockModeType.PESSIMISTIC_WRITE)
-  @Query("SELECT s FROM Ship s WHERE s.id = :id AND s.owner.id = :owner")
-  Optional<Ship> lockHeldBy(@Param("id") UUID id, @Param("owner") UUID owner);
-
-  /**
    * Whether an id names one of a member's loaners, for the exchange's refusal {@code IS_LOANER}
    * (REQ-XCH-017); nothing is locked.
    *
@@ -184,15 +166,15 @@ public interface ShipRepository
   List<Ship> lockAllOwnedByOrderById(@Param("owner") UUID owner);
 
   /**
-   * Locks every ship of a ship type in ascending id order, so a ship-type merge can move them onto
-   * the ship type that stays (REQ-DATA-042).
+   * Locks every ship of the given ship types in ascending id order across the types, for a
+   * catalogue trigger that changes the ships of several types (REQ-DATA-042, REQ-HANGAR-006).
    *
-   * @param shipTypeId the ship type being merged away
-   * @return its ships, locked for this transaction, ordered by id
+   * @param shipTypeIds the ship types
+   * @return their ships, locked for this transaction, ordered by id
    */
   @Lock(LockModeType.PESSIMISTIC_WRITE)
-  @Query("SELECT s FROM Ship s WHERE s.shipType.id = :shipTypeId ORDER BY s.id")
-  List<Ship> lockAllByShipTypeId(@Param("shipTypeId") UUID shipTypeId);
+  @Query("SELECT s FROM Ship s WHERE s.shipType.id IN :shipTypeIds ORDER BY s.id")
+  List<Ship> lockAllByShipTypeIds(@Param("shipTypeIds") Collection<UUID> shipTypeIds);
 
   /**
    * Lists every ship of a ship type without locking it, for the owners a change of the type's
@@ -385,16 +367,6 @@ public interface ShipRepository
       @Param("owner") UUID owner, @Param("locationId") @Nullable UUID locationId);
 
   /**
-   * Flips the {@code fitted} flag back to {@code false} on every ship; used by the fleet-import
-   * flow as the first step before re-applying the freshly imported fitted set. {@code
-   * clearAutomatically = true} flushes the persistence context so subsequent saves in the same
-   * transaction do not collide with stale {@code @Version} state.
-   */
-  @Modifying(clearAutomatically = true)
-  @Query("UPDATE Ship s SET s.fitted = false")
-  void resetAllFitted();
-
-  /**
    * Sets a ship's owning org unit and bumps its unit counter in one conditional statement, leaving
    * the row {@code @Version} untouched (ADR-0258). Zero rows means the counter moved on, a
    * conflict.
@@ -415,9 +387,9 @@ public interface ShipRepository
       @Param("expectedVersion") long expectedVersion);
 
   /**
-   * OrgUnit-scoped variant of {@link #resetAllFitted()}: clears the {@code fitted} flag only on
-   * ships within the caller's scope triple, leaving out the ships the relocation lock keeps from
-   * the caller (REQ-PATCH-023).
+   * Clears the {@code fitted} flag on the ships within the caller's scope triple, leaving out the
+   * ships the relocation lock keeps from the caller (REQ-PATCH-023). It takes the ships in no
+   * order; the caller locks them first through {@link #lockFittedScoped}.
    *
    * @param isAdminAllScope {@code true} iff the caller is admin without an active selection
    * @param activeOrgUnitId pinned OrgUnit id, or {@code null}
@@ -734,6 +706,25 @@ public interface ShipRepository
           + MY_SHIPS_VISIBILITY_FILTER
           + " ORDER BY l.name, l.id")
   List<LocationReferenceDto> findLocationsByOwnerId(
+      @Param("ownerId") UUID ownerId, @Param("hidden") @Nullable Boolean hidden);
+
+  /**
+   * Counts one user's ships and loaners by the storage place they lie at (REQ-MAP-021).
+   *
+   * @param ownerId the owning user id
+   * @param hidden optional visibility filter, as in {@link #findLocationsByOwnerId}
+   * @return each place with a ship once
+   */
+  @Query(
+      """
+      SELECT new de.greluc.krt.profit.basetool.backend.starmap.api.MapStockCount(
+        s.location.id, COUNT(s))
+      FROM Ship s
+      WHERE s.owner.id = :ownerId AND s.location IS NOT NULL
+      """
+          + MY_SHIPS_VISIBILITY_FILTER
+          + " GROUP BY s.location.id")
+  List<MapStockCount> countByLocation(
       @Param("ownerId") UUID ownerId, @Param("hidden") @Nullable Boolean hidden);
 
   /**

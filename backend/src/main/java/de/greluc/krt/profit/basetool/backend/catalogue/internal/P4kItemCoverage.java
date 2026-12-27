@@ -20,9 +20,13 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalisedText;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -31,6 +35,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.stream.Stream;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
@@ -138,6 +143,64 @@ final class P4kItemCoverage implements P4kMatchRules<GameItem> {
   }
 
   /**
+   * Finds the items that {@linkplain #covers cover} an item among the rows of its GUID, its class
+   * name and its name.
+   *
+   * @param item the covered item
+   * @param rows the item rows of the run
+   * @return the covering items by the GUID of the record they belong to
+   */
+  @NotNull
+  P4kCoveringItems coveringItems(@NotNull P4kItemDto item, @NotNull P4kRowIndex<GameItem> rows) {
+    UUID guid = Objects.requireNonNull(item.parsedGuid());
+    return new P4kCoveringItems(
+        Stream.of(
+                rows.byP4kUuid(guid).stream(),
+                rows.byWikiUuid(guid).stream(),
+                Stream.ofNullable(item.className()).flatMap(key -> rows.byClassName(key).stream()),
+                Stream.ofNullable(item.nameEn()).flatMap(key -> rows.byName(key).stream()))
+            .flatMap(Function.identity())
+            .filter(row -> covers(guid, row))
+            .distinct()
+            .sorted(
+                Comparator.comparing(this::owner, Comparator.nullsLast(Comparator.naturalOrder())))
+            .map(row -> covering(guid, row))
+            .toList());
+  }
+
+  /**
+   * Pairs a covering row with the origin of the facts that let it {@linkplain #covers cover} an
+   * item: the name, type, sub-type and size of both records (REQ-P4K-085).
+   *
+   * @param guid the covered item's GUID
+   * @param row the covering row
+   * @return the row with the strictest origin of those facts
+   */
+  @NotNull
+  private P4kSourced<GameItem> covering(@NotNull UUID guid, @NotNull GameItem row) {
+    UUID owner = owner(row);
+    return P4kSourced.of(
+        row,
+        coverOrigin(records.get(guid)).and(coverOrigin(owner == null ? null : records.get(owner))));
+  }
+
+  /**
+   * Returns the strictest origin of the facts the coverage compares of one record.
+   *
+   * @param item the record, or {@code null}
+   * @return the origin, {@link P4kValueOrigin#ENCRYPTED} without a record
+   */
+  @NotNull
+  private static P4kValueOrigin coverOrigin(@Nullable P4kItemDto item) {
+    return item == null
+        ? P4kValueOrigin.ENCRYPTED
+        : P4kLocalisedText.originOf(item.name())
+            .and(item.type().origin())
+            .and(item.subType().origin())
+            .and(item.size().origin());
+  }
+
+  /**
    * Returns the GUID of the record a row's SC Wiki UUID or class name names in place of the GUID it
    * holds: that record is listed and held by no stored item, and the row's facts do not name the
    * listed record of the GUID it holds.
@@ -156,6 +219,27 @@ final class P4kItemCoverage implements P4kMatchRules<GameItem> {
     }
     P4kItemDto heldRecord = records.get(heldGuid);
     return heldRecord != null && names(row, heldRecord) ? null : guid;
+  }
+
+  /**
+   * Finds the stored item of each listed record: the one that holds the record's GUID or moves to
+   * it in this run.
+   *
+   * @param rows the stored items
+   * @return the row ids by record GUID, without a record several rows belong to
+   */
+  @NotNull
+  Map<UUID, UUID> rowsByRecord(@NotNull Collection<GameItem> rows) {
+    Map<UUID, UUID> found = new HashMap<>();
+    Set<UUID> repeated = new HashSet<>();
+    for (GameItem row : rows) {
+      UUID owner = owner(row);
+      if (owner != null && found.putIfAbsent(owner, row.getId()) != null) {
+        repeated.add(owner);
+      }
+    }
+    found.keySet().removeAll(repeated);
+    return found;
   }
 
   /**

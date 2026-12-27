@@ -31,7 +31,9 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
+import java.util.function.Function;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -104,6 +106,7 @@ public final class MaterialTerminalPrices {
   /**
    * One terminal row of the detail table.
    *
+   * @param terminalId the UEX terminal, or {@code null} when it is not in the price matrix
    * @param terminalName the terminal's name
    * @param location planet (or star system) and the city, station or outpost, or {@code null} when
    *     the terminal is not in the price matrix
@@ -117,6 +120,7 @@ public final class MaterialTerminalPrices {
    *     order; empty when UEX lists none
    */
   public record Row(
+      @Nullable UUID terminalId,
       @NotNull String terminalName,
       @Nullable String location,
       @NotNull String planetCssClass,
@@ -253,6 +257,7 @@ public final class MaterialTerminalPrices {
       Instant updatedAt = price.uexUpdatedAt();
       rows.add(
           new Row(
+              item == null ? null : item.terminalId(),
               name,
               item == null ? null : location(item),
               item == null
@@ -275,6 +280,24 @@ public final class MaterialTerminalPrices {
                 Row::priceSell, Comparator.nullsLast(Comparator.<BigDecimal>reverseOrder()))
             .thenComparing(Row::terminalName, String.CASE_INSENSITIVE_ORDER));
     return List.copyOf(rows);
+  }
+
+  /**
+   * The terminals that have a price for one side of the trade.
+   *
+   * @param rows the table rows
+   * @param price the price of that side, e.g. {@code Row::priceSell}
+   * @return their ids
+   */
+  @NotNull
+  @Unmodifiable
+  public static List<UUID> terminalsWith(
+      @NotNull List<Row> rows, @NotNull Function<Row, @Nullable BigDecimal> price) {
+    return rows.stream()
+        .filter(row -> price.apply(row) != null)
+        .map(Row::terminalId)
+        .filter(Objects::nonNull)
+        .toList();
   }
 
   /**

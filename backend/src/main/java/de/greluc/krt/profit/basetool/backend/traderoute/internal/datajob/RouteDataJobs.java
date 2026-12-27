@@ -53,9 +53,11 @@ public class RouteDataJobs {
   @NotNull
   @Unmodifiable
   public List<TradeDataJob> list() {
-    TradeDataJob cleanup =
-        own(ScheduledJob.STOP_RATING_CLEANUP, properties.ratings().cleanupSchedule());
-    return Stream.concat(catalogue.jobs().stream(), Stream.of(cleanup)).toList();
+    Stream<TradeDataJob> own =
+        Stream.of(
+            own(ScheduledJob.STOP_RATING_CLEANUP, properties.ratings().cleanupSchedule()),
+            own(ScheduledJob.TRADEROUTE_FLIGHT_CLEANUP, properties.flight().cleanupSchedule()));
+    return Stream.concat(catalogue.jobs().stream(), own).toList();
   }
 
   @NotNull

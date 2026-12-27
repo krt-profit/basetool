@@ -26,18 +26,24 @@ import static org.assertj.core.api.Assertions.tuple;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.P4kCorrection;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.P4kCorrectionRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kDefaultMounts;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
+import jakarta.persistence.EntityManagerFactory;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import org.hibernate.SessionFactory;
+import org.hibernate.stat.Statistics;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
@@ -71,13 +77,19 @@ class P4kDefaultMountImportTest {
   /** A third vehicle GUID. */
   private static final UUID IDRIS = UUID.fromString("db599a7a-7d25-4045-b770-c0c0ab3538e6");
 
+  /** A vehicle no fixture names. */
+  private static final UUID UNKNOWN_VEHICLE =
+      UUID.fromString("6a1f0c52-3b7e-4f0d-9a34-2f5f6d1c8e01");
+
   @Autowired private P4kImportService service;
   @Autowired private P4kImportJobRepository jobRepository;
   @Autowired private P4kImportChangeRepository changeRepository;
   @Autowired private GameItemRepository gameItemRepository;
   @Autowired private P4kCorrectionRepository correctionRepository;
+  @Autowired private P4kReviewCaseRepository caseRepository;
   @Autowired private GameItemDefaultMountRepository mountRepository;
   @Autowired private CatalogueItemReassignmentRepository reassignments;
+  @Autowired private EntityManagerFactory entityManagerFactory;
 
   private P4kImportRuns runs;
 
@@ -99,7 +111,7 @@ class P4kDefaultMountImportTest {
             + ","
             + vehicle(RELIANT, "'editable':0,'uneditable':3")
             + ","
-            + vehicle(IDRIS, "'presentUnmarked':4,'absentFlags':1")
+            + vehicle(IDRIS, "'editable':0,'uneditable':0,'presentUnmarked':4,'absentFlags':1")
             + "]}");
 
     runs.apply(P4kTestCatalogues.bytes(root), true);
@@ -119,7 +131,7 @@ class P4kDefaultMountImportTest {
     assertThat(stored(LASER)).isNotEmpty();
     assertThat(stored(SALVAGE_HEAD)).isNotEmpty();
     ObjectNode root = P4kTestCatalogues.reducedTree();
-    mounts(root, LASER, "{'byVehicle':[" + vehicle(RELIANT, "'editable':1") + "]}");
+    mounts(root, LASER, "{'byVehicle':[" + vehicle(RELIANT, "'editable':1,'uneditable':0") + "]}");
     row(root, SALVAGE_HEAD)
         .set(
             P4kDefaultMounts.FIELD,
@@ -137,7 +149,7 @@ class P4kDefaultMountImportTest {
     Map<UUID, List<Integer>> expected = new HashMap<>(stored(LASER));
     expected.put(RELIANT, List.of(7, 0));
     ObjectNode root = P4kTestCatalogues.reducedTree();
-    mounts(root, LASER, "{'byVehicle':[" + vehicle(RELIANT, "'editable':7") + "]}");
+    mounts(root, LASER, "{'byVehicle':[" + vehicle(RELIANT, "'editable':7,'uneditable':0") + "]}");
     byte[] catalogue = P4kTestCatalogues.bytes(root);
 
     List<String> preview = skipped(runs.previewWithReport(catalogue).changes());
@@ -204,31 +216,267 @@ class P4kDefaultMountImportTest {
   }
 
   @Test
-  void aCorrectionOfAVehiclesMounts_isStored_besideAnUnreadableCount() {
+  void mountsWhoseSumNoRowHolds_areKept_andReported() {
     runs.apply(P4kTestCatalogues.resourceBytes(P4kTestCatalogues.REDUCED_FIXTURE), true);
-    Map<UUID, List<Integer>> expected = new HashMap<>(stored(LASER));
-    expected.put(RELIANT, List.of(2, 0));
+    Map<UUID, List<Integer>> before = stored(LASER);
+    ObjectNode root = P4kTestCatalogues.reducedTree();
+    String most = vehicle(RELIANT, "'editable':2147483647,'uneditable':0");
+    mounts(root, LASER, "{'byVehicle':[" + most + "," + most + "]}");
+    byte[] catalogue = P4kTestCatalogues.bytes(root);
+    List<P4kImportChange> previewed = runs.previewWithReport(catalogue).changes();
+
+    UUID runId = runs.apply(catalogue, true).runId();
+
+    assertThat(stored(LASER)).isNotEmpty().isEqualTo(before);
+    for (List<P4kImportChange> report :
+        List.of(previewed, P4kImportRuns.report(changeRepository, runId))) {
+      assertThat(report)
+          .filteredOn(change -> LASER.equals(change.getGuid()))
+          .filteredOn(change -> P4kDefaultMounts.FIELD.equals(change.getFieldName()))
+          .extracting(P4kImportChange::getNewValue)
+          .containsExactly("unreadable");
+    }
+  }
+
+  @Test
+  void aCorrectionOfAnUnreadableCount_changesOnlyThatCountOfTheStoredVehicle() {
+    ObjectNode readable = P4kTestCatalogues.reducedTree();
+    mounts(
+        readable,
+        LASER,
+        "{'byVehicle':["
+            + vehicle(HORNET, "'editable':1,'uneditable':1")
+            + ","
+            + vehicle(RELIANT, "'editable':1,'uneditable':3")
+            + "]}");
+    runs.apply(P4kTestCatalogues.bytes(readable), true);
+    correct("defaultMounts.vehicles[0].editable", "2");
+
+    runs.apply(P4kTestCatalogues.bytes(withUnreadableEditableOn(RELIANT)), true);
+
+    assertThat(stored(LASER))
+        .containsOnly(entry(HORNET, List.of(1, 1)), entry(RELIANT, List.of(2, 3)));
+  }
+
+  @Test
+  void aCorrectionOfAVehicleTheItemDoesNotStore_writesNothing_andOpensTargetMissing() {
+    runs.apply(P4kTestCatalogues.resourceBytes(P4kTestCatalogues.REDUCED_FIXTURE), true);
+    Map<UUID, List<Integer>> before = stored(LASER);
+    assertThat(before).isNotEmpty().doesNotContainKey(UNKNOWN_VEHICLE);
+    P4kCorrection correction = correct("defaultMounts.vehicles[0].editable", "2");
+
+    runs.apply(P4kTestCatalogues.bytes(withUnreadableEditableOn(UNKNOWN_VEHICLE)), true);
+
+    assertThat(stored(LASER)).isEqualTo(before);
+    assertThat(reasons(correction)).containsExactly(P4kReviewReason.CORRECTION_TARGET_MISSING);
+  }
+
+  @Test
+  void aCorrectionOfOneCount_isStoredBesideTheOtherOne() {
+    ObjectNode root = P4kTestCatalogues.reducedTree();
+    mounts(root, LASER, "{'byVehicle':[" + vehicle(HORNET, "'editable':1,'uneditable':4") + "]}");
+    correct("defaultMounts.vehicles[vehicleGuid=" + HORNET + "].editable", "2");
+
+    runs.apply(P4kTestCatalogues.bytes(root), true);
+
+    assertThat(stored(LASER)).containsOnly(entry(HORNET, List.of(2, 4)));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"null", "-1"})
+  void aCorrectionToNoCount_changesNothing_andOpensTargetMissing(String value) {
+    ObjectNode root = P4kTestCatalogues.reducedTree();
+    mounts(root, LASER, "{'byVehicle':[" + vehicle(HORNET, "'editable':1,'uneditable':4") + "]}");
+    P4kCorrection correction = correct("defaultMounts.vehicles[0].editable", value);
+
+    runs.apply(P4kTestCatalogues.bytes(root), true);
+
+    assertThat(stored(LASER)).containsOnly(entry(HORNET, List.of(1, 4)));
+    assertThat(reasons(correction)).containsExactly(P4kReviewReason.CORRECTION_TARGET_MISSING);
+  }
+
+  @Test
+  void aCorrectionToNoMountOnAReadableList_leavesTheVehicleWithoutARow() {
+    ObjectNode root = P4kTestCatalogues.reducedTree();
+    mounts(
+        root,
+        LASER,
+        "{'byVehicle':["
+            + vehicle(HORNET, "'editable':1,'uneditable':4")
+            + ","
+            + vehicle(RELIANT, "'editable':2,'uneditable':0")
+            + "]}");
+    byte[] catalogue = P4kTestCatalogues.bytes(root);
+    runs.apply(catalogue, true);
+    P4kCorrection correction = correct("defaultMounts.vehicles[1].editable", "0");
+
+    runs.apply(catalogue, true);
+
+    assertThat(stored(LASER)).containsOnly(entry(HORNET, List.of(1, 4)));
+    assertThat(reasons(correction)).isEmpty();
+  }
+
+  @Test
+  void aCorrectionToNoMountOnAKeptList_leavesTheVehicleWithoutARow_inEveryFurtherRunToo() {
+    ObjectNode readable = P4kTestCatalogues.reducedTree();
+    mounts(
+        readable,
+        LASER,
+        "{'byVehicle':["
+            + vehicle(HORNET, "'editable':1,'uneditable':1")
+            + ","
+            + vehicle(RELIANT, "'editable':2,'uneditable':0")
+            + "]}");
+    runs.apply(P4kTestCatalogues.bytes(readable), true);
+    P4kCorrection correction = correct("defaultMounts.vehicles[0].editable", "0");
+    byte[] unreadable = P4kTestCatalogues.bytes(withUnreadableEditableOn(RELIANT));
+
+    for (int run = 0; run < 2; run++) {
+      List<String> preview = corrected(runs.previewWithReport(unreadable).changes());
+      UUID runId = runs.apply(unreadable, true).runId();
+
+      assertThat(stored(LASER)).containsOnly(entry(HORNET, List.of(1, 1)));
+      assertThat(preview).containsExactly("defaultMounts.vehicles[0].editable");
+      assertThat(corrected(P4kImportRuns.report(changeRepository, runId))).isEqualTo(preview);
+      assertThat(reasons(correction)).isEmpty();
+    }
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  void twoCorrectionsOfAKeptList_giveTheSameMounts_inWhicheverOrderTheyWereMade(
+      boolean editableFirst) {
+    ObjectNode readable = P4kTestCatalogues.reducedTree();
+    mounts(
+        readable,
+        LASER,
+        "{'byVehicle':["
+            + vehicle(HORNET, "'editable':1,'uneditable':1")
+            + ","
+            + vehicle(RELIANT, "'editable':2,'uneditable':5")
+            + "]}");
+    runs.apply(P4kTestCatalogues.bytes(readable), true);
+    List<Runnable> corrections =
+        List.of(
+            () -> correct("defaultMounts.vehicles[0].editable", "3"),
+            () -> correct("defaultMounts.vehicles[0].fixed", "4"));
+    (editableFirst ? corrections : corrections.reversed()).forEach(Runnable::run);
+
+    runs.apply(P4kTestCatalogues.bytes(withUnreadableEditableOn(RELIANT)), true);
+
+    assertThat(stored(LASER))
+        .containsOnly(entry(HORNET, List.of(1, 1)), entry(RELIANT, List.of(3, 4)));
+  }
+
+  @Test
+  void theCorrectionsOfAKeptList_readItsStoredRowsOnce() {
+    ObjectNode readable = P4kTestCatalogues.reducedTree();
+    mounts(
+        readable,
+        LASER,
+        "{'byVehicle':["
+            + vehicle(HORNET, "'editable':1,'uneditable':1")
+            + ","
+            + vehicle(RELIANT, "'editable':2,'uneditable':5")
+            + "]}");
+    runs.apply(P4kTestCatalogues.bytes(readable), true);
+    correct("defaultMounts.vehicles[0].editable", "3");
+    correct("defaultMounts.vehicles[0].fixed", "4");
+    byte[] unreadable = P4kTestCatalogues.bytes(withUnreadableEditableOn(RELIANT));
+    Statistics statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
+    boolean enabled = statistics.isStatisticsEnabled();
+    statistics.setStatisticsEnabled(true);
+    try {
+      statistics.clear();
+
+      runs.previewWithReport(unreadable);
+
+      assertThat(statistics.getQueries())
+          .filteredOn(query -> query.contains("GameItemDefaultMount m WHERE m.gameItemId = "))
+          .singleElement()
+          .satisfies(query ->
+              assertThat(statistics.getQueryStatistics(query).getExecutionCount()).isOne());
+    } finally {
+      statistics.setStatisticsEnabled(enabled);
+    }
+  }
+
+  @Test
+  void aCorrectionOfTheVehicleOnAKeptList_changesNothing_andOpensTargetMissing() {
+    ObjectNode readable = P4kTestCatalogues.reducedTree();
+    mounts(
+        readable, LASER, "{'byVehicle':[" + vehicle(RELIANT, "'editable':2,'uneditable':0") + "]}");
+    runs.apply(P4kTestCatalogues.bytes(readable), true);
+    P4kCorrection correction =
+        correct("defaultMounts.vehicles[0].vehicleGuid", "\"" + IDRIS + "\"");
+
+    runs.apply(P4kTestCatalogues.bytes(withUnreadableEditableOn(RELIANT)), true);
+
+    assertThat(stored(LASER)).containsOnly(entry(RELIANT, List.of(2, 0)));
+    assertThat(reasons(correction)).containsExactly(P4kReviewReason.CORRECTION_TARGET_MISSING);
+  }
+
+  @Test
+  void aCorrectionWhoseSumOverflows_changesNothing_andOpensTargetMissing() {
+    ObjectNode root = P4kTestCatalogues.reducedTree();
+    mounts(
+        root,
+        LASER,
+        "{'byVehicle':["
+            + vehicle(HORNET, "'editable':1,'uneditable':4")
+            + ","
+            + vehicle(HORNET, "'editable':2,'uneditable':0")
+            + "]}");
+    P4kCorrection correction =
+        correct("defaultMounts.vehicles[0].editable", Integer.toString(Integer.MAX_VALUE));
+
+    runs.apply(P4kTestCatalogues.bytes(root), true);
+
+    assertThat(stored(LASER)).containsOnly(entry(HORNET, List.of(3, 4)));
+    assertThat(reasons(correction)).containsExactly(P4kReviewReason.CORRECTION_TARGET_MISSING);
+  }
+
+  @NotNull
+  private static List<String> corrected(@NotNull List<P4kImportChange> changes) {
+    return changes.stream()
+        .filter(change -> change.getChangeType() == P4kChangeType.CORRECTED)
+        .map(P4kImportChange::getFieldName)
+        .toList();
+  }
+
+  @NotNull
+  private List<P4kReviewReason> reasons(@NotNull P4kCorrection correction) {
+    return caseRepository.findByReasonIn(P4kReviewReason.CORRECTION_REASONS).stream()
+        .filter(reviewCase -> correction.getId().equals(reviewCase.getCorrectionId()))
+        .map(P4kReviewCase::getReason)
+        .toList();
+  }
+
+  @NotNull
+  private P4kCorrection correct(@NotNull String path, @NotNull String value) {
+    return correctionRepository.saveAndFlush(
+        P4kTestCorrections.curators(P4kKind.ITEM, LASER, path, null, value));
+  }
+
+  /**
+   * Returns the reduced fixture with the laser on one vehicle whose editable mounts it cannot read.
+   *
+   * @param vehicle the vehicle
+   * @return the tree
+   */
+  @NotNull
+  private static ObjectNode withUnreadableEditableOn(@NotNull UUID vehicle) {
     ObjectNode root = P4kTestCatalogues.reducedTree();
     mounts(
         root,
         LASER,
         "{'byVehicle':["
             + vehicle(
-                RELIANT,
+                vehicle,
                 "'editable':{'state':'invalid','value':null,'containsEncryptedSource':false},"
                     + "'uneditable':0")
             + "]}");
-    correctionRepository.saveAndFlush(
-        P4kTestCorrections.curators(
-            P4kKind.ITEM,
-            LASER,
-            "defaultMounts.vehicles",
-            0,
-            "{\"vehicleGuid\":\"" + RELIANT + "\",\"editable\":2,\"fixed\":0}"));
-
-    runs.apply(P4kTestCatalogues.bytes(root), true);
-
-    assertThat(stored(LASER)).isEqualTo(expected);
+    return root;
   }
 
   @Test
@@ -249,7 +497,8 @@ class P4kDefaultMountImportTest {
     GameItem unlisted = item("Krt Unlisted Turret");
     mountRepository.save(new GameItemDefaultMount(unlisted.getId(), HORNET, 1, 0, null));
     ObjectNode partial = P4kTestCatalogues.reducedTree();
-    mounts(partial, LASER, "{'byVehicle':[" + vehicle(RELIANT, "'editable':1") + "]}");
+    mounts(
+        partial, LASER, "{'byVehicle':[" + vehicle(RELIANT, "'editable':1,'uneditable':0") + "]}");
     for (JsonNode completeness : partial.get("catalog").get("completeness")) {
       if (P4kCatalogue.LOADOUTS.equals(completeness.get("path").asString())) {
         ((ObjectNode) completeness).put("selection", "selectedShips");
@@ -274,7 +523,9 @@ class P4kDefaultMountImportTest {
     mounts(
         root,
         LASER,
-        "{'editable':1,'lockedFlags':2,'byVehicle':[" + vehicle(HORNET, "'editable':1") + "]}");
+        "{'editable':1,'lockedFlags':2,'byVehicle':["
+            + vehicle(HORNET, "'editable':1,'uneditable':0")
+            + "]}");
 
     P4kImportResultDto preview = runs.preview(P4kTestCatalogues.bytes(root));
 

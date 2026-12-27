@@ -25,6 +25,7 @@ import { isEnterable, isPlace } from '/js/starmap/starmap-model.js';
 import { mapText } from '/js/starmap/starmap-text.js';
 
 /** @import { MapObject, StarmapModel } from '/js/starmap/starmap-model.js' */
+/** @import { RowSigns } from '/js/starmap/starmap-signs.js' */
 
 /**
  * One row of the list.
@@ -35,8 +36,10 @@ import { mapText } from '/js/starmap/starmap-text.js';
  * @property {string} name the name
  * @property {string} sub the line below the name
  * @property {string | null} [tone] the planet tone of a body
- * @property {boolean} [body] whether it is a star, planet or moon
+ * @property {string | null} [body] which body it is, such as `STAR`, or null for a place
  * @property {number} [count] how many places it holds
+ * @property {KrtHtml} [value] what stands at its end instead of the count
+ * @property {Iterable<string>} [signs] the stock signs
  */
 
 /**
@@ -46,10 +49,24 @@ import { mapText } from '/js/starmap/starmap-text.js';
  * @returns {KrtHtml} the symbol
  */
 export function rowSymbol(row) {
-    const classes = row.body ? 'map-symbol map-body' : 'map-symbol';
+    const classes = row.body
+        ? `map-symbol map-body map-body--${row.body.toLowerCase()}`
+        : 'map-symbol';
     return krtHtml`<svg class="${classes}" aria-hidden="true"${
         row.tone ? krtHtml` data-map-tone="${row.tone}"` : ''
     }><use href="#krt-map-${row.symbol}"></use></svg>`;
+}
+
+/**
+ * Renders a stock sign.
+ *
+ * @param {string} sign the sprite symbol after `krt-map-`
+ * @returns {KrtHtml} the sign
+ */
+function stockSign(sign) {
+    return krtHtml`<svg class="map-stock" role="img" aria-label="${mapText(
+        `sign.${sign}`,
+    )}"><use href="#krt-map-${sign}"></use></svg>`;
 }
 
 /**
@@ -67,20 +84,62 @@ export function rowItem(row, selected) {
         chosen ? krtHtml` aria-current="true"` : ''
     }>${rowSymbol(row)}<span class="place-list__main">${row.name}<span class="place-list__sub">${
         row.sub
-    }</span></span>${
-        row.count === undefined ? '' : krtHtml`<span class="place-list__value">${row.count}</span>`
+    }</span></span>${[...(row.signs ?? [])].map(stockSign)}${
+        row.count === undefined
+            ? (row.value ?? '')
+            : krtHtml`<span class="place-list__value">${row.count}</span>`
     }</button></li>`;
+}
+
+/**
+ * What the rows are rendered with.
+ *
+ * @typedef {object} RowState
+ * @property {StarmapModel} model the loaded objects
+ * @property {string | null} selected the chosen object
+ * @property {Set<string>} [behind] the objects on the far side of the globe
+ * @property {RowSigns} [signs] the stock signs
+ */
+
+/**
+ * Names what an object lies on, from the nearest body to the system.
+ *
+ * @param {StarmapModel} model the loaded objects
+ * @param {MapObject} object the object
+ * @returns {string[]} the names
+ */
+export function pathOf(model, object) {
+    return model
+        .pathTo(model.parentOf(object.id))
+        .map(({ name }) => name)
+        .reverse();
+}
+
+/**
+ * Describes a star system as a row.
+ *
+ * @param {StarmapModel} model the loaded objects
+ * @param {string} id the star system
+ * @returns {ListRow} the row
+ */
+export function systemRow(model, id) {
+    return {
+        id,
+        symbol: 'system',
+        name: model.systems.get(id)?.name ?? '',
+        sub: mapText('body.SYSTEM'),
+        count: model.placesIn(id) ?? undefined,
+    };
 }
 
 /**
  * Describes a map object as a row.
  *
- * @param {{ model: StarmapModel, behind?: Set<string> }} state the loaded objects and those on the far
- *     side of the globe
+ * @param {RowState} state what the rows are rendered with
  * @param {MapObject} object the object
  * @returns {ListRow} the row
  */
-export function objectRow({ model, behind }, object) {
+export function objectRow({ model, behind, signs }, object) {
     const kind = isPlace(object) ? mapText(`kind.${object.kind}`) : mapText(`body.${object.body}`);
     return {
         id: object.id,
@@ -92,7 +151,8 @@ export function objectRow({ model, behind }, object) {
             ...(behind?.has(object.id) ? [mapText('behind')] : []),
         ].join(' · '),
         tone: object.tone,
-        body: !isPlace(object),
+        body: object.body,
         count: isEnterable(object) ? model.placesOn(object.id) : undefined,
+        signs: signs?.get(object.id),
     };
 }

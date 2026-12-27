@@ -20,14 +20,17 @@
 package de.greluc.krt.profit.basetool.backend.personalinventory.internal;
 
 import de.greluc.krt.profit.basetool.backend.platform.api.AuthHelperService;
+import de.greluc.krt.profit.basetool.backend.starmap.api.MapStockCount;
 import de.greluc.krt.profit.basetool.backend.starmap.api.MapStockPage;
 import de.greluc.krt.profit.basetool.backend.starmap.api.MapStockRow;
 import de.greluc.krt.profit.basetool.backend.starmap.api.MapStockSection;
 import de.greluc.krt.profit.basetool.backend.starmap.api.MapStockSource;
 import de.greluc.krt.profit.basetool.backend.starmap.api.MapStockUnit;
+import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Unmodifiable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -62,6 +65,14 @@ class PersonalInventoryMapStock implements MapStockSource {
         .map(caller -> items.listOwn(caller, null, placeId, byName))
         .map(PersonalInventoryMapStock::pageOf)
         .orElse(MapStockPage.EMPTY);
+  }
+
+  @Override
+  @NotNull
+  @Unmodifiable
+  @Transactional(readOnly = true)
+  public List<MapStockCount> places() {
+    return authHelperService.currentUserId().map(items::countByLocation).orElse(List.of());
   }
 
   @NotNull

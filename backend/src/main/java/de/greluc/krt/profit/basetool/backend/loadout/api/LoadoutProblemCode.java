@@ -38,17 +38,23 @@ public enum LoadoutProblemCode implements ProblemCode {
   /** Another loadout of the ship has the name, ignoring case (REQ-LOADOUT-001). */
   LOADOUT_NAME_TAKEN(HttpStatus.CONFLICT),
 
-  /** The name is missing or longer than 60 characters (REQ-LOADOUT-001). */
+  /** The name is missing, over 60 characters or holds control characters (REQ-LOADOUT-001). */
   LOADOUT_NAME_NOT_ALLOWED(HttpStatus.BAD_REQUEST),
 
   /** The link is no address on erkul.games, or too long (REQ-LOADOUT-012). */
   LOADOUT_LINK_NOT_ALLOWED(HttpStatus.BAD_REQUEST),
 
-  /** The private note is missing or longer than 2,000 characters (REQ-LOADOUT-009). */
+  /**
+   * The private note is missing, over 2,000 characters or holds control characters other than line
+   * breaks and tabs (REQ-LOADOUT-009).
+   */
   LOADOUT_NOTE_NOT_ALLOWED(HttpStatus.BAD_REQUEST),
 
   /** The write does not carry the counter its part is guarded by (REQ-LOADOUT-015). */
   LOADOUT_VERSION_MISSING(HttpStatus.BAD_REQUEST),
+
+  /** The write lacks its slots, or a slot its path or its weapon assignment (REQ-LOADOUT-025). */
+  LOADOUT_REQUEST_INCOMPLETE(HttpStatus.BAD_REQUEST),
 
   /** The save sets more slots than any ship has (REQ-LOADOUT-005). */
   LOADOUT_TOO_MANY_SLOTS(HttpStatus.BAD_REQUEST),

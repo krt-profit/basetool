@@ -1,5 +1,9 @@
 import { krtModal } from '/js/kernel/krt-modal.js';
-import { hasUnsavedChanges, resetUnsavedChanges } from '/js/kernel/unsaved-changes.js';
+import {
+    hasUnsavedChanges,
+    leaveUnasked,
+    resetUnsavedChanges,
+} from '/js/kernel/unsaved-changes.js';
 
 /** The channel every tab of this origin announces its active org-unit context on (REQ-ORG-032). */
 const CHANNEL_NAME = 'krt-active-org-unit';
@@ -109,6 +113,7 @@ function initOrgUnitContextSync() {
     if (reloadButton) {
         reloadButton.addEventListener('click', () => {
             resetUnsavedChanges();
+            leaveUnasked();
             reloadFor(pending || context);
         });
     }

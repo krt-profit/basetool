@@ -138,7 +138,7 @@ class RouteComputationTest {
         mock(RouteRequest.class),
         RouteQueries.with(RouteObjective.MAX_PROFIT),
         Set.of(),
-        new RouteData(NO_CATALOGUE, geometry, PRICE_RULES, RouteRatings.NONE, "v1"),
+        new RouteData(NO_CATALOGUE, geometry, PRICE_RULES, RouteRatings.NONE, "v1", Instant.EPOCH),
         snapshot(),
         TravelConditions.WITHOUT_SHIP,
         List.of(),

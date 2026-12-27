@@ -29,6 +29,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialType;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.MaterialService;
 import de.greluc.krt.profit.basetool.backend.platform.api.CacheConfig;
+import de.greluc.krt.profit.basetool.backend.support.CachesEmptiedAroundTransaction;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -38,6 +39,7 @@ import org.springframework.cache.CacheManager;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.test.context.transaction.TestTransaction;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -47,7 +49,7 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @SpringBootTest
 @Transactional
-class MaterialServiceCachingTest {
+class MaterialServiceCachingTest implements CachesEmptiedAroundTransaction {
 
   @Autowired private MaterialService materialService;
   @Autowired private MaterialRepository materialRepository;
@@ -57,13 +59,11 @@ class MaterialServiceCachingTest {
   private Material beta;
 
   @BeforeEach
-  void seedAndClearCache() {
+  void seed() {
     alpha = newMaterial("CachingTest Alpha Ore");
     beta = newMaterial("CachingTest Beta Ore");
     materialRepository.save(alpha);
     materialRepository.save(beta);
-
-    cacheManager.getCacheNames().forEach(name -> cacheManager.getCache(name).clear());
   }
 
   private static Material newMaterial(String name) {
@@ -131,11 +131,19 @@ class MaterialServiceCachingTest {
   }
 
   @Test
-  void byIdCacheRepopulatesAfterAWriteEvictsIt() {
+  void byIdCacheRepopulatesOnceTheEvictingTransactionHasEnded() {
     materialService.getMaterial(alpha.getId());
+    assertNotNull(byIdCache().get(alpha.getId()));
     materialService.deleteMaterial(beta.getId());
     assertNull(byIdCache().get(alpha.getId()), "the surviving material's entry is evicted too");
+    materialService.getMaterial(alpha.getId());
+    assertNull(
+        byIdCache().get(alpha.getId()),
+        "what the writer reads before its commit must not be shared");
 
+    TestTransaction.end();
+    TestTransaction.start();
+    seed();
     materialService.getMaterial(alpha.getId());
 
     assertNotNull(

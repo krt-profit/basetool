@@ -29,7 +29,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * The state of the route tool: its switch (REQ-TRADE-167), on, off or unknown, and how many saved
- * routes a member may have.
+ * routes and ended flights a member may have.
  */
 @Component
 public class TradeRouteFeatureState {
@@ -73,6 +73,16 @@ public class TradeRouteFeatureState {
    */
   public int savedRouteLimit() {
     return known().savedRouteLimit();
+  }
+
+  /**
+   * Tells how many ended flights a member keeps.
+   *
+   * @return the limit
+   * @throws BackendServiceException when the state cannot be read
+   */
+  public int flightHistoryLimit() {
+    return known().flightHistoryLimit();
   }
 
   /** Forgets the remembered answer, as an admin has just changed the switch. */

@@ -30,7 +30,7 @@ Die Suite liegt im Source-Set `e2e` des Moduls `frontend` (`frontend/src/e2e/jav
 | [UC-22 — Einsatz: Finanzeintrag anlegen & Detailseite erneut öffnen](UC-22-mission-finanzeintrag.md) | `e2e` | `MissionFinanceEntryE2eTest` |
 | [UC-23 — Job-Order-Bearbeiter & Notizen](UC-23-job-order-bearbeiter-notizen.md) | `e2e` | `JobOrderAssigneeNotesE2eTest` |
 | [UC-24 — Refinery Order aus Screenshot-Extract importieren](UC-24-refinery-import-extract.md) | `e2e` | `RefineryImportE2eTest` |
-| [UC-26 — Mein Inventar: Eintrag anlegen & löschen](UC-26-mein-inventar-crud.md) | `e2e` | `PersonalInventoryCrudE2eTest` |
+| [UC-26 — Mein Inventar: Eintrag anlegen, löschen & veraltet speichern](UC-26-mein-inventar-crud.md) | `browser-sensitive`, `e2e` | `PersonalInventoryCrudE2eTest` |
 | [UC-27 — Benachrichtigung: erhalten & als gelesen markieren](UC-27-benachrichtigung-gelesen.md) | `e2e` | `NotificationCenterE2eTest` |
 | [UC-28 — Mitglied bearbeiten (In-Place-Save)](UC-28-mitglied-bearbeiten.md) | `e2e` | `MemberEditInPlaceE2eTest`, `MemberHangarE2eTest` |
 | [UC-29 — Admin Missions-Stammdaten: Staffel anlegen & löschen](UC-29-admin-missions-stammdaten-staffel-crud.md) | `browser-sensitive`, `e2e` | `AdminMissionDataCrudE2eTest`, `AdminFrequencyTypeReorderWithoutDragE2eTest` |
@@ -67,7 +67,7 @@ Die Suite liegt im Source-Set `e2e` des Moduls `frontend` (`frontend/src/e2e/jav
 | [UC-41 — Profil & Standard-Blaupausen](UC-41-profil-blaupausen.md) | `e2e` | `ProfileDescriptionInPlaceE2eTest`, `ProfilePayoutPreferenceInPlaceE2eTest`, `ProfileBlueprintSharingInPlaceE2eTest`, `ProfileNameWithholdingInPlaceE2eTest`, `DefaultBlueprintsE2eTest`, `ProfileRsiHandleInPlaceE2eTest`, `PersonalBlueprintBatchFailureE2eTest` |
 | [UC-42 — Admin: Systemeinstellungen, Audit-Log & Adminseiten-Smoke](UC-42-admin-einstellungen-audit-log.md) | `e2e` | `AdminSettingsInPlaceE2eTest`, `AuditLogE2eTest`, `AdminPagesSmokeE2eTest`, `AdminMaterialCreateInPlaceE2eTest`, `CatalogueListSearchInPlaceE2eTest`, `MaterialAliasEmptyStateInPlaceE2eTest`, `AdminPatchChangePreviewE2eTest` |
 | [UC-43 — Ingest-Übergabe aus dem Desktop-Extractor (Ein-Klick-Handoff)](UC-43-ingest-uebergabe.md) | `e2e` | `IngestHandoffE2eTest` |
-| [UC-44 — Barrierefreiheit & Layout je Geräteklasse](UC-44-barrierefreiheit-touch-layout.md) | `browser-sensitive`, `e2e`, `smoke` | `AccessibilitySmokeE2eTest`, `TouchClassLayoutE2eTest`, `FilterPopoverBottomSheetE2eTest`, `OverflowMenuViewportE2eTest`, `DialogA11yE2eTest`, `RowLinkHitAreaE2eTest`, `FilterResetTouchTargetE2eTest`, `SiteChromeScrollPaddingE2eTest` |
+| [UC-44 — Barrierefreiheit & Layout je Geräteklasse](UC-44-barrierefreiheit-touch-layout.md) | `browser-sensitive`, `e2e`, `smoke` | `AccessibilitySmokeE2eTest`, `TouchClassLayoutE2eTest`, `FilterPopoverBottomSheetE2eTest`, `OverflowMenuViewportE2eTest`, `DialogA11yE2eTest`, `RowLinkHitAreaE2eTest`, `WrapActionsLayoutE2eTest`, `FilterResetTouchTargetE2eTest`, `SiteChromeScrollPaddingE2eTest`, `PageFooterE2eTest`, `CandidateListLayoutE2eTest` |
 | [UC-45 — UI-Regressionen: Zurück-Cache, Formulare, Picker, Zahlenfelder & Datum/Zeit-Layout](UC-45-ui-regressionen-formular-navigation.md) | `browser-sensitive`, `e2e` | `BfcacheRefreshE2eTest`, `ComboboxBlurRestoresValueE2eTest`, `MissionDatetimeSplitLayoutE2eTest`, `UnsavedChangesGuardE2eTest`, `PickerSessionLossE2eTest`, `MissionUserAutocompleteOverflowE2eTest`, `NumberFieldLocaleE2eTest`, `AppVersionNoticeE2eTest`, `FragmentSwapPressE2eTest` |
 | [UC-46 — Austausch: Device-Login, Sync über das Gateway, Rücknahme & Trennen](UC-46-austausch-rundlauf.md) | `e2e` | `ExchangeRoundTripE2eTest`, `AdminExchangeClientsE2eTest` |
 | [UC-47 — Austausch: Installationen trennen, neu verbinden, Kontoabgleich, Korpus, Bestätigung, Sperre & Austritt](UC-47-austausch-verbindungen-sync-austritt.md) | `e2e` | `ExchangeConnectionsE2eTest`, `ExchangeSyncE2eTest`, `ExchangeDepartureE2eTest` |
@@ -79,7 +79,7 @@ Die Suite liegt im Source-Set `e2e` des Moduls `frontend` (`frontend/src/e2e/jav
 | [UC-53 — Ankauf: Partner, Deal, Bankanfrage & Forumsbericht](UC-53-ankauf.md) | `browser-sensitive`, `e2e` | `PurchasingDealFlowE2eTest`, `PurchasingReportForumCopyE2eTest` |
 | [UC-54 — Spieldaten-Katalog: P4K-Importbericht & Quellanreicherung](UC-54-spieldaten-katalog-p4k-anreicherung.md) | `e2e` | `P4kImportReportE2eTest`, `CatalogueEnrichmentE2eTest`, `P4kCorrectionsE2eTest` |
 | [UC-55 — Restore an unsaved form in the same tab](UC-55-form-drafts.md) | `browser-sensitive`, `e2e` | `BankDialogDraftE2eTest`, `BankManageDialogDraftE2eTest`, `HangarDialogDraftE2eTest`, `JobOrderCreateDraftE2eTest`, `JobOrderHandoverDraftE2eTest`, `MemberEditDraftE2eTest`, `MissionDialogDraftE2eTest`, `MissionEditDraftE2eTest`, `OperationDialogDraftE2eTest`, `PersonalInventoryDialogDraftE2eTest`, `ProfileDraftE2eTest`, `PurchasingDialogDraftE2eTest`, `RefineryOrderEditDraftE2eTest`, `SupplyDialogDraftE2eTest` |
-| [UC-56 — Sternenkarte](UC-56-sternenkarte.md) | `browser-sensitive`, `e2e` | `StarmapE2eTest`, `StarmapMeasuringE2eTest` |
+| [UC-56 — Sternenkarte](UC-56-sternenkarte.md) | `browser-sensitive`, `e2e` | `StarmapE2eTest`, `StarmapFocusFrameE2eTest`, `StarmapMeasuringE2eTest` |
 
 ### Ad-hoc-Prüfharnische (kein Use Case)
 

@@ -79,7 +79,7 @@ class IngestHandoffSeamParityTest {
                         .getRecordComponents())
                 .map(RecordComponent::getName)
                 .collect(Collectors.toSet()))
-        .hasSize(5)
+        .hasSize(6)
         .isEqualTo(expected);
   }
 }

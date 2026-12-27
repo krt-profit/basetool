@@ -71,7 +71,7 @@
                     <td th:attr="data-label=#{personalInventory.field.location}">
                         <span class="krt-pi-location-marker"
                               th:classappend="${item.locationType?.name() == 'CITY' ? ' krt-pi-loc-city' : (item.locationType?.name() == 'SPACE_STATION' ? ' krt-pi-loc-station' : '')}"></span>
-                        <span th:text="${item.locationName}">Ort</span>
+                        <span th:replace="~{starmap/fragments/place-map :: name(${item.locationId}, ${item.locationName}, 'stock')}">Ort</span>
                     </td>
                     <td class="num" th:attr="data-label=#{personalInventory.field.quantity}" th:text="${item.quantity}">1</td>
                     <td class="krt-pi-note" th:attr="data-label=#{personalInventory.field.note}" th:text="${item.note}">Notiz</td>

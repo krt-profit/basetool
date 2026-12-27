@@ -21,7 +21,8 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal.metrics;
 
 /**
  * Backend {@code basetool_*} metric names of the route tool (REQ-TRADE-117, REQ-TRADE-178,
- * REQ-TRADE-179). The names are part of the dashboards and alerts under {@code monitoring/}.
+ * REQ-TRADE-179, REQ-TRADE-180). The names are part of the dashboards and alerts under {@code
+ * monitoring/}.
  */
 public final class TradeRouteMetricNames {
 
@@ -48,6 +49,12 @@ public final class TradeRouteMetricNames {
 
   /** Counter {@code basetool_traderoute_stop_reports_total{scale,outcome}}. */
   public static final String STOP_REPORTS = "basetool.traderoute.stop.reports";
+
+  /** Counter {@code basetool_traderoute_flights_total{kind,outcome}}. */
+  public static final String FLIGHTS = "basetool.traderoute.flights";
+
+  /** Counter {@code basetool_traderoute_flight_conflicts_total{part}}. */
+  public static final String FLIGHT_CONFLICTS = "basetool.traderoute.flight.conflicts";
 
   /** Tag key: the lane, {@code search} or {@code fast}. */
   public static final String TAG_LANE = "lane";

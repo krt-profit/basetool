@@ -42,6 +42,7 @@ import de.greluc.krt.profit.basetool.backend.notification.api.events.NoticeEvent
 import de.greluc.krt.profit.basetool.backend.scope.api.AccessGateService;
 import de.greluc.krt.profit.basetool.backend.scope.api.RequestScopeResolver;
 import de.greluc.krt.profit.basetool.backend.scope.api.ScopePredicate;
+import de.greluc.krt.profit.basetool.backend.support.GrantedShipLocks;
 import java.time.Instant;
 import java.util.List;
 import java.util.Set;
@@ -80,6 +81,7 @@ class HangarFittedResetServiceTest {
     service =
         new HangarFittedResetService(
             shipRepository,
+            new GrantedShipLocks(),
             requestScopeResolver,
             accessGateService,
             auditRecorder,
@@ -125,6 +127,32 @@ class HangarFittedResetServiceTest {
     assertEquals("3", sent.get(0).renderParams().get("count"));
     assertEquals(second, sent.get(1).contextRecipientUserId());
     assertEquals(NotificationEventType.HANGAR_FITTED_RESET_FOR_OWNER, sent.get(1).eventType());
+  }
+
+  @Test
+  void theNoticesCountTheShipsAsTheLockFoundThem() {
+    UUID owner = UUID.randomUUID();
+    ShipRepository.OwnerShipCount before = mock(ShipRepository.OwnerShipCount.class);
+    ShipRepository.OwnerShipCount locked = mock(ShipRepository.OwnerShipCount.class);
+    when(before.getOwnerId()).thenReturn(owner);
+    when(locked.getOwnerId()).thenReturn(owner);
+    when(locked.getShipCount()).thenReturn(1L);
+    when(requestScopeResolver.currentScopePredicate())
+        .thenReturn(new ScopePredicate(false, null, Set.of()));
+    when(shipRepository.countFittedByOwnerScoped(false, null, Set.of(), Set.of(), null))
+        .thenReturn(List.of(before));
+    when(shipRepository.lockFittedScoped(false, null, Set.of(), Set.of(), null))
+        .thenAnswer(_ -> {
+          when(shipRepository.countFittedByOwnerScoped(false, null, Set.of(), Set.of(), null))
+              .thenReturn(List.of(locked));
+          return List.of();
+        });
+    when(shipRepository.resetAllFittedScoped(false, null, Set.of(), Set.of(), null)).thenReturn(1);
+    when(userService.currentActor()).thenReturn(ACTOR);
+
+    service.resetAllFittedStatus();
+
+    assertEquals("1", published(1).getFirst().renderParams().get("count"));
   }
 
   @Test

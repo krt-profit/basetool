@@ -85,25 +85,47 @@ public class ShipType extends AbstractEntity<UUID> implements P4kKeyedRow {
   @Nullable
   private Manufacturer manufacturer;
 
-  /** Cargo capacity in SCU; fractional for small vehicles (UEX serves e.g. 0.8). */
+  /**
+   * Normal cargo capacity in SCU; fractional for small vehicles (UEX serves e.g. 0.8). A row the
+   * P4K never confirmed the freight of may hold the installed total here, so readers take {@link
+   * #cargoCapacityScu()}.
+   */
   @Column(precision = 10, scale = 3)
   private BigDecimal scu;
 
   /**
-   * The freight capacity in SCU from the P4K catalogue, without grids for mined ore only
-   * (REQ-P4K-031); current only while {@link #freightComplete} is {@code true}.
+   * The normal cargo hold in SCU from the P4K catalogue, without the storage of workbenches and of
+   * mined material (REQ-P4K-031); confirmed only while {@link #freightComplete} is {@code true}.
    */
   @Column(name = "freight_scu", precision = 10, scale = 3)
   @Nullable
   private BigDecimal freightScu;
 
   /**
-   * Whether the P4K catalogue states the freight capacity complete, or {@code null} when it has not
-   * stated it.
+   * Whether {@link #freightScu} is confirmed: {@code false} while the P4K catalogue has only stated
+   * an incomplete freight, {@code null} when it has not stated one.
    */
   @Column(name = "freight_complete")
   @Nullable
   private Boolean freightComplete;
+
+  /**
+   * The capacity in SCU of every cargo grid the default loadout mounts, workbenches and mining
+   * storage included; never a planning capacity.
+   */
+  @Column(name = "installed_scu", precision = 10, scale = 3)
+  @Nullable
+  private BigDecimal installedScu;
+
+  /** The storage of workbenches and fabricators in SCU, {@code null} when unknown. */
+  @Column(name = "crafting_scu", precision = 10, scale = 3)
+  @Nullable
+  private BigDecimal craftingScu;
+
+  /** The storage of mined material in SCU, {@code null} when unknown. */
+  @Column(name = "mining_scu", precision = 10, scale = 3)
+  @Nullable
+  private BigDecimal miningScu;
 
   private boolean hidden = false;
 
@@ -169,7 +191,7 @@ public class ShipType extends AbstractEntity<UUID> implements P4kKeyedRow {
   /**
    * Landing pad size class ({@code "XS"} / {@code "S"} / {@code "M"} / {@code "L"} / {@code "XL"}).
    */
-  @Column(name = "pad_type")
+  @Column(name = "pad_type", length = 8)
   private String padType;
 
   /** The quantum fuel capacity of the default loadout's quantum fuel tanks, in SCU. */
@@ -181,7 +203,7 @@ public class ShipType extends AbstractEntity<UUID> implements P4kKeyedRow {
   private Double fuelHydrogen;
 
   /** Wiki game build that supplied the vehicle enrichment. */
-  @Column(name = "scwiki_game_version_seen")
+  @Column(name = "scwiki_game_version_seen", length = 100)
   private String scwikiGameVersionSeen;
 
   /** Vehicle internal inventory in SCU. */
@@ -663,9 +685,33 @@ public class ShipType extends AbstractEntity<UUID> implements P4kKeyedRow {
   }
 
   /**
-   * Returns the cargo capacity a trade route plans with (REQ-TRADE-018): the complete freight
-   * capacity, else the stored cargo total, which is an ore capacity on a type UEX marks as mining
-   * and not as cargo.
+   * Tells whether {@link #scu} is only the installed total: the P4K catalogue left the freight
+   * open, and the two amounts are equal.
+   *
+   * @return {@code true} when the value says nothing about the normal cargo capacity
+   */
+  public boolean isScuInstalledTotal() {
+    return Boolean.FALSE.equals(freightComplete)
+        && scu != null
+        && installedScu != null
+        && scu.compareTo(installedScu) == 0;
+  }
+
+  /**
+   * Returns the normal cargo capacity (REQ-P4K-031).
+   *
+   * @return the capacity in SCU, or {@code null} when it is unknown, also when only the installed
+   *     total is known
+   */
+  @Nullable
+  public BigDecimal cargoCapacityScu() {
+    return isScuInstalledTotal() ? null : scu;
+  }
+
+  /**
+   * Returns the cargo capacity a trade route plans with (REQ-TRADE-018): the confirmed freight
+   * capacity, else the normal cargo capacity, which is an ore capacity on a type UEX marks as
+   * mining and not as cargo.
    *
    * @return the capacity in SCU, or {@code null} when it is unknown or an ore capacity
    */
@@ -674,7 +720,9 @@ public class ShipType extends AbstractEntity<UUID> implements P4kKeyedRow {
     if (Boolean.TRUE.equals(freightComplete) && freightScu != null) {
       return freightScu;
     }
-    return Boolean.TRUE.equals(isMining) && !Boolean.TRUE.equals(isCargo) ? null : scu;
+    return Boolean.TRUE.equals(isMining) && !Boolean.TRUE.equals(isCargo)
+        ? null
+        : cargoCapacityScu();
   }
 
   /**

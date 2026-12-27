@@ -33,9 +33,10 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteContent;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteLiveSync;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.edit.StoredRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
-import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobRoutes;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.saved.SavedRouteService;
+import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -44,6 +45,7 @@ import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -74,6 +76,12 @@ public class SharedRouteService implements MemberRoutes {
     return routes.countByUserId(memberId);
   }
 
+  @Override
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void lockOf(@NotNull Collection<UUID> memberIds) {
+    routes.lockAllOf(memberIds);
+  }
+
   /**
    * Lists what a member shares.
    *
@@ -92,18 +100,22 @@ public class SharedRouteService implements MemberRoutes {
   }
 
   /**
-   * Shares a copy of a route. Every call makes a new copy with a new code.
+   * Shares a copy of a route. Every call makes a new copy with a new code. The member's sharing
+   * lock comes first, since the new row refers to the account (REQ-SEC-046).
    *
    * @param owner the member and the channel a computed route was found through
    * @param request the route and its name
    * @return the share
    * @throws TradeRouteProblemException when the member has no such computed route
+   * @throws de.greluc.krt.profit.basetool.backend.sharing.api.SharingRefusedException when the
+   *     member is banned from sharing
    */
   @NotNull
   @Transactional
   public SharedRouteSummary share(
       @NotNull JobOwner owner, @NotNull SharedRouteCreateRequest request) {
     UUID memberId = owner.memberId();
+    codes.lockForShare(memberId);
     SharedRoute route = new SharedRoute();
     route.setUserId(memberId);
     route.setName(request.name());
@@ -125,7 +137,8 @@ public class SharedRouteService implements MemberRoutes {
   @Transactional(readOnly = true)
   Shared read(@NotNull UUID routeId) {
     SharedRoute route = routes.findById(routeId).orElseThrow(SharedRouteService::missing);
-    return new Shared(route.getName(), new StoredRoute(routeId, 0, route.getContent()));
+    return new Shared(
+        route.getName(), route.getCreatedAt(), new StoredRoute(routeId, 0, route.getContent()));
   }
 
   /**
@@ -141,7 +154,8 @@ public class SharedRouteService implements MemberRoutes {
   }
 
   /**
-   * Ends everything a member shares, for a sharing ban.
+   * Ends everything a member shares, for a sharing ban. Every code of the member ends, also one
+   * whose route is gone. The routes are locked before their codes, as when one share ends.
    *
    * @param memberId the member
    * @return how many shares ended
@@ -149,8 +163,14 @@ public class SharedRouteService implements MemberRoutes {
   @Transactional
   int endAll(@NotNull UUID memberId) {
     List<SharedRoute> own = routes.lockAllOwn(memberId);
-    own.forEach(route -> end(route, sizeOf(route).with("cause", CAUSE_SHARING_BAN)));
-    return own.size();
+    int ended = codes.endAll(ShareKind.ROUTE, memberId).size();
+    routes.deleteAll(own);
+    own.forEach(route ->
+        announce(
+            route,
+            TradeRouteAuditEventType.SHARED_ROUTE_REVOKED,
+            sizeOf(route).with("cause", CAUSE_SHARING_BAN)));
+    return ended;
   }
 
   private void end(@NotNull SharedRoute route, @NotNull AuditDetails details) {
@@ -173,8 +193,7 @@ public class SharedRouteService implements MemberRoutes {
     if (request.source() == null) {
       return saved.read(owner.memberId(), Objects.requireNonNull(request.savedRouteId())).content();
     }
-    JobRoute found = computed.read(request.source(), owner);
-    return new RouteContent(found.request(), found.ships(), found.route(), found.dataVersion());
+    return computed.contentOf(request.source(), owner);
   }
 
   @NotNull
@@ -216,7 +235,8 @@ public class SharedRouteService implements MemberRoutes {
    * A shared route as a recipient gets it.
    *
    * @param name its name
+   * @param sharedAt when it was shared
    * @param stored its content
    */
-  record Shared(@NotNull String name, @NotNull StoredRoute stored) {}
+  record Shared(@NotNull String name, @NotNull Instant sharedAt, @NotNull StoredRoute stored) {}
 }

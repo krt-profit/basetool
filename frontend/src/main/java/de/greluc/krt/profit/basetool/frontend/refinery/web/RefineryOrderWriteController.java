@@ -100,12 +100,6 @@ public class RefineryOrderWriteController {
   private static final List<String> REFINERY_QUEUE_SECTION = List.of("queue");
 
   /**
-   * The shared Lager section poked in addition to the refinery queue when an order is stored,
-   * because storing writes the refined output into the inventory.
-   */
-  private static final List<String> INVENTORY_STOCK_SECTION = List.of("stock");
-
-  /**
    * Parses the start instant submitted by the form as a UTC {@link java.time.Instant}.
    *
    * <p>Accepts an ISO instant with {@code Z} or an offset, a date only, or a local date-time
@@ -320,7 +314,7 @@ public class RefineryOrderWriteController {
       RefineryOrderStoreDto dto = buildStoreDto(form);
       refineryClient.store(id, dto);
       liveSyncLocalBus.publish("refinery", REFINERY_QUEUE_SECTION);
-      liveSyncLocalBus.publish("inventory", INVENTORY_STOCK_SECTION);
+      liveSyncLocalBus.publishStockChanged();
       redirectAttributes.addFlashAttribute("successToast", "success.refineryorder.store");
     } catch (BackendServiceException e) {
       SectionFallback.rethrowHandOff(e);
@@ -652,7 +646,7 @@ public class RefineryOrderWriteController {
     try {
       refineryClient.store(id, buildStoreDto(form));
       liveSyncLocalBus.publish("refinery", REFINERY_QUEUE_SECTION);
-      liveSyncLocalBus.publish("inventory", INVENTORY_STOCK_SECTION);
+      liveSyncLocalBus.publishStockChanged();
       return ResponseEntity.ok(Map.of("targetUrl", "/refinery-orders"));
     } catch (BackendServiceException bse) {
       SectionFallback.rethrowHandOff(bse);

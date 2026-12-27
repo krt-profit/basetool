@@ -52,7 +52,12 @@ class RouteContentTest {
             List.of(1, 8),
             false,
             new RouteShipDrive(
-                UUID.randomUUID(), DriveSource.LOADOUT, true, Set.of(), TestDrives.BEACON));
+                UUID.randomUUID(),
+                DriveSource.LOADOUT,
+                true,
+                Set.of(),
+                TestDrives.BEACON,
+                "4.10.0"));
     RouteShipValues factory = new RouteShipValues(576, List.of(32), false, null);
     RouteRequest request =
         RouteWorld.request(3, true)

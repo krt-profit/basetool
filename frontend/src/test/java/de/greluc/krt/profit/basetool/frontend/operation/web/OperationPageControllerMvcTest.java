@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.frontend.operation.web;
 
 import static de.greluc.krt.profit.basetool.frontend.support.ResponseTypeMatchers.anyTypeRef;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -39,6 +40,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
@@ -59,6 +61,8 @@ import de.greluc.krt.profit.basetool.frontend.operation.model.OperationPayoutDto
 import de.greluc.krt.profit.basetool.frontend.operation.model.OperationPayoutStatusDto;
 import de.greluc.krt.profit.basetool.frontend.operation.model.OperationPayoutSummaryDto;
 import de.greluc.krt.profit.basetool.frontend.support.LayoutResponses;
+import de.greluc.krt.profit.basetool.frontend.traderoute.model.TradeRouteStateResponse;
+import de.greluc.krt.profit.basetool.frontend.traderoute.web.TradeRouteFeatureState;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
@@ -67,6 +71,8 @@ import java.util.UUID;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -89,6 +95,7 @@ class OperationPageControllerMvcTest {
       "Der Abschnitt konnte nicht aktualisiert werden.";
 
   @Autowired private WebApplicationContext context;
+  @Autowired private TradeRouteFeatureState routeToolState;
 
   private MockMvc mockMvc;
 
@@ -356,6 +363,39 @@ class OperationPageControllerMvcTest {
         .get(uriCaptor.capture(), anyTypeRef(), termCaptor.capture(), eq(0), eq(20));
     assertTrue(uriCaptor.getValue().contains("query={query}"), uriCaptor.getValue());
     assertEquals(term, termCaptor.getValue());
+  }
+
+  @Test
+  @WithMockUser(roles = "KRT_MEMBER")
+  void operationDetail_showsTheRoutesOfItsMissionsWhileTheToolIsOn() throws Exception {
+    assertThat(detailWithRouteTool(true))
+        .contains("id=\"operation-routes\"", "/js/traderoute/operation-routes")
+        .doesNotContain("??");
+    assertThat(detailWithRouteTool(false)).doesNotContain("operation-routes");
+  }
+
+  @Test
+  @WithMockUser(roles = "GUEST")
+  void operationDetail_hidesTheRoutesFromAGuest() throws Exception {
+    assertThat(detailWithRouteTool(true)).doesNotContain("operation-routes");
+  }
+
+  private String detailWithRouteTool(boolean on) throws Exception {
+    UUID opId = UUID.randomUUID();
+    routeToolState.evict();
+    when(backendApiClient.get("/api/v1/trade-routes/state", TradeRouteStateResponse.class))
+        .thenReturn(new TradeRouteStateResponse(on, 1, 1));
+    stubDetailEndpoints(
+        opId, new OperationDto(opId, "Op Haul", "ore", "PLANNED", null, 0L, null, null, null));
+    String html =
+        mockMvc
+            .perform(get("/operations/" + opId).locale(Locale.GERMAN))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    routeToolState.evict();
+    return html;
   }
 
   @Test
@@ -1061,9 +1101,10 @@ class OperationPageControllerMvcTest {
         .andExpect(status().isOk());
   }
 
-  @Test
+  @ParameterizedTest
+  @ValueSource(strings = {"OPTIMISTIC_LOCK", "PESSIMISTIC_LOCK"})
   @WithMockUser(roles = "MISSION_MANAGER")
-  void updatePayoutStatus_mapsBackend409ToConflict_notServerError() throws Exception {
+  void updatePayoutStatus_backendConflict_isRelayedAsItIs(String code) throws Exception {
     UUID opId = UUID.randomUUID();
     UUID participantId = UUID.randomUUID();
 
@@ -1072,7 +1113,9 @@ class OperationPageControllerMvcTest {
             any(),
             eq(OperationPayoutStatusDto.class),
             eq(opId)))
-        .thenThrow(new BackendServiceException("payout toggle race", null, 409));
+        .thenThrow(
+            new BackendServiceException(
+                "refused", null, 409, code, null, java.util.List.of(), "backend detail"));
 
     mockMvc
         .perform(
@@ -1080,7 +1123,9 @@ class OperationPageControllerMvcTest {
                 .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"participantKey\":\"" + participantId + "\",\"paidOut\":true}"))
-        .andExpect(status().isConflict());
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value(code))
+        .andExpect(jsonPath("$.detail").value("backend detail"));
   }
 
   @Test

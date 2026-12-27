@@ -19,11 +19,6 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
-import static de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCells.ABSENT;
-import static de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCells.cell;
-import static de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCells.component;
-import static de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCells.object;
-import static de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCells.text;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemSourceSystem;
@@ -44,7 +39,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
-import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /** The P4K import stores a ship's power pools with their origin (REQ-P4K-119). */
@@ -53,9 +47,8 @@ import tools.jackson.databind.node.ObjectNode;
 class P4kPowerPoolImportTest {
 
   /** The dataset of the resource networks. */
-  private static final String NETWORKS = "declarations.resourceNetworkLinks";
-
   @Autowired private P4kImportService service;
+
   @Autowired private P4kImportJobRepository jobRepository;
   @Autowired private P4kImportChangeRepository changeRepository;
   @Autowired private ShipTypeRepository shipTypeRepository;
@@ -113,7 +106,9 @@ class P4kPowerPoolImportTest {
     ObjectNode network =
         (ObjectNode)
             P4kReducedRecords.value(
-                P4kReducedRecords.rows(root, NETWORKS).get(0).get("resourceNetworkPowerPools"));
+                P4kReducedRecords.rows(root, P4kPowerPoolFixtures.NETWORKS)
+                    .get(0)
+                    .get("resourceNetworkPowerPools"));
     ((ObjectNode) network.get("maxDefaultDistribution")).put("value", true);
 
     UUID runId = runs.apply(P4kTestCatalogues.bytes(root), false).runId();
@@ -133,30 +128,7 @@ class P4kPowerPoolImportTest {
   @NotNull
   private static ObjectNode withPool(@NotNull String kind) {
     ObjectNode root = P4kTestCatalogues.tree();
-    ArrayNode rows = P4kReducedRecords.rows(root, NETWORKS);
-    rows.removeAll();
-    String pool =
-        cell(
-            object(
-                "sourceType",
-                text(kind),
-                "itemType",
-                text("WeaponGun"),
-                "poolSize",
-                cell("4"),
-                "maxItemCount",
-                ABSENT));
-    rows.add(
-        component(
-            P4kTestCatalogues.PLAYER_SHIP.toString(),
-            0,
-            "resourceNetworkPowerPools",
-            cell(
-                object(
-                    "maxDefaultDistribution",
-                    cell("false"),
-                    "itemPools",
-                    cell("[" + pool + "]")))));
+    P4kPowerPoolFixtures.addNetwork(root, P4kTestCatalogues.PLAYER_SHIP, kind);
     return root;
   }
 

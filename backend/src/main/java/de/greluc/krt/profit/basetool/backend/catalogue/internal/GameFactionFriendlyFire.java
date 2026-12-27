@@ -24,6 +24,7 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Embeddable;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
+import lombok.With;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -38,7 +39,8 @@ import org.jetbrains.annotations.Nullable;
  */
 @Embeddable
 public record GameFactionFriendlyFire(
-    @Column(name = "reaction") @Enumerated(EnumType.STRING) @Nullable GameFactionReaction reaction,
+    @Column(name = "reaction", length = 32) @Enumerated(EnumType.STRING) @Nullable
+        GameFactionReaction reaction,
     @Column(name = "allow_friendly_fire") @Nullable Boolean allowFriendlyFire,
-    @Enumerated(EnumType.STRING) @Column(name = "p4k_value_origin", length = 16) @Nullable
+    @With @Enumerated(EnumType.STRING) @Column(name = "p4k_value_origin", length = 16) @Nullable
         P4kValueOrigin p4kValueOrigin) {}

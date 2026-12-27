@@ -24,6 +24,7 @@ import static de.greluc.krt.profit.basetool.backend.orgunit.api.ProfitHierarchyF
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.kernel.OrgUnitKind;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.Bereich;
+import de.greluc.krt.profit.basetool.backend.orgunit.api.MembershipRole;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnit;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitMembership;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitMembershipId;
@@ -194,9 +195,28 @@ public final class OrgUnitFixtures {
       @NotNull OrgUnitMembershipRepository memberships,
       @NotNull User user,
       @NotNull UUID orgUnitId) {
+    return persistedMembership(memberships, user, orgUnitId, MembershipRole.MEMBER);
+  }
+
+  /**
+   * Saves and flushes an account's seat in an org unit, joined now.
+   *
+   * @param memberships the repository the membership is saved through
+   * @param user the saved account
+   * @param orgUnitId the org unit's id
+   * @param role the rank, one the unit's kind allows
+   * @return the persisted membership
+   */
+  @NotNull
+  public static OrgUnitMembership persistedMembership(
+      @NotNull OrgUnitMembershipRepository memberships,
+      @NotNull User user,
+      @NotNull UUID orgUnitId,
+      @NotNull MembershipRole role) {
     OrgUnitMembership membership = new OrgUnitMembership();
     membership.setId(new OrgUnitMembershipId(user.getId(), orgUnitId));
     membership.setUser(user);
+    membership.setRole(role);
     membership.setJoinedAt(Instant.now());
     return memberships.saveAndFlush(membership);
   }

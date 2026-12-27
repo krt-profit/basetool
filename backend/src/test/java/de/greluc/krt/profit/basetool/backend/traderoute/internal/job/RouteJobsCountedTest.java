@@ -37,6 +37,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.TroubledSto
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.metrics.TradeRouteMetricNames;
 import io.micrometer.core.instrument.Meter;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
@@ -87,7 +88,8 @@ class RouteJobsCountedTest {
 
   @Test
   void anEditThatFitsNowhereAndAComputationThatFailsCountApart() {
-    TradeRouteResult refused = TradeRouteResult.refused("v1", TradeRouteProblemCode.values()[0]);
+    TradeRouteResult refused =
+        TradeRouteResult.refused("v1", Instant.EPOCH, TradeRouteProblemCode.values()[0]);
     here.jobs.start(
         TestTasks.edit("a", (_, _) -> new RouteWork.Outcome(refused, true, TestTasks.NEVER)),
         MEMBER);
@@ -121,13 +123,14 @@ class RouteJobsCountedTest {
   void aStopThatMeetsTheEndCountsOnce() {
     Held held = new Held();
     RouteJob job = begun(held);
+    String lease = "lease:" + here.store.find(job.id(), MEMBER).orElseThrow().runId();
     AtomicBoolean ended = new AtomicBoolean();
     redis.fail(
         Trouble.LOST,
         (command, _) -> {
           if (command.equals("take") && !ended.getAndSet(true)) {
             held.letGo.set(true);
-            awaitCounted("web search search short completed");
+            await().until(() -> shared.read(lease).isEmpty());
           }
           return false;
         });
@@ -136,7 +139,29 @@ class RouteJobsCountedTest {
 
     assertThat(ended).isTrue();
     assertThat(stopped.status()).isEqualTo(RouteJobStatus.STOPPED);
-    assertThat(counted()).containsExactly("web search search short completed");
+    assertThat(counted()).containsExactly("web search search short stopped");
+  }
+
+  @Test
+  void aStoppedJobWhoseResultCannotBeWrittenCountsAsFailed() {
+    JobReplica writing =
+        new JobReplica(
+            shared,
+            clock,
+            liveSync,
+            Duration.ofMinutes(1),
+            (_, _, _) -> {
+              throw new IllegalStateException("on purpose");
+            });
+    Held held = new Held();
+    held.improvement.set("best");
+    RouteJob job = writing.jobs.start(TestTasks.search("a", held).withTarget("the target"), MEMBER);
+    await().until(() -> held.improvement.get() == null);
+
+    assertThat(writing.jobs.stop(job.id(), MEMBER).status()).isEqualTo(RouteJobStatus.ABORTED);
+    writing.runner.stop();
+
+    assertThat(countedBy(writing)).containsExactly("web search search short failed");
   }
 
   @Test
@@ -326,7 +351,11 @@ class RouteJobsCountedTest {
 
   /** One line for every counted job of all replicas. */
   private List<String> counted() {
-    return Stream.of(here, there, hurried)
+    return countedBy(here, there, hurried);
+  }
+
+  private static List<String> countedBy(JobReplica... replicas) {
+    return Stream.of(replicas)
         .flatMap(replica -> replica.registry.find(TradeRouteMetricNames.JOBS).counters().stream())
         .flatMap(counter ->
             Stream.generate(() -> labels(counter, "channel", "lane", "type", "length", "outcome"))

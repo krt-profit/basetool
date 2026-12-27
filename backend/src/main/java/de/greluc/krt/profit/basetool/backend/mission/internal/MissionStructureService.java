@@ -30,6 +30,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeNotOfferedException;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipLockWait;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
@@ -84,6 +85,9 @@ public class MissionStructureService {
   /** Repository used to resolve and validate a unit's assigned {@link Ship}. */
   private final ShipRepository shipRepository;
 
+  /** Bounds the wait for the ship a unit write assigns. */
+  private final ShipLockWait shipLockWait;
+
   /** Repository used to resolve a unit's {@link ShipType}. */
   private final ShipTypeRepository shipTypeRepository;
 
@@ -98,6 +102,9 @@ public class MissionStructureService {
 
   /** Publishes the mission notifications (REQ-MISSION-021…029). */
   private final MissionNotificationPublisher notificationPublisher;
+
+  /** Takes the owner's loadout choice back when a unit gets another ship. */
+  private final MissionChosenLoadouts chosenLoadouts;
 
   /**
    * Adds a unit (top-level team grouping) to a mission.
@@ -378,7 +385,8 @@ public class MissionStructureService {
 
   /**
    * Tells the owners when a unit's ship changed (REQ-HANGAR-005): the new ship's owner hears that
-   * the ship was assigned, the former ship's owner loses the assignment notice.
+   * the ship was assigned, the former ship's owner loses the assignment notice. The loadout chosen
+   * for the former ship goes (REQ-MISSION-040).
    *
    * @param mission the managed mission
    * @param unit the unit after the update
@@ -393,6 +401,7 @@ public class MissionStructureService {
       return;
     }
     if (previousShip != null) {
+      chosenLoadouts.shipLeft(unit.getId());
       notificationPublisher.shipUnassigned(unit.getId(), previousShip);
     }
     if (current != null) {
@@ -411,9 +420,12 @@ public class MissionStructureService {
    * @return the locked ship, as the lock read it
    * @throws de.greluc.krt.profit.basetool.backend.kernel.NotFoundException when the ship does not
    *     exist
+   * @throws de.greluc.krt.profit.basetool.backend.hangar.api.ShipsBusyException when another write
+   *     held the ship past the bound
    */
   private @NotNull Ship lockShip(@NotNull UUID shipId) {
-    return Entities.require(shipRepository.lockForAssignment(shipId), "Ship not found");
+    return Entities.require(
+        shipLockWait.bounded(() -> shipRepository.lockForAssignment(shipId)), "Ship not found");
   }
 
   /**

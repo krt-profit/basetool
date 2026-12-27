@@ -23,6 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -91,10 +92,12 @@ class StarmapStockStartupTest {
         .allMatch(AopUtils::isAopProxy)
         .extracting(MapStockSource::section)
         .containsExactlyInAnyOrder(MapStockSection.values());
-    MapStockSource first = sources.iterator().next();
-    assertThatExceptionOfType(CannotCreateTransactionException.class)
-        .isThrownBy(() -> first.read(UUID.randomUUID(), PageRequest.ofSize(1)));
-    verify(transactions).getTransaction(any());
+    for (MapStockSource source : sources) {
+      assertThatExceptionOfType(CannotCreateTransactionException.class)
+          .isThrownBy(() -> source.read(UUID.randomUUID(), PageRequest.ofSize(1)));
+      assertThatExceptionOfType(CannotCreateTransactionException.class).isThrownBy(source::places);
+    }
+    verify(transactions, times(2 * sources.size())).getTransaction(any());
   }
 
   /** Registers a source and a mock for each collaborator its constructor takes. */

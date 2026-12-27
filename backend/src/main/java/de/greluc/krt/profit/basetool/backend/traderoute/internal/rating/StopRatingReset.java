@@ -24,6 +24,7 @@ import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
 import de.greluc.krt.profit.basetool.backend.audit.api.TradeRouteAuditEventType;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingObject;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteLiveSync;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteProperties;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -46,16 +47,20 @@ public class StopRatingReset {
   private final StopRatingNames names;
   private final AuditRecorder auditRecorder;
   private final TradeRouteLiveSync liveSync;
+  private final TradeRouteProperties properties;
 
   /**
-   * Deletes the reports and tells each member whose list loses one; the aggregate follows with the
-   * next data version.
+   * Deletes the reports and tells each member whose list loses one; the aggregate is gone with the
+   * next read. How many reports there were is told and audited only when the least number of
+   * members for an aggregate had made them. A reset that finds none is audited as well, so that an
+   * entry without a number does not say whether anybody had reported (REQ-TRADE-125).
    *
    * @param object what the reports rate; it may have left the catalogue
-   * @return how many were removed
+   * @return how many were removed, or {@code null} when fewer members had reported or none
    */
+  @Nullable
   @Transactional
-  public int reset(@NotNull RatingObject object) {
+  public Integer reset(@NotNull RatingObject object) {
     List<UUID> members =
         reports.deleteAbout(
             object.scale().name(),
@@ -63,18 +68,18 @@ public class StopRatingReset {
             object.terminalId(),
             object.commodityId(),
             object.side() == null ? null : object.side().name());
-    int removed = members.size();
-    if (removed > 0) {
-      Set.copyOf(members).forEach(liveSync::reportsChanged);
-      UUID subject = object.placeId() == null ? object.terminalId() : object.placeId();
-      auditRecorder.record(
-          TradeRouteAuditEventType.STOP_RATINGS_RESET,
-          subject,
-          labelOf(object),
-          null,
-          detailsOf(object).with("removed", removed));
-    }
-    return removed;
+    Set<UUID> reporters = Set.copyOf(members);
+    reporters.forEach(liveSync::reportsChanged);
+    Integer told =
+        properties.ratings().minMembers().allowValue(reporters.size()) ? members.size() : null;
+    AuditDetails details = detailsOf(object);
+    auditRecorder.record(
+        TradeRouteAuditEventType.STOP_RATINGS_RESET,
+        object.placeId() == null ? object.terminalId() : object.placeId(),
+        labelOf(object),
+        null,
+        told == null ? details : details.with("removed", told));
+    return told;
   }
 
   @Nullable

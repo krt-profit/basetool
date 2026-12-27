@@ -29,6 +29,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -37,13 +38,15 @@ import org.jetbrains.annotations.NotNull;
 import org.springframework.stereotype.Component;
 
 /**
- * Opens a review case for every starmap object with an offered storage place whose player storage
- * the game no longer offers (REQ-P4K-088): the object left a complete starmap catalogue, or it has
+ * Opens a review case for every starmap object with an offered storage place that left the game or
+ * no longer offers player storage (REQ-P4K-088). The two are separate findings, so an admin's
+ * answer to one does not silence the other: the object left a complete starmap catalogue, or it has
  * neither a registration of its own nor a redirect to a known object, or its own registration is
  * hidden from players or holds impounded goods. A catalogue that does not state the registrations
  * completely tells only which objects left the game. A place whose object did is checked against
  * the new object it follows its station to, and raises no second case beside its station's
- * (REQ-P4K-116). An APPLY closes the cases it no longer finds among the objects it could check.
+ * (REQ-P4K-116). An APPLY closes the cases it no longer finds among the objects it could check or
+ * that carry no offered place.
  */
 @Component
 @RequiredArgsConstructor
@@ -52,8 +55,11 @@ public class P4kStoragePlaceReview {
   /** The kind the cases belong to. */
   private static final P4kKind KIND = P4kKind.STARMAP_OBJECT;
 
-  /** The reason this review owns. */
-  private static final P4kReviewReason REASON = P4kReviewReason.STORAGE_REGISTRATION_GONE;
+  /** The reason of an object the game has without player storage. */
+  private static final P4kReviewReason NO_STORAGE = P4kReviewReason.STORAGE_REGISTRATION_GONE;
+
+  /** The reason of an object that left the game. */
+  private static final P4kReviewReason NO_OBJECT = P4kReviewReason.STORAGE_PLACE_OBJECT_GONE;
 
   private final LocationRepository locationRepository;
   private final P4kRunResolvedCases runResolvedCases;
@@ -90,31 +96,68 @@ public class P4kStoragePlaceReview {
     places.moves().forEach(move -> objectById.put(move.placeId(), move.successor()));
     boolean storageStated = catalogue.head().isComplete(P4kCatalogue.STORAGE_REGISTRATIONS);
     Set<P4kRunResolvedCases.Found> found = new HashSet<>();
+    Set<UUID> offered = new HashSet<>();
     for (LocationReferenceDto place : locationRepository.findAllReference()) {
       StarmapObject object = objectById.get(place.id());
-      if (object == null || places.reviewed().contains(place.id())) {
+      if (object == null) {
         continue;
       }
-      UUID guid = object.getP4kUuid();
+      UUID guid = Objects.requireNonNull(context.getRows().p4kUuid(object));
+      offered.add(guid);
+      if (places.reviewed().contains(place.id())) {
+        continue;
+      }
       P4kStarmapObjectDto record = recordByGuid.get(guid);
-      if (record == null
-          ? absence.gone().contains(guid)
-          : storageStated && !offersStorage(record, tree)) {
-        found.add(new P4kRunResolvedCases.Found(guid, REASON));
+      boolean lost =
+          record == null
+              ? absence.gone().contains(guid)
+              : storageStated && isStorageRead(record) && !offersStorage(record, tree);
+      if (lost) {
+        P4kReviewReason reason = record == null ? NO_OBJECT : NO_STORAGE;
+        found.add(new P4kRunResolvedCases.Found(guid, reason));
         context
             .getReport()
             .review(
-                KIND, new P4kStoragePlaceRecord(object, place.name()), guid, REASON, place.id());
+                KIND,
+                new P4kStoragePlaceRecord(object, place.name(), context.getRows()),
+                guid,
+                reason,
+                place.id());
       }
     }
     if (context.isApply()) {
       runResolvedCases.settleWithin(
           KIND,
-          List.of(REASON),
+          List.of(NO_OBJECT),
           found,
-          guid -> recordByGuid.containsKey(guid) ? storageStated : absence.complete(),
+          guid -> !offered.contains(guid) || recordByGuid.containsKey(guid) || absence.complete(),
+          context.getNow());
+      runResolvedCases.settleWithin(
+          KIND,
+          List.of(NO_STORAGE),
+          found,
+          guid -> {
+            if (!offered.contains(guid)) {
+              return true;
+            }
+            P4kStarmapObjectDto record = recordByGuid.get(guid);
+            return record == null
+                ? absence.complete()
+                : storageStated && (isStorageRead(record) || offersStorage(record, tree));
+          },
           context.getNow());
     }
+  }
+
+  /**
+   * Whether the catalogue tells whether an object has a storage of its own and a redirect.
+   *
+   * @param record the object's catalogue record
+   * @return {@code false} when it states either and cannot give it
+   */
+  @Contract(pure = true)
+  private static boolean isStorageRead(@NotNull P4kStarmapObjectDto record) {
+    return !record.storage().keepsStored() && !record.storageInventoryGuid().keepsStored();
   }
 
   /**

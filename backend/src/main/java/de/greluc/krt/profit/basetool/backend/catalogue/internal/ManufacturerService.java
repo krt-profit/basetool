@@ -30,7 +30,6 @@ import de.greluc.krt.profit.basetool.backend.platform.api.CacheConfig;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
-import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -50,7 +49,7 @@ public class ManufacturerService {
   private final ManufacturerRepository manufacturerRepository;
   private final ManufacturerMapper manufacturerMapper;
   private final AuditRecorder auditRecorder;
-  private final CatalogueLiveSync catalogueLiveSync;
+  private final CatalogueChange catalogueChange;
 
   /**
    * Returns a cached, paged manufacturer list.
@@ -103,7 +102,6 @@ public class ManufacturerService {
    * @return the persisted manufacturer
    */
   @Transactional
-  @CacheEvict(cacheNames = CacheConfig.MANUFACTURERS_CACHE, allEntries = true)
   public Manufacturer updateManufacturerVisibility(@NotNull UUID id, boolean hidden) {
     Manufacturer manufacturer = requireManufacturer(id);
     manufacturer.setHidden(hidden);
@@ -114,7 +112,7 @@ public class ManufacturerService {
         null,
         AuditDetails.of("hidden", hidden));
     Manufacturer saved = manufacturerRepository.save(manufacturer);
-    catalogueLiveSync.announceAfterCommit();
+    catalogueChange.evictAndAnnounce(CacheConfig.MANUFACTURERS_CACHE);
     return saved;
   }
 }

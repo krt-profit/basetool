@@ -312,13 +312,13 @@ class LoadoutEquipmentServiceTest {
     assertThat(copied.paintItemId()).isEqualTo(parts.paint);
     assertThat(copied.buildVersion()).isEqualTo("4.4.0-live.1");
     assertThat(copied.equipmentVersion()).isZero();
-    loadouts.delete(member.getId(), copy.id());
+    loadouts.delete(member.getId(), copy.id(), null);
     assertThat(audits("LOADOUT_CREATED"))
         .extracting(row -> row.get("details"))
         .containsExactly("origin=CREATED entries=0", "origin=COPIED entries=2");
     assertThat(audits("LOADOUT_DELETED"))
         .extracting(row -> row.get("details"))
-        .containsExactly("entries=2");
+        .containsExactly("entries=2 shared=false missionChoices=0");
     assertThat(view()).isEqualTo(source);
   }
 

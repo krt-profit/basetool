@@ -38,7 +38,7 @@ import tools.jackson.databind.node.ObjectNode;
 
 /**
  * The synchronous upload gate accepts only a complete LIVE export of the reduced Basetool catalogue
- * of p4kx 0.5.6 or later that names its Build, within its size limits and the loadout row limit
+ * of p4kx 0.5.7 or later that names its Build, within its size limits and the loadout row limit
  * (REQ-P4K-001, REQ-P4K-002).
  */
 class P4kUploadGateTest {
@@ -236,8 +236,8 @@ class P4kUploadGateTest {
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"0.5.5", "0.5.2", "0.5.6-rc.1", "0.4.9", "0.5", "v0.5.6", ""})
-  void anExportOfAP4kxBefore056OrOfNoVersion_isRefusedAsSchemaVersion(String toolVersion) {
+  @ValueSource(strings = {"0.5.6", "0.5.2", "0.5.7-rc.1", "0.4.9", "0.5", "v0.5.7", ""})
+  void anExportOfAP4kxBefore057OrOfNoVersion_isRefusedAsSchemaVersion(String toolVersion) {
     ObjectNode root = P4kTestCatalogues.tree();
     source(root).put("toolVersion", toolVersion);
 
@@ -253,7 +253,7 @@ class P4kUploadGateTest {
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"0.5.7", "0.6.0", "1.0.0+build.7"})
+  @ValueSource(strings = {"0.5.8", "0.6.0", "1.0.0+build.7"})
   void anExportOfALaterP4kx_isAccepted(String toolVersion) {
     ObjectNode root = P4kTestCatalogues.tree();
     source(root).put("toolVersion", toolVersion);

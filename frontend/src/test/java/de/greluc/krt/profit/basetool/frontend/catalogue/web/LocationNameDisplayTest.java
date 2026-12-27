@@ -121,10 +121,10 @@ class LocationNameDisplayTest {
     String html = render(Locale.GERMAN);
 
     assertThat(html)
-        .containsPattern("class=\"cell-title\">KRT-Hauptlager<")
+        .containsPattern("class=\"cell-title\"><span class=\"place-name\"><span>KRT-Hauptlager<")
         .containsPattern("data-testid=\"location-p4k-name\"[^>]*>New Babbage<")
         .doesNotContain(">Neu-Babbage<")
-        .containsPattern("class=\"cell-title\">Freies Lager<");
+        .containsPattern("class=\"cell-title\"><span class=\"place-name\"><span>Freies Lager<");
     assertThat(html.split("data-testid=\"location-p4k-name\"", -1)).hasSize(2);
   }
 
@@ -144,7 +144,7 @@ class LocationNameDisplayTest {
     String html = render(Locale.ENGLISH);
 
     assertThat(html)
-        .containsPattern("class=\"cell-title\">KRT-Hauptlager<")
+        .containsPattern("class=\"cell-title\"><span class=\"place-name\"><span>KRT-Hauptlager<")
         .containsPattern("data-testid=\"location-p4k-name\"[^>]*>New Babbage<")
         .doesNotContain(">Neu-Babbage<");
   }

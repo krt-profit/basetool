@@ -19,6 +19,8 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.web;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.awaitility.Awaitility.await;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
@@ -36,7 +38,12 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipVehicleKind;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobBudget;
 import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -45,6 +52,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -64,6 +72,9 @@ class RouteJobsControllerTest {
   @Autowired private UserRepository users;
   @Autowired private ShipTypeRepository shipTypes;
   @Autowired private SystemSettings settings;
+  @Autowired private JobBudget budget;
+  @Autowired private Clock clock;
+  @Autowired private JdbcTemplate jdbc;
 
   private MockMvc mockMvc;
   private UUID member;
@@ -84,7 +95,7 @@ class RouteJobsControllerTest {
   }
 
   @Test
-  void aSearchIsAcceptedAsAJobItsMemberCanFollow() throws Exception {
+  void aSearchIsAcceptedAsAJobItsMemberCanFollow_andIsNotAudited() throws Exception {
     String id =
         JsonPath.read(
             search(member, "{\"ships\":[{\"shipTypeId\":\"%s\"}]}".formatted(shipType))
@@ -115,6 +126,10 @@ class RouteJobsControllerTest {
         .perform(get(PATH + "/" + id).with(as(member(), "ROLE_KRT_MEMBER")))
         .andExpect(status().isNotFound())
         .andExpect(jsonPath("$.code").value("TRADE_ROUTE_JOB_EXPIRED"));
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT count(*) FROM audit_event WHERE actor_user_id = ?", Long.class, member))
+        .isZero();
   }
 
   @Test
@@ -180,13 +195,32 @@ class RouteJobsControllerTest {
   @Test
   void theBudgetOfAMemberEndsWithARetryTime() throws Exception {
     String unknownShip = "{\"ships\":[{\"shipTypeId\":\"%s\"}]}".formatted(new UUID(0, 0));
-    await()
-        .pollInSameThread()
-        .untilAsserted(() ->
-            search(member, unknownShip)
-                .andExpect(status().isTooManyRequests())
-                .andExpect(jsonPath("$.code").value("TRADE_ROUTE_BUDGET_EXCEEDED"))
-                .andExpect(header().exists("Retry-After")));
+    ResultActions answer;
+    Instant minute;
+    do {
+      minute = thisMinute();
+      spendTheBudget();
+      answer = search(member, unknownShip);
+    } while (!minute.equals(thisMinute()));
+
+    answer
+        .andExpect(status().isTooManyRequests())
+        .andExpect(jsonPath("$.code").value("TRADE_ROUTE_BUDGET_EXCEEDED"))
+        .andExpect(header().exists("Retry-After"));
+  }
+
+  /** Names the clock minute, whose end gives every member a new budget. */
+  private Instant thisMinute() {
+    return clock.instant().truncatedTo(ChronoUnit.MINUTES);
+  }
+
+  private void spendTheBudget() {
+    assertThatExceptionOfType(TradeRouteProblemException.class)
+        .isThrownBy(() -> {
+          while (true) {
+            budget.spend(member);
+          }
+        });
   }
 
   @Test

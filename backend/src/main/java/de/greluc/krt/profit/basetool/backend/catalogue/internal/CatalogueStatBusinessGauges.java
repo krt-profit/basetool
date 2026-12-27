@@ -23,7 +23,9 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueMetricNames;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemStatRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemStatSource;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemWeaponModeRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutSlotKind;
 import de.greluc.krt.profit.basetool.backend.platform.api.BusinessGaugeSource;
+import de.greluc.krt.profit.basetool.backend.platform.api.BusinessGauges;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.util.EnumMap;
@@ -37,7 +39,8 @@ import org.springframework.stereotype.Component;
  * The gauges {@code basetool_catalogue_items_with_stats{source}}, the game items with a stored
  * blueprint stat base value per {@link GameItemStatSource} (REQ-OBS-023, ADR-0342), and {@code
  * basetool_catalogue_weapons_with_fire_modes}, the game items with a stored fire mode that states a
- * projectile's or a beam's value (ADR-0449), and {@code
+ * projectile's or a beam's value (ADR-0449), {@code basetool_catalogue_weapons_several_fire_modes},
+ * the ship guns with more than one fire mode (REQ-OBS-030), and {@code
  * basetool_catalogue_weapon_projectile_modes{flight_distance}}, the fire-mode entries stating a
  * projectile's damage by whether they state its flight distance, and {@code
  * basetool_catalogue_items_with_facts}, the game items with a stored item fact (REQ-P4K-111), and
@@ -59,6 +62,8 @@ public class CatalogueStatBusinessGauges implements BusinessGaugeSource {
       new EnumMap<>(GameItemStatSource.class);
 
   private final AtomicLong weaponsWithFireModes = new AtomicLong();
+
+  private final AtomicLong weaponsWithSeveralFireModes = new AtomicLong();
 
   private final AtomicLong projectileModesWithFlightDistance = new AtomicLong();
 
@@ -82,6 +87,10 @@ public class CatalogueStatBusinessGauges implements BusinessGaugeSource {
             weaponsWithFireModes,
             AtomicLong::doubleValue)
         .register(registry);
+    BusinessGauges.countGauge(
+        registry,
+        CatalogueMetricNames.CATALOGUE_WEAPONS_SEVERAL_FIRE_MODES,
+        weaponsWithSeveralFireModes);
     registerProjectileModes(
         registry, CatalogueMetricNames.FLIGHT_DISTANCE_STATED, projectileModesWithFlightDistance);
     registerProjectileModes(
@@ -120,6 +129,9 @@ public class CatalogueStatBusinessGauges implements BusinessGaugeSource {
     itemsWithStats.forEach(
         (source, holder) -> holder.set(gameItemStatRepository.countItemsWithStatsBySource(source)));
     weaponsWithFireModes.set(gameItemWeaponModeRepository.countWeapons());
+    weaponsWithSeveralFireModes.set(
+        gameItemWeaponModeRepository.countWeaponsWithSeveralFireModes(
+            LoadoutSlotKind.WEAPON_GUN.getPortType()));
     projectileModesWithFlightDistance.set(
         gameItemWeaponModeRepository.countProjectileModesWithFlightDistance());
     projectileModesWithoutFlightDistance.set(

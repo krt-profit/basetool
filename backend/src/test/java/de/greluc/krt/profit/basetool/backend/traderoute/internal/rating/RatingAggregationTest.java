@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal.rating;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import de.greluc.krt.profit.basetool.backend.support.BoundProperties;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingAggregate;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingObject;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingShare;
@@ -32,6 +33,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -47,7 +49,7 @@ class RatingAggregationTest {
       RatingObject.availability(new UUID(1, 2), new UUID(1, 3), TradeSide.PURCHASE);
 
   private final RatingAggregation aggregation =
-      new RatingAggregation(new TradeRouteProperties.MinMembers(3, 3, 2));
+      new RatingAggregation(new TradeRouteProperties.MinMembers(1, 1));
 
   @Test
   void tenReportsOfOneMemberWeighLikeOneReportOfAnother() {
@@ -90,18 +92,33 @@ class RatingAggregationTest {
   }
 
   @Test
-  void anAggregateIsConclusiveFromItsLeastNumberOfMembers() {
-    List<RatingReport> two = List.of(report(ONE, PLACE, 4, 0, 1), report(TWO, PLACE, 4, 0, 1));
-    List<RatingReport> three = new ArrayList<>(two);
-    three.add(report(new UUID(0, 3), PLACE, 4, 0, 1));
+  void everyScaleHasAnAggregateFromThreeMembersOnAndItsDistributionFromFive() {
+    RatingAggregation limited =
+        new RatingAggregation(
+            BoundProperties.defaults(TradeRouteProperties.class).ratings().minMembers());
+    List<RatingObject> objects = List.of(PLACE, RatingObject.bugs(new UUID(1, 2)), ORE);
+    List<RatingReport> reports = new ArrayList<>();
+    List<Integer> withValue = new ArrayList<>();
+    List<Integer> withDistribution = new ArrayList<>();
 
-    assertThat(rate(PLACE, two).conclusive()).isFalse();
-    assertThat(rate(PLACE, two).value()).isEqualByComparingTo("4");
-    assertThat(rate(PLACE, three).conclusive()).isTrue();
-    assertThat(
-            rate(ORE, List.of(report(ONE, ORE, 100, 0, 1), report(TWO, ORE, 50, 0, 1)))
-                .conclusive())
-        .isTrue();
+    for (int members = 1; members <= 6; members++) {
+      for (RatingObject object : objects) {
+        int value = object.scale().steps().getFirst();
+        reports.add(report(new UUID(0, members), object, value, 0, 1));
+        reports.add(report(new UUID(0, members), object, value, 1, 1));
+      }
+      Map<RatingObject, RatingAggregate> found = limited.of(reports, NOW).byObject();
+      for (RatingAggregate rating : found.values()) {
+        assertThat(rating.members()).isEqualTo(members);
+        withValue.add(members);
+        if (rating.distribution() != null) {
+          withDistribution.add(members);
+        }
+      }
+    }
+
+    assertThat(withValue).containsExactly(3, 3, 3, 4, 4, 4, 5, 5, 5, 6, 6, 6);
+    assertThat(withDistribution).containsExactly(5, 5, 5, 6, 6, 6);
   }
 
   @Test
@@ -139,7 +156,7 @@ class RatingAggregationTest {
   }
 
   private static BigDecimal shareOf(RatingAggregate rating, int value) {
-    return rating.distribution().stream()
+    return Objects.requireNonNull(rating.distribution()).stream()
         .filter(share -> share.value() == value)
         .findFirst()
         .orElseThrow()

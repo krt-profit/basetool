@@ -20,12 +20,15 @@
 package de.greluc.krt.profit.basetool.frontend.traderoute.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.frontend.kernel.security.FrontendAuthHelperService;
+import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -34,13 +37,21 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.core.oidc.user.OidcUser;
+import org.springframework.ui.ExtendedModelMap;
 
-/** Unit tests of {@link TradeRouteNavigationAdvice}: who asks for the switch and what it shows. */
+/**
+ * Unit tests of {@link TradeRouteNavigationAdvice}: who asks for the switch, when the navigation
+ * shows the route tool and whose flight the bar follows (REQ-TRADE-161, REQ-TRADE-168).
+ */
 @ExtendWith(MockitoExtension.class)
 class TradeRouteNavigationAdviceTest {
 
+  private static final String MEMBER = new UUID(0, 1).toString();
+
   @Mock private TradeRouteFeatureState featureState;
 
+  private final ExtendedModelMap model = new ExtendedModelMap();
   private TradeRouteNavigationAdvice advice;
 
   @BeforeEach
@@ -55,12 +66,24 @@ class TradeRouteNavigationAdviceTest {
 
   @ParameterizedTest
   @ValueSource(strings = {"ROLE_KRT_MEMBER", "ROLE_ADMIN"})
-  void aMemberSeesThePagesWhileTheToolIsOn(String authority) {
+  void aMemberSeesThePagesAndHearsTheirOwnRoomWhileTheToolIsOn(String authority) {
     signIn(authority);
-    when(featureState.enabled()).thenReturn(true, false);
+    when(featureState.enabled()).thenReturn(true);
 
-    assertThat(advice.tradeRoutesEnabled(new MockHttpServletRequest())).isTrue();
-    assertThat(advice.tradeRoutesEnabled(new MockHttpServletRequest())).isFalse();
+    expose(member());
+
+    assertThat(model).containsEntry("tradeRoutesEnabled", true);
+    assertThat(String.valueOf(model.get("flightTopic"))).endsWith(MEMBER);
+  }
+
+  @Test
+  void aSwitchedOffToolShowsNeitherPagesNorBar() {
+    signIn("ROLE_KRT_MEMBER");
+    when(featureState.enabled()).thenReturn(false);
+
+    expose(mock(OidcUser.class));
+
+    assertNothingShown();
   }
 
   @ParameterizedTest
@@ -68,13 +91,36 @@ class TradeRouteNavigationAdviceTest {
   void anAccountTheBackendRefusesNeverAsksForTheSwitch(String authority) {
     signIn(authority);
 
-    assertThat(advice.tradeRoutesEnabled(new MockHttpServletRequest())).isFalse();
+    expose(mock(OidcUser.class));
 
+    assertNothingShown();
     verifyNoInteractions(featureState);
+  }
+
+  @Test
+  void anAnonymousCallerNeverAsksForTheSwitch() {
+    expose(null);
+
+    assertNothingShown();
+    verifyNoInteractions(featureState);
+  }
+
+  private void assertNothingShown() {
+    assertThat(model).containsEntry("tradeRoutesEnabled", false).containsEntry("flightTopic", null);
   }
 
   private static void signIn(String authority) {
     SecurityContextHolder.getContext()
         .setAuthentication(new TestingAuthenticationToken("user", "pw", authority));
+  }
+
+  private static OidcUser member() {
+    OidcUser user = mock(OidcUser.class);
+    when(user.getSubject()).thenReturn(MEMBER);
+    return user;
+  }
+
+  private void expose(OidcUser principal) {
+    advice.exposeTradeRoutes(new MockHttpServletRequest(), principal, model);
   }
 }

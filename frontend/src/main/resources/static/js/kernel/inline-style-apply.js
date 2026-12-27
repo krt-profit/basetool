@@ -10,7 +10,7 @@
  *
  * @param {ParentNode} root subtree to scan (defaults to the whole document)
  */
-function applyWidths(root) {
+export function applyWidths(root) {
     const scope = root && typeof root.querySelectorAll === 'function' ? root : document;
     scope.querySelectorAll('[data-krtm-width]').forEach((el) => {
         const n = parseFloat(el.getAttribute('data-krtm-width') || '');

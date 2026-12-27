@@ -55,6 +55,9 @@ public class Share {
   @Column(name = "target_id", nullable = false, updatable = false)
   private UUID targetId;
 
+  @Column(name = "owner_id", nullable = false, updatable = false)
+  private UUID ownerId;
+
   /**
    * Reads the row as the code and what it opens.
    *
@@ -63,5 +66,15 @@ public class Share {
   @NotNull
   OpenedShare opened() {
     return new OpenedShare(new ShareCode(code), new ShareTarget(kind, targetId));
+  }
+
+  /**
+   * Returns the id, which no other share of the target ever has.
+   *
+   * @return the id
+   */
+  @NotNull
+  UUID shareId() {
+    return id;
   }
 }

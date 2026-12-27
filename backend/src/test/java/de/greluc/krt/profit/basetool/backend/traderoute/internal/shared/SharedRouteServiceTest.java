@@ -110,7 +110,7 @@ class SharedRouteServiceTest {
             List.of(1, 8),
             false,
             new RouteShipDrive(
-                UUID.randomUUID(), DriveSource.LOADOUT, true, Set.of(), TestDrives.BEACON));
+                UUID.randomUUID(), DriveSource.LOADOUT, true, Set.of(), TestDrives.BEACON, null));
     RouteBase source =
         JobsForSaving.ended(
             jobs,
@@ -312,7 +312,9 @@ class SharedRouteServiceTest {
         .filteredOn(event ->
             event.getEventType() == TradeRouteAuditEventType.TRADE_ROUTES_PURGED_ON_USER_DELETION)
         .singleElement()
-        .satisfies(event -> assertThat(event.getDetails()).isEqualTo("savedRoutes=1 shares=1"));
+        .satisfies(event ->
+            assertThat(event.getDetails())
+                .isEqualTo("savedRoutes=1 shares=1 unitRoutesUncredited=0"));
   }
 
   /** Lets the other member open a share and save what they see as their own route. */

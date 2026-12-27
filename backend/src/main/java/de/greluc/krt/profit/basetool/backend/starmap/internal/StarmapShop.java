@@ -42,7 +42,7 @@ import org.jetbrains.annotations.Unmodifiable;
  * linked to a commodity terminal belongs to the place's trade.
  *
  * @param id the terminal, or the shop without one
- * @param name its name
+ * @param name the name members read
  * @param kind the kind of the game's shop, e.g. {@code WEAPON}, or {@code null}
  * @param terminalKind what its terminal is for, or {@code null} without one
  * @param shopIds the game's shops that belong to it
@@ -53,6 +53,12 @@ record StarmapShop(
     @Nullable String kind,
     @Nullable MapTerminalKind terminalKind,
     @NotNull @Unmodifiable List<UUID> shopIds) {
+
+  /** The order of the shops of a place, the same on every read. */
+  private static final Comparator<StarmapShop> BY_NAME =
+      Comparator.comparing(StarmapShop::name, String.CASE_INSENSITIVE_ORDER)
+          .thenComparing(StarmapShop::name)
+          .thenComparing(StarmapShop::id);
 
   /** Copies the list. */
   StarmapShop {
@@ -89,9 +95,21 @@ record StarmapShop(
             })
             .map(shop ->
                 new StarmapShop(shop.id(), shop.name(), shop.kind(), null, List.of(shop.id())));
-    return Stream.concat(terminals, others)
-        .sorted(Comparator.comparing(StarmapShop::name, String.CASE_INSENSITIVE_ORDER))
-        .toList();
+    return Stream.concat(terminals, others).sorted(BY_NAME).toList();
+  }
+
+  /**
+   * Whether a shop's items are listed.
+   *
+   * @param terminal the kind of its shown terminal, or {@code null} without one
+   * @return {@code true} unless its terminal trades commodities, fuel or vehicles
+   */
+  static boolean listsItems(@Nullable MapTerminalKind terminal) {
+    return switch (terminal) {
+      case ITEM, REFINERY, OTHER -> true;
+      case COMMODITY, FUEL, VEHICLE_DEALER, VEHICLE_RENTAL -> false;
+      case null -> true;
+    };
   }
 
   /**

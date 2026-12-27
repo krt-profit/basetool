@@ -58,7 +58,8 @@ class HangarPageControllerReauthMvcTest {
                 new ParallelPageLoader(),
                 catalogs,
                 mock(HomeLocationPreferenceReader.class),
-                new LoanerGrantsLoader(client, new ParallelPageLoader())));
+                new LoanerGrantsLoader(client, new ParallelPageLoader()),
+                mock(ShipLoadoutMarksLoader.class)));
     ReauthPageMvc.signInMember();
   }
 

@@ -171,6 +171,17 @@
         border-top: var(--border-hairline);
     }
 
+    .dash-place {
+        display: flex;
+        align-items: center;
+        padding-inline-end: var(--space-2);
+    }
+
+    .dash-place > .dash-link {
+        flex: 1;
+        min-width: 0;
+    }
+
     .dash-link {
         display: flex;
         flex-direction: column;

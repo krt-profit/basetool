@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal;
 
+import de.greluc.krt.profit.basetool.backend.traderoute.api.KindMinutes;
 import org.jetbrains.annotations.NotNull;
 
 /**

@@ -19,9 +19,12 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.api;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import lombok.With;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
@@ -43,6 +46,9 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param ahead how many computations run or wait before it, 0 once it began
  * @param improvements how many better results it published while it ran
  * @param result what it found, the best so far while it runs; {@code null} before the first find
+ * @param holdings which of the member's own things its figures come from; it stays in the backend
+ * @param ofFlight whether it changed the route of a flight, so that its result holds what was
+ *     really bought; it stays in the backend
  */
 public record RouteJob(
     @NotNull UUID id,
@@ -57,10 +63,13 @@ public record RouteJob(
     int vanished,
     int ahead,
     int improvements,
-    @Nullable TradeRouteResult result) {
+    @With @Nullable TradeRouteResult result,
+    @JsonIgnore @Schema(hidden = true) @NotNull MemberHoldings holdings,
+    @JsonIgnore @Schema(hidden = true) boolean ofFlight) {
 
-  /** Copies the ships. */
+  /** Copies the ships; the result tells no more about them than they do. */
   public RouteJob {
     ships = List.copyOf(ships);
+    result = result == null ? null : result.toldWith(ships);
   }
 }

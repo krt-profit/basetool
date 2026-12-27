@@ -22,7 +22,7 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
 import de.greluc.krt.profit.basetool.backend.audit.api.TradeRouteAuditEventType;
-import de.greluc.krt.profit.basetool.backend.platform.api.UserErasureParticipant;
+import de.greluc.krt.profit.basetool.backend.platform.api.PreparedUserErasureParticipant;
 import java.util.List;
 import java.util.Map;
 import java.util.NavigableMap;
@@ -42,11 +42,12 @@ import org.springframework.transaction.annotation.Transactional;
 @Component
 @RequiredArgsConstructor
 @Transactional(propagation = Propagation.MANDATORY)
-public class TradeRouteUserErasure implements UserErasureParticipant {
+public class TradeRouteUserErasure implements PreparedUserErasureParticipant {
 
   static final int POSITION = 27;
 
   private final List<MemberRoutes> routes;
+  private final MemberRouteLocks locks;
   private final AuditRecorder auditRecorder;
 
   @Override
@@ -57,6 +58,11 @@ public class TradeRouteUserErasure implements UserErasureParticipant {
   @Override
   public int position() {
     return POSITION;
+  }
+
+  @Override
+  public void prepareErasure(@NotNull UUID userId) {
+    locks.lock(List.of(userId));
   }
 
   /**

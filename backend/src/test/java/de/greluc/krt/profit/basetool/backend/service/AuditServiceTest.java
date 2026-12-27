@@ -53,6 +53,8 @@ import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -227,24 +229,24 @@ class AuditServiceTest {
     assertEquals(255, saved.getValue().getSubjectLabel().length());
   }
 
-  @Test
-  void purgeBefore_deletesDomainRowsAndRecordsPurgeMarker() {
+  @ParameterizedTest
+  @EnumSource
+  void purgeBefore_deletesDomainRowsAndRecordsPurgeMarker(AuditDomain domain) {
     Instant before = Instant.parse("2026-01-01T00:00:00Z");
     when(authHelperService.currentUserId()).thenReturn(Optional.empty());
-    when(auditEventRepository.deleteByDomainAndOccurredAtBefore(AuditDomain.REFINERY, before))
-        .thenReturn(7);
+    when(auditEventRepository.deleteByDomainAndOccurredAtBefore(domain, before)).thenReturn(7);
     when(auditEventRepository.save(any(AuditEvent.class)))
         .thenAnswer(invocation -> invocation.getArgument(0));
 
-    int deleted = auditService.purgeBefore(AuditDomain.REFINERY, before);
+    int deleted = auditService.purgeBefore(domain, before);
 
     assertEquals(7, deleted);
-    verify(auditEventRepository).deleteByDomainAndOccurredAtBefore(AuditDomain.REFINERY, before);
+    verify(auditEventRepository).deleteByDomainAndOccurredAtBefore(domain, before);
     ArgumentCaptor<AuditEvent> saved = ArgumentCaptor.forClass(AuditEvent.class);
     verify(auditEventRepository).save(saved.capture());
     AuditEvent marker = saved.getValue();
-    assertEquals(RefineryAuditEventType.REFINERY_AUDIT_PURGED, marker.getEventType());
-    assertEquals(AuditDomain.REFINERY, marker.getDomain());
+    assertEquals(domain.name() + "_AUDIT_PURGED", marker.getEventType().name());
+    assertEquals(domain, marker.getDomain());
     assertTrue(marker.getDetails().contains("deleted=7"), "details carry the deleted count");
     assertTrue(marker.getDetails().contains("before="), "details carry the cutoff");
   }

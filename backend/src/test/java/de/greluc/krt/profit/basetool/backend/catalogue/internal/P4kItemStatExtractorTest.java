@@ -25,6 +25,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintStatProperty;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.P4kRecordCorrections;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStatGap;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStatSource;
@@ -195,7 +196,7 @@ class P4kItemStatExtractorTest {
                 P4kStatSource.SUIT_ARMOR, UNENCRYPTED,
                 P4kStatSource.DAMAGE_RESISTANCE, ENCRYPTED));
 
-    assertThat(P4kItemStatExtractor.origins(stats))
+    assertThat(P4kItemStatExtractor.read(stats, P4kRecordCorrections.NONE).origins())
         .containsExactlyInAnyOrderEntriesOf(
             Map.of(
                 BlueprintStatProperty.WEAPON_DAMAGE, ENCRYPTED,
@@ -208,12 +209,14 @@ class P4kItemStatExtractorTest {
   @Test
   void aMiningBeamsDamage_takesTheOriginOfTheActions_andAValueWithoutOneIsEncrypted() {
     assertThat(
-            P4kItemStatExtractor.origins(
-                withOrigins(stats(ARC_GUN), Map.of(P4kStatSource.WEAPON_ACTIONS, UNENCRYPTED))))
+            P4kItemStatExtractor.read(
+                    withOrigins(stats(ARC_GUN), Map.of(P4kStatSource.WEAPON_ACTIONS, UNENCRYPTED)),
+                    P4kRecordCorrections.NONE)
+                .origins())
         .containsExactlyEntriesOf(Map.of(BlueprintStatProperty.WEAPON_DAMAGE, UNENCRYPTED));
-    assertThat(P4kItemStatExtractor.origins(stats(ARC_GUN)))
+    assertThat(P4kItemStatExtractor.read(stats(ARC_GUN), P4kRecordCorrections.NONE).origins())
         .containsExactlyEntriesOf(Map.of(BlueprintStatProperty.WEAPON_DAMAGE, ENCRYPTED));
-    assertThat(P4kItemStatExtractor.origins(null)).isEmpty();
+    assertThat(P4kItemStatExtractor.read(null, P4kRecordCorrections.NONE).origins()).isEmpty();
   }
 
   @Test

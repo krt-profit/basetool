@@ -4785,24 +4785,172 @@ scenario_keycloak_line_change_waits_for_force() {
   rm -rf "${tmp}"
 }
 
-scenario_keycloak_unit_without_a_resolved_image_is_refused() {
-  echo "Scenario: a keycloak unit on the project image is refused when the target has no Keycloak digest"
+# A converged host whose keycloak unit runs the project's image, with a release that has one deployed.
+keycloak_lookup_host() {
+  setup_host "$1"
+  podman_units "$1"
+  sed -i "s#^Image=placeholder\$#Image=${KC_IMAGE}:stable#" "${T_UNIT_DIR}/keycloak.container"
+  write_marker "${PMARKER}|${KDIG_A}"
+  mapfile -t T_LOOKUP_FAKE < <(
+    podman_env
+    podman_converged_env
+    keycloak_converged_env "${KDIG_A}"
+  )
+}
+
+assert_no_state_file() {
+  if [[ ! -e "${T_STATE_DIR}/$1" ]]; then
+    record 1 "$2"
+  else
+    record 0 "$2 ($1 exists)"
+  fi
+}
+
+scenario_keycloak_lookup_that_fails_once_is_waited_out() {
+  echo "Scenario: one failed lookup of the Keycloak image on a converged host changes and reports nothing; a lasting one fails the deploy until the lookup works again"
   local tmp rc=0
   tmp="$(mktmp)"
-  setup_host "${tmp}"
-  podman_units "${tmp}"
-  sed -i "s#^Image=placeholder\$#Image=${KC_IMAGE}:stable#" "${T_UNIT_DIR}/keycloak.container"
-  write_marker "${PMARKER_OLD}"
-  mapfile -t pod < <(podman_env)
-  mapfile -t conv < <(podman_converged_env)
-  run_deploy -- "${pod[@]}" "${conv[@]}" || rc=$?
-  assert_exit 1 "$rc" "unresolved: the release is refused"
+  keycloak_lookup_host "${tmp}"
+  run_deploy -- "${T_LOOKUP_FAKE[@]}" || rc=$?
+  assert_exit 0 "$rc" "lookup fails once: the tick is no failure"
+  assert_contains "${KC_IMAGE}:stable is not resolvable" "lookup fails once: the log names the image"
+  assert_no_docker "podman pull" "lookup fails once: nothing is pulled"
+  assert_no_apply "lookup fails once: nothing is started"
+  assert_no_deploy_stamp basetool_deploy_last_failure_timestamp "lookup fails once: no failure is stamped"
+  rc=0
+  run_deploy -- "${T_LOOKUP_FAKE[@]}" "FAKE_REMOTE_KEYCLOAK=${KDIG_A}" || rc=$?
+  assert_exit 0 "$rc" "lookup works again: the tick succeeds"
+  assert_no_state_file keycloak-unresolved.since "lookup works again: the next failed one starts a new wait"
+
+  printf '%d %s\n' "$(($(date +%s) - 1000))" "${PMARKER}" >"${T_STATE_DIR}/keycloak-unresolved.since"
+  rc=0
+  run_deploy -- "${T_LOOKUP_FAKE[@]}" || rc=$?
+  assert_exit 1 "$rc" "lookup keeps failing: the run fails"
   assert_contains "PRE-FLIGHT: the keycloak unit runs ${KC_IMAGE}, but ${KC_IMAGE}:stable is not resolvable" \
-    "unresolved: the refusal names the image"
-  assert_no_docker "podman pull" "unresolved: nothing is pulled"
-  assert_no_docker "systemctl --user stop" "unresolved: nothing is stopped"
-  assert_no_apply "unresolved: nothing is started"
-  assert_no_pin backend "unresolved: no digest pin is written"
+    "lookup keeps failing: the refusal names the image"
+  assert_no_docker "podman pull" "lookup keeps failing: nothing is pulled"
+  assert_no_docker "systemctl --user stop" "lookup keeps failing: nothing is stopped"
+  assert_no_apply "lookup keeps failing: nothing is started"
+  assert_no_pin backend "lookup keeps failing: no digest pin is written"
+  assert_failure_metric "lookup keeps failing: the failure is stamped"
+  rc=0
+  run_deploy -- "${T_LOOKUP_FAKE[@]}" "FAKE_REMOTE_KEYCLOAK=${KDIG_A}" || rc=$?
+  assert_exit 0 "$rc" "lookup recovered: the tick succeeds"
+  assert_contains "already at target digests" "lookup recovered: ...with nothing to do"
+  assert_no_deploy_stamp basetool_deploy_last_failure_timestamp "lookup recovered: the failure is no longer reported"
+  rm -rf "${tmp}"
+}
+
+scenario_failure_of_an_incompletely_resolved_target_ends_with_the_next_good_tick() {
+  echo "Scenario: a failure whose target lacks the config or the provider JAR belongs to the deployed release and ends once everything resolves; one with another app image does not"
+  local tmp rc=0 missing
+  tmp="$(mktmp)"
+  keycloak_lookup_host "${tmp}"
+  T_LOOKUP_FAKE+=("BASETOOL_COSIGN_VERIFY_ATTEMPTS=1")
+  for missing in CONFIG KCSPI; do
+    rc=0
+    run_deploy -- "${T_LOOKUP_FAKE[@]}" "FAKE_REMOTE_KEYCLOAK=${KDIG_A}" "FAKE_REMOTE_${missing}=" "FAKE_COSIGN_RC=1" || rc=$?
+    assert_exit 1 "$rc" "${missing} and signature lookup fail: the run fails"
+    assert_failure_metric "${missing} and signature lookup fail: the failure is stamped"
+    run_deploy -- "${T_LOOKUP_FAKE[@]}" "FAKE_REMOTE_KEYCLOAK=${KDIG_A}" || true
+    assert_no_deploy_stamp basetool_deploy_last_failure_timestamp "${missing} and signature lookup fail: the next good tick ends the report"
+  done
+
+  local without_config="${PMARKER%|*|*}||${PMARKER##*|}"
+  printf '%d %s\n' "$(($(date +%s) - 1000))" "${without_config}" >"${T_STATE_DIR}/keycloak-unresolved.since"
+  rc=0
+  run_deploy -- "${T_LOOKUP_FAKE[@]}" "FAKE_REMOTE_CONFIG=" || rc=$?
+  assert_exit 1 "$rc" "config and Keycloak lookups keep failing: the run fails"
+  assert_failure_metric "config and Keycloak lookups keep failing: the failure is stamped"
+  run_deploy -- "${T_LOOKUP_FAKE[@]}" "FAKE_REMOTE_KEYCLOAK=${KDIG_A}" || true
+  assert_no_deploy_stamp basetool_deploy_last_failure_timestamp "config and Keycloak lookups keep failing: the next good tick ends the report"
+
+  run_deploy -- "${T_LOOKUP_FAKE[@]}" "FAKE_REMOTE_KEYCLOAK=${KDIG_A}" "FAKE_REMOTE_CONFIG=" \
+    "FAKE_REMOTE_INGEST=$(hexdig 1ce9)" "FAKE_COSIGN_RC=1" || true
+  run_deploy -- "${T_LOOKUP_FAKE[@]}" "FAKE_REMOTE_KEYCLOAK=${KDIG_A}" || true
+  assert_failure_metric "another ingest image, config not resolved: the report stays"
+
+  for missing in CONFIG KCSPI KEYCLOAK; do
+    rm -f "${T_STATE_DIR}/deploy-failure.target" "${T_STATE_DIR}/textfile/deploy.prom" "${T_STATE_DIR}/failed.digests"
+    run_deploy -- "${T_LOOKUP_FAKE[@]}" "FAKE_REMOTE_KEYCLOAK=${KDIG_A}" "FAKE_REMOTE_${missing}=$(hexdig 07e4)" "FAKE_COSIGN_RC=1" || true
+    run_deploy -- "${T_LOOKUP_FAKE[@]}" "FAKE_REMOTE_KEYCLOAK=${KDIG_A}" || true
+    assert_failure_metric "another ${missing} digest, resolved: the report stays"
+  done
+  rm -rf "${tmp}"
+}
+
+scenario_wait_that_cannot_be_recorded_fails_the_run() {
+  echo "Scenario: a target that would be waited out fails the run when the start of the wait cannot be recorded"
+  local tmp rc=0
+  tmp="$(mktmp)"
+  keycloak_lookup_host "${tmp}"
+  mkdir "${T_STATE_DIR}/keycloak-unresolved.since"
+  run_deploy -- "${T_LOOKUP_FAKE[@]}" || rc=$?
+  assert_exit 1 "$rc" "Keycloak wait not recorded: the run fails"
+  assert_contains "FATAL: ${T_STATE_DIR}/keycloak-unresolved.since cannot be written" "Keycloak wait not recorded: the message names the file"
+  assert_contains "Make it writable or remove it, then: deploy.sh --force" "Keycloak wait not recorded: the message names the command that repeats the run"
+  assert_failure_metric "Keycloak wait not recorded: the failure is stamped"
+  rm -rf "${tmp}"
+
+  tmp="$(mktmp)"
+  setup_host "${tmp}"
+  write_marker "sha256:backend-old|${DIG_FRONTEND}|${DIG_INGEST}|${DIG_CONFIG}|${DIG_KCSPI}"
+  mkdir "${T_STATE_DIR}/mixed-release.since"
+  mapfile -t fake < <(converged_env)
+  rc=0
+  run_deploy -- "${fake[@]}" "FAKE_REV_FRONTEND=rev-two" || rc=$?
+  assert_exit 1 "$rc" "mixed set, wait not recorded: the run fails"
+  assert_contains "FATAL: ${T_STATE_DIR}/mixed-release.since cannot be written" "mixed set, wait not recorded: the message names the file"
+  assert_contains "Make it writable or remove it, then: deploy.sh --force" "mixed set, wait not recorded: the message names the command that repeats the run"
+  assert_failure_metric "mixed set, wait not recorded: the failure is stamped"
+  rm -rf "${tmp}"
+
+  tmp="$(mktmp)"
+  install_only_host "${tmp}"
+  printf '[Container]\nContainerName=keycloak\nImage=%s:stable\n' "${KC_IMAGE}" >"${T_BUNDLE}/quadlet/systemd/keycloak.container"
+  mkdir "${T_STATE_DIR}/keycloak-unresolved.since"
+  rc=0
+  run_deploy -- "${T_INSTALL_FAKE[@]}" || rc=$?
+  assert_exit 1 "$rc" "new bundle, wait not recorded: the run fails"
+  assert_contains "Make it writable or remove it, then: deploy.sh --force" "new bundle, wait not recorded: the message names the command that repeats the run"
+  rmdir "${T_STATE_DIR}/keycloak-unresolved.since"
+  run_deploy -- "${T_INSTALL_FAKE[@]}" || true
+  assert_contains "in backoff window" "new bundle, wait not recorded: the next tick does not retry"
+  run_deploy --force -- "${T_INSTALL_FAKE[@]}" || true
+  assert_contains "is not resolvable — waiting for it" "new bundle, wait not recorded: the named command does"
+  rm -rf "${tmp}"
+}
+
+scenario_keycloak_lookup_fails_for_a_new_config_bundle() {
+  echo "Scenario: the Keycloak image of a release with a new config bundle does not resolve: waited out, then refused; --install-only is refused at once and reports nothing"
+  local tmp rc=0
+  tmp="$(mktmp)"
+  install_only_host "${tmp}"
+  printf '[Container]\nContainerName=keycloak\nImage=%s:stable\n' "${KC_IMAGE}" >"${T_BUNDLE}/quadlet/systemd/keycloak.container"
+  run_deploy -- "${T_INSTALL_FAKE[@]}" "FAKE_REMOTE_KCSPI=$(hexdig 5b9)" "FAKE_KCSPI_JAR=NEW jar" || rc=$?
+  assert_exit 0 "$rc" "new bundle, first sighting: the tick is no failure"
+  assert_contains "keycloak-spi changed → staging" "new bundle, first sighting: the provider JAR was staged"
+  assert_contains "${KC_IMAGE}:stable is not resolvable" "new bundle, first sighting: the log names the image"
+  assert_file_says "${T_COMPOSE_DIR}/docker/edge/nginx.conf" "N edge" "new bundle, first sighting: the live config tree is untouched"
+  assert_no_state_file keycloak-spi-stage.jar "new bundle, first sighting: no staged JAR is left"
+  assert_no_state_file failed.digests "new bundle, first sighting: no backoff is recorded"
+  assert_no_deploy_stamp basetool_deploy_last_failure_timestamp "new bundle, first sighting: no failure is stamped"
+
+  rm -f "${T_STATE_DIR}/keycloak-unresolved.since"
+  rc=0
+  run_deploy --install-only -- "${T_INSTALL_FAKE[@]}" || rc=$?
+  assert_exit 1 "$rc" "new bundle, --install-only: refused at once"
+  assert_contains "PRE-FLIGHT: the keycloak unit runs ${KC_IMAGE}" "new bundle, --install-only: the refusal says why"
+  assert_no_deploy_stamp basetool_deploy_last_failure_timestamp "new bundle, --install-only: no failure is stamped"
+  assert_no_state_file failed.digests "new bundle, --install-only: no backoff is recorded"
+  assert_hold no "new bundle, --install-only: the timer is not held"
+
+  printf '%d %s\n' "$(($(date +%s) - 1000))" "${MARKER_INSTALLED}" >"${T_STATE_DIR}/keycloak-unresolved.since"
+  rc=0
+  run_deploy -- "${T_INSTALL_FAKE[@]}" || rc=$?
+  assert_exit 1 "$rc" "new bundle, lasting: the release is refused"
+  assert_failure_metric "new bundle, lasting: the failure is stamped"
+  assert_file_says "${T_COMPOSE_DIR}/docker/edge/nginx.conf" "N edge" "new bundle, lasting: the live config tree is untouched"
   rm -rf "${tmp}"
 }
 
@@ -4853,11 +5001,622 @@ scenario_keycloak_reapply_reads_the_sixth_field() {
   rm -rf "${tmp}"
 }
 
+STOPPED_APPLICATIONS="FAKE_NOT_LOADED_UNITS=frontend ingest backend backend-migrate keycloak"
+NO_APPLICATION_CONTAINERS=("FAKE_PS_backend=" "FAKE_PS_frontend=" "FAKE_PS_ingest=")
+MARKER_INSTALLED="${DIG_BACKEND_NEXT}|${DIG_FRONTEND}|${DIG_INGEST}|${DIG_CONFIG_NEXT}|${DIG_KCSPI}"
+
+install_only_host() {
+  reapply_host "$1"
+  seed_release_tree "${T_BUNDLE}" "N+1"
+  printf '%s\n' frontend ingest backend keycloak >"${T_DOWN}"
+  mapfile -t T_INSTALL_FAKE < <(spi_env)
+  T_INSTALL_FAKE+=("${NO_APPLICATION_CONTAINERS[@]}" "${STOPPED_APPLICATIONS}" "FAKE_CONFIG_BUNDLE=${T_BUNDLE}"
+    "FAKE_REMOTE_BACKEND=${DIG_BACKEND_NEXT}" "FAKE_REMOTE_CONFIG=${DIG_CONFIG_NEXT}")
+}
+
+assert_hold() {
+  local want="$1" desc="$2" got=no
+  [[ -e "${T_STATE_DIR}/install-only.hold" ]] && got=yes
+  if [[ "${got}" == "${want}" ]]; then
+    record 1 "${desc}"
+  else
+    record 0 "${desc} (hold present: ${got}, expected ${want})"
+  fi
+}
+
+assert_untouched_units() {
+  assert_count '^systemctl --user (start|restart|stop) ' 0 "$1"
+}
+
+scenario_install_only_installs_a_release_and_starts_nothing() {
+  echo "Scenario: --install-only --tag installs everything of the release, records it, and starts nothing; the timer waits until --reapply has applied it"
+  local tmp rc=0
+  tmp="$(mktmp)"
+  install_only_host "${tmp}"
+  echo "Environment=REDEFINED=1" >>"${T_BUNDLE}/quadlet/systemd/edge.container"
+  echo "Environment=REDEFINED=1" >>"${T_BUNDLE}/quadlet/systemd/backend.container"
+  printf '%s 3 %d\n' "${MARKER_INSTALLED}" "$(date +%s)" >"${T_STATE_DIR}/failed.digests"
+  run_deploy --tag 1.2.3 --install-only -- "${T_INSTALL_FAKE[@]}" || rc=$?
+  assert_exit 0 "$rc" "install only: the run succeeds"
+  assert_docker "basetool-backend:1.2.3" "install only: the given tag is resolved"
+  assert_docker "cosign verify ghcr.io/krt-profit/basetool-backend@${DIG_BACKEND_NEXT}" "install only: its signatures are verified"
+  assert_docker "podman pull --quiet ghcr.io/krt-profit/basetool-backend@${DIG_BACKEND_NEXT}" "install only: its images are pulled"
+  assert_file_says "${T_COMPOSE_DIR}/docker/edge/nginx.conf" "N+1 edge" "install only: its config tree is live"
+  assert_file_says "${T_COMPOSE_DIR}/keycloak/providers/keycloak-spi.jar" "NEW jar" "install only: its provider JAR is live"
+  assert_pin_binds backend "${DIG_BACKEND_NEXT}" "install only: its digests are pinned"
+  assert_docker "systemctl --user daemon-reload" "install only: systemd knows the installed units"
+  assert_before "podman pull" "systemctl --user daemon-reload" "install only: ...once everything is in place"
+  assert_untouched_units "install only: no unit is started, restarted or stopped"
+  assert_marker "${MARKER_INSTALLED}" "install only: last-deployed.digests names the installed release"
+  assert_failed_record "${MARKER_INSTALLED}" 3 "install only: a release in backoff is installed, and its record stays"
+  assert_contains "nothing was started" "install only: the log says so"
+  assert_contains "deploy.sh --reapply" "install only: ...and how to go on"
+  assert_no_deploy_stamp basetool_deploy_last_success_timestamp "install only: no success is stamped"
+  assert_health_stamp basetool_deploy_last_stack_healthy_timestamp no "install only: no healthy stack is stamped"
+  assert_hold yes "install only: the timer is held"
+
+  : >"${T_DOCKER_LOG}"
+  rc=0
+  run_deploy -- "${T_INSTALL_FAKE[@]}" || rc=$?
+  assert_exit 0 "$rc" "held, same release: the tick exits 0"
+  assert_contains "--install-only has run on this host and no release has been applied since" "held, same release: the log says why it does nothing"
+  assert_untouched_units "held, same release: the missing containers are not brought back"
+
+  : >"${T_DOCKER_LOG}"
+  rc=0
+  run_deploy -- "${T_INSTALL_FAKE[@]}" "FAKE_REMOTE_BACKEND=${DIG_BACKEND}" || rc=$?
+  assert_exit 0 "$rc" "held, another release promoted: the tick exits 0"
+  assert_no_docker "podman pull" "held, another release promoted: it is not deployed"
+  assert_untouched_units "held, another release promoted: nothing is started"
+  assert_marker "${MARKER_INSTALLED}" "held, another release promoted: the record still names the installed one"
+
+  : >"${T_DOCKER_LOG}"
+  : >"${T_DOWN}.starts"
+  rc=0
+  run_deploy --reapply -- "${T_INSTALL_FAKE[@]}" || rc=$?
+  assert_exit 0 "$rc" "applied: --reapply succeeds"
+  assert_starts frontend 1 "applied: frontend is started"
+  assert_starts ingest 1 "applied: ingest is started"
+  assert_docker "systemctl --user restart edge.service" "applied: the edge, which ran on through the install, gets its new definition"
+  assert_docker "systemctl --user stop acme.service" "applied: ...and so does acme, whose mounted files changed"
+  assert_count '^systemctl --user (stop|restart) .*(frontend|ingest|backend|keycloak)\.service' 0 \
+    "applied: a unit that was stopped during the install is only started"
+  assert_nothing_down "applied: the stack is up"
+  assert_marker "${MARKER_INSTALLED}" "applied: the record names the installed release"
+  assert_health_stamp basetool_deploy_last_stack_healthy_timestamp yes "applied: the healthy heartbeat is stamped"
+  assert_hold no "applied: the timer runs again"
+  rm -rf "${tmp}"
+}
+
+scenario_install_only_of_the_deployed_release_keeps_the_anchors() {
+  echo "Scenario: --install-only of the release the host already records re-delivers it and rotates no rollback anchor"
+  local tmp rc=0
+  tmp="$(mktmp)"
+  install_only_host "${tmp}"
+  seed_release_tree "${T_BUNDLE}" "N"
+  echo "half of another release" >"${T_COMPOSE_DIR}/docker/edge/nginx.conf"
+  run_deploy --install-only -- "${T_INSTALL_FAKE[@]}" "FAKE_REMOTE_BACKEND=${DIG_BACKEND}" \
+    "FAKE_REMOTE_CONFIG=${DIG_CONFIG}" || rc=$?
+  assert_exit 0 "$rc" "install the deployed release: the run succeeds"
+  assert_file_says "${T_COMPOSE_DIR}/docker/edge/nginx.conf" "N edge" "install the deployed release: its config is delivered again"
+  assert_file_says "${T_COMPOSE_DIR}/keycloak/providers/keycloak-spi.jar" "NEW jar" "install the deployed release: ...and its provider JAR"
+  assert_anchors_keep_previous "install the deployed release"
+  assert_untouched_units "install the deployed release: nothing is started"
+  assert_marker "${MARKER}" "install the deployed release: the record is unchanged"
+  assert_hold yes "install the deployed release: the timer is held"
+
+  : >"${T_DOCKER_LOG}"
+  rc=0
+  mapfile -t fake < <(spi_env)
+  run_deploy --reapply -- "${fake[@]}" "FAKE_CONFIG_BUNDLE=${T_BUNDLE}" || rc=$?
+  assert_exit 0 "$rc" "services started by hand: --reapply succeeds"
+  assert_hold no "services started by hand: ...and ends the hold"
+  rm -rf "${tmp}"
+}
+
+scenario_install_only_hold_lets_only_a_reapply_start_something() {
+  echo "Scenario: while the hold exists --force and --tag are refused, a check and another install are not, and only --reapply starts the stack"
+  local tmp rc=0 args
+  tmp="$(mktmp)"
+  install_only_host "${tmp}"
+  run_deploy --tag 1.2.3 --install-only -- "${T_INSTALL_FAKE[@]}" || rc=$?
+  assert_exit 0 "$rc" "held: the release is installed"
+  : >"${T_DOCKER_LOG}"
+  for args in "--force" "--tag stable" "--tag 1.2.4 --force"; do
+    rc=0
+    # shellcheck disable=SC2086
+    run_deploy ${args} -- "${T_INSTALL_FAKE[@]}" "FAKE_REMOTE_BACKEND=${DIG_BACKEND}" || rc=$?
+    assert_exit 1 "$rc" "held, ${args}: refused"
+    assert_contains "deploy.sh --reapply" "held, ${args}: the refusal names the command that starts the installed release"
+    assert_contains "deploy.sh --tag <ref> --install-only" "held, ${args}: ...and the one that installs another"
+  done
+  assert_no_docker "podman login" "held, refused: the registry is not contacted"
+  assert_untouched_units "held, refused: nothing is started"
+  assert_marker "${MARKER_INSTALLED}" "held, refused: the record still names the installed release"
+  assert_hold yes "held, refused: the hold stays"
+
+  for args in "--check-only" "--check-only --force" "--check-only --tag 1.2.4"; do
+    rc=0
+    # shellcheck disable=SC2086
+    run_deploy ${args} -- "${T_INSTALL_FAKE[@]}" || rc=$?
+    assert_exit 0 "$rc" "held, ${args}: allowed"
+    assert_contains "check-only: would be refused" "held, ${args}: says that the run itself would not start"
+  done
+  assert_untouched_units "held, checked: nothing is started"
+
+  rc=0
+  run_deploy --tag 1.2.4 --install-only -- "${T_INSTALL_FAKE[@]}" "FAKE_REMOTE_BACKEND=${DIG_BACKEND}" || rc=$?
+  assert_exit 0 "$rc" "held: another release can be installed"
+  assert_pin_binds backend "${DIG_BACKEND}" "held: ...and its digests are pinned"
+  assert_untouched_units "held: ...and nothing is started"
+  assert_hold yes "held: ...and the hold stays"
+  rm -rf "${tmp}"
+}
+
+scenario_install_only_that_fails_halfway_still_restarts_what_ran_on() {
+  echo "Scenario: a first --install-only of the recorded release fails after its files changed; the second finds them equal, and --reapply still restarts the units that ran on"
+  local tmp rc=0
+  tmp="$(mktmp)"
+  install_only_host "${tmp}"
+  T_INSTALL_FAKE+=("FAKE_REMOTE_BACKEND=${DIG_BACKEND}" "FAKE_REMOTE_CONFIG=${DIG_CONFIG}")
+  echo "Environment=REDEFINED=1" >>"${T_BUNDLE}/quadlet/systemd/edge.container"
+  echo "Environment=REDEFINED=1" >>"${T_BUNDLE}/quadlet/systemd/backend.container"
+  run_deploy --install-only -- "${T_INSTALL_FAKE[@]}" "FAKE_PULL_RC=1" || rc=$?
+  assert_exit 1 "$rc" "halfway: the first install fails"
+  assert_hold yes "halfway: the timer is held"
+  if [[ "$(sort "${T_STATE_DIR}/install-only.hold" | tr '\n' ' ')" == "acme edge " ]]; then
+    record 1 "halfway: the hold lists the units that run on, and no stopped one"
+  else
+    record 0 "halfway: the hold lists the units that run on, and no stopped one (it says: $(tr '\n' ' ' <"${T_STATE_DIR}/install-only.hold"))"
+  fi
+  rc=0
+  run_deploy --install-only -- "${T_INSTALL_FAKE[@]}" || rc=$?
+  assert_exit 0 "$rc" "halfway: the second install succeeds"
+  assert_contains "[acme edge] still run on their old definition" "halfway: ...and names the units that ran on"
+
+  : >"${T_DOCKER_LOG}"
+  rc=0
+  run_deploy --reapply -- "${T_INSTALL_FAKE[@]}" || rc=$?
+  assert_exit 0 "$rc" "halfway: --reapply succeeds"
+  assert_docker "systemctl --user restart edge.service" "halfway: the edge gets its new definition"
+  assert_docker "systemctl --user stop acme.service" "halfway: ...and so does acme"
+  assert_hold no "halfway: the hold ends"
+  rm -rf "${tmp}"
+}
+
+scenario_install_only_names_the_command_that_goes_on() {
+  echo "Scenario: a failed install or a failed --reapply under the hold names the command that repeats it, and promises no automatic retry"
+  local tmp rc=0
+  tmp="$(mktmp)"
+  install_only_host "${tmp}"
+  run_deploy --tag 1.2.3 --install-only -- "${T_INSTALL_FAKE[@]}" "FAKE_PULL_RC=1" || rc=$?
+  assert_exit 1 "$rc" "failed install: the run fails"
+  assert_contains "repeat it with: deploy.sh --tag 1.2.3 --install-only" "failed install: the log names the command"
+  assert_excludes "--force retries now" "failed install: ...and not a plain --force"
+  assert_excludes "the next attempt backs off" "failed install: ...and promises no retry"
+
+  rc=0
+  run_deploy --tag 1.2.3 --install-only -- "${T_INSTALL_FAKE[@]}" || rc=$?
+  assert_exit 0 "$rc" "repeated: the install succeeds"
+  rc=0
+  run_deploy --reapply -- "${T_INSTALL_FAKE[@]}" "FAKE_PULL_RC=1" || rc=$?
+  assert_exit 1 "$rc" "failed --reapply: the run fails"
+  assert_contains "repeat it with: deploy.sh --reapply" "failed --reapply: the log names the command"
+  assert_excludes "the next automatic attempt" "failed --reapply: ...and promises no retry"
+  assert_hold yes "failed --reapply: the timer is still held"
+  rm -rf "${tmp}"
+
+  tmp="$(mktmp)"
+  install_only_host "${tmp}"
+  echo "Volume=${tmp}/not-there:/data" >>"${T_BUNDLE}/quadlet/systemd/backend.container"
+  rc=0
+  run_deploy --tag 1.2.3 --install-only -- "${T_INSTALL_FAKE[@]}" || rc=$?
+  assert_exit 1 "$rc" "missing mount source: refused"
+  assert_contains "then: deploy.sh --tag 1.2.3 --install-only" "missing mount source: the refusal names the command"
+  assert_hold no "missing mount source: nothing was changed, so the timer is not held"
+  assert_no_deploy_stamp basetool_deploy_last_failure_timestamp "missing mount source: no failure is stamped"
+  if [[ ! -e "${T_STATE_DIR}/failed.digests" ]]; then
+    record 1 "missing mount source: ...and no backoff is recorded"
+  else
+    record 0 "missing mount source: ...and no backoff is recorded"
+  fi
+
+  rm -f "${T_STATE_DIR}/last-deployed.digests"
+  : >"${T_STATE_DIR}/install-only.hold"
+  rc=0
+  run_deploy --reapply -- "${T_INSTALL_FAKE[@]}" || rc=$?
+  assert_exit 1 "$rc" "nothing installed yet: --reapply is refused"
+  assert_contains "deploy.sh --tag <ref> --install-only" "nothing installed yet: the refusal names the command that is allowed"
+  rm -rf "${tmp}"
+}
+
+scenario_install_only_with_other_host_scripts_needs_force() {
+  echo "Scenario: --install-only of a release built with other host scripts is refused without a hold, keeps an earlier one, and names --force instead of the old scripts"
+  local tmp rc=0 dir
+  tmp="$(mktmp)"
+  install_only_host "${tmp}"
+  dir="${tmp}/host-scripts"
+  seed_host_scripts "${dir}"
+  write_script_manifest "${dir}" "${T_BUNDLE}/host-scripts.sha256"
+  echo "a newer order" >>"${dir}/deploy.sh"
+  T_INSTALL_FAKE+=("BASETOOL_HOST_SCRIPTS_DIR=${dir}")
+  run_deploy --tag 1.2.3 --install-only -- "${T_INSTALL_FAKE[@]}" || rc=$?
+  assert_exit 1 "$rc" "other host scripts: refused"
+  assert_contains "HOST SCRIPTS: [deploy.sh]" "other host scripts: the refusal names them"
+  assert_contains "deploy.sh --tag 1.2.3 --install-only --force" "other host scripts: ...and the command that installs anyway"
+  assert_excludes "the next tick then applies the release" "other host scripts: ...and promises no tick"
+  assert_excludes "Install that release's scripts first" "other host scripts: ...and does not ask for the old release's scripts"
+  assert_file_says "${T_COMPOSE_DIR}/docker/edge/nginx.conf" "N edge" "other host scripts: nothing is changed"
+  assert_hold no "other host scripts: the timer is not held"
+  assert_no_deploy_stamp basetool_deploy_last_failure_timestamp "other host scripts: no failure is stamped"
+  assert_excludes "install the scripts of that release" "other host scripts: ...and nothing advises installing the old ones"
+
+  echo "edge" >"${T_STATE_DIR}/install-only.hold"
+  rc=0
+  run_deploy --tag 1.2.3 --install-only -- "${T_INSTALL_FAKE[@]}" || rc=$?
+  assert_exit 1 "$rc" "other host scripts, held before: refused"
+  assert_file_says "${T_STATE_DIR}/install-only.hold" "edge" "other host scripts, held before: the hold stays as it was"
+
+  rc=0
+  run_deploy --tag 1.2.3 --install-only --force -- "${T_INSTALL_FAKE[@]}" || rc=$?
+  assert_exit 0 "$rc" "other host scripts, --force: installed"
+  assert_contains "host scripts: WARN deploy.sh differs" "other host scripts, --force: the difference is logged"
+  assert_excludes "install the scripts of that release" "other host scripts, --force: ...without the advice to install the old ones"
+  rc=0
+  run_deploy --reapply -- "${T_INSTALL_FAKE[@]}" || rc=$?
+  assert_exit 1 "$rc" "other host scripts, --reapply: refused"
+  assert_contains "deploy.sh --reapply --force" "other host scripts, --reapply: the refusal names the command"
+  assert_no_deploy_stamp basetool_deploy_last_failure_timestamp "other host scripts, --reapply: no failure is stamped"
+  assert_health_stamp basetool_deploy_last_health_restart_failed_timestamp no "other host scripts, --reapply: ...and no failed restart either"
+  assert_excludes "install the scripts of that release" "other host scripts, --reapply: ...and the old ones are not advised"
+  rm -rf "${tmp}"
+}
+
+scenario_install_only_of_a_mixed_release_is_no_success() {
+  echo "Scenario: --install-only of a set that is not one release installs nothing and says so with exit 1"
+  local tmp rc=0
+  tmp="$(mktmp)"
+  install_only_host "${tmp}"
+  run_deploy --install-only -- "${T_INSTALL_FAKE[@]}" "FAKE_REV_FRONTEND=rev-two" || rc=$?
+  assert_exit 1 "$rc" "mixed set: refused"
+  assert_contains "frontend is built from rev-two" "mixed set: the refusal names the image"
+  assert_contains "nothing was installed" "mixed set: ...and says that nothing was installed"
+  assert_excludes "the next tick retries" "mixed set: ...and promises no tick"
+  assert_no_docker "podman pull" "mixed set: nothing is pulled"
+  assert_marker "${MARKER}" "mixed set: the record is unchanged"
+  assert_hold no "mixed set: the timer is not held"
+  assert_no_deploy_stamp basetool_deploy_last_failure_timestamp "mixed set: no failure is stamped"
+  rm -rf "${tmp}"
+}
+
+scenario_install_only_on_a_new_host() {
+  echo "Scenario: --install-only on a host that never had a release installs its units and pins and records it"
+  local tmp rc=0
+  tmp="$(mktmp)"
+  install_only_host "${tmp}"
+  rm -rf "${T_UNIT_DIR:?}"/* "${T_STATE_DIR:?}"/* "${T_COMPOSE_DIR:?}/quadlet" "${T_COMPOSE_DIR:?}/keycloak"
+  run_deploy --install-only -- "${T_INSTALL_FAKE[@]}" || rc=$?
+  assert_exit 0 "$rc" "new host: the run succeeds"
+  assert_unit_installed db-backend "new host: the database unit is installed"
+  assert_unit_installed backend "new host: ...and the backend's"
+  assert_pin_binds backend "${DIG_BACKEND_NEXT}" "new host: the digests are pinned"
+  assert_file_says "${T_COMPOSE_DIR}/keycloak/providers/keycloak-spi.jar" "NEW jar" "new host: the provider JAR is in place"
+  assert_untouched_units "new host: nothing is started"
+  assert_marker "${MARKER_INSTALLED}" "new host: the release is recorded"
+  rm -rf "${tmp}"
+}
+
+scenario_install_only_stops_only_a_retired_unit() {
+  echo "Scenario: a unit the installed release no longer names is stopped and removed; a unit that will not stop fails the install"
+  local tmp rc=0
+  tmp="$(mktmp)"
+  install_only_host "${tmp}"
+  rm -f "${T_BUNDLE}/quadlet/systemd/acme.container"
+  run_deploy --install-only -- "${T_INSTALL_FAKE[@]}" "FAKE_STOP_FAIL_UNITS=acme" || rc=$?
+  assert_exit 1 "$rc" "retired unit will not stop: the install fails"
+  assert_contains "[acme] could not be stopped" "retired unit will not stop: the log names it"
+  assert_marker "${MARKER}" "retired unit will not stop: the record still names the release before"
+
+  : >"${T_DOCKER_LOG}"
+  rc=0
+  run_deploy --install-only -- "${T_INSTALL_FAKE[@]}" || rc=$?
+  assert_exit 0 "$rc" "retired unit: the install succeeds"
+  assert_docker "systemctl --user stop acme.service" "retired unit: it is stopped"
+  assert_unit_gone acme "retired unit: its file is removed"
+  assert_count '^systemctl --user (start|restart) ' 0 "retired unit: nothing is started"
+  assert_count '^systemctl --user stop ' 1 "retired unit: nothing else is stopped"
+  rm -rf "${tmp}"
+}
+
+scenario_install_only_is_refused_before_anything_changes() {
+  echo "Scenario: --install-only is refused while an application runs, while a deploy holds the lock, with --reapply, and for a release that does not resolve completely"
+  local tmp rc=0
+  tmp="$(mktmp)"
+  install_only_host "${tmp}"
+  run_deploy --install-only -- "${T_INSTALL_FAKE[@]}" "FAKE_NOT_LOADED_UNITS=frontend ingest backend-migrate" || rc=$?
+  assert_exit 1 "$rc" "applications running: refused"
+  assert_contains "--install-only: [backend keycloak] not stopped" "applications running: the refusal names them"
+  assert_no_docker "podman login" "applications running: the registry is not contacted"
+  assert_hold no "applications running: the timer is not held"
+
+  rc=0
+  run_deploy --install-only -- "${T_INSTALL_FAKE[@]}" "FAKE_NOT_LOADED_UNITS=frontend ingest backend keycloak" || rc=$?
+  assert_exit 1 "$rc" "migration running: refused"
+  assert_contains "--install-only: [backend-migrate] not stopped" "migration running: the refusal names it"
+
+  rc=0
+  run_deploy --install-only --reapply -- "${T_INSTALL_FAKE[@]}" || rc=$?
+  assert_exit 1 "$rc" "with --reapply: refused"
+  assert_contains "cannot be combined with --reapply" "with --reapply: the refusal says why"
+
+  sed -i 's#\*basetool-keycloak-spi:\*) d=.*#*basetool-keycloak-spi:*) exit 1 ;;#' "${T_FAKE_BIN}/skopeo"
+  rc=0
+  run_deploy --install-only -- "${T_INSTALL_FAKE[@]}" || rc=$?
+  assert_exit 1 "$rc" "provider JAR not resolvable: refused"
+  assert_contains "basetool-keycloak-spi:stable" "provider JAR not resolvable: the refusal names it"
+  assert_file_says "${T_COMPOSE_DIR}/docker/edge/nginx.conf" "N edge" "refused: the live config tree is untouched"
+  assert_marker "${MARKER}" "refused: the record is unchanged"
+  assert_hold no "refused: the timer is not held"
+
+  printf '#!/usr/bin/env bash\nexit 1\n' >"${T_FAKE_BIN}/flock"
+  rc=0
+  run_deploy --install-only -- "${T_INSTALL_FAKE[@]}" || rc=$?
+  assert_exit 1 "$rc" "a deploy is running: an install that did not happen is no success"
+  assert_contains "another deploy is in progress" "a deploy is running: the refusal says why"
+  rc=0
+  run_deploy --reapply --force -- "${T_INSTALL_FAKE[@]}" || rc=$?
+  assert_exit 1 "$rc" "a deploy is running: a --reapply that did not happen is no success either"
+  assert_contains "then: deploy.sh --reapply --force" "a deploy is running: ...and the refusal names the command"
+  rc=0
+  run_deploy -- "${T_INSTALL_FAKE[@]}" || rc=$?
+  assert_exit 0 "$rc" "a deploy is running: a tick ends quietly"
+  assert_untouched_units "refused: nothing is started or stopped"
+  rm -rf "${tmp}"
+}
+
+scenario_install_only_that_fails_leaves_the_release_before_and_the_hold() {
+  echo "Scenario: an --install-only that fails puts the files of the release before back, starts nothing, and keeps the timer held"
+  local tmp rc=0
+  tmp="$(mktmp)"
+  install_only_host "${tmp}"
+  run_deploy --install-only -- "${T_INSTALL_FAKE[@]}" "FAKE_PULL_RC=1" || rc=$?
+  assert_exit 1 "$rc" "install fails: the run fails"
+  assert_contains "step 'pull the release images' failed" "install fails: the log names the step"
+  assert_file_says "${T_COMPOSE_DIR}/docker/edge/nginx.conf" "N edge" "install fails: the config tree is the one before"
+  assert_pin_binds backend "${DIG_BACKEND}" "install fails: ...and so is the pin"
+  assert_marker "${MARKER}" "install fails: the record still names the release before"
+  assert_untouched_units "install fails: nothing is started"
+  assert_hold yes "install fails: the timer is held"
+  assert_failure_metric "install fails: the failure is stamped"
+  rc=0
+  run_deploy -- "${T_INSTALL_FAKE[@]}" || rc=$?
+  assert_untouched_units "install fails: the next tick starts nothing either"
+
+  : >"${T_DOCKER_LOG}"
+  : >"${T_DOWN}.starts"
+  rc=0
+  mapfile -t fake < <(spi_env)
+  seed_release_tree "${T_BUNDLE}" "N"
+  run_deploy --reapply -- "${fake[@]}" "${NO_APPLICATION_CONTAINERS[@]}" "FAKE_CONFIG_BUNDLE=${T_BUNDLE}" || rc=$?
+  assert_exit 0 "$rc" "install fails, given up: --reapply succeeds"
+  assert_starts backend 1 "install fails, given up: the applications start again"
+  assert_pin_binds backend "${DIG_BACKEND}" "install fails, given up: ...on the release before"
+  assert_marker "${MARKER}" "install fails, given up: ...which the record names"
+  assert_hold no "install fails, given up: the hold ends"
+  assert_no_deploy_stamp basetool_deploy_last_failure_timestamp "install fails, given up: the failure is no longer reported"
+  rm -rf "${tmp}"
+}
+
+scenario_install_only_of_the_recorded_release_that_fails_keeps_its_files() {
+  echo "Scenario: an --install-only of the recorded release that fails keeps what it applied and reports a failed deploy, not a stack that cannot be restored"
+  local tmp rc=0
+  tmp="$(mktmp)"
+  install_only_host "${tmp}"
+  run_deploy --install-only -- "${T_INSTALL_FAKE[@]}" "FAKE_REMOTE_BACKEND=${DIG_BACKEND}" \
+    "FAKE_REMOTE_CONFIG=${DIG_CONFIG}" "FAKE_PULL_RC=1" || rc=$?
+  assert_exit 1 "$rc" "recorded release, install fails: the run fails"
+  assert_file_says "${T_COMPOSE_DIR}/docker/edge/nginx.conf" "N+1 edge" "recorded release, install fails: what was applied stays"
+  assert_contains "what was applied stays" "recorded release, install fails: ...and the log says so"
+  assert_contains "repeat it with: deploy.sh --install-only" "recorded release, install fails: ...and names the command"
+  assert_failure_metric "recorded release, install fails: the failure is stamped"
+  assert_health_stamp basetool_deploy_last_health_restart_failed_timestamp no "recorded release, install fails: no failed restart is stamped"
+  if [[ ! -e "${T_STATE_DIR}/reapply-failed.digests" ]]; then
+    record 1 "recorded release, install fails: no failed re-apply is recorded"
+  else
+    record 0 "recorded release, install fails: no failed re-apply is recorded"
+  fi
+  assert_hold yes "recorded release, install fails: the timer is held"
+  rm -rf "${tmp}"
+}
+
+scenario_install_only_hold_that_lists_a_stopped_or_no_unit() {
+  echo "Scenario: a unit the hold lists that is stopped by now is not re-defined again, and a hold that cannot be read is named"
+  local tmp rc=0
+  tmp="$(mktmp)"
+  install_only_host "${tmp}"
+  seed_release_tree "${T_BUNDLE}" "N"
+  printf '%s\n' edge backend >"${T_STATE_DIR}/install-only.hold"
+  run_deploy --install-only -- "${T_INSTALL_FAKE[@]}" "FAKE_REMOTE_BACKEND=${DIG_BACKEND}" \
+    "FAKE_REMOTE_CONFIG=${DIG_CONFIG}" || rc=$?
+  assert_exit 0 "$rc" "stopped unit in the hold: the install succeeds"
+  assert_contains "unit definitions [edge" "stopped unit in the hold: the running one is taken over"
+  assert_excludes "unit definitions [edge backend" "stopped unit in the hold: ...and the stopped one is not"
+
+  chmod 000 "${T_STATE_DIR}/install-only.hold"
+  rc=0
+  run_deploy --reapply -- "${T_INSTALL_FAKE[@]}" || rc=$?
+  chmod 600 "${T_STATE_DIR}/install-only.hold"
+  assert_exit 1 "$rc" "unreadable hold: refused"
+  assert_contains "FATAL: ${T_STATE_DIR}/install-only.hold cannot be read and written" "unreadable hold: the message names the file"
+  assert_contains "deploy.sh --reapply" "unreadable hold: ...and the command to repeat"
+  assert_health_stamp basetool_deploy_last_health_restart_failed_timestamp no "unreadable hold: no failed restart is stamped"
+  rm -rf "${tmp}"
+}
+
+scenario_install_only_of_another_database_image_needs_force() {
+  echo "Scenario: --install-only of a release with another PostgreSQL image is refused every time, records no operator gate, and installs with --force"
+  local tmp rc=0
+  tmp="$(mktmp)"
+  install_only_host "${tmp}"
+  echo "Image=docker.io/library/postgres:18.1" >>"${T_COMPOSE_DIR}/quadlet/systemd/db-backend.container"
+  echo "Image=docker.io/library/postgres:17.9" >>"${T_BUNDLE}/quadlet/systemd/db-backend.container"
+  for _ in 1 2; do
+    rc=0
+    run_deploy --install-only -- "${T_INSTALL_FAKE[@]}" || rc=$?
+    assert_exit 1 "$rc" "other database image: refused"
+    assert_contains "in the release: postgres:17.9" "other database image: the refusal names it"
+    assert_contains "deploy.sh --install-only --force" "other database image: ...and the command that installs it"
+    assert_hold no "other database image: the timer is not held"
+  done
+  rc=0
+  run_deploy --reapply -- "${T_INSTALL_FAKE[@]}" || rc=$?
+  assert_exit 1 "$rc" "other database image, --reapply: refused"
+  assert_contains "deploy.sh --reapply --force" "other database image, --reapply: the refusal names the command"
+  assert_file_says "${T_COMPOSE_DIR}/docker/edge/nginx.conf" "N edge" "other database image: nothing is changed"
+  if [[ ! -e "${T_STATE_DIR}/config-blocked.marker" && ! -e "${T_STATE_DIR}/textfile/deploy.prom" ]]; then
+    record 1 "other database image: no gate and no metric is recorded"
+  else
+    record 0 "other database image: no gate and no metric is recorded"
+  fi
+  rc=0
+  run_deploy --install-only --force -- "${T_INSTALL_FAKE[@]}" || rc=$?
+  assert_exit 0 "$rc" "other database image, --force: installed"
+  assert_marker "${MARKER_INSTALLED}" "other database image, --force: recorded"
+  rm -rf "${tmp}"
+}
+
+# Runs --install-only while directory $1 cannot be written and expects the refusal $2 without a trace.
+check_install_refused_for_unwritable() {
+  local dir="$1" needle="$2" rc=0
+  chmod 0555 "${dir}"
+  if [[ -w "${dir}" ]]; then
+    echo "  skip - this runner cannot make a directory unwritable (root, or a noacl mount)"
+    chmod 0755 "${dir}"
+    return 0
+  fi
+  run_deploy --install-only -- "${T_INSTALL_FAKE[@]}" || rc=$?
+  chmod 0755 "${dir}"
+  assert_exit 1 "$rc" "unwritable ${needle#PRE-FLIGHT: "${T_TMP}/"}: refused"
+  assert_contains "${needle}" "unwritable: ...the refusal names it"
+  assert_no_deploy_stamp basetool_deploy_last_failure_timestamp "unwritable: ...no failure is stamped"
+  assert_no_state_file failed.digests "unwritable: ...no backoff is recorded"
+  assert_hold no "unwritable: ...the timer is not held"
+  assert_file_says "${T_COMPOSE_DIR}/docker/edge/nginx.conf" "N edge" "unwritable: ...nothing was changed"
+}
+
+scenario_install_only_refused_for_an_unwritable_tree_reports_nothing() {
+  echo "Scenario: --install-only is refused without a failure for every place the config apply could not write"
+  T_TMP="$(mktmp)"
+  install_only_host "${T_TMP}"
+  mkdir -p "${T_BUNDLE}/env.d"
+  check_install_refused_for_unwritable "${T_COMPOSE_DIR}" "PRE-FLIGHT: ${T_COMPOSE_DIR} is not writable"
+  check_install_refused_for_unwritable "${T_UNIT_DIR}" "PRE-FLIGHT: ${T_UNIT_DIR} is not writable"
+  check_install_refused_for_unwritable "${T_CONFIG_DIR}" "PRE-FLIGHT: ${T_CONFIG_DIR}/env.d does not exist"
+  mkdir "${T_CONFIG_DIR}/env.d"
+  check_install_refused_for_unwritable "${T_CONFIG_DIR}/env.d" "PRE-FLIGHT: ${T_CONFIG_DIR}/env.d is not writable"
+  check_install_refused_for_unwritable "${T_COMPOSE_DIR}/docker/acme" "PRE-FLIGHT: ${T_COMPOSE_DIR}/docker/acme is not owned or not writable"
+  rm -r "${T_COMPOSE_DIR}/docker/acme"
+  check_install_refused_for_unwritable "${T_COMPOSE_DIR}/docker" "PRE-FLIGHT: ${T_COMPOSE_DIR}/docker is not writable"
+  rm -rf "${T_TMP}"
+}
+
+# Runs one tick for N+1 whose signature does not verify, so DeployFailed reports N+1.
+fail_next_release() {
+  run_deploy -- "$@" "FAKE_CONFIG_BUNDLE=${T_BUNDLE}" "FAKE_REMOTE_BACKEND=${DIG_BACKEND_NEXT}" "FAKE_COSIGN_RC=1" \
+    "BASETOOL_COSIGN_VERIFY_ATTEMPTS=1" || true
+  assert_failure_metric "a failed N+1 is reported"
+}
+
+scenario_reapply_ends_only_a_failure_of_its_own() {
+  echo "Scenario: a completed --reapply ends the reported failure of the release it applies, and leaves the one of a release that has not shipped"
+  local tmp rc=0
+  tmp="$(mktmp)"
+  reapply_host "${tmp}"
+  mapfile -t fake < <(spi_env)
+  fake+=("FAKE_CONFIG_BUNDLE=${T_BUNDLE}" "FAKE_KCSPI_JAR=OLD jar")
+  run_deploy --reapply -- "${fake[@]}" "FAKE_COSIGN_RC=1" "BASETOOL_COSIGN_VERIFY_ATTEMPTS=1" || rc=$?
+  assert_exit 1 "$rc" "own failure: a --reapply whose signature does not verify fails"
+  assert_failure_metric "own failure: ...and is reported"
+  rc=0
+  run_deploy --reapply -- "${fake[@]}" || rc=$?
+  assert_exit 0 "$rc" "own failure: the next --reapply succeeds"
+  assert_no_deploy_stamp basetool_deploy_last_failure_timestamp "own failure: ...and ends the report"
+
+  fail_next_release "${fake[@]}"
+  rc=0
+  run_deploy --reapply -- "${fake[@]}" || rc=$?
+  assert_exit 0 "$rc" "failure of N+1: --reapply of N succeeds"
+  assert_failure_metric "failure of N+1: it is still reported, since N+1 has not shipped"
+  run_deploy -- "${fake[@]}" || true
+  assert_failure_metric "failure of N+1: a tick that finds N in place does not end it either"
+  run_deploy --reapply -- "${fake[@]}" "FAKE_COSIGN_RC=1" "BASETOOL_COSIGN_VERIFY_ATTEMPTS=1" || true
+  run_deploy --reapply -- "${fake[@]}" || true
+  assert_failure_metric "failure of N+1: a failed --reapply of N in between does not hide it"
+
+  rm -f "${T_STATE_DIR}/deploy-failure.target"
+  run_deploy --reapply -- "${fake[@]}" || true
+  assert_failure_metric "a failure nobody noted the target of is left alone"
+  rm -rf "${tmp}"
+}
+
+scenario_restore_given_up_keeps_the_failure_reported_before_it() {
+  echo "Scenario: a failed --install-only that is given up leaves the failure of another release reported before the restore"
+  local tmp rc=0
+  tmp="$(mktmp)"
+  install_only_host "${tmp}"
+  seed_release_tree "${T_BUNDLE}" "N"
+  mapfile -t fake < <(spi_env)
+  fail_next_release "${fake[@]}" "${NO_APPLICATION_CONTAINERS[@]}"
+  run_deploy --tag 1.2.3 --install-only -- "${T_INSTALL_FAKE[@]}" "FAKE_REMOTE_BACKEND=${DIG_BACKEND_OLD}" "FAKE_PULL_RC=1" || true
+  assert_hold yes "given up: the failed install holds the timer"
+  run_deploy --reapply -- "${fake[@]}" "${NO_APPLICATION_CONTAINERS[@]}" "FAKE_CONFIG_BUNDLE=${T_BUNDLE}" || rc=$?
+  assert_exit 0 "$rc" "given up: --reapply starts the release before"
+  assert_hold no "given up: ...and ends the hold"
+  assert_failure_metric "given up: N+1 is still reported"
+  rm -rf "${tmp}"
+}
+
+scenario_install_only_check_changes_nothing() {
+  echo "Scenario: --check-only --install-only verifies the release under a running stack and changes nothing"
+  local tmp rc=0
+  tmp="$(mktmp)"
+  install_only_host "${tmp}"
+  run_deploy --install-only --check-only -- "${T_INSTALL_FAKE[@]}" "FAKE_NOT_LOADED_UNITS=" || rc=$?
+  assert_exit 0 "$rc" "check: the run succeeds"
+  assert_contains "check-only: would install the release and start nothing" "check: the log says what a run would do"
+  assert_contains "all signatures verified OK" "check: the signatures are verified"
+  assert_no_docker "podman pull" "check: nothing is pulled"
+  assert_marker "${MARKER}" "check: the record is unchanged"
+  assert_hold no "check: the timer is not held"
+  rm -rf "${tmp}"
+}
+
 scenario_keycloak_image_is_verified_pinned_and_pulled
 scenario_keycloak_line_change_waits_for_force
-scenario_keycloak_unit_without_a_resolved_image_is_refused
+scenario_keycloak_lookup_that_fails_once_is_waited_out
+scenario_failure_of_an_incompletely_resolved_target_ends_with_the_next_good_tick
+scenario_wait_that_cannot_be_recorded_fails_the_run
+scenario_keycloak_lookup_fails_for_a_new_config_bundle
 scenario_keycloak_rollback_drops_a_pin_the_previous_release_lacked
 scenario_keycloak_reapply_reads_the_sixth_field
+scenario_install_only_installs_a_release_and_starts_nothing
+scenario_install_only_of_the_deployed_release_keeps_the_anchors
+scenario_install_only_hold_lets_only_a_reapply_start_something
+scenario_install_only_that_fails_halfway_still_restarts_what_ran_on
+scenario_install_only_names_the_command_that_goes_on
+scenario_install_only_with_other_host_scripts_needs_force
+scenario_install_only_of_a_mixed_release_is_no_success
+scenario_install_only_on_a_new_host
+scenario_install_only_stops_only_a_retired_unit
+scenario_install_only_is_refused_before_anything_changes
+scenario_install_only_that_fails_leaves_the_release_before_and_the_hold
+scenario_install_only_of_the_recorded_release_that_fails_keeps_its_files
+scenario_install_only_hold_that_lists_a_stopped_or_no_unit
+scenario_install_only_of_another_database_image_needs_force
+scenario_install_only_refused_for_an_unwritable_tree_reports_nothing
+scenario_reapply_ends_only_a_failure_of_its_own
+scenario_restore_given_up_keeps_the_failure_reported_before_it
+scenario_install_only_check_changes_nothing
 
 echo
 if [[ "$tests_failed" -eq 0 ]]; then

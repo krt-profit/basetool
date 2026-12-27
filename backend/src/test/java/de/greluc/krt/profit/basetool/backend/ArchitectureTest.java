@@ -108,6 +108,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.UexClient;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.UexIdentityCensus;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.UexValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGuids;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kText;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.scwiki.ScWikiDimensionDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.scwiki.ScWikiItemDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.scwiki.ScWikiItemManufacturerDto;
@@ -129,9 +130,11 @@ import de.greluc.krt.profit.basetool.backend.hangar.api.ShipDto;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipOriginDto;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipPledgeDto;
+import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarAccessPolicy;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarFittedResetService;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarService;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarShipOrgUnitService;
+import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarUnitOverviewService;
 import de.greluc.krt.profit.basetool.backend.identity.api.PayoutPreference;
 import de.greluc.krt.profit.basetool.backend.identity.api.RejectedRegistrationRetentionProperties;
 import de.greluc.krt.profit.basetool.backend.identity.api.TermsConsentCheck;
@@ -256,10 +259,12 @@ import de.greluc.krt.profit.basetool.backend.privacy.internal.HandleErasureCover
 import de.greluc.krt.profit.basetool.backend.refinery.internal.RefineryOrderQueryService;
 import de.greluc.krt.profit.basetool.backend.refinery.internal.RefineryOrderService;
 import de.greluc.krt.profit.basetool.backend.refinery.internal.RefineryOrderStoreService;
+import de.greluc.krt.profit.basetool.backend.reputation.internal.ReputationUnitOverviewService;
 import de.greluc.krt.profit.basetool.backend.scope.api.AccessGateService;
 import de.greluc.krt.profit.basetool.backend.scope.api.OrgUnitStampingService;
 import de.greluc.krt.profit.basetool.backend.scope.api.OwnerScopeService;
 import de.greluc.krt.profit.basetool.backend.scope.api.RequestScopeResolver;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteLegPoint;
 import jakarta.persistence.Embeddable;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -567,6 +572,7 @@ class ArchitectureTest {
           JobOrderItemStockGroupDto.class,
           UexValues.class,
           P4kGuids.class,
+          P4kText.class,
           UserDto.class,
           UserDtoRedaction.class,
           UserReferenceDto.class);
@@ -1266,6 +1272,40 @@ class ArchitectureTest {
                 && "record".equals(call.getTarget().getName()));
   }
 
+  /** The unit overviews that take the scope widened for an OL member (REQ-HANGAR-003). */
+  static final Set<Class<?>> WIDENED_SCOPE_READERS =
+      Set.of(
+          HangarUnitOverviewService.class,
+          HangarAccessPolicy.class,
+          ReputationUnitOverviewService.class);
+
+  @Test
+  void onlyTheUnitOverviewsReadTheWidenedScope() {
+    assertThat(readersOfTheWidenedScope(CLASSES, RequestScopeResolver.class))
+        .as("classes that read the widened scope")
+        .containsExactlyInAnyOrderElementsOf(
+            WIDENED_SCOPE_READERS.stream().map(Class::getName).toList());
+  }
+
+  /**
+   * Names the classes that read the scope widened for an OL member, by a call or a method
+   * reference.
+   *
+   * @param classes the classes to look through
+   * @param scope the class that declares the scope
+   * @return their full names
+   */
+  static Set<String> readersOfTheWidenedScope(JavaClasses classes, Class<?> scope) {
+    String method = methodName(scope, "currentUnitOverviewScope");
+    return classes.stream()
+        .flatMap(type -> type.getAccessesFromSelf().stream())
+        .filter(access ->
+            access.getTargetOwner().isEquivalentTo(scope)
+                && method.equals(access.getTarget().getName()))
+        .map(access -> access.getOriginOwner().getFullName())
+        .collect(Collectors.toSet());
+  }
+
   @Test
   void everyExchangeControllerMethodCarriesTheExchangeGate() {
     DescribedPredicate<JavaMethod> selection = publicMethodsOf(EXCHANGE_RELAY_CONTROLLERS);
@@ -1421,6 +1461,27 @@ class ArchitectureTest {
     assertClassFloor(
         "theDisplayNameReaderReadsOnlyEnglishDisplayNames", CATALOGUE_DISPLAY_NAME_READER, 1);
     onlyEnglishDisplayNamesRule(CATALOGUE_DISPLAY_NAME_READER).check(CLASSES);
+  }
+
+  /** The exchange classes that serve trade routes. */
+  static final DescribedPredicate<JavaClass> TRADE_ROUTE_EXCHANGE =
+      DescribedPredicate.describe(
+          "exchange classes that serve trade routes",
+          javaClass ->
+              isInPackageTree(javaClass.getPackageName(), ROOT_PACKAGE + ".exchange")
+                  && (javaClass.getName().contains("TradeRoute")
+                      || javaClass.getName().contains("TradePlace")));
+
+  @Test
+  void tradeRouteExchangeReadsNoGameTextOfARoute() {
+    assertClassFloor("tradeRouteExchangeReadsNoGameTextOfARoute", TRADE_ROUTE_EXCHANGE, 6);
+    assertThat(
+            CLASSES.get(TradeRouteLegPoint.class).getFields().stream()
+                .filter(field -> field.isAnnotatedWith(GameText.class))
+                .map(JavaField::getName))
+        .as("the names of a place on the way are game texts (REQ-TXCH-006)")
+        .containsExactlyInAnyOrder("name", "nameDe");
+    outboundIntegrationsNeverReadAGameTextOrGameMediaRule(TRADE_ROUTE_EXCHANGE).check(CLASSES);
   }
 
   static ArchRule outboundIntegrationsNeverReadAGameTextOrGameMediaRule(

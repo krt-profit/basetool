@@ -23,8 +23,11 @@
  * knows nothing of the page.
  */
 
+import { distanceTo, runsThrough } from '/js/starmap/starmap-lines.js';
+
 /** @import { ScreenPoint } from '/js/starmap/starmap-frame.js' */
 /** @import { MapVector } from '/js/starmap/starmap-model.js' */
+/** @import { ScreenBox } from '/js/starmap/starmap-room.js' */
 
 /**
  * A part of a way.
@@ -180,4 +183,28 @@ export function pointAlong(points, share) {
         at: [from[0] + dx * part, from[1] + dy * part],
         angle: (Math.atan2(dy, dx) * 180) / Math.PI,
     };
+}
+
+/**
+ * Measures the gap between a line and a box.
+ *
+ * @param {ScreenPoint[]} points the points of the line
+ * @param {ScreenBox} box the box
+ * @returns {number} the gap in pixels, 0 when the line runs through the box
+ */
+export function gapBetween(points, box) {
+    if (runsThrough(points, box)) return 0;
+    const [left, top, right, bottom] = box;
+    const corners = /** @type {ScreenPoint[]} */ ([
+        [left, top],
+        [right, top],
+        [right, bottom],
+        [left, bottom],
+    ]);
+    return Math.min(
+        ...corners.map((corner) => distanceTo(corner, points)),
+        ...points.map(([x, y]) =>
+            Math.hypot(Math.max(left - x, 0, x - right), Math.max(top - y, 0, y - bottom)),
+        ),
+    );
 }

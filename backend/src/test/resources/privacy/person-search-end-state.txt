@@ -47,6 +47,9 @@ JOB_ORDER|job_order_money_operation|selected_accountless_name|JOB_ORDER|Vor ZzzM
 JOB_ORDER|job_order_money_recipient|accountless_name|JOB_ORDER|Vor ZzzMentionZzz nach
 JOB_ORDER|job_order|comment|JOB_ORDER|Vor ZzzMentionZzz nach
 JOB_ORDER|job_order|handle|JOB_ORDER|Vor ZzzMentionZzz nach
+LOADOUT|loadout_share_report|report_text|null|Vor ZzzMentionZzz nach
+LOADOUT|loadout_share_report|reported_name|null|Vor ZzzMentionZzz nach
+LOADOUT|loadout_value_report|report_text|null|Vor ZzzMentionZzz nach
 LOADOUT|ship_loadout_note|note|null|null
 LOADOUT|ship_loadout|erkul_url|null|https://erkul.games/ZzzMentionZzz
 LOADOUT|ship_loadout|name|null|Vor ZzzMentionZzz nach
@@ -103,6 +106,11 @@ PURCHASING|purchasing_partner|name|null|Vor ZzzMentionZzz nach
 PURCHASING|purchasing_partner|org_tag|null|ZzzMentionZzz
 PURCHASING|purchasing_partner|reputation_note|null|Vor ZzzMentionZzz nach
 REGISTRATION|user_approval_event|reason|null|Vor ZzzMentionZzz nach
+TRADE_ROUTE|trade_route_flight|source_name|null|Vor ZzzMentionZzz nach
+TRADE_ROUTE|trade_route_mission|name|null|Vor ZzzMentionZzz nach
+TRADE_ROUTE|trade_route_mission|note|null|Vor ZzzMentionZzz nach
 TRADE_ROUTE|trade_route_saved|name|MEMBER|Vor ZzzMentionZzz nach
 TRADE_ROUTE|trade_route_saved|note|MEMBER|null
 TRADE_ROUTE|trade_route_shared|name|null|Vor ZzzMentionZzz nach
+TRADE_ROUTE|trade_route_unit|name|null|Vor ZzzMentionZzz nach
+TRADE_ROUTE|trade_route_unit|note|null|Vor ZzzMentionZzz nach

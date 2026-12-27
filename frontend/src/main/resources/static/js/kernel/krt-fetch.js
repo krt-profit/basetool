@@ -3,6 +3,8 @@ import {
     showFrontendSuccessToast,
     showKrtConfirm,
 } from '/js/kernel/toast.js';
+import { wasJustDisabled } from '/js/kernel/just-disabled.js';
+import { isLockHeld } from '/js/kernel/krt-conflict.js';
 import { krtI18nText } from '/js/kernel/krt-i18n.js';
 import { krtMaintenance } from '/js/kernel/krt-maintenance.js';
 import { pressSettled } from '/js/kernel/krt-press.js';
@@ -263,11 +265,13 @@ export const krtSessionGate = { check: maybeSessionGate, redirect: sessionGateRe
  *
  * @param {boolean} json whether the body is JSON (adds Content-Type) rather than FormData
  * @param {string} [accept] the Accept header value; defaults to application/json
+ * @param {Record<string, string>} [extra] further headers, which replace none of the shared ones
  * @returns {Record<string, string>} a plain headers object for `fetch`
  */
-function writeHeaders(json, accept) {
+function writeHeaders(json, accept, extra) {
     /** @type {Record<string, string>} */
     const headers = {
+        ...extra,
         Accept: accept || 'application/json',
         'X-Requested-With': 'XMLHttpRequest',
     };
@@ -381,7 +385,7 @@ function readSignal(options) {
  * re-authentication and terms gates (REQ-FE-031).
  *
  * @param {string} url the same-origin URL to read
- * @param {KrtReadOpts} [opts] accept, extra headers, signal and supersede key
+ * @param {KrtReadOpts} [opts] accept, extra headers, signal, supersede key and gate callback
  * @returns {Promise<Response | null>} the response, ok or not; null when a gate navigated away
  *     or the answer came through a redirect, which for a background read is a login or consent
  *     page rather than the resource
@@ -415,6 +419,7 @@ async function get(url, opts) {
     }
     krtMaintenance.observe(response);
     if (maybeReauthenticate(response) || maybeSessionGate(response)) {
+        if (options.onGate) options.onGate();
         return null;
     }
     if (response.redirected) {
@@ -459,9 +464,10 @@ function isJsonResponse(response) {
  * @param {number} status the HTTP status, 0 when there was no usable answer
  * @param {'refused' | 'status' | 'not-json'} reason why the answer was refused
  * @param {any} problem the parsed error body, or null
+ * @param {number | null} [retryAfter] the seconds to wait before another try, or null
  * @returns {KrtReadError} the error to reject with
  */
-function readError(url, status, reason, problem) {
+function readError(url, status, reason, problem, retryAfter = null) {
     const error = /** @type {KrtReadError} */ (
         new Error(`krtFetch.getJson ${reason} (${status}) for ${url}`)
     );
@@ -469,14 +475,27 @@ function readError(url, status, reason, problem) {
     error.status = status;
     error.reason = reason;
     error.problem = problem;
+    error.retryAfter = retryAfter;
     return error;
+}
+
+/**
+ * Reads how long a refused caller has to wait.
+ *
+ * @param {Response} response the refusal
+ * @returns {number | null} the seconds, or null when the answer names none
+ */
+function retryAfterOf(response) {
+    const seconds = Number.parseInt(response.headers.get('Retry-After') ?? '', 10);
+    return Number.isNaN(seconds) ? null : seconds;
 }
 
 /**
  * Reads JSON through {@link get}.
  *
  * @param {string} url the same-origin URL to read
- * @param {KrtReadOpts} [opts] extra headers, signal and supersede key; Accept is always JSON
+ * @param {KrtReadOpts} [opts] extra headers, signal, supersede key and onGate; Accept is
+ *     always JSON
  * @returns {Promise<any>} the parsed body of a 2xx JSON answer, or null for a 204; rejects with
  *     a KrtReadError for a gated, redirected, non-2xx or non-JSON answer, and with the browser's
  *     own error on a transport failure or an abort
@@ -506,7 +525,7 @@ async function getJson(url, opts) {
                 }
             }
             signal?.throwIfAborted();
-            throw readError(url, response.status, 'status', problem);
+            throw readError(url, response.status, 'status', problem, retryAfterOf(response));
         }
         if (response.status === 204) {
             return null;
@@ -573,14 +592,21 @@ function consumePendingSubmitter() {
  * disables it; an explicit `false` takes none.
  *
  * @param {KrtSendOpts} opts the request options, updated in place
+ * @returns {HTMLButtonElement | null} the control that is disabled while the request runs: the
+ *     submitter, else the focused one when its page disabled it for this write
  */
 function resolveSubmitter(opts) {
     if (opts.submitter == null) {
         opts.submitter = consumePendingSubmitter();
     }
     if (opts.submitter) {
-        /** @type {HTMLButtonElement} */ (opts.submitter).disabled = true;
+        const submitter = /** @type {HTMLButtonElement} */ (opts.submitter);
+        submitter.disabled = true;
+        return submitter;
     }
+    // A disabled control has the focus until the browser renders the page.
+    const used = /** @type {HTMLButtonElement | null} */ (document.activeElement);
+    return used && wasJustDisabled(used) ? used : null;
 }
 
 /** @type {Map<string, Promise<unknown>>} */
@@ -612,8 +638,9 @@ function runSerialized(key, task) {
 }
 
 /**
- * Shows the error feedback for a non-ok response. A 409 with code OPTIMISTIC_LOCK or
- * PESSIMISTIC_LOCK also offers a reload; any other 409 only shows the problem detail.
+ * Shows the error feedback for a non-ok response. A 409 with code OPTIMISTIC_LOCK also offers a
+ * reload, and so does PESSIMISTIC_LOCK for a request with `severalWrites`, whose earlier writes may
+ * be saved. Any other 409 only shows its message (REQ-FE-003).
  *
  * opts carries the localized strings: conflictSectionLabel (prefix), errorMessage (fallback)
  * and conflict.{title,reloadLabel,dismissLabel,reloadQuestion,reloadDetailFallback}.
@@ -621,8 +648,9 @@ function runSerialized(key, task) {
  * @param {Response} response the non-ok response
  * @param {any} problem the parsed RFC 7807 body, or null
  * @param {KrtSendOpts} [opts] the localized strings
+ * @param {HTMLButtonElement | null} [disabled] the control that is disabled while the request runs
  */
-async function handleProblem(response, problem, opts) {
+async function handleProblem(response, problem, opts, disabled) {
     const options = opts || {};
     const prefix = options.conflictSectionLabel ? `${options.conflictSectionLabel}: ` : '';
     const genericError = text(
@@ -633,8 +661,8 @@ async function handleProblem(response, problem, opts) {
     if (response.status === 409) {
         const code =
             problem && typeof problem === 'object' && problem.code ? String(problem.code) : null;
-        const stale = code === 'OPTIMISTIC_LOCK' || code === 'PESSIMISTIC_LOCK';
-        if (stale) {
+        const held = isLockHeld(problem);
+        if (code === 'OPTIMISTIC_LOCK' || (held && options.severalWrites)) {
             /** @type {KrtConflictStrings} */
             const conflict = options.conflict || {};
             const detail =
@@ -647,6 +675,7 @@ async function handleProblem(response, problem, opts) {
                       );
             errorToast(prefix + detail);
             {
+                if (disabled) release(disabled);
                 const ok = await showKrtConfirm(
                     text(conflict.title, defaults().conflictTitle, 'krtFetchI18n.conflictTitle'),
                     text(
@@ -671,8 +700,11 @@ async function handleProblem(response, problem, opts) {
             }
             return;
         }
-        const domainDetail = problem && problem.detail ? problem.detail : genericError;
-        errorToast(prefix + domainDetail);
+        if (held && disabled) release(disabled);
+        const fallback = held
+            ? text(undefined, defaults().lockHeld, 'krtFetchI18n.lockHeld')
+            : genericError;
+        errorToast(prefix + ((problem && problem.detail) || fallback));
         return;
     }
     const ownerRequired = ownerOrgUnitRequiredMessage(problem);
@@ -787,10 +819,11 @@ async function parseBody(response, responseType) {
  * @param {KrtSendOpts} opts the shared write options
  * @param {() => RequestInit} buildInit builds the request init afresh for each attempt
  * @param {string} url the target URL
+ * @param {HTMLButtonElement | null} disabled the control that is disabled while the request runs
  * @param {HTMLFormElement | null} [form] the form whose fields the request carries
  * @returns {Promise<KrtWriteResult>} the outcome
  */
-async function send(opts, buildInit, url, form = null) {
+async function send(opts, buildInit, url, disabled, form = null) {
     const submitter = /** @type {HTMLButtonElement | null} */ (opts.submitter || null);
     if (submitter) {
         submitter.disabled = true;
@@ -849,7 +882,7 @@ async function send(opts, buildInit, url, form = null) {
                     return { ok: false, status: response.status, body };
                 }
             }
-            await handleProblem(response, body, opts);
+            await handleProblem(response, body, opts, disabled);
             return { ok: false, status: response.status, body };
         }
 
@@ -895,6 +928,17 @@ async function send(opts, buildInit, url, form = null) {
 }
 
 /**
+ * Enables the control of an answered write and gives it back the focus it lost, so that the member
+ * can press it again and a question that opens then returns the focus to it.
+ *
+ * @param {HTMLButtonElement} control the control that was disabled while the request ran
+ */
+function release(control) {
+    control.disabled = false;
+    if (document.activeElement === document.body) control.focus({ preventScroll: true });
+}
+
+/**
  * Names the form a submit control submits.
  *
  * @param {HTMLButtonElement | null} submitter the control that started the request
@@ -928,6 +972,7 @@ function reportCallbackFailure(error) {
  *  - url                  target URL, OR a `() => url` thunk resolved at send time
  *  - payload              JSON payload (omitted for GET/DELETE), OR a `() => payload` thunk
  *  - bodyOnDelete         true also sends the payload with a DELETE (default false)
+ *  - headers              further request headers; none replaces a header the transport sets
  *  - serialize            optional lock-scope key; writes sharing it run one at a time in order.
  *                         Pair it with thunk url/payload so a queued write reads its version
  *                         after the preceding write has settled.
@@ -940,13 +985,13 @@ function reportCallbackFailure(error) {
 async function write(opts) {
     const method = opts.method || 'PATCH';
 
-    resolveSubmitter(opts);
+    const disabled = resolveSubmitter(opts);
 
     function exec() {
         const url = typeof opts.url === 'function' ? opts.url() : opts.url;
         const payload = typeof opts.payload === 'function' ? opts.payload() : opts.payload;
         function buildInit() {
-            const headers = writeHeaders(true, opts.accept);
+            const headers = writeHeaders(true, opts.accept, opts.headers);
             /** @type {RequestInit} */
             const init = { method, headers };
             const sendsBody =
@@ -956,7 +1001,7 @@ async function write(opts) {
             }
             return init;
         }
-        return send(opts, buildInit, url);
+        return send(opts, buildInit, url, disabled);
     }
 
     return runSerialized(opts.serialize, exec);
@@ -983,7 +1028,7 @@ async function submitForm(opts) {
         typeof opts.form === 'string' ? document.querySelector(opts.form) : opts.form
     );
 
-    resolveSubmitter(opts);
+    const disabled = resolveSubmitter(opts);
 
     function exec() {
         const url =
@@ -1002,7 +1047,7 @@ async function submitForm(opts) {
             return { method, headers, body };
         }
 
-        return send(opts, buildInit, /** @type {string} */ (url), form || null);
+        return send(opts, buildInit, /** @type {string} */ (url), disabled, form || null);
     }
 
     return runSerialized(opts.serialize, exec);
@@ -1196,10 +1241,10 @@ function swap(opts) {
 }
 
 /**
- * Writes a fetched fragment into its container, then reopens the preserved `<details>`, binds the
- * anchor interception, dispatches `krt:swapped` and updates the address bar and scroll position as
- * the options ask. The scroll position kept is the one the write finds, so a scroll made while the
- * fragment was loading stays (REQ-FE-039).
+ * Writes a fetched fragment into its container through {@link replaceContent}, binds the anchor
+ * interception and updates the address bar and scroll position as the options ask. The scroll
+ * position kept is the one the write finds, so a scroll made while the fragment was loading stays
+ * (REQ-FE-039).
  *
  * @param {SwapContainer} container the swapped container
  * @param {string} html the fragment markup
@@ -1208,10 +1253,33 @@ function swap(opts) {
  */
 function writeFragment(container, html, opts, paramName) {
     const scrollY = window.scrollY;
+    bindSwapAnchorInterception(container, opts);
+    replaceContent(container, html);
+    if (opts.history) {
+        window.history.replaceState(
+            window.history.state,
+            '',
+            withoutFragmentParam(/** @type {string} */ (opts.url), paramName),
+        );
+    }
+    if (opts.preserveScroll !== false) {
+        window.scrollTo(0, scrollY);
+    }
+}
+
+/**
+ * Replaces a container's content between the events `krt:swapping` and `krt:swapped`, and reopens
+ * the preserved `<details>` before the second one.
+ *
+ * @param {Element} container the container
+ * @param {string} html the fragment markup
+ */
+function replaceContent(container, html) {
     const openDetails = Array.from(
         container.querySelectorAll('details[data-preserve-open][id][open]'),
         (details) => details.id,
     );
+    document.dispatchEvent(new CustomEvent('krt:swapping', { detail: { container } }));
     setTrustedHtml(container, html);
     for (const id of openDetails) {
         const details = document.getElementById(id);
@@ -1223,18 +1291,20 @@ function writeFragment(container, html, opts, paramName) {
             details.open = true;
         }
     }
-    bindSwapAnchorInterception(container, opts);
     document.dispatchEvent(new CustomEvent('krt:swapped', { detail: { container } }));
-    if (opts.history) {
-        window.history.replaceState(
-            window.history.state,
-            '',
-            withoutFragmentParam(/** @type {string} */ (opts.url), paramName),
-        );
-    }
-    if (opts.preserveScroll !== false) {
-        window.scrollTo(0, scrollY);
-    }
+}
+
+/**
+ * Writes a fragment the page already holds, such as the answer to a write, as {@link swap} writes a
+ * fetched one: not before a press that began inside the container has ended (REQ-FE-038).
+ *
+ * @param {Element} container the container
+ * @param {string} html the fragment markup
+ * @returns {Promise<void>} resolved once it is written
+ */
+async function place(container, html) {
+    await pressSettled(container);
+    replaceContent(container, html);
 }
 
 /**
@@ -1288,6 +1358,7 @@ export const krtFetch = {
     write,
     submitForm,
     swap,
+    place,
     bindSwap,
     setTrustedHtml,
     replaceWithTrustedHtml,

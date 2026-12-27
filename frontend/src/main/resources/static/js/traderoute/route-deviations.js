@@ -20,9 +20,17 @@
 /** What became of a stored route since its snapshot (REQ-TRADE-085, REQ-TRADE-109). */
 
 import { krtHtml } from '/js/kernel/krt-html.js';
-import { decimal, duration, money, rate, signed } from '/js/traderoute/route-format.js';
+import {
+    decimal,
+    duration,
+    estimatedDuration,
+    estimatedRate,
+    money,
+    rate,
+    signed,
+} from '/js/traderoute/route-format.js';
 import { shipLabel } from '/js/traderoute/route-timeline.js';
-import { routeText } from '/js/traderoute/route-text.js';
+import { refusedText, routeText } from '/js/traderoute/route-text.js';
 
 /** @import { TimelineSource } from '/js/traderoute/route-timeline.js' */
 
@@ -34,16 +42,20 @@ import { routeText } from '/js/traderoute/route-text.js';
 const HARD_FOR_A_SHIP = ['HANGAR_SHIP_GONE', 'NO_CARGO_SPACE', 'NOT_USABLE'];
 
 /**
- * Writes the change of a figure.
+ * Renders the change of a figure.
  *
  * @param {Difference} difference the old and the new value
  * @param {(value: number) => string} write writes a value with its unit
- * @returns {string} the change, absolute and in percent
+ * @param {boolean} moreIsBetter whether a higher value is better
+ * @returns {KrtHtml | string} the change, absolute and in percent, empty where a value is unknown
  */
-function change({ difference = 0, percent }, write) {
+function change({ difference: by, percent }, write, moreIsBetter) {
+    if (typeof by !== 'number') return '';
+    const better = moreIsBetter ? by > 0 : by < 0;
+    const tint = by === 0 ? '' : better ? 'kpi-delta--pos' : 'kpi-delta--neg';
     const part =
         typeof percent === 'number' ? ` (${signed(percent, (value) => decimal(value, 1))} %)` : '';
-    return `${signed(difference, write)}${part}`;
+    return krtHtml` <span class="kpi-delta ${tint}">${signed(by, write)}${part}</span>`;
 }
 
 /**
@@ -52,19 +64,18 @@ function change({ difference = 0, percent }, write) {
  * @param {string} key the text that names the figure
  * @param {Difference | null | undefined} difference the old and the new value
  * @param {(value: number | null | undefined) => string} write writes a value with its unit
+ * @param {(value: number) => string} writeChange writes the change with its unit
  * @param {boolean} moreIsBetter whether a higher value is better
  * @returns {KrtHtml} the tile
  */
-function tile(key, difference, write, moreIsBetter) {
-    const { before, now, difference: by = 0 } = difference ?? {};
-    const better = moreIsBetter ? by > 0 : by < 0;
-    const tint = by === 0 ? '' : better ? 'kpi-delta--pos' : 'kpi-delta--neg';
+function tile(key, difference, write, writeChange, moreIsBetter) {
+    const { before, now } = difference ?? {};
     return krtHtml`<div class="kpi-total kpi-total--inset"><div class="kpi-label">${routeText(
         key,
     )}</div><div class="kpi-value">${write(now)}</div><div class="kpi-sub">${routeText(
         'before',
         write(before),
-    )}${difference ? krtHtml` <span class="kpi-delta ${tint}">${change(difference, write)}</span>` : ''}</div></div>`;
+    )}${change(difference ?? {}, writeChange, moreIsBetter)}</div></div>`;
 }
 
 /**
@@ -74,12 +85,13 @@ function tile(key, difference, write, moreIsBetter) {
  * @returns {KrtHtml} the tiles
  */
 export function comparedFigures({ profit, seconds, profitPerHour }) {
-    return krtHtml`<div class="route-figures">${tile('figure.profit', profit, money, true)}${tile(
+    return krtHtml`<div class="route-figures">${tile('figure.profit', profit, money, money, true)}${tile(
         'figure.duration',
         seconds,
+        estimatedDuration,
         duration,
         false,
-    )}${tile('figure.perHour', profitPerHour, rate, true)}</div>`;
+    )}${tile('figure.perHour', profitPerHour, estimatedRate, rate, true)}</div>`;
 }
 
 /**
@@ -160,7 +172,7 @@ export function refusalBox({ refusal, deviations }) {
     if (!refusal && deviations?.computable !== false) return null;
     return krtHtml`<div class="alert alert-danger" role="alert"><p><strong>${routeText(
         'notComputable',
-    )}</strong>${refusal ? krtHtml` ${routeText(`refused.${refusal}`)}` : ''}</p></div>`;
+    )}</strong>${refusal ? krtHtml` ${refusedText(refusal)}` : ''}</p></div>`;
 }
 
 /**

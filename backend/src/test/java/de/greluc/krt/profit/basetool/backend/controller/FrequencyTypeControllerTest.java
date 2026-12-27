@@ -23,6 +23,8 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.FrequencyType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.FrequencyTypeDto;
@@ -41,6 +43,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 /**
  * Pure-method unit tests for {@link FrequencyTypeController}: {@link PageResponse} assembly from
@@ -171,5 +175,21 @@ class FrequencyTypeControllerTest {
     controller.reorderFrequencyTypes(ids);
 
     verify(service).reorderFrequencyTypes(ids);
+  }
+
+  @Test
+  void reorder_bindsAndValidatesTheIdListOfARequest() throws Exception {
+    UUID first = UUID.randomUUID();
+    UUID second = UUID.randomUUID();
+
+    MockMvcBuilders.standaloneSetup(controller)
+        .build()
+        .perform(
+            post("/api/v1/frequency-types/reorder")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("[\"" + first + "\",\"" + second + "\"]"))
+        .andExpect(status().isOk());
+
+    verify(service).reorderFrequencyTypes(List.of(first, second));
   }
 }

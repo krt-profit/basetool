@@ -187,8 +187,8 @@ public class LocationController {
     @ApiResponse(
         responseCode = "409",
         description =
-            "The name is taken, the object carries a storage place, or its id stands for another"
-                + " object of the game since it was read.")
+            "The name is taken (`DUPLICATE_ENTITY`), the object carries a storage place, or its id"
+                + " stands for another object of the game since it was read.")
   })
   @PostMapping
   @PreAuthorize(Roles.CAN_CORRECT_CATALOGUE)

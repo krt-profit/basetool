@@ -22,14 +22,18 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CargoGridValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kComponentValue;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.function.Function;
+import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import tools.jackson.databind.JsonNode;
@@ -61,6 +65,9 @@ final class P4kReducedCargoGrids {
   /** The facility kind of a cargo grid. */
   private static final String CARGO_GRID = "cargoGrid";
 
+  /** The field of a facility and of a mount's configuration naming what it is. */
+  private static final String KIND = "kind";
+
   /** The configuration kind of a mount that addresses {@link #FACILITIES}. */
   private static final String FACILITY = "facility";
 
@@ -76,6 +83,9 @@ final class P4kReducedCargoGrids {
   /** The field of a grid saying whether it holds only mined material. */
   private static final String MINING_ONLY = "miningOnly";
 
+  /** The path the shapes of the containers are reported under when one cannot be read. */
+  private static final String CONTAINERS = "containers";
+
   /** A facility other than a cargo grid, which takes no container. */
   private static final Facility OTHER =
       new Facility(
@@ -87,7 +97,22 @@ final class P4kReducedCargoGrids {
           null,
           P4kSourced.absent(),
           Set.of(),
+          false,
           P4kValueOrigin.UNENCRYPTED);
+
+  /** A facility whose kind nobody knows, so it may be a cargo grid. */
+  private static final Facility UNNAMED =
+      new Facility(
+          true,
+          new P4kComponentValue<>(null, P4kValueOrigin.ENCRYPTED, Set.of(KIND)),
+          null,
+          false,
+          null,
+          null,
+          P4kSourced.absent(),
+          Set.of(KIND),
+          false,
+          P4kValueOrigin.ENCRYPTED);
 
   /** The facilities by their physical owner and component; the first row of a key counts. */
   private final Map<Key, Facility> facilities = new HashMap<>();
@@ -95,11 +120,11 @@ final class P4kReducedCargoGrids {
   /** The facilities by their item. */
   private final P4kReducedComponents<Facility> byItem = new P4kReducedComponents<>();
 
-  /** The facility mounts of each ship, by ship GUID. */
-  private final Map<String, List<Mount>> mounts = new HashMap<>();
+  /** The placements at each loadout port, one entry per facility or gap. */
+  private final Map<P4kReducedPortPosition, List<Mount>> placed = new HashMap<>();
 
-  /** The ships with a facility mount whose owner the catalogue cannot name. */
-  private final Set<String> unresolved = new HashSet<>();
+  /** The record numbers of the ships with a facility at a place nobody can read. */
+  private final Set<Long> misplaced = new HashSet<>();
 
   /**
    * The physical owner and component that address a facility configuration.
@@ -112,26 +137,41 @@ final class P4kReducedCargoGrids {
   /**
    * One facility configuration.
    *
-   * @param cargoGrid whether it is a cargo grid
+   * @param cargoGrid whether it is or may be a cargo grid
    * @param capacity the grid's capacity in SCU, or {@code null} for any other facility
-   * @param minimum the smallest item size a grid permits, or {@code null} for none or unreadable
-   * @param minimumUnreadable whether the grid states a smallest item size the catalogue cannot read
+   * @param minimum the smallest item size a grid permits, or {@code null} for none or unknown
+   * @param minimumUnknown whether the catalogue does not tell the smallest item size
    * @param maximum the largest item size a grid permits, or {@code null} when unreadable
    * @param interior the grid's interior, or {@code null} when unreadable
    * @param miningOnly whether the grid holds only mined material, absent when unknown
-   * @param unreadable the paths of the grid's cells the catalogue cannot read
+   * @param unreadable the paths of what the grid is judged by that the import cannot read
+   * @param untold whether the grid lacks a field it is judged by
    * @param origin the strictest origin of the cells the grid's judgement rests on
    */
   private record Facility(
       boolean cargoGrid,
       @Nullable P4kComponentValue<Double> capacity,
       @Nullable P4kCargoBox minimum,
-      boolean minimumUnreadable,
+      boolean minimumUnknown,
       @Nullable P4kCargoBox maximum,
       @Nullable P4kCargoBox interior,
       @NotNull P4kSourced<Boolean> miningOnly,
       @NotNull Set<String> unreadable,
+      boolean untold,
       @NotNull P4kValueOrigin origin) {
+
+    /**
+     * Tells why the grid cannot be judged.
+     *
+     * @return the gap of the container sizes that rest on it
+     */
+    @NotNull
+    P4kGap gap() {
+      if (!unreadable.isEmpty()) {
+        return P4kGap.UNREADABLE;
+      }
+      return untold ? P4kGap.UNKNOWN : P4kGap.UNSTATED;
+    }
 
     /**
      * Whether the grid takes a container.
@@ -157,10 +197,16 @@ final class P4kReducedCargoGrids {
       if (!cargoGrid || Boolean.TRUE.equals(miningOnly.value())) {
         return true;
       }
-      return miningOnly.value() != null
-          && maximum != null
-          && interior != null
-          && !minimumUnreadable;
+      return miningOnly.value() != null && maximum != null && interior != null && !minimumUnknown;
+    }
+
+    /**
+     * Whether nobody knows what the facility is.
+     *
+     * @return {@code true} for a facility whose kind cannot be told
+     */
+    boolean isUnnamed() {
+      return unreadable.contains(KIND);
     }
 
     /**
@@ -174,12 +220,20 @@ final class P4kReducedCargoGrids {
   }
 
   /**
-   * One facility a ship mounts.
+   * One facility at a port.
    *
-   * @param key the facility's address
-   * @param origin the strictest origin of the mount's cells
+   * @param key the facility's address, or {@code null} when the catalogue does not tell which it is
+   * @param gap why it does not, or {@code null} beside an address
+   * @param origin the strictest origin of the placement's cells
    */
-  private record Mount(@NotNull Key key, @NotNull P4kValueOrigin origin) {}
+  private record Mount(@Nullable Key key, @Nullable P4kGap gap, @NotNull P4kValueOrigin origin) {
+
+    /** Why the port's grid cannot be told by this facility. */
+    @NotNull
+    P4kGap unlisted() {
+      return Objects.requireNonNullElse(gap, P4kGap.UNKNOWN);
+    }
+  }
 
   /**
    * Takes one row.
@@ -197,59 +251,145 @@ final class P4kReducedCargoGrids {
       }
       return;
     }
-    String ship = P4kReducedCells.text(row.get("shipGuid"));
-    if (ship == null) {
+    JsonNode source = row.get("source");
+    JsonNode place = P4kReducedCells.child(source, "position");
+    Long ship = P4kReducedCells.whole(row.get("shipRecordIndex"));
+    P4kReducedPortPosition position = P4kReducedPortPosition.read(ship, place);
+    if (position == null) {
+      if (ship != null
+          && (P4kReducedCells.isNoObject(source) || P4kReducedPortPosition.isUnreadable(place))) {
+        misplaced.add(ship);
+      }
       return;
     }
-    for (JsonNode configuration : P4kReducedCells.list(row.get("configurations"))) {
-      if (!FACILITY.equals(P4kReducedCells.text(configuration.get("kind")))) {
-        continue;
+    List<Mount> here = placed.computeIfAbsent(position, _ -> new ArrayList<>());
+    JsonNode configurations = row.get("configurations");
+    if (!P4kReducedCells.value(configurations).isArray()) {
+      leaveOpen(here, P4kReducedCells.gap(configurations));
+    }
+    P4kReducedCells.list(configurations).forEach(configuration -> mount(here, configuration));
+  }
+
+  /**
+   * Takes one configuration of a placement.
+   *
+   * @param here receives the facility
+   * @param configuration the configuration
+   */
+  private static void mount(@NotNull List<Mount> here, @NotNull JsonNode configuration) {
+    if (!configuration.isObject()) {
+      leaveOpen(here, P4kGap.UNREADABLE);
+      return;
+    }
+    P4kSourced<String> kind = P4kReducedCells.sourcedText(configuration.get(KIND));
+    if (!FACILITY.equals(kind.value())) {
+      if (kind.value() == null || !P4kReducedWords.GRIDLESS_MOUNTS.contains(kind.value())) {
+        leaveOpen(here, kind.gap() == null ? P4kGap.UNREADABLE : kind.gap());
       }
-      JsonNode owner = configuration.get("owner");
-      Key key = key(P4kReducedCells.value(owner));
-      if (key == null) {
-        unresolved.add(ship);
-      } else {
-        mounts
-            .computeIfAbsent(ship, _ -> new ArrayList<>())
-            .add(new Mount(key, P4kReducedCells.strictest(owner)));
-      }
+      return;
+    }
+    JsonNode owner = configuration.get("owner");
+    Key key = key(P4kReducedCells.value(owner));
+    if (key == null) {
+      boolean isLeftOut =
+          P4kReducedCells.value(owner).isMissingNode() || P4kReducedCells.value(owner).isNull();
+      leaveOpen(here, isLeftOut ? P4kGap.UNKNOWN : P4kGap.UNREADABLE);
+      return;
+    }
+    here.add(new Mount(key, null, P4kReducedCells.strictest(owner)));
+  }
+
+  /**
+   * Notes that a port may hold a facility the catalogue does not tell.
+   *
+   * @param here receives the gap
+   * @param gap why it does not; nothing is open for a configuration that states no kind
+   */
+  private static void leaveOpen(@NotNull List<Mount> here, @Nullable P4kGap gap) {
+    if (gap != null && gap != P4kGap.UNSTATED) {
+      here.add(new Mount(null, gap, P4kValueOrigin.ENCRYPTED));
     }
   }
 
   /**
-   * Derives the container sizes a ship's cargo grids take.
+   * Derives the container sizes a ship's freight grids take; a workbench's and a mining grid count
+   * for nothing.
    *
-   * @param shipGuid the ship's GUID
-   * @param shapes the freight containers' shapes, one per size, with their origin
+   * @param freight the freight grids the ship mounts, without a value when the catalogue does not
+   *     tell them all
+   * @param containers the freight containers' shapes, one per size, with their origin
    * @param complete whether the catalogue lists every facility, mount and item definition
    * @return the sizes in SCU, ascending and distinct, with the strictest origin of the mounts,
-   *     grids and shapes they rest on; empty for a ship without a grid that holds containers; the
-   *     absent value for a partial catalogue, a catalogue without containers and a ship with a
-   *     mount the catalogue cannot name or a grid it cannot judge
+   *     grids and shapes they rest on; empty for a ship without a freight grid that holds
+   *     containers; the gap of the freight grids, of the containers, of a placement the catalogue
+   *     cannot name or of a grid it cannot judge; {@link P4kGap#UNREADABLE} for a ship with a
+   *     facility at a place nobody can read; {@link P4kGap#UNKNOWN} for a partial catalogue and a
+   *     freight mount that does not lead to exactly one listed grid
    */
   @NotNull
   P4kSourced<List<Double>> containerSizes(
-      @NotNull String shipGuid,
-      @NotNull Map<P4kCargoShape, P4kValueOrigin> shapes,
+      @NotNull P4kSourced<List<P4kReducedShipCargo.FreightMount>> freight,
+      @NotNull P4kSourced<Map<P4kCargoShape, P4kValueOrigin>> containers,
       boolean complete) {
-    if (!complete || shapes.isEmpty() || unresolved.contains(shipGuid)) {
-      return P4kSourced.absent();
+    if (freight.value() == null) {
+      return P4kSourced.missing(Objects.requireNonNullElse(freight.gap(), P4kGap.UNSTATED));
+    }
+    if (!complete) {
+      return P4kSourced.missing(P4kGap.UNKNOWN);
+    }
+    Map<P4kCargoShape, P4kValueOrigin> shapes = containers.value();
+    if (shapes == null) {
+      return P4kSourced.missing(Objects.requireNonNull(containers.gap()));
     }
     P4kValueOrigin origin = P4kValueOrigin.UNENCRYPTED;
     Map<Double, P4kValueOrigin> sizes = new TreeMap<>();
-    for (Mount mount : mounts.getOrDefault(shipGuid, List.of())) {
-      Facility facility = facilities.get(mount.key());
-      if (facility == null || !facility.isJudged()) {
-        return P4kSourced.absent();
+    for (P4kReducedShipCargo.FreightMount freightMount : freight.value()) {
+      P4kSourced<Facility> placement = onlyGridAt(freightMount.position());
+      Facility grid = placement.value();
+      if (grid == null) {
+        return P4kSourced.missing(Objects.requireNonNull(placement.gap()));
       }
-      if (!facility.holdsContainers()) {
+      if (!grid.isJudged()) {
+        return P4kSourced.missing(grid.gap());
+      }
+      if (!grid.holdsContainers()) {
         continue;
       }
-      origin = origin.and(mount.origin()).and(facility.origin());
-      collectSizes(facility, shapes, sizes);
+      origin = origin.and(freightMount.origin()).and(placement.origin()).and(grid.origin());
+      collectSizes(grid, shapes, sizes);
     }
     return joined(sizes, origin);
+  }
+
+  /**
+   * Finds the cargo grid at a port.
+   *
+   * @param position the port, or {@code null}
+   * @return the grid with the origin of its placement; the gap of a placement the catalogue does
+   *     not tell, {@link P4kGap#UNREADABLE} when another facility of the ship may be there, {@link
+   *     P4kGap#UNKNOWN} when it lists no grid there or several
+   */
+  @NotNull
+  private P4kSourced<Facility> onlyGridAt(@Nullable P4kReducedPortPosition position) {
+    if (position != null && misplaced.contains(position.shipRecordIndex())) {
+      return P4kSourced.missing(P4kGap.UNREADABLE);
+    }
+    P4kSourced<Facility> only = P4kSourced.missing(P4kGap.UNKNOWN);
+    P4kGap open = null;
+    for (Mount mount : placed.getOrDefault(position, List.of())) {
+      Facility facility = mount.key() == null ? null : facilities.get(mount.key());
+      if (facility != null && !facility.cargoGrid()) {
+        continue;
+      }
+      boolean isUnnamed = facility != null && facility.isUnnamed();
+      if (facility == null || isUnnamed || only.value() != null) {
+        P4kGap gap = isUnnamed ? P4kGap.UNREADABLE : mount.unlisted();
+        open = open == null ? gap : P4kReducedCells.joined(open, gap);
+      } else {
+        only = new P4kSourced<>(facility, mount.origin());
+      }
+    }
+    return open == null ? only : P4kSourced.missing(open);
   }
 
   /**
@@ -258,12 +398,13 @@ final class P4kReducedCargoGrids {
    * @param itemGuid the item's GUID, or {@code null}
    * @param shapes the freight containers' shapes, one per size, with their origin
    * @return the grid's capacity, mining flag and container sizes with their strictest origin, the
-   *     sizes unknown without shapes and for a grid the catalogue does not state enough of; {@code
+   *     sizes unknown without shapes and for a grid the catalogue does not state enough of; not to
+   *     be used when the grid lacks a field and when a value or a shape cannot be read; {@code
    *     null} for an item that is no cargo grid
    */
   @Nullable
   P4kComponentValue<CargoGridValues> grid(
-      @Nullable String itemGuid, @NotNull Map<P4kCargoShape, P4kValueOrigin> shapes) {
+      @Nullable String itemGuid, @NotNull P4kSourced<Map<P4kCargoShape, P4kValueOrigin>> shapes) {
     Facility facility = byItem.of(itemGuid);
     if (facility == null || facility.capacity() == null) {
       return null;
@@ -278,26 +419,34 @@ final class P4kReducedCargoGrids {
     if (containers.value() != null) {
       origin = origin.and(containers.origin());
     }
+    Set<String> unreadable = new HashSet<>(facility.unreadable());
+    unreadable.addAll(capacity.unreadable());
+    if (shapes.keepsStored()) {
+      unreadable.add(CONTAINERS);
+    }
     return new P4kComponentValue<>(
         capacity.value() == null
             ? null
             : new CargoGridValues(capacity.value(), miningOnly.value(), containers.value()),
         origin,
-        facility.unreadable());
+        unreadable,
+        capacity.untold() || facility.untold());
   }
 
   /**
    * Derives the container sizes one grid takes.
    *
    * @param facility the grid
-   * @param shapes the freight containers' shapes with their origin
+   * @param containers the freight containers' shapes with their origin
    * @return the sizes, empty for a mining-only grid; the absent value without shapes and for a grid
    *     that cannot be judged
    */
   @NotNull
   private static P4kSourced<List<Double>> containers(
-      @NotNull Facility facility, @NotNull Map<P4kCargoShape, P4kValueOrigin> shapes) {
-    if (shapes.isEmpty() || !facility.isJudged()) {
+      @NotNull Facility facility,
+      @NotNull P4kSourced<Map<P4kCargoShape, P4kValueOrigin>> containers) {
+    Map<P4kCargoShape, P4kValueOrigin> shapes = containers.value();
+    if (shapes == null || !facility.isJudged()) {
       return P4kSourced.absent();
     }
     Map<Double, P4kValueOrigin> sizes = new TreeMap<>();
@@ -344,17 +493,19 @@ final class P4kReducedCargoGrids {
    *
    * @param row the {@code configurations.facilities} row
    * @return the capacity in SCU; a cell that is stated but holds no finite number of at least zero
-   *     is unreadable
+   *     is unreadable, and a row without a capacity does not tell it
    */
   @NotNull
   private static P4kComponentValue<Double> capacity(@NotNull JsonNode row) {
+    boolean untold = !row.has("capacity");
     JsonNode cell = P4kReducedCells.child(row.get("capacity"), "scu");
     Double scu = P4kReducedCells.number(cell);
     if (scu == null || scu < 0) {
       return new P4kComponentValue<>(
           null,
           P4kValueOrigin.ENCRYPTED,
-          P4kReducedCells.isUnstated(cell) ? Set.of() : Set.of(CAPACITY));
+          untold || P4kReducedCells.isUnstated(cell) ? Set.of() : Set.of(CAPACITY),
+          untold);
     }
     return new P4kComponentValue<>(scu, P4kReducedCells.strictest(cell), Set.of());
   }
@@ -377,12 +528,18 @@ final class P4kReducedCargoGrids {
    *
    * @param row the {@code configurations.facilities} row
    * @return the facility; a grid's origin covers its limits, interior and mining flag, and a grid
-   *     without a smallest permitted item size has no lower limit
+   *     without a smallest permitted item size has no lower limit; {@link #OTHER} for one of no
+   *     kind and {@link #UNNAMED} for a kind that cannot be read, that the row lacks or that the
+   *     Basetool does not know
    */
   @NotNull
   private static Facility facility(@NotNull JsonNode row) {
-    if (!CARGO_GRID.equals(P4kReducedCells.text(row.get("kind")))) {
+    P4kSourced<String> kind = P4kReducedCells.sourcedText(row.get(KIND));
+    if (kind.gap() == P4kGap.UNSTATED) {
       return OTHER;
+    }
+    if (!CARGO_GRID.equals(kind.value())) {
+      return UNNAMED;
     }
     JsonNode minimum = row.get(MINIMUM);
     JsonNode maximum = row.get(MAXIMUM);
@@ -392,26 +549,43 @@ final class P4kReducedCargoGrids {
         P4kReducedCells.strictest(maximum)
             .and(P4kReducedCells.strictest(interior))
             .and(P4kReducedCells.strictest(miningOnly));
-    boolean minimumStated =
-        minimum != null && !minimum.isNull() && !P4kReducedCells.isAbsentCell(minimum);
-    P4kCargoBox lowerLimit = P4kCargoBox.read(minimum);
+    boolean minimumStated = P4kReducedCells.gap(minimum) == P4kGap.UNREADABLE;
     if (minimumStated) {
       origin = origin.and(P4kReducedCells.strictest(minimum));
     }
-    P4kComponentValue<Double> capacity = capacity(row);
-    Set<String> unreadable = new HashSet<>(capacity.unreadable());
-    for (String field : List.of(MINIMUM, MAXIMUM, INTERIOR, MINING_ONLY)) {
-      unreadable.addAll(P4kReducedCells.unreadable(row.get(field), field));
+    Set<String> unreadable = new HashSet<>();
+    for (String field : List.of(MINIMUM, MAXIMUM, INTERIOR)) {
+      unreadable.addAll(unreadable(row.get(field), field, P4kCargoBox::read));
     }
+    unreadable.addAll(unreadable(miningOnly, MINING_ONLY, P4kReducedCells::bool));
+    boolean untold =
+        Stream.of(MINIMUM, MAXIMUM, INTERIOR, MINING_ONLY).anyMatch(field -> !row.has(field));
+    P4kCargoBox lowerLimit = P4kCargoBox.read(minimum);
     return new Facility(
         true,
-        capacity,
+        capacity(row),
         lowerLimit,
-        minimumStated && lowerLimit == null,
+        minimum == null || (minimumStated && lowerLimit == null),
         P4kCargoBox.read(maximum),
         P4kCargoBox.read(interior),
         P4kReducedCells.sourcedBool(miningOnly),
         Set.copyOf(unreadable),
+        untold,
         origin);
+  }
+
+  /**
+   * Lists what of a field cannot be read.
+   *
+   * @param node the field's cell, or {@code null}
+   * @param field the field
+   * @param reader reads the value, {@code null} when it has another form
+   * @return the paths of the unreadable cells, the field itself for a value of another form
+   */
+  @NotNull
+  private static Set<String> unreadable(
+      @Nullable JsonNode node, @NotNull String field, @NotNull Function<JsonNode, ?> reader) {
+    Set<String> paths = P4kReducedCells.unreadable(node, field);
+    return paths.isEmpty() && P4kReducedCells.isUnusable(node, reader) ? Set.of(field) : paths;
   }
 }

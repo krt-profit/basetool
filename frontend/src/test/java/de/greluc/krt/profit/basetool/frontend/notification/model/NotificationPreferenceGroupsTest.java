@@ -96,15 +96,11 @@ class NotificationPreferenceGroupsTest {
   }
 
   @Test
-  void aTypeNothingSendsYetIsNotOffered() {
+  void theNoticeOfAChangedRoutePlanIsOfferedWithTheMissions() {
     assertThat(
-            NotificationPreferenceGroups.group(
-                List.of(pref("MISSION_ROUTE_PLAN_CHANGED", true), pref("MISSION_CANCELLED", true))))
+            NotificationPreferenceGroups.group(List.of(pref("MISSION_ROUTE_PLAN_CHANGED", true))))
         .singleElement()
-        .satisfies(group ->
-            assertThat(group.items())
-                .extracting(NotificationPreferenceDto::type)
-                .containsExactly("MISSION_CANCELLED"));
+        .returns("missions", NotificationPreferenceGroups.Group::key);
   }
 
   @Test

@@ -68,7 +68,9 @@ class TradeRouteMonitoringTest {
   private static final String SCHEDULED_JOB_ENABLED = "basetool_scheduled_job_enabled";
 
   private static final Set<String> FLIGHTS =
-      Set.of("basetool_traderoute_flights_total", "basetool_traderoute_flight_conflicts_total");
+      Set.of(
+          exposed(TradeRouteMetricNames.FLIGHTS, "_total"),
+          exposed(TradeRouteMetricNames.FLIGHT_CONFLICTS, "_total"));
 
   private static final Set<String> ROUTE_TOOL =
       Set.of(

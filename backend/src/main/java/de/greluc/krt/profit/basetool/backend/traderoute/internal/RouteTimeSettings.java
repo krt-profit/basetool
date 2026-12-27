@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal;
 
+import de.greluc.krt.profit.basetool.backend.traderoute.api.KindMinutes;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.loading.BoxRate;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;

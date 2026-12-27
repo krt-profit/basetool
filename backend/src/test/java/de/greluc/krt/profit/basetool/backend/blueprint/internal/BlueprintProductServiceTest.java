@@ -477,7 +477,8 @@ class BlueprintProductServiceTest {
                 null,
                 null,
                 46.0,
-                46.0 * 385.0 / 60),
+                46.0 * 385.0 / 60,
+                List.of()),
             new BlueprintWeaponModeDto(
                 1,
                 WeaponFireModeKind.CHARGED,
@@ -495,7 +496,8 @@ class BlueprintProductServiceTest {
                 null,
                 null,
                 null,
-                null),
+                null,
+                List.of()),
             new BlueprintWeaponModeDto(
                 2,
                 WeaponFireModeKind.BEAM,
@@ -513,7 +515,8 @@ class BlueprintProductServiceTest {
                 null,
                 null,
                 null,
-                null)),
+                null,
+                List.of())),
         result.weaponModes());
   }
 

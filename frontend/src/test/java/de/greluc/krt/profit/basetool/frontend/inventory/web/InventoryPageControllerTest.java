@@ -25,6 +25,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
+import static org.mockito.Mockito.mock;
 
 import de.greluc.krt.profit.basetool.frontend.identity.web.HomeLocationPreferenceReader;
 import de.greluc.krt.profit.basetool.frontend.inventory.client.InventoryBackendClient;
@@ -42,6 +43,7 @@ import de.greluc.krt.profit.basetool.frontend.inventory.model.LagerQuery;
 import de.greluc.krt.profit.basetool.frontend.joborder.model.UpdateDeliveredRequest;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.ParallelPageLoader;
+import de.greluc.krt.profit.basetool.frontend.kernel.livesync.LiveSyncLocalBus;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.InventoryGameItemReferenceDto;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.LocationReferenceDto;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.MaterialReferenceDto;
@@ -52,6 +54,8 @@ import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.ui.ConcurrentModel;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
@@ -91,7 +95,8 @@ class InventoryPageControllerTest {
         new InventoryInputPageController(
             inventoryClient, PARALLEL, catalogs, mock(HomeLocationPreferenceReader.class));
     writeController =
-        new InventoryWriteController(inventoryClient, inputController, listController);
+        new InventoryWriteController(
+            inventoryClient, inputController, listController, mock(LiveSyncLocalBus.class));
   }
 
   @Test
@@ -821,27 +826,32 @@ class InventoryPageControllerTest {
             eq("/api/v1/inventory/{id}/note"), eq(request), eq(InventoryItemDto.class), eq(id)))
         .thenReturn(updated);
 
-    org.springframework.http.ResponseEntity<InventoryItemDto> response =
+    org.springframework.http.ResponseEntity<?> response =
         writeController.updateInventoryItemNote(id, request);
 
     assertEquals(200, response.getStatusCode().value());
     assertSame(updated, response.getBody());
   }
 
-  @Test
-  void updateInventoryItemNote_shouldPropagate409FromBackendServiceException() {
+  @ParameterizedTest
+  @ValueSource(strings = {"OPTIMISTIC_LOCK", "PESSIMISTIC_LOCK"})
+  void updateInventoryItemNote_backendConflict_isRelayedAsItIs(String code) {
     UUID id = UUID.randomUUID();
     InventoryItemNoteUpdateRequest request = new InventoryItemNoteUpdateRequest("hello", 1L);
     de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendServiceException ex =
         new de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendServiceException(
-            "Backend service returned error: 409 CONFLICT", null, 409);
+            "refused", null, 409, code, null, java.util.List.of(), "backend detail");
     when(backendApiClient.put(anyString(), any(), eq(InventoryItemDto.class), any(Object[].class)))
         .thenThrow(ex);
 
-    org.springframework.http.ResponseEntity<InventoryItemDto> response =
+    org.springframework.http.ResponseEntity<?> response =
         writeController.updateInventoryItemNote(id, request);
 
     assertEquals(409, response.getStatusCode().value());
+    java.util.Map<?, ?> body =
+        org.junit.jupiter.api.Assertions.assertInstanceOf(java.util.Map.class, response.getBody());
+    assertEquals(code, body.get("code"));
+    assertEquals("backend detail", body.get("detail"));
   }
 
   @Test
@@ -854,7 +864,7 @@ class InventoryPageControllerTest {
     when(backendApiClient.put(anyString(), any(), eq(InventoryItemDto.class), any(Object[].class)))
         .thenThrow(ex);
 
-    org.springframework.http.ResponseEntity<InventoryItemDto> response =
+    org.springframework.http.ResponseEntity<?> response =
         writeController.updateInventoryItemNote(id, request);
 
     assertEquals(403, response.getStatusCode().value());

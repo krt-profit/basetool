@@ -24,7 +24,8 @@ package de.greluc.krt.profit.basetool.frontend.catalogue.model;
  * the APPLY's query parameters.
  *
  * @param createItemsAndShips whether the run creates playable items and ships that match no row
- * @param overrideMassGuard whether a kind is swept even above the mass guard (REQ-P4K-012)
+ * @param overrideMassGuard whether the mass guard releases what the applied preview named as held
+ *     (REQ-P4K-012)
  * @param overrideAppliedBuild whether the run applies the newest applied run's Build again
  *     (REQ-P4K-107)
  */

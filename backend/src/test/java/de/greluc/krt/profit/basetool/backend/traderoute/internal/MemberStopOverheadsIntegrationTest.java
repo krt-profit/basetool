@@ -24,7 +24,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
-import de.greluc.krt.profit.basetool.backend.traderoute.api.LocationKind;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.KindMinutes;
 import java.util.UUID;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
@@ -59,9 +59,9 @@ class MemberStopOverheadsIntegrationTest {
 
     service.replace(member, request(0, new KindMinutes(null, null, 3, null)));
 
-    assertThat(service.effective(member).overheadSeconds(LocationKind.CITY)).isEqualTo(180);
-    assertThat(service.effective(member).overheadSeconds(LocationKind.OUTPOST)).isEqualTo(300);
-    assertThat(service.effective(other).overheadSeconds(LocationKind.CITY)).isEqualTo(600);
+    assertThat(service.effective(member).stopOverheads().city()).isEqualTo(3);
+    assertThat(service.effective(member).stopOverheads().outpost()).isEqualTo(5);
+    assertThat(service.effective(other).stopOverheads().city()).isEqualTo(10);
   }
 
   @Test
@@ -74,7 +74,7 @@ class MemberStopOverheadsIntegrationTest {
 
     assertThat(cleared.version()).isEqualTo(stored.version() + 1);
     assertThat(service.read(member).stopOverheads()).isEqualTo(NOTHING);
-    assertThat(service.effective(member).overheadSeconds(LocationKind.CITY)).isEqualTo(600);
+    assertThat(service.effective(member).stopOverheads().city()).isEqualTo(10);
   }
 
   @Test

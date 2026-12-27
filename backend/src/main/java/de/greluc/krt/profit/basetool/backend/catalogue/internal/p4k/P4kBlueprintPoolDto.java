@@ -43,26 +43,10 @@ public record P4kBlueprintPoolDto(
     @Nullable String className,
     @Nullable String recordPath,
     @NotNull P4kValueOrigin identityOrigin,
-    @Nullable List<P4kBlueprintPoolSlot> slots,
+    @NotNull P4kSourced<List<P4kBlueprintPoolSlot>> slots,
     @NotNull P4kSourced<Double> totalWeight,
-    @NotNull List<P4kBlueprintRewardSource> rewardSources)
+    @NotNull P4kSourced<List<P4kBlueprintRewardSource>> rewardSources)
     implements P4kRecord {
-
-  /**
-   * Copies the lists.
-   *
-   * @param guid the Record GUID
-   * @param className the Record name
-   * @param recordPath the record path
-   * @param identityOrigin the identity's origin
-   * @param slots the slots, or {@code null}
-   * @param totalWeight the total weight
-   * @param rewardSources the reward sources
-   */
-  public P4kBlueprintPoolDto {
-    slots = slots == null ? null : List.copyOf(slots);
-    rewardSources = List.copyOf(rewardSources);
-  }
 
   /**
    * Returns no name: a pool has none.

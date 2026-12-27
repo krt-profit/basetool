@@ -18,6 +18,7 @@
  */
 
 import { versionOf } from '/js/kernel/dataset-version.js';
+import { isConflict } from '/js/kernel/krt-conflict.js';
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { NAV_SHORTCUTS_EVENT, NAV_START_PAGE_EVENT } from '/js/kernel/nav-preferences.js';
 import { showFrontendErrorToast } from '/js/kernel/toast.js';
@@ -107,8 +108,8 @@ function write(input, change) {
         toast: false,
         errorMessage: state.dataset.error,
         onSuccess: (stored) => applyAppearance(stored),
-        onError: (status) => {
-            if (status !== 409) {
+        onError: (status, problem) => {
+            if (!isConflict(status, problem)) {
                 reload();
                 return false;
             }

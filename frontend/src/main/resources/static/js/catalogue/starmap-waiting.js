@@ -38,7 +38,9 @@ let waitingPage = 0;
 export function waitingRow(p) {
     return krtHtml`<tr data-testid="starmap-waiting-row"><td><span class="cell-title">${
         p.name || ''
-    }</span></td><td>${t(`waitingKind.${p.kind}`)}</td><td>${p.starSystem || ''}</td></tr>`;
+    }</span></td><td data-label="${t('type')}">${t(`waitingKind.${p.kind}`)}</td><td data-label="${t(
+        'system',
+    )}">${p.starSystem || ''}</td></tr>`;
 }
 
 /**

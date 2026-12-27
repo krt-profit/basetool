@@ -1,0 +1,60 @@
+rule_files:
+  - ../alerts/apps.yml
+
+evaluation_interval: 1m
+
+tests:
+  - name: fires - one in ten answers of the backend takes over a second
+    interval: 1m
+    input_series:
+      - series: 'http_server_requests_seconds_bucket{application="basetool-backend", uri="/api/v1/starmap", le="1.0"}'
+        values: "0+9x40"
+      - series: 'http_server_requests_seconds_bucket{application="basetool-backend", uri="/api/v1/starmap", le="2.0"}'
+        values: "0+10x40"
+      - series: 'http_server_requests_seconds_bucket{application="basetool-backend", uri="/api/v1/starmap", le="+Inf"}'
+        values: "0+10x40"
+      - series: 'http_server_requests_seconds_bucket{application="basetool-frontend", uri="/starmap", le="1.0"}'
+        values: "0+10x40"
+      - series: 'http_server_requests_seconds_bucket{application="basetool-frontend", uri="/starmap", le="+Inf"}'
+        values: "0+10x40"
+    alert_rule_test:
+      - eval_time: 8m
+        alertname: StarmapSlow
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: StarmapSlow
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              application: basetool-backend
+            exp_annotations:
+              summary: "Starmap p95 >1s"
+              description: "The starmap's requests on basetool-backend answered slower than 1 second at the 95th percentile for 10 minutes (REQ-MAP-036). Runbook: histogram_quantile(0.95, sum by (application, uri, le) (rate(http_server_requests_seconds_bucket{uri=~\"(/api/v1)?/starmap(/.*)?\"}[5m]))) names the slow route on dashboard 17; for the star systems check whether the catalogue cache misses, else the backend's slow-query log."
+
+  - name: silent - one in fifty answers takes over a second
+    interval: 1m
+    input_series:
+      - series: 'http_server_requests_seconds_bucket{application="basetool-frontend", uri="/starmap/overview", le="1.0"}'
+        values: "0+49x40"
+      - series: 'http_server_requests_seconds_bucket{application="basetool-frontend", uri="/starmap/overview", le="2.0"}'
+        values: "0+50x40"
+      - series: 'http_server_requests_seconds_bucket{application="basetool-frontend", uri="/starmap/overview", le="+Inf"}'
+        values: "0+50x40"
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: StarmapSlow
+        exp_alerts: []
+
+  - name: silent - the admin page is slow, which is not the map
+    interval: 1m
+    input_series:
+      - series: 'http_server_requests_seconds_bucket{application="basetool-frontend", uri="/admin/starmap", le="1.0"}'
+        values: "0x40"
+      - series: 'http_server_requests_seconds_bucket{application="basetool-frontend", uri="/admin/starmap", le="2.0"}'
+        values: "0+10x40"
+      - series: 'http_server_requests_seconds_bucket{application="basetool-frontend", uri="/admin/starmap", le="+Inf"}'
+        values: "0+10x40"
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: StarmapSlow
+        exp_alerts: []

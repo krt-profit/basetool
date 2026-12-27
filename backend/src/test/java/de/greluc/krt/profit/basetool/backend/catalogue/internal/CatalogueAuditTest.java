@@ -124,7 +124,7 @@ class CatalogueAuditTest {
   @Mock private ExternalSyncReportRepository externalSyncReportRepository;
   @Mock private MeterRegistry meterRegistry;
   @Mock private AdminDashboardLiveSync adminDashboardLiveSync;
-  @Mock private CatalogueLiveSync catalogueLiveSync;
+  @Mock private CatalogueChange catalogueChange;
 
   @InjectMocks private CityService cityService;
   @InjectMocks private OutpostService outpostService;
@@ -300,13 +300,13 @@ class CatalogueAuditTest {
             mock(StarmapVisibility.class),
             mock(UexStoragePlaceRows.class),
             mock(StarmapStorageProposals.class),
-            mock(CatalogueAdminLiveSync.class));
+            catalogueChange);
     Location location = new Location();
     location.setId(ID);
     location.setName("Home");
     location.setDescription("old text");
     location.setVersion(0L);
-    when(locationRepository.save(location)).thenReturn(location);
+    when(locationRepository.saveAndFlush(location)).thenReturn(location);
     when(locationRepository.findById(ID)).thenReturn(Optional.of(location));
 
     locationService.updateLocation(
@@ -332,13 +332,13 @@ class CatalogueAuditTest {
             mock(StarmapVisibility.class),
             mock(UexStoragePlaceRows.class),
             mock(StarmapStorageProposals.class),
-            mock(CatalogueAdminLiveSync.class));
+            catalogueChange);
     Location location = new Location();
     location.setId(ID);
     location.setName("Home");
     location.setVersion(0L);
     when(locationRepository.findById(ID)).thenReturn(Optional.of(location));
-    when(locationRepository.save(location)).thenReturn(location);
+    when(locationRepository.saveAndFlush(location)).thenReturn(location);
 
     locationService.updateLocation(
         ID, new LocationDto(ID, "Home", null, false, false, 0L, null, null, null, null));

@@ -135,6 +135,9 @@ class PersonSearchEndStateTest {
     VALID.put("p4k_correction.kind", "ITEM");
     VALID.put("p4k_correction.source", "SCMDB");
     VALID.put("p4k_scmdb_disable.kind", "ITEM");
+    VALID.put("trade_route_flight.user_id", UUID.randomUUID());
+    VALID.put("trade_route_flight.source_kind", "SAVED");
+    VALID.put("trade_route_flight.source_id", UUID.randomUUID());
     VALID.put("ship_loadout.erkul_url", "https://erkul.games/" + TERM);
   }
 

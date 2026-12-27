@@ -38,6 +38,7 @@ import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -47,6 +48,7 @@ import org.springframework.transaction.annotation.Transactional;
  * unit plans (REQ-P4K-052), moved onto the ship type that stays when two are merged (REQ-DATA-042).
  */
 @Component
+@Order(50)
 @RequiredArgsConstructor
 public class MissionShipTypeReferences
     implements ShipTypeReferenceParticipant, ShipTypeReassignmentParticipant {
@@ -133,12 +135,12 @@ public class MissionShipTypeReferences
         entityManager
             .createQuery(
                 "SELECT DISTINCT t.id FROM MissionTemplate t JOIN t.units u"
-                    + " WHERE u.shipTypeId = :id",
+                    + " WHERE u.shipTypeId = :id ORDER BY t.id",
                 UUID.class)
             .setParameter("id", retiredId)
             .getResultList();
     int changed = 0;
-    for (UUID id : ids.stream().sorted().toList()) {
+    for (UUID id : ids) {
       MissionTemplate template = templates.lock(id).orElse(null);
       if (template != null && template.reassignShipType(retiredId, survivorId)) {
         UUID owner = template.getOwningOrgUnit().getId();

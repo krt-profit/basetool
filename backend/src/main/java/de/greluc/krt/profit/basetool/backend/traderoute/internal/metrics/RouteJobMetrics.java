@@ -185,7 +185,7 @@ public class RouteJobMetrics {
       return switch (kind) {
         case SEARCH -> "search";
         case OPTIMISE -> "optimise_pinned";
-        case REPLAN -> "replan_cargo";
+        case REPLAN, CHECK -> "replan_cargo";
         case CANDIDATES -> "candidates";
         case ALTERNATIVES -> "alternatives";
       };

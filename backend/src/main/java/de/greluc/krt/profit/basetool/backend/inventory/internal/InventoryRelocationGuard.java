@@ -83,8 +83,8 @@ class InventoryRelocationGuard {
    * Refuses the transaction's changes when one of them touches a locked row.
    *
    * @param changed the changed rows
-   * @throws RuntimeException the lock's {@code 409 RELOCATION_PENDING} problem, or its {@code 409}
-   *     while a trigger holds the patch-change history
+   * @throws RuntimeException the lock's {@code 409 RELOCATION_PENDING} problem, or its {@code 409
+   *     PESSIMISTIC_LOCK} while a trigger holds the patch-change history
    */
   private void check(@NotNull List<InventoryItem> changed) {
     if (changed.isEmpty()) {

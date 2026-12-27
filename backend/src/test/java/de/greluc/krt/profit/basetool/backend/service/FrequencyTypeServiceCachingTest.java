@@ -28,6 +28,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.FrequencyTypeDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.FrequencyTypeRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.FrequencyTypeService;
 import de.greluc.krt.profit.basetool.backend.platform.api.CacheConfig;
+import de.greluc.krt.profit.basetool.backend.support.CachesEmptiedAroundTransaction;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -39,6 +40,7 @@ import org.springframework.cache.interceptor.SimpleKey;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.test.context.transaction.TestTransaction;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -48,7 +50,7 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @SpringBootTest
 @Transactional
-class FrequencyTypeServiceCachingTest {
+class FrequencyTypeServiceCachingTest implements CachesEmptiedAroundTransaction {
 
   @Autowired private FrequencyTypeService frequencyTypeService;
   @Autowired private FrequencyTypeRepository frequencyTypeRepository;
@@ -58,7 +60,7 @@ class FrequencyTypeServiceCachingTest {
   private FrequencyType vhf;
 
   @BeforeEach
-  void seedAndClearCache() {
+  void seed() {
     frequencyTypeRepository.deleteAll();
 
     uhf = new FrequencyType();
@@ -70,8 +72,6 @@ class FrequencyTypeServiceCachingTest {
     vhf.setName("VHF");
     vhf.setActive(true);
     frequencyTypeRepository.save(vhf);
-
-    cacheManager.getCacheNames().forEach(name -> cacheManager.getCache(name).clear());
   }
 
   private Cache cache() {
@@ -174,13 +174,20 @@ class FrequencyTypeServiceCachingTest {
   }
 
   @Test
-  void cacheRepopulatesAfterMutation() {
+  void cacheRepopulatesOnceTheEvictingTransactionHasEnded() {
     frequencyTypeService.getFrequencyType(uhf.getId());
+    assertNotNull(cache().get(uhf.getId()));
     FrequencyType hf = new FrequencyType();
     hf.setName("HF-Repop");
     frequencyTypeService.createFrequencyType(hf);
     assertNull(cache().get(uhf.getId()));
+    frequencyTypeService.getFrequencyType(uhf.getId());
+    assertNull(
+        cache().get(uhf.getId()), "what the writer reads before its commit must not be shared");
 
+    TestTransaction.end();
+    TestTransaction.start();
+    seed();
     frequencyTypeService.getFrequencyType(uhf.getId());
 
     assertNotNull(

@@ -86,11 +86,12 @@ final class TestTasks {
         null,
         null,
         null,
+        null,
         null);
   }
 
   static TradeRouteResult result(String dataVersion) {
-    return TradeRouteResult.ofRoutes(dataVersion, List.of());
+    return TradeRouteResult.ofRoutes(dataVersion, Instant.EPOCH, List.of());
   }
 
   /** A computation that ends at once. */

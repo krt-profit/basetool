@@ -477,8 +477,7 @@ public class P4kCorrectionService {
       throw new BadRequestException("Records of kind " + kind + " are not corrected.");
     }
     try {
-      P4kRecordPaths.Target target = values.target(kind, path, listIndex);
-      return values.canonical(json, target.type());
+      return values.canonicalAt(kind, path, listIndex, json);
     } catch (IllegalArgumentException e) {
       throw new BadRequestException(
           Objects.requireNonNullElse(e.getMessage(), "The value does not fit the field."), e);

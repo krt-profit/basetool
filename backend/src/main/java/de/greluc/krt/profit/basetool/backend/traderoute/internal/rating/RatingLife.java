@@ -58,9 +58,21 @@ record RatingLife(
    * @return {@code false} past its lifetime, or when a patch change ended it
    */
   boolean counts(@NotNull RatingScale scale, @NotNull Instant reportedAt) {
-    boolean ended =
-        scale.endsWithPatch() && patchLiveAt != null && reportedAt.isBefore(patchLiveAt);
-    return !ended && !reportedAt.isBefore(oldest(scale));
+    return !reportedAt.isBefore(countsFrom(scale));
+  }
+
+  /**
+   * Finds since when a report of a scale must have been made to count.
+   *
+   * @param scale the scale
+   * @return the start of its lifetime, or the last patch change when that is later and ends it
+   */
+  @NotNull
+  Instant countsFrom(@NotNull RatingScale scale) {
+    Instant oldest = oldest(scale);
+    return scale.endsWithPatch() && patchLiveAt != null && patchLiveAt.isAfter(oldest)
+        ? patchLiveAt
+        : oldest;
   }
 
   /**

@@ -20,6 +20,8 @@
 /** The request box: it shows the working request and takes every change into it (REQ-TRADE-073). */
 
 import { krtHtml } from '/js/kernel/krt-html.js';
+import { showFrontendErrorToast } from '/js/kernel/toast.js';
+import { decimal } from '/js/traderoute/route-format.js';
 import { RoutePicks } from '/js/traderoute/route-picks.js';
 import {
     chooseObjective,
@@ -43,6 +45,7 @@ import { routeText } from '/js/traderoute/route-text.js';
  * @property {(shipTypeId: string) => Promise<ApiDto<'MeasuringDrivesDto'>>} readDrives reads the
  *     drives that fit a type
  * @property {(draft: RouteDraft) => void} onChange hears of every change of the member
+ * @property {() => void} reveal shows the form where the page collapsed it
  */
 
 /**
@@ -74,6 +77,8 @@ export class RouteForm {
         this.choices = choices;
         this.draft = draft;
         this.ports = ports;
+        /** The numbers that were cut to their limit, which the form says until they change. */
+        this.cut = /** @type {Set<string>} */ (new Set());
         this.picks = new RoutePicks(form, choices);
         this.ships = new RouteShips(
             this.part('[data-route-ships]'),
@@ -86,6 +91,7 @@ export class RouteForm {
             /** @type {HTMLSelectElement} */ (this.part('select[data-route-add="own"]')),
         );
         this.picks.fill(draft);
+        this.fillSteps();
         this.renderToggles();
         this.bind();
         this.show(draft);
@@ -102,21 +108,87 @@ export class RouteForm {
     }
 
     /**
-     * Shows another draft.
+     * Shows another draft. A rating limit nobody can choose is dropped, and a number above today's limit
+     * is cut to it.
      *
      * @param {RouteDraft} draft the draft
      */
     show(draft) {
+        this.cut.clear();
+        this.update(draft);
+    }
+
+    /**
+     * Shows a change of the draft that the member did not make in the form. What was cut before stays
+     * named.
+     *
+     * @param {RouteDraft} draft the changed draft
+     */
+    update(draft) {
         this.draft = draft;
+        const { searchStops, timeLimitMinutes } = this.choices.limits;
+        this.cutTo('maxStops', searchStops);
+        this.cutTo('timeLimitMinutes', timeLimitMinutes);
+        for (const select of this.stepFields()) {
+            const { holder, name } = at(draft, select.dataset.routeNumber ?? '');
+            const listed = [...select.querySelectorAll('option')].some(
+                (option) => option.getAttribute('value') === String(holder[name]),
+            );
+            if (!listed) holder[name] = null;
+        }
         this.picks.show(draft);
         this.renderShips();
         this.render();
+    }
+
+    /**
+     * Cuts a number of the draft to its limit.
+     *
+     * @param {'maxStops' | 'timeLimitMinutes'} name the name of the number
+     * @param {number} most the limit
+     */
+    cutTo(name, most) {
+        const { draft } = this;
+        if ((draft[name] ?? 0) <= most) return;
+        draft[name] = most;
+        this.cut.add(name);
     }
 
     /** Draws the ship list and what depends on it. */
     renderShips() {
         this.ships.render(this.draft);
         this.render();
+    }
+
+    /** @returns {HTMLSelectElement[]} the fields that choose a limit on the members' ratings */
+    stepFields() {
+        return [
+            .../** @type {NodeListOf<HTMLSelectElement>} */ (
+                this.form.querySelectorAll('select[data-route-steps]')
+            ),
+        ];
+    }
+
+    /** Offers every limit on the members' ratings a request may name. */
+    fillSteps() {
+        for (const select of this.stepFields()) {
+            const kind = select.dataset.routeSteps === 'means' ? 'means' : 'availabilities';
+            const { least, most, step } = /** @type {Required<ApiDto<'RatingLimits'>>} */ (
+                this.choices.limits[kind]
+            );
+            const values = Array.from(
+                { length: Math.round((most - least) / step) + 1 },
+                (_unused, index) => least + index * step,
+            );
+            const write = (/** @type {number} */ value) =>
+                kind === 'means' ? decimal(value, 1) : `${value} %`;
+            krtHtml.set(
+                select,
+                krtHtml`<option value="">${routeText('any')}</option>${values.map(
+                    (value) => krtHtml`<option value="${value}">${write(value)}</option>`,
+                )}`,
+            );
+        }
     }
 
     /** Fills the toggle buttons that come from the choices. */
@@ -126,7 +198,7 @@ export class RouteForm {
             /** @type {string | undefined} */ id,
             /** @type {string | undefined} */ label,
         ) =>
-            krtHtml`<button type="button" class="route-toggle" aria-pressed="false" data-route-toggle="${path}" data-value="${id}">${label}</button>`;
+            krtHtml`<button type="button" class="krt-toggle" aria-pressed="false" data-route-toggle="${path}" data-value="${id}">${label}</button>`;
         for (const place of this.form.querySelectorAll('[data-route-systems]')) {
             const path = place.getAttribute('data-route-systems') ?? '';
             krtHtml.set(
@@ -138,7 +210,7 @@ export class RouteForm {
             this.part('[data-route-connections]'),
             this.choices.connections.map(
                 ({ starSystemName, otherStarSystemName }, index) =>
-                    krtHtml`<button type="button" class="route-toggle" aria-pressed="false" data-route-connection="${index}">${starSystemName} – ${otherStarSystemName}</button>`,
+                    krtHtml`<button type="button" class="krt-toggle" aria-pressed="false" data-route-connection="${index}">${starSystemName} – ${otherStarSystemName}</button>`,
             ),
         );
         krtHtml.set(
@@ -147,7 +219,11 @@ export class RouteForm {
                 toggle('commodities.categoryIds', id, name),
             ),
         );
-        const { searchStops } = this.choices.limits;
+        for (const place of this.form.querySelectorAll('.krt-toggles')) {
+            /** @type {HTMLElement} */ (place.parentElement).hidden = place.childElementCount === 0;
+        }
+        const { searchStops, timeLimitMinutes } = this.choices.limits;
+        this.part('#route-time-limit').setAttribute('max', String(timeLimitMinutes));
         krtHtml.set(
             this.part('[data-route-stops]'),
             Array.from(
@@ -166,7 +242,7 @@ export class RouteForm {
             chooseObjective(draft, 'MAX_PROFIT');
             draft.timeLimitMinutes = null;
         }
-        draft.maxStops = Math.min(draft.maxStops, choices.limits.searchStops);
+        this.clearStartError();
         this.renderControls(timeless);
         this.part('[data-route-end-field]').hidden = draft.roundTrip;
         this.part('[data-route-end-back]').hidden = !draft.roundTrip;
@@ -180,6 +256,17 @@ export class RouteForm {
             'stops.later',
             choices.limits.routeStops,
         );
+        const cuts = [];
+        for (const line of this.form.querySelectorAll('[data-route-cut]')) {
+            const { routeCut = '' } = /** @type {HTMLElement} */ (line).dataset;
+            const { holder, name } = at(draft, routeCut);
+            const isCut = this.cut.has(routeCut) && holder[name] !== null;
+            line.textContent = isCut ? routeText(`cut.${routeCut}`, decimal(holder[name])) : '';
+            /** @type {HTMLElement} */ (line).hidden = !isCut;
+            if (isCut) cuts.push(line.textContent);
+        }
+        this.part('[data-route-cuts]').textContent = cuts.join(' ');
+        this.part('[data-route-cuts]').hidden = cuts.length === 0;
         for (const group of GROUPS) {
             this.part(`[data-route-summary="${group}"]`).textContent = groupSummary(
                 group,
@@ -265,6 +352,7 @@ export class RouteForm {
         if (routeSet === 'objective') {
             chooseObjective(draft, /** @type {Objective} */ (value));
         } else if (routeSet) {
+            this.cut.delete(routeSet);
             const { holder, name } = at(draft, routeSet);
             holder[name] = typeof holder[name] === 'number' ? Number(value) : value;
         } else if (routeToggle) {
@@ -274,6 +362,9 @@ export class RouteForm {
             this.toggleConnection(Number(routeConnection), pressed);
         } else if (routeUnpick) {
             this.picks.unpick(button, draft);
+        } else if (button.dataset.routeDrives) {
+            this.ships.readAgain(button.dataset.routeDrives);
+            return false;
         } else if (button.dataset.routeShipRemove !== undefined) {
             const tile = button.closest('[data-route-ship]');
             draft.ships.splice(Number(tile?.getAttribute('data-route-ship')), 1);
@@ -323,8 +414,12 @@ export class RouteForm {
             draft[name] = field.value || null;
         } else if (routeAdd) {
             if (!field.value) return false;
-            this.ships.add(draft, routeAdd === 'own' ? 'own' : 'type', field.value);
+            const refusal = this.ships.add(draft, routeAdd === 'own' ? 'own' : 'type', field.value);
             /** @type {any} */ (field).krtCombobox?.setValue('');
+            if (refusal) {
+                showFrontendErrorToast(routeText(`ships.${refusal}`, this.choices.limits.ships));
+                return false;
+            }
             this.ships.render(draft);
         } else if (this.ships.change(field, draft)) {
             this.ships.render(draft);
@@ -352,6 +447,39 @@ export class RouteForm {
                     : Number(empty)
                 : Math.min(Math.max(Number(text), least), most);
         field.value = holder[name] === null ? '' : String(holder[name]);
+        this.cut.delete(path);
+        if (Number(text) > most) this.cut.add(path);
+    }
+
+    /** @returns {HTMLElement} the searchable input that chooses the start */
+    startInput() {
+        return this.part('.form-group:has([data-route-end="start"]) .krt-combobox__input');
+    }
+
+    /**
+     * Opens the group of the start and says that building needs one (REQ-TRADE-068).
+     *
+     * @param {string} text what the field says
+     */
+    askForStart(text) {
+        this.openGroup('route');
+        const error = this.part('[data-route-start-error]');
+        const field = this.startInput();
+        error.textContent = text;
+        error.hidden = false;
+        field.setAttribute('aria-describedby', error.id);
+        field.setAttribute('aria-invalid', 'true');
+        field.focus();
+        field.scrollIntoView({ block: 'center' });
+    }
+
+    /** Takes back that a start is missing, which every other state of the form does. */
+    clearStartError() {
+        const error = this.part('[data-route-start-error]');
+        if (error.hidden) return;
+        error.hidden = true;
+        this.startInput().removeAttribute('aria-invalid');
+        this.startInput().removeAttribute('aria-describedby');
     }
 
     /**
@@ -363,6 +491,7 @@ export class RouteForm {
         const details = /** @type {HTMLDetailsElement} */ (
             this.part(`[data-route-group="${group}"]`)
         );
+        this.ports.reveal();
         details.open = true;
         details.querySelector('summary')?.focus();
     }

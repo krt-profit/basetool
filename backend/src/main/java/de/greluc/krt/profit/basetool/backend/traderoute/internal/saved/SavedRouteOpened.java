@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.saved;
 
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJob;
+import lombok.With;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -28,4 +29,4 @@ import org.jetbrains.annotations.NotNull;
  * @param route the saved route, its figures as of the time before
  * @param job the job that computes it anew and finds the deviations
  */
-public record SavedRouteOpened(@NotNull SavedRouteSummary route, @NotNull RouteJob job) {}
+public record SavedRouteOpened(@NotNull SavedRouteSummary route, @With @NotNull RouteJob job) {}

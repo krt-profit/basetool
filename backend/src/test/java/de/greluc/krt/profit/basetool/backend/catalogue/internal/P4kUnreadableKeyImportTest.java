@@ -21,7 +21,10 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
+import static org.junit.jupiter.params.provider.Arguments.arguments;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.Blueprint;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintStatProperty;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
@@ -33,19 +36,29 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemWeaponModeRep
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponAmmunitionRole;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCells;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import jakarta.persistence.EntityManager;
+import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.assertj.core.groups.Tuple;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.node.StringNode;
 
 /**
  * A row whose key cannot be read takes nothing away: what the import stored from it stays, its
@@ -81,6 +94,7 @@ class P4kUnreadableKeyImportTest {
   @Autowired private ShipTypeLoadoutPortRepository loadoutPortRepository;
   @Autowired private StarmapObjectRepository starmapObjectRepository;
   @Autowired private MaterialCategoryRepository categoryRepository;
+  @Autowired private BlueprintRepository blueprintRepository;
   @Autowired private EntityManager entityManager;
 
   private P4kImportRuns runs;
@@ -129,16 +143,46 @@ class P4kUnreadableKeyImportTest {
 
     assertReported(root, P4kKind.ITEM, P4kReducedRecords.ITEM_DEFINITIONS, GUID);
 
-    P4kItemValues after = P4kItemValues.of(shield);
-    assertThat(after)
-        .extracting(
-            P4kItemValues::type,
-            P4kItemValues::subType,
-            P4kItemValues::size,
-            P4kItemValues::gradeRaw,
-            P4kItemValues::mass)
-        .containsExactly(
-            before.type(), before.subType(), before.size(), before.gradeRaw(), before.mass());
+    assertThat(before.name()).isNotNull();
+    assertThat(P4kItemValues.of(shield)).isEqualTo(before);
+  }
+
+  @Test
+  void anItemsP4kAttributesStay_whenItsDefinitionDoesNotTellItsComponents() {
+    GameItem shield = item(P4kTestCatalogues.SHIELD, "AllStop");
+    runs.apply(P4kTestCatalogues.fixtureBytes(), false);
+    final P4kItemValues before = P4kItemValues.of(shield);
+    ObjectNode root = P4kTestCatalogues.tree();
+    P4kReducedRecords.row(
+            root, P4kReducedRecords.ITEM_DEFINITIONS, GUID, P4kTestCatalogues.SHIELD.toString())
+        .remove("components");
+
+    runs.apply(P4kTestCatalogues.bytes(root), false);
+
+    assertThat(before.name()).isNotNull();
+    assertThat(P4kItemValues.of(shield)).isEqualTo(before);
+  }
+
+  @Test
+  void theRolesOfAWeaponsAmmunitionStay_whenASelectionDoesNotTellItsAction() {
+    GameItem smg = item(SMG, "Karna SMG");
+    runs.apply(P4kTestCatalogues.fixtureBytes(), false);
+    final List<WeaponAmmunitionRole> before = ammunitionRoles(smg);
+    ObjectNode root = P4kTestCatalogues.tree();
+    P4kReducedRecords.row(root, "projections.weaponProjectileAmmoSelections", OWNER, SMG.toString())
+        .remove("actionSourceValueOrdinal");
+
+    runs.apply(P4kTestCatalogues.bytes(root), false);
+
+    assertThat(before).isNotEmpty().doesNotContainNull();
+    assertThat(ammunitionRoles(smg)).isEqualTo(before);
+  }
+
+  @NotNull
+  private List<WeaponAmmunitionRole> ammunitionRoles(@NotNull GameItem item) {
+    return modeRepository.findByGameItemIdOrderByPosition(item.getId()).stream()
+        .map(GameItemWeaponMode::getAmmunitionRole)
+        .toList();
   }
 
   @Test
@@ -180,17 +224,83 @@ class P4kUnreadableKeyImportTest {
 
   @Test
   void aShipsPortTreeStays_whenTheOwnerOfItsLoadoutCannotBeRead() {
-    ShipType titan = new ShipType();
-    titan.setName("Avenger Titan");
-    titan.setClassName("AEGS_Avenger_Titan");
-    shipTypeRepository.save(titan);
+    assertPortTreeStays("entityGuid", P4kCells.withState("unreadable"));
+  }
+
+  @Test
+  void aShipsPortTreeStays_whenTheOwnerOfItsLoadoutIsNoGuid() {
+    assertPortTreeStays("entityGuid", StringNode.valueOf("Aurora"));
+  }
+
+  @Test
+  void aShipsPortTreeStays_whenNobodyKnowsTheKindOfItsLoadout() {
+    assertPortTreeStays("entityKind", StringNode.valueOf("station"));
+  }
+
+  @ParameterizedTest
+  @MethodSource("unusablePortValues")
+  void aShipsPortTreeStaysWithoutItsOrigins_whenAValueOfAPortCannotBeUsed(
+      @NotNull String field, @NotNull String value) {
+    ShipType titan = storedTitan();
     runs.apply(P4kTestCatalogues.fixtureBytes(), false);
     final long ports = ports(titan);
     ObjectNode root = P4kTestCatalogues.tree();
-    P4kReducedRecords.loadout(root, P4kTestCatalogues.PLAYER_SHIP)
-        .set("entityGuid", P4kCells.withState("unreadable"));
+    P4kReducedRecords.addPort(P4kReducedRecords.loadout(root, P4kTestCatalogues.PLAYER_SHIP), "krt")
+        .set(field, JsonMapper.shared().readTree(value));
 
-    assertReported(root, P4kKind.SHIP, P4kReducedRecords.LOADOUTS, "entityGuid");
+    P4kImportResultDto result = runs.apply(P4kTestCatalogues.bytes(root), true);
+
+    assertThat(P4kImportRuns.report(changeRepository, result.runId()))
+        .filteredOn(change -> ("ports." + field).equals(change.getFieldName()))
+        .singleElement()
+        .extracting(P4kImportChange::getKind, P4kImportChange::getNewValue)
+        .containsExactly(P4kKind.SHIP, "unreadable");
+    assertThat(ports).isPositive();
+    assertThat(ports(titan)).isEqualTo(ports);
+    assertThat(attestedPorts(titan)).isZero();
+
+    runs.apply(P4kTestCatalogues.fixtureBytes(), true);
+
+    assertThat(ports(titan)).isEqualTo(ports);
+    assertThat(attestedPorts(titan)).isEqualTo(ports);
+  }
+
+  @NotNull
+  private static Stream<Arguments> unusablePortValues() {
+    return Stream.of(
+        arguments("itemGuid", "\"Aurora\""),
+        arguments("minSize", "\"big\""),
+        arguments("types", "5"),
+        arguments("flags", "[5]"),
+        arguments("displayNameKey", "\"Weapon Slot\""),
+        arguments("name", '"' + "x".repeat(256) + '"'));
+  }
+
+  private long attestedPorts(@NotNull ShipType ship) {
+    entityManager.flush();
+    entityManager.clear();
+    return loadoutPortRepository.findAll().stream()
+        .filter(port -> ship.getId().equals(port.getShipTypeId()))
+        .filter(port -> port.getP4kValueOrigin() != null)
+        .count();
+  }
+
+  @NotNull
+  private ShipType storedTitan() {
+    ShipType titan = new ShipType();
+    titan.setName("Avenger Titan");
+    titan.setClassName("AEGS_Avenger_Titan");
+    return shipTypeRepository.save(titan);
+  }
+
+  private void assertPortTreeStays(@NotNull String key, @NotNull JsonNode value) {
+    ShipType titan = storedTitan();
+    runs.apply(P4kTestCatalogues.fixtureBytes(), false);
+    final long ports = ports(titan);
+    ObjectNode root = P4kTestCatalogues.tree();
+    P4kReducedRecords.loadout(root, P4kTestCatalogues.PLAYER_SHIP).set(key, value);
+
+    assertReported(root, P4kKind.SHIP, P4kReducedRecords.LOADOUTS, key);
 
     assertThat(ports).isPositive();
     assertThat(ports(titan)).isEqualTo(ports);
@@ -242,6 +352,38 @@ class P4kUnreadableKeyImportTest {
         .contains(tuple(P4kReportColumns.PARENT_ID, "unreadable"));
   }
 
+  @Test
+  void twoBlueprintsKeepTheirValues_whenBothStateTheSameRecordNumber() {
+    runs.apply(P4kTestCatalogues.fixtureBytes(), true);
+    final List<Tuple> before = storedBlueprints();
+    ObjectNode root = P4kTestCatalogues.tree();
+    ArrayNode rows = P4kReducedRecords.rows(root, P4kReducedRecords.BLUEPRINTS);
+    ((ObjectNode) rows.get(1)).set("recordIndex", rows.get(0).get("recordIndex"));
+
+    assertReported(root, P4kKind.BLUEPRINT, P4kReducedRecords.BLUEPRINTS, "recordIndex", "2");
+
+    assertThat(before).hasSizeGreaterThan(1);
+    assertThat(storedBlueprints()).isEqualTo(before);
+  }
+
+  @NotNull
+  private List<Tuple> storedBlueprints() {
+    entityManager.flush();
+    entityManager.clear();
+    return blueprintRepository.findAll().stream()
+        .sorted(Comparator.comparing(Blueprint::getScwikiKey))
+        .map(row ->
+            tuple(
+                row.getP4kUuid(),
+                row.getOutputName(),
+                row.getProducedItemGuid(),
+                row.getCategoryUuid(),
+                row.getCraftTimeSeconds(),
+                row.getIngredients().size(),
+                row.getP4kDeletedAt()))
+        .toList();
+  }
+
   /**
    * Previews and applies a catalogue and checks that both report the one row without a key.
    *
@@ -255,14 +397,32 @@ class P4kUnreadableKeyImportTest {
       @NotNull P4kKind kind,
       @NotNull String dataset,
       @NotNull String field) {
+    assertReported(root, kind, dataset, field, "1");
+  }
+
+  /**
+   * Previews and applies a catalogue and checks that both report the rows whose key is unusable.
+   *
+   * @param root the catalogue tree
+   * @param kind the kind the dataset belongs to
+   * @param dataset the dataset path
+   * @param field the key field
+   * @param rows how many rows
+   */
+  private void assertReported(
+      @NotNull ObjectNode root,
+      @NotNull P4kKind kind,
+      @NotNull String dataset,
+      @NotNull String field,
+      @NotNull String rows) {
     byte[] catalogue = P4kTestCatalogues.bytes(root);
 
     assertThat(unreadKeys(runs.previewWithReport(catalogue).changes(), kind))
-        .containsExactly(tuple(dataset, field, "1"));
+        .containsExactly(tuple(dataset, field, rows));
     UUID runId = runs.apply(catalogue, false, true).runId();
 
     assertThat(unreadKeys(P4kImportRuns.report(changeRepository, runId), kind))
-        .containsExactly(tuple(dataset, field, "1"));
+        .containsExactly(tuple(dataset, field, rows));
     entityManager.flush();
   }
 

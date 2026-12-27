@@ -24,6 +24,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import lombok.With;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
@@ -42,7 +43,7 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param reportedAt when the price was reported
  * @param likely whether the stock or the demand is probably there (REQ-TRADE-005)
  * @param availability how reliable the members found the shown stock or demand, or {@code null}
- *     without a report
+ *     with too few reports
  */
 public record TradeRouteTrade(
     @NotNull UUID commodityId,
@@ -55,10 +56,43 @@ public record TradeRouteTrade(
     @NotNull TradePriceAge age,
     @NotNull Instant reportedAt,
     boolean likely,
-    @Nullable RatingAggregate availability) {
+    @With @Nullable RatingAggregate availability) {
 
   /** Copies the list. */
   public TradeRouteTrade {
     scuPerShip = List.copyOf(scuPerShip);
+  }
+
+  /**
+   * Replaces how much is traded at which price.
+   *
+   * @param perShip how much each ship trades
+   * @param paid the price per SCU
+   * @return the trade with these amounts
+   */
+  @NotNull
+  public TradeRouteTrade withAmounts(@NotNull List<Integer> perShip, @NotNull BigDecimal paid) {
+    return new TradeRouteTrade(
+        commodityId,
+        commodityName,
+        side,
+        perShip.stream().mapToInt(Integer::intValue).sum(),
+        perShip,
+        paid,
+        offeredScu,
+        age,
+        reportedAt,
+        likely,
+        availability);
+  }
+
+  /**
+   * Compares what is traded.
+   *
+   * @param other another trade at the same stop
+   * @return whether both buy or both sell the same commodity
+   */
+  public boolean isLike(@NotNull TradeRouteTrade other) {
+    return side == other.side && commodityId.equals(other.commodityId);
   }
 }

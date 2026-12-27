@@ -129,7 +129,14 @@ class AdminDefaultBlueprintsPageControllerMvcTest {
         .thenReturn(null);
     when(backendApiClient.post(
             eq(BACKEND_BASE), eq(new DefaultBlueprintCreateRequest("dup_key")), any()))
-        .thenThrow(new BackendServiceException("already a default", null, 409));
+        .thenThrow(
+            new BackendServiceException(
+                "already a default", null, 409, "DUPLICATE_ENTITY", null, List.of(), null));
+    when(backendApiClient.post(
+            eq(BACKEND_BASE), eq(new DefaultBlueprintCreateRequest("held_key")), any()))
+        .thenThrow(
+            new BackendServiceException(
+                "held", null, 409, "PESSIMISTIC_LOCK", null, List.of(), null));
     when(backendApiClient.post(
             eq(BACKEND_BASE), eq(new DefaultBlueprintCreateRequest("bad_key")), any()))
         .thenThrow(new BackendServiceException("no such product", null, 404));
@@ -140,14 +147,16 @@ class AdminDefaultBlueprintsPageControllerMvcTest {
                 .header("X-Requested-With", "XMLHttpRequest")
                 .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"productKeys\":[\"new_key\",\" dup_key \",\"\",\"bad_key\"]}"))
+                .content(
+                    "{\"productKeys\":[\"new_key\",\" dup_key \",\"\",\"held_key\",\"bad_key\"]}"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.added").value(1))
         .andExpect(jsonPath("$.skipped").value(1))
-        .andExpect(jsonPath("$.failedKeys.length()").value(1))
-        .andExpect(jsonPath("$.failedKeys[0]").value("bad_key"));
+        .andExpect(jsonPath("$.failedKeys.length()").value(2))
+        .andExpect(jsonPath("$.failedKeys[0]").value("held_key"))
+        .andExpect(jsonPath("$.failedKeys[1]").value("bad_key"));
 
-    verify(backendApiClient, times(3)).post(eq(BACKEND_BASE), any(), any());
+    verify(backendApiClient, times(4)).post(eq(BACKEND_BASE), any(), any());
   }
 
   @Test

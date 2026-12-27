@@ -63,6 +63,40 @@ class LoadoutEquipmentStore {
   @NotNull
   @Unmodifiable
   Map<UUID, LoadoutEquipment> partsOf(@NotNull Collection<LoadoutHeader> headers) {
+    return equipmentOf(headers, Map.of());
+  }
+
+  /**
+   * Reads everything some loadouts set, with one query for the entries and one for the weapon
+   * assignments.
+   *
+   * @param headers the loadouts
+   * @return what each of them sets, by loadout
+   */
+  @NotNull
+  @Unmodifiable
+  Map<UUID, LoadoutEquipment> allOf(@NotNull Collection<LoadoutHeader> headers) {
+    return equipmentOf(
+        headers,
+        assignments
+            .readByLoadoutIdIn(headers.stream().map(LoadoutHeader::loadoutId).toList())
+            .stream()
+            .collect(
+                Collectors.groupingBy(
+                    StoredAssignment::loadoutId,
+                    Collectors.mapping(StoredAssignment::setting, Collectors.toList()))));
+  }
+
+  /**
+   * Reads the entries of some loadouts with one query and joins what they set.
+   *
+   * @param headers the loadouts
+   * @param assigned the weapon assignments by loadout
+   * @return what each of them sets, by loadout
+   */
+  private @NotNull @Unmodifiable Map<UUID, LoadoutEquipment> equipmentOf(
+      @NotNull Collection<LoadoutHeader> headers,
+      @NotNull Map<UUID, List<SlotAssignment>> assigned) {
     Map<UUID, List<SlotEntry>> byLoadout =
         entries.readByLoadoutIdIn(headers.stream().map(LoadoutHeader::loadoutId).toList()).stream()
             .collect(
@@ -76,7 +110,7 @@ class LoadoutEquipmentStore {
                 header ->
                     LoadoutEquipment.of(
                         byLoadout.getOrDefault(header.loadoutId(), List.of()),
-                        List.of(),
+                        assigned.getOrDefault(header.loadoutId(), List.of()),
                         header.paintItemId())));
   }
 

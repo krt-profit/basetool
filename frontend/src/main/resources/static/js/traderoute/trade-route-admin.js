@@ -19,10 +19,13 @@
 
 /* global tradeRouteAdminI18n, tradeRouteAdminConflict */
 
-import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtPageSections } from '/js/kernel/krt-page-sections.js';
 import { UNSAVED_CLEARED_EVENT } from '/js/kernel/krt-unsaved-marks.js';
 import { showKrtConfirm } from '/js/kernel/toast.js';
+import { routeFetch } from '/js/traderoute/route-write.js';
+
+/** The address of the switch. */
+const SETTINGS = '/api/proxy/trade-routes/admin/settings';
 
 /**
  * The version of the stored switch the edit in progress began on; null while none is.
@@ -148,9 +151,9 @@ function initTradeRouteSettings() {
             followEdit(checkbox);
             return;
         }
-        await krtFetch.write({
+        await routeFetch.write({
             method: 'PUT',
-            url: '/api/proxy/trade-routes/admin/settings',
+            url: SETTINGS,
             payload: {
                 enabled,
                 version: Number(editBeganOn ?? storedAttribute('data-version')),
@@ -167,6 +170,11 @@ function initTradeRouteSettings() {
                     showStored(checkbox, body);
                     followEdit(checkbox);
                 }
+            },
+            lostMessage: tradeRouteAdminI18n.lost,
+            reread: async () => {
+                const today = await routeFetch.getJson(SETTINGS);
+                return today.enabled === enabled ? today : null;
             },
         });
     });

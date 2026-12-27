@@ -21,7 +21,10 @@ package de.greluc.krt.profit.basetool.frontend.navigation.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import de.greluc.krt.profit.basetool.frontend.kernel.security.Roles;
+import de.greluc.krt.profit.basetool.frontend.navigation.model.NavigationAccess;
 import de.greluc.krt.profit.basetool.frontend.navigation.model.NavigationEntry;
+import de.greluc.krt.profit.basetool.frontend.navigation.model.NavigationFlag;
 import de.greluc.krt.profit.basetool.frontend.navigation.model.NavigationGroup;
 import de.greluc.krt.profit.basetool.frontend.navigation.model.NavigationMode;
 import de.greluc.krt.profit.basetool.frontend.navigation.model.NavigationTab;
@@ -62,6 +65,25 @@ class NavigationRegistryTest {
     List<String> keys = registry.entries().stream().map(NavigationEntry::key).toList();
 
     assertThat(keys).doesNotHaveDuplicates();
+  }
+
+  /** Whatever a member's roles, no page of the route tool shows while the tool is off. */
+  @Test
+  void thePagesOfTheRouteToolShowOnlyWhileItIsOn() {
+    List<NavigationEntry> pages =
+        registry.entries().stream()
+            .filter(entry -> entry.href().startsWith("/trade-routes"))
+            .toList();
+    Set<String> roles = Set.of(Roles.KRT_MEMBER, Roles.ADMIN);
+    NavigationAccess off = new NavigationAccess(roles, Set.of());
+    NavigationAccess on = new NavigationAccess(roles, Set.of(NavigationFlag.TRADE_ROUTES));
+
+    assertThat(pages)
+        .isNotEmpty()
+        .allSatisfy(entry -> {
+          assertThat(entry.gate().permits(off)).as(entry.key()).isFalse();
+          assertThat(entry.gate().permits(on)).as(entry.key()).isTrue();
+        });
   }
 
   /** Every group key is unique as well, since the drawer remembers groups by it. */
@@ -112,16 +134,16 @@ class NavigationRegistryTest {
     assertThat(registry.iconOf(registry.entry("admin.members").orElseThrow())).isEqualTo("users");
   }
 
-  /** Admin mode has the hub and exactly 14 menu links in three groups that start collapsed. */
+  /** Admin mode has the hub and exactly 15 menu links in three groups that start collapsed. */
   @Test
-  void adminModeHasFourteenLinksInThreeCollapsedGroups() {
+  void adminModeHasFifteenLinksInThreeCollapsedGroups() {
     assertThat(registry.admin())
         .extracting(NavigationGroup::key)
         .containsExactly("admin-members", "admin-masterdata", "admin-operations");
     assertThat(registry.admin()).allSatisfy(group -> assertThat(group.collapsed()).isTrue());
     assertThat(registry.admin().stream().flatMap(group -> group.entries().stream()))
         .filteredOn(entry -> !entry.paletteOnly())
-        .hasSize(14);
+        .hasSize(15);
     assertThat(registry.adminTop().entries())
         .extracting(NavigationEntry::href)
         .containsExactly("/admin");
@@ -148,11 +170,13 @@ class NavigationRegistryTest {
         .containsExactlyInAnyOrder(
             "/missions",
             "/hangar",
+            "/starmap",
             "/inventory",
             "/refinery-orders",
             "/orders",
             "/materials",
             "/trade-routes",
+            "/trade-routes/ratings",
             "/materialboerse",
             "/supply/needs",
             "/purchasing/deals",

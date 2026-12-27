@@ -33,9 +33,11 @@ import de.greluc.krt.profit.basetool.backend.admin.api.VersionedSetting;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
 import de.greluc.krt.profit.basetool.backend.audit.api.TradeRouteAuditEventType;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteSwitchChanged;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 
 /** Changing the switch of the route tool and its audit event (REQ-TRADE-167). */
@@ -46,8 +48,9 @@ class TradeRouteSettingsServiceTest {
   private final SystemSettings settings = mock(SystemSettings.class);
   private final AuditRecorder auditRecorder = mock(AuditRecorder.class);
   private final TradeRouteLiveSync liveSync = mock(TradeRouteLiveSync.class);
+  private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
   private final TradeRouteSettingsService service =
-      new TradeRouteSettingsService(settings, auditRecorder, liveSync);
+      new TradeRouteSettingsService(settings, auditRecorder, liveSync, events);
 
   @Test
   void aFlipIsStoredUnderTheEchoedVersionAndAuditedOnce() {
@@ -67,6 +70,7 @@ class TradeRouteSettingsServiceTest {
             details.capture());
     assertThat(details.getValue()).hasToString("enabled=true wasEnabled=false");
     verify(liveSync).switchChanged();
+    verify(events).publishEvent(new TradeRouteSwitchChanged(true));
   }
 
   @Test
@@ -77,7 +81,7 @@ class TradeRouteSettingsServiceTest {
     assertThat(service.update(new TradeRouteSettingsUpdateRequest(true, 3L)).version())
         .isEqualTo(3);
 
-    verifyNoInteractions(auditRecorder, liveSync);
+    verifyNoInteractions(auditRecorder, liveSync, events);
   }
 
   @Test
@@ -89,7 +93,7 @@ class TradeRouteSettingsServiceTest {
     assertThatThrownBy(() -> service.update(new TradeRouteSettingsUpdateRequest(true, 2L)))
         .isInstanceOf(ObjectOptimisticLockingFailureException.class);
 
-    verifyNoInteractions(auditRecorder, liveSync);
+    verifyNoInteractions(auditRecorder, liveSync, events);
   }
 
   private void stored(String value, long version) {

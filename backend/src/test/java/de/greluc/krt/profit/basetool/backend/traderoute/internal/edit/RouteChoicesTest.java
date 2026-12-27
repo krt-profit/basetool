@@ -25,6 +25,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeOfferFacts;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteBase;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteCargoMode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteEdit;
@@ -48,6 +49,9 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeSide;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteWorld;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteProperties;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteSettings;
+import java.math.BigDecimal;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -181,6 +185,32 @@ class RouteChoicesTest {
   }
 
   @Test
+  void aForcedTerminalWithNothingButExpiredPricesSaysSo() {
+    Instant expired = RouteWorld.NOW.minus(Duration.ofDays(16));
+    world
+        .terminals("G")
+        .reports(
+            new TradeOfferFacts(
+                id("G"), id("ore"), null, null, null, BigDecimal.TEN, 500L, null, 3, expired))
+        .reports(
+            new TradeOfferFacts(
+                id("F"), id("gas"), null, null, null, BigDecimal.TEN, 500L, null, 3, expired));
+    EditDesk later = new EditDesk(world);
+    RouteRequest forcing = three.withForcedTerminalIds(Set.of(id("F"), id("G")));
+    RouteEdit edit = EditDesk.onto(later.plan(forcing, "A", "B"));
+
+    List<TradeRouteCandidate> forced =
+        Objects.requireNonNull(
+                Objects.requireNonNull(later.candidates(edit, 2, false, null).result())
+                    .candidates())
+            .forced();
+
+    assertThat(named(forced, "G").pricesExpired()).isTrue();
+    assertThat(named(forced, "G").stop().trades()).isEmpty();
+    assertThat(named(forced, "F").pricesExpired()).isFalse();
+  }
+
+  @Test
   void unsoldCargoAsksForItsBuyersOnly() {
     RouteJob base = desk.plan(three, "A", "B", "C");
 
@@ -228,6 +258,21 @@ class RouteChoicesTest {
   }
 
   @Test
+  void anEarlierRequestForMoreStopsThanASearchPlansTodayIsLoweredToThem() {
+    EditDesk today = new EditDesk(world, TradeRouteSettings.withLimits(3, 10));
+    RouteRequest five = RouteWorld.request(5, false);
+    RouteJob base = today.plan(five, "A", "B");
+
+    RouteJob better = today.optimise(EditDesk.onto(base));
+    RouteJob stored = today.optimise(five, routeOf(base));
+
+    assertThat(terminals(routeOf(better))).hasSize(3);
+    assertThat(better.request().maxStops()).isEqualTo(3);
+    assertThat(terminals(routeOf(stored))).hasSize(3);
+    assertThat(routeOf(today.replan(base, "A", "D")).stops()).isNotEmpty();
+  }
+
+  @Test
   void pinnedStopsKeepTheirPlacesWhileTheRestIsSearched() {
     RouteJob base = desk.plan(three, "A", "B", "C");
     RouteEdit pinned =
@@ -250,6 +295,18 @@ class RouteChoicesTest {
     assertThat(held.stops()).extracting(TradeRouteStop::pinned).containsExactly(false, true, false);
     assertThat(held.change()).isNotNull();
     assertThat(held.profit()).isGreaterThan(routeOf(base).profit());
+  }
+
+  @Test
+  void aStoredRouteIsSearchedAroundItsPinnedStopsWithAnotherRequest() {
+    TradeRoute stored = routeOf(desk.plan(three, "A", "B", "C"));
+
+    TradeRoute held = routeOf(desk.optimise(three, stored, "B"));
+    TradeRoute free = routeOf(desk.optimise(three, stored));
+
+    assertThat(terminals(held)).containsExactly("A", "B", "D");
+    assertThat(held.stops()).extracting(TradeRouteStop::pinned).containsExactly(false, true, false);
+    assertThat(terminals(free)).containsExactly("A", "D", "E");
   }
 
   @Test

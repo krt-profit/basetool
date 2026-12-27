@@ -152,6 +152,20 @@ public class StoredRouteProxyController {
   }
 
   /**
+   * Lists the member's shares.
+   *
+   * @return the shares with their codes, or the backend's failure
+   */
+  @GetMapping("/shared")
+  @NotNull
+  public ResponseEntity<Object> shared() {
+    return relay(
+        log,
+        "Listing the shared routes",
+        () -> ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(routes.shared()));
+  }
+
+  /**
    * Shares a computed or a saved route.
    *
    * @param request the name and the source

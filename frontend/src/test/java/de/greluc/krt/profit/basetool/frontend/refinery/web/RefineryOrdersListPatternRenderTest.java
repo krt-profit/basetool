@@ -46,6 +46,7 @@ import de.greluc.krt.profit.basetool.frontend.refinery.model.RefineryGoodDto;
 import de.greluc.krt.profit.basetool.frontend.refinery.model.RefineryOrderCountsDto;
 import de.greluc.krt.profit.basetool.frontend.refinery.model.RefineryOrderListDto;
 import de.greluc.krt.profit.basetool.frontend.refinery.model.RefineryOrderProvenanceDto;
+import de.greluc.krt.profit.basetool.frontend.support.StarmapPlaces;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
@@ -532,5 +533,18 @@ class RefineryOrdersListPatternRenderTest {
         .contains("Keine Raffinerieaufträge")
         .doesNotContain("refinery-table")
         .doesNotContain("colspan");
+  }
+
+  /** An order links its refinery on the starmap, and none the starmap does not show. */
+  @Test
+  void anOrderLinksItsRefineryOnTheStarmap() throws Exception {
+    RefineryOrderListDto order = order(RUNNING_ID, 10, 200, "Taranite-Erz", "Taranite", true);
+
+    assertThat(render(onlyOrder(order), "")).doesNotContain(StarmapPlaces.SYMBOL);
+
+    StarmapPlaces.show(backendApiClient, order.location().id());
+
+    assertThat(render(onlyOrder(order), ""))
+        .contains(StarmapPlaces.link(order.location().id(), "stock"));
   }
 }

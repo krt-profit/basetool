@@ -3,6 +3,69 @@
 Changes to the Exchange API contract, newest first. Every change within `v1` is additive, except
 the one narrowing on a transition named in [versioning](versioning.md).
 
+## 2026-12-26
+
+- **Fixed: a repeated org-stock change set is booked once.** Until now a repeat under the same
+  `Idempotency-Key` could book a second time when the first answer was lost on the way or timed
+  out. The server now keeps the key of a change set that applied at least one op for 7 days with its
+  result and answers the repeat with it, also after the member confirmed the set in the browser.
+  Another change set under the key is `422 IDEMPOTENCY_KEY_REUSED`. No schema changes
+  ([org stock](resources/org-stock.md#a-repeated-change-set)).
+- **Changed: `HANGAR_LOANERS_BUSY` covers every change that locks the member's ships and loaners.**
+  A ship or loaner change set that meets a patch change or another write of the same member waits at
+  most 1.5 seconds and is then refused, as behind a catalogue update; it waited longer before.
+  Retry it the same way ([errors](errors.md#request-errors)). No schema changes.
+- **Fixed: a change set beside a patch change answers `409 PESSIMISTIC_LOCK`.** A stock, org-stock,
+  ship or loaner change set that arrived while a patch change was being recorded got `502
+  BACKEND_RELAY_FAILED`, which left open whether anything was written. Nothing is: retry the same
+  request under the same key ([errors](errors.md#request-errors)). A set that only adds new stock
+  still goes through. No schema changes.
+- **Changed: a home-location choice can answer `409 PESSIMISTIC_LOCK` and `409 HANGAR_LOANERS_BUSY`.**
+  `POST /exchange/v1/me/patch-change/home-location` waits at most 1.5 seconds while a patch change
+  is being recorded (`PESSIMISTIC_LOCK`) and at most 1.5 seconds for a ship another change holds
+  (`HANGAR_LOANERS_BUSY`) and is then refused; nothing moved. It waited longer before and could end
+  in a `5xx`. Retry the same request under the same key
+  ([patch change](resources/patch-change.md#errors)). No schema changes.
+
+## 2026-12-24
+
+- **New: the cargo of a ship by purpose.** Rows of the catalogue domain `ships` carry
+  `installedScu` (every cargo grid together), `craftingScu` (workbenches and fabricators) and
+  `miningScu` (mined material) beside `cargoScu`
+  ([catalogue domains](resources/catalog-domains.md)). Additive: new fields of `catalog-ships`.
+- **Fixed: `cargoScu` of `ships` is the normal cargo hold only.** It could hold the installed
+  total, workbench storage included, such as 14 instead of 12 SCU for the Clipper. It is `null`
+  while only that total is known. `cargoContainerScu` lists the sizes of the freight grids only.
+- **Added: trade routes.** The new route family `/exchange/v1/trade-routes` lets a client compute
+  trade routes as the Basetool's route tool does ([trade routes](resources/trade-routes.md)). It
+  answers `404 TRADE_ROUTES_DISABLED` until the tool is switched on, and no client holds its scopes
+  before its approval names them.
+  - `GET …/catalog` and `GET …/settings`: the catalogue a request is built from, with an `ETag`,
+    and the member's stop times.
+  - `POST …/jobs/search`, `GET …/jobs/{id}` and `POST …/jobs/{id}/stop`: a search as a job to poll.
+    A start takes no `Idempotency-Key`; a client starts at most 300 jobs per member and UTC day.
+  - `POST …/jobs/open-saved` and `…/jobs/open-shared`: a saved route, or a shared one by its code,
+    planned anew on today's data, with its deviations.
+  - `POST …/jobs/replan`, `…/optimise`, `…/candidates` and `…/alternatives`:
+    [edit steps](resources/trade-route-editing.md) on an earlier result of the client.
+  - `GET …/saved-routes`, `GET …/{id}`, `POST …/saved-routes` and `POST …/{id}/label`,
+    `…/content` and `…/delete`: the member's saved routes
+    ([saved trade routes](resources/saved-trade-routes.md)).
+  - `GET` and `POST …/flight`, `…/flight/position`, `…/loading-jobs/{id}`, `…/marks`, `…/undo`,
+    `…/redo`, `…/finish`, `…/abandon`, `GET …/flight/history` and `POST …/history/{id}/delete`: the
+    route the member flies. Edit jobs take the flight as `base`, and a job can end with status
+    `FLIGHT_CHANGED` ([the flown trade route](resources/trade-route-flight.md)).
+  - `GET …/stop-ratings`, `GET …/stop-ratings/mine`, `POST …/stop-ratings/reports` and
+    `POST …/reports/{id}/delete`: what members report about stops. An aggregate is absent while
+    fewer than three members report the object, and its `distribution` is `null` while fewer than five
+    do ([stop ratings](resources/stop-ratings.md)).
+  - A request may carry `stopTimes`, the minutes a stop costs, in place of the member's own
+    ([searching](resources/trade-routes.md#searching)).
+  - `dataAt` in a job result, a saved route and the flight tells when the prices were last synced.
+  - `frozenShipValues` in a job and in a saved route tells that its ships keep values of a shared
+    route, which `request` cannot carry ([the result](resources/trade-routes.md#the-result)).
+  - A problem may carry `starSystems`, and `errors` also with `TRADE_ROUTE_UNKNOWN_REFERENCE`.
+
 ## 2026-12-23
 
 - **Fixed: the standings of a scope in `factions` come lowest first.** The schema

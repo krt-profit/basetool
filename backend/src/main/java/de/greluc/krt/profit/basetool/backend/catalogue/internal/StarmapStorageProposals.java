@@ -113,6 +113,22 @@ public class StarmapStorageProposals {
   }
 
   /**
+   * Lists the live cities and space stations whose object carries neither a storage place nor a
+   * dismissed proposal and can get no proposal, as it is retired or an admin hid it.
+   *
+   * @return the UEX rows
+   */
+  @NotNull
+  public List<StarmapPlaceRow> unproposableUexPlaces() {
+    Set<String> liveSystems = visibility.liveSystems();
+    Map<UUID, List<StarmapPlaceRow>> uexPlaces = uexPlaceRows.liveByObject();
+    return objectRepository.findStorageProposalCandidates().stream()
+        .filter(object -> !qualifies(object, liveSystems, uexPlaces.keySet()))
+        .flatMap(object -> uexPlaces.getOrDefault(object.getId(), List.of()).stream())
+        .toList();
+  }
+
+  /**
    * Whether an object carries an open proposal, so that a storage place may sit on it even though
    * it is not visible (REQ-P4K-036).
    *

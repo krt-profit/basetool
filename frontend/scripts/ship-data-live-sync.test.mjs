@@ -80,6 +80,9 @@ const STUBS = {
 /** One simple selector: a tag, an id, classes and attributes, each optional. */
 const COMPOUND = /^([a-z]+)?((?:#[\w-]+|\.[\w-]+|\[[\w-]+(?:="[^"]*")?\])*)$/i;
 
+/** A simple selector that leaves out what matches another one. */
+const EXCEPT = /^(.+):not\((.+)\)$/;
+
 /** One part of a simple selector. */
 const PART = /#([\w-]+)|\.([\w-]+)|\[([\w-]+)(?:="([^"]*)")?\]/g;
 
@@ -167,6 +170,8 @@ class FakeElement {
     }
 
     matches(selector) {
+        const except = EXCEPT.exec(selector);
+        if (except) return this.matches(except[1]) && !this.matches(except[2]);
         const compound = COMPOUND.exec(selector);
         if (!compound) {
             throw new Error(`the fake DOM does not answer the selector ${selector}`);
@@ -542,7 +547,7 @@ await test("a manufacturer's visibility toggle writes through the seam and re-re
     const [write] = p.writes;
     assert.equal(write.method, 'POST');
     assert.equal(write.url, '/ship-data/manufacturers/aegis-id/visibility?hidden=true');
-    assert.equal(write.submitter, form.querySelector('button'));
+    assert.ok(write.submitter === form.querySelector('button'));
     assert.equal(write.toast, false, 'the page toasts the saved toggle itself');
     assert.equal(write.errorMessage, 'toggle error');
     assert.equal(write.conflict.title, 'conflict');

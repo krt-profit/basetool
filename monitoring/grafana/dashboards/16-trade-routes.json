@@ -136,7 +136,7 @@
       },
       "type": "timeseries",
       "title": "Items per 24 h",
-      "description": "What the runs of the last 24 hours stored or deleted: price rows, orbit distances, jump edges, reports, and flights with history entries. REQ-TRADE-177.",
+      "description": "What the runs of the last 24 hours stored or deleted: price rows, orbit distances, jump edges, reports, ended flights with history entries, and mission routes that forgot a ship. REQ-TRADE-177.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -456,7 +456,7 @@
       },
       "type": "timeseries",
       "title": "Refusals/hour by reason",
-      "description": "Route jobs not taken on: search_lane_full (the queue of the short searches), exchange_slot_busy, fast_lane_full (the queue of the edit steps), edit_limit (a member's third edit step at a time), budget (the member's jobs per minute) and daily_cap (the exchange client's jobs per day). TradeRouteSearchLaneSaturated watches search_lane_full. REQ-TRADE-178.",
+      "description": "Route jobs not taken on: search_lane_full (the queue of the short searches), exchange_slot_busy, fast_lane_full (the queue of the edit steps), edit_limit (a member's third edit step at a time), budget (the member's jobs per minute) and daily_cap, which stays at zero here: the gateway refuses the exchange client's jobs beyond the day's cap itself, see the refusals of the Exchange dashboard. TradeRouteSearchLaneSaturated watches search_lane_full. REQ-TRADE-178.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"

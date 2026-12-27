@@ -164,6 +164,7 @@ async function collectionTransfer(inventoryId, target, successMessage) {
                 }
             }
             broadcastCollectionChanged();
+            krtPageSections.publish('inventory', ['stock']);
         },
     });
     row.querySelectorAll('select').forEach((s) => {

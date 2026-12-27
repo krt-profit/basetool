@@ -23,6 +23,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteStop;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search.LegTimes;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search.WantedLot;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.flown.PlannedTrade;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -33,7 +34,8 @@ import org.jetbrains.annotations.Unmodifiable;
 /**
  * The stops of a route in flying order.
  *
- * @param terminalIds the terminals, each once
+ * @param terminalIds the terminals, each once; only the rest of a round trip that has not left its
+ *     first stop names that one again as its last
  * @param roundTrip whether the route ends at the first of them
  */
 record StopSequence(@NotNull @Unmodifiable List<UUID> terminalIds, boolean roundTrip) {
@@ -59,7 +61,7 @@ record StopSequence(@NotNull @Unmodifiable List<UUID> terminalIds, boolean round
   @NotNull
   Optional<WantedLot> place(@NotNull PlannedTrade trade) {
     int buyStop = terminalIds.indexOf(trade.buyTerminalId());
-    int sellStop = terminalIds.indexOf(trade.sellTerminalId());
+    int sellStop = terminalIds.lastIndexOf(trade.sellTerminalId());
     if (roundTrip && sellStop == 0) {
       sellStop = terminalIds.size();
     }

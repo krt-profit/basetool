@@ -142,7 +142,27 @@ public final class CargoPlanner {
       @NotNull List<StopOffers> stops,
       @NotNull List<CargoHold> holds,
       @NotNull List<CargoPlan> wanted) {
-    return new BudgetProgram(CargoChoice.within(stops, holds, wanted)).solve();
+    return keepBeyond(stops, holds, wanted, HeldCargo.before(0, wanted));
+  }
+
+  /**
+   * Cuts what plans buy from a stop on to what the stops, the holds and the cash allow now, and
+   * leaves everything bought before as it is.
+   *
+   * @param stops what each stop trades, in flying order; at least two
+   * @param holds the hold and cash of each ship
+   * @param wanted what each ship is to trade
+   * @param held the cargo bought before, sold where it was to be
+   * @return as much of it as earns the most, the held cargo included
+   */
+  @NotNull
+  @Unmodifiable
+  public List<CargoPlan> keepBeyond(
+      @NotNull List<StopOffers> stops,
+      @NotNull List<CargoHold> holds,
+      @NotNull List<CargoPlan> wanted,
+      @NotNull HeldCargo held) {
+    return new BudgetProgram(CargoChoice.within(stops, holds, wanted, held)).solve();
   }
 
   /**

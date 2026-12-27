@@ -25,6 +25,7 @@ import de.greluc.krt.profit.basetool.backend.platform.internal.JacksonConfig;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteResult;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RandomRoutes;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
@@ -46,7 +47,9 @@ class StoredRouteTest {
   void aFullRouteSurvivesTheStoreAndKeepsToTheSizeTheRedisIsSizedFor() {
     TradeRouteResult result =
         TradeRouteResult.ofRoutes(
-            "2954-06-15T12:00:00Z/4711", Stream.generate(routes::route).limit(ROUTES).toList());
+            "2954-06-15T12:00:00Z/4711",
+            Instant.parse("2954-06-15T12:00:00Z"),
+            Stream.generate(routes::route).limit(ROUTES).toList());
 
     new ApplicationContextRunner()
         .withConfiguration(AutoConfigurations.of(JacksonAutoConfiguration.class))

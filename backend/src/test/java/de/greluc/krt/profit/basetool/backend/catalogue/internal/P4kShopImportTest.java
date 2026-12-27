@@ -26,6 +26,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemSourceSystem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ItemShopAvailabilityDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigins;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShopKind;
 import jakarta.persistence.EntityManager;
 import java.util.List;
@@ -86,13 +87,13 @@ class P4kShopImportTest {
    * Reads the shops an item is available at, as a member sees them.
    *
    * @param item the item
-   * @return the shops' registry names
+   * @return the shops' names
    */
   private @NotNull List<String> availableAt(@NotNull GameItem item) {
     entityManager.flush();
     entityManager.clear();
     return detailsService.get(item.getId()).availableAt().stream()
-        .map(ItemShopAvailabilityDto::registryName)
+        .map(ItemShopAvailabilityDto::name)
         .toList();
   }
 
@@ -157,10 +158,26 @@ class P4kShopImportTest {
     runs.apply(P4kTestCatalogues.bytes(root), false);
 
     assertThat(availableAt(shield))
-        .containsExactlyInAnyOrder(P4kShopFixtures.CUBBY_BLAST, P4kShopFixtures.DUMPERS_DEPOT);
-    assertThat(availableAt(armour)).containsExactly(P4kShopFixtures.CUBBY_BLAST);
+        .containsExactlyInAnyOrder("CubbyBlast Area18", "DumpersDepot Area18");
+    assertThat(availableAt(armour)).containsExactly("CubbyBlast Area18");
     UUID tdd = shop(P4kShopFixtures.guid(root, P4kShopFixtures.TDD)).getId();
     assertThat(shopItemRepository.findAll()).noneMatch(link -> tdd.equals(link.getShopId()));
+  }
+
+  @Test
+  void theShopsOfAnItem_standInTheOrderOfTheNamesAMemberSees() {
+    ObjectNode root = P4kTestCatalogues.tree();
+    for (String name : List.of("RestStop_Krt", "L_TDD_Krt")) {
+      String key = "krtstanton," + UUID.randomUUID();
+      P4kShopFixtures.shops(root)
+          .add(
+              P4kShopFixtures.withItems(
+                  P4kShopFixtures.shop(key, name, null), P4kTestCatalogues.SHIELD));
+    }
+
+    runs.apply(P4kTestCatalogues.bytes(root), false);
+
+    assertThat(availableAt(shield)).containsSubsequence("RestStop Krt", "TDD Krt");
   }
 
   @Test
@@ -169,7 +186,7 @@ class P4kShopImportTest {
     runs.apply(P4kTestCatalogues.bytes(root), false);
     P4kShopFixtures.itemGuids(root, P4kShopFixtures.DUMPERS_DEPOT).removeAll();
 
-    runs.apply(P4kTestCatalogues.bytes(root), false);
+    runs.apply(P4kTestCatalogues.bytes(root), false, true);
 
     assertThat(availableAt(shield)).isEmpty();
     assertThat(shop(P4kShopFixtures.guid(root, P4kShopFixtures.DUMPERS_DEPOT)).hasItemList())
@@ -190,15 +207,48 @@ class P4kShopImportTest {
   }
 
   @Test
+  void aCatalogueWithoutShops_keepsTheShopsAndTheirLists_andWithdrawsTheirOrigins() {
+    ObjectNode root = P4kTestCatalogues.tree();
+    runs.apply(P4kTestCatalogues.bytes(root), false);
+    final UUID dumpers = P4kShopFixtures.guid(root, P4kShopFixtures.DUMPERS_DEPOT);
+    final int shops = shopRepository.findAll().size();
+    assertThat(availableAt(shield)).containsExactly("DumpersDepot Area18");
+    assertThat(shop(dumpers).getP4kValueOrigins()).isNotEqualTo(P4kValueOrigins.NONE);
+    assertThat(shopItemRepository.findAll())
+        .isNotEmpty()
+        .allSatisfy(link -> assertThat(link.getP4kValueOrigin()).isNotNull());
+    final int links = shopItemRepository.findAll().size();
+    P4kShopFixtures.shops(root).removeAll();
+
+    runs.apply(P4kTestCatalogues.bytes(root), false);
+
+    assertThat(availableAt(shield)).containsExactly("DumpersDepot Area18");
+    assertThat(shopRepository.findAll())
+        .hasSize(shops)
+        .allSatisfy(shop -> {
+          assertThat(shop.getP4kDeletedAt()).isNull();
+          assertThat(shop.getP4kValueOrigins()).isEqualTo(P4kValueOrigins.NONE);
+        });
+    assertThat(shopItemRepository.findAll())
+        .hasSize(links)
+        .allSatisfy(link -> assertThat(link.getP4kValueOrigin()).isNull());
+  }
+
+  @Test
   void anUnknownKind_readsAsNull_andIsCounted() {
     ObjectNode root = P4kTestCatalogues.tree();
+    final int unreadable = unknownValues(runs.preview(P4kTestCatalogues.bytes(root)));
     P4kShopFixtures.shop(root, P4kShopFixtures.TDD).put("kind", "spaceport_kiosk");
 
     P4kImportResultDto result = runs.apply(P4kTestCatalogues.bytes(root), false);
 
     assertThat(shop(P4kShopFixtures.guid(root, P4kShopFixtures.TDD)).getKind()).isNull();
+    assertThat(unknownValues(result)).isEqualTo(unreadable + 1);
+  }
+
+  private static int unknownValues(@NotNull P4kImportResultDto result) {
     assertThat(result.shops()).isNotNull();
-    assertThat(result.shops().unknownValues()).isEqualTo(1);
+    return result.shops().unknownValues();
   }
 
   @Test
@@ -210,6 +260,6 @@ class P4kShopImportTest {
     int moved = reassignments.shopItems(shield.getId(), survivor.getId());
 
     assertThat(moved).isEqualTo(1);
-    assertThat(availableAt(survivor)).containsExactly(P4kShopFixtures.DUMPERS_DEPOT);
+    assertThat(availableAt(survivor)).containsExactly("DumpersDepot Area18");
   }
 }

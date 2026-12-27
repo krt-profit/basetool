@@ -19,7 +19,7 @@ tests:
       - eval_time: 5m
         alertname: TradeRouteSnapshotStale
         exp_alerts: []
-      - eval_time: 15m
+      - eval_time: 10m
         alertname: TradeRouteSnapshotStale
         exp_alerts:
           - exp_labels:

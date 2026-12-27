@@ -26,6 +26,8 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.RetiredMaterialExcept
 import de.greluc.krt.profit.basetool.backend.kernel.AppException;
 import de.greluc.krt.profit.basetool.backend.kernel.AppExceptionKind;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
+import de.greluc.krt.profit.basetool.backend.kernel.BusinessConflictException;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -56,6 +58,14 @@ class InventoryBatchEntryExceptionTest {
         .containsOnly(
             entry("materialId", materialId.toString()),
             entry(InventoryBatchEntryException.ENTRY_PROPERTY, 3));
+  }
+
+  @Test
+  void passesTheArgumentsOfTheRefusalsTextOn() {
+    AppException refusal = new BusinessConflictException("error.some.key", List.of("Alpha", "7"));
+
+    assertThat(new InventoryBatchEntryException(2, refusal).messageArguments())
+        .containsExactly("Alpha", "7");
   }
 
   @Test

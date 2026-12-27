@@ -41,7 +41,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.event.Level;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Controller;
@@ -246,7 +245,8 @@ public class AdminDefaultBlueprintsPageController {
   }
 
   /**
-   * Adds one product key to the default set; a backend {@code 409} means it is already there.
+   * Adds one product key to the default set; only a {@code DUPLICATE_ENTITY} refusal means that it
+   * is already there.
    *
    * @param key the trimmed, non-blank product key
    * @return the outcome for this key
@@ -258,7 +258,7 @@ public class AdminDefaultBlueprintsPageController {
       return AddOutcome.ADDED;
     } catch (BackendServiceException e) {
       SectionFallback.rethrowHandOff(e);
-      if (e.getStatusCode() == HttpStatus.CONFLICT.value()) {
+      if (BackendServiceException.CODE_DUPLICATE_ENTITY.equals(e.getProblemCode())) {
         return AddOutcome.SKIPPED;
       }
       log.debug(

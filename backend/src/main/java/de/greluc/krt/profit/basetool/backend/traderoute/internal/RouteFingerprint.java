@@ -26,6 +26,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteQue
 import de.greluc.krt.profit.basetool.backend.travel.api.Avoidances;
 import de.greluc.krt.profit.basetool.backend.travel.api.QuantumDrive;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelConditions;
+import java.time.Instant;
 import java.util.HexFormat;
 import java.util.Set;
 import org.jetbrains.annotations.NotNull;
@@ -38,9 +39,11 @@ import org.jetbrains.annotations.Unmodifiable;
  *
  * @param kind what is computed
  * @param dataVersion the data it is computed on
+ * @param pricesSyncedAt the time the result names for that data
  * @param alternatives how many routes a search shows beside the best one
  * @param query the engine's query
  * @param drives the different drives that fly
+ * @param estimatedShip whether a ship makes the result an estimate, which its routes tell
  * @param avoided what the ships must not fly through
  * @param largestShip the size of the largest ship, or {@code null} when unknown
  * @param edit what an edit step changes, or {@code null} for a search
@@ -48,9 +51,11 @@ import org.jetbrains.annotations.Unmodifiable;
 public record RouteFingerprint(
     @NotNull RouteJobKind kind,
     @NotNull String dataVersion,
+    @Nullable Instant pricesSyncedAt,
     int alternatives,
     @NotNull RouteQuery query,
     @NotNull @Unmodifiable Set<QuantumDrive> drives,
+    boolean estimatedShip,
     @NotNull Avoidances avoided,
     @Nullable LandingPadSize largestShip,
     @Nullable Record edit) {
@@ -79,9 +84,11 @@ public record RouteFingerprint(
     return new RouteFingerprint(
         kind,
         request.data().version(),
+        request.data().pricesSyncedAt(),
         alternatives,
         request.query(),
         Set.copyOf(travel.drives()),
+        request.hasEstimatedShip(),
         travel.avoided(),
         travel.largestShip(),
         edit);

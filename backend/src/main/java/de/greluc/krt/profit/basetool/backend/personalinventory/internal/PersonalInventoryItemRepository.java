@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.personalinventory.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationReferenceDto;
+import de.greluc.krt.profit.basetool.backend.starmap.api.MapStockCount;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -85,6 +86,22 @@ public interface PersonalInventoryItemRepository
       ORDER BY l.name, l.id
       """)
   List<LocationReferenceDto> findItemLocations(@Param("ownerUserId") UUID ownerUserId);
+
+  /**
+   * Counts the owner's items by the storage place they lie at (REQ-MAP-021).
+   *
+   * @param ownerUserId {@code app_user.id} of the inventory's owner
+   * @return each place with an item once
+   */
+  @Query(
+      """
+      SELECT new de.greluc.krt.profit.basetool.backend.starmap.api.MapStockCount(
+        p.location.id, COUNT(p))
+      FROM PersonalInventoryItem p
+      WHERE p.ownerUserId = :ownerUserId AND p.location IS NOT NULL
+      GROUP BY p.location.id
+      """)
+  List<MapStockCount> countByLocation(@Param("ownerUserId") UUID ownerUserId);
 
   /** Derived Spring-Data query - returns entities matching {@code IdAndOwnerUserId}. */
   Optional<PersonalInventoryItem> findByIdAndOwnerUserId(UUID id, UUID ownerUserId);

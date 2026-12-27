@@ -26,11 +26,14 @@ import de.greluc.krt.profit.basetool.frontend.starmap.model.MeasurementRequest;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.MeasurementResponse;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.MeasuringDrivesDto;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.MeasuringShipsDto;
+import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapOffersDto;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapPlaceDto;
+import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapRedirectDto;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapResponse;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapShopItemDto;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapShopsDto;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapStockDto;
+import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapStockPlacesDto;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapStockSectionDto;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapTradeDto;
 import java.util.UUID;
@@ -51,15 +54,21 @@ public class StarmapPageBackendClient {
   private static final String MEASURING_SHIPS = MEASUREMENTS + "/ships";
 
   /** The quantum drives that can be chosen for a ship type. */
-  private static final String MEASURING_DRIVES = MEASUREMENTS + "/ship-types/{shipTypeId}/drives";
+  private static final String MEASURING_DRIVES = MEASUREMENTS + "/drives?shipTypeId={shipTypeId}";
 
-  private static final String PLACE = "/api/v1/starmap/places/{id}";
-  private static final String TRADE = PLACE + "/trade";
-  private static final String SHOPS = PLACE + "/shops";
+  private static final String REDIRECT = "/api/v1/starmap/redirects?id={id}";
+  private static final String PLACES = "/api/v1/starmap/places";
+  private static final String PLACE = PLACES + "?id={id}";
+  private static final String TRADE = PLACES + "/trade?id={id}";
+  private static final String SHOPS = PLACES + "/shops?id={id}";
   private static final String SHOP_ITEMS =
-      SHOPS + "/{shopId}/items?query={query}&page={page}&size={size}";
-  private static final String STOCK = PLACE + "/stock";
-  private static final String STOCK_SECTION = STOCK + "/{section}?page={page}";
+      PLACES + "/shops/items?id={id}&shopId={shopId}&query={query}&page={page}&size={size}";
+  private static final String STOCK = PLACES + "/stock?id={id}";
+  private static final String STOCK_SECTION = PLACES + "/stock/{section}?id={id}&page={page}";
+  private static final String STOCK_PLACES = "/api/v1/starmap/matches/stock?block={block}";
+  private static final String COMMODITY_OFFERS =
+      "/api/v1/starmap/matches/commodity?id={id}&side={side}";
+  private static final String ITEM_OFFERS = "/api/v1/starmap/matches/item?id={id}";
 
   /** How many items of a shop one page holds. */
   private static final int ITEMS_PER_PAGE = 50;
@@ -78,6 +87,17 @@ public class StarmapPageBackendClient {
   @Nullable
   public StarmapResponse starmap() {
     return backendApiClient.getCached(CachedCatalog.STARMAP, StarmapResponse.class);
+  }
+
+  /**
+   * Finds the object a former id leads to.
+   *
+   * @param id an id no object of the starmap has
+   * @return the object, or {@code null} when the backend sent no body
+   */
+  @Nullable
+  public StarmapRedirectDto redirect(@NotNull UUID id) {
+    return backendApiClient.get(REDIRECT, StarmapRedirectDto.class, id);
   }
 
   /**
@@ -134,7 +154,7 @@ public class StarmapPageBackendClient {
    */
   @Nullable
   public StarmapStockSectionDto stockSection(@NotNull UUID id, @NotNull String section, int page) {
-    return backendApiClient.get(STOCK_SECTION, StarmapStockSectionDto.class, id, section, page);
+    return backendApiClient.get(STOCK_SECTION, StarmapStockSectionDto.class, section, id, page);
   }
 
   /**
@@ -167,6 +187,40 @@ public class StarmapPageBackendClient {
   @Nullable
   public MeasuringDrivesDto measuringDrives(@NotNull UUID shipTypeId) {
     return backendApiClient.get(MEASURING_DRIVES, MeasuringDrivesDto.class, shipTypeId);
+  }
+
+  /**
+   * Reads where the caller has stock.
+   *
+   * @param block whose stock to read, the backend's {@code MapStockBlock}
+   * @return the places by source, or {@code null} when the backend sent no body
+   */
+  @Nullable
+  public StarmapStockPlacesDto stockPlaces(@NotNull String block) {
+    return backendApiClient.get(STOCK_PLACES, StarmapStockPlacesDto.class, block);
+  }
+
+  /**
+   * Reads the places that trade a commodity.
+   *
+   * @param id the commodity
+   * @param side whether to buy or to sell it, the backend's {@code MapTradeSide}
+   * @return one offer per place, or {@code null} when the backend sent no body
+   */
+  @Nullable
+  public StarmapOffersDto commodityOffers(@NotNull UUID id, @NotNull String side) {
+    return backendApiClient.get(COMMODITY_OFFERS, StarmapOffersDto.class, id, side);
+  }
+
+  /**
+   * Reads the places with a shop that sells an item.
+   *
+   * @param id the item
+   * @return one offer per place, or {@code null} when the backend sent no body
+   */
+  @Nullable
+  public StarmapOffersDto itemOffers(@NotNull UUID id) {
+    return backendApiClient.get(ITEM_OFFERS, StarmapOffersDto.class, id);
   }
 
   /**

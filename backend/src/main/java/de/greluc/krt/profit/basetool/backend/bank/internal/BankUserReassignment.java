@@ -87,9 +87,7 @@ public class BankUserReassignment extends OwnedRowsReassignment {
   public void assertMergeable(@NotNull UUID source, @NotNull UUID target) {
     if (bankHolderRepository.existsByUserId(source)
         && bankHolderRepository.existsByUserId(target)) {
-      throw new BusinessConflictException(
-          "Both accounts hold a bank ledger. Merging two ledgers is an accounting decision and is"
-              + " not done by this operation; settle or close one holder first.");
+      throw new BusinessConflictException("error.account_merge.two_bank_ledgers");
     }
   }
 }

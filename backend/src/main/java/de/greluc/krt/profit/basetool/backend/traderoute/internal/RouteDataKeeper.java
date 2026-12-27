@@ -23,6 +23,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.TradePriceLimits;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.events.TradeCatalogueChangedEvent;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.events.TravelDataChangedEvent;
 import de.greluc.krt.profit.basetool.backend.kernel.CanonicalDigest;
+import de.greluc.krt.profit.basetool.backend.kernel.FirstAtCommit;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteRatings;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelGeometry;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelGeometrySource;
@@ -38,6 +39,9 @@ import java.util.concurrent.locks.ReentrantLock;
 import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.springframework.context.event.EventListener;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -136,13 +140,22 @@ class RouteDataKeeper implements RouteDataSource {
     return Optional.ofNullable(kept).map(Kept::readAt);
   }
 
-  /** Replaces the data after a committed change to it. */
+  /**
+   * Makes the data stale at the commit of a change to it, ahead of whatever else acts on the
+   * commit: no caller gets it any more once the change is announced (REQ-DATA-011).
+   */
+  @EventListener({TradeCatalogueChangedEvent.class, TravelDataChangedEvent.class})
+  @Order(Ordered.HIGHEST_PRECEDENCE)
+  void onDataChanging() {
+    FirstAtCommit.run(changes::incrementAndGet);
+  }
+
+  /** Builds the next data after a committed change, so the next caller need not wait for it. */
   @TransactionalEventListener(
       classes = {TradeCatalogueChangedEvent.class, TravelDataChangedEvent.class},
       phase = TransactionPhase.AFTER_COMMIT,
       fallbackExecution = true)
   void onDataChanged() {
-    changes.incrementAndGet();
     check();
   }
 
@@ -176,8 +189,9 @@ class RouteDataKeeper implements RouteDataSource {
       long change = changes.get();
       RouteData data = read(geometry);
       if (previous != null && previous.data().version().equals(data.version())) {
-        kept = new Kept(previous.data(), change, clock.instant());
-        return previous.data();
+        RouteData confirmed = previous.data().withPricesSyncedAt(data.pricesSyncedAt());
+        kept = new Kept(confirmed, change, clock.instant());
+        return confirmed;
       }
       kept = new Kept(data, change, clock.instant());
       log.info("Built the route data {}.", data.version());
@@ -192,9 +206,8 @@ class RouteDataKeeper implements RouteDataSource {
 
   @NotNull
   private RouteData read(@NotNull TravelGeometry geometry) {
-    Stored stored =
-        Objects.requireNonNull(
-            ownSnapshot.execute(_ -> new Stored(reader.read(), ratings.at(clock.instant()))));
+    Instant now = clock.instant();
+    Stored stored = Objects.requireNonNull(ownSnapshot.execute(_ -> stored(now)));
     PriceRules rules = properties.priceRules(priceLimits);
     byte[] digest =
         CanonicalDigest.of(
@@ -206,12 +219,24 @@ class RouteDataKeeper implements RouteDataSource {
                 rules.minBuyGrade(),
                 rules.maxSellGrade()));
     return new RouteData(
-        stored.catalogue(), geometry, rules, stored.ratings(), HexFormat.of().formatHex(digest));
+        stored.catalogue(),
+        geometry,
+        rules,
+        stored.ratings(),
+        HexFormat.of().formatHex(digest),
+        stored.pricesSyncedAt());
   }
 
+  @NotNull
+  private Stored stored(@NotNull Instant now) {
+    return new Stored(reader.read(), ratings.at(now), reader.pricesSyncedAt());
+  }
+
+  // A sync that another replica ran shows by its recorded time.
   private boolean isCurrent(@NotNull Kept candidate, @NotNull TravelGeometry geometry) {
     return candidate.change() == changes.get()
         && candidate.data().geometry().version().equals(geometry.version())
+        && Objects.equals(candidate.data().pricesSyncedAt(), reader.pricesSyncedAt())
         && clock.instant().isBefore(candidate.readAt().plus(properties.snapshot().maxAge()));
   }
 
@@ -220,8 +245,12 @@ class RouteDataKeeper implements RouteDataSource {
    *
    * @param catalogue the terminals, commodities and prices
    * @param ratings the aggregates of the members' reports
+   * @param pricesSyncedAt when the prices were last synced, or {@code null} when nobody knows
    */
-  private record Stored(@NotNull RouteCatalogue catalogue, @NotNull RouteRatings ratings) {}
+  private record Stored(
+      @NotNull RouteCatalogue catalogue,
+      @NotNull RouteRatings ratings,
+      @Nullable Instant pricesSyncedAt) {}
 
   /**
    * The data in use.

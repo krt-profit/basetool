@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal.engine;
 
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingAggregate;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingObject;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeSide;
 import java.util.Map;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
@@ -30,11 +31,11 @@ import org.jetbrains.annotations.Unmodifiable;
 /**
  * The aggregates of one data version (REQ-TRADE-127).
  *
- * @param byObject the aggregate of each object somebody's report counts for
+ * @param byObject the aggregate of each object enough members report on
  */
 public record RouteRatings(@NotNull @Unmodifiable Map<RatingObject, RatingAggregate> byObject) {
 
-  /** The ratings when nobody reported anything. */
+  /** The ratings when nothing has enough reports. */
   public static final RouteRatings NONE = new RouteRatings(Map.of());
 
   /** Copies the map. */
@@ -46,7 +47,7 @@ public record RouteRatings(@NotNull @Unmodifiable Map<RatingObject, RatingAggreg
    * Finds the danger of a terminal's place.
    *
    * @param terminal the terminal
-   * @return the aggregate, or {@code null} without a report or without a place
+   * @return the aggregate, or {@code null} with too few reports or without a place
    */
   @Nullable
   public RatingAggregate dangerAt(@NotNull RouteTerminal terminal) {
@@ -59,7 +60,7 @@ public record RouteRatings(@NotNull @Unmodifiable Map<RatingObject, RatingAggreg
    * Finds the bugs of a terminal.
    *
    * @param terminalId the terminal
-   * @return the aggregate, or {@code null} without a report
+   * @return the aggregate, or {@code null} with too few reports
    */
   @Nullable
   public RatingAggregate bugsOf(@NotNull UUID terminalId) {
@@ -70,11 +71,24 @@ public record RouteRatings(@NotNull @Unmodifiable Map<RatingObject, RatingAggreg
    * Finds how reliable the shown stock or demand of an offer is.
    *
    * @param offer the offer
-   * @return the aggregate, or {@code null} without a report
+   * @return the aggregate, or {@code null} with too few reports
    */
   @Nullable
   public RatingAggregate availabilityOf(@NotNull RouteOffer offer) {
-    return byObject.get(
-        RatingObject.availability(offer.terminalId(), offer.commodityId(), offer.side()));
+    return availabilityOf(offer.terminalId(), offer.commodityId(), offer.side());
+  }
+
+  /**
+   * Finds how reliable the shown stock or demand of a commodity is.
+   *
+   * @param terminalId the terminal
+   * @param commodityId the commodity
+   * @param side whether the route buys or sells it there
+   * @return the aggregate, or {@code null} without a report
+   */
+  @Nullable
+  public RatingAggregate availabilityOf(
+      @NotNull UUID terminalId, @NotNull UUID commodityId, @NotNull TradeSide side) {
+    return byObject.get(RatingObject.availability(terminalId, commodityId, side));
   }
 }

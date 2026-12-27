@@ -30,12 +30,14 @@ import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendServiceExcep
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.ParallelPageLoader;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.ReauthenticationRequiredException;
 import de.greluc.krt.profit.basetool.frontend.kernel.layout.UsesLayoutModel;
+import de.greluc.krt.profit.basetool.frontend.kernel.livesync.LiveSyncTopicClass;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.OperationReferenceDto;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.PageResponse;
 import de.greluc.krt.profit.basetool.frontend.kernel.security.CurrentUser;
 import de.greluc.krt.profit.basetool.frontend.kernel.security.FrontendAuthHelperService;
 import de.greluc.krt.profit.basetool.frontend.kernel.web.RelayParams;
 import de.greluc.krt.profit.basetool.frontend.kernel.web.SectionFallback;
+import de.greluc.krt.profit.basetool.frontend.loadout.client.MissionLoadoutBackendClient;
 import de.greluc.krt.profit.basetool.frontend.mission.client.MissionBackendClient;
 import de.greluc.krt.profit.basetool.frontend.mission.model.CrewForm;
 import de.greluc.krt.profit.basetool.frontend.mission.model.MissionDto;
@@ -148,6 +150,9 @@ public class MissionPageController {
    * concurrently, with the request-scoped context restored.
    */
   private final ParallelPageLoader parallelPageLoader;
+
+  /** Tells who belongs to the circle that reads the loadouts (REQ-MISSION-039). */
+  private final MissionLoadoutBackendClient missionLoadouts;
 
   /**
    * Adds the operation picker's options: the operations the caller may link a mission to, followed
@@ -399,7 +404,11 @@ public class MissionPageController {
       model.addAttribute("error", "error.mission.details.load");
       return "redirect:/missions?error=error.mission.details.load";
     }
-    model.addAttribute("authUserId", CurrentUser.userIdText(principal));
+    String memberId = CurrentUser.userIdText(principal);
+    model.addAttribute("authUserId", memberId);
+    model.addAttribute(
+        "routesLiveSyncTopic",
+        memberId == null ? null : LiveSyncTopicClass.TRADE_ROUTES_OWN.topic(memberId));
     if (fragment != null) {
       return switch (fragment.toLowerCase(Locale.ROOT)) {
         case "crew-board" -> "mission/mission-detail :: crewBoard";
@@ -433,6 +442,7 @@ public class MissionPageController {
     final boolean needMgmt = fullRender || "mgmt".equals(frag);
     final boolean needCrewBoard = fullRender || "crew-board".equals(frag);
     final boolean needFinance = fullRender || "finance".equals(frag);
+    final boolean needLoadouts = needCrewBoard || "overview".equals(frag);
 
     MissionDetailModelBuilder.MissionDetailViewModel detail =
         MissionDetailModelBuilder.build(mission);
@@ -449,6 +459,13 @@ public class MissionPageController {
     model.addAttribute("participationPercentages", detail.participationPercentages());
     model.addAttribute("frequencyByTypeId", detail.frequencyByTypeId());
     model.addAttribute("customFrequencies", detail.customFrequencies());
+
+    model.addAttribute(
+        "loadoutsReadable",
+        needLoadouts
+            && Boolean.TRUE.equals(
+                SectionFallback.load(
+                    log, "mission-loadouts", () -> missionLoadouts.isReadable(id), false)));
 
     if (needMgmt) {
       model.addAttribute("ownerOptions", fetchCallerMembershipOptions(principal));

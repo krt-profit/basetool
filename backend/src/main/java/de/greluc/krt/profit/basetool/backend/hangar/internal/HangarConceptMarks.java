@@ -37,6 +37,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.stereotype.Component;
@@ -69,17 +70,25 @@ public class HangarConceptMarks implements ShipTypeStatusObserver {
   @Transactional(propagation = Propagation.MANDATORY)
   public @NotNull Map<UUID, ConceptMarkShipCounts> typeStatusesChanged(
       @NotNull List<ShipTypeStatusChange> changes) {
+    List<UUID> conceptTypes =
+        changes.stream()
+            .filter(ShipTypeStatusChange::becameConceptShip)
+            .map(ShipTypeStatusChange::shipTypeId)
+            .toList();
+    if (conceptTypes.isEmpty()) {
+      return Map.of();
+    }
+    Map<UUID, List<Ship>> shipsByType =
+        shipRepository.lockAllByShipTypeIds(conceptTypes).stream()
+            .filter(ship -> !ship.isLoaner())
+            .collect(Collectors.groupingBy(ship -> ship.getShipType().getId()));
+    shipLeavesMissionsObserver.lockUnitsOf(
+        shipsByType.values().stream().flatMap(List::stream).map(Ship::getId).toList());
     Map<UUID, ConceptMarkShipCounts> counts = new HashMap<>();
-    for (ShipTypeStatusChange change : changes) {
-      if (!change.becameConceptShip()) {
-        continue;
-      }
-      List<Ship> ships =
-          shipRepository.lockAllByShipTypeId(change.shipTypeId()).stream()
-              .filter(ship -> !ship.isLoaner())
-              .toList();
-      if (!ships.isEmpty()) {
-        counts.put(change.shipTypeId(), markConcept(ships));
+    for (UUID type : conceptTypes) {
+      List<Ship> ships = shipsByType.get(type);
+      if (ships != null) {
+        counts.put(type, markConcept(ships));
       }
     }
     return Map.copyOf(counts);
@@ -95,8 +104,8 @@ public class HangarConceptMarks implements ShipTypeStatusObserver {
    */
   @NotNull
   private ConceptMarkShipCounts markConcept(@NotNull List<Ship> ships) {
-    Map<UUID, ShipLoadoutCount> loadouts =
-        shipLoadoutObserver.becameConceptShips(ships.stream().map(Ship::getId).toList());
+    final List<UUID> shipIds = ships.stream().map(Ship::getId).toList();
+    final Map<UUID, ShipLoadoutCount> loadouts = shipLoadoutObserver.becameConceptShips(shipIds);
     int setToPledge = 0;
     int fittedCleared = 0;
     for (Ship ship : ships) {
@@ -123,8 +132,8 @@ public class HangarConceptMarks implements ShipTypeStatusObserver {
                 AuditDetails.of("changed", String.join(",", changed))
                     .with("cause", CAUSE_CONCEPT_MARK)));
       }
-      shipLeavesMissionsObserver.shipLeaves(ship.getId(), ShipLeaveCause.NOT_FLIGHT_READY);
     }
+    shipLeavesMissionsObserver.shipsLeave(shipIds, ShipLeaveCause.NOT_FLIGHT_READY);
     return new ConceptMarkShipCounts(setToPledge, fittedCleared);
   }
 

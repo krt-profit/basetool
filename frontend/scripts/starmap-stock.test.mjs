@@ -22,6 +22,7 @@
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { flattenModule } from './flatten-module.mjs';
+import { TEXTS } from './starmap-dictionary.mjs';
 
 /** The reads that wait for their answer. */
 const reads = [];
@@ -30,7 +31,7 @@ const context = vm.createContext({
     HTMLElement: class {},
     document: { documentElement: { lang: 'de' } },
     window: {
-        krtMapI18n: new Proxy({}, { get: (_target, key) => `${String(key)}{0}` }),
+        krtMapI18n: TEXTS,
         krtI18nText: (value) => value,
     },
     krtFetchStub: {
@@ -119,6 +120,16 @@ async function show(tab, stock, place = 'lorville') {
         /href="[^"]*inventory\?storage=all&amp;locationIds=lorville">stock\.UNIT_LAGER/,
     );
     assert.doesNotMatch(markup, /data-more/);
+    const pages = {
+        OWN_INVENTORY: 'personal-inventory\\?locationId=lorville',
+        OWN_SHIPS: 'hangar\\?locationId=lorville',
+        OWN_REFINERY_ORDERS: 'refinery-orders\\?locationId=lorville&amp;onlyMine=true',
+        UNIT_REFINERY_ORDERS: 'refinery-orders\\?locationId=lorville',
+    };
+    for (const [id, page] of Object.entries(pages)) {
+        const one = await show(new StockTab(), { entries: 1, sections: [section(id, [row('A')])] });
+        assert.match(one, new RegExp(`href="[^"]*${page}">stock\\.${id}`));
+    }
     assert.equal(tab.count({}, null), 0);
     assert.equal(tab.count({}, { entries: 5 }), 5);
 
@@ -127,6 +138,11 @@ async function show(tab, stock, place = 'lorville') {
         sections: [section('UNIT_LAGER', [row('Gold', { orgUnit: 'IRI' })])],
     });
     assert.match(pinned, /stock\.oneUnitIRI/);
+
+    const alone = await show(tab, { entries: 1, sections: [section('OWN_LAGER', [row('Gold')])] });
+    assert.match(alone, /stock\.mine/);
+    assert.doesNotMatch(alone, /stock\.(oneUnit|allUnits)/, 'without a unit there is no block');
+
     assert.doesNotMatch(pinned, /place-list__sub/, 'the heading names the unit already');
 }
 
@@ -148,7 +164,7 @@ async function show(tab, stock, place = 'lorville') {
 
     more();
     assert.match(String(tab.render({ id: 'lorville' }, stock)), /Item 19<[^]*details\.loading/);
-    assert.equal(await answer(long(20)), '/starmap/places/lorville/stock/OWN_INVENTORY?page=1');
+    assert.equal(await answer(long(20)), '/starmap/places/stock/OWN_INVENTORY?id=lorville&page=1');
     assert.equal(renders, 2);
     assert.match(String(tab.render({ id: 'lorville' }, stock)), /Item 0<[^]*Item 39<[^]*more5/);
     more();
@@ -160,7 +176,7 @@ async function show(tab, stock, place = 'lorville') {
 
     const again = tab.read('lorville');
     await answer(stock);
-    assert.equal(await answer(long(20)), '/starmap/places/lorville/stock/OWN_INVENTORY?page=1');
+    assert.equal(await answer(long(20)), '/starmap/places/stock/OWN_INVENTORY?id=lorville&page=1');
     await again;
     assert.match(
         String(tab.render({ id: 'lorville' }, stock)),

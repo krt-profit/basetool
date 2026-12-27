@@ -46,6 +46,8 @@ import org.springframework.validation.annotation.Validated;
  * @param jobs how route jobs run
  * @param deviation when a stored route's change is highlighted
  * @param ratings how the members' reports count
+ * @param flight how long flights are kept
+ * @param edit how routes are edited
  */
 @Validated
 @ConfigurationProperties(prefix = "traderoute")
@@ -57,7 +59,12 @@ public record TradeRouteProperties(
     @DefaultValue @NotNull @Valid Search search,
     @DefaultValue @NotNull @Valid Jobs jobs,
     @DefaultValue @NotNull @Valid Deviation deviation,
-    @DefaultValue @NotNull @Valid Ratings ratings) {
+    @DefaultValue @NotNull @Valid Ratings ratings,
+    @DefaultValue @NotNull @Valid Flight flight,
+    @DefaultValue @NotNull @Valid Edit edit) {
+
+  /** The most edit steps a browser tab can be told to keep. */
+  private static final int MOST_HISTORY_STEPS = 200;
 
   /** The lowest inventory grade UEX reports, an empty terminal. */
   private static final int LOWEST_GRADE = 1;
@@ -77,6 +84,12 @@ public record TradeRouteProperties(
   /** The highest inventory grade UEX reports, a full terminal. */
   private static final int HIGHEST_GRADE = 7;
 
+  /** The fewest members the privacy policy allows a combined value to stand for. */
+  private static final int FEWEST_FOR_VALUE = 3;
+
+  /** The fewest members the privacy policy allows a distribution to stand for. */
+  private static final int FEWEST_FOR_DISTRIBUTION = 5;
+
   /**
    * Returns the rules a price row is judged by.
    *
@@ -95,8 +108,10 @@ public record TradeRouteProperties(
    * @param route the most stops any route holds, through editing, stored or flown
    */
   public record StopLimits(
-      @DefaultValue("10") @Min(RouteRequestLimits.MIN_STOPS) int search,
-      @DefaultValue("10") @Min(RouteRequestLimits.MIN_STOPS) int route) {
+      @DefaultValue("10") @Min(RouteRequestLimits.MIN_STOPS) @Max(RouteRequestLimits.MAX_STOPS)
+          int search,
+      @DefaultValue("10") @Min(RouteRequestLimits.MIN_STOPS) @Max(RouteRequestLimits.MAX_STOPS)
+          int route) {
 
     /**
      * Whether every route a search plans fits the route limit; startup fails when it does not.
@@ -139,6 +154,13 @@ public record TradeRouteProperties(
       @DefaultValue("false") boolean redisEnabled) {}
 
   /**
+   * How routes are edited (REQ-TRADE-049).
+   *
+   * @param historySteps how many edit steps a tab of the planner keeps
+   */
+  public record Edit(@DefaultValue("50") @Min(1) @Max(MOST_HISTORY_STEPS) int historySteps) {}
+
+  /**
    * When a stored route's change is highlighted (REQ-TRADE-085).
    *
    * @param priceChangePercent from which change of a price on, in percent of the stored one
@@ -151,7 +173,7 @@ public record TradeRouteProperties(
    *
    * @param halfLife after which time a report weighs half
    * @param lifetimeHalfLives after how many half-lives a report stops counting
-   * @param minMembers from how many members on a threshold applies
+   * @param minMembers from how many members on an aggregate and its distribution are shown
    * @param reportBudget how many reports a member may make within an hour on the web
    * @param cleanupCron when the ended reports are deleted, as a cron expression in UTC; {@code -}
    *     switches the cleanup off
@@ -168,6 +190,33 @@ public record TradeRouteProperties(
 
     /**
      * Reads when the ended reports are deleted.
+     *
+     * @return the schedule of the cleanup
+     */
+    @NotNull
+    public JobSchedule cleanupSchedule() {
+      return new JobSchedule(cleanupCron);
+    }
+  }
+
+  /**
+   * How long flights are kept (REQ-TRADE-149, REQ-TRADE-150).
+   *
+   * @param expiry after which time without a write a running flight ends
+   * @param historyRetention how long an ended flight stays in its member's history
+   * @param cleanupCron when the flights are cleaned up, as a cron expression in UTC; {@code -}
+   *     switches the cleanup off
+   */
+  public record Flight(
+      @DefaultValue("P7D") @NotNull @DurationMin(hours = 1) Duration expiry,
+      @DefaultValue("P90D") @NotNull @DurationMin(days = 1) Duration historyRetention,
+      @DefaultValue(CLEANUP_CRON) @NotBlank String cleanupCron) {
+
+    /** When the flights are cleaned up unless configured otherwise. */
+    public static final String CLEANUP_CRON = "0 50 3 * * *";
+
+    /**
+     * Reads when the flights are cleaned up.
      *
      * @return the schedule of the cleanup
      */
@@ -206,29 +255,34 @@ public record TradeRouteProperties(
   }
 
   /**
-   * From how many members on an aggregate of each scale moves a threshold.
+   * From how many members on the parts of an aggregate are shown, the same for every scale. Fewer
+   * would come close to showing what a single member reported.
    *
-   * @param danger for the danger of a place
-   * @param bugs for the bugs of a terminal
-   * @param availability for the availability of a commodity
+   * @param value for the aggregate itself; it moves a threshold from then on as well
+   * @param distribution for the share of each value
    */
   public record MinMembers(
-      @DefaultValue("3") @Min(1) int danger,
-      @DefaultValue("3") @Min(1) int bugs,
-      @DefaultValue("2") @Min(1) int availability) {
+      @DefaultValue("3") @Min(FEWEST_FOR_VALUE) int value,
+      @DefaultValue("5") @Min(FEWEST_FOR_DISTRIBUTION) int distribution) {
 
     /**
-     * Picks the count of a scale.
+     * Whether members are enough for an aggregate.
      *
-     * @param scale the scale
-     * @return its least number of members
+     * @param members how many report
+     * @return {@code true} when there may be one
      */
-    public int of(@NotNull RatingScale scale) {
-      return switch (scale) {
-        case DANGER -> danger;
-        case BUGS -> bugs;
-        case AVAILABILITY -> availability;
-      };
+    public boolean allowValue(long members) {
+      return members >= value;
+    }
+
+    /**
+     * Whether members are enough for the distribution of an aggregate.
+     *
+     * @param members how many report
+     * @return {@code true} when it may be shown
+     */
+    public boolean allowDistribution(long members) {
+      return members >= distribution;
     }
   }
 

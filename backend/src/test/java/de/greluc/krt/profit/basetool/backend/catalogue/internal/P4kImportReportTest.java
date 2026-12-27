@@ -53,7 +53,7 @@ class P4kImportReportTest {
     report.identityMismatch(P4kKind.ITEM, RECORD, "wiki_uuid", UUID.randomUUID());
     report.unknownValue(P4kKind.ITEM, RECORD, "playability", "unheard-of");
     report.review(P4kKind.ITEM, RECORD, GUID, P4kReviewReason.SEEDED_NOT_CREATABLE, null);
-    report.sweep(P4kKind.ITEM, P4kSweepOutcome.SKIPPED_PARTIAL, 20, 1);
+    report.sweep(P4kKind.ITEM, P4kSweepOutcome.SKIPPED_PARTIAL, P4kMassGuard.Base.of(20), 1);
 
     assertThat(report.wroteRowsOf(P4kKind.ITEM)).isFalse();
   }

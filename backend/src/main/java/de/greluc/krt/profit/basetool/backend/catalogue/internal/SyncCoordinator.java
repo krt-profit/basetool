@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import java.time.Duration;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantLock;
 import lombok.extern.slf4j.Slf4j;
@@ -111,12 +112,47 @@ public class SyncCoordinator {
    * @return {@code true} if the task ran, {@code false} if another holder had the lock
    */
   public boolean tryRunExclusively(String label, Runnable task) {
-    if (!lock.tryLock()) {
-      log.info("{} refused: the {} sync is running.", label, activeLabel);
-      return false;
+    return runWhenAcquired(lock.tryLock(), label, task);
+  }
+
+  /**
+   * Runs {@code task} under the shared lock when it becomes free within a short wait; for a request
+   * an admin waits on that another admin's request may only just hold up. The lock is released even
+   * if the task throws.
+   *
+   * @param label short human-readable name of the caller, shown in the wait/skip log lines of a
+   *     sync that queues behind it
+   * @param maxWait how long the request waits for the lock
+   * @param task the work to run under the exclusive lock
+   * @return {@code true} if the task ran, {@code false} if the lock stayed held or the thread was
+   *     interrupted
+   */
+  public boolean tryRunExclusively(String label, Duration maxWait, Runnable task) {
+    boolean acquired;
+    try {
+      acquired = lock.tryLock(maxWait.toNanos(), TimeUnit.NANOSECONDS);
+    } catch (InterruptedException _) {
+      Thread.currentThread().interrupt();
+      acquired = false;
     }
-    runHolding(label, task);
-    return true;
+    return runWhenAcquired(acquired, label, task);
+  }
+
+  /**
+   * Runs a task when this thread got the lock, and logs the refusal otherwise.
+   *
+   * @param acquired whether this thread holds the lock
+   * @param label the caller's name
+   * @param task the task
+   * @return {@code acquired}
+   */
+  private boolean runWhenAcquired(boolean acquired, String label, Runnable task) {
+    if (acquired) {
+      runHolding(label, task);
+    } else {
+      log.info("{} refused: the {} sync is running.", label, activeLabel);
+    }
+    return acquired;
   }
 
   /**

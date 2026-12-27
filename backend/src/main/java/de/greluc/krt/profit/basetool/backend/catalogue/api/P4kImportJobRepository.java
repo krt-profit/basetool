@@ -20,7 +20,9 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.api;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
@@ -66,6 +68,27 @@ public interface P4kImportJobRepository extends JpaRepository<P4kImportJob, UUID
    * @return the matching jobs (unordered)
    */
   List<P4kImportJob> findByStatusIn(List<P4kImportJobStatus> statuses);
+
+  /**
+   * Locks a job until the end of the transaction, without waiting for another one that holds it.
+   *
+   * @param id the job id
+   * @return the id, empty when the job is gone or another transaction holds it
+   */
+  @Query(
+      value = "SELECT id FROM p4k_import_job WHERE id = :id FOR UPDATE SKIP LOCKED",
+      nativeQuery = true)
+  Optional<UUID> claim(@Param("id") UUID id);
+
+  /**
+   * Tells whether a preview has an APPLY in one of some statuses.
+   *
+   * @param previewJobId the preview job
+   * @param statuses the statuses to match
+   * @return {@code true} when it has
+   */
+  boolean existsByPreviewJobIdAndStatusIn(
+      UUID previewJobId, Collection<P4kImportJobStatus> statuses);
 
   /**
    * Bulk-deletes jobs created before {@code cutoff}. Their {@link

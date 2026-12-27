@@ -20,9 +20,15 @@
 package de.greluc.krt.profit.basetool.frontend.starmap.web;
 
 import de.greluc.krt.profit.basetool.frontend.kernel.layout.UsesLayoutModel;
+import de.greluc.krt.profit.basetool.frontend.kernel.livesync.LiveSyncTopicClass;
+import de.greluc.krt.profit.basetool.frontend.kernel.security.CurrentUser;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 
@@ -40,13 +46,19 @@ public class StarmapPageController {
   static final String PAGE = "/starmap";
 
   /**
-   * Renders the page.
+   * Renders the page with the live-sync room of the caller's own hangar, whose ships the map shows
+   * (REQ-MAP-014).
    *
+   * @param principal the caller
+   * @param model the view model
    * @return {@code starmap/starmap}
    */
   @NotNull
   @GetMapping
-  public String page() {
+  public String page(@AuthenticationPrincipal @Nullable OidcUser principal, @NotNull Model model) {
+    String id = CurrentUser.userIdText(principal);
+    model.addAttribute(
+        "hangarLiveSyncTopic", id == null ? null : LiveSyncTopicClass.HANGAR_OWN.topic(id));
     return "starmap/starmap";
   }
 }

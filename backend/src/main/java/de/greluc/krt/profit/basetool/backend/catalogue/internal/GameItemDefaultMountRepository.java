@@ -47,6 +47,20 @@ public interface GameItemDefaultMountRepository
   List<StoredMount> findAllMounts();
 
   /**
+   * Reads the stored rows of one item without loading an entity.
+   *
+   * @param gameItemId the item
+   * @return one entry per vehicle
+   */
+  @Query(
+      "SELECT m.gameItemId AS gameItemId, m.vehicleGuid AS vehicleGuid,"
+          + " m.editableMounts AS editableMounts, m.fixedMounts AS fixedMounts,"
+          + " m.p4kValueOrigin AS p4kValueOrigin FROM GameItemDefaultMount m"
+          + " WHERE m.gameItemId = :gameItemId")
+  @NotNull
+  List<StoredMount> findMounts(@Param("gameItemId") @NotNull UUID gameItemId);
+
+  /**
    * Deletes every row of some items in one statement.
    *
    * @param gameItemIds the items whose rows go; never empty

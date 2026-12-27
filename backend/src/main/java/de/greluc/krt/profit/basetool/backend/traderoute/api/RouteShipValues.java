@@ -25,6 +25,7 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.util.List;
+import lombok.With;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
@@ -44,10 +45,32 @@ public record RouteShipValues(
         List<@NotNull @Min(1) @Max(RouteRequestLimits.LARGEST_CONTAINER_SCU) Integer>
             containerSizes,
     boolean scuEstimated,
-    @Nullable @Valid RouteShipDrive drive) {
+    @With @Nullable @Valid RouteShipDrive drive) {
 
   /** Copies the sizes; missing ones are none. */
   public RouteShipValues {
     containerSizes = containerSizes == null ? List.of() : List.copyOf(containerSizes);
+  }
+
+  /**
+   * Tells whether a duration computed with them is an estimate (REQ-TRADE-016).
+   *
+   * @return {@code true} when something stands in for the hold or for the drive
+   */
+  public boolean restOnEstimate() {
+    return scuEstimated || (drive != null && !drive.estimates().isEmpty());
+  }
+
+  /**
+   * Whether a ship with other values carries and flies the same (REQ-TRADE-133). Where the drive
+   * comes from, what is estimated and which game version stated it do not count.
+   *
+   * @param other the other values
+   * @return {@code false} when the hold, its box sizes, the drive or the drive's values differ
+   */
+  public boolean performsLike(@NotNull RouteShipValues other) {
+    return scu == other.scu
+        && containerSizes.equals(other.containerSizes)
+        && RouteShipDrive.flySame(drive, other.drive);
   }
 }

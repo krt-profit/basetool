@@ -52,8 +52,9 @@ class StarmapServiceTest {
   private static final StarmapProperties PROPERTIES =
       new StarmapProperties(
           new StarmapProperties.Grouping(100_000),
-          new StarmapProperties.Measure(10, 60),
-          new StarmapProperties.Shops(30));
+          new StarmapProperties.Measure(4, 60),
+          new StarmapProperties.Shops(30),
+          new StarmapProperties.Filter(120));
 
   @Test
   @DisplayName("an object carries what the page searches, filters and draws")
@@ -61,7 +62,7 @@ class StarmapServiceTest {
     MapTerminalFacts terminal =
         new MapTerminalFacts(OTHER, "Admin", "ADM", MapTerminalKind.COMMODITY);
     MapTerminalFacts fuel = new MapTerminalFacts(SYSTEM, "Pumps", null, MapTerminalKind.FUEL);
-    MapShopFacts shop = new MapShopFacts(OTHER, "Platinum Bay", "SERVICE", null);
+    MapShopFacts shop = new MapShopFacts(OTHER, "Platinum Bay", "PlatinumBay", "SERVICE", null);
     MapObjectFacts planet = object("Planet", "Hurston").at(1_000).facts();
     MapObjectFacts zone =
         object("LandingZone", "Lorville")
@@ -212,6 +213,12 @@ class StarmapServiceTest {
     assertThat(service.read().systems())
         .extracting(StarmapSystemDto::name)
         .containsExactly("Pyro", "Stanton");
+  }
+
+  @Test
+  @DisplayName("the page learns how many points a measurement may have")
+  void theStarmapCarriesTheLimitOfMeasuring() {
+    assertThat(service(List.of()).read().maxMeasuringPoints()).isEqualTo(4);
   }
 
   private static String nameOf(MapObjectFixture object) {

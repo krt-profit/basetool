@@ -90,6 +90,16 @@ unwritable. Mapping is MapStruct with `unmappedTargetPolicy = ERROR`, as above.
 
 `@Valid` on every `@RequestBody` for write operations (POST/PUT/PATCH). Enforced since REQ-API-015.
 
+To validate the elements of a container, `@Valid` sits on the type argument (`List<@Valid X>`),
+never on the container (`@Valid List<X>`), in the backend and the frontend alike: Hibernate
+Validator deprecates the container form and logs `HV000271` at WARN when it first reads the class.
+Both forms cascade the same way and report the same property path. A `@RequestBody` list whose
+elements declare no constraint, such as `List<UUID>`, takes `@Validated`, which REQ-API-015
+accepts.
+
+**Enforced by:** `ContainerCascadeRule` (`test-support`), run by the backend's
+`ContainerCascadeTest` and the frontend's `ArchitectureTest`
+
 ### REQ-API-004 — RFC 7807 error format
 
 Errors are `application/problem+json` with `type`, `title`, `status`, `detail`, `instance`, a
@@ -219,7 +229,8 @@ Service-layer repository lookups raise their 404 through the fetch-or-throw help
 `find*(id).orElseThrow(() -> new NotFoundException(…))`. The not-found `detail` stays
 **caller-supplied, never auto-derived from the type** — `GlobalExceptionHandler.resolveDetail`
 treats the message as a translation key (sentinel-guarded), so an auto-derived message would change
-the wire `detail` and break the future i18n-key migration seam. A constant message uses the
+the wire `detail` and break the future i18n-key migration seam. A translation that names values takes
+them from `AppException.messageArguments()`, in the order of its `{0}` placeholders. A constant message uses the
 `String` overload; a message that interpolates a value uses the `Supplier<String>` overload, so it
 is still only built on a miss. **Enforced by `EntitiesRequireRatchetTest`**, a source scan of
 `backend/src/main/java` whose ceiling on hand-written sites is **zero** since the 312 remaining ones (25 of them threw JPA's
@@ -286,7 +297,7 @@ hierarchy (a sealed kernel of kinds plus one `ProblemCode` enum per module) land
   module's `ActingMemberFilter` answers), `inventory.api.InventoryProblemCode` (`OVER_ALLOCATION`),
   `joborder.api.JobOrderProblemCode` (`PRODUCTION_ALLOCATION`, `MONEY_PROVISION_REFUSED`),
   `refinery.api.RefineryProblemCode` (`MISSION_PARTICIPANT_REQUIRED`),
-  `mission.api.MissionProblemCode` (`MISSION_TEMPLATE_STALE`),
+  `mission.api.MissionProblemCode` (`MISSION_TEMPLATE_STALE`; `MISSION_FINISHED`, REQ-MISSION-040),
   `scope.api.ScopeProblemCode` (`OWNER_ORG_UNIT_REQUIRED`), `supply.api.SupplyProblemCode` (the
   `SUPPLY_*` codes), `purchasing.api.PurchasingProblemCode` (the `PURCHASING_*` codes),
   `traderoute.api.TradeRouteProblemCode` (the `TRADE_ROUTE_*` codes, REQ-TXCH-021),
@@ -299,10 +310,17 @@ hierarchy (a sealed kernel of kinds plus one `ProblemCode` enum per module) land
   REQ-HANGAR-038),
   `hangar.api.HangarProblemCode` (`HANGAR_LOANER_WRITE_REFUSED`, REQ-HANGAR-035;
   `HANGAR_LOANERS_BUSY`, `409`, REQ-HANGAR-036),
+  `sharing.api.SharingProblemCode` (`SHARING_BANNED`, `409`, REQ-LOADOUT-042),
+  `loadout.api.LoadoutTakeOverProblemCode` (`LOADOUT_SHARE_OF_OTHER_SHIP_TYPE` and
+  `LOADOUT_SHARE_STALE`, `409`, REQ-LOADOUT-039),
+  `loadout.api.LoadoutReportProblemCode` (`LOADOUT_SHARE_ALREADY_REPORTED` and
+  `LOADOUT_VALUE_NOT_STATED`, `409`, and `LOADOUT_REPORT_TEXT_NOT_ALLOWED`, `400`, REQ-LOADOUT-041,
+  REQ-LCALC-009),
   `loadout.api.LoadoutProblemCode` (`LOADOUT_LIMIT_REACHED`, `LOADOUT_NAME_TAKEN`, REQ-LOADOUT-001;
   `LOADOUT_SHIP_TYPE_CARRIES_NONE`, REQ-LOADOUT-014; the limits `LOADOUT_NAME_NOT_ALLOWED`,
-  `LOADOUT_LINK_NOT_ALLOWED`, `LOADOUT_NOTE_NOT_ALLOWED`, `LOADOUT_VERSION_MISSING` and
-  `LOADOUT_TOO_MANY_SLOTS`, REQ-LOADOUT-025; `LOADOUT_SLOT_NOT_SETTABLE`, `LOADOUT_PART_DOES_NOT_FIT`,
+  `LOADOUT_LINK_NOT_ALLOWED`, `LOADOUT_NOTE_NOT_ALLOWED`, `LOADOUT_VERSION_MISSING`,
+  `LOADOUT_REQUEST_INCOMPLETE` and `LOADOUT_TOO_MANY_SLOTS`, REQ-LOADOUT-025;
+  `LOADOUT_SLOT_NOT_SETTABLE`, `LOADOUT_PART_DOES_NOT_FIT`,
   `LOADOUT_SLOT_NAMED_TWICE`, `LOADOUT_ITEM_UNKNOWN` and `LOADOUT_ITEM_RETIRED`, each with every refused
   path in `slots`, and `LOADOUT_PAINT_NOT_OF_SHIP_TYPE`, REQ-LOADOUT-005, REQ-LOADOUT-011;
   `LOADOUT_ACQUISITION_NOT_ALLOWED`, `LOADOUT_BLUEPRINT_NOT_OF_PART`, `LOADOUT_BLUEPRINT_NOT_NAMED` and
@@ -312,7 +330,7 @@ hierarchy (a sealed kernel of kinds plus one `ProblemCode` enum per module) land
   `patchchange.api.PatchChangeProblemCode` (`HOME_LOCATION_REQUIRED`, REQ-PATCH-020;
   `RELOCATION_PENDING`, REQ-PATCH-023; `HOME_LOCATION_NOT_ASKED`, `HOME_LOCATION_ALREADY_CHOSEN`,
   `HOME_LOCATION_NOT_OFFERED`, REQ-PATCH-052; `HOME_LOCATION_PHASE_CHANGED`, REQ-PATCH-062). Names
-  and wire values did not change when they left `CoreProblemCode`; the registry holds 127 codes
+  and wire values did not change when they left `CoreProblemCode`; the registry holds 128 codes
   across the seventeen enums. Two are
   **reserved**, registered but not emitted: `BANK_HOLDER_OVERDRAFT` (ADR-0039) and
   `BANK_CARTEL_APPROVAL_REQUIRED` (ADR-0109). `APP_UPDATE_REQUIRED` left the registry with the app

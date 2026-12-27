@@ -29,6 +29,7 @@ import { Glide } from '/js/starmap/starmap-glide.js';
 import { loadGlobe, offersGlobe } from '/js/starmap/starmap-globe-loader.js';
 import { keyAction } from '/js/starmap/starmap-keys.js';
 import { MapNavigator } from '/js/starmap/starmap-navigator.js';
+import { freeRoom } from '/js/starmap/starmap-room.js';
 import { MapStage } from '/js/starmap/starmap-stage.js';
 import { mapText } from '/js/starmap/starmap-text.js';
 import { GlobeView } from '/js/starmap/starmap-view-globe.js';
@@ -50,6 +51,9 @@ import { describeNode } from '/js/starmap/starmap-voice.js';
  * @property {SVGSVGElement} canvas the drawing
  * @property {HTMLCanvasElement} backdrop the canvas of the 3D drawing behind it
  * @property {HTMLElement} controls the buttons on the map
+ * @property {HTMLElement[]} buttons every element with buttons that lies over the map; the view
+ *     fits its level beside them
+ * @property {HTMLElement} chips the filter chips, beside which the level stands while room stays
  * @property {HTMLElement} up the button that goes one level up
  * @property {HTMLElement} voice the live region that says where the keyboard stands
  */
@@ -97,8 +101,7 @@ export class MapArea {
         this.model = model;
         this.navigator = new MapNavigator(model, first);
         this.stage = new MapStage(
-            parts.canvas,
-            parts.backdrop,
+            parts,
             first,
             () => ({ model, ...this.navigator.place, layers: layers.collect(model) }),
             { onDrawn: onShown, onResize: () => this.keepChosen() },
@@ -110,7 +113,7 @@ export class MapArea {
          * @type {string | null}
          */
         this.kept = null;
-        this.glide = new Glide(first, () => this.stage.draw(), {
+        this.glide = new Glide(first, (moving) => this.stage.step(moving), {
             request: (step) => window.requestAnimationFrame(step),
             cancel: (handle) => window.cancelAnimationFrame(handle),
             still: () => window.matchMedia(REDUCED_MOTION).matches,
@@ -302,8 +305,8 @@ export class MapArea {
             now: performance.now(),
         });
         const { focus, listed } = this.place;
-        if (focus === before.focus && listed === before.listed) this.stage.redraw();
-        else this.onStep(before);
+        this.stage.move();
+        if (focus !== before.focus || listed !== before.listed) this.onStep(before);
     }
 
     /** Binds keys, gestures and buttons. */
@@ -337,7 +340,7 @@ export class MapArea {
                 this.kept = null;
                 this.glide.finish();
                 this.navigator.view.pan(dx, dy, this.stage.size(), this.place.focus);
-                this.stage.redraw();
+                this.stage.move();
             },
             onZoom: (factor, about) => this.zoomBy(factor, about),
         });
@@ -354,12 +357,13 @@ export class MapArea {
 }
 
 /**
- * Whether a node lies within the map area.
+ * Whether a node lies within the part of the map area that no button covers.
  *
  * @param {MapNode} node the node
  * @param {MapSize} size the map area
  * @returns {boolean} true when its middle does
  */
-function liesWithin({ x, y }, { width, height }) {
-    return x >= 0 && y >= 0 && x <= width && y <= height;
+function liesWithin({ x, y }, size) {
+    const free = freeRoom(size);
+    return Math.abs(x - free.x) <= free.width / 2 && Math.abs(y - free.y) <= free.height / 2;
 }

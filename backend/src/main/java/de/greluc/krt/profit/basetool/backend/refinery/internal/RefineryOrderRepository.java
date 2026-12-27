@@ -23,11 +23,13 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationReferenceDto;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.refinery.api.RefineryOrderCountsDto;
 import de.greluc.krt.profit.basetool.backend.refinery.api.RefineryOrderStatus;
+import de.greluc.krt.profit.basetool.backend.starmap.api.MapStockCount;
 import jakarta.persistence.LockModeType;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -120,6 +122,34 @@ public interface RefineryOrderRepository extends JpaRepository<RefineryOrder, UU
   List<LocationReferenceDto> findListLocations(
       @Param("onlyMine") boolean onlyMine,
       @Param("ownerId") UUID ownerId,
+      @Param("isAdminAllScope") boolean isAdminAllScope,
+      @Param("activeOrgUnitId") @Nullable UUID activeOrgUnitId,
+      @Param("memberOrgUnitIds") Collection<UUID> memberOrgUnitIds);
+
+  /**
+   * Counts the orders in the scope of the order list by their storage place (REQ-MAP-021).
+   *
+   * @param onlyMine whether the owner predicate replaces the tenant predicate
+   * @param ownerId the calling member
+   * @param statuses the statuses to count
+   * @param isAdminAllScope {@code true} for an admin with no active pin
+   * @param activeOrgUnitId the single pinned org-unit id, or {@code null} when unpinned
+   * @param memberOrgUnitIds the caller's member org-unit ids
+   * @return each place with an order once
+   */
+  @Query(
+      """
+      SELECT new de.greluc.krt.profit.basetool.backend.starmap.api.MapStockCount(
+        r.location.id, COUNT(r))
+      FROM RefineryOrder r
+      WHERE r.status IN :statuses AND r.location IS NOT NULL AND\s
+      """
+          + LIST_SCOPE
+          + " GROUP BY r.location.id")
+  List<MapStockCount> countByLocation(
+      @Param("onlyMine") boolean onlyMine,
+      @Param("ownerId") UUID ownerId,
+      @Param("statuses") Collection<RefineryOrderStatus> statuses,
       @Param("isAdminAllScope") boolean isAdminAllScope,
       @Param("activeOrgUnitId") @Nullable UUID activeOrgUnitId,
       @Param("memberOrgUnitIds") Collection<UUID> memberOrgUnitIds);
@@ -704,4 +734,18 @@ public interface RefineryOrderRepository extends JpaRepository<RefineryOrder, UU
       @Nullable String createdClient,
       @Nullable Instant pickedUpAt,
       @Nullable String pickedUpClient) {}
+
+  /**
+   * Finds the missions linked to an order of the member that carries expenses.
+   *
+   * @param ownerId the owning member
+   * @return the mission ids
+   */
+  @Query(
+      """
+      SELECT DISTINCT r.missionId FROM RefineryOrder r
+      WHERE r.owner.id = :ownerId AND r.missionId IS NOT NULL
+        AND COALESCE(r.expenses, 0) + COALESCE(r.otherExpenses, 0) > 0
+      """)
+  Set<UUID> findMissionIdsWithCostsAdvancedBy(@Param("ownerId") UUID ownerId);
 }

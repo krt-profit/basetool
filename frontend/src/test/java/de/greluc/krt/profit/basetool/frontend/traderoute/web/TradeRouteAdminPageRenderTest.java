@@ -31,6 +31,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -48,6 +49,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.security.test.context.support.WithMockUser;
@@ -84,7 +86,9 @@ class TradeRouteAdminPageRenderTest {
                 new TradeDataJob(
                     "uex_jump_point_sync", 86_400, true, STARTED, STARTED, "FAILED", 0),
                 new TradeDataJob(
-                    "stop_rating_cleanup", 86_400, true, STARTED, STARTED, "SUCCESS", 7)));
+                    "stop_rating_cleanup", 86_400, true, STARTED, STARTED, "SUCCESS", 7),
+                new TradeDataJob(
+                    "traderoute_flight_cleanup", 86_400, true, STARTED, STARTED, "SUCCESS", 9)));
   }
 
   @Test
@@ -98,6 +102,9 @@ class TradeRouteAdminPageRenderTest {
     assertThat(tag(on, "trade-route-enabled")).contains("checked");
     assertThat(tag(on, "trade-route-state-on")).doesNotContain("hidden");
     assertThat(tag(on, "trade-route-state-off")).contains("hidden");
+    assertThat(on)
+        .contains("krtRouteWaitI18n", "Versuche es in {0} s noch einmal.")
+        .doesNotContain("??");
 
     stored(false);
     String off = page();
@@ -135,6 +142,9 @@ class TradeRouteAdminPageRenderTest {
         .contains("Abgelaufene Bewertungen l\u00f6schen")
         .contains("Erfolgreich")
         .contains("7 gel\u00f6scht");
+    assertThat(row(page, "traderoute_flight_cleanup"))
+        .contains("Alte Fl\u00fcge aufr\u00e4umen")
+        .contains("9 aufger\u00e4umt");
   }
 
   @Test
@@ -223,9 +233,23 @@ class TradeRouteAdminPageRenderTest {
   }
 
   @Test
+  @WithMockUser(roles = "ADMIN")
+  void theStoredSwitchIsReadAndNeverKeptByTheBrowser() throws Exception {
+    stored(true);
+
+    mockMvc
+        .perform(get(SAVE))
+        .andExpect(status().isOk())
+        .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"))
+        .andExpect(jsonPath("$.enabled").value(true))
+        .andExpect(jsonPath("$.version").value(4));
+  }
+
+  @Test
   @WithMockUser(roles = "KRT_MEMBER")
   void aMemberReachesNeitherThePageNorTheSave() throws Exception {
     mockMvc.perform(get(PAGE)).andExpect(status().isForbidden());
+    mockMvc.perform(get(SAVE)).andExpect(status().isForbidden());
     mockMvc
         .perform(
             put(SAVE)

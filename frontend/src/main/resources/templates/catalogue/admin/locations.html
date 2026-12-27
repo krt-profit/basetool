@@ -19,8 +19,8 @@
     </th:block>
 
     <p class="alert alert-info" data-testid="locations-create-hint">
-        <span th:text="#{admin.locations.createHint}">Neue Lagerorte legst du auf der Sternenkarte an, direkt auf einem sichtbaren Objekt.</span>
-        <a th:href="@{/admin/starmap}" data-testid="locations-starmap-link" th:text="#{admin.locations.createHint.link}">Zur Sternenkarte</a>
+        <span th:text="#{admin.locations.createHint}">Neue Lagerorte legst du unter „Sternenkarte verwalten“ an: aus einem Vorschlag oder auf einem sichtbaren Objekt.</span>
+        <a th:href="@{/admin/starmap}" data-testid="locations-starmap-link" th:text="#{admin.locations.createHint.link}">Sternenkarte verwalten</a>
     </p>
 
     <section class="list-panel">
@@ -47,7 +47,7 @@
                 </thead>
                 <tbody>
                     <tr th:each="loc : ${locations}" data-testid="location-row">
-                        <td><span class="cell-title" th:text="${loc.name}">Name</span><span th:if="${loc.p4kDisplayName(#locale) != null}" class="cell-sub" data-testid="location-p4k-name"
+                        <td><span class="cell-title"><span th:replace="~{starmap/fragments/place-map :: name(${loc.id}, ${loc.name}, 'overview')}">Name</span></span><span th:if="${loc.p4kDisplayName(#locale) != null}" class="cell-sub" data-testid="location-p4k-name"
                                 th:title="#{admin.location.p4kName}" th:text="${loc.p4kDisplayName(#locale)}">Lorville</span><span th:if="${loc.differingUexName() != null}" class="cell-sub" data-testid="location-uex-name"
                                 th:text="#{admin.location.uexName(${loc.differingUexName()})}">UEX: Lorville</span></td>
                         <td th:text="${loc.description}">Desc</td>

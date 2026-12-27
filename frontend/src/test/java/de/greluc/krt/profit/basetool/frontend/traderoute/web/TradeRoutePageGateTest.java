@@ -220,7 +220,7 @@ class TradeRoutePageGateTest {
 
   private void toolIs(boolean on) {
     when(backendApiClient.get(STATE, TradeRouteStateResponse.class))
-        .thenReturn(new TradeRouteStateResponse(on, 50));
+        .thenReturn(new TradeRouteStateResponse(on, 50, 100));
   }
 
   private void stateFailsWith(HttpStatus status) {

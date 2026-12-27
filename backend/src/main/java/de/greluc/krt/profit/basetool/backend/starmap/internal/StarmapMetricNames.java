@@ -23,6 +23,12 @@ package de.greluc.krt.profit.basetool.backend.starmap.internal;
 public final class StarmapMetricNames {
 
   /**
+   * Gauge {@code basetool_starmap_objects} — tag {@code kind}: the objects the starmap shows, those
+   * only its list names included.
+   */
+  public static final String OBJECTS = "basetool.starmap.objects";
+
+  /**
    * Counter {@code basetool_starmap_measurements_total{outcome}}: every measurement by its outcome
    * (REQ-MAP-007).
    */
@@ -36,6 +42,9 @@ public final class StarmapMetricNames {
 
   /** Rate-limit bucket label: the budget of the measurements of one account (REQ-SEC-033). */
   public static final String BUCKET_SUBJECT_MEASURE = "subject_measure";
+
+  /** Rate-limit bucket label: the budget of the filter reads of one account (REQ-SEC-033). */
+  public static final String BUCKET_SUBJECT_MAP_FILTER = "subject_map_filter";
 
   /** Prevents instantiation of the meter name holder. */
   private StarmapMetricNames() {}

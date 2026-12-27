@@ -269,6 +269,18 @@ class RouteDeviationsTest {
     assertThat(trade.priceHighlighted()).isEqualTo(highlighted);
   }
 
+  @ParameterizedTest
+  @CsvSource({"109,181,", "110,190,10.0", "110,160,-20.0", "130,160,30.0"})
+  void theListNamesTheLargestPriceChangeFromTenPercentOn(
+      String bought, String sold, @Nullable BigDecimal largest) {
+    MarketToday today =
+        MarketToday.ofEveryOffer(
+            world().reports(purchase(bought, 500L, 4, 0)).reports(sale(sold, 500L, 3, 0)).data(),
+            RouteWorld.NOW);
+
+    assertThat(deviations.largestPriceChange(stored, today)).isEqualTo(largest);
+  }
+
   @Test
   void aTerminalThatIsGoneMarksItsStopAlone() {
     RouteWorld today = new RouteWorld().terminals("A").reports(purchase("100", 500L, 4, 0));
@@ -478,7 +490,7 @@ class RouteDeviationsTest {
         scu,
         List.of(),
         false,
-        new RouteShipDrive(drive, DriveSource.LOADOUT, false, Set.of(), TestDrives.TS_2));
+        new RouteShipDrive(drive, DriveSource.LOADOUT, false, Set.of(), TestDrives.TS_2, null));
   }
 
   private static TradeRoute route(

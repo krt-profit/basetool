@@ -44,6 +44,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.UnstatedDrawValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponBurst;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponFireModeKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponModeDetails;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponSequence;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.GameItemFactValue;
 import jakarta.persistence.EntityManager;
 import java.util.List;
@@ -88,6 +89,21 @@ final class PartValueFixtures {
     stored.setFactValue(value);
     stored.setP4kValueOrigin(P4kValueOrigin.UNENCRYPTED);
     store(stored);
+  }
+
+  /**
+   * Stores everything a flight with a quantum drive is computed from.
+   *
+   * @param item the drive
+   * @param speed its top speed in metres per second
+   */
+  void quantumDrive(@NotNull UUID item, double speed) {
+    stat(item, BlueprintStatProperty.QUANTUM_SPEED, speed);
+    fact(item, GameItemFact.QUANTUM_ENGAGE_SPEED, speed / 10);
+    fact(item, GameItemFact.QUANTUM_STAGE_ONE_ACCEL_RATE, 1_000_000);
+    fact(item, GameItemFact.QUANTUM_STAGE_TWO_ACCEL_RATE, 2_000_000);
+    fact(item, GameItemFact.QUANTUM_SPOOL_UP_TIME, 5);
+    fact(item, GameItemFact.QUANTUM_COOLDOWN_TIME, 10);
   }
 
   /**
@@ -155,8 +171,28 @@ final class PartValueFixtures {
     mode.setPellets(damage == null ? null : 1);
     mode.setDamagePerPellet(total == null || total == 0 ? null : total);
     mode.setFireRate(fireRate);
-    mode.setDetails(new WeaponModeDetails(damage, burst, null, null, null, null));
+    mode.setDetails(new WeaponModeDetails(damage, burst, null, null, null, null, null));
     mode.setP4kValueOrigin(P4kValueOrigin.UNENCRYPTED);
+    return mode;
+  }
+
+  /**
+   * Builds an entry that holds steps of a fire sequence.
+   *
+   * @param position the entry's place in the weapon's list
+   * @param damage the damage of one projectile, or {@code null}
+   * @param fireRate the discharges per minute of the action the steps fire
+   * @param sequence the steps, or {@code null} when their timing is not stored
+   * @return the entry of the first fire mode, of no weapon in particular
+   */
+  static @NotNull GameItemWeaponMode sequence(
+      int position,
+      @Nullable DamageByType damage,
+      @Nullable Double fireRate,
+      @Nullable WeaponSequence sequence) {
+    GameItemWeaponMode mode =
+        mode(position, 0, WeaponFireModeKind.SEQUENCE, damage, fireRate, null);
+    mode.setDetails(mode.getDetails().withSequence(sequence));
     return mode;
   }
 

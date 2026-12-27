@@ -19,10 +19,10 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportFailure;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kRejectionReason;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kBuild;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kChangeNumber;
-import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import java.util.Objects;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
@@ -54,7 +54,7 @@ public class P4kBuildOrder {
    * Refuses a PREVIEW of a Build older than the newest applied run (REQ-P4K-004).
    *
    * @param build the catalogue's Build, past the gate's head rules
-   * @throws BadRequestException when the Build is older; the refusal is logged and counted
+   * @throws P4kImportRefusedException when the Build is older; the refusal is logged and counted
    */
   public void refuseOlder(@NotNull P4kBuild build) {
     long changeNumber = changeNumber(build);
@@ -71,8 +71,8 @@ public class P4kBuildOrder {
    * @param build the catalogue's Build, past the gate's head rules
    * @param overrideAppliedBuild whether the admin ticked "apply this Build again"
    * @return the change number and whether the APPLY re-applies the newest run's Build
-   * @throws BadRequestException when the Build is older, or already applied and not overridden; the
-   *     refusal is logged and counted
+   * @throws P4kImportRefusedException when the Build is older, or already applied and not
+   *     overridden; the refusal is logged and counted
    */
   @NotNull
   public Admission admit(@NotNull P4kBuild build, boolean overrideAppliedBuild) {
@@ -84,7 +84,8 @@ public class P4kBuildOrder {
       case ALREADY_APPLIED -> {
         if (!overrideAppliedBuild) {
           rejections.record(P4kRejectionReason.SAME_BUILD);
-          throw new BadRequestException(
+          throw new P4kImportRefusedException(
+              P4kImportFailure.SAME_BUILD,
               "The catalogue's Build (change "
                   + changeNumber
                   + ") is the one the last applied run carries; apply it again only with the"
@@ -114,9 +115,10 @@ public class P4kBuildOrder {
    * @return the exception to throw
    */
   @NotNull
-  private BadRequestException refusedOlder(long changeNumber, long highest) {
+  private P4kImportRefusedException refusedOlder(long changeNumber, long highest) {
     rejections.record(P4kRejectionReason.OLDER_BUILD);
-    return new BadRequestException(
+    return new P4kImportRefusedException(
+        P4kImportFailure.OLDER_BUILD,
         "The catalogue's Build (change "
             + changeNumber
             + ") is older than the last applied one (change "

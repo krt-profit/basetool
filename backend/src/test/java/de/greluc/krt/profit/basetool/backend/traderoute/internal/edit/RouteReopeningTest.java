@@ -30,12 +30,15 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.backend.support.BoundProperties;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.MemberHoldings;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingAggregate;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJob;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobKind;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobStatus;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteObjective;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipDrive;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipValues;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRoute;
@@ -47,6 +50,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteShipDeviat
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteStop;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteStopDeviation;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.UnknownRouteReference;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.ConcealedDrives;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteComputation;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteContent;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteDescriber;
@@ -59,8 +63,10 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobRoutes;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.RouteJobs;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.RouteTask;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.RouteWork;
+import de.greluc.krt.profit.basetool.backend.travel.TestDrives;
 import de.greluc.krt.profit.basetool.backend.travel.api.AvoidedConnection;
 import de.greluc.krt.profit.basetool.backend.travel.api.RouteAvoidances;
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
@@ -68,6 +74,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Consumer;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -88,6 +95,7 @@ class RouteReopeningTest {
   private final List<RouteContent> refreshed = new ArrayList<>();
   private boolean stopping;
   private StoredRoute stored;
+  private Consumer<MemberHoldings> admission = _ -> {};
 
   @BeforeEach
   void setUp() {
@@ -183,6 +191,18 @@ class RouteReopeningTest {
   }
 
   @Test
+  void aRouteThatCannotBeComputedShowsTodaysRatings() {
+    RouteWorld today = world("A", "C").bugs(RouteWorld.id("A"), 4);
+
+    TradeRoute shown = EditDesk.routeOf(open(today, true).job());
+
+    assertThat(shown.stops().getFirst().bugs())
+        .isNotNull()
+        .returns(BigDecimal.valueOf(4), RatingAggregate::value);
+    assertThat(shown).isNotEqualTo(stored.content().getRoute());
+  }
+
+  @Test
   void aShipWithoutRoomLeavesTheStoredRoute() {
     RouteWorld today = market(150);
     RouteShipResolver fleet = RouteWorld.fleetWithoutRoom(HANGAR_SHIP);
@@ -271,6 +291,44 @@ class RouteReopeningTest {
   }
 
   @Test
+  void aConcealedLoadoutIsLeftOutOfTheAnswerAndCountsInTheFigures() {
+    RouteWorld today = market(150);
+    RouteContent content = stored.content();
+    RouteShipValues values =
+        new RouteShipValues(
+            100, List.of(), false, RouteShipDrive.of(TestDrives.known(TestDrives.TS_2)));
+    stored =
+        new StoredRoute(
+            stored.id(),
+            7,
+            new RouteContent(
+                content
+                    .getRequest()
+                    .withShips(
+                        List.of(
+                            new RouteShipEntry(
+                                SHIP_TYPE, null, null, null, 0, null, null, values))),
+                content.getShips(),
+                content.getRoute(),
+                "before"));
+    RouteJob full = reopening(today, today.fleet()).reopen(stored, OWNER, RouteEcho.FULL).job();
+
+    RouteJob told =
+        reopening(today, today.fleet())
+            .reopen(
+                stored, OWNER, new RouteEcho(RouteJobKind.CHECK, new ConcealedDrives(Set.of(0))))
+            .job();
+
+    assertThat(full.ships()).allSatisfy(ship -> assertThat(ship.values().drive()).isNotNull());
+    assertThat(told.kind()).isEqualTo(RouteJobKind.CHECK);
+    assertThat(told.request().ships())
+        .extracting(ship -> Objects.requireNonNull(ship.values()).drive())
+        .containsOnlyNulls();
+    assertThat(told.ships()).allSatisfy(ship -> assertThat(ship.values().drive()).isNull());
+    assertThat(EditDesk.routeOf(told)).isEqualTo(EditDesk.routeOf(full));
+  }
+
+  @Test
   void anAvoidanceThatIsGoneIsCountedAndTheStoredRequestKeepsIt() {
     RouteContent content = stored.content();
     RouteRequest avoiding =
@@ -312,6 +370,51 @@ class RouteReopeningTest {
   }
 
   @Test
+  void anOpeningThatRefreshesTheSnapshotSharesNoComputationThatDoesNot() {
+    RouteWorld today = market(180);
+    reopening(today, fleet(today, true)).reopen(stored, OWNER, admission, null);
+
+    open(today, true);
+
+    assertThat(tasks).extracting(RouteTask::fingerprint).doesNotHaveDuplicates();
+    assertThat(refreshed).hasSize(1);
+  }
+
+  @Test
+  void aRefusedOpeningStartsNothing() {
+    IllegalStateException refusal = new IllegalStateException("not for this client");
+    admission =
+        _ -> {
+          throw refusal;
+        };
+
+    for (RouteWorld today : List.of(market(150), world("A", "B"))) {
+      assertThatThrownBy(() -> open(today, true)).isSameAs(refusal);
+    }
+
+    assertThat(tasks).isEmpty();
+    assertThat(refreshed).isEmpty();
+  }
+
+  @Test
+  void aRouteComputedWithOtherShipsStillTellsTheHangarShipItIsComparedWith() {
+    List<MemberHoldings> asked = new ArrayList<>();
+    admission = asked::add;
+    RouteContent other =
+        new RouteContent(
+            stored.content().getRequest().withShips(List.of(flying(null))),
+            stored.content().withoutHangarShips().getShips(),
+            stored.content().getRoute(),
+            "before");
+    stored = stored.computedAs(other);
+
+    RouteJob job = open(market(150), true).job();
+
+    assertThat(asked).containsExactly(new MemberHoldings(true, false));
+    assertThat(job.holdings()).isEqualTo(new MemberHoldings(true, false));
+  }
+
+  @Test
   void withoutBudgetNothingStarts() {
     doThrow(
             new TradeRouteProblemException(
@@ -329,24 +432,29 @@ class RouteReopeningTest {
   }
 
   private ReopenedRoute open(RouteWorld today, RouteShipResolver fleet) {
+    return reopening(today, fleet).reopen(stored, OWNER, admission, refreshed::add);
+  }
+
+  private RouteReopening reopening(RouteWorld today, RouteShipResolver fleet) {
     RouteJobs jobs = mock(RouteJobs.class);
     when(jobs.start(any(), any())).thenAnswer(call -> run(call.getArgument(0)));
     RouteDescriber describer = new RouteDescriber(today);
     RouteDiffer differ = new RouteDiffer(market(1));
+    Clock clock = Clock.fixed(RouteWorld.NOW, ZoneOffset.UTC);
     return new RouteReopening(
-            budget,
-            fleet,
-            new EditPreparation(new JobRoutes(jobs), today.resolver(properties, fleet), properties),
-            new RouteEditComputation(
-                new RouteComputation(properties),
-                describer,
-                differ,
-                new StopChoices(describer, differ, today)),
-            new RouteDeviations(properties),
-            today::data,
-            jobs,
-            Clock.fixed(RouteWorld.NOW, ZoneOffset.UTC))
-        .reopen(stored, OWNER, refreshed::add);
+        budget,
+        fleet,
+        new EditPreparation(
+            new JobRoutes(jobs), new FlightOnDesk(), today.resolver(properties, fleet), properties),
+        new RouteEditComputation(
+            new RouteComputation(properties),
+            describer,
+            differ,
+            new StopChoices(describer, differ, today, clock)),
+        new RouteDeviations(properties),
+        today::data,
+        jobs,
+        clock);
   }
 
   private RouteJob run(RouteTask task) {
@@ -365,7 +473,9 @@ class RouteReopeningTest {
         task.vanished(),
         0,
         0,
-        outcome.result());
+        outcome.result(),
+        task.holdings(),
+        false);
   }
 
   private static RouteShipResolver fleet(RouteWorld today, boolean owned) {

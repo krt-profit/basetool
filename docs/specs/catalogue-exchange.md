@@ -572,8 +572,9 @@ once it synced the type; a UEX-only type is `UNKNOWN`):
 | `manufacturerBt`, `manufacturerGuid` | the manufacturer | public when `manufacturer_id` is attested `UNENCRYPTED`, else member |
 | `vehicleKind` | `SPACESHIP`, `GROUND_VEHICLE` or `EXOSUIT`, `UNKNOWN` for a kind the catalogue holds that the schema does not name | public when attested `UNENCRYPTED`, else member |
 | `variantOfBt`, `variantOfGuid` | the base of the type's variant group (REQ-P4K-032), `variantOfBt` `null` when the Basetool holds no type of that GUID; both `null` for a type that is no variant | public when the variant row is attested `UNENCRYPTED`, else member |
-| `size`, `crewSize`, `mass`, `hullHealth`, `cargoScu` | the type's values (`size_class`, `crew_max`, `mass`, `health`, `scu`) | each public when attested `UNENCRYPTED`, else member |
-| `cargoContainerScu[]`, `itemPortTags[]`, `requiredItemTags[]` | the container sizes of the cargo grids and the type's tags, `null` when unknown | each list public when attested `UNENCRYPTED`, else `null` |
+| `size`, `crewSize`, `mass`, `hullHealth` | the type's values (`size_class`, `crew_max`, `mass`, `health`) | each public when attested `UNENCRYPTED`, else member |
+| `cargoScu`, `installedScu`, `craftingScu`, `miningScu` | the normal cargo capacity, `null` while only the installed total is known, and beside it the installed total, the workbench and the mining storage (`scu`, `installed_scu`, `crafting_scu`, `mining_scu`, REQ-P4K-031) | each public when attested `UNENCRYPTED`, else member |
+| `cargoContainerScu[]`, `itemPortTags[]`, `requiredItemTags[]` | the container sizes of the freight grids and the type's tags, `null` when unknown | each list public when attested `UNENCRYPTED`, else `null` |
 | `paints[]` | `{itemBt, itemGuid}`, the paint items that fit the type (REQ-P4K-041), ordered by `itemGuid`, an item without GUID last | each paint public when its link is attested `UNENCRYPTED` |
 
 The description, the German texts, insurance, fuel and every UEX-only column are not
@@ -583,8 +584,8 @@ type the P4K review hid, a type retired other than by the P4K deletion, and a ty
 value and no public paint.
 
 Corrections of the P4K ship record mark `/className`, `/manufacturerGuid`, `/vehicleKind`,
-`/variantOfGuid` (for `variantOf`), `/size`, `/crewSize`, `/mass`, `/hullHealth` and `/cargoScu`,
-and a list entry at its list (`/itemPortTags`, `/requiredItemTags`, `/cargoContainerScu`) with
+`/variantOfGuid` (for `variantOf`), `/size`, `/crewSize`, `/mass`, `/hullHealth`, `/cargoScu`,
+`/installedScu`, `/craftingScu` and `/miningScu` (for the fields of `cargo`), and a list entry at its list (`/itemPortTags`, `/requiredItemTags`, `/cargoContainerScu`) with
 `index`. Corrections of the localised `name`, `role` and `career` are game-text corrections
 the correction reader never exposes, so they stay unmarked (REQ-CATX-015).
 

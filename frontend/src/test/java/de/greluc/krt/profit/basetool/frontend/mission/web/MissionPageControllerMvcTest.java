@@ -70,6 +70,7 @@ import de.greluc.krt.profit.basetool.frontend.mission.model.MissionUnitDto;
 import de.greluc.krt.profit.basetool.frontend.mission.model.UpdateCustomFrequencyRequest;
 import de.greluc.krt.profit.basetool.frontend.mission.model.UpdateMissionOwnerRequest;
 import de.greluc.krt.profit.basetool.frontend.support.LayoutResponses;
+import de.greluc.krt.profit.basetool.frontend.support.StarmapPlaces;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -78,6 +79,8 @@ import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -1282,9 +1285,10 @@ class MissionPageControllerMvcTest {
         .andExpect(status().isOk());
   }
 
-  @Test
+  @ParameterizedTest
+  @ValueSource(strings = {"OPTIMISTIC_LOCK", "PESSIMISTIC_LOCK"})
   @WithMockUser(roles = {"KRT_MEMBER", "LOGISTICIAN", "MISSION_MANAGER"})
-  void updateActualTime_OptimisticLockConflict_ShouldReturn409() throws Exception {
+  void updateActualTime_backendConflict_isRelayedAsItIs(String code) throws Exception {
     UUID missionId = UUID.randomUUID();
     MissionDto current =
         new MissionDto(
@@ -1330,7 +1334,7 @@ class MissionPageControllerMvcTest {
             eq("/api/v1/missions/{id}/schedule"), any(), eq(Void.class), eq(missionId)))
         .thenThrow(
             new de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendServiceException(
-                "Conflict", null, 409));
+                "Conflict", null, 409, code, null, java.util.List.of(), "backend detail"));
 
     String body = "{\"field\":\"actualEndTime\",\"value\":\"2026-04-20T13:00:00Z\",\"version\":1}";
     mockMvc
@@ -1339,7 +1343,9 @@ class MissionPageControllerMvcTest {
                 .with(csrf())
                 .contentType("application/json")
                 .content(body))
-        .andExpect(status().isConflict());
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value(code))
+        .andExpect(jsonPath("$.detail").value("backend detail"));
   }
 
   @Test
@@ -3164,6 +3170,54 @@ class MissionPageControllerMvcTest {
         .andExpect(content().string(not(containsString("id=\"pane-fin\""))));
   }
 
+  /**
+   * Verifies that the tab and the place on a unit follow the backend's answer who belongs to the
+   * mission's circle, on the page and in a fresh crew board alike (REQ-MISSION-039).
+   */
+  @Test
+  @WithMockUser(roles = {"KRT_MEMBER"})
+  void missionDetail_showsTheLoadoutsToTheCircleOnly() throws Exception {
+    UUID missionId = UUID.randomUUID();
+    UUID unitId = UUID.randomUUID();
+    MissionShipDto ship = new MissionShipDto(UUID.randomUUID(), null, null, false);
+    MissionUnitDto unit =
+        new MissionUnitDto(unitId, "Alpha", null, ship, null, false, null, null, 0L, List.of());
+    when(backendApiClient.get(eq("/api/v1/missions/{id}"), anyTypeRef(), eq(missionId)))
+        .thenReturn(missionWithUnitsAndParticipants(missionId, java.util.Set.of(), List.of(unit)));
+    when(backendApiClient.getCached(any(CachedCatalog.class), anyTypeRef()))
+        .thenReturn(Collections.emptyList());
+    when(backendApiClient.get(
+            "/api/v1/loadouts/missions/{missionId}/access", Void.class, missionId))
+        .thenReturn(null, (Void) null)
+        .thenThrow(new BackendServiceException("refused", null, 404));
+    String place = "data-loadout-place=\"" + unitId + "\"";
+    String tab = "data-tab=\"loadouts\"\\s+hidden=\"hidden\"";
+
+    assertThat(detail(missionId, null))
+        .contains(place, "data-readable=\"true\"")
+        .doesNotContainPattern(tab);
+    assertThat(detail(missionId, "crew-board")).contains(place, "data-loadouts-readable=\"true\"");
+    assertThat(detail(missionId, null))
+        .containsPattern(tab)
+        .contains("data-readable=\"false\"")
+        .doesNotContain(place);
+    for (String section : List.of("crew-board", "overview")) {
+      assertThat(detail(missionId, section))
+          .contains("data-loadouts-readable=\"false\"")
+          .doesNotContain(place);
+    }
+  }
+
+  private String detail(UUID missionId, String fragment) throws Exception {
+    var request = get("/missions/" + missionId);
+    return mockMvc
+        .perform(fragment == null ? request : request.param("fragment", fragment))
+        .andExpect(status().isOk())
+        .andReturn()
+        .getResponse()
+        .getContentAsString();
+  }
+
   @Test
   @WithMockUser(roles = {"KRT_MEMBER", "LOGISTICIAN", "MISSION_MANAGER"})
   void missionDetail_FinanceFragment_RendersFinancePaneOnly() throws Exception {
@@ -3599,5 +3653,34 @@ class MissionPageControllerMvcTest {
   private static MissionParticipantDto participant(UUID id, String guestName, Long version) {
     return new MissionParticipantDto(
         id, null, guestName, null, null, null, null, null, null, null, version);
+  }
+
+  /** The stock of a mission links the place it lies at on the starmap. */
+  @Test
+  @WithMockUser(roles = {"KRT_MEMBER", "LOGISTICIAN", "MISSION_MANAGER"})
+  void missionDetail_FinanceFragment_LinksThePlaceOfItsStockOnTheStarmap() throws Exception {
+    UUID missionId = UUID.randomUUID();
+    InventoryItemDto stock = missionStock("Titanium", false);
+    when(backendApiClient.get(eq("/api/v1/missions/{id}"), anyTypeRef(), eq(missionId)))
+        .thenReturn(editableMission(missionId));
+    when(backendApiClient.getCached(any(CachedCatalog.class), anyTypeRef()))
+        .thenReturn(Collections.emptyList());
+    stubEmptyFinance(missionId);
+    when(backendApiClient.get(
+            eq("/api/v1/inventory/allocations?missionId={id}"), anyTypeRef(), eq(missionId)))
+        .thenReturn(List.of(stock));
+    var finance = get("/missions/" + missionId).param("fragment", "finance");
+
+    mockMvc
+        .perform(finance)
+        .andExpect(content().string(containsString("Everus Harbor")))
+        .andExpect(content().string(not(containsString(StarmapPlaces.SYMBOL))));
+
+    StarmapPlaces.show(backendApiClient, stock.location().id());
+
+    mockMvc
+        .perform(finance)
+        .andExpect(
+            content().string(containsString(StarmapPlaces.link(stock.location().id(), "stock"))));
   }
 }

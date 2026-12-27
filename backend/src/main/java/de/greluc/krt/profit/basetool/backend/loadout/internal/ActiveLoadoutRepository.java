@@ -23,6 +23,7 @@ import jakarta.persistence.LockModeType;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
@@ -45,6 +46,16 @@ public interface ActiveLoadoutRepository extends JpaRepository<ActiveLoadout, UU
   long countByLoadoutIdNotNull();
 
   /**
+   * Locks the mark of a ship, set or not.
+   *
+   * @param shipId the ship
+   * @return the mark, locked for this transaction, if the ship ever had one
+   */
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  @Query("SELECT a FROM ActiveLoadout a WHERE a.id = :shipId")
+  Optional<ActiveLoadout> lockOf(@Param("shipId") UUID shipId);
+
+  /**
    * Locks the set marks of some ships, in ascending id order.
    *
    * @param shipIds the ships
@@ -55,6 +66,19 @@ public interface ActiveLoadoutRepository extends JpaRepository<ActiveLoadout, UU
       "SELECT a FROM ActiveLoadout a WHERE a.id IN :shipIds AND a.loadoutId IS NOT NULL"
           + " ORDER BY a.id")
   List<ActiveLoadout> lockMarkedOf(@Param("shipIds") Collection<UUID> shipIds);
+
+  /**
+   * Finds the ships of a member that have an active loadout.
+   *
+   * @param shipIds the ships to look at
+   * @param ownerId the member
+   * @return the marked ones the member owns
+   */
+  @Query(
+      "SELECT a.id FROM ActiveLoadout a JOIN Ship o ON o.id = a.id WHERE a.id IN :shipIds"
+          + " AND o.owner.id = :ownerId AND a.loadoutId IS NOT NULL")
+  List<UUID> findMarkedOfOwner(
+      @Param("shipIds") Collection<UUID> shipIds, @Param("ownerId") UUID ownerId);
 
   /**
    * Lists the ships whose mark was set before a patch's live time.

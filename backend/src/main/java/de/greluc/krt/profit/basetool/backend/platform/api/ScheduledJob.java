@@ -98,8 +98,8 @@ public enum ScheduledJob {
   STOP_RATING_CLEANUP("stop_rating_cleanup"),
 
   /**
-   * The daily cleanup of trade flights (REQ-TRADE-154); its items are the ended flights plus the
-   * deleted history entries.
+   * The daily cleanup of trade flights (REQ-TRADE-154); its items are the ended flights, the
+   * deleted history entries and the mission routes that forgot a ship.
    */
   TRADEROUTE_FLIGHT_CLEANUP("traderoute_flight_cleanup"),
 
@@ -179,6 +179,12 @@ public enum ScheduledJob {
    * aged out.
    */
   JOB_ORDER_EXCHANGE_WINDOW("job_order_exchange_window"),
+
+  /**
+   * The daily deletion of the reports about loadouts closed long ago ({@code
+   * LoadoutReportRetentionTask}, REQ-LOADOUT-049); its items are the reports deleted.
+   */
+  LOADOUT_REPORT_CLEANUP("loadout_report_cleanup"),
 
   /**
    * An admin's bulk undo of one exchange client ({@code ExchangeBulkUndoRunner}, REQ-XCH-034); run

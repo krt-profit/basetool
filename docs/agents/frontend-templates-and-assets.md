@@ -88,8 +88,9 @@ opens and closes **only** through `krtModal.open(el | id)` / `krtModal.close(el 
 it. Never write `overlay.style.display`, never toggle `is-open` yourself: the contract
 calls `showModal()`, moves focus in and back, handles Escape, and keeps the class state that live
 sync and the tests read. While a dialog is open the page behind it is inert, so anything you append
-for the user to see or click — a toast, a confirm, a download link — goes into
-`krtModal.layerRoot()`, not `document.body`.
+for the user to see or click — a toast, a download link — goes into `krtModal.layerRoot()`, not
+`document.body`. A question goes through `showKrtConfirm`, which opens a dialog of its own; keep the
+control that asks enabled until the answer, so that it gets the focus back.
 
 **Never write a dialog shell by hand.** Every dialog is a call of `fragments/modal-wrapper :: modal`
 (`SingleModalShapeTest` fails on `.krt-modal-overlay`, `.krt-modal`, `.krt-modal-head` or

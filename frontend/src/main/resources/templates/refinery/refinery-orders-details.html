@@ -56,7 +56,8 @@
                 <legend class="form-section__head" th:text="|1 · #{refineryorder.form.location}|">1 · Raffinerie</legend>
                 <div class="form-grid form-grid--3">
                     <div class="form-group">
-                        <label for="locationId" th:text="#{refineryorder.form.location}">Raffinerie</label>
+                        <span class="place-name"><label for="locationId" th:text="#{refineryorder.form.location}">Raffinerie</label><th:block
+                              th:replace="~{starmap/fragments/place-map :: symbol(${order?.location?.id}, ${order?.location?.name}, 'stock')}"></th:block></span>
                         <select id="locationId" th:field="*{locationId}" required th:disabled="${!canEdit}" data-trigger="rod-location-change">
                             <option value="" th:text="#{orders.create.select}">-- Bitte wählen --</option>
                             <option th:each="loc : ${locations}" th:value="${loc.id}" th:text="${loc.name}"></option>
@@ -396,7 +397,7 @@
 
                 </div>
                 <div class="krt-modal-foot">
-                    <button type="button" class="btn btn-ghost" data-trigger="rod-close-store" th:text="#{orders.create.cancel}">Abbrechen</button>
+                    <button type="button" class="btn btn-ghost" autofocus data-trigger="rod-close-store" th:text="#{orders.create.cancel}">Abbrechen</button>
                     <button type="submit" class="btn btn--cta"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-save"/></svg> <span th:text="#{refineryorder.action.storeYield}">Ausbeute einlagern</span></button>
                 </div>
             </form>

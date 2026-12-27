@@ -628,8 +628,8 @@ function initMaterialsMatrix() {
                     span
                 }" class="mtx-kind-cell"><button type="button" class="mtx-kind-toggle" aria-expanded="${
                     open ? 'true' : 'false'
-                }"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-${
-                    open ? 'chevron-down' : 'chevron-right'
+                }"><svg class="krt-icon" aria-hidden="true"><use href="${
+                    open ? '#krt-icon-chevron-down' : '#krt-icon-chevron-right'
                 }"/></svg><span>${label}</span></button></td></tr>`,
             );
         }

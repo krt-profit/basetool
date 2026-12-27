@@ -27,7 +27,9 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.TypedQuery;
@@ -61,5 +63,25 @@ class P4kRowIdsTest {
     assertThat(forShops).isSameAs(forPaints);
     assertThat(forShops.id(guid.toString())).isEqualTo(id);
     verify(entityManager, times(1)).createQuery(anyString(), eq(P4kKnownRow.class));
+  }
+
+  @Test
+  void aRowAPreviewWouldCreate_isKnownByItsGuid() {
+    P4kCatalogue catalogue =
+        P4kTestCatalogues.reader()
+            .read(new ByteArrayInputStream(P4kTestCatalogues.fixtureBytes()), Long.MAX_VALUE);
+    P4kImportContext context = P4kImportContext.forPreview(catalogue, Instant.now(), Set.of());
+    P4kItemDto item = catalogue.items().getFirst();
+    UUID guid = item.parsedGuid();
+    context.stamp(P4kKind.ITEM, item, new GameItem(), guid);
+    TypedQuery<P4kKnownRow> query = mock();
+    when(query.getResultList()).thenReturn(List.of());
+    EntityManager entityManager = mock();
+    when(entityManager.createQuery(anyString(), eq(P4kKnownRow.class))).thenReturn(query);
+
+    P4kRowIds items = P4kRowIds.load(entityManager, P4kKind.ITEM, context);
+
+    assertThat(items.id(guid.toString())).isEqualTo(guid);
+    assertThat(items.id(UUID.randomUUID().toString())).isNull();
   }
 }

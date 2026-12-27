@@ -40,6 +40,7 @@ import de.greluc.krt.profit.basetool.backend.loadout.api.NotesAccess;
 import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
 import jakarta.persistence.EntityManager;
 import java.time.Instant;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -130,7 +131,7 @@ class ActiveLoadoutServiceTest {
     ActiveLoadoutDto marked = mark(escort.id(), 0);
 
     assertThat(fitted()).as("after marking").isTrue();
-    ships.resetAllFitted();
+    ships.resetAllFittedScoped(true, null, Set.of(), Set.of(), null);
     assertThat(fitted()).as("after the reset").isFalse();
     assertThat(service.of(shipId)).as("after the reset").isEqualTo(marked);
     mark(null, marked.activeVersion());
@@ -166,9 +167,9 @@ class ActiveLoadoutServiceTest {
   void deletingTheActiveLoadout_leavesNoneActive_andRaisesTheCounter() {
     ActiveLoadoutDto marked = mark(escort.id(), 0);
 
-    loadouts.delete(member.getId(), racing.id());
+    loadouts.delete(member.getId(), racing.id(), null);
     assertThat(service.of(shipId)).as("another one deleted").isEqualTo(marked);
-    loadouts.delete(member.getId(), escort.id());
+    loadouts.delete(member.getId(), escort.id(), null);
 
     assertThat(service.of(shipId))
         .isEqualTo(new ActiveLoadoutDto(null, null, marked.activeVersion() + 1));

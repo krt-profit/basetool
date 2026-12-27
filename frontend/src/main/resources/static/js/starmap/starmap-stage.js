@@ -23,6 +23,7 @@
  */
 
 import { krtHtml } from '/js/kernel/krt-html.js';
+import { NameMemory } from '/js/starmap/starmap-name-memory.js';
 import { SurfacePainter } from '/js/starmap/starmap-painter.js';
 import { composeScene, shownIn } from '/js/starmap/starmap-scene.js';
 import { starfieldMarkup } from '/js/starmap/starmap-starfield.js';
@@ -33,6 +34,7 @@ import { exitAt } from '/js/starmap/starmap-ways.js';
 /** @import { MapNode, MapSize, MapView, ScreenPoint } from '/js/starmap/starmap-frame.js' */
 /** @import { GlobeDrawing } from '/js/starmap/starmap-globe.js' */
 /** @import { LayerView } from '/js/starmap/starmap-layers.js' */
+/** @import { ScreenBox } from '/js/starmap/starmap-room.js' */
 /** @import { MapScene } from '/js/starmap/starmap-scene.js' */
 /** @import { StarmapModel } from '/js/starmap/starmap-model.js' */
 
@@ -48,7 +50,7 @@ import { exitAt } from '/js/starmap/starmap-ways.js';
  */
 
 /**
- * What of the level is on screen.
+ * What of the level is on screen, or all of it in a view whose list names the whole level.
  *
  * @typedef {object} ShownObjects
  * @property {Set<string>} seen the systems and objects on screen
@@ -66,18 +68,29 @@ const COARSE_POINTER = '(pointer: coarse)';
  * @property {() => void} onResize hears that the map area has another size, before it is drawn
  */
 
+/**
+ * The elements of the map area.
+ *
+ * @typedef {object} StageParts
+ * @property {SVGSVGElement} canvas the map area, with `defs` for the surfaces and a group each for the
+ *     star field and the scene
+ * @property {HTMLCanvasElement} backdrop what the 3D drawing draws on, behind the map area
+ * @property {HTMLElement[]} buttons the buttons over the map area
+ * @property {HTMLElement} chips the filter chips over the map area
+ */
+
 /** Draws the map. */
 export class MapStage {
     /**
-     * @param {SVGSVGElement} canvas the map area, with `defs` for the surfaces and a group each for the
-     *     star field and the scene
-     * @param {HTMLCanvasElement} backdrop what the 3D drawing draws on, behind the map area
+     * @param {StageParts} parts the elements
      * @param {MapView} view the view that places the level
      * @param {() => StageState} read what to draw
      * @param {StageHandlers} handlers hears drawings and sizes
      */
-    constructor(canvas, backdrop, view, read, { onDrawn, onResize }) {
+    constructor({ canvas, backdrop, buttons, chips }, view, read, { onDrawn, onResize }) {
         this.canvas = canvas;
+        this.buttons = buttons;
+        this.chips = chips;
         this.backdrop = backdrop;
         this.stars = /** @type {SVGGElement} */ (canvas.querySelector('.map-starfield'));
         this.drawing = /** @type {SVGGElement} */ (canvas.querySelector('[data-map-scene]'));
@@ -99,6 +112,7 @@ export class MapStage {
         this.globe = null;
         this.starry = true;
         this.queued = false;
+        this.names = new NameMemory(() => this.redraw());
         new ResizeObserver(() => {
             this.scatter();
             if (hasRoom(this.size())) onResize();
@@ -110,13 +124,21 @@ export class MapStage {
     /**
      * Measures the map area.
      *
-     * @returns {MapSize} its size and pointer
+     * @returns {MapSize} its size, its pointer and what buttons and chips cover
      */
     size() {
+        const area = this.canvas.getBoundingClientRect();
+        /** @type {(part: HTMLElement) => ScreenBox} */
+        const boxOf = (part) => {
+            const { left, top, right, bottom } = part.getBoundingClientRect();
+            return [left - area.left, top - area.top, right - area.left, bottom - area.top];
+        };
         return {
             width: this.canvas.clientWidth,
             height: this.canvas.clientHeight,
             touch: window.matchMedia(COARSE_POINTER).matches,
+            covered: this.buttons.map(boxOf),
+            chips: [boxOf(this.chips)],
         };
     }
 
@@ -142,6 +164,23 @@ export class MapStage {
         window.requestAnimationFrame(() => {
             if (this.queued) this.draw();
         });
+    }
+
+    /** Asks for a drawing of a step of a movement by hand. */
+    move() {
+        this.names.moved();
+        this.redraw();
+    }
+
+    /**
+     * Draws a step of a movement.
+     *
+     * @param {boolean} moving false when the view has reached its place in one step
+     */
+    step(moving) {
+        if (moving) this.names.moved();
+        else this.names.settled();
+        this.draw();
     }
 
     /** Forgets what is on screen, because another level or other objects are to be drawn. */
@@ -206,17 +245,23 @@ export class MapStage {
         const size = this.size();
         if (!hasRoom(size)) return;
         const { model, focus, selected, cursor, layers } = this.read();
+        const frame = this.view.frame(model, focus, size);
         this.scene = composeScene(
-            this.view.frame(model, focus, size),
+            frame,
             size,
             { selected, cursor },
             { layers, model },
+            this.names.before(this.view, focus),
         );
+        this.names.keep(this.scene.kept);
         this.write(this.scene);
         applyTones(this.drawing);
         this.painter.provide(this.scene.nodes);
         this.drawBackdrop(size);
-        const shown = { seen: shownIn(this.scene), behind: this.scene.behind };
+        const seen = this.view.whole
+            ? new Set(frame.nodes.map(({ id }) => id))
+            : shownIn(this.scene);
+        const shown = { seen, behind: this.scene.behind };
         const before = this.shown;
         this.shown = shown;
         const same =

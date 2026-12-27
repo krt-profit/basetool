@@ -40,6 +40,12 @@ public final class RouteRequestLimits {
   /** The most stops of a short search; one over more waits for the long slot (REQ-TRADE-042). */
   public static final int SHORT_SEARCH_STOPS = 5;
 
+  /** The most stops a request may ask for and a limit of the settings may allow. */
+  public static final int MAX_STOPS = 100;
+
+  /** The longest time limit of a request in minutes. */
+  public static final int MAX_TIME_LIMIT_MINUTES = 100_000;
+
   /** The most runs a route can be planned for (REQ-TRADE-036). */
   public static final int MAX_RUNS = 100;
 
@@ -52,11 +58,17 @@ public final class RouteRequestLimits {
   /** The highest limit on a mean danger or bug rating (REQ-TRADE-128). */
   public static final String HIGHEST_MEAN = "4.5";
 
+  /** The step of a limit on a mean danger or bug rating (REQ-TRADE-128). */
+  public static final String MEAN_STEP = "0.5";
+
   /** The lowest limit on the availability in percent (REQ-TRADE-128). */
   public static final int LOWEST_PERCENT = 10;
 
   /** The highest limit on the availability in percent (REQ-TRADE-128). */
   public static final int HIGHEST_PERCENT = 90;
+
+  /** The step of a limit on the availability in percent (REQ-TRADE-128). */
+  public static final int PERCENT_STEP = 10;
 
   /** Non-instantiable constant holder. */
   private RouteRequestLimits() {}

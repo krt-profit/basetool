@@ -45,23 +45,26 @@ final class HandMadeMarket {
   static final int LEG = 600;
   private static final long HUNDREDTHS = 100;
 
-  /** Automatic loading takes 100 s and 1 s per SCU, a dock 300 s. */
-  private static final LoadingRules LOADING =
-      new LoadingRules(
-          new BoxRate(100, Map.of(1, 1.0)),
-          new BoxRate(100, Map.of(1, 1.0)),
-          new BoxRate(0, Map.of(1, 0.0)),
-          false,
-          20,
-          300);
-
   private final Map<UUID, RouteTerminal> terminals = new HashMap<>();
   private final Map<UUID, RouteCommodity> commodities = new HashMap<>();
   private final List<RouteOffer> offers = new ArrayList<>();
+  private LoadingRules loading = loading(new BoxRate(0, Map.of(1, 0.0)));
+
+  /** Automatic loading takes 100 s and 1 s per SCU, a dock 300 s. */
+  private static LoadingRules loading(BoxRate fee) {
+    return new LoadingRules(
+        new BoxRate(100, Map.of(1, 1.0)), new BoxRate(100, Map.of(1, 1.0)), fee, false, 20, 300);
+  }
 
   /** Numbers the ids of terminals, places and commodities, so that they sort like the numbers. */
   static UUID id(int number) {
     return new UUID(0, number);
+  }
+
+  /** Lets the terminals ask for automatic loading. */
+  HandMadeMarket asks(BoxRate fee) {
+    loading = loading(fee);
+    return this;
   }
 
   /** Adds a terminal that takes 1 SCU boxes only. */
@@ -118,7 +121,7 @@ final class HandMadeMarket {
 
   RouteSnapshot snapshot() {
     return new RouteSnapshot(
-        Set.of(), terminals, Set.of(), commodities, LOADING, offers, RouteRatings.NONE);
+        Set.of(), terminals, Set.of(), commodities, loading, offers, RouteRatings.NONE);
   }
 
   static LegTimes legs() {

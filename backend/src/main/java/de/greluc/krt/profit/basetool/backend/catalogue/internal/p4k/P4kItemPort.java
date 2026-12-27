@@ -19,7 +19,11 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
+import jakarta.validation.constraints.AssertTrue;
+import jakarta.validation.constraints.PositiveOrZero;
+import jakarta.validation.constraints.Size;
 import java.util.List;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -43,17 +47,21 @@ import org.jetbrains.annotations.Unmodifiable;
  *     (REQ-P4K-085)
  */
 public record P4kItemPort(
-    int container,
-    int ordinal,
-    @NotNull String name,
+    @PositiveOrZero int container,
+    @PositiveOrZero int ordinal,
+    @jakarta.validation.constraints.NotNull @Size(max = P4kItemPort.TEXT_LENGTH) @NotNull
+        String name,
     @Nullable P4kLocalisedText displayName,
-    @Nullable Integer minSize,
-    @Nullable Integer maxSize,
+    @PositiveOrZero @Nullable Integer minSize,
+    @PositiveOrZero @Nullable Integer maxSize,
     @NotNull @Unmodifiable List<P4kPortTypeDto> types,
     @NotNull @Unmodifiable List<String> flags,
     @NotNull @Unmodifiable List<String> portTags,
     @NotNull @Unmodifiable List<String> requiredTags,
     @NotNull P4kValueOrigin origin) {
+
+  /** The longest port name and display name key the import stores. */
+  static final int TEXT_LENGTH = 255;
 
   /** Copies the lists. */
   public P4kItemPort {
@@ -61,5 +69,17 @@ public record P4kItemPort(
     flags = List.copyOf(flags);
     portTags = List.copyOf(portTags);
     requiredTags = List.copyOf(requiredTags);
+  }
+
+  /**
+   * Whether the display name's key can be stored.
+   *
+   * @return {@code false} for a key longer than {@link #TEXT_LENGTH}
+   */
+  @AssertTrue(message = "the key of displayName is too long")
+  @JsonIgnore
+  public boolean isDisplayNameKeyStorable() {
+    String key = P4kLocalisedText.keyOf(displayName);
+    return key == null || key.length() <= TEXT_LENGTH;
   }
 }

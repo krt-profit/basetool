@@ -77,7 +77,6 @@ class P4kStoragePlaceFollower {
         objectByPlace.put(id, object);
       }
     }
-    places.moves().forEach(move -> objectByPlace.put(move.placeId(), move.successor()));
     for (UexStoragePlaceRows.NewReference reference : places.references()) {
       StarmapPlaceRow previous = reference.previous();
       context
@@ -86,7 +85,8 @@ class P4kStoragePlaceFollower {
               P4kKind.STARMAP_OBJECT,
               new P4kStoragePlaceRecord(
                   Objects.requireNonNull(objectByPlace.get(reference.placeId())),
-                  reference.placeName()),
+                  reference.placeName(),
+                  context.getRows()),
               reference.row().kind() == StarmapPlaceKind.CITY
                   ? P4kReportColumns.PLACE_CITY
                   : P4kReportColumns.PLACE_SPACE_STATION,
@@ -113,7 +113,7 @@ class P4kStoragePlaceFollower {
           .getReport()
           .changed(
               P4kKind.STARMAP_OBJECT,
-              new P4kStoragePlaceRecord(move.successor(), move.name()),
+              new P4kStoragePlaceRecord(move.successor(), move.name(), context.getRows()),
               P4kReportColumns.P4K_UUID,
               previous.toString(),
               guid.toString());

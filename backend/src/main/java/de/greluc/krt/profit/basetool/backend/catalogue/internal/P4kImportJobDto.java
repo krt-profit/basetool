@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportFailure;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobStatus;
 import java.time.Instant;
@@ -43,7 +44,12 @@ import org.jetbrains.annotations.Nullable;
  * @param result the per-type result once {@code SUCCEEDED}, else {@code null}
  * @param buildCheck for a {@code SUCCEEDED} preview whose result names its Build, where that Build
  *     stands against the newest applied run (REQ-P4K-107); else {@code null}
- * @param errorMessage the failure reason once {@code FAILED}, else {@code null}
+ * @param outdated for a {@code SUCCEEDED} preview, whether a run was applied since it was computed,
+ *     so that the mass-guard box would release nothing (REQ-P4K-012)
+ * @param failureReason the known reason of a {@code FAILED} run, else {@code null}
+ * @param errorMessage the message of a {@code FAILED} run without a known reason, else {@code null}
+ * @param applied for a {@code FAILED} APPLY run, whether its data were committed, so that only the
+ *     work after the commit is missing (REQ-P4K-122)
  * @param createdAt when the run was enqueued
  * @param startedAt when the worker began, or {@code null}
  * @param finishedAt when the worker finished, or {@code null}
@@ -60,7 +66,10 @@ public record P4kImportJobDto(
     UUID previewJobId,
     @Nullable P4kImportResultDto result,
     @Nullable BuildCheck buildCheck,
-    String errorMessage,
+    boolean outdated,
+    @Nullable P4kImportFailure failureReason,
+    @Nullable String errorMessage,
+    boolean applied,
     Instant createdAt,
     Instant startedAt,
     Instant finishedAt) {

@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.frontend.catalogue.model;
 
 import de.greluc.krt.profit.basetool.frontend.kernel.model.DtoMirror;
+import java.math.BigDecimal;
 import java.util.List;
 
 /**
@@ -33,8 +34,10 @@ import java.util.List;
  * @param shieldHealth total shield health
  * @param fuelHydrogenScu hydrogen fuel capacity of the default loadout in SCU
  * @param fuelQuantumScu quantum fuel capacity of the default loadout in SCU
- * @param cargoContainerScu the container sizes in SCU the cargo grids take, ascending; empty for a
- *     vehicle without a grid that holds containers, {@code null} when unknown
+ * @param craftingScu storage of workbenches and fabricators in SCU
+ * @param miningScu storage of mined material in SCU
+ * @param cargoContainerScu the container sizes in SCU the freight grids take, ascending; empty for
+ *     a vehicle without a freight grid that holds containers, {@code null} when unknown
  * @param gameVersion source build
  */
 @DtoMirror
@@ -46,5 +49,7 @@ public record ShipCatalogueFacts(
     Double shieldHealth,
     Double fuelHydrogenScu,
     Double fuelQuantumScu,
+    BigDecimal craftingScu,
+    BigDecimal miningScu,
     List<Double> cargoContainerScu,
     String gameVersion) {}

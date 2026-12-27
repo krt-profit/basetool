@@ -32,6 +32,8 @@ import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /** What replicas tell each other about a job (REQ-TRADE-039). */
 class RouteJobStoreTest {
@@ -44,6 +46,8 @@ class RouteJobStoreTest {
   private final JobReplica here = replica();
   private final JobReplica there = replica();
   private final RouteRun run = RouteRun.queued(TestTasks.NEVER, 0).started(clock.instant());
+
+  private final JsonMapper json = JsonMapper.builder().build();
 
   @AfterEach
   void stopReplicas() {
@@ -104,6 +108,28 @@ class RouteJobStoreTest {
             owner);
 
     assertThat(there.store.find(job.id(), owner).orElseThrow().stops()).isEqualTo(6);
+  }
+
+  @Test
+  void aJobStoredWithoutATargetIsStillRead() {
+    JobOwner owner = new JobOwner(new UUID(7, 1), RouteJobChannel.WEB);
+    RouteTask task = TestTasks.edit("a", TestTasks.answers("v1", TestTasks.NEVER)).withTarget("t");
+    String key = "job:" + here.jobs.start(task, owner).id();
+    JobTicket ticket = stored(key, JobTicket.class);
+    ObjectNode older = stored(key, ObjectNode.class);
+    older.remove("target");
+    shared.write(key, CompactJson.write(json, older), Duration.ofMinutes(1));
+
+    assertThat(ticket.target()).isEqualTo("t");
+    assertThat(there.store.find(ticket.id(), owner).orElseThrow())
+        .usingRecursiveComparison()
+        .ignoringFields("target")
+        .isEqualTo(ticket);
+    assertThat(there.store.find(ticket.id(), owner).orElseThrow().target()).isNull();
+  }
+
+  private <T> T stored(String key, Class<T> type) {
+    return CompactJson.read(json, shared.read(key).orElseThrow(), type).orElseThrow();
   }
 
   private RouteRun ended(RouteJobStatus how) {

@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.frontend.operation.web;
 
+import static de.greluc.krt.profit.basetool.frontend.kernel.web.BackendErrorResponses.propagateBackendError;
 import static de.greluc.krt.profit.basetool.frontend.kernel.web.BackendErrorResponses.relay;
 
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendErrorLogging;
@@ -57,7 +58,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.format.annotation.DateTimeFormat;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -469,13 +469,12 @@ public class OperationPageController {
    *
    * @param id operation id (from the URL)
    * @param request participant key + new {@code paidOut} value
-   * @return the refreshed paid-out status block, or a 403 / 404 / 409 / 500 mirroring the backend
-   *     status
+   * @return the refreshed paid-out status block, or the relayed backend {@code problem+json}
    */
   @PostMapping("/{id}/payouts/paid-out")
   @PreAuthorize("@missionManagerGate.isGranted()")
   @ResponseBody
-  public ResponseEntity<OperationPayoutStatusDto> updatePayoutStatus(
+  public ResponseEntity<Object> updatePayoutStatus(
       @PathVariable @NotNull UUID id, @RequestBody OperationPayoutStatusUpdateDto request) {
     try {
       OperationPayoutStatusDto updated = operationClient.updatePayoutStatus(id, request);
@@ -486,16 +485,7 @@ public class OperationPageController {
           "Update payout paid-out flag failed with status {}: {}",
           e.getStatusCode(),
           e.getMessage());
-      if (e.getStatusCode() == 401 || e.getStatusCode() == 403) {
-        return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
-      }
-      if (e.getStatusCode() == 404) {
-        return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
-      }
-      if (e.getStatusCode() == 409) {
-        return ResponseEntity.status(HttpStatus.CONFLICT).build();
-      }
-      return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+      return propagateBackendError(e);
     }
   }
 

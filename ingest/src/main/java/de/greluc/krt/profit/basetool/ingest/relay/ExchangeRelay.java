@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.ingest.relay;
 
 import de.greluc.krt.profit.basetool.ingest.config.LoggingProperties;
 import de.greluc.krt.profit.basetool.ingest.contract.AreaSwitch;
+import de.greluc.krt.profit.basetool.ingest.contract.TradeRouteRefusal;
 import de.greluc.krt.profit.basetool.ingest.gate.ExchangeGateFilter;
 import de.greluc.krt.profit.basetool.ingest.gate.ExchangeRequestContext;
 import de.greluc.krt.profit.basetool.ingest.observability.ExchangeRefusals;
@@ -38,14 +39,13 @@ import java.io.InputStream;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
-import java.util.function.Function;
 import java.util.function.LongSupplier;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -110,9 +110,9 @@ public class ExchangeRelay {
   public static final String CONNECTED_AT_HEADER = "X-Exchange-Connected-At";
 
   /**
-   * The header carrying the client's {@code Idempotency-Key} of a bank raise or a job-order create,
-   * which the idempotency filter admitted, so the backend can answer a retry with what it created
-   * first (REQ-BXCH-004, REQ-OXCH-004).
+   * The header carrying the client's {@code Idempotency-Key} of a bank raise, a job-order create or
+   * an org-stock change set, which the idempotency filter admitted, so the backend can answer a
+   * retry with what it wrote first (REQ-BXCH-004, REQ-OXCH-004, REQ-XCH-045).
    */
   public static final String IDEMPOTENCY_KEY_HEADER = "X-Exchange-Idempotency-Key";
 
@@ -135,8 +135,9 @@ public class ExchangeRelay {
   static final String JOB_ORDER_DAILY_CREATE_CAP = "JOB_ORDER_DAILY_CREATE_CAP";
 
   /**
-   * The backend's refusal of a ship or loaner change set while a catalogue update holds the
-   * member's loaners past the backend's bounded wait; nothing was written (REQ-HANGAR-036).
+   * The backend's refusal of a write while another change, such as a catalogue update or a patch
+   * change, holds the member's ships or loaners past the backend's bounded wait; nothing was
+   * written (REQ-HANGAR-036).
    */
   static final String HANGAR_LOANERS_BUSY = "HANGAR_LOANERS_BUSY";
 
@@ -157,11 +158,17 @@ public class ExchangeRelay {
    * contract code not listed here passes only below {@code 500}.
    */
   static final Map<String, Integer> FIXED_STATUSES =
-      Map.of(
-          CATALOG_VERSION_EXPIRED,
-          HttpStatus.GONE.value(),
-          CATALOG_NOT_READY,
-          HttpStatus.SERVICE_UNAVAILABLE.value());
+      CodeFamilies.withTradeRoutes(
+          Map.of(
+              CATALOG_VERSION_EXPIRED,
+              HttpStatus.GONE.value(),
+              CATALOG_NOT_READY,
+              HttpStatus.SERVICE_UNAVAILABLE.value(),
+              ExchangeRefusals.RATE_LIMITED,
+              HttpStatus.TOO_MANY_REQUESTS.value(),
+              ExchangeRefusals.IDEMPOTENCY_KEY_REUSED,
+              HttpStatus.UNPROCESSABLE_CONTENT.value()),
+          refusal -> refusal.getStatus().value());
 
   /**
    * The ceiling on a backend answer the relay reads; the relay client's own cap, {@code
@@ -182,15 +189,17 @@ public class ExchangeRelay {
           "OPTIMISTIC_LOCK",
           "VERSION_CONFLICT",
           "CONSTRAINT_VIOLATION",
-          "SCHEMA_INVALID");
+          "SCHEMA_INVALID",
+          "RATE_LIMIT_EXCEEDED",
+          ExchangeRefusals.RATE_LIMITED);
 
   /**
    * The codes of the gateway's registry gate, each with the only status it may arrive with: the
    * backend's exchange gate answers the same situation with the same code and status (REQ-XCH-025);
-   * every {@link AreaSwitch} adds its code with {@code 503}.
+   * every {@link AreaSwitch} adds its code with the status of its refusal.
    */
   static final Map<String, Integer> GATE_STATUSES =
-      withAreaSwitches(
+      CodeFamilies.withAreaSwitches(
           Map.ofEntries(
               Map.entry(ExchangeRefusals.EXCHANGE_DISABLED, HttpStatus.SERVICE_UNAVAILABLE.value()),
               Map.entry(
@@ -200,7 +209,7 @@ public class ExchangeRelay {
               Map.entry(ExchangeRefusals.INSTALLATION_REVOKED, HttpStatus.UNAUTHORIZED.value()),
               Map.entry(ExchangeRefusals.CLIENT_REVOKED, HttpStatus.UNAUTHORIZED.value()),
               Map.entry(ExchangeRefusals.SCOPE_MISSING, HttpStatus.FORBIDDEN.value())),
-          area -> HttpStatus.SERVICE_UNAVAILABLE.value());
+          area -> area.getRefusal().getStatus().value());
 
   /**
    * The registry codes a backend refusal may reach a client with, each with the fixed detail the
@@ -208,7 +217,7 @@ public class ExchangeRelay {
    * every {@link AreaSwitch} adds its code with its detail.
    */
   static final Map<String, String> DETAILS =
-      withAreaSwitches(
+      CodeFamilies.withFamilies(
           Map.ofEntries(
               Map.entry(
                   "TERMS_NOT_ACCEPTED",
@@ -217,6 +226,9 @@ public class ExchangeRelay {
               Map.entry(
                   "PENDING_APPROVAL", "The member's registration is still awaiting approval."),
               Map.entry("NO_ROLE", "The member holds no role in the Basetool."),
+              Map.entry(
+                  ExchangeRefusals.RATE_LIMITED,
+                  "The member used up a budget of the Basetool; retry after Retry-After."),
               Map.entry(
                   "ACTING_MEMBER_REFUSED",
                   "The Basetool refused the member this request acts for."),
@@ -235,12 +247,17 @@ public class ExchangeRelay {
                   "The entry changed since it was read; pull, merge and retry."),
               Map.entry(
                   "PESSIMISTIC_LOCK",
-                  "Another write held an entry the change set needs; nothing was applied, retry"
+                  "Another write held an entry the request needs; nothing was applied, retry"
                       + " it."),
               Map.entry(
+                  ExchangeRefusals.IDEMPOTENCY_KEY_REUSED,
+                  "This Idempotency-Key belongs to a request with other content; this request wrote"
+                      + " nothing. If it was meant as a repeat, read the entries first and send"
+                      + " only what is missing under a new key."),
+              Map.entry(
                   HANGAR_LOANERS_BUSY,
-                  "A catalogue update holds the member's ships and loaners; nothing was applied,"
-                      + " retry the same change set in a few seconds."),
+                  "Another change holds the member's ships and loaners; nothing was applied, retry"
+                      + " the same request in a few seconds."),
               Map.entry(
                   "CURSOR_EXPIRED",
                   "The cursor is older than the retained changes; reconcile against a full"
@@ -330,19 +347,20 @@ public class ExchangeRelay {
                   ExchangeGateFilter.INSTALLATION_REVOKED_DETAIL),
               Map.entry(ExchangeRefusals.CLIENT_REVOKED, ExchangeGateFilter.CLIENT_REVOKED_DETAIL),
               Map.entry(ExchangeRefusals.SCOPE_MISSING, ExchangeGateFilter.SCOPE_MISSING_DETAIL)),
-          AreaSwitch::getDetail);
+          AreaSwitch::getDetail,
+          TradeRouteRefusal::getDetail);
 
   /** Backend codes the exchange contract names and a client may see as they are. */
   static final Set<String> PASSED_THROUGH = DETAILS.keySet();
 
-  /**
-   * The gate codes of the area switches, which carry {@value
-   * ExchangeGateFilter#AREA_RETRY_AFTER_SECONDS} seconds of {@code Retry-After}.
-   */
-  private static final Set<String> AREA_SWITCH_CODES =
+  /** The {@code Retry-After} of the area switches whose refusal names a wait, by their code. */
+  private static final Map<String, String> AREA_WAITS =
       Arrays.stream(AreaSwitch.values())
-          .map(AreaSwitch::getCode)
-          .collect(Collectors.toUnmodifiableSet());
+          .filter(area -> area.getRefusal().getRetryAfterSeconds() != null)
+          .collect(
+              Collectors.toUnmodifiableMap(
+                  AreaSwitch::getCode,
+                  area -> Objects.requireNonNull(area.getRefusal().getRetryAfterSeconds())));
 
   /** Outcome: the backend answered 2xx and the gateway passed the answer on. */
   static final String OUTCOME_OK = "ok";
@@ -436,7 +454,7 @@ public class ExchangeRelay {
 
   /**
    * Relays one write together with the client's {@code Idempotency-Key}, which the backend keeps
-   * with what the write created, so a retry after a lost answer finds it (REQ-BXCH-004).
+   * with what the write did, so a retry after a lost answer finds it (REQ-BXCH-004, REQ-XCH-045).
    *
    * @param method the method
    * @param backendPath the backend path
@@ -536,6 +554,7 @@ public class ExchangeRelay {
    * @param body the change set
    * @param context what the gate established
    * @param acceptLanguage the caller's {@code Accept-Language}, or {@code null}
+   * @param idempotencyKey the key the idempotency filter admitted, or {@code null} to relay none
    * @return the backend's answer as the exchange contract allows it, or {@code 503 RELAY_BUSY}
    */
   public @NotNull Result forwardLarge(
@@ -543,13 +562,14 @@ public class ExchangeRelay {
       @NotNull String backendPath,
       @NotNull JsonNode body,
       @NotNull ExchangeRequestContext context,
-      @Nullable String acceptLanguage) {
+      @Nullable String acceptLanguage,
+      @Nullable String idempotencyKey) {
     if (!largeChangeSets.tryAcquirePermission()) {
       refusals.count(ExchangeRefusals.RELAY_BUSY, context.clientId());
       return Result.busy();
     }
     try {
-      return forward(method, backendPath, body, context, acceptLanguage);
+      return forward(method, backendPath, body, context, acceptLanguage, idempotencyKey);
     } finally {
       largeChangeSets.onComplete();
     }
@@ -609,8 +629,11 @@ public class ExchangeRelay {
       if (body != null) {
         request.contentType(MediaType.APPLICATION_JSON).body(body);
       }
-      return request.exchange(
-          (_, res) -> new Raw(res.getStatusCode().value(), read(res.getBody())));
+      return request.exchange((_, res) ->
+          new Raw(
+              res.getStatusCode().value(),
+              read(res.getBody()),
+              res.getHeaders().getFirst(HttpHeaders.RETRY_AFTER)));
     });
   }
 
@@ -661,7 +684,18 @@ public class ExchangeRelay {
           fixedStatus == null ? raw.status() < 500 : fixedStatus.intValue() == raw.status();
       if (detail != null && statusFits) {
         count(OUTCOME_REFUSED, client);
-        return Result.refused(raw.status(), exchangeCode, detail);
+        if (TradeRouteRefusal.TRADE_ROUTE_SEARCH_BUSY.name().equals(exchangeCode)) {
+          refusals.count(exchangeCode, client);
+        }
+        return new Result(
+            raw.status(),
+            null,
+            exchangeCode,
+            detail,
+            CodeFamilies.fromTradeRoutes(exchangeCode)
+                    || ExchangeRefusals.RATE_LIMITED.equals(exchangeCode)
+                ? RefusalHints.of(node, raw.retryAfter())
+                : RefusalHints.NONE);
       }
     }
     log.warn(
@@ -713,7 +747,7 @@ public class ExchangeRelay {
    * Returns the fixed {@code Retry-After} of a code: for a relayed refusal the same the gateway's
    * gate sends with that code, for {@code RELAY_BUSY} {@value #BUSY_RETRY_AFTER_SECONDS}, for
    * {@code CATALOG_NOT_READY} {@value #CATALOG_NOT_READY_RETRY_AFTER_SECONDS} and for the code of
-   * every {@link AreaSwitch} {@value ExchangeGateFilter#AREA_RETRY_AFTER_SECONDS}.
+   * every {@link AreaSwitch} what its refusal names.
    *
    * @param code a problem code, or {@code null}
    * @return the seconds, or {@code null} when the code carries no fixed wait
@@ -725,8 +759,8 @@ public class ExchangeRelay {
     if (CATALOG_NOT_READY.equals(code)) {
       return CATALOG_NOT_READY_RETRY_AFTER_SECONDS;
     }
-    if (code != null && AREA_SWITCH_CODES.contains(code)) {
-      return ExchangeGateFilter.AREA_RETRY_AFTER_SECONDS;
+    if (code != null && AREA_WAITS.containsKey(code)) {
+      return AREA_WAITS.get(code);
     }
     return ExchangeRefusals.EXCHANGE_DISABLED.equals(code)
             || ExchangeRefusals.REGISTRY_UNAVAILABLE.equals(code)
@@ -744,25 +778,6 @@ public class ExchangeRelay {
   private static @Nullable Integer fixedStatus(@NotNull String code) {
     Integer gateStatus = GATE_STATUSES.get(code);
     return gateStatus != null ? gateStatus : FIXED_STATUSES.get(code);
-  }
-
-  /**
-   * Adds one entry per {@link AreaSwitch}, keyed by its problem code, to the entries of every other
-   * code.
-   *
-   * @param others the entries of every other code
-   * @param value the value of an area switch's entry
-   * @param <V> the value type
-   * @return the combined map
-   * @throws IllegalStateException when an area switch's code is among the others
-   */
-  private static <V> @NotNull Map<String, V> withAreaSwitches(
-      @NotNull Map<String, V> others, @NotNull Function<AreaSwitch, V> value) {
-    return Stream.concat(
-            others.entrySet().stream(),
-            Arrays.stream(AreaSwitch.values())
-                .map(area -> Map.entry(area.getCode(), value.apply(area))))
-        .collect(Collectors.toUnmodifiableMap(Map.Entry::getKey, Map.Entry::getValue));
   }
 
   /**
@@ -834,12 +849,24 @@ public class ExchangeRelay {
   }
 
   /**
-   * The backend's raw answer.
+   * What the backend answered.
    *
-   * @param status the status
+   * @param status the HTTP status
    * @param body the body
+   * @param retryAfter its {@code Retry-After}, or {@code null}
    */
-  record Raw(int status, byte @NotNull [] body) {}
+  record Raw(int status, byte @NotNull [] body, @Nullable String retryAfter) {
+
+    /**
+     * An answer without {@code Retry-After}.
+     *
+     * @param status the HTTP status
+     * @param body the body
+     */
+    Raw(int status, byte @NotNull [] body) {
+      this(status, body, null);
+    }
+  }
 
   /**
    * What the relay produced.
@@ -848,9 +875,27 @@ public class ExchangeRelay {
    * @param body the answer on success, or {@code null}
    * @param code the problem code on a refusal or failure, or {@code null}
    * @param detail the problem detail, or {@code null}
+   * @param hints what a refusal tells beside its code
    */
   public record Result(
-      int status, @Nullable JsonNode body, @Nullable String code, @Nullable String detail) {
+      int status,
+      @Nullable JsonNode body,
+      @Nullable String code,
+      @Nullable String detail,
+      @NotNull RefusalHints hints) {
+
+    /**
+     * A result without hints.
+     *
+     * @param status the HTTP status
+     * @param body the checked body, or {@code null} for a refusal
+     * @param code the refusal's code, or {@code null}
+     * @param detail the refusal's text, or {@code null}
+     */
+    public Result(
+        int status, @Nullable JsonNode body, @Nullable String code, @Nullable String detail) {
+      this(status, body, code, detail, RefusalHints.NONE);
+    }
 
     /**
      * A usable answer.
@@ -860,18 +905,6 @@ public class ExchangeRelay {
      */
     static @NotNull Result ok(@NotNull JsonNode body) {
       return new Result(HttpStatus.OK.value(), body, null, null);
-    }
-
-    /**
-     * A refusal the client may see.
-     *
-     * @param status the backend's status
-     * @param code the registry code
-     * @param detail the code's fixed detail
-     * @return the result
-     */
-    static @NotNull Result refused(int status, @NotNull String code, @NotNull String detail) {
-      return new Result(status, null, code, detail);
     }
 
     /**

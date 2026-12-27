@@ -46,6 +46,8 @@ import java.util.UUID;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import tools.jackson.databind.JsonNode;
@@ -112,6 +114,9 @@ class ExchangeCatalogShipRowsTest {
     assertThat(member.mass()).isEqualTo(45600.0);
     assertThat(member.hullHealth()).isEqualTo(3500.0);
     assertThat(member.cargoScu()).isEqualTo(new BigDecimal("8.000"));
+    assertThat(member.installedScu()).isEqualTo(new BigDecimal("10.000"));
+    assertThat(member.craftingScu()).isEqualTo(new BigDecimal("2.000"));
+    assertThat(member.miningScu()).isEqualTo(new BigDecimal("0.000"));
     assertThat(member.cargoContainerScu()).containsExactly(1.0, 2.0);
     assertThat(member.itemPortTags()).containsExactly("AEGS_Avenger");
     assertThat(member.requiredItemTags()).isEmpty();
@@ -151,10 +156,49 @@ class ExchangeCatalogShipRowsTest {
     assertThat(row.mass()).isEqualTo(45600.0);
     assertThat(row.hullHealth()).isEqualTo(3500.0);
     assertThat(row.cargoScu()).isEqualTo(new BigDecimal("8.000"));
+    assertThat(row.installedScu()).isEqualTo(new BigDecimal("10.000"));
+    assertThat(row.craftingScu()).isEqualTo(new BigDecimal("2.000"));
+    assertThat(row.miningScu()).isEqualTo(new BigDecimal("0.000"));
     assertThat(row.cargoContainerScu()).containsExactly(1.0, 2.0);
     assertThat(row.itemPortTags()).containsExactly("AEGS_Avenger");
     assertThat(row.paints()).containsExactly(new ExchangeCatalogShipPaintDto(PAINT, PAINT_GUID));
     verifyNoInteractions(names);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"cargoScu", "craftingScu", "miningScu"})
+  void anEncryptedCargoRole_isLeftOutOfThePublicRowAlone(String encrypted) {
+    CatalogueShipFacts ship = ship(UUID.randomUUID(), P4kValueOrigin.UNENCRYPTED, true, null, null);
+    when(reader.allShips()).thenReturn(List.of(withCargoOrigins(ship, encrypted)));
+
+    ExchangeCatalogShipPublicDto row = publicRows().getFirst();
+    ExchangeCatalogShipDto member = memberRows().getFirst();
+
+    Map<String, BigDecimal> stated =
+        Map.of(
+            "cargoScu", new BigDecimal("8.000"),
+            "craftingScu", new BigDecimal("2.000"),
+            "miningScu", new BigDecimal("0.000"));
+    assertThat(row.cargoScu()).isEqualTo(publicValue(stated, "cargoScu", encrypted));
+    assertThat(row.craftingScu()).isEqualTo(publicValue(stated, "craftingScu", encrypted));
+    assertThat(row.miningScu()).isEqualTo(publicValue(stated, "miningScu", encrypted));
+    assertThat(row.installedScu()).isEqualTo(new BigDecimal("10.000"));
+    assertThat(member.cargoScu()).isEqualTo(stated.get("cargoScu"));
+    assertThat(member.craftingScu()).isEqualTo(stated.get("craftingScu"));
+    assertThat(member.miningScu()).isEqualTo(stated.get("miningScu"));
+  }
+
+  @Nullable
+  private static BigDecimal publicValue(
+      Map<String, BigDecimal> stated, String role, String encrypted) {
+    return role.equals(encrypted) ? null : stated.get(role);
+  }
+
+  private static CatalogueAttested<BigDecimal> cargoRole(
+      CatalogueAttested<BigDecimal> value, String role, String encrypted) {
+    return attested(
+        value.value(),
+        role.equals(encrypted) ? P4kValueOrigin.ENCRYPTED : P4kValueOrigin.UNENCRYPTED);
   }
 
   @Test
@@ -353,6 +397,9 @@ class ExchangeCatalogShipRowsTest {
         attested(45600.0, origin),
         attested(3500.0, origin),
         attested(new BigDecimal("8.000"), origin),
+        attested(new BigDecimal("10.000"), origin),
+        attested(new BigDecimal("2.000"), origin),
+        attested(new BigDecimal("0.000"), origin),
         attested(List.of(1.0, 2.0), origin),
         attested(List.of("AEGS_Avenger"), origin),
         attested(List.of(), origin),
@@ -383,6 +430,9 @@ class ExchangeCatalogShipRowsTest {
         ship.mass(),
         ship.hullHealth(),
         ship.cargoScu(),
+        ship.installedScu(),
+        ship.craftingScu(),
+        ship.miningScu(),
         ship.cargoContainerScu(),
         ship.itemPortTags(),
         ship.requiredItemTags(),
@@ -412,6 +462,40 @@ class ExchangeCatalogShipRowsTest {
         ship.mass(),
         ship.hullHealth(),
         ship.cargoScu(),
+        ship.installedScu(),
+        ship.craftingScu(),
+        ship.miningScu(),
+        ship.cargoContainerScu(),
+        ship.itemPortTags(),
+        ship.requiredItemTags(),
+        ship.paints(),
+        ship.shown(),
+        ship.p4kDeletedAt(),
+        ship.p4kHiddenAt(),
+        ship.scwikiKnown(),
+        ship.scwikiDeletedAt(),
+        ship.uexDeletedAt());
+  }
+
+  private static CatalogueShipFacts withCargoOrigins(CatalogueShipFacts ship, String encrypted) {
+    return new CatalogueShipFacts(
+        ship.id(),
+        ship.p4kUuid(),
+        ship.name(),
+        ship.className(),
+        ship.manufacturerId(),
+        ship.manufacturerP4kUuid(),
+        ship.vehicleKind(),
+        ship.variantOfP4kUuid(),
+        ship.variantOfId(),
+        ship.size(),
+        ship.crewSize(),
+        ship.mass(),
+        ship.hullHealth(),
+        cargoRole(ship.cargoScu(), "cargoScu", encrypted),
+        ship.installedScu(),
+        cargoRole(ship.craftingScu(), "craftingScu", encrypted),
+        cargoRole(ship.miningScu(), "miningScu", encrypted),
         ship.cargoContainerScu(),
         ship.itemPortTags(),
         ship.requiredItemTags(),
@@ -440,6 +524,9 @@ class ExchangeCatalogShipRowsTest {
         ship.mass(),
         ship.hullHealth(),
         ship.cargoScu(),
+        ship.installedScu(),
+        ship.craftingScu(),
+        ship.miningScu(),
         ship.cargoContainerScu(),
         ship.itemPortTags(),
         ship.requiredItemTags(),
@@ -469,6 +556,9 @@ class ExchangeCatalogShipRowsTest {
         attested(null, none),
         attested(null, none),
         attested(new BigDecimal("2.000"), none),
+        attested(null, none),
+        attested(null, none),
+        attested(null, none),
         attested(null, none),
         attested(null, none),
         attested(null, none),

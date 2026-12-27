@@ -73,7 +73,7 @@ import org.springframework.web.bind.annotation.RestController;
  *   <li>{@code PUT /places/{kind}/{id}/link} — set, clear or release a row's link by hand.
  *   <li>{@code GET /storage-proposals} — the open storage-place proposals (REQ-P4K-086).
  *   <li>{@code POST /storage-proposals/{id}/dismissal} — dismiss a proposal for good.
- *   <li>{@code GET /waiting-places} — the live UEX cities and stations without an object.
+ *   <li>{@code GET /waiting-places} — the live UEX cities and stations that wait for one.
  * </ul>
  *
  * <p>A storage place on an object, a proposed one included, is created through {@code POST
@@ -308,7 +308,7 @@ public class AdminStarmapController {
             "The row's link or storage place changed since it was read, a named object's id stands"
                 + " for another object of the game by now, the object to move the storage place to"
                 + " carries one or left the game, the linked object's storage place would take the"
-                + " row unconfirmed, or an import is running.")
+                + " row unconfirmed, or an import, a sync or another admin's change is running.")
   })
   public StarmapPlaceLinkDto changeLink(
       @PathVariable("kind") StarmapPlaceKind kind,
@@ -393,7 +393,7 @@ public class AdminStarmapController {
    * @return the page of places, ordered by star system and name
    */
   @GetMapping("/waiting-places")
-  @Operation(summary = "List the live UEX cities and stations that link to no starmap object.")
+  @Operation(summary = "List the live UEX cities and stations that wait for a starmap object.")
   @ApiResponses({
     @ApiResponse(responseCode = "200", description = "The waiting places."),
     @ApiResponse(responseCode = "403", description = "Caller does not hold CATALOGUE_CORRECT.")

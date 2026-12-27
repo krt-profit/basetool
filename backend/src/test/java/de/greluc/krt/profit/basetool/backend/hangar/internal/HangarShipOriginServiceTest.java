@@ -35,6 +35,7 @@ import de.greluc.krt.profit.basetool.backend.identity.api.UserService;
 import de.greluc.krt.profit.basetool.backend.notification.api.NotificationEventType;
 import de.greluc.krt.profit.basetool.backend.notification.api.events.ActorRef;
 import de.greluc.krt.profit.basetool.backend.notification.api.events.NoticeEvent;
+import de.greluc.krt.profit.basetool.backend.support.GrantedShipLocks;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -62,7 +63,10 @@ class HangarShipOriginServiceTest {
   void setUp() {
     service =
         new HangarShipOriginService(
-            shipRepository, auditRecorder, new HangarAdminNotifier(userService, eventPublisher));
+            shipRepository,
+            new GrantedShipLocks(),
+            auditRecorder,
+            new HangarAdminNotifier(userService, eventPublisher));
   }
 
   @Test

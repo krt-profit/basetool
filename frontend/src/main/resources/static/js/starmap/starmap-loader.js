@@ -132,6 +132,21 @@ export class StarmapLoader {
         return this.overview === 'ready' && this.in('ready').length === this.systems.size;
     }
 
+    /**
+     * Counts star systems as loaded that the page read again by itself, and forgets those that are gone.
+     *
+     * @param {string[]} present the star systems there are
+     * @param {string[]} read those that were read
+     */
+    adopt(present, read) {
+        this.systems = new Map(
+            present.map((id) => [
+                id,
+                read.includes(id) ? 'ready' : (this.systems.get(id) ?? 'waiting'),
+            ]),
+        );
+    }
+
     /** Loads the waiting star systems until none is left; a second call joins the running one. */
     async run() {
         if (this.running) return;

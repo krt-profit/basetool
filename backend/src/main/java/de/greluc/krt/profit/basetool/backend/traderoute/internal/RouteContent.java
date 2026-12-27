@@ -19,9 +19,11 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal;
 
+import de.greluc.krt.profit.basetool.backend.traderoute.api.MemberHoldings;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipEntry;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteStopTimes;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.StopSequenceText;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteStop;
@@ -30,6 +32,7 @@ import jakarta.persistence.Embeddable;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.BiFunction;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -107,6 +110,16 @@ public class RouteContent {
   }
 
   /**
+   * Tells which of the member's own things its figures come from.
+   *
+   * @return what counts in it
+   */
+  @NotNull
+  public MemberHoldings holdings() {
+    return MemberHoldings.of(request, ships);
+  }
+
+  /**
    * Copies the content for others than its member: every ship travels as its type with the values
    * the snapshot counts with and without its starting capital, and nothing leads to a hangar ship
    * or a loadout (REQ-TRADE-087).
@@ -115,21 +128,90 @@ public class RouteContent {
    */
   @NotNull
   public RouteContent withoutMemberShips() {
+    return new RouteContent(
+        withEntries((entry, ship) -> entry.frozen(ship.shipTypeId(), ship.values())),
+        withoutLoadouts(),
+        route,
+        dataVersion);
+  }
+
+  /**
+   * Copies the content for a fleet of a mission: every hangar ship travels as its type with the
+   * values the snapshot counts with. What each ship starts with and keeps free stays, for a mission
+   * manager sets it per fleet entry (REQ-TRADE-099).
+   *
+   * @return the copy
+   */
+  @NotNull
+  public RouteContent withoutHangarShips() {
+    return new RouteContent(
+        withEntries((entry, ship) -> entry.hangarShipId() == null ? entry : frozen(entry, ship)),
+        withoutLoadouts(),
+        route,
+        dataVersion);
+  }
+
+  /**
+   * Reads the request with every ship as its type with the values the snapshot counts with, so that
+   * planning it anew counts with the same ships. What each ship starts with and keeps free stays.
+   *
+   * @return the request
+   */
+  @NotNull
+  public RouteRequest frozenRequest() {
+    return withEntries(RouteContent::frozen);
+  }
+
+  @NotNull
+  private static RouteShipEntry frozen(@NotNull RouteShipEntry entry, @NotNull RouteJobShip ship) {
+    return entry
+        .frozen(ship.shipTypeId(), ship.values())
+        .withStartingCapital(entry.startingCapital());
+  }
+
+  @NotNull
+  private RouteRequest withEntries(
+      @NotNull BiFunction<RouteShipEntry, RouteJobShip, RouteShipEntry> change) {
     List<RouteShipEntry> entries = new ArrayList<>();
     int position = 0;
     for (RouteShipEntry entry : request.ships()) {
-      RouteJobShip ship = ships.get(position);
-      entries.add(entry.frozen(ship.shipTypeId(), ship.values()));
+      entries.add(change.apply(entry, ships.get(position)));
       position += entry.ships();
     }
-    return new RouteContent(
-        request.withShips(List.copyOf(entries)),
-        ships.stream()
-            .map(ship ->
-                new RouteJobShip(ship.shipTypeId(), null, ship.plannedScu(), ship.values(), null))
-            .toList(),
-        route,
-        dataVersion);
+    return request.withShips(List.copyOf(entries));
+  }
+
+  /**
+   * Copies the content for a mission without a fleet: as {@link #withoutHangarShips()}, and the
+   * starting capital stays with the member who set it (REQ-TRADE-097). The planned amounts stay.
+   *
+   * @return the copy
+   */
+  @NotNull
+  public RouteContent withoutFleet() {
+    RouteContent copy = withoutHangarShips();
+    List<RouteShipEntry> entries =
+        copy.request.ships().stream().map(entry -> entry.withStartingCapital(null)).toList();
+    return new RouteContent(copy.request.withShips(entries), copy.ships, route, dataVersion);
+  }
+
+  /**
+   * Copies the content with other stop times in its request.
+   *
+   * @param stopTimes the stop times, or {@code null} for those of whoever computes it
+   * @return the copy
+   */
+  @NotNull
+  public RouteContent withStopTimes(@Nullable RouteStopTimes stopTimes) {
+    return new RouteContent(request.withStopTimes(stopTimes), ships, route, dataVersion);
+  }
+
+  @NotNull
+  private List<RouteJobShip> withoutLoadouts() {
+    return ships.stream()
+        .map(ship ->
+            new RouteJobShip(ship.shipTypeId(), null, ship.plannedScu(), ship.values(), null))
+        .toList();
   }
 
   /**

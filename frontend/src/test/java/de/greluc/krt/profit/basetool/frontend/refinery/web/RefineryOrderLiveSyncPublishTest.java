@@ -95,6 +95,7 @@ class RefineryOrderLiveSyncPublishTest {
     controller.deleteOrder(UUID.randomUUID(), redirectAttributes);
 
     verify(liveSyncLocalBus, never()).publish(anyString(), any());
+    verify(liveSyncLocalBus, never()).publishStockChanged();
   }
 
   @Test
@@ -113,6 +114,7 @@ class RefineryOrderLiveSyncPublishTest {
     controller.deleteOrderAjax(UUID.randomUUID());
 
     verify(liveSyncLocalBus, never()).publish(anyString(), any());
+    verify(liveSyncLocalBus, never()).publishStockChanged();
   }
 
   @Test
@@ -122,7 +124,7 @@ class RefineryOrderLiveSyncPublishTest {
     controller.storeOrder(id, storeForm(), noErrors(), redirectAttributes);
 
     verify(liveSyncLocalBus).publish("refinery", QUEUE);
-    verify(liveSyncLocalBus).publish("inventory", STOCK);
+    verify(liveSyncLocalBus).publishStockChanged();
   }
 
   @Test
@@ -132,7 +134,7 @@ class RefineryOrderLiveSyncPublishTest {
     controller.storeOrderAjax(id, storeForm(), noErrors());
 
     verify(liveSyncLocalBus).publish("refinery", QUEUE);
-    verify(liveSyncLocalBus).publish("inventory", STOCK);
+    verify(liveSyncLocalBus).publishStockChanged();
   }
 
   @Test
@@ -145,6 +147,7 @@ class RefineryOrderLiveSyncPublishTest {
     controller.storeOrderAjax(id, storeForm(), noErrors());
 
     verify(liveSyncLocalBus, never()).publish(anyString(), any());
+    verify(liveSyncLocalBus, never()).publishStockChanged();
   }
 
   @Test
@@ -156,6 +159,7 @@ class RefineryOrderLiveSyncPublishTest {
     controller.storeOrderAjax(id, storeForm(), errors);
 
     verify(liveSyncLocalBus, never()).publish(anyString(), any());
+    verify(liveSyncLocalBus, never()).publishStockChanged();
   }
 
   /**

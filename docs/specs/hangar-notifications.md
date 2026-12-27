@@ -35,10 +35,11 @@ clears the notice as for a ship.
 
 ### REQ-HANGAR-006 — A ship leaving a mission tells the mission about its gap, with its cause
 
-When a ship leaves the mission units that carry it, the hangar calls
-`ShipLeavesMissionsObserver#shipLeaves` with a coded cause (`ShipLeaveCause`) inside the transaction
-that causes it, while the ship's row still exists. The mission module's `MissionUnitShipRelease`
-releases the units the cause names and publishes one `HANGAR_SHIP_LEFT_MISSION` per released unit,
+When ships leave the mission units that carry them, the hangar calls
+`ShipLeavesMissionsObserver#shipsLeave` with a coded cause (`ShipLeaveCause`) inside the transaction
+that causes it, while the ships' rows still exist. The mission module's `MissionUnitShipRelease`
+locks the units of all these ships in ascending id order, releases the units the cause names and
+publishes one `HANGAR_SHIP_LEFT_MISSION` per released unit,
 unless the unit's mission is `COMPLETED` or `CANCELLED`. A deleted ship leaves every unit, and in a
 finished mission the reference goes without a notice; a ship that stays held
 (`ShipLeaveCause#leavesFinishedMissions` is `false`) stays in the units of finished missions, which
@@ -76,7 +77,7 @@ the departing member is never its `EVENT_RECIPIENT`.
 
 The account merge drops a source's loaner of a type the target holds before it moves the source's
 unit responsibilities (REQ-HANGAR-041). The hangar releases it through the overload of
-`ShipLeavesMissionsObserver#shipLeaves` that carries the merge's `AccountMerge`, and a unit the
+`ShipLeavesMissionsObserver#shipsLeave` that carries the merge's `AccountMerge`, and a unit the
 source is responsible for names the target as its `EVENT_RECIPIENT`, the account the member keeps.
 
 ### REQ-HANGAR-007 — A bulk reset of the fitted marks tells each owner

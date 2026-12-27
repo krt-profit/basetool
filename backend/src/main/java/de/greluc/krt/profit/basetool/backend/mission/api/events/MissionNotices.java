@@ -435,6 +435,25 @@ public final class MissionNotices {
         .build();
   }
 
+  /**
+   * The plan notices of a mission route went stale: the route left its mission, or the mission will
+   * not take place (REQ-TRADE-176). No rule listens, so nobody is notified.
+   *
+   * @param missionId the mission
+   * @param routeId the mission route
+   * @param actor who caused it
+   * @return the event
+   */
+  @NotNull
+  public static NoticeEvent routePlanCleared(
+      @NotNull UUID missionId, @NotNull UUID routeId, @NotNull ActorRef actor) {
+    return base(NotificationEventType.MISSION_ROUTE_PLAN_CLEARED, missionId, actor)
+        .entityType(ROUTE_ENTITY_TYPE)
+        .entityId(routeId)
+        .resolvesNotificationTypes(ROUTE_PLAN_CHANGED)
+        .build();
+  }
+
   /** Loose entity-type tag of the notices about one mission unit. */
   public static final String UNIT_ENTITY_TYPE = "MISSION_UNIT";
 

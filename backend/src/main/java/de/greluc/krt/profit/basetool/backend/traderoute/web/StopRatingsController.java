@@ -21,9 +21,9 @@ package de.greluc.krt.profit.basetool.backend.traderoute.web;
 
 import de.greluc.krt.profit.basetool.backend.kernel.Roles;
 import de.greluc.krt.profit.basetool.backend.platform.api.CurrentUserId;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.OwnStopRating;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingObject;
-import de.greluc.krt.profit.basetool.backend.traderoute.internal.rating.OwnStopRating;
-import de.greluc.krt.profit.basetool.backend.traderoute.internal.rating.StopRatingRequest;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.StopRatingRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.rating.StopRatingReset;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.rating.StopRatingResetResult;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.rating.StopRatingService;
@@ -77,7 +77,7 @@ public class StopRatingsController {
    */
   @GetMapping
   @Operation(
-      summary = "Show the danger of all rated places and the bugs of all rated terminals.",
+      summary = "Show the danger of the places and the bugs of the terminals enough members rated.",
       description =
           "With terminalId also the availability of those terminals' commodities. The aggregates"
               + " belong to the data version and follow a report after up to about 1 h 16 min.")
@@ -163,15 +163,17 @@ public class StopRatingsController {
    * Removes every report about one object.
    *
    * @param object the object
-   * @return how many were removed
+   * @return how many were removed, as far as that may be told
    */
   @PostMapping("/reset")
   @PreAuthorize(Roles.HAS_ROLE_ADMIN)
   @Operation(
       summary = "Remove every report about one object.",
-      description = "Admins only. The aggregate follows with the next data version.")
+      description =
+          "Admins only. The aggregate is gone with the next read. The answer names the number of"
+              + " reports only when enough members for an aggregate had made them.")
   @ApiResponses({
-    @ApiResponse(responseCode = "200", description = "How many reports were removed."),
+    @ApiResponse(responseCode = "200", description = "The reports are removed."),
     @ApiResponse(responseCode = "400", description = "Validation failed."),
     @ApiResponse(responseCode = "401", description = "Authentication required."),
     @ApiResponse(responseCode = "403", description = "The caller is no admin."),

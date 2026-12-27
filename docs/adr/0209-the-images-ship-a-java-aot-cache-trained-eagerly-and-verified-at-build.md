@@ -70,7 +70,8 @@ refuse to start, instead of warning and carrying on.
    complete the refresh (its log is printed with the reason), when no cache is written, or when a
    second start under `-XX:AOTMode=on` with the image's object layout refuses the cache. A bean that
    starts needing a live service at refresh time therefore breaks the image build with a message
-   that says so, and gets a stub.
+   that says so, and gets a stub. A backend test, `ContextRefreshWithoutServicesTest`, does the same
+   refresh with the options it reads from the Dockerfile, so such a bean already fails the tests.
 4. **The layout is checked where it can break, three times:** before merge,
    `scripts/check-object-layout-parity.py` (in `repo-lint.yml`) compares the Dockerfile's `layout=`
    with every `JAVA_TOOL_OPTIONS` in the compose files and `quadlet/env.d`; at build time, decision 3;

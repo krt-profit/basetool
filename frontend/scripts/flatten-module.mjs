@@ -32,6 +32,7 @@ import { fileURLToPath } from 'node:url';
  * node test replaces them with inert functions of the same names.
  */
 export const UI_STUBS = {
+    '/js/kernel/just-disabled.js': 'function wasJustDisabled() { return false; }',
     '/js/kernel/krt-modal.js':
         'const krtModal = { open() {}, close() {}, isOpen() { return false; }, topmost() { return null; }, layerRoot() { return null; } };',
     '/js/kernel/toast.js':
@@ -105,4 +106,63 @@ export function flattenModule(entry, stubs = {}) {
     };
     [entry].flat().forEach((path) => visit(`/js/${path}`));
     return parts.join('\n');
+}
+
+/**
+ * Links a module, or several, and their imports into one classic script that keeps every module in a
+ * scope of its own, for a graph whose modules share top-level names.
+ *
+ * @param {string | string[]} entry the entry module, relative to `static/js`
+ * @param {Record<string, string>} [stubs] module text to use instead of a module, keyed by its path
+ * @returns {string} the script text, dependencies first
+ */
+export function linkModules(entry, stubs = {}) {
+    const seen = new Set();
+    const parts = ['const __modules = {};'];
+    const visit = (path) => {
+        if (seen.has(path)) return;
+        seen.add(path);
+        const source = path in stubs ? stubs[path] : read(path);
+        importsOf(source).forEach(visit);
+        const declared = Array.from(
+            source.matchAll(/^export\s+(?:async\s+)?(?:function|const|let|class)\s+(\w+)/gm),
+            ([, name]) => ({ name, shownAs: name }),
+        );
+        const listed = Array.from(source.matchAll(EXPORT_LIST), ([statement]) =>
+            Array.from(
+                statement.matchAll(/(\w+)(?:\s+as\s+(\w+))?\s*[,}]/g),
+                ([, name, alias]) => ({
+                    name,
+                    shownAs: alias ?? name,
+                }),
+            ),
+        );
+        const exported = [...declared, ...listed.flat()];
+        parts.push(
+            `__modules['${path}'] = (() => {`,
+            source
+                .replace(FROM_IMPORT, (statement, _quote, from) => {
+                    const list = /\{([^}]*)\}/.exec(statement)?.[1].replace(/\bas\b/g, ':');
+                    return `const {${list}} = __modules['${from}'];\n`;
+                })
+                .replace(BARE_IMPORT, '')
+                .replace(EXPORT_LIST, '')
+                .replace(EXPORT_DECLARATION, '$1'),
+            `return { ${exported.map(({ name, shownAs }) => `get ${shownAs}() { return ${name}; }`).join(', ')} };`,
+            '})();',
+        );
+    };
+    [entry].flat().forEach((path) => visit(`/js/${path}`));
+    return parts.join('\n');
+}
+
+/**
+ * Links a module, or several, and their imports into one expression.
+ *
+ * @param {string | string[]} entry the entry module, relative to `static/js`
+ * @param {Record<string, string>} [stubs] module text to use instead of a module, keyed by its path
+ * @returns {string} an expression whose value holds the exports of every module
+ */
+export function bundleModule(entry, stubs = {}) {
+    return `(() => {\n${linkModules(entry, stubs)}\nreturn Object.assign({}, ...Object.values(__modules));\n})()`;
 }

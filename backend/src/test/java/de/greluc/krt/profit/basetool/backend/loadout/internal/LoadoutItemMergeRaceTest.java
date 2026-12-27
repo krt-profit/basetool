@@ -19,11 +19,15 @@
 
 package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
+import static de.greluc.krt.profit.basetool.backend.loadout.internal.WaitingWriters.TIMEOUT_SECONDS;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutAttempt;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutBatch;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCommands;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCopyRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCreateRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutEquipmentDto;
@@ -32,7 +36,6 @@ import de.greluc.krt.profit.basetool.backend.loadout.api.NotesAccess;
 import de.greluc.krt.profit.basetool.backend.loadout.api.SlotEntryRequest;
 import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
-import java.time.Duration;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
@@ -42,7 +45,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
-import org.awaitility.Awaitility;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
@@ -62,12 +65,13 @@ import tools.jackson.databind.JsonNode;
 @SpringBootTest
 class LoadoutItemMergeRaceTest {
 
-  private static final int TIMEOUT_SECONDS = 30;
   private static final String AFT = "hardpoint_shield_aft";
 
   @Autowired private LoadoutItemReassignment participant;
   @Autowired private LoadoutEquipmentService service;
   @Autowired private LoadoutService loadouts;
+  @Autowired private LoadoutCommands commands;
+  @Autowired private LoadoutBatch batch;
   @Autowired private LoadoutMementos mementos;
   @Autowired private GameItemRepository items;
   @Autowired private TransactionTemplate transactions;
@@ -95,7 +99,7 @@ class LoadoutItemMergeRaceTest {
     parts.recordIn(committed);
     member = hangar.user("member");
     ship = hangar.ship(member, parts.type).getId();
-    loadout = loadouts.create(member.getId(), ship, new LoadoutCreateRequest("Escort", null)).id();
+    loadout = commands.create(member.getId(), ship, new LoadoutCreateRequest("Escort", null)).id();
   }
 
   @Test
@@ -127,7 +131,7 @@ class LoadoutItemMergeRaceTest {
     save(0, EquipmentFixtures.entry(EquipmentFixtures.SHIELD, parts.otherShield));
 
     assertRefusedAsStale(() ->
-        loadouts
+        commands
             .copy(member.getId(), loadout, new LoadoutCopyRequest("Escort 2"), NotesAccess.GRANTED)
             .loadout());
 
@@ -137,13 +141,38 @@ class LoadoutItemMergeRaceTest {
   }
 
   @Test
+  void aRetiredItemInABatch_leavesTheOtherWritesOfTheTransaction() throws Exception {
+    AtomicReference<LoadoutAttempt<?>> stale = new AtomicReference<>();
+
+    againstMerge(() ->
+            transactions.executeWithoutResult(_ -> {
+              stale.set(
+                  batch.attempt(c ->
+                      c.saveEquipment(
+                          member.getId(),
+                          loadout,
+                          new LoadoutEquipmentRequest(
+                              0L,
+                              List.of(EquipmentFixtures.entry(AFT, parts.otherShield)),
+                              null,
+                              List.of()))));
+              batch.attempt(
+                  c -> c.create(member.getId(), ship, new LoadoutCreateRequest("Second", null)));
+            }))
+        .get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
+
+    assertThat(stale.get()).isEqualTo(new LoadoutAttempt.Stale<>());
+    assertThat(loadouts.view(member.getId(), ship).loadouts()).hasSize(2);
+  }
+
+  @Test
   void anUndoThatRestoresTheRetiredItem_leavesItOut() throws Exception {
     save(
         0,
         EquipmentFixtures.entry(EquipmentFixtures.SHIELD, parts.otherShield),
         EquipmentFixtures.entry(AFT, survivor));
     JsonNode captured = transactions.execute(_ -> mementos.capture(ship));
-    loadouts.delete(member.getId(), loadout);
+    commands.delete(member.getId(), loadout);
 
     againstMerge(() ->
             transactions.executeWithoutResult(
@@ -188,18 +217,7 @@ class LoadoutItemMergeRaceTest {
     transactions.executeWithoutResult(_ -> {
       items.lockReconciliationRows(List.of(parts.otherShield, survivor));
       locked.countDown();
-      Integer self = jdbc.queryForObject("SELECT pg_backend_pid()", Integer.class);
-      Awaitility.await("the write waits for the merge")
-          .pollInSameThread()
-          .pollInterval(Duration.ofMillis(20))
-          .atMost(Duration.ofSeconds(TIMEOUT_SECONDS))
-          .until(() ->
-              Boolean.TRUE.equals(
-                  jdbc.queryForObject(
-                      "SELECT EXISTS (SELECT 1 FROM pg_locks WHERE NOT granted"
-                          + " AND ? = ANY(pg_blocking_pids(pid)))",
-                      Boolean.class,
-                      self)));
+      WaitingWriters.awaitOne(jdbc);
       participant.reassignGameItem(parts.otherShield, survivor);
       jdbc.update("DELETE FROM game_item_tags WHERE game_item_id = ?", parts.otherShield);
       jdbc.update("DELETE FROM game_item WHERE id = ?", parts.otherShield);
@@ -207,7 +225,7 @@ class LoadoutItemMergeRaceTest {
   }
 
   private void save(long version, SlotEntryRequest... entries) {
-    service.save(
+    commands.saveEquipment(
         member.getId(),
         loadout,
         new LoadoutEquipmentRequest(version, List.of(entries), null, List.of()));

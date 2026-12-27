@@ -3,6 +3,7 @@ plugins {
   id("basetool.spring-app-conventions")
   id("basetool.app-version-conventions")
   id("basetool.quality-conventions")
+  id("basetool.test-parts-conventions")
   id("basetool.mutation-conventions")
   id("basetool.supply-chain-conventions")
   id("basetool.javadoc-conventions")
@@ -44,7 +45,7 @@ dependencies {
   implementation(libs.mapstruct.core)
   annotationProcessor(libs.mapstruct.processor)
 
-  runtimeOnly("org.postgresql:postgresql")
+  implementation("org.postgresql:postgresql")
   implementation(libs.flyway.core)
   implementation(libs.flyway.postgresql)
 
@@ -67,7 +68,6 @@ dependencies {
   testImplementation("io.opentelemetry:opentelemetry-sdk-testing")
   testImplementation(libs.testcontainers.junit)
   testImplementation(libs.testcontainers.postgresql)
-  testImplementation("org.postgresql:postgresql")
   testImplementation(libs.archunit.core)
   testImplementation(libs.spring.modulith.core)
   testImplementation(libs.spring.modulith.docs)
@@ -94,8 +94,10 @@ tasks.named<com.github.spotbugs.snom.SpotBugsTask>("spotbugsMain") {
 basetool { nullAwayPackages.add("de.greluc.krt.profit.basetool.backend") }
 
 val moduleDocumentationTag = "module-documentation"
+val moduleDocumentationTask = "moduleDocumentation"
+val suiteTasks = tasks.withType<Test>().named { it != moduleDocumentationTask }
 
-tasks.named<Test>("test") {
+suiteTasks.configureEach {
   useJUnitPlatform { excludeTags(moduleDocumentationTag) }
   maxParallelForks = 2
 
@@ -177,6 +179,11 @@ tasks.named<Test>("test") {
     .withPathSensitivity(PathSensitivity.RELATIVE)
 
   inputs
+    .file(layout.settingsDirectory.file("docker/app/Dockerfile"))
+    .withPropertyName("applicationImage")
+    .withPathSensitivity(PathSensitivity.RELATIVE)
+
+  inputs
     .files(
       fileTree(layout.settingsDirectory.dir("frontend/src/e2e/resources")) { include("*.sql") },
     )
@@ -235,7 +242,7 @@ tasks.register<JavaExec>("measureRouteSearch") {
   maxHeapSize = "1g"
 }
 
-tasks.register<Test>("moduleDocumentation") {
+tasks.register<Test>(moduleDocumentationTask) {
   group = "documentation"
   description =
     "Writes the Spring Modulith module canvases and diagrams to build/spring-modulith-docs."

@@ -81,7 +81,8 @@ class NavigationMenuOrderTest {
             new NavigationOrder.Mode(
                 Map.of("operations", List.of("hangar.overview", "missions.list")), 1));
 
-    assertThat(linkKeys(menu, "operations")).containsExactly("hangar.overview", "missions.list");
+    assertThat(linkKeys(menu, "operations"))
+        .containsExactly("hangar.overview", "starmap.map", "missions.list");
     assertThat(linkKeys(menu, "logistics"))
         .containsExactlyElementsOf(
             linkKeys(menu(Set.of(), NavigationOrder.Mode.DEFAULT), "logistics"));
@@ -95,9 +96,9 @@ class NavigationMenuOrderTest {
             Map.of("operations", List.of("hangar.overview", "missions.list")), 1);
 
     assertThat(linkKeys(menu(Set.of("missions.list"), order), "operations"))
-        .containsExactly("hangar.overview");
+        .containsExactly("hangar.overview", "starmap.map");
     assertThat(linkKeys(menu(Set.of(), order), "operations"))
-        .containsExactly("hangar.overview", "missions.list");
+        .containsExactly("hangar.overview", "starmap.map", "missions.list");
   }
 
   @Test
@@ -110,7 +111,8 @@ class NavigationMenuOrderTest {
                 Map.of("operations", List.of("bank.dashboard", "hangar.overview", "missions.list")),
                 1));
 
-    assertThat(linkKeys(menu, "operations")).containsExactly("hangar.overview", "missions.list");
+    assertThat(linkKeys(menu, "operations"))
+        .containsExactly("hangar.overview", "starmap.map", "missions.list");
   }
 
   @Test

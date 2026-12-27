@@ -30,7 +30,13 @@ public enum RouteJobKind {
   /** The best terminals for a stop at one position. */
   CANDIDATES,
   /** What else a stop can load. */
-  ALTERNATIVES;
+  ALTERNATIVES,
+
+  /**
+   * The cargo of a mission route for a reader who may not see the loadouts it counts with; nothing
+   * starts from it (REQ-TRADE-104).
+   */
+  CHECK;
 
   /**
    * Whether the job is one of the searches, of which a member has one per channel (REQ-TRADE-042).
@@ -47,6 +53,6 @@ public enum RouteJobKind {
    * @return {@code false} for a result that is a list
    */
   public boolean yieldsRoutes() {
-    return this != CANDIDATES && this != ALTERNATIVES;
+    return this != CANDIDATES && this != ALTERNATIVES && this != CHECK;
   }
 }

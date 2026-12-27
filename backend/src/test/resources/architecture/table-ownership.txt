@@ -44,6 +44,7 @@ exchange_installation exchange
 exchange_job_order_dirty exchange
 exchange_job_order_fingerprint exchange
 exchange_journal exchange
+exchange_keyed_write exchange
 exchange_name_withholding exchange
 exchange_settings exchange
 exchange_refinery_order_link exchange
@@ -131,7 +132,10 @@ loaner_matrix_row_loaner catalogue
 loaner_matrix_text catalogue
 loaner_matrix_text_ship_type catalogue
 loaner_pair_override catalogue
+loadout_disputed_value loadout
 loadout_factory_part catalogue
+loadout_share_report loadout
+loadout_value_report loadout
 location catalogue
 manufacturer catalogue
 manufacturer_p4k_alias catalogue
@@ -175,6 +179,7 @@ mission_template_objective mission
 mission_template_step mission
 mission_template_unit mission
 mission_unit mission
+mission_unit_loadout_choice mission
 moon catalogue
 navigation_appearance navigation
 navigation_dashboard_layout navigation
@@ -245,6 +250,7 @@ role identity
 role_permissions identity
 issued_share_code sharing
 share_code sharing
+sharing_ban sharing
 ship hangar
 ship_active_loadout loadout
 ship_loadout loadout
@@ -273,10 +279,16 @@ system_setting admin
 terminal catalogue
 terms_acceptance identity
 trade_route_data_job traderoute
+trade_route_flight traderoute
+trade_route_flight_history traderoute
+trade_route_flight_loading traderoute
+trade_route_flight_plan traderoute
+trade_route_mission traderoute
 trade_route_saved traderoute
 trade_route_shared traderoute
 trade_route_stop_overheads traderoute
 trade_route_stop_rating traderoute
+trade_route_unit traderoute
 uex_category catalogue
 user_approval_event identity
 user_roles identity

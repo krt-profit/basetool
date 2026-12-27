@@ -33,6 +33,7 @@
             <p class="form-hint" id="trade-route-enabled-hint" th:text="#{traderoute.admin.enabled.hint}">Ausgeschaltet ist der Routenplaner f&uuml;r niemanden erreichbar.</p>
         </fieldset>
 
+        <p class="alert alert-warning" role="alert" hidden data-page-notice data-testid="route-page-notice"></p>
         <div class="form-actions--sticky">
             <button type="submit" class="btn btn--cta" data-testid="trade-route-settings-save"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-save"/></svg> <span th:text="#{traderoute.admin.save}">Speichern</span></button>
         </div>
@@ -86,10 +87,12 @@
 </th:block>
 
 <th:block th:fragment="pageTail">
+<th:block th:replace="~{traderoute/fragments/route-i18n :: waitI18n}"></th:block>
 <script th:inline="javascript" th:attr="nonce=${cspNonce}">
     var tradeRouteAdminI18n = {
         saved:            /*[[#{traderoute.admin.saved}]]*/ 'Gespeichert.',
         error:            /*[[#{traderoute.admin.error}]]*/ 'Speichern fehlgeschlagen.',
+        lost:             /*[[#{traderoute.admin.lost}]]*/ 'Keine Antwort.',
         switchOffTitle:   /*[[#{traderoute.admin.off.confirm.title}]]*/ 'Handelsrouten ausschalten?',
         switchOffText:    /*[[#{traderoute.admin.off.confirm.text}]]*/ 'Der Routenplaner ist danach nicht mehr erreichbar.',
         switchOffAction:  /*[[#{traderoute.admin.off.confirm.action}]]*/ 'Ausschalten'

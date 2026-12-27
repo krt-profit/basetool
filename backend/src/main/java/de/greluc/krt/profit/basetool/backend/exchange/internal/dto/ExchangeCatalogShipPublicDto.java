@@ -46,7 +46,10 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param crewSize the crew size attested as unencrypted, or {@code null}
  * @param mass the mass attested as unencrypted, or {@code null}
  * @param hullHealth the hull's health attested as unencrypted, or {@code null}
- * @param cargoScu the cargo capacity attested as unencrypted, or {@code null}
+ * @param cargoScu the normal cargo capacity attested as unencrypted, or {@code null}
+ * @param installedScu the capacity of every cargo grid attested as unencrypted, or {@code null}
+ * @param craftingScu the workbench storage attested as unencrypted, or {@code null}
+ * @param miningScu the mining storage attested as unencrypted, or {@code null}
  * @param cargoContainerScu the container sizes attested as unencrypted, or {@code null}
  * @param itemPortTags the item port tags attested as unencrypted, or {@code null}
  * @param requiredItemTags the required item tags attested as unencrypted, or {@code null}
@@ -68,6 +71,9 @@ public record ExchangeCatalogShipPublicDto(
     @Nullable Double mass,
     @Nullable Double hullHealth,
     @Nullable BigDecimal cargoScu,
+    @Nullable BigDecimal installedScu,
+    @Nullable BigDecimal craftingScu,
+    @Nullable BigDecimal miningScu,
     @Nullable List<Double> cargoContainerScu,
     @Nullable List<String> itemPortTags,
     @Nullable List<String> requiredItemTags,

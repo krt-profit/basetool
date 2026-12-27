@@ -42,7 +42,8 @@ class DriveTableTest {
   void theSubstituteIsTheMedianPerValue() {
     DriveTable table =
         new DriveTable(
-            List.of(drive(1, FAST), drive(1, SLOW), drive(1, MIDDLE), drive(2, TestDrives.TS_2)));
+            List.of(drive(1, FAST), drive(1, SLOW), drive(1, MIDDLE), drive(2, TestDrives.TS_2)),
+            null);
 
     assertThat(table.medianOfSize(1)).isEqualTo(new QuantumDrive(200, 20, 2, 8, 6, 20));
     assertThat(table.medianOfSize(2)).isEqualTo(TestDrives.TS_2);
@@ -51,7 +52,7 @@ class DriveTableTest {
   @Test
   @DisplayName("of an even number of drives the two in the middle are averaged")
   void anEvenNumberIsAveraged() {
-    DriveTable table = new DriveTable(List.of(drive(1, FAST), drive(1, SLOW)));
+    DriveTable table = new DriveTable(List.of(drive(1, FAST), drive(1, SLOW)), null);
 
     assertThat(table.medianOfSize(1)).isEqualTo(new QuantumDrive(200, 15, 1.5, 8.5, 5.5, 25));
   }
@@ -67,7 +68,8 @@ class DriveTableTest {
                 drive(1, true, 50.0, 50.0, SLOW),
                 drive(1, false, 5.0, 1.0, SLOW),
                 drive(null, SLOW),
-                drive(3, true, 50.0, null, SLOW)));
+                drive(3, true, 50.0, null, SLOW)),
+            null);
 
     assertThat(table.medianOfSize(1)).isEqualTo(MIDDLE);
     assertThat(table.medianOfSize(3)).isNull();
@@ -97,7 +99,7 @@ class DriveTableTest {
   @DisplayName("a drive is found by its item, another item is not")
   void aDriveIsFoundByItsItem() {
     QuantumDriveFacts drive = drive(1, SLOW);
-    DriveTable table = new DriveTable(List.of(drive));
+    DriveTable table = new DriveTable(List.of(drive), null);
 
     assertThat(table.find(drive.gameItemId())).isEqualTo(drive);
     assertThat(table.find(UUID.randomUUID())).isNull();

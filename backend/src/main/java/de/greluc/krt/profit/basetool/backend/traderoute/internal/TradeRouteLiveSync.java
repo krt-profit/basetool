@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
 /**
@@ -42,6 +43,11 @@ public class TradeRouteLiveSync {
   private static final String SAVED = "saved";
   private static final String SHARES = "shares";
   private static final String REPORTS = "reports";
+  private static final String FLIGHT = "flight";
+  private static final String FLIGHT_HISTORY = "flight-history";
+  private static final String LIST = "list";
+  private static final String ROUTES = "routes";
+  private static final String MISSIONS = "missions";
   private static final String SWITCH = "switch";
 
   private final LiveSyncPublisher publisher;
@@ -112,6 +118,91 @@ public class TradeRouteLiveSync {
     if (tool.isEnabled()) {
       publisher.publishAfterCommit(
           LiveSyncTopic.of(LiveSyncTopicClass.TRADE_ROUTES_OWN, memberId), List.of(SHARES));
+    }
+  }
+
+  /**
+   * Announces that the route a member flies changed or ended, once the transaction is committed.
+   *
+   * @param memberId the member
+   */
+  public void flightChanged(@NotNull UUID memberId) {
+    if (tool.isEnabled()) {
+      publisher.publishAfterCommit(
+          LiveSyncTopic.of(LiveSyncTopicClass.TRADE_ROUTES_OWN, memberId), List.of(FLIGHT));
+    }
+  }
+
+  /**
+   * Announces that a member's flight history changed, once the transaction is committed.
+   *
+   * @param memberId the member
+   */
+  public void flightHistoryChanged(@NotNull UUID memberId) {
+    if (tool.isEnabled()) {
+      publisher.publishAfterCommit(
+          LiveSyncTopic.of(LiveSyncTopicClass.TRADE_ROUTES_OWN, memberId), List.of(FLIGHT_HISTORY));
+    }
+  }
+
+  /**
+   * Announces that an org unit's route list changed, to the unit's room and to the readers of every
+   * unit, once the transaction is committed.
+   *
+   * @param orgUnitId the org unit
+   */
+  public void unitRoutesChanged(@NotNull UUID orgUnitId) {
+    if (tool.isEnabled()) {
+      publisher.publishAfterCommit(
+          LiveSyncTopic.of(LiveSyncTopicClass.TRADE_ROUTES_UNIT, orgUnitId), List.of(LIST));
+      publisher.publishAfterCommit(
+          LiveSyncTopic.global(LiveSyncTopicClass.TRADE_ROUTES_UNITS), List.of(LIST));
+    }
+  }
+
+  /**
+   * Announces that a mission's routes changed, to the pages of the mission and of its operation,
+   * once the transaction is committed.
+   *
+   * @param missionId the mission
+   * @param operationId its operation, or {@code null}
+   */
+  public void missionRoutesChanged(@NotNull UUID missionId, @Nullable UUID operationId) {
+    if (!tool.isEnabled()) {
+      return;
+    }
+    publisher.publishAfterCommit(
+        LiveSyncTopic.of(LiveSyncTopicClass.MISSION, missionId), List.of(ROUTES));
+    if (operationId != null) {
+      publisher.publishAfterCommit(
+          LiveSyncTopic.of(LiveSyncTopicClass.OPERATION, operationId), List.of(MISSIONS));
+    }
+  }
+
+  /**
+   * Announces that the flight of one of a mission's routes changed, once the transaction is
+   * committed (REQ-TRADE-144).
+   *
+   * @param missionId the mission
+   */
+  public void missionFlightChanged(@NotNull UUID missionId) {
+    announceToMission(missionId, List.of(FLIGHT));
+  }
+
+  /**
+   * Announces that the flight of one of a mission's routes started or ended, which the list of the
+   * routes shows as well, once the transaction is committed (REQ-TRADE-144, REQ-TRADE-185).
+   *
+   * @param missionId the mission
+   */
+  public void missionFlightStartedOrEnded(@NotNull UUID missionId) {
+    announceToMission(missionId, List.of(ROUTES, FLIGHT));
+  }
+
+  private void announceToMission(@NotNull UUID missionId, @NotNull List<String> sections) {
+    if (tool.isEnabled()) {
+      publisher.publishAfterCommit(
+          LiveSyncTopic.of(LiveSyncTopicClass.MISSION, missionId), sections);
     }
   }
 

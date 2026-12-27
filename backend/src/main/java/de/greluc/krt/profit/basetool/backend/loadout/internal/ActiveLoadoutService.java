@@ -40,6 +40,9 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Marks which loadout of a ship is active (REQ-LOADOUT-002). The mark has the ship's own counter,
  * so it conflicts with no edit of a loadout or of the ship (REQ-LOADOUT-015).
+ *
+ * <p>The writes run in the transaction of {@link LoadoutCommandService} or {@link
+ * LoadoutBatchService}, which has checked the limits. They decide everything before they write.
  */
 @Service
 @RequiredArgsConstructor
@@ -60,7 +63,7 @@ public class ActiveLoadoutService {
    */
   @Transactional(readOnly = true)
   public @NotNull ActiveLoadoutDto of(@NotNull UUID shipId) {
-    return LoadoutDtos.active(markOf(shipId));
+    return LoadoutDtos.active(marks.findById(shipId).orElseGet(() -> new ActiveLoadout(shipId)));
   }
 
   /**
@@ -77,11 +80,10 @@ public class ActiveLoadoutService {
    * @throws org.springframework.orm.ObjectOptimisticLockingFailureException when the counter is
    *     stale
    */
-  @Transactional
   public @NotNull ActiveLoadoutDto change(
       @NotNull UUID userId, @NotNull UUID shipId, @NotNull ActiveLoadoutRequest request) {
     final Ship ship = ships.lockCarrying(userId, shipId);
-    ActiveLoadout mark = markOf(shipId);
+    ActiveLoadout mark = lockedMark(shipId);
     OptimisticLock.checkRequired(
         mark.getMarkVersion(), request.activeVersion(), ActiveLoadout.class, shipId);
     UUID wanted = request.loadoutId();
@@ -116,7 +118,7 @@ public class ActiveLoadoutService {
    */
   @Transactional(propagation = Propagation.MANDATORY)
   public void release(@NotNull UUID shipId, @NotNull UUID loadoutId) {
-    ActiveLoadout mark = markOf(shipId);
+    ActiveLoadout mark = lockedMark(shipId);
     if (loadoutId.equals(mark.getLoadoutId())) {
       mark.clear();
       marks.saveAndFlush(mark);
@@ -124,13 +126,13 @@ public class ActiveLoadoutService {
   }
 
   /**
-   * Reads a ship's mark.
+   * Locks a ship's mark, which the reset of a patch writes without the ship's lock.
    *
-   * @param shipId the ship
+   * @param shipId the locked ship
    * @return the stored mark, or a new unmarked one
    */
-  private @NotNull ActiveLoadout markOf(@NotNull UUID shipId) {
-    return marks.findById(shipId).orElseGet(() -> new ActiveLoadout(shipId));
+  private @NotNull ActiveLoadout lockedMark(@NotNull UUID shipId) {
+    return marks.lockOf(shipId).orElseGet(() -> new ActiveLoadout(shipId));
   }
 
   /** What a write did to the mark, as its audit row names it. */

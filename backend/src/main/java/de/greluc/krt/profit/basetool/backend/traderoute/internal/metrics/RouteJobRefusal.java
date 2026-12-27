@@ -43,7 +43,7 @@ public enum RouteJobRefusal {
   /** The member's jobs of this minute are used up. */
   BUDGET,
 
-  /** The exchange client's jobs of this day are used up. */
+  /** The exchange client's jobs of this day are used up; the gateway refuses and counts those. */
   DAILY_CAP;
 
   /**

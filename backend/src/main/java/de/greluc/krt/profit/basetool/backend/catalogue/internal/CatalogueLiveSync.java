@@ -30,10 +30,10 @@ import org.springframework.stereotype.Component;
  * Tells every frontend instance and the open catalogue pages that the source catalogues changed
  * (REQ-FE-010, REQ-DATA-007, REQ-DATA-011): one frame to the global {@link
  * LiveSyncTopicClass#CATALOGUE} room, on which each frontend evicts its source catalogues. The
- * visibility toggles and the sync runs announce after their commit; a P4K write announces at once
- * from its own after-commit step, behind its cache eviction. A write that can change map objects
- * names the section {@link #STARMAP} too, on which an open starmap compares its checksums
- * (REQ-MAP-014).
+ * caller has evicted the backend's caches: an administrator's change through {@link
+ * CatalogueChange}, a sync run at the end of its sweep, a P4K write in its own after-commit step. A
+ * write that can change map objects names the section {@link #STARMAP} too, on which an open
+ * starmap compares its checksums (REQ-MAP-014).
  */
 @Component
 @RequiredArgsConstructor

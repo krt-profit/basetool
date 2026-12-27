@@ -36,6 +36,7 @@ import java.util.List;
  * @param movedSales the sales that move to it from an earlier stop
  * @param addedPurchases what earlier stops load in addition for it
  * @param changedLines how many purchases with their sales change before it
+ * @param pricesExpired whether every price of the terminal is too old for a route (REQ-TRADE-004)
  */
 @DtoMirror
 public record TradeRouteCandidate(
@@ -47,4 +48,5 @@ public record TradeRouteCandidate(
     TradeRouteOnwardHop onward,
     List<TradeRouteChangeLine> movedSales,
     List<TradeRouteChangeLine> addedPurchases,
-    int changedLines) {}
+    int changedLines,
+    boolean pricesExpired) {}

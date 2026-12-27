@@ -23,16 +23,27 @@ import static de.greluc.krt.profit.basetool.backend.loadout.internal.EquipmentFi
 import static de.greluc.krt.profit.basetool.backend.loadout.internal.EquipmentFixtures.entry;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Blueprint;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueApplied;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
+import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncPublisher;
+import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopic;
+import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopicClass;
 import de.greluc.krt.profit.basetool.backend.loadout.api.Acquisition;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutCreateRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutEquipmentRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.SlotEntryRequest;
+import de.greluc.krt.profit.basetool.backend.loadout.api.events.LoadoutStatusesChanged;
 import de.greluc.krt.profit.basetool.backend.notification.api.NotificationEventType;
 import de.greluc.krt.profit.basetool.backend.notification.api.events.NoticeEvent;
+import de.greluc.krt.profit.basetool.backend.sharing.api.ShareCodes;
 import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
 import de.greluc.krt.profit.basetool.backend.support.StatementCounter;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
@@ -53,6 +64,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationContext;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.context.event.ApplicationEvents;
 import org.springframework.test.context.event.RecordApplicationEvents;
 import org.springframework.transaction.annotation.Transactional;
@@ -75,10 +87,16 @@ class LoadoutConditionsTest {
   @Autowired private LoadoutEquipmentService equipment;
   @Autowired private LoadoutRepository repository;
   @Autowired private ActiveLoadoutRepository activeMarks;
+  @Autowired private ShareCodes shareCodes;
+  @Autowired private LoadoutShareReportRepository shareReports;
+  @Autowired private LoadoutValueReportRepository valueReports;
+  @Autowired private DisputedValueRepository disputedValues;
+  @Autowired private LoadoutCalculator calculator;
   @Autowired private ApplicationContext context;
   @Autowired private ApplicationEvents events;
   @Autowired private EntityManager entityManager;
   @Autowired private JdbcTemplate jdbc;
+  @MockitoSpyBean private LiveSyncPublisher publisher;
 
   private HangarFixtures hangar;
   private EquipmentFixtures parts;
@@ -194,6 +212,91 @@ class LoadoutConditionsTest {
   }
 
   @Test
+  void anImportThatHealsALoadout_orPutsItToRest_tellsTheOwnersOpenPages_andSendsNoNotice() {
+    User bob = hangar.user("bob");
+    loadout(bob, hangar.ship(bob, parts.type).getId(), "Fine", null);
+    loadout(ada, ship, "One", null, entry(SHIELD, parts.otherShield));
+    parts.retire(parts.otherShield);
+    clearInvocations(publisher);
+
+    duringAnImport(() -> {});
+    assertRefreshed(ada, 0);
+
+    duringAnImport(() -> parts.offerAgain(parts.otherShield));
+    assertRefreshed(ada, 1);
+    assertRefreshed(bob, 0);
+
+    duringAnImport(() -> hangar.markConcept(parts.type));
+    assertRefreshed(ada, 2);
+    assertRefreshed(bob, 1);
+    assertThat(notices()).isEmpty();
+  }
+
+  @Test
+  void anImport_namesTheLoadoutsOfWhichAnEntryStandsDifferently_andNoOther() {
+    UUID both =
+        loadout(
+            ada,
+            ship,
+            "Both",
+            null,
+            entry(SHIELD, parts.otherShield),
+            entry(EquipmentFixtures.NOSE, parts.otherTurret));
+    UUID painted = loadout(ada, ship, "Painted", parts.paint);
+    loadout(ada, ship, "Empty", null);
+    parts.retire(parts.otherShield);
+
+    duringAnImport(() -> parts.retire(parts.otherTurret));
+    assertThat(changedStatuses()).containsExactly(both);
+
+    duringAnImport(() -> {});
+    assertThat(changedStatuses()).containsExactly(both);
+
+    duringAnImport(() -> parts.retire(parts.paint));
+    assertThat(changedStatuses()).containsExactly(both, painted);
+    assertThat(notices())
+        .extracting(NoticeEvent::renderParams)
+        .containsExactly(Map.of("ships", "1", "loadouts", "1"));
+  }
+
+  @Test
+  void aLoadoutCreatedDuringAnImport_isNamed() {
+    AtomicReference<UUID> created = new AtomicReference<>();
+
+    duringAnImport(
+        () -> created.set(loadout(ada, ship, "Shield", null, entry(SHIELD, parts.otherShield))));
+
+    assertThat(changedStatuses()).containsExactly(created.get());
+  }
+
+  @Test
+  void aPartSwappedDuringAnImport_forOneThatStandsTheSameAfterwards_namesItsLoadout() {
+    UUID swapped = loadout(ada, ship, "Shield", null, entry(SHIELD, parts.otherShield));
+    loadout(ada, ship, "Untouched", null, entry(SHIELD, parts.otherShield));
+    UUID bigger = parts.item("Bigger shield", "Shield", 4);
+    parts.changePort(SHIELD, 4, parts.shield);
+
+    duringAnImport(() -> {
+      equipment.save(
+          ada.getId(),
+          swapped,
+          new LoadoutEquipmentRequest(1L, List.of(entry(SHIELD, bigger)), null, List.of()));
+      parts.changePort(SHIELD, 5, parts.shield);
+    });
+
+    assertThat(changedStatuses()).containsExactly(swapped);
+  }
+
+  @Test
+  void anImportThatPutsLoadoutsToRest_namesThem_theEmptyOnesIncluded() {
+    UUID empty = loadout(ada, ship, "Empty", null);
+
+    duringAnImport(() -> hangar.markConcept(parts.type));
+
+    assertThat(changedStatuses()).containsExactly(empty);
+  }
+
+  @Test
   void whatWasStaleBefore_isNotAnnouncedAgain() {
     loadout(ada, ship, "One", null, entry(SHIELD, parts.otherShield));
     duringAnImport(() -> parts.retire(parts.otherShield));
@@ -289,7 +392,13 @@ class LoadoutConditionsTest {
         new LoadoutBusinessGauges(
             repository,
             activeMarks,
-            new LoadoutConditionCounts(conditions, time.withZone(ZoneOffset.UTC)));
+            new LoadoutConditionCounts(conditions, time.withZone(ZoneOffset.UTC)),
+            shareCodes,
+            shareReports,
+            valueReports,
+            disputedValues,
+            calculator,
+            time.withZone(ZoneOffset.UTC));
     gauges.register(registry);
     assertThat(gauge(registry, LoadoutMetricNames.STATE_STALE)).isZero();
     gauges.sample();
@@ -349,6 +458,12 @@ class LoadoutConditionsTest {
     applied.applied();
   }
 
+  private void assertRefreshed(@NotNull User owner, int frames) {
+    verify(publisher, frames == 0 ? never() : times(frames))
+        .publishAfterCommit(
+            eq(LiveSyncTopic.of(LiveSyncTopicClass.LOADOUTS_OWN, owner.getId())), any());
+  }
+
   private @NotNull UUID loadout(
       @NotNull User owner,
       @NotNull UUID on,
@@ -371,6 +486,12 @@ class LoadoutConditionsTest {
 
   private @NotNull Map<String, Object> row(@NotNull UUID loadout) {
     return jdbc.queryForMap("SELECT * FROM ship_loadout WHERE id = ?", loadout);
+  }
+
+  private @NotNull List<UUID> changedStatuses() {
+    return events.stream(LoadoutStatusesChanged.class)
+        .flatMap(event -> event.loadoutIds().stream())
+        .toList();
   }
 
   private @NotNull List<NoticeEvent> notices() {

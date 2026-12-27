@@ -47,6 +47,7 @@ import { mapText } from '/js/starmap/starmap-text.js';
  * @typedef {object} MeasuringParts
  * @property {HTMLElement} page the starmap page
  * @property {HTMLElement} list the panel of the place list
+ * @property {HTMLInputElement} search the search field of the list, which Escape empties first
  * @property {HTMLElement} toggle the button on the map that starts and ends a measurement
  * @property {HTMLElement} section the part of the panel that shows the measurement
  * @property {HTMLElement} body where the measurement is rendered
@@ -65,6 +66,7 @@ import { mapText } from '/js/starmap/starmap-text.js';
  * @property {MeasuringChoice} choice what the member measures with
  * @property {() => void} save remembers it
  * @property {() => void} render renders the page
+ * @property {() => void} onPoint hears that an object became a point, before the page is rendered
  */
 
 /** The layer of a measurement; it lies above every other one. */
@@ -98,7 +100,7 @@ export class Measuring {
                 save,
                 readShips: () => krtFetch.getJson(`${url}/ships`),
                 readDrives: (type) =>
-                    krtFetch.getJson(`${url}/ship-types/${encodeURIComponent(type)}/drives`),
+                    krtFetch.getJson(`${url}/drives?${new URLSearchParams({ shipTypeId: type })}`),
                 readAvoided: () => readRouteAvoidances(() => window.localStorage),
                 onChange: () => this.measurement.renew(),
             },
@@ -110,6 +112,7 @@ export class Measuring {
             stateOf: (id) =>
                 loader.overview === 'ready' ? (loader.systems.get(id) ?? 'gone') : loader.overview,
             find: (id) => model.objects.get(id),
+            most: () => model.maxMeasuringPoints,
             store: (points) => storeChain(storage, points),
             later: (run, seconds) => {
                 const timer = window.setTimeout(run, seconds * SECOND);
@@ -142,6 +145,22 @@ export class Measuring {
         this.measurement.start(points);
     }
 
+    /** Fits the chain to the limit and the map objects that were just read, and says what it lost. */
+    compare() {
+        if (this.measurement.shorten()) {
+            this.hint = mapText('measure.cut', this.page.model.maxMeasuringPoints);
+            this.news = this.hint;
+        }
+        this.measurement.compare();
+    }
+
+    /** Follows star systems that were replaced by newer ones: the old values no longer count. */
+    follows() {
+        if (!this.active) return;
+        this.compare();
+        this.measurement.renew();
+    }
+
     /**
      * Starts a measurement. A place that was chosen is the first point.
      *
@@ -151,7 +170,10 @@ export class Measuring {
         this.follow();
         this.page.map.deselect();
         this.measurement.start();
-        if (from !== null) this.pick(from);
+        if (from !== null) {
+            this.pick(from);
+            this.page.render();
+        }
         raiseSheet(this.parts.list);
         this.page.map.say([mapText('measure.started'), this.takeNews()].filter(Boolean).join('. '));
     }
@@ -179,16 +201,19 @@ export class Measuring {
      * @param {string} id the map object
      */
     pick(id) {
-        const name = this.page.model.objects.get(id)?.name ?? '';
+        const { model } = this.page;
+        const name = model.objects.get(id)?.name ?? '';
         const done = this.measurement.add(id);
-        this.hint = done === 'added' ? null : mapText(`measure.${done}`, name);
+        const about = done === 'full' ? model.maxMeasuringPoints : name;
+        this.hint = done === 'added' ? null : mapText(`measure.${done}`, about);
+        if (done === 'added') this.page.onPoint();
         const letter = this.measurement.view().points.at(-1)?.letter ?? '';
         this.news = this.hint ?? `${letter}: ${name}`;
     }
 
-    /** Says the total once every value is there. */
+    /** Says the total once every value is there, after what was not said yet. */
     sayTotal() {
-        this.page.map.say(this.totalNews().join(''));
+        this.page.map.say([this.takeNews(), ...this.totalNews()].filter(Boolean).join(' '));
     }
 
     /**
@@ -287,7 +312,7 @@ export class Measuring {
 
     /** Binds the buttons, Escape and the avoided places another tab changes. */
     bind() {
-        const { page, toggle, body } = this.parts;
+        const { page, search, toggle, body } = this.parts;
         toggle.addEventListener('click', () => (this.active ? this.end() : this.start()));
         body.addEventListener('click', (event) => {
             const button = /** @type {Element} */ (event.target).closest('button');
@@ -303,8 +328,7 @@ export class Measuring {
         });
         page.addEventListener('keydown', (event) => {
             if (event.key !== 'Escape' || event.defaultPrevented || !this.active) return;
-            const field = /** @type {Element} */ (event.target);
-            if (field instanceof HTMLInputElement && field.value !== '') return;
+            if (event.target === search && search.value !== '') return;
             event.preventDefault();
             this.end();
         });

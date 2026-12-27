@@ -235,7 +235,8 @@ class RouteShipResolverTest {
             UUID.randomUUID(),
             DriveSource.LOADOUT,
             true,
-            Set.of(DriveEstimate.EMPTY_LOADOUT_SLOT));
+            Set.of(DriveEstimate.EMPTY_LOADOUT_SLOT),
+            "4.10.0");
     RouteShipValues values =
         new RouteShipValues(72, List.of(1, 8), true, RouteShipDrive.of(crafted));
 
@@ -543,6 +544,18 @@ class RouteShipResolverTest {
   }
 
   @Test
+  @DisplayName("a type of unknown cargo space is refused as unknown")
+  void aTypeOfUnknownCargoSpaceIsRefusedAsUnknown() {
+    type.setScu(null);
+    refuses(
+        TradeRouteProblemCode.TRADE_ROUTE_SHIP_CARGO_UNKNOWN, "error.traderoute.ship.cargoUnknown");
+
+    type.setIsMining(true);
+    refuses(
+        TradeRouteProblemCode.TRADE_ROUTE_SHIP_CARGO_UNKNOWN, "error.traderoute.ship.cargoUnknown");
+  }
+
+  @Test
   @DisplayName("a type without cargo space, or with an ore hold only, is refused")
   void aTypeWithoutCargoSpaceIsRefused() {
     type.setScu(BigDecimal.ZERO);
@@ -586,6 +599,20 @@ class RouteShipResolverTest {
     type.setFreightComplete(true);
 
     refuses(TradeRouteProblemCode.TRADE_ROUTE_SHIP_NO_CARGO, "error.traderoute.ship.noCargo");
+  }
+
+  @Test
+  @DisplayName("an installed total is no cargo space, and a confirmed freight is the capacity")
+  void anInstalledTotalIsNoCargoSpace() {
+    type.setScu(new BigDecimal("14"));
+    type.setInstalledScu(new BigDecimal("14"));
+    type.setFreightComplete(false);
+    refuses(
+        TradeRouteProblemCode.TRADE_ROUTE_SHIP_CARGO_UNKNOWN, "error.traderoute.ship.cargoUnknown");
+
+    type.setFreightScu(new BigDecimal("12"));
+    type.setFreightComplete(true);
+    assertThat(ships(ofType(type.getId(), null)).getFirst().plannedScu()).isEqualTo(12);
   }
 
   @Test

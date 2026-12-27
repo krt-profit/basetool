@@ -234,7 +234,9 @@ account back, and a daily job re-applies a deletion that something undid (`REQ-D
 ADR-0416). A master-data cache shares one instance
 between every reader, so no mutator may edit an instance a cache handed out; the catalogue's
 caches hold read models (the wire records), and the identity and org-unit caches that still return
-an entity are a list that may only shrink (`REQ-DATA-022`).
+an entity are a list that may only shrink (`REQ-DATA-022`). An eviction also keeps out what was read
+before it, and a write evicts before it announces its change (`REQ-DATA-007`, `REQ-DATA-011`, ADR-0074
+Amendment 1).
 
 ## 8.4 Concurrency — the landmine field
 
@@ -268,9 +270,9 @@ rule and the retained fee and attendance basis live in [ADR-0375](../adr/0375-op
 Loaners are ship rows only the system writes into existence: a catalogue trigger holds the global
 loaner-grants advisory lock exclusively for its own short transaction (a P4K import only for its
 settlement after its commit), and every write that can change a member's loaners takes it shared,
-waiting at most 1.5 s before it is refused with `409 HANGAR_LOANERS_BUSY`, then the members' loaner
-locks in ascending key order, before any ship row; a partial unique index keeps one loaner per
-member and type. A member's hide mark on a loaner type lives in a
+then the members' loaner locks in ascending key order, before any ship row; a member's own write
+waits at most 1.5 s for both before it is refused with `409 HANGAR_LOANERS_BUSY`; a partial unique
+index keeps one loaner per member and type. A member's hide mark on a loaner type lives in a
 table of its own and outlives the loaner; every reader leaves a hidden loaner out through one shared
 query fragment ([REQ-HANGAR-035, -036 and -044](../specs/hangar-loaners.md),
 [ADR-0421](../adr/0421-loaners-are-system-managed-ship-rows.md)).
@@ -422,7 +424,8 @@ Two binding rules shape every UI change:
   dialog's `is-open`) win outright (REQ-UI-024, ADR-0212, `CascadeLayerOrderTest`). The `migration`
   layer went with `inline-migration.css` on 2026-10-04 (REQ-UI-027 phase 4, `NoMigrationClassTest`).
 - **One navigation chrome, rendered once** (2026-10-03). Every app page includes
-  `kernel/fragments/header.html` and `kernel/fragments/sidebar.html`; the drawer is also the phone menu sheet, and
+  `kernel/fragments/header.html` and `kernel/fragments/sidebar.html`; what a domain shows below the
+  header is its own `HeaderSlot` bean (REQ-FE-033); the drawer is also the phone menu sheet, and
   the `Ctrl`/`⌘` + `K` quick access indexes the links the server rendered into it and into the
   palette's own source lists, so the server alone decides which pages a member is offered; tabs
   whose visibility needs a backend decision are gated on capability flags of the layout read

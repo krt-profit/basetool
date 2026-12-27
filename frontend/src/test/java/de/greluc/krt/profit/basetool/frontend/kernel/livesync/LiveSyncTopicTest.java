@@ -198,11 +198,21 @@ class LiveSyncTopicTest {
   }
 
   @Test
-  void parse_acceptsAMembersRouteRoomAndTheGlobalRouteDataRoom() {
+  void parse_acceptsTheRouteRoomsOfAMemberAndOfAUnitAndTheGlobalRouteDataRoom() {
     UUID member = UUID.randomUUID();
     LiveSyncTopic own = LiveSyncTopic.parse("traderoutes:" + member);
     LiveSyncTopic data = LiveSyncTopic.parse("traderoutes-data");
+    LiveSyncTopic unit = LiveSyncTopic.parse("traderoutes-unit:" + member);
 
+    assertThat(unit).isNotNull();
+    assertThat(unit.topicClass()).isEqualTo(LiveSyncTopicClass.TRADE_ROUTES_UNIT);
+    assertThat(unit.topicClass().allowedSections()).containsExactly("list");
+    assertThat(LiveSyncTopic.parse("traderoutes-unit")).isNull();
+    LiveSyncTopic units = LiveSyncTopic.parse("traderoutes-units");
+    assertThat(units).isNotNull();
+    assertThat(units.topicClass()).isEqualTo(LiveSyncTopicClass.TRADE_ROUTES_UNITS);
+    assertThat(units.topicClass().allowedSections()).containsExactly("list");
+    assertThat(LiveSyncTopic.parse("traderoutes-units:" + member)).isNull();
     assertThat(own).isNotNull();
     assertThat(own.topicClass()).isEqualTo(LiveSyncTopicClass.TRADE_ROUTES_OWN);
     assertThat(own.topicClass().allowedSections())

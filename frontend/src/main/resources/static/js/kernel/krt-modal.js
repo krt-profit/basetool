@@ -1,22 +1,43 @@
+import { giveFocusBack } from '/js/kernel/focus-return.js';
+
 /** Focus to restore on close, per dialog. */
 /** @type {WeakMap<HTMLElement, Element | null>} */
 const returnFocus = new WeakMap();
 
+/**
+ * The number of a dialog's last showing; a higher one lies above a lower one.
+ *
+ * @type {WeakMap<Element, number>}
+ */
+const shownAs = new WeakMap();
+
+let showings = 0;
+
+/**
+ * Whether an Enter or Escape held down since a dialog opened or closed is still to be ignored. Its
+ * repeats would answer the dialog, close the one under it or open it again.
+ */
+let ignoresHeldKey = false;
+
 const FIELDS =
     'input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled])';
+
+/** The buttons of a dialog's foot that do something, and among them those that delete or reverse. */
+const ACTIONS = '.krt-modal-foot .btn:not(.btn-ghost)';
+const DELETIONS = '.krt-modal-foot .btn-danger';
 
 /** The overlays appended to a dialog's layer that outlive it: the toasts and the maintenance banner. */
 const LAYERED = ':scope > .notification-toast, :scope > .krt-maintenance-banner';
 
 /**
- * Hands the layered overlays of a closing dialog back to the body, so they stay visible.
+ * Moves the layered overlays into the topmost dialog, else into the body, because what lies under a
+ * modal dialog is neither read out nor in reach.
  *
- * @param {HTMLElement} dialog the closing dialog
+ * @param {HTMLElement} from the closed dialog, or the layer a new dialog covers
  */
-function handBackLayered(dialog) {
-    dialog.querySelectorAll(LAYERED).forEach((overlay) => {
-        document.body.appendChild(overlay);
-    });
+function liftLayered(from) {
+    const root = layerRoot();
+    if (root !== from) from.querySelectorAll(LAYERED).forEach((overlay) => root.append(overlay));
 }
 
 /**
@@ -68,14 +89,81 @@ function openOverlays() {
  */
 function topmost() {
     const open = openOverlays();
-    const modal = open.filter((o) => o.matches(':modal'));
+    const modal = open
+        .filter((o) => o.matches(':modal'))
+        .sort((a, b) => (shownAs.get(a) ?? 0) - (shownAs.get(b) ?? 0));
     const pool = modal.length ? modal : open;
     return pool.length ? pool[pool.length - 1] : null;
 }
 
 /**
+ * Puts a dialog into the top layer, above every other one, together with the layered overlays.
+ *
+ * @param {HTMLDialogElement} dialog the overlay dialog
+ */
+function showOnTop(dialog) {
+    const covered = layerRoot();
+    try {
+        dialog.showModal();
+    } catch (_notModal) {
+        return;
+    }
+    showings += 1;
+    shownAs.set(dialog, showings);
+    liftLayered(covered);
+}
+
+/**
+ * Tells that a dialog is about to close, while it still holds the focus and lies in the top layer.
+ *
+ * @param {HTMLElement} dialog the dialog
+ */
+function announceClosing(dialog) {
+    ignoresHeldKey = true;
+    dialog.dispatchEvent(new CustomEvent('krt:modal-closing'));
+}
+
+/**
+ * The cancel button of a dialog that only asks: it offers an action and has no field to fill in, or
+ * the action deletes or reverses something and no required field is empty.
+ *
+ * @param {HTMLElement} overlay the dialog
+ * @param {boolean} hasField whether it shows a field
+ * @returns {Element | null} the cancel button, or null when the dialog is filled in or only closes
+ */
+function cancelOfQuestion(overlay, hasField) {
+    const required = overlay.querySelectorAll('[required]:not([disabled])');
+    const isUnfilled = Array.from(required).some(
+        (field) => !(/** @type {HTMLInputElement} */ (field).value),
+    );
+    const asks = hasField
+        ? !isUnfilled && overlay.querySelector(DELETIONS)
+        : overlay.querySelector(ACTIONS);
+    return asks ? overlay.querySelector('.krt-modal-foot .btn-ghost') : null;
+}
+
+/**
+ * Describes a dialog by its text while it opens on a button of its foot, because a screen reader
+ * does not read the text above that button out by itself.
+ *
+ * @param {HTMLElement} overlay the dialog
+ * @param {boolean} isOnFoot whether the focus goes to a button of the foot
+ */
+function describeByText(overlay, isOnFoot) {
+    const body = overlay.querySelector('.krt-modal-body');
+    if (!body) return;
+    body.id ||= `${overlay.id}-body`;
+    if (isOnFoot) {
+        overlay.setAttribute('aria-describedby', body.id);
+    } else if (overlay.getAttribute('aria-describedby') === body.id) {
+        overlay.removeAttribute('aria-describedby');
+    }
+}
+
+/**
  * Moves focus into an overlay that just opened: an explicit target, else the `[autofocus]`
- * element, else the first visible field, else the frame itself (made focusable for it).
+ * element, else the cancel button of a dialog that only asks, else the first visible field, else
+ * the frame itself (made focusable for it).
  *
  * @param {HTMLElement} overlay the overlay
  * @param {Element | null | undefined} explicit the element the caller wants focused, if any
@@ -88,12 +176,14 @@ function focusInside(overlay, explicit) {
     const target =
         (explicit instanceof HTMLElement && explicit) ||
         (auto instanceof HTMLElement && auto) ||
+        cancelOfQuestion(overlay, fields.length > 0) ||
         fields[0] ||
         overlay.querySelector('.krt-modal');
     if (target instanceof HTMLElement) {
         if (target.classList.contains('krt-modal') && !target.hasAttribute('tabindex')) {
             target.setAttribute('tabindex', '-1');
         }
+        describeByText(overlay, !!target.closest('.krt-modal-foot'));
         target.focus({ preventScroll: true });
     }
 }
@@ -103,7 +193,7 @@ function focusInside(overlay, explicit) {
  *
  * @param {Element | string | null | undefined} ref the overlay or its id
  * @param {{ focus?: Element | null }} [options] `focus` names the element to focus instead of
- *     the default (the `[autofocus]` element, else the first field, else the frame)
+ *     the default (see `focusInside`)
  * @returns {HTMLElement | null} the overlay, or null when nothing matched
  */
 function open(ref, options) {
@@ -111,6 +201,7 @@ function open(ref, options) {
     if (!overlay) {
         return null;
     }
+    ignoresHeldKey = true;
     if (!returnFocus.has(overlay) || !isOpen(overlay)) {
         returnFocus.set(overlay, document.activeElement);
     }
@@ -118,9 +209,7 @@ function open(ref, options) {
     overlay.classList.remove('is-hidden');
     overlay.classList.add('is-open');
     if (overlay instanceof HTMLDialogElement && !overlay.open && overlay.isConnected) {
-        try {
-            overlay.showModal();
-        } catch (_notModal) {}
+        showOnTop(overlay);
     }
     focusInside(overlay, options ? options.focus : null);
     return overlay;
@@ -137,18 +226,17 @@ function close(ref) {
     if (!overlay) {
         return null;
     }
+    announceClosing(overlay);
     overlay.style.removeProperty('display');
     overlay.classList.remove('is-open');
     overlay.classList.add('is-hidden');
     if (overlay instanceof HTMLDialogElement && overlay.open) {
         overlay.close();
     }
-    handBackLayered(overlay);
+    liftLayered(overlay);
     const back = returnFocus.get(overlay);
     returnFocus.delete(overlay);
-    if (back instanceof HTMLElement && back.isConnected && !overlay.contains(back)) {
-        back.focus({ preventScroll: true });
-    }
+    if (!overlay.contains(back ?? null)) giveFocusBack(back);
     return overlay;
 }
 
@@ -176,6 +264,18 @@ function layerRoot() {
     const top = topmost();
     return top && top.matches(':modal') ? top : document.body;
 }
+
+document.addEventListener(
+    'keydown',
+    (event) => {
+        if (event.key !== 'Enter' && event.key !== 'Escape') return;
+        ignoresHeldKey &&= event.repeat;
+        if (!ignoresHeldKey) return;
+        event.preventDefault();
+        event.stopPropagation();
+    },
+    true,
+);
 
 document.addEventListener(
     'cancel',
@@ -213,7 +313,7 @@ document.addEventListener(
     'pointerdown',
     (event) => {
         const target = event.target instanceof Element ? event.target : null;
-        pressStartedInsideFrame = !!target && !!target.closest('.krt-modal');
+        pressStartedInsideFrame = !!target && !!target.closest('.krt-modal, .krt-confirm-dialog');
     },
     true,
 );
@@ -240,28 +340,23 @@ document.addEventListener('click', (event) => {
 });
 
 /**
- * Brings a dialog's modal state in line with whether it is displayed, so a hidden dialog never
- * stays in the top layer and leaves the page inert.
+ * Closes a dialog that was hidden without `close`, so it never stays in the top layer unseen and
+ * leaves the page inert.
  *
  * @param {HTMLDialogElement} dialog the overlay dialog
  */
-function sync(dialog) {
-    const shown = isOpen(dialog);
-    if (shown && !dialog.open && dialog.isConnected) {
-        try {
-            dialog.showModal();
-        } catch (_notModal) {}
-    } else if (!shown && dialog.open) {
-        dialog.close();
-        handBackLayered(dialog);
-    }
+function closeHidden(dialog) {
+    if (isOpen(dialog) || !dialog.open) return;
+    announceClosing(dialog);
+    dialog.close();
+    liftLayered(dialog);
 }
 
 new MutationObserver((records) => {
     records.forEach((record) => {
         const target = record.target;
         if (target instanceof HTMLDialogElement && target.classList.contains('krt-modal-overlay')) {
-            sync(target);
+            closeHidden(target);
         }
     });
 }).observe(document.documentElement, {

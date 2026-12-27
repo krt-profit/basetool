@@ -74,6 +74,7 @@ class RouteJobMetricsTest {
     "SEARCH, search, search",
     "OPTIMISE, search, optimise_pinned",
     "REPLAN, fast, replan_cargo",
+    "CHECK, fast, replan_cargo",
     "CANDIDATES, fast, candidates",
     "ALTERNATIVES, fast, alternatives"
   })

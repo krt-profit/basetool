@@ -22,11 +22,14 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
+import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncFanout;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncPublisher;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopic;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopicClass;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -84,12 +87,102 @@ class TradeRouteLiveSyncTest {
   }
 
   @Test
+  void aMembersFlightAndItsHistoryAreAnnouncedInTheirOwnRoom() {
+    when(tool.isEnabled()).thenReturn(true);
+
+    liveSync.flightChanged(MEMBER);
+    liveSync.flightHistoryChanged(MEMBER);
+
+    LiveSyncTopic own = LiveSyncTopic.of(LiveSyncTopicClass.TRADE_ROUTES_OWN, MEMBER);
+    verify(publisher).publishAfterCommit(own, List.of("flight"));
+    verify(publisher).publishAfterCommit(own, List.of("flight-history"));
+  }
+
+  @Test
+  void aUnitsChangedRouteListIsAnnouncedInTheUnitsRoomAndInTheRoomOfAllUnits() {
+    UUID unit = UUID.randomUUID();
+    when(tool.isEnabled()).thenReturn(true);
+
+    liveSync.unitRoutesChanged(unit);
+
+    verify(publisher)
+        .publishAfterCommit(
+            LiveSyncTopic.of(LiveSyncTopicClass.TRADE_ROUTES_UNIT, unit), List.of("list"));
+    verify(publisher)
+        .publishAfterCommit(
+            LiveSyncTopic.global(LiveSyncTopicClass.TRADE_ROUTES_UNITS), List.of("list"));
+  }
+
+  @Test
+  void aMissionsChangedRoutesAreAnnouncedToItsPageAndToItsOperation() {
+    UUID mission = UUID.randomUUID();
+    UUID operation = UUID.randomUUID();
+    when(tool.isEnabled()).thenReturn(true);
+
+    liveSync.missionRoutesChanged(mission, operation);
+
+    verify(publisher)
+        .publishAfterCommit(
+            LiveSyncTopic.of(LiveSyncTopicClass.MISSION, mission), List.of("routes"));
+    verify(publisher)
+        .publishAfterCommit(
+            LiveSyncTopic.of(LiveSyncTopicClass.OPERATION, operation), List.of("missions"));
+  }
+
+  @Test
+  void aMissionWithoutAnOperationIsAnnouncedToItsOwnPageOnly() {
+    UUID mission = UUID.randomUUID();
+    when(tool.isEnabled()).thenReturn(true);
+
+    liveSync.missionRoutesChanged(mission, null);
+
+    verify(publisher)
+        .publishAfterCommit(
+            LiveSyncTopic.of(LiveSyncTopicClass.MISSION, mission), List.of("routes"));
+    verifyNoMoreInteractions(publisher);
+  }
+
+  @Test
+  void aMissionsFlightIsAnnouncedToItsPageAndLeavesTheBackend() {
+    UUID mission = UUID.randomUUID();
+    LiveSyncFanout fanout = mock(LiveSyncFanout.class);
+    when(tool.isEnabled()).thenReturn(true);
+
+    new TradeRouteLiveSync(new LiveSyncPublisher(fanout, new SimpleMeterRegistry()), tool)
+        .missionFlightChanged(mission);
+
+    verify(fanout)
+        .publish(LiveSyncTopic.of(LiveSyncTopicClass.MISSION, mission), List.of("flight"));
+  }
+
+  @Test
+  void theStartAndTheEndOfAMissionsFlightReachTheListOfItsRoutesAsWell() {
+    UUID mission = UUID.randomUUID();
+    LiveSyncFanout fanout = mock(LiveSyncFanout.class);
+    when(tool.isEnabled()).thenReturn(true);
+
+    new TradeRouteLiveSync(new LiveSyncPublisher(fanout, new SimpleMeterRegistry()), tool)
+        .missionFlightStartedOrEnded(mission);
+
+    verify(fanout)
+        .publish(
+            LiveSyncTopic.of(LiveSyncTopicClass.MISSION, mission), List.of("routes", "flight"));
+    verifyNoMoreInteractions(fanout);
+  }
+
+  @Test
   void nothingIsPublishedWhileTheToolIsOff() {
     when(tool.isEnabled()).thenReturn(false);
 
     liveSync.dataVersionBuilt();
     liveSync.overheadsChanged(MEMBER);
     liveSync.savedChanged(MEMBER);
+    liveSync.flightChanged(MEMBER);
+    liveSync.flightHistoryChanged(MEMBER);
+    liveSync.unitRoutesChanged(MEMBER);
+    liveSync.missionRoutesChanged(MEMBER, MEMBER);
+    liveSync.missionFlightChanged(MEMBER);
+    liveSync.missionFlightStartedOrEnded(MEMBER);
 
     verifyNoInteractions(publisher);
   }

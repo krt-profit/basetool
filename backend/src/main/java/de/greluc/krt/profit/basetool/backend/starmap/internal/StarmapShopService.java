@@ -24,6 +24,8 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.MapShopReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapShopStock;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -32,6 +34,7 @@ import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -86,14 +89,36 @@ public class StarmapShopService {
         rows.stream().map(StarmapShop::stock).filter(Objects::nonNull).toList();
     Map<UUID, Integer> counts = shops.itemCounts(listed);
     return new StarmapShopsDto(
-        rows.stream()
-            .map(row ->
-                new StarmapShopDto(
-                    row.id(),
-                    row.name(),
-                    row.kind(),
-                    row.terminalKind(),
-                    row.stock() == null ? null : counts.getOrDefault(row.id(), 0)))
-            .toList());
+        folded(
+            rows.stream()
+                .map(row ->
+                    new StarmapShopDto(
+                        row.id(),
+                        row.name(),
+                        row.kind(),
+                        row.terminalKind(),
+                        row.stock() == null ? null : counts.getOrDefault(row.id(), 0),
+                        1))
+                .toList()));
+  }
+
+  /**
+   * Folds the shops without items that share name and kind into the first of them.
+   *
+   * @param shops the shops of a place
+   * @return the rows, in the order of the shops
+   */
+  @NotNull
+  @Unmodifiable
+  private static List<StarmapShopDto> folded(@NotNull List<StarmapShopDto> shops) {
+    Map<List<Object>, StarmapShopDto> rows = new LinkedHashMap<>();
+    for (StarmapShopDto shop : shops) {
+      List<Object> key =
+          shop.listsItems()
+              ? List.of(shop.id())
+              : Arrays.asList(shop.name(), shop.kind(), shop.terminalKind());
+      rows.merge(key, shop, (first, _) -> first.withOneMore());
+    }
+    return List.copyOf(rows.values());
   }
 }

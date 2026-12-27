@@ -23,6 +23,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -35,6 +36,7 @@ final class StarmapTreeBuilder {
 
   private final Map<UUID, StarmapObject> objects = new HashMap<>();
   private final Map<UUID, UUID> parents = new HashMap<>();
+  private final Map<UUID, StarmapMatchFacts> facts = new HashMap<>();
 
   /**
    * Adds a placed object.
@@ -62,7 +64,7 @@ final class StarmapTreeBuilder {
    * @return the object
    */
   @NotNull
-  StarmapObject unplaced(@NotNull String name, @NotNull String type, @Nullable UUID parent) {
+  StarmapObject unplaced(@Nullable String name, @Nullable String type, @Nullable UUID parent) {
     StarmapObject object = new StarmapObject();
     object.setId(UUID.randomUUID());
     object.setP4kUuid(UUID.randomUUID());
@@ -74,6 +76,38 @@ final class StarmapTreeBuilder {
     }
     objects.put(object.getP4kUuid(), object);
     return object;
+  }
+
+  /**
+   * Lets the run list an added object without confirming a fact.
+   *
+   * @param guid the object's GUID
+   * @param fact the fact
+   */
+  void unread(@NotNull UUID guid, @NotNull StarmapMatchFacts.Fact fact) {
+    facts.put(guid, listed(objects.get(guid), Set.of(fact)));
+  }
+
+  /**
+   * Lets the run not list an added object, which the tree then holds as stored.
+   *
+   * @param guid the object's GUID
+   */
+  void unlisted(@NotNull UUID guid) {
+    facts.put(guid, StarmapMatchFacts.stored(objects.get(guid)));
+  }
+
+  @NotNull
+  private static StarmapMatchFacts listed(
+      @NotNull StarmapObject object, @NotNull Set<StarmapMatchFacts.Fact> unread) {
+    return new StarmapMatchFacts(
+        object.getP4kUuid(),
+        object.getName(),
+        object.getType(),
+        object.hasPosition(),
+        object.isP4kRetired(),
+        false,
+        unread);
   }
 
   /**
@@ -98,12 +132,13 @@ final class StarmapTreeBuilder {
   }
 
   /**
-   * Builds the tree.
+   * Builds the tree of a run that lists every added object, unless told otherwise.
    *
    * @return the tree of the added objects
    */
   @NotNull
   P4kStarmapTree build() {
-    return new P4kStarmapTree(objects, parents);
+    objects.forEach((guid, object) -> facts.putIfAbsent(guid, listed(object, Set.of())));
+    return P4kStarmapTree.of(objects, parents, facts);
   }
 }

@@ -24,9 +24,11 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.CommodityWarning;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.LoadingMode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.LocationKind;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingAggregate;
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import lombok.With;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
@@ -48,7 +50,7 @@ public record RouteChoicesResponse(
     @NotNull @Unmodifiable List<@NotNull StarSystemChoice> starSystems,
     @NotNull @Unmodifiable List<@NotNull ConnectionChoice> connections,
     @NotNull @Unmodifiable List<@NotNull TradingCategoryDto> categories,
-    @NotNull @Unmodifiable List<@NotNull TerminalChoice> terminals,
+    @With @NotNull @Unmodifiable List<@NotNull TerminalChoice> terminals,
     @NotNull @Unmodifiable List<@NotNull CommodityChoice> commodities) {
 
   /** Copies the lists. */
@@ -66,17 +68,35 @@ public record RouteChoicesResponse(
    * @param searchStops the most stops a search plans
    * @param shortSearchStops the most stops of a short search
    * @param routeStops the most stops any route holds
+   * @param timeLimitMinutes the longest time limit of a request
    * @param ships the most ships of a request
    * @param savedRoutes the most routes a member keeps
+   * @param historySteps how many edit steps a tab of the planner keeps
    * @param deadlineSeconds how long a computation may take
+   * @param means the limits a request may set on the mean danger and bug rating
+   * @param availabilities the limits it may set on the availability in percent
    */
   public record Limits(
       int searchStops,
       int shortSearchStops,
       int routeStops,
+      int timeLimitMinutes,
       int ships,
       int savedRoutes,
-      long deadlineSeconds) {}
+      int historySteps,
+      long deadlineSeconds,
+      @NotNull RatingLimits means,
+      @NotNull RatingLimits availabilities) {}
+
+  /**
+   * The limits a request may set on a rating.
+   *
+   * @param least the lowest one
+   * @param most the highest one
+   * @param step how far apart they are
+   */
+  public record RatingLimits(
+      @NotNull BigDecimal least, @NotNull BigDecimal most, @NotNull BigDecimal step) {}
 
   /**
    * A star system.
@@ -115,8 +135,8 @@ public record RouteChoicesResponse(
    * @param refuelling whether ships refuel there
    * @param armistice whether its place is an armistice zone, or {@code null} when nobody knows
    * @param monitored whether its place is monitored, or {@code null} when nobody knows
-   * @param danger how dangerous members find its place, or {@code null} without a report
-   * @param bugs how buggy members find it, or {@code null} without a report
+   * @param danger how dangerous members find its place, or {@code null} with too few reports
+   * @param bugs how buggy members find it, or {@code null} with too few reports
    */
   public record TerminalChoice(
       @NotNull UUID id,
@@ -131,8 +151,8 @@ public record RouteChoicesResponse(
       boolean refuelling,
       @Nullable Boolean armistice,
       @Nullable Boolean monitored,
-      @Nullable RatingAggregate danger,
-      @Nullable RatingAggregate bugs) {
+      @With @Nullable RatingAggregate danger,
+      @With @Nullable RatingAggregate bugs) {
 
     /** Copies the loading modes. */
     public TerminalChoice {

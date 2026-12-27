@@ -24,14 +24,27 @@
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { CHOICES, job, leg, load, route, SHIPS, stop, trade } from './route-harness.mjs';
+import {
+    CHOICES,
+    job,
+    leg,
+    load,
+    NO_RATINGS,
+    route,
+    SHIPS,
+    stop,
+    trade,
+} from './route-harness.mjs';
 
 const {
     RouteChoices,
     aboard,
+    bindStopIndex,
+    commodityMarkers,
     currentStop,
     deviationGroups,
     keyFigures,
+    marker,
     routeCard,
     routeTabs,
     signalOf,
@@ -43,9 +56,12 @@ const {
     [
         'RouteChoices',
         'aboard',
+        'bindStopIndex',
+        'commodityMarkers',
         'currentStop',
         'deviationGroups',
         'keyFigures',
+        'marker',
         'routeCard',
         'routeTabs',
         'signalOf',
@@ -70,6 +86,28 @@ test('a single route has no tabs, several name the best and number the others', 
     assert.match(tabs, /aria-selected="true"[^>]*data-route-tab="1"/);
 });
 
+test('each marker is a label with the tint of its meaning', () => {
+    const tints = {
+        info: ['estimated', 'demandUnknown', 'own', 'changed', 'inserted', 'appended'],
+        warning: ['stale', 'violates', 'reduced'],
+        danger: ['expired', 'illegal', 'soldOut', 'noDemand'],
+        primary: ['forced', 'edited', 'start', 'end'],
+        success: ['new'],
+    };
+    for (const [tint, meanings] of Object.entries(tints)) {
+        for (const meaning of meanings) {
+            assert.equal(
+                String(marker(meaning)),
+                `<span class="chip chip--${tint}">marker.${meaning}&lt;{0}|{1}&gt;</span>`,
+            );
+        }
+    }
+    assert.deepEqual(commodityMarkers({ illegal: true, warnings: ['EXPLOSIVE'] }).map(String), [
+        '<span class="chip chip--danger">marker.illegal&lt;{0}|{1}&gt;</span>',
+        '<span class="chip chip--warning">⚠ warning.EXPLOSIVE&lt;{0}|{1}&gt;</span>',
+    ]);
+});
+
 test('a plain route has no warning', () => {
     assert.deepEqual(kinds(plain()), []);
 });
@@ -77,11 +115,16 @@ test('a plain route has no warning', () => {
 test('each warning appears exactly when its condition holds', () => {
     const [buy, sell] = plain().stops;
     const withStops = (...stops) => route(stops);
-    const danger = (value, conclusive) => ({ ...sell, danger: { value, conclusive, members: 3 } });
+    const danger = (value) => ({ ...sell, danger: { value, members: 3 } });
     const cases = {
-        detour: route([buy, sell], { legs: [leg({ detour: { extraSeconds: 90, closed: [] } })] }),
-        danger: withStops(buy, danger(3.5, true)),
-        demand: withStops(buy, { ...sell, trades: [trade('SALE', { offeredScu: null })] }),
+        detour: route([buy, sell], {
+            legs: [leg({ detour: { extraSeconds: 90, closed: [] } })],
+        }),
+        danger: withStops(buy, danger(3.5)),
+        demand: withStops(buy, {
+            ...sell,
+            trades: [trade('SALE', { offeredScu: null })],
+        }),
         stale: withStops({ ...buy, trades: [trade('PURCHASE', { age: 'STALE' })] }, sell),
         care: withStops({ ...buy, trades: [trade('PURCHASE', { commodityId: 'spice' })] }, sell),
         estimated: withStops({ ...buy, estimates: ['MISSING_BOX_SIZES'] }, sell),
@@ -90,13 +133,54 @@ test('each warning appears exactly when its condition holds', () => {
     };
 
     for (const [kind, shown] of Object.entries(cases)) assert.deepEqual(kinds(shown), [kind]);
-    assert.deepEqual(kinds(withStops(buy, danger(3.4, true))), []);
-    assert.deepEqual(kinds(withStops(buy, danger(5, false))), []);
+    assert.deepEqual(kinds(withStops(buy, danger(3.4))), []);
+    assert.deepEqual(kinds(withStops(buy, { ...sell, danger: null })), []);
     assert.deepEqual(kinds(plain(), { status: 'DEADLINE' }), ['cut']);
     assert.deepEqual(kinds(plain(), { status: 'STOPPED' }), ['cut']);
 });
 
-test('the tile of the objective is accented and an estimate is marked', () => {
+test('every reason for an estimate marks the route, whichever leg, stop or ship has it', () => {
+    const buy = stop('a', [trade('PURCHASE')]);
+    const sell = stop('b', [trade('SALE')]);
+    const reasonOf = (shown, ships = []) =>
+        warningsOf(shown, job([shown], { ships }), choices).map(({ kind, text }) => [
+            kind,
+            /estimate\.([A-Z_]+)/.exec(text)?.[1],
+        ]);
+    const marked = (reason) => [['estimated', reason]];
+
+    for (const reason of ['ORBIT_DISTANCE', 'SURROUNDING_POSITION', 'BODY_CENTRE', 'SURFACE_ARC']) {
+        const shown = route([buy, sell], { legs: [leg({ estimates: [reason] })] });
+        assert.deepEqual(reasonOf(shown), marked(reason));
+    }
+    for (const reason of ['DEFAULT_LOADING_VALUES', 'MISSING_BOX_SIZES']) {
+        const shown = route([{ ...buy, estimates: [reason] }, sell]);
+        assert.deepEqual(reasonOf(shown), marked(reason));
+    }
+    for (const reason of ['SUBSTITUTE_VALUES', 'STALE_LOADOUT_ENTRY', 'EMPTY_LOADOUT_SLOT']) {
+        const ships = [{ values: { scuEstimated: false, drive: { estimates: [reason] } } }];
+        assert.deepEqual(reasonOf(plain(), ships), marked(reason));
+    }
+    const holdGuessed = [{ values: { scuEstimated: true, drive: { estimates: [] } } }];
+    assert.deepEqual(reasonOf(plain(), holdGuessed), marked('HOLD'));
+});
+
+test('a route names each game version of its drive data once, and none that nothing states', () => {
+    const flying = (...versions) => {
+        const ships = versions.map((gameVersion) => ({ values: { drive: { gameVersion } } }));
+        return String(
+            routeCard(
+                { route: plain(), job: job([plain()], { ships }), choices, ratings: NO_RATINGS },
+                [],
+            ),
+        );
+    };
+
+    assert.match(flying('4.10.0', '4.10.0', '4.9.0'), /driveVersion&lt;4\.10\.0, 4\.9\.0\|/);
+    assert.doesNotMatch(flying(null), /driveVersion/);
+});
+
+test('the tile of the objective is accented and every duration is marked as an estimate', () => {
     const figures = (objective, extra = {}) =>
         String(
             keyFigures({
@@ -108,15 +192,21 @@ test('the tile of the objective is accented and an estimate is marked', () => {
 
     assert.match(figures('MAX_PROFIT'), /route-figure--about" data-figure="profit"/);
     assert.match(figures('FASTEST'), /route-figure--about" data-figure="duration"/);
-    assert.match(figures('FASTEST', { estimated: true }), /≈ 15 min/);
-    assert.match(figures('FASTEST', { seconds: null }), /duration\.unknown/);
+    assert.match(figures('FASTEST'), /≈ 15 min/);
+    assert.match(figures('FASTEST', { profitPerHour: 4000 }), /≈ 4\.000 aUEC/);
+    assert.match(figures('FASTEST', { seconds: null }), /value">duration\.unknown/);
 });
 
 test('a convoy adds a table per ship with its total, a single ship none', () => {
     const share = { capital: 1, revenue: 2, profit: 1, profitPerHour: 1 };
     const convoy = route(plain().stops, { ships: [share, share] });
     const card = (shown, ships) =>
-        String(routeCard({ route: shown, job: job([shown], { ships }), choices }, []));
+        String(
+            routeCard(
+                { route: shown, job: job([shown], { ships }), choices, ratings: NO_RATINGS },
+                [],
+            ),
+        );
 
     assert.match(
         card(convoy, [{ shipTypeId: 'cutlass' }, { shipTypeId: 'cutlass' }]),
@@ -140,7 +230,9 @@ test('a stop shows its way of loading, its missing symbols and the fee that is n
         stop('a', [trade('PURCHASE')], { autoLoadFee: 1234 }),
         stop('b', [trade('SALE')], { loadingModes: [] }),
     ]);
-    const text = String(timeline({ route: shown, job: job([shown]), choices }));
+    const text = String(
+        timeline({ route: shown, job: job([shown]), choices, ratings: NO_RATINGS }),
+    );
 
     assert.match(text, /time\.loading&lt;1 min\|mode\.AUTO_LOAD/);
     assert.match(text, /time\.fee&lt;1\.234 aUEC/);
@@ -153,8 +245,14 @@ test('a detour names the closed connection, the way flown and what it costs', ()
         legs: [
             leg({
                 sections: [
-                    { kind: 'JUMP', tunnel: { fromSystemName: 'Stanton', toSystemName: 'Nyx' } },
-                    { kind: 'CROSSING', tunnel: { fromSystemName: 'Nyx', toSystemName: 'Pyro' } },
+                    {
+                        kind: 'JUMP',
+                        tunnel: { fromSystemName: 'Stanton', toSystemName: 'Nyx' },
+                    },
+                    {
+                        kind: 'CROSSING',
+                        tunnel: { fromSystemName: 'Nyx', toSystemName: 'Pyro' },
+                    },
                 ],
                 detour: {
                     extraSeconds: 120,
@@ -168,7 +266,9 @@ test('a detour names the closed connection, the way flown and what it costs', ()
             }),
         ],
     });
-    const text = String(timeline({ route: shown, job: job([shown]), choices }));
+    const text = String(
+        timeline({ route: shown, job: job([shown]), choices, ratings: NO_RATINGS }),
+    );
 
     assert.match(text, /detour\.not&lt;Stanton – Pyro/);
     assert.match(text, /detour\.via&lt;Nyx/);
@@ -188,8 +288,58 @@ test('the stop index shows from six stops on and names state and signal', () => 
     assert.match(bar, /index\.stop&lt;3\|Terminal t2&gt;, index\.pinned.*?index\.warning/);
 });
 
+test('the chip of a stop near the end of the page stays marked after its tap', (context) => {
+    const { window, document } = globalThis;
+    context.after(() => Object.assign(globalThis, { window, document }));
+    /** Six stops of 100 px each on a page that scrolls down by 300 px at most. */
+    const tiles = Array.from({ length: 6 }, (_unused, index) => ({
+        getBoundingClientRect: () => ({ top: index * 100 - globalThis.window.scrollY }),
+        scrollIntoView: () => (globalThis.window.scrollY = Math.min(index * 100, 300)),
+        focus: () => {},
+    }));
+    const marked = new Set();
+    const chips = tiles.map((_tile, index) => ({
+        setAttribute: () => marked.add(index),
+        removeAttribute: () => marked.delete(index),
+        getAttribute: () => String(index),
+    }));
+    const heard = {};
+    const bar = { offsetParent: {}, querySelectorAll: () => chips };
+    globalThis.document = { documentElement: {} };
+    globalThis.window = {
+        scrollY: 0,
+        getComputedStyle: () => ({ scrollMarginTop: '0px', scrollPaddingTop: '0px' }),
+        requestAnimationFrame: (run) => run(),
+        addEventListener: (_type, hear) => (heard.scroll = hear),
+    };
+    const follow = bindStopIndex({
+        querySelector: () => bar,
+        querySelectorAll: () => tiles,
+        addEventListener: (_type, hear) => (heard.click = hear),
+    });
+    const markedAfter = (act) => {
+        act();
+        return [...marked];
+    };
+    const tap = (index) => () => heard.click({ target: { closest: () => chips[index] } });
+    const scrollTo = (top) => () => {
+        globalThis.window.scrollY = top;
+        heard.scroll();
+    };
+
+    assert.deepEqual(markedAfter(follow), [0]);
+    assert.deepEqual(markedAfter(tap(5)), [5]);
+    assert.deepEqual(markedAfter(heard.scroll), [5]);
+    assert.deepEqual(markedAfter(tap(4)), [4]);
+    assert.deepEqual(markedAfter(scrollTo(210)), [2]);
+    assert.deepEqual(markedAfter(scrollTo(300)), [3]);
+});
+
 test('the strongest signal of a stop wins, and an unchanged line is none', () => {
-    const line = (status) => ({ change: { lines: [{ status, buyTerminalId: 'a' }] }, marks: [] });
+    const line = (status) => ({
+        change: { lines: [{ status, buyTerminalId: 'a' }] },
+        marks: [],
+    });
     const at = (extra = {}) => ({ terminalId: 'a', violations: [], ...extra });
 
     assert.equal(signalOf(at(), line('UNCHANGED')), null);
@@ -203,6 +353,7 @@ test('the stop at the top of the timeline is the current one', () => {
     assert.equal(currentStop([50, 400, 800]), 0);
     assert.equal(currentStop([-300, 0, 400]), 1);
     assert.equal(currentStop([-900, -500, -100]), 2);
+    assert.equal(currentStop([-300, 0.4, 400]), 1);
 });
 
 /** A saved route opened on today's data. */
@@ -212,6 +363,7 @@ function opened(deviations) {
         route: shown,
         job: job([shown], { result: { routes: [shown], deviations }, vanished: 0 }),
         choices,
+        ratings: NO_RATINGS,
     };
 }
 
@@ -245,7 +397,9 @@ test('each deviation lands in its group', () => {
         'PRICE_STALE',
         'PRICE_EXPIRED',
     ]) {
-        const { hard, prices, hints } = groups({ stops: [became({ kinds: [kind] })] });
+        const { hard, prices, hints } = groups({
+            stops: [became({ kinds: [kind] })],
+        });
         assert.match(hard[0], new RegExp(`deviation\\.${kind}`));
         assert.deepEqual([prices.length, hints.length], [0, 0]);
     }
@@ -265,7 +419,7 @@ test('each deviation lands in its group', () => {
 test('the timeline shows a deviation on its line', () => {
     const text = (extra) => String(timeline(opened({ stops: [became(extra)] })));
 
-    assert.match(text({ kinds: ['SOLD_OUT'] }), /route-stop--broken/);
+    assert.match(text({ kinds: ['SOLD_OUT'] }), /trade-stop--broken/);
     assert.match(text({}), /before&lt;4\|.*?\+25 %/);
     assert.match(text({ priceHighlighted: true }), /<strong class="text-warning">before/);
     assert.match(

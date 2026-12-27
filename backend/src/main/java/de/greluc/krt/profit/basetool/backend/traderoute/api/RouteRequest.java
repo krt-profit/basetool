@@ -31,6 +31,7 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
@@ -61,16 +62,18 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param offers how good data and ratings must be
  * @param avoided the jump connections and star systems the route must not take
  * @param plannedRuns how often the route is to be flown on today's stock, once when left out
+ * @param stopTimes the stop times to compute with, or {@code null} for the member's own
  */
 public record RouteRequest(
     @With @NotNull @NotEmpty @Size(max = RouteRequestLimits.MAX_SHIPS)
         List<@NotNull @Valid RouteShipEntry> ships,
-    @Nullable @Min(RouteRequestLimits.MIN_STOPS) Integer maxStops,
+    @With @Nullable @Min(RouteRequestLimits.MIN_STOPS) @Max(RouteRequestLimits.MAX_STOPS)
+        Integer maxStops,
     boolean roundTrip,
     @With @Nullable UUID startTerminalId,
     @With @Nullable UUID endTerminalId,
     @With @Nullable RouteObjective objective,
-    @Nullable @Min(1) Integer timeLimitMinutes,
+    @Nullable @Min(1) @Max(RouteRequestLimits.MAX_TIME_LIMIT_MINUTES) Integer timeLimitMinutes,
     @Nullable @Min(1) @Max(RouteRequestLimits.MAX_AUEC) Long minimumProfit,
     @Valid RoutePlaceFilters places,
     @With @Unmodifiable @Size(max = DtoConstraints.MAX_LISTED) Set<@NotNull UUID> forcedTerminalIds,
@@ -79,7 +82,8 @@ public record RouteRequest(
     @With @Valid RouteCommodityFilters commodities,
     @Valid RouteOfferFilters offers,
     @With @Valid RouteAvoidances avoided,
-    @With @Min(1) @Max(RouteRequestLimits.MAX_RUNS) Integer plannedRuns) {
+    @With @Min(1) @Max(RouteRequestLimits.MAX_RUNS) Integer plannedRuns,
+    @With @Nullable @Valid RouteStopTimes stopTimes) {
 
   /** Copies the lists and fills in what the request leaves out. */
   public RouteRequest {
@@ -90,6 +94,46 @@ public record RouteRequest(
     offers = offers == null ? RouteOfferFilters.DEFAULT : offers;
     avoided = avoided == null ? RouteAvoidances.DEFAULT : avoided;
     plannedRuns = plannedRuns == null ? 1 : plannedRuns;
+  }
+
+  /**
+   * Makes a fresh form's request.
+   *
+   * @param ships the ships that fly
+   * @return the request with every default
+   */
+  @NotNull
+  public static RouteRequest fresh(@NotNull List<RouteShipEntry> ships) {
+    return new RouteRequest(
+        ships,
+        null,
+        false,
+        null,
+        null,
+        null,
+        null,
+        null,
+        RoutePlaceFilters.DEFAULT,
+        Set.of(),
+        Set.of(),
+        RouteCommodityFilters.DEFAULT,
+        RouteOfferFilters.DEFAULT,
+        RouteAvoidances.DEFAULT,
+        1,
+        null);
+  }
+
+  /**
+   * Names the entry of each ship that flies.
+   *
+   * @return as many entries as ships, in their order
+   */
+  @NotNull
+  @Unmodifiable
+  public List<RouteShipEntry> entryPerShip() {
+    return ships.stream()
+        .flatMap(entry -> Collections.nCopies(entry.ships(), entry).stream())
+        .toList();
   }
 
   /**

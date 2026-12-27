@@ -64,22 +64,28 @@ class RouteDataJobsTest {
   private final AdminDashboardLiveSync liveSync = mock(AdminDashboardLiveSync.class);
 
   @Test
-  void theCleanupStandsBehindTheCatalogueJobsAndWaitsForItsFirstRun() {
+  void theCleanupsStandBehindTheCatalogueJobsAndWaitForTheirFirstRun() {
     stored.deleteAll();
 
     assertThat(jobs.list())
         .extracting(TradeDataJob::job)
         .containsExactly(
-            "uex_price_sync", "uex_distance_sync", "uex_jump_point_sync", "stop_rating_cleanup");
-    assertThat(jobs.list().getLast())
-        .isEqualTo(new TradeDataJob("stop_rating_cleanup", 86_400, true, null, null, null, 0));
+            "uex_price_sync",
+            "uex_distance_sync",
+            "uex_jump_point_sync",
+            "stop_rating_cleanup",
+            "traderoute_flight_cleanup");
+    assertThat(jobs.list())
+        .endsWith(
+            new TradeDataJob("stop_rating_cleanup", 86_400, true, null, null, null, 0),
+            new TradeDataJob("traderoute_flight_cleanup", 86_400, true, null, null, null, 0));
   }
 
   @Test
   void eachRunReplacesTheOneBeforeAndReachesTheOpenPage() {
     assertThat(at(NOW).recorded(JOB, () -> 12)).isEqualTo(12);
-    assertThat(jobs.list().getLast())
-        .isEqualTo(new TradeDataJob("stop_rating_cleanup", 86_400, true, NOW, NOW, "SUCCESS", 12));
+    assertThat(jobs.list())
+        .contains(new TradeDataJob("stop_rating_cleanup", 86_400, true, NOW, NOW, "SUCCESS", 12));
 
     IllegalStateException failure = new IllegalStateException("planted");
     Instant next = NOW.plusSeconds(86_400);
@@ -91,8 +97,8 @@ class RouteDataJobsTest {
                       throw failure;
                     }))
         .isSameAs(failure);
-    assertThat(jobs.list().getLast())
-        .isEqualTo(new TradeDataJob("stop_rating_cleanup", 86_400, true, next, next, "FAILED", 0));
+    assertThat(jobs.list())
+        .contains(new TradeDataJob("stop_rating_cleanup", 86_400, true, next, next, "FAILED", 0));
     verify(liveSync, times(2)).syncStatusChanged();
   }
 
@@ -141,18 +147,23 @@ class RouteDataJobsTest {
   }
 
   @ParameterizedTest
-  @CsvSource({"0 0 */6 * * *, true, 21600", "-, false, 0"})
-  void theCleanupShowsItsConfiguredSchedule(String cron, boolean enabled, long interval) {
+  @CsvSource({
+    "ratings, stop_rating_cleanup, 0 0 */6 * * *, true, 21600",
+    "ratings, stop_rating_cleanup, -, false, 0",
+    "flight, traderoute_flight_cleanup, 0 0 */6 * * *, true, 21600",
+    "flight, traderoute_flight_cleanup, -, false, 0"
+  })
+  void aCleanupShowsItsConfiguredSchedule(
+      String group, String job, String cron, boolean enabled, long interval) {
     RouteDataJobs configured =
         new RouteDataJobs(
             mock(TradeDataJobReader.class),
             mock(DataJobRunRepository.class),
-            BoundProperties.bind(TradeRouteProperties.class, "ratings.cleanup-cron", cron),
+            BoundProperties.bind(TradeRouteProperties.class, group + ".cleanup-cron", cron),
             Clock.fixed(NOW, ZoneOffset.UTC));
 
     assertThat(configured.list())
-        .containsExactly(
-            new TradeDataJob("stop_rating_cleanup", interval, enabled, null, null, null, 0));
+        .contains(new TradeDataJob(job, interval, enabled, null, null, null, 0));
   }
 
   private DataJobRuns at(Instant time) {

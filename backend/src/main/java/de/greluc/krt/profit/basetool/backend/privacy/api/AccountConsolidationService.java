@@ -82,7 +82,8 @@ public class AccountConsolidationService {
    * @throws NotFoundException when either account is unknown
    * @throws BusinessConflictException when either account is already being consolidated, the ids
    *     are equal, the duplicate is the admin's own account, the target is inactive or carries a
-   *     different Discord identity, or both accounts hold a bank ledger
+   *     different Discord identity, both accounts hold a bank ledger, or both have a part in the
+   *     payout of a settled operation
    * @throws org.springframework.dao.OptimisticLockingFailureException when the version is stale
    */
   @Transactional(readOnly = true, propagation = Propagation.REQUIRES_NEW)
@@ -93,20 +94,20 @@ public class AccountConsolidationService {
       @Nullable Long version,
       @NotNull UUID adminId) {
     if (duplicateId.equals(targetUserId)) {
-      throw new BusinessConflictException("An account cannot be consolidated into itself");
+      throw new BusinessConflictException("error.account_merge.same_account");
     }
     accountLinkReservation.reserve(duplicateId, targetUserId);
     User duplicate =
         Entities.require(userRepository.findById(duplicateId), "Duplicate account not found");
     OptimisticLock.checkOptionalClient(duplicate.getVersion(), version, User.class, duplicateId);
     if (duplicateId.equals(adminId)) {
-      throw new BusinessConflictException("An administrator cannot dissolve their own account");
+      throw new BusinessConflictException("error.account_merge.own_account");
     }
 
     User target =
         Entities.require(userRepository.findById(targetUserId), "Target account not found");
     if (target.getApprovalStatus() != ApprovalStatus.ACTIVE) {
-      throw new BusinessConflictException("The target account must be an active account");
+      throw new BusinessConflictException("error.account_merge.target_inactive");
     }
 
     Optional<KeycloakService.DiscordLink> link = resolveDiscordLink(duplicate);
@@ -188,8 +189,7 @@ public class AccountConsolidationService {
       return;
     }
     if (link == null || !existing.equals(link.userId())) {
-      throw new BusinessConflictException(
-          "The target account is already linked to a different Discord account");
+      throw new BusinessConflictException("error.account_merge.other_discord_account");
     }
   }
 

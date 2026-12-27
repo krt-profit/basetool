@@ -143,10 +143,12 @@ class NavigationStartPageE2eTest {
           E2eSupport.navigate(page, STACK.baseUrl() + "/missions");
           page.evaluate("() => { window.__startMarker = 'still-here'; }");
           assertThat(page.getByTestId("nav-start-page")).hasAttribute("aria-pressed", "false");
+          assertThat(page.getByTestId("nav-start-page")).hasText("Als Startseite");
 
           page.getByTestId("nav-start-page").click();
 
           assertThat(page.getByTestId("nav-start-page")).hasAttribute("aria-pressed", "true");
+          assertThat(page.getByTestId("nav-start-page")).hasText("Als Startseite");
           assertThat(page.locator("[data-appearance-state]"))
               .hasAttribute("data-start-member", "missions.list");
           assertEquals("still-here", page.evaluate("() => window.__startMarker"));

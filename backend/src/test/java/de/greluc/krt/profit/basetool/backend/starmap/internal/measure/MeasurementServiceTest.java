@@ -109,6 +109,9 @@ class MeasurementServiceTest {
               .moon("rock", new StarmapPosition(0, 0, 500 * MM), 0.4 * MM, 0.3 * MM)
               .surface("rock", 0.25 * MM)
               .station("orbiter", new StarmapPosition(0, 0, 501 * MM))
+              .station("mine", new StarmapPosition(0, 0, 500.1 * MM))
+              .moon("pebble", new StarmapPosition(-20 * MM, 0, 0), 0.4 * MM, 0.3 * MM)
+              .surface("pebble", MM)
               .station("distant", new StarmapPosition(0, 0, 700 * MM))
               .outpost("hut", null, new StarmapPosition(0, 0, 500.25 * MM))
               .object(unplacedOutpost("tent", "rock"))
@@ -277,6 +280,28 @@ class MeasurementServiceTest {
     assertThat(count("complete")).isOne();
   }
 
+  @Test
+  @DisplayName("a height has no time the other way round either, and is never below zero")
+  void aHeightIsOneBothWays() {
+    fliesWith(known(Set.of()), null);
+
+    List<MeasuredSectionDto> sections =
+        service
+            .measure(new MeasurementRequest(ids("rock", "orbiter", "rock", "mine"), SHIP, null))
+            .sections();
+
+    assertThat(sections).extracting(MeasuredSectionDto::untimed).containsOnly(UntimedReason.HEIGHT);
+    assertThat(sections)
+        .extracting(MeasuredSectionDto::metres)
+        .containsExactly(0.75 * MM, 0.75 * MM, 0.0);
+  }
+
+  @Test
+  @DisplayName("the straight line from a body begins at its surface as well")
+  void aStraightLineBeginsAtTheSurface() {
+    assertThat(measure("pebble", "east").sections().getFirst().straightMetres()).isEqualTo(29 * MM);
+  }
+
   @ParameterizedTest
   @CsvSource({"hut, rock", "rock, hut", "tent, rock"})
   @DisplayName("a place on the surface is not measured to its own body, placed or not")
@@ -302,10 +327,11 @@ class MeasurementServiceTest {
     assertThat(section.estimates()).containsExactly(TravelEstimate.BODY_CENTRE);
   }
 
-  @Test
+  @ParameterizedTest
+  @CsvSource({"west, planet", "planet, west"})
   @DisplayName("a body without a known radius is measured to its centre, estimated")
-  void aBodyWithoutARadiusIsMeasuredToItsCentre() {
-    MeasurementResponse answer = measure("west", "planet");
+  void aBodyWithoutARadiusIsMeasuredToItsCentre(String from, String to) {
+    MeasurementResponse answer = measure(from, to);
 
     assertThat(answer.metres()).isEqualTo(10 * MM);
     assertThat(answer.distanceEstimated()).isTrue();
@@ -396,7 +422,7 @@ class MeasurementServiceTest {
   }
 
   @ParameterizedTest
-  @CsvSource({"depot, clinic", "clinic, depot", "orbiting, drifter"})
+  @CsvSource({"depot, clinic", "clinic, depot", "orbiting, drifter", "depot, moon"})
   @DisplayName("points told apart by nothing are unknown, never zero metres apart")
   void anUnknownDistanceIsNeverZero(String from, String to) {
     fliesWith(known(Set.of()), null);
@@ -544,7 +570,8 @@ class MeasurementServiceTest {
         new StarmapProperties(
             new StarmapProperties.Grouping(100_000),
             new StarmapProperties.Measure(maxPoints, 60),
-            new StarmapProperties.Shops(30)),
+            new StarmapProperties.Shops(30),
+            new StarmapProperties.Filter(120)),
         new MeasurementMetrics(meters));
   }
 
@@ -579,7 +606,7 @@ class MeasurementServiceTest {
 
   private static ShipDrive.Known known(Set<DriveEstimate> estimates) {
     return new ShipDrive.Known(
-        TestDrives.BEACON, id("beacon"), DriveSource.FACTORY, false, estimates);
+        TestDrives.BEACON, id("beacon"), DriveSource.FACTORY, false, estimates, null);
   }
 
   private static Set<UUID> objectsOf(TravelLeg leg) {

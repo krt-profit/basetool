@@ -26,7 +26,9 @@ import de.greluc.krt.profit.basetool.backend.kernel.OptimisticLock;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutEquipmentDto;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutEquipmentRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutRefusedException;
+import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutSlotsRequest;
 import java.util.UUID;
+import java.util.function.UnaryOperator;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
@@ -36,6 +38,9 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Reads and saves what a member's loadout sets: its slots and its paint, behind one counter
  * (REQ-LOADOUT-003, REQ-LOADOUT-011, REQ-LOADOUT-013, REQ-LOADOUT-015).
+ *
+ * <p>The writes run in the transaction of {@link LoadoutCommandService} or {@link
+ * LoadoutBatchService}, which has checked the limits. They decide everything before they write.
  */
 @Service
 @RequiredArgsConstructor
@@ -76,16 +81,54 @@ public class LoadoutEquipmentService {
    *     changed entry or paint breaks a rule
    * @throws ObjectOptimisticLockingFailureException when the counter is stale
    */
-  @Transactional
   public @NotNull LoadoutEquipmentDto save(
       @NotNull UUID userId, @NotNull UUID loadoutId, @NotNull LoadoutEquipmentRequest request) {
+    return write(
+        userId, loadoutId, request.equipmentVersion(), _ -> LoadoutRequests.equipment(request));
+  }
+
+  /**
+   * Changes single slots of a loadout by the rules of {@link #save}; the others and, unless the
+   * request names one, the paint stay as they are.
+   *
+   * @param userId the member's {@code app_user.id}
+   * @param loadoutId the loadout
+   * @param request the slots to set and to reset, the paint and the counter the caller last saw
+   * @return what the loadout sets after the change
+   * @throws NotFoundException when no ship of the member has such a loadout
+   * @throws LoadoutRefusedException when the loadout is dormant, a slot is named twice, or a
+   *     changed entry or paint breaks a rule
+   * @throws ObjectOptimisticLockingFailureException when the counter is stale
+   */
+  public @NotNull LoadoutEquipmentDto change(
+      @NotNull UUID userId, @NotNull UUID loadoutId, @NotNull LoadoutSlotsRequest request) {
+    return write(
+        userId,
+        loadoutId,
+        request.equipmentVersion(),
+        stored -> LoadoutRequests.changed(stored, request));
+  }
+
+  /**
+   * Judges and writes what an edit makes of the stored equipment.
+   *
+   * @param userId the member's {@code app_user.id}
+   * @param loadoutId the loadout
+   * @param seen the counter the caller last saw
+   * @param edit builds the equipment asked for from the stored one
+   * @return what the loadout sets afterwards
+   */
+  private @NotNull LoadoutEquipmentDto write(
+      @NotNull UUID userId,
+      @NotNull UUID loadoutId,
+      long seen,
+      @NotNull UnaryOperator<LoadoutEquipment> edit) {
     final Ship ship = ships.lockCarryingOf(userId, loadoutId);
     Loadout loadout =
         Entities.require(loadouts.findById(loadoutId), LoadoutService.LOADOUT_NOT_FOUND);
-    long seen = request.equipmentVersion();
     OptimisticLock.checkRequired(loadout.getEquipmentVersion(), seen, Loadout.class, loadoutId);
     LoadoutEquipment stored = store.of(loadout);
-    LoadoutEquipment wanted = provenance.completed(stored, LoadoutRequests.equipment(request));
+    LoadoutEquipment wanted = provenance.completed(stored, edit.apply(stored));
     LoadoutEquipmentChange asked = LoadoutEquipmentChange.between(stored, wanted);
     if (asked.isEmpty()) {
       return LoadoutDtos.equipment(loadout, stored);

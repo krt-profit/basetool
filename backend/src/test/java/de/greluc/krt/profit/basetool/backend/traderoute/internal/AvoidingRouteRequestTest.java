@@ -30,7 +30,9 @@ import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeCatalogueReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradePriceLimits;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.KindMinutes;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.LocationKind;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteStopTimes;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemCode;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteRequestResolverTest.Draft;
@@ -38,7 +40,6 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteQue
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteRatings;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteTerminal;
-import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.StopOverheads;
 import de.greluc.krt.profit.basetool.backend.travel.TestDrives;
 import de.greluc.krt.profit.basetool.backend.travel.api.Avoidances;
 import de.greluc.krt.profit.basetool.backend.travel.api.AvoidedConnection;
@@ -64,8 +65,8 @@ import org.junit.jupiter.api.Test;
 class AvoidingRouteRequestTest {
 
   private static final UUID MEMBER = UUID.randomUUID();
-  private static final StopOverheads NO_MINUTES =
-      new KindMinutes(0, 0, 0, 0).with(new KindMinutes(0, 0, 0, 0));
+  private static final RouteStopTimes NO_MINUTES =
+      new RouteStopTimes(new KindMinutes(0, 0, 0, 0), new KindMinutes(0, 0, 0, 0));
   private static final RouteAvoidances TO_NYX =
       new RouteAvoidances(
           Set.of(new AvoidedConnection(id(gate("nyx", "stanton")), id(gate("stanton", "nyx")))),
@@ -101,7 +102,8 @@ class AvoidingRouteRequestTest {
           GEOMETRY,
           new PriceRules(new TradePriceLimits(7, 15), 3, 5),
           RouteRatings.NONE,
-          "version");
+          "version",
+          Instant.EPOCH);
 
   private final RouteShipResolver ships = mock(RouteShipResolver.class);
   private final TradeCatalogueReader catalogue = mock(TradeCatalogueReader.class);

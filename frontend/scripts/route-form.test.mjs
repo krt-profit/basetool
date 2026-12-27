@@ -1,0 +1,344 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+/** Tests of the request box: its ships and its limits on ratings (REQ-TRADE-017, REQ-TRADE-128). */
+
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { CHOICES, LIMITS, load, SHIPS } from './route-harness.mjs';
+import { openPage, READS, settle } from './route-page.mjs';
+
+const DRIVES = 'GET /api/proxy/trade-routes/choices/ship-types/cutlass/drives';
+const TYPE = { shipTypeId: 'cutlass', count: 1, reservedScu: 0 };
+
+/** Opens the planner with a request the browser kept. */
+const formWith = (form, answers = {}) =>
+    openPage({
+        templates: ['planner', 'fragments/route-form', 'fragments/route-dialogs'],
+        entry: 'trade-routes-planner',
+        form,
+        answers: { ...READS, ...answers },
+    });
+
+/** Changes a field as a member does. */
+async function choose(page, selector, value) {
+    const field = page.document.querySelector(selector);
+    field.value = value;
+    field.fire('change');
+    await settle();
+    return field;
+}
+
+const valuesOf = (page, id) =>
+    page.document
+        .getElementById(id)
+        .querySelectorAll('option')
+        .map((option) => option.getAttribute('value'));
+
+/** Every value of a request by its path, a list as a whole. */
+const leaves = (value, path = []) =>
+    value === null || typeof value !== 'object' || Array.isArray(value)
+        ? [[path.join('.'), JSON.stringify(value)]]
+        : Object.entries(value).flatMap(([key, inner]) => leaves(inner, [...path, key]));
+
+test('every value of a request has its control in the form', async () => {
+    const { freshDraft } = load(['route-request'], ['freshDraft']);
+    const page = await formWith(null, {
+        'GET /api/proxy/trade-routes/choices': () => ({
+            body: {
+                ...CHOICES,
+                categories: [{ id: 'metal', name: 'Metal' }],
+                connections: [
+                    {
+                        gatewayOrbitId: 'near',
+                        otherGatewayOrbitId: 'far',
+                        starSystemName: 'Stanton',
+                        otherStarSystemName: 'Pyro',
+                    },
+                ],
+            },
+        }),
+    });
+    const fresh = new Map(leaves(freshDraft()));
+    const changed = new Set();
+    const note = () => {
+        for (const [path, value] of leaves(page.kept().draft)) {
+            if (value !== fresh.get(path)) changed.add(path);
+        }
+    };
+    const set = (path, value) => page.press(`[data-route-set="${path}"][data-value="${value}"]`);
+    const toggle = (path, value) =>
+        page.press(`[data-route-toggle="${path}"][data-value="${value}"]`);
+    const flag = async (path) => {
+        const box = page.document.querySelector(`[data-route-flag="${path}"]`);
+        box.checked = true;
+        box.fire('change');
+        await settle();
+    };
+
+    await choose(page, '#route-add-type', 'cutlass');
+    await set('maxStops', 4);
+    await choose(page, '#route-start', 'a');
+    await choose(page, '#route-end', 'b');
+    await set('objective', 'MAX_PROFIT');
+    await choose(page, '#route-time-limit', '90');
+    await toggle('places.starSystemIds', 'pyro');
+    await toggle('places.locationKinds', 'CITY');
+    await toggle('places.loadingModes', 'AUTO_LOAD');
+    await flag('places.refuellingOnly');
+    await flag('places.armisticeOnly');
+    await set('places.monitoring', 'MONITORED');
+    await choose(page, '#route-pick-forced', 'c');
+    await choose(page, '#route-pick-included', 'gold');
+    await choose(page, '#route-pick-banned', 'spice');
+    await page.press('[data-route-connection="0"]');
+    await toggle('avoided.starSystemIds', 'stanton');
+    await toggle('commodities.categoryIds', 'metal');
+    await flag('commodities.illegalAllowed');
+    await flag('commodities.warningAllowed');
+    await flag('offers.probablyAvailableOnly');
+    await choose(page, '#route-max-danger', '2.5');
+    await choose(page, '#route-max-bugs', '3');
+    await choose(page, '#route-min-availability', '50');
+    await choose(page, '#route-planned-runs', '3');
+    note();
+    await set('objective', 'FASTEST');
+    await choose(page, '#route-minimum-profit', '5000');
+    await flag('roundTrip');
+    await choose(page, '#route-pick-excluded', 'b');
+    note();
+
+    assert.deepEqual(
+        [...fresh.keys()].filter((path) => !changed.has(path)),
+        [],
+    );
+});
+
+test('the stop counts end at the limit of a search', async () => {
+    const offered = async (searchStops) => {
+        const page = await formWith(null, {
+            'GET /api/proxy/trade-routes/choices': () => ({
+                body: { ...CHOICES, limits: { ...LIMITS, searchStops } },
+            }),
+        });
+        return page.document
+            .querySelectorAll('[data-route-set="maxStops"]')
+            .map((button) => button.textContent);
+    };
+
+    assert.deepEqual(await offered(6), ['2', '3', '4', '5', '6']);
+    assert.deepEqual(await offered(3), ['2', '3']);
+});
+
+test('the time limit ends where a request may not name a longer one', async () => {
+    const page = await formWith({ ships: [TYPE] });
+
+    assert.equal(page.document.getElementById('route-time-limit').getAttribute('max'), '100000');
+});
+
+test('a kept number above the limit of today is cut to it, and the form says so', async () => {
+    const page = await formWith({
+        ships: [TYPE],
+        maxStops: 9,
+        objective: 'MAX_PROFIT',
+        timeLimitMinutes: 250_000,
+    });
+    const lines = () =>
+        page.document
+            .querySelectorAll('[data-route-cut]')
+            .filter((line) => !line.hidden)
+            .map((line) => line.textContent);
+
+    assert.equal(page.document.getElementById('route-time-limit').value, '100000');
+    assert.equal(
+        page.document.querySelector('[data-route-set="maxStops"][aria-pressed="true"]').textContent,
+        '6',
+    );
+    assert.deepEqual(lines(), ['cut.maxStops<6|{1}>', 'cut.timeLimitMinutes<100.000|{1}>']);
+
+    await page.press('[data-route-set="maxStops"][data-value="4"]');
+    assert.deepEqual(lines(), ['cut.timeLimitMinutes<100.000|{1}>']);
+    await choose(page, '#route-time-limit', '90');
+    assert.deepEqual(lines(), []);
+    await choose(page, '#route-planned-runs', '500');
+    assert.deepEqual(lines(), ['cut.plannedRuns<100|{1}>']);
+    assert.equal(page.kept().draft.timeLimitMinutes, 90);
+});
+
+test('the limits on ratings are those a request may name', async () => {
+    const page = await formWith({ ships: [TYPE] });
+    const means = ['', '1', '1.5', '2', '2.5', '3', '3.5', '4', '4.5'];
+
+    assert.deepEqual(valuesOf(page, 'route-max-danger'), means);
+    assert.deepEqual(valuesOf(page, 'route-max-bugs'), means);
+    assert.deepEqual(valuesOf(page, 'route-min-availability'), [
+        '',
+        '10',
+        '20',
+        '30',
+        '40',
+        '50',
+        '60',
+        '70',
+        '80',
+        '90',
+    ]);
+});
+
+test('a picker lists all its entries and says when none matches', async () => {
+    const page = await formWith({ ships: [TYPE] });
+    const own = page.document.getElementById('route-add-own');
+    const pickers = page.document.querySelectorAll('select').filter((field) => field.searchable);
+
+    assert.ok(pickers.length > 4);
+    for (const { searchable } of pickers) {
+        assert.equal(searchable.noResultsText, 'pick.none<{0}|{1}>');
+    }
+    assert.equal(own.searchable.maxResults, own.querySelectorAll('option').length - 1);
+});
+
+test('a group of toggles without a toggle is hidden', async () => {
+    const page = await formWith({ ships: [TYPE] });
+    const groups = page.document.querySelectorAll('.krt-toggles');
+
+    assert.ok(groups.some((group) => group.parentElement.hidden));
+    for (const group of groups) {
+        assert.equal(group.parentElement.hidden, group.childElementCount === 0);
+    }
+});
+
+test('a kept limit nobody can choose is dropped', async () => {
+    const offers = { maxDanger: 5, maxBugs: 2.5, minAvailabilityPercent: 100 };
+    const page = await formWith({ ships: [TYPE], offers });
+    await page.press('#route-search');
+
+    const [{ payload }] = page.asked('POST /api/proxy/trade-routes/jobs/search');
+    assert.equal(payload.offers.maxDanger, null);
+    assert.equal(payload.offers.maxBugs, 2.5);
+    assert.equal(payload.offers.minAvailabilityPercent, null);
+});
+
+test('a change of one ship leaves the others and the focus alone', async () => {
+    const page = await formWith({ ships: [TYPE, { ...TYPE, quantumDriveId: 'x' }] });
+    const other = page.document.getElementById('route-ship-1-reserve');
+    other.focus();
+    other.value = '7';
+    await choose(page, '#route-ship-0-reserve', '3');
+
+    assert.ok(page.document.getElementById('route-ship-1-reserve') === other);
+    assert.ok(page.document.activeElement === other);
+    assert.equal(other.value, '7');
+});
+
+test('an arriving drive list leaves a typed number alone', async () => {
+    const page = await formWith({ ships: [TYPE] });
+    const { RouteShips } = page.module;
+    const box = page.document.createElement('div');
+    page.document.body.append(box);
+    const list = Promise.withResolvers();
+    const draft = { ships: [TYPE] };
+    const ships = new RouteShips(
+        box,
+        { typesById: new Map(), ownById: new Map(), shipName: () => 'C', limits: { ships: 10 } },
+        () => list.promise,
+        () => ships.render(draft),
+    );
+    ships.render(draft);
+    const reserve = box.querySelector('[data-ship-number="reservedScu"]');
+    reserve.focus();
+    reserve.value = '12';
+    list.resolve({ drives: [{ id: 'q', name: 'Quick' }] });
+    await settle();
+
+    assert.equal(box.querySelectorAll('option').length, 2);
+    assert.ok(box.querySelector('[data-ship-number="reservedScu"]') === reserve);
+    assert.ok(page.document.activeElement === reserve);
+    assert.equal(reserve.value, '12');
+});
+
+test('a number out of bounds shows as it was taken', async () => {
+    const page = await formWith({ ships: [{ ...TYPE, count: 10 }] });
+    const count = await choose(page, '#route-ship-0-count', '99');
+    assert.equal(count.value, '10');
+});
+
+test('the form says why a ship is not added', async () => {
+    const page = await formWith({ ships: [{ hangarShipId: 'mine', reservedScu: 0 }] });
+    await choose(page, '[data-route-add="own"]', 'mine');
+    assert.match(page.did.errors.join(), /ships\.listed/);
+
+    await choose(page, '#route-ship-0-reserve', '0');
+    const full = await formWith({ ships: [{ ...TYPE, count: 10 }] });
+    await choose(full, '[data-route-add="type"]', 'cutlass');
+    assert.match(full.did.errors.join(), /ships\.full<10/);
+});
+
+/** The member's ship, which flies slowly as it is and has loadouts of its own. */
+const OWN = {
+    ...SHIPS.own[0],
+    outfit: { scu: 10, scuEstimated: false, refusal: null, drive: 'UNKNOWN' },
+    defaultOutfit: { scu: 46, scuEstimated: true, refusal: null, drive: 'KNOWN' },
+    loadouts: [
+        {
+            id: 'empty',
+            name: 'Fighter',
+            outfit: { scu: 0, scuEstimated: false, refusal: 'NO_CARGO_SPACE', drive: 'KNOWN' },
+        },
+    ],
+};
+const ownShips = (own) => ({
+    'GET /api/proxy/trade-routes/choices/ships': () => ({ body: { ...SHIPS, own: [own] } }),
+});
+
+test('a ship is described with the loadout the member picked', async () => {
+    const page = await formWith(
+        { ships: [{ hangarShipId: 'mine', reservedScu: 0 }] },
+        ownShips(OWN),
+    );
+    const tile = () => page.document.querySelector('[data-route-ship]').textContent;
+    const fastest = page.document.querySelector('[data-value="PROFIT_PER_HOUR"]');
+    assert.match(tile(), /10 SCU.*mark\.driveUnknown/s);
+    assert.equal(fastest.disabled, true);
+
+    await choose(page, '[data-ship-loadout]', 'DEFAULT');
+    assert.match(tile(), /46 SCU.*mark\.scuEstimated/s);
+    assert.doesNotMatch(tile(), /mark\.driveUnknown/);
+    assert.equal(fastest.disabled, false);
+
+    await choose(page, '[data-ship-loadout]', 'STORED:empty');
+    assert.match(tile(), /0 SCU.*refusal\.NO_CARGO_SPACE/s);
+});
+
+test('a ship can be chosen while one of its loadouts has room', async () => {
+    const none = { scu: 0, scuEstimated: false, refusal: 'NO_CARGO_SPACE', drive: 'KNOWN' };
+    const optionOf = async (own) => {
+        const page = await formWith({ ships: [TYPE] }, ownShips(own));
+        return page.document.querySelector('[data-route-add="own"] option[value="mine"]');
+    };
+    const open = await optionOf({ ...OWN, outfit: none });
+    const shut = await optionOf({ ...OWN, outfit: none, defaultOutfit: none });
+
+    assert.equal(open.hasAttribute('disabled'), false);
+    assert.equal(shut.hasAttribute('disabled'), true);
+});
+
+test('the drives of a type are read once', async () => {
+    const page = await formWith({ ships: [TYPE, { ...TYPE, quantumDriveId: 'x' }] });
+    assert.equal(page.asked(DRIVES).length, 1);
+});

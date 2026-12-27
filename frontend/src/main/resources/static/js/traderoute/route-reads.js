@@ -20,7 +20,14 @@
 /** Reads what the pages of the route tool share: the choices, the ships and their drives. */
 
 import { krtFetch } from '/js/kernel/krt-fetch.js';
+import { StopRatings } from '/js/traderoute/rating-objects.js';
+import { missionRoutesUrl } from '/js/traderoute/route-address.js';
 import { RouteChoices } from '/js/traderoute/route-choices.js';
+
+/** @typedef {ApiDto<'OwnStopRating'>} OwnStopRating */
+
+/** The address of the stop ratings. */
+export const RATINGS = '/api/proxy/trade-routes/ratings';
 
 /** The address of the choices. */
 const CHOICES = '/api/proxy/trade-routes/choices';
@@ -39,6 +46,46 @@ export async function readRouteChoices() {
 }
 
 /**
+ * Reads what a route can name without the member's ships.
+ *
+ * @returns {Promise<RouteChoices>} the choices
+ */
+export async function readPlaceChoices() {
+    return new RouteChoices(await krtFetch.getJson(CHOICES), {});
+}
+
+/**
+ * Reads the aggregates of all places and terminals and the member's own newest reports.
+ *
+ * @param {string[]} [terminalIds] the terminals whose availability is read as well
+ * @returns {Promise<StopRatings>} the ratings
+ */
+export async function readRatings(terminalIds = []) {
+    const query = new URLSearchParams(terminalIds.map((id) => ['terminalId', id]));
+    const url = terminalIds.length > 0 ? `${RATINGS}?${query}` : RATINGS;
+    return new StopRatings(await krtFetch.getJson(url));
+}
+
+/**
+ * Reads the member's own counting reports.
+ *
+ * @returns {Promise<OwnStopRating[]>} the reports, the newest first
+ */
+export function readOwnReports() {
+    return krtFetch.getJson(`${RATINGS}/mine`);
+}
+
+/**
+ * Reads the units a member can add a route to.
+ *
+ * @param {Pick<KrtFetchApi, 'getJson'>} fetch the requests
+ * @returns {Promise<Required<ApiDto<'UnitRouteTarget'>>[]>} the units with their taken places
+ */
+export function readUnitTargets(fetch) {
+    return fetch.getJson('/api/proxy/trade-routes/unit/targets');
+}
+
+/**
  * Reads the drives that fit a ship type.
  *
  * @param {string} shipTypeId the ship type
@@ -49,10 +96,41 @@ export function readDrives(shipTypeId) {
 }
 
 /**
- * Counts the member's saved routes.
+ * Reads the member's saved routes.
  *
- * @returns {Promise<number>} how many they keep
+ * @returns {Promise<ApiDto<'SavedRouteSummary'>[]>} the routes, last opened first
  */
-export async function countSavedRoutes() {
-    return (await krtFetch.getJson('/api/proxy/trade-routes/saved')).length;
+export function readSavedRoutes() {
+    return krtFetch.getJson('/api/proxy/trade-routes/saved');
+}
+
+/**
+ * Reads the routes of a unit.
+ *
+ * @param {string} unitId the unit
+ * @returns {Promise<ApiDto<'UnitRouteSummary'>[]>} the routes by name
+ */
+export function readUnitRoutes(unitId) {
+    return krtFetch.getJson(
+        `/api/proxy/trade-routes/unit?${new URLSearchParams({ orgUnitId: unitId })}`,
+    );
+}
+
+/**
+ * Reads the routes the member shares.
+ *
+ * @returns {Promise<ApiDto<'SharedRouteSummary'>[]>} the shares with their codes
+ */
+export function readSharedRoutes() {
+    return krtFetch.getJson('/api/proxy/trade-routes/shared');
+}
+
+/**
+ * Reads the routes of a mission with the version of their order.
+ *
+ * @param {string} missionId the mission
+ * @returns {Promise<ApiDto<'MissionRoutesResponse'>>} the routes
+ */
+export function readMissionRoutes(missionId) {
+    return krtFetch.getJson(missionRoutesUrl(missionId));
 }

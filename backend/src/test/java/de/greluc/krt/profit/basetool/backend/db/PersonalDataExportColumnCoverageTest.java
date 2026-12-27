@@ -89,6 +89,14 @@ class PersonalDataExportColumnCoverageTest {
       "A name snapshot that is the member's own name on one side of the row and a third party on"
           + " the other (ADR-0185).";
 
+  private static final String MISSION_FLIGHT_ONLY =
+      "Set for the flight of a mission's fleet; a row the section selects by member leaves it"
+          + " empty.";
+
+  private static final String PLANNED_FROM_STOP =
+      "Which of the computed stops are planned anew; the sections export how far the flight got and"
+          + " the request.";
+
   private static final String ACTOR_ON_ORGANISATION_RECORD =
       "Names the member as the actor on an organisation's record; the act's section selects the"
           + " act, and the record's other columns describe the organisation (ADR-0415).";
@@ -238,6 +246,8 @@ class PersonalDataExportColumnCoverageTest {
           Map.entry("job_order_money_operation.selected_accountless_name", ACCOUNTLESS_NAME),
           Map.entry("job_order_money_recipient.accountless_name", ACCOUNTLESS_NAME),
           Map.entry("job_order_money_recipient.bank_account_id", BANK_ACCOUNT_OF_ATTEMPT),
+          Map.entry("loadout_share_report.loadout_id", INTERNAL_LINK),
+          Map.entry("loadout_value_report.ship_type_id", CATALOGUE_LINK),
           Map.entry("material_claim.participation_id", INTERNAL_LINK),
           Map.entry("material_exchange_offer.inventory_item_id", INTERNAL_LINK),
           Map.entry("material_exchange_offer.item_game_item_id", CATALOGUE_LINK),
@@ -251,8 +261,6 @@ class PersonalDataExportColumnCoverageTest {
               "mission_unit.note",
               "The organisers' text about the unit, which can name a person the scrubber cannot"
                   + " see (ADR-0185)."),
-          Map.entry(
-              "mission_unit.ship_id", "The ship assigned to the unit, possibly another member's."),
           Map.entry("notification.entity_id", INTERNAL_LINK),
           Map.entry("notification.org_unit_id", UNIT_ID),
           Map.entry("personal_blueprint.output_item_id", CATALOGUE_LINK),
@@ -265,17 +273,23 @@ class PersonalDataExportColumnCoverageTest {
           Map.entry("ship_active_loadout.created_at", MARK_BOOKKEEPING),
           Map.entry("ship_active_loadout.updated_at", MARK_BOOKKEEPING),
           Map.entry(
+              "trade_route_flight.route_counter",
+              "Guards concurrent writes, no entry of the member."),
+          Map.entry(
+              "trade_route_flight.step_counter",
+              "Guards concurrent steps, no entry of the member."),
+          Map.entry(
+              "trade_route_flight.edit_cursor",
+              "The place among the undo steps of the open flight."),
+          Map.entry("trade_route_flight.mission_route_id", MISSION_FLIGHT_ONLY),
+          Map.entry("trade_route_flight.fleet", MISSION_FLIGHT_ONLY),
+          Map.entry("trade_route_flight_history.mission_route_id", MISSION_FLIGHT_ONLY),
+          Map.entry("trade_route_flight.planned_from_stop", PLANNED_FROM_STOP),
+          Map.entry("trade_route_flight_plan.planned_from_stop", PLANNED_FROM_STOP),
+          Map.entry("trade_route_flight_plan.loading_id", INTERNAL_LINK),
+          Map.entry(
               "trade_route_saved.last_open",
               "Whether the last opening could compute the route, no entry of the member."),
-          Map.entry(
-              "trade_route_saved.route",
-              "The computed stops and cargo; the section exports the request and the figures."),
-          Map.entry(
-              "trade_route_saved.ships",
-              "What the computation counted with for each ship of the exported request."),
-          Map.entry(
-              "trade_route_shared.route",
-              "The computed stops and cargo; the section exports the request and the figures."),
           Map.entry(
               "trade_route_stop_rating.rated_object",
               "Derived from the scale, the ids and the side the section exports."),
@@ -283,9 +297,6 @@ class PersonalDataExportColumnCoverageTest {
           Map.entry(
               "trade_route_shared.updated_at",
               "Always the exported creation time; a share never changes."),
-          Map.entry(
-              "trade_route_shared.ships",
-              "What the computation counted with for each ship of the exported request."),
           Map.entry(
               "ship_loadout.place",
               "Which of the ship's ten places the loadout takes; no statement about the member."),

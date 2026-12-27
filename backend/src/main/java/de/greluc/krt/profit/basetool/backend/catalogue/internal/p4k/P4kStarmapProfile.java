@@ -26,22 +26,35 @@ import org.jetbrains.annotations.Nullable;
 /**
  * What the catalogue states about a starmap object beside its place in the tree (REQ-P4K-034).
  *
+ * @param navIcon the game's navigation icon, e.g. {@code LandingZone}
  * @param amenities the names of its amenities in the catalogue's order, repeats included; empty for
  *     an object without any, the absent value when a name cannot be read
  * @param affiliation the record name of its faction, e.g. {@code headhunters}
  * @param jurisdiction the record name of its jurisdiction, e.g. {@code crusaderindustries}
+ * @param jurisdictionName the public English name of its jurisdiction
+ * @param jurisdictionNameDe the public German name of its jurisdiction
  * @param bodyRadius the radius of a celestial body's surface in metres
  * @param description the localised description, a game text
  */
 public record P4kStarmapProfile(
+    @NotNull P4kSourced<String> navIcon,
     @NotNull P4kSourced<List<String>> amenities,
     @NotNull P4kSourced<String> affiliation,
     @NotNull P4kSourced<String> jurisdiction,
+    @NotNull P4kSourced<String> jurisdictionName,
+    @NotNull P4kSourced<String> jurisdictionNameDe,
     @NotNull P4kSourced<Double> bodyRadius,
     @Nullable P4kLocalisedText description) {
 
   /** The profile of an object nothing is stated about. */
   public static final P4kStarmapProfile UNSTATED =
       new P4kStarmapProfile(
-          P4kSourced.absent(), P4kSourced.absent(), P4kSourced.absent(), P4kSourced.absent(), null);
+          P4kSourced.absent(),
+          P4kSourced.absent(),
+          P4kSourced.absent(),
+          P4kSourced.absent(),
+          P4kSourced.absent(),
+          P4kSourced.absent(),
+          P4kSourced.absent(),
+          null);
 }

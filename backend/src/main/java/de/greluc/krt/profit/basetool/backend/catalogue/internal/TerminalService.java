@@ -24,14 +24,11 @@ import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
 import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Terminal;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TerminalDto;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.events.TradeCatalogueChangedEvent;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.platform.api.CacheConfig;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
-import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -51,7 +48,7 @@ public class TerminalService {
   private final TerminalRepository terminalRepository;
   private final TerminalMapper terminalMapper;
   private final AuditRecorder auditRecorder;
-  private final ApplicationEventPublisher events;
+  private final CatalogueChange catalogueChange;
 
   /**
    * Returns paged terminal list (includes hidden — frontend filters via {@code includeHidden}).
@@ -94,7 +91,6 @@ public class TerminalService {
    * @return the persisted terminal
    */
   @Transactional
-  @CacheEvict(cacheNames = CacheConfig.TERMINALS_CACHE, allEntries = true)
   public Terminal updateTerminalVisibility(UUID id, boolean hidden) {
     Terminal terminal = requireTerminal(id);
     terminal.setHidden(hidden);
@@ -116,7 +112,6 @@ public class TerminalService {
    * @return the persisted terminal
    */
   @Transactional
-  @CacheEvict(cacheNames = CacheConfig.TERMINALS_CACHE, allEntries = true)
   public Terminal setLoadingDockOverride(UUID id, boolean value) {
     Terminal terminal = requireTerminal(id);
     terminal.setHasLoadingDock(value);
@@ -138,7 +133,6 @@ public class TerminalService {
    * @return the persisted terminal
    */
   @Transactional
-  @CacheEvict(cacheNames = CacheConfig.TERMINALS_CACHE, allEntries = true)
   public Terminal clearLoadingDockOverride(UUID id) {
     Terminal terminal = requireTerminal(id);
     terminal.setHasLoadingDockOverridden(false);
@@ -161,7 +155,6 @@ public class TerminalService {
    * @return the persisted terminal
    */
   @Transactional
-  @CacheEvict(cacheNames = CacheConfig.TERMINALS_CACHE, allEntries = true)
   public Terminal setAutoLoadOverride(UUID id, boolean value) {
     Terminal terminal = requireTerminal(id);
     terminal.setIsAutoLoad(value);
@@ -183,7 +176,6 @@ public class TerminalService {
    * @return the persisted terminal
    */
   @Transactional
-  @CacheEvict(cacheNames = CacheConfig.TERMINALS_CACHE, allEntries = true)
   public Terminal clearAutoLoadOverride(UUID id) {
     Terminal terminal = requireTerminal(id);
     terminal.setIsAutoLoadOverridden(false);
@@ -199,7 +191,7 @@ public class TerminalService {
 
   /** Saves a changed terminal and tells the route engine's data about it. */
   private Terminal store(Terminal terminal) {
-    events.publishEvent(new TradeCatalogueChangedEvent());
+    catalogueChange.terminalsChanged();
     return terminalRepository.save(terminal);
   }
 }

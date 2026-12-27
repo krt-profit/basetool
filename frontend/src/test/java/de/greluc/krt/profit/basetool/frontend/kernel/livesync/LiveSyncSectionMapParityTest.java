@@ -90,9 +90,16 @@ class LiveSyncSectionMapParityTest {
   /** The one {@code inventory_all} section the Lager pages render; the levels tab adds its own. */
   private static final String LAGER_STOCK_SECTION = "stock";
 
+  /** The section of a mission's flight, which the backend alone publishes (REQ-TRADE-185). */
+  private static final String MISSION_FLIGHT_SECTION = "flight";
+
   @Test
   void missionSeamMap_matchesTheMissionTopicWhitelist() throws IOException {
     Set<String> jsKeys = seamMapKeys("/static/js/mission/mission-detail.js", "sections");
+    assertThat(readResource("/static/js/traderoute/mission-routes.js"))
+        .as("the tab of the trade routes hears its own sections")
+        .contains("const SECTIONS = ['routes', 'crew', 'flight']");
+    jsKeys.addAll(List.of("routes", MISSION_FLIGHT_SECTION));
     assertThat(jsKeys)
         .as("sections keys in mission-detail.js vs LiveSyncTopicClass.MISSION whitelist")
         .containsExactlyInAnyOrderElementsOf(LiveSyncTopicClass.MISSION.allowedSections());
@@ -185,6 +192,22 @@ class LiveSyncSectionMapParityTest {
     assertThat(jsKeys)
         .as("sections keys in reputation.js vs LiveSyncTopicClass.REPUTATION_OWN whitelist")
         .containsExactlyInAnyOrderElementsOf(LiveSyncTopicClass.REPUTATION_OWN.allowedSections());
+  }
+
+  @Test
+  void loadoutSeamMaps_matchTheShareAndAdminWhitelists() throws IOException {
+    assertThat(seamMapKeys("/static/js/loadout/shared-loadout.js", "sections"))
+        .containsExactlyInAnyOrderElementsOf(LiveSyncTopicClass.LOADOUT_SHARE.allowedSections());
+    assertThat(seamMapKeys("/static/js/loadout/admin-loadout-reports.js", "sections"))
+        .containsExactlyInAnyOrderElementsOf(LiveSyncTopicClass.LOADOUT_ADMIN.allowedSections());
+  }
+
+  @Test
+  void loadoutSeamMap_matchesTheOwnLoadoutTopicWhitelist() throws IOException {
+    Set<String> jsKeys = seamMapKeys("/static/js/loadout/ship-loadouts.js", "sections");
+    assertThat(jsKeys)
+        .as("sections keys in ship-loadouts.js vs LiveSyncTopicClass.LOADOUTS_OWN whitelist")
+        .containsExactlyInAnyOrderElementsOf(LiveSyncTopicClass.LOADOUTS_OWN.allowedSections());
   }
 
   @Test

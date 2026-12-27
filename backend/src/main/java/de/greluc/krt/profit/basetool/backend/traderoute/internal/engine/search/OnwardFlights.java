@@ -63,7 +63,7 @@ final class OnwardFlights {
   @NotNull
   Optional<OnwardHop> bestFrom(@NotNull EvaluatedRoute route) {
     int from = route.order().at(route.order().size() - 1);
-    CargoHold purse = purseAfter(route);
+    CargoHold purse = ground.evaluator().purseAfter(route);
     RouteGoal goal = ground.goal();
     OnwardHop best = null;
     double bestRate = Double.NEGATIVE_INFINITY;
@@ -89,13 +89,6 @@ final class OnwardFlights {
       }
     }
     return Optional.ofNullable(best);
-  }
-
-  @NotNull
-  private CargoHold purseAfter(@NotNull EvaluatedRoute route) {
-    CargoHold pool = ground.evaluator().pool();
-    return new CargoHold(
-        pool.scu(), pool.capital() == null ? null : pool.capital() + route.profit());
   }
 
   private long mostOf(@NotNull StopOrder hop) {

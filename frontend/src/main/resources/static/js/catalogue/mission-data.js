@@ -22,6 +22,7 @@
 import { showFrontendErrorToast } from '/js/kernel/toast.js';
 import { assignFormAction, safeSameOriginUrl } from '/js/kernel/safe-url.js';
 import { krtModal } from '/js/kernel/krt-modal.js';
+import { isLockHeld } from '/js/kernel/krt-conflict.js';
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtPageSections } from '/js/kernel/krt-page-sections.js';
 import { krtEvents } from '/js/kernel/event-delegation.js';
@@ -405,7 +406,8 @@ async function persistMissionOrder(rows, reorderUrl) {
         toast: false,
         errorMessage: MISSION_MSG.error,
         conflict: MISSION_CONFLICT,
-        onError() {
+        onError(_status, problem) {
+            if (isLockHeld(problem)) return false;
             showFrontendErrorToast(MISSION_MSG.error);
             return true;
         },

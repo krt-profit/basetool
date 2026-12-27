@@ -30,6 +30,8 @@ import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutEquipmentRequest
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutLabelRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.api.NotesAccess;
 import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutEquipmentService;
+import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutPreviewDto;
+import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutPreviewRequest;
 import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutService;
 import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutViewDto;
 import de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutViewService;
@@ -244,6 +246,34 @@ public class LoadoutController {
   }
 
   /**
+   * Resolves some slots of one of the caller's ships against the current Build.
+   *
+   * @param shipId the ship
+   * @param request the slots, the paint and the weapon assignments, unsaved ones included
+   * @param userId the caller, from the token
+   * @return every slot with the part that counts and where it comes from
+   */
+  @PostMapping("/ships/{shipId}/preview")
+  @Operation(
+      summary = "Read some slots of an own ship against the current Build.",
+      description =
+          "Writes nothing. Without a slot it is the default loadout. An entry that does not hold is"
+              + " marked, and the factory part stands in.")
+  @ApiResponses({
+    @ApiResponse(responseCode = "200", description = "The resolved slots."),
+    @ApiResponse(
+        responseCode = "400",
+        description = "LOADOUT_SLOT_NAMED_TWICE, LOADOUT_ITEM_UNKNOWN or a refused quality."),
+    @ApiResponse(responseCode = "404", description = "The caller has no such ship.")
+  })
+  public LoadoutPreviewDto previewLoadout(
+      @PathVariable UUID shipId,
+      @Valid @RequestBody LoadoutPreviewRequest request,
+      @CurrentUserId UUID userId) {
+    return views.preview(userId, shipId, request);
+  }
+
+  /**
    * Replaces what one of the caller's loadouts sets.
    *
    * @param loadoutId the loadout
@@ -263,9 +293,11 @@ public class LoadoutController {
     @ApiResponse(
         responseCode = "400",
         description =
-            "A slot is named twice, or LOADOUT_SLOT_NOT_SETTABLE, LOADOUT_PART_DOES_NOT_FIT (both"
-                + " with the slots), LOADOUT_PAINT_NOT_OF_SHIP_TYPE, LOADOUT_ITEM_RETIRED or"
-                + " LOADOUT_ITEM_UNKNOWN."),
+            "With the slots: LOADOUT_SLOT_NAMED_TWICE, LOADOUT_SLOT_NOT_SETTABLE,"
+                + " LOADOUT_PART_DOES_NOT_FIT, LOADOUT_ITEM_RETIRED, LOADOUT_ITEM_UNKNOWN,"
+                + " LOADOUT_ACQUISITION_NOT_ALLOWED, LOADOUT_BLUEPRINT_NOT_OF_PART,"
+                + " LOADOUT_BLUEPRINT_NOT_NAMED, LOADOUT_QUALITY_NOT_ALLOWED or"
+                + " LOADOUT_SLOT_NOT_ASSIGNABLE. Without: LOADOUT_PAINT_NOT_OF_SHIP_TYPE."),
     @ApiResponse(responseCode = "404", description = "The caller has no such loadout."),
     @ApiResponse(
         responseCode = "409",

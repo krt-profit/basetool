@@ -151,6 +151,22 @@ class P4kImportServiceSeedingTest {
   }
 
   @Test
+  void aSeededShip_isStillLed_whileNobodyKnowsItsPlayability() {
+    ShipType seeded = new ShipType();
+    seeded.setName("Seeded AI Hornet");
+    seeded.setClassName(P4kTestCatalogues.AI_SHIP_CLASS);
+    seeded.setSourceSystems(GameItemSourceSystem.P4K);
+    shipTypeRepository.save(seeded);
+    ObjectNode root = P4kTestCatalogues.tree();
+    P4kReducedRecords.ship(root, P4kTestCatalogues.AI_SHIP).put("playability", "crew");
+
+    runs.apply(P4kTestCatalogues.bytes(root), false);
+
+    assertThat(seeded.getP4kUuid()).isEqualTo(P4kTestCatalogues.AI_SHIP);
+    assertThat(hasCase(P4kTestCatalogues.AI_SHIP, P4kReviewReason.SEEDED_NOT_CREATABLE)).isFalse();
+  }
+
+  @Test
   void anUnknownPlayability_readsAsNull_andAnUnnamedItemIsOnlyCounted() {
     ObjectNode root = P4kTestCatalogues.tree();
     P4kReducedRecords.item(root, P4kTestCatalogues.SPECIAL_ITEM).put("playability", "crew");

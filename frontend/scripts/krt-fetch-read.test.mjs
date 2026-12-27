@@ -247,10 +247,33 @@ await test('a page rendered as a gate page keeps the browser where it is', async
     assert.deepEqual(h.navigations, []);
 });
 
+await test('only a gate that takes the browser over calls onGate', async () => {
+    const gates = [];
+    const answers = {
+        login: reply(401, '{}', { ...JSON_TYPE, 'X-Reauthenticate': '/oauth2/login' }),
+        terms: reply(403, '', { 'X-Terms-Acceptance-Required': '/terms' }),
+        redirected: reply(200, '<html></html>', {}, true),
+        ok: reply(200, '{}', JSON_TYPE),
+    };
+    for (const [name, answer] of Object.entries(answers)) {
+        await harness([answer]).krtFetch.get('/x', { onGate: () => gates.push(name) });
+    }
+    assert.deepEqual(gates, ['login', 'terms']);
+});
+
 await test('a redirected answer is refused, not parsed', async () => {
     const h = harness([reply(200, '<html>login</html>', { 'Content-Type': 'text/html' }, true)]);
     assert.equal(await h.krtFetch.get('/a'), null);
     assert.deepEqual(h.navigations, []);
+});
+
+await test('a refused read names how long to wait', async () => {
+    const h = harness([
+        reply(429, '{"code":"RATE_LIMIT_EXCEEDED"}', { ...JSON_TYPE, 'Retry-After': '42' }),
+        reply(500, '{}', JSON_TYPE),
+    ]);
+    await assert.rejects(h.krtFetch.getJson('/a'), { status: 429, retryAfter: 42 });
+    await assert.rejects(h.krtFetch.getJson('/a'), { status: 500, retryAfter: null });
 });
 
 await test('getJson parses a 2xx JSON answer and asks for JSON', async () => {
@@ -454,6 +477,20 @@ await test('failed success callbacks expose saved data and never resend the muta
         assert.equal(h.errors.length, 1);
         assert.equal(submitter.disabled, false);
     }
+});
+
+await test('a write sends the caller headers and lets none replace its own', async () => {
+    const h = harness([reply(200, '{}', JSON_TYPE)]);
+    await h.krtFetch.write({
+        url: '/save',
+        method: 'POST',
+        payload: {},
+        headers: { 'X-Flight-Device': 'PHONE', 'X-Requested-With': 'other' },
+    });
+    const { headers } = h.calls[0].init;
+    assert.equal(headers['X-Flight-Device'], 'PHONE');
+    assert.equal(headers['X-Requested-With'], 'XMLHttpRequest');
+    assert.equal(headers['Content-Type'], 'application/json');
 });
 
 await test('rejected error callbacks are reported and do not suppress default handling', async () => {

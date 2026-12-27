@@ -87,10 +87,11 @@ final class P4kItemStatExtractor {
    */
   @NotNull
   static Reading read(@Nullable P4kItemStats stats, @NotNull P4kRecordCorrections corrections) {
+    Map<BlueprintStatProperty, Double> values = extract(stats);
     Reading reading =
         new Reading(
-            extract(stats),
-            origins(stats),
+            values,
+            origins(stats, values.keySet()),
             unstated(stats),
             EnumSet.noneOf(BlueprintStatProperty.class));
     if (stats == null) {
@@ -142,15 +143,17 @@ final class P4kItemStatExtractor {
    * value is read from (REQ-P4K-085).
    *
    * @param stats the item's {@code stats}, may be {@code null}
-   * @return property to origin, for exactly the properties {@link #extract} returns
+   * @param properties the properties the stats have a value for
+   * @return property to origin, for exactly those properties
    */
   @NotNull
-  static Map<BlueprintStatProperty, P4kValueOrigin> origins(@Nullable P4kItemStats stats) {
+  private static Map<BlueprintStatProperty, P4kValueOrigin> origins(
+      @Nullable P4kItemStats stats, @NotNull Set<BlueprintStatProperty> properties) {
     Map<BlueprintStatProperty, P4kValueOrigin> origins = new EnumMap<>(BlueprintStatProperty.class);
     if (stats == null) {
       return origins;
     }
-    for (BlueprintStatProperty property : extract(stats).keySet()) {
+    for (BlueprintStatProperty property : properties) {
       origins.put(property, originOf(property, stats));
     }
     return origins;
@@ -182,6 +185,66 @@ final class P4kItemStatExtractor {
       }
     }
     return unstated;
+  }
+
+  /**
+   * Whether the value a correction gives a property is certain: every source of the value can be
+   * read, is stated completely or is corrected. Only a weapon's damage and fire rate have several.
+   *
+   * @param property the property a correction reaches
+   * @param stats the item's corrected stats
+   * @param corrections the corrections of the item
+   * @return {@code false} when an unreadable source could change the value
+   */
+  static boolean isKnown(
+      @NotNull BlueprintStatProperty property,
+      @NotNull P4kItemStats stats,
+      @NotNull P4kRecordCorrections corrections) {
+    if (property == BlueprintStatProperty.WEAPON_DAMAGE) {
+      return isProjectileDamageKnown(stats, corrections)
+          && (BlueprintStatValues.isStored(projectileDamage(stats)) || isBeamKnown(stats));
+    }
+    return property != BlueprintStatProperty.WEAPON_FIRE_RATE
+        || isReadable(stats, P4kStatSource.WEAPON_ACTIONS)
+        || fireActions(stats.weapon()).findFirst().map(FireAction::fireRate).isPresent();
+  }
+
+  private static boolean isProjectileDamageKnown(
+      @NotNull P4kItemStats stats, @NotNull P4kRecordCorrections corrections) {
+    if (corrections.replace(P4kItemStatPlaces.PROJECTILE_DAMAGE)) {
+      return true;
+    }
+    P4kItemStats.Weapon weapon = stats.weapon();
+    P4kItemStats.Ammo ammo = weapon == null ? null : weapon.ammo();
+    return !stats.lacks(P4kStatGap.WEAPON_AMMO)
+        && isReadable(stats, P4kStatSource.AMMO_SELECTIONS)
+        && (isReadable(stats, P4kStatSource.AMMUNITION)
+            || (ammo != null && isComplete(ammo.damage())));
+  }
+
+  private static boolean isBeamKnown(@NotNull P4kItemStats stats) {
+    return isReadable(stats, P4kStatSource.WEAPON_ACTIONS)
+        || fireActions(stats.weapon())
+            .findFirst()
+            .filter(action -> MINING_BEAM.equals(action.hitType()))
+            .filter(action -> isComplete(action.damagePerSecond()))
+            .isPresent();
+  }
+
+  private static boolean isReadable(@NotNull P4kItemStats stats, @NotNull P4kStatSource source) {
+    return !stats.isUnreadable(EnumSet.of(source));
+  }
+
+  private static boolean isComplete(@Nullable DamageByType damage) {
+    return damage != null
+        && Stream.of(
+                damage.physical(),
+                damage.energy(),
+                damage.distortion(),
+                damage.thermal(),
+                damage.biochemical(),
+                damage.stun())
+            .allMatch(Objects::nonNull);
   }
 
   /**

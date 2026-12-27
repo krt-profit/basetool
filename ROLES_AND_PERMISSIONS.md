@@ -413,7 +413,7 @@ Every hangar mutation in this table — by the owner, by an admin on another mem
 
 ³ Backend only: the one UI control that calls it (`/ship-data`, „Alle unfitted") is `hasRole('ADMIN')` in the frontend, so an Officer has no button for it.
 
-² The unit tab „Org-Einheit <Kürzel>" of the hangar (a page of its own called „Org-Einheitsübersicht" until 2026-10-03, „Staffelübersicht" before that) spans **all** visible org units: without an actively pinned unit a Member sees the ships of all their own Staffeln and SKs, a Bereichsleitung additionally those of the subordinate units of their Bereich (REQ-ORG-015), and an OL member **every** ship in the system — including the ownerless ships of members entirely without an org unit (`owningOrgUnit == null`); this OL extension is read-only and limited to this one overview (ADR-0048). With a pinned unit the overview shows only that unit for every caller. The per-ship breakdown (owner/location/fitted, the chevron that opens a ship type's owner rows) needs officer reach in the ship's owning unit (REQ-SEC-015; Admin sees all) — a caller without it sees only the counters and the readiness bar. Held concept ships count in no type row; everyone who sees the tab sees them in the box „Nicht flugbereit" below the type table, whose owner rows take the same officer reach (REQ-HANGAR-001, -003). A loaner counts as a ship of its type in its own org unit; its owner row, under the same officer reach, carries the chip „Loaner" and never names the type that grants it.
+² The unit tab „Org-Einheit <Kürzel>" of the hangar (a page of its own called „Org-Einheitsübersicht" until 2026-10-03, „Staffelübersicht" before that) spans **all** visible org units: without an actively pinned unit a Member sees the ships of all their own Staffeln and SKs, a Bereichsleitung additionally those of the subordinate units of their Bereich (REQ-ORG-015), and an OL member **every** ship in the system — including the ownerless ships of members entirely without an org unit (`owningOrgUnit == null`); this OL extension is read-only and holds for two reads only, this overview and the reputation tab „Org-Einheit“ (REQ-REP-007, ADR-0048). With a pinned unit the overview shows only that unit for every caller. The per-ship breakdown (owner/location/fitted, the chevron that opens a ship type's owner rows) needs officer reach in the ship's owning unit (REQ-SEC-015; Admin sees all) — a caller without it sees only the counters and the readiness bar. Held concept ships count in no type row; everyone who sees the tab sees them in the box „Nicht flugbereit" below the type table, whose owner rows take the same officer reach (REQ-HANGAR-001, -003). A loaner counts as a ship of its type in its own org unit; its owner row, under the same officer reach, carries the chip „Loaner" and never names the type that grants it.
 
 ### 3.2a Data protection: export, erasure, name search (REQ-SEC-058/060/061/062)
 
@@ -921,6 +921,10 @@ OL seat (REQ-ROLE-005) does not count.
 | Cancel an aUEC order of one's **direct** units through an approved connected application (`POST /exchange/v1/job-orders/{id}/cancel` → `/api/v1/exchange/job-orders/{id}/cancel`, capability `exchange.joborders.write`, REQ-OXCH-005/-006) — every member who gave that consent, while both job-order switches are on, on an open or in-progress aUEC order in one's job-order set whose requesting unit one directly belongs to and is a Logistician of (the rule of the create), and only before the order's first accepted money operation; never as a writer of the responsible unit, never on a MATERIAL or ITEM order, never through the leadership cascade alone or the `ADMIN` role; no reopen through a client. No client is granted a job-order scope | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Change the target of an aUEC order of one's **direct** units through an approved connected application (`POST /exchange/v1/job-orders/{id}/target` → `/api/v1/exchange/job-orders/{id}/target`, capability `exchange.joborders.write`, REQ-OXCH-005/-007) — every member who gave that consent, while both job-order switches are on, on an open or in-progress aUEC order in one's job-order set whose requesting unit one directly belongs to and is a Logistician of (the rule of the create), raising or lowering it, but only to an amount above the order's net handover, so it never completes or reopens the order; never as a writer of the responsible unit, never on a MATERIAL or ITEM order, never through the leadership cascade alone or the `ADMIN` role; a completed order's target changes only in the Basetool. No client is granted a job-order scope | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Change the comment of an aUEC order of one's **direct** units through an approved connected application (`POST /exchange/v1/job-orders/{id}/comment` → `/api/v1/exchange/job-orders/{id}/comment`, capability `exchange.joborders.write`, REQ-OXCH-005/-008) — every member who gave that consent, while both job-order switches are on, on an aUEC order in one's job-order set that is not cancelled and whose requesting unit one directly belongs to and is a Logistician of (the rule of the create); the comment alone, never the contact; never as a writer of the responsible unit, never on a MATERIAL or ITEM order, never through the leadership cascade alone or the `ADMIN` role. No client is granted a job-order scope | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Compute trade routes through an approved connected application (`GET /exchange/v1/trade-routes/catalog`, `…/settings`, `POST …/jobs/search`, `GET …/jobs/{id}`, `POST …/jobs/open-saved`, `POST …/jobs/open-shared`, `POST …/jobs/replan`, `POST …/jobs/optimise`, `POST …/jobs/candidates`, `POST …/jobs/alternatives`, `POST …/jobs/{id}/stop` → `/api/v1/exchange/trade-routes/…`, capability `exchange.traderoutes.plan`, for a saved route `exchange.traderoutes.read` as well, REQ-TXCH-007…016) — every member who gave that consent and holds `KRT_MEMBER` or `ADMIN`, while the route tool is on; the web's own services with the web's validation and budget; a job is visible only to its member through the client that started it, anyone else gets `404 TRADE_ROUTE_JOB_EXPIRED`; a hangar ship in the ship list also needs `exchange.hangar.read` and counts with its default loadout; at most 300 job starts per client, member and UTC day | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Read and keep one's **own** saved trade routes through an approved connected application (`GET /exchange/v1/trade-routes/saved-routes`, `GET …/{id}` with `exchange.traderoutes.read`; `POST …/saved-routes`, `POST …/{id}/label`, `…/content`, `…/delete` with `exchange.traderoutes.write` → `/api/v1/exchange/trade-routes/saved-routes…`, REQ-TXCH-017) — every member who gave that consent and holds `KRT_MEMBER` or `ADMIN`, while the route tool is on; own routes only, at most 50, saved only from a job of the same client; a route in which one of the member's stored loadouts counts is listed without figures and is neither readable nor changeable (`403 SCOPE_MISSING`); saves, changes and deletions are audited with the client | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Fly one's **own** trade route through an approved connected application (`GET /exchange/v1/trade-routes/flight`, `…/flight/history` and the `POST` writes below them with `exchange.traderoutes.fly` → `/api/v1/exchange/trade-routes/flight…`, REQ-TXCH-018) — every member who gave that consent and holds `KRT_MEMBER` or `ADMIN`, while the route tool is on; the one personal flight the web shows too, started only from a job of the same client and never replacing a running one; a flight in which one of the member's stored loadouts counts is closed (`403 SCOPE_MISSING`) and its history entry has no figures; an edit in flight also needs `exchange.traderoutes.plan` | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Read the stop ratings and report stops through an approved connected application (`GET /exchange/v1/trade-routes/stop-ratings`, `GET …/mine` with `exchange.stopratings.read`; `POST …/stop-ratings/reports`, `POST …/reports/{id}/delete` with `exchange.stopratings.write` → `/api/v1/exchange/trade-routes/stop-ratings…`, REQ-TXCH-017) — every member who gave that consent and holds `KRT_MEMBER` or `ADMIN`, while the route tool is on; the aggregates name nobody, only one's **own** reports are listed and deletable; the client id is stored as a report's origin and shown nowhere, and no audit row is written | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Open one booking request's page (`/bank/requests/{id}`, `GET /api/v1/bank/org-units/requests/{id}`, REQ-BANK-068) — its requester, the bank staff who see its account and its approvers; anyone else gets `404` | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Exchange client registry, the global exchange switch and the bank switch (`/api/v1/connected-apps/admin/clients/**`, `/api/v1/connected-apps/admin/settings`, `…/settings/bank`, REQ-XCH-003, REQ-BXCH-006) — register, edit, suspend and activate approved clients (third-party programs and the SC Extractor), see each client's connected members and last activity (`…/exchange-clients/usage`); audited as „Verbundene Anwendungen“; the web page is *Administration → Verbundene Anwendungen* (`/admin/exchange-clients`) | ❌ | ❌ | ❌ | ❌ | ✅ |
 | The two job-order switches of the exchange (`/api/v1/connected-apps/admin/settings/job-orders`, `…/settings/job-order-writes`, REQ-OXCH-009) — switch job orders as a whole, or only their writes, on or off for connected applications; both start off, each has its own version; audited as „Verbundene Anwendungen“ and announced to the admins; on the same web page (*Administration → Verbundene Anwendungen*) | ❌ | ❌ | ❌ | ❌ | ✅ |
@@ -943,7 +947,8 @@ OL seat (REQ-ROLE-005) does not count.
 > records who *did* something stays where it happened (REQ-SEC-046), the Discord identity is
 > re-linked in Keycloak, and the duplicate's row **and** its Keycloak user are removed. It refuses
 > rather than guesses: self-consolidation, the acting admin's own account, a target that is not
-> active, a target carrying a *different* Discord identity, two bank ledgers, or a stale version are
+> active, a target carrying a *different* Discord identity, two bank ledgers, a settled operation both
+> accounts have a part in, or a stale version are
 > each a `409`. While the duplicate is still `PENDING` the approval queue's cheaper „Verknüpfen“
 > (REQ-SEC-026) does the same job in one click and without a belongings move — this action exists
 > because approving the row takes that one away.
@@ -1256,10 +1261,11 @@ of the selection (ADR-0329, REQ-PUR-023).
 
 > **Partly implemented** ([`trade-routes.md`](docs/specs/trade-routes.md), REQ-TRADE-165…168). Built so
 > far: the switch with its state read, the data jobs, the pages `/trade-routes`,
-> `/trade-routes/routes` and `/trade-routes/code/{code}` with route jobs, the own stop overheads, saved
-> routes and shares, and, without a page of their own, the stop ratings. The other rows below are the
-> target the implementing slices pin in the authorization golden (`authorization-matrix.txt`,
-> REQ-SEC-074).
+> `/trade-routes/routes`, `/trade-routes/unit/{id}` and `/trade-routes/code/{code}` with route jobs, the
+> own stop overheads, saved routes, shares, unit routes, the routes of missions with their tab and the
+> operation's list, the stop ratings, and personal flights with their full-screen view, the bar on every
+> page and the tab „Meine Flüge". The other rows below are the target the implementing slices pin in the
+> authorization golden (`authorization-matrix.txt`, REQ-SEC-074).
 
 The route tool (`/trade-routes/...`, group „Handel", and the exchange family
 `/exchange/v1/trade-routes/**`) is off until an admin sets `traderoutes.enabled` on
@@ -1281,7 +1287,8 @@ data; stop ratings are anonymous to everyone, admins included.
 | Save into a unit's list, edit and delete own entries | — | ✅ | ✅ | — | — | — | ✅ ¹ |
 | Edit and delete every entry of a unit's list | — | — | ✅ | — | — | — | ✅ ¹ |
 | Read a mission's routes, watch a mission flight (`canSeeMission`) | — | — | — | ✅ | ✅ | ✅ | ✅ ¹ |
-| Add, edit, reorder, remove mission routes, set the fleet, adopt a plan (`canManageMission`) | — | — | — | — | ✅ | — | ✅ ¹ |
+| Read the routes of an operation's missions (`canSeeOperation`, and `canSeeMission` per mission) | — | — | — | ✅ | ✅ | ✅ | ✅ ¹ |
+| Add, edit, reorder, remove mission routes, set the fleet, adopt a plan (`canSeeMission` and `canManageMission`) | — | — | — | — | ✅ | — | ✅ ¹ |
 | Fly and edit a mission flight | — | — | — | — | ✅ | ✅ | ✅ ¹ |
 | Abandon a mission flight, write it back into the mission route | — | — | — | — | ✅ | — | ✅ ¹ |
 | Fly a personal flight, read and delete own flight history | ✅ (own) | ✅ (own) | ✅ (own) | ✅ (own) | ✅ (own) | ✅ (own) | ✅ (own) |
@@ -1298,12 +1305,13 @@ are documented exceptions (REQ-TRADE-170…175).
 
 ### 3.16 Sternenkarte (starmap, REQ-MAP-\*)
 
-> **In progress** ([`starmap.md`](docs/specs/starmap.md), REQ-MAP-007, REQ-MAP-020, REQ-MAP-035). Built so
-> far: opening `/starmap`, reading the map objects, details, trade, shops and stock
-> (`/starmap/overview`, `/starmap/systems/{id}`, `/starmap/places/{id}/**`, `GET /api/v1/starmap/**`,
-> `isAuthenticated()`, the stock scoped by each source's page), searching, measuring
+> **Implemented** ([`starmap.md`](docs/specs/starmap.md), REQ-MAP-007, REQ-MAP-020, REQ-MAP-035):
+> opening `/starmap`, reading the map objects, details, trade, shops and stock
+> (`/starmap/overview`, `/starmap/shown`, `/starmap/systems/{id}`, `/starmap/objects`,
+> `/starmap/places/**`, `/starmap/matches/{stock,commodity,item}`, `GET /api/v1/starmap/**`,
+> `isAuthenticated()`, the stock scoped by each source's page), searching, filtering, measuring
 > (`/starmap/measurements/**`, `/api/v1/starmap/measurements/**`, `isAuthenticated()`, with the
-> caller's own ships and the offered ship types), and `/admin/starmap`. The filters are the target.
+> caller's own ships and the offered ship types), and `/admin/starmap`.
 
 | Action | Any signed-in member | Unit member | Admin |
 |:---|:---|:---|:---|
@@ -1322,8 +1330,22 @@ show it. ² Also the `Catalogue Curator`, as today (REQ-SEC-095).
 > **In progress** ([`hangar-loadouts.md`](docs/specs/hangar-loadouts.md),
 > [`loadout-calculator.md`](docs/specs/loadout-calculator.md)). Built: the owner creates, reads, equips,
 > copies, renames, links, activates, calculates and deletes the loadouts of an own ship, moves its parts between slots and writes private notes on them
-> (`/api/v1/loadouts/**`, `isAuthenticated()`,
-> the caller from the token); another member's ship or loadout answers `404`. Every signed-in member looks
+> (`/api/v1/loadouts/**`, the page `/hangar/ships/{shipId}/loadouts`, `isAuthenticated()`,
+> the caller from the token); another member's ship or loadout answers `404`. The owner shares an own
+> loadout by code and ends the share (`/api/v1/loadouts/{loadoutId}/share`, `isAuthenticated()`), and an
+> admin lists, sets and lifts sharing bans (`/api/v1/loadouts/sharing-bans`, `ADMIN`). Every signed-in member with the code reads a shared loadout
+> and takes it over onto an own ship of the same type (`/api/v1/loadouts/shared`, the page `/loadouts/code/{code}`, `isAuthenticated()`);
+> only an admin reads the owner there. The same member may report it
+> (`/api/v1/loadouts/shared/reports`, `isAuthenticated()`); an admin lists and closes the reports and ends
+> any share (`/api/v1/loadouts/reported-shares`, `ADMIN`). An admin reads the loadouts of a member without
+> anything about notes and deletes one (`/api/v1/loadouts/members/{memberId}/**`, in the member hangar, `ADMIN`). Officer reach in a ship's unit reads its active loadout
+> without name, link, acquisition and notes (`/api/v1/loadouts/unit-ships/**`, `HANGAR_READ`, `HANGAR_WRITE` or `ADMIN`).
+> Managers and registered participants of an open mission read the loadouts of its assigned ships in the same way
+> (`/api/v1/loadouts/missions/{missionId}/**`, `isAuthenticated()`, `404` for everyone else). The owner reports a wrong value of an own loadout
+> (`/api/v1/loadouts/{loadoutId}/value-reports`, `isAuthenticated()`), and an admin lists and closes these
+> reports (`/api/v1/loadouts/reported-values`, `ADMIN`), both on the page `/admin/loadout-reports`. The owner of a ship on a mission's roster chooses its loadout for the
+> mission (`/api/v1/missions/{missionId}/units/{unitId}/loadout`, `isAuthenticated()`); a unit without a ship
+> of the caller answers `404`, for managers and admins as well. Every signed-in member looks
 > up a share code (`/api/v1/share-codes/lookup`, `isAuthenticated()`, 30 a minute per member,
 > REQ-TRADE-090). The other rows are the
 > target the implementing slices pin in the authorization golden (`authorization-matrix.txt`,
@@ -1529,15 +1551,15 @@ einbuchen“ only for `LOGISTICIAN`, „Administration öffnen“ only for `ADMI
 | Blueprint-Verfügbarkeit (`/blueprint-overview`) | `isAuthenticated()` (backend `canAccessBlueprintOverview`) | if `canAccessBlueprintOverview` |
 | Materialien, Material-Übersicht, Profitberechnung (`/materials/**`, `/materials/profit-calculation`) | `isAuthenticated()`; profit calculation `KRT_MEMBER`/`ADMIN` | always |
 | Mein Inventar, Meine Blueprints (`/personal-inventory/**`), Ruf with both tabs „Mein Ruf“ · „Org-Einheit“ (`/reputation/**`) | `isAuthenticated()` | always, „Mein Ruf“ in the personal menu („Persönlich“) of the drawer’s user row; the tab „Org-Einheit“ through quick search |
-| Sternenkarte (`/starmap`, `/starmap/overview`, `/starmap/systems/{id}`, REQ-MAP-035) | `isAuthenticated()`; read-only | none yet |
 | Routenplaner, Routen (`/trade-routes`, `/trade-routes/routes`, `/trade-routes/code/{code}`, REQ-TRADE-165) | `KRT_MEMBER`/`ADMIN` while `traderoutes.enabled` is on; off = 404 | with the same gate: „Routenplaner" in the group „Handel", „Routen" through quick search |
+| Sternenkarte (`/starmap`, `/starmap/overview`, `/starmap/shown`, `/starmap/systems/{id}`, `/starmap/objects`, `/starmap/places/**`, `/starmap/matches/{stock,commodity,item}`, REQ-MAP-035) | `isAuthenticated()`; read-only, the stock scoped by each source's page (REQ-MAP-020) | always |
 | Star-Citizen-Links (`/sc-links`, REQ-UI-025) | `isAuthenticated()`; read-only | always, as a link in the footer |
 | Leitung (`/organisation/leitung`) | `@officerSurfaceGate.canOpenLeitung()` (page and every write proxy) | tab „Leitung" of Meine Einheit, if `canOpenLeitung` |
 | Meine Einheit → Bank (`/org-unit-bank/**`) | member-or-above | link „Meine Einheit" in the Staffel group for `ADMIN`/`LOGISTICIAN`/`MISSION_MANAGER`/`KRT_MEMBER` |
 | Bank-Dashboard, Bankverwaltung, Anträge (`/bank`, `/bank/manage`, `/bank/requests`, `/bank/accounts/{id}`, `/bank/holders/{id}`) | `BANK_EMPLOYEE` | `BANK_EMPLOYEE` |
 | Berechtigungen (`/bank/grants`) | `BANK_MANAGEMENT` | `BANK_MANAGEMENT` |
 | Mitgliederverwaltung (`/members/**`) and every other `/admin/**` page — Spezialkommandos, Organisationsstruktur, Informationen, Nutzungsbedingungen, Missionsdaten, Material-Aliase, Blueprints, Standard-Blueprints, UEX-Daten, Loaner-Matrix, Bank-Administration, Audit-Logs, Systemeinstellungen, Handelsrouten, Notification rules, Sync-Berichte, Discord-Registrierungen, Löschanträge, Personensuche, Pers. Inventar/Blueprints (Admin), the member tabs (`/admin/members/{id}/…`: Hangar, Home Location, Ruf) | `hasRole('ADMIN')` | `ADMIN`, in the drawer’s administration mode |
-| Orte, Materialien, P4K-Import (report and review; the import panels `ADMIN`), P4K-Korrekturen (palette and the P4K import tabs), Sternenkarte, Shops, Fraktionen, Items (`/admin/locations`, `/admin/materials`, `/admin/p4k-import`, `/admin/p4k-corrections`, `/admin/starmap`, `/admin/shops`, `/admin/factions`, `/admin/items`) | `CAN_CORRECT_CATALOGUE` (`ADMIN` or `CATALOGUE_CORRECT`, REQ-SEC-095) | `ADMIN` or `CATALOGUE_CURATOR`, in the drawer’s administration mode |
+| Orte, Materialien, P4K-Import (report and review; the import panels `ADMIN`), P4K-Korrekturen (palette and the P4K import tabs), Sternenkarte verwalten, Shops, Fraktionen, Items (`/admin/locations`, `/admin/materials`, `/admin/p4k-import`, `/admin/p4k-corrections`, `/admin/starmap`, `/admin/shops`, `/admin/factions`, `/admin/items`) | `CAN_CORRECT_CATALOGUE` (`ADMIN` or `CATALOGUE_CORRECT`, REQ-SEC-095) | `ADMIN` or `CATALOGUE_CURATOR`, in the drawer’s administration mode |
 | Schiffsdaten (`/ship-data`) | page `isAuthenticated()`; the visibility and concept-ship writes `CAN_CORRECT_CATALOGUE`; the reset and the loaner sources `ADMIN` | tab „Schiffskatalog" of Hangar for every member; `ADMIN` in the drawer’s administration mode |
 | Terms acceptance (`/terms/accept`), waiting page (`/pending-approval`) | `isAuthenticated()`; reached by redirect, not navigation | — |
 

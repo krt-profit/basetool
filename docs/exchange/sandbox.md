@@ -130,8 +130,8 @@ Run them from the repository root. `up` pulls the public sandbox images, starts 
 until every service is healthy and applies the seed; with the images already pulled it takes about
 a minute. `reset` is `down` followed by `up`. `down` removes the containers **and the volumes**, so
 the next start is a clean sandbox. `up` on a running sandbox keeps its data and applies the seed
-again, which adds nothing that is already there but turns the exchange, bank and job-order
-switches back on and moves the closing day of the seeded cancelled order along.
+again, which adds nothing that is already there but turns the exchange, bank, job-order
+and route-tool switches back on and moves the closing day of the seeded cancelled order along.
 
 To build the images from your checkout instead, add `--build` (Linux, macOS) or `-Build`
 (Windows). The first build takes several minutes. Locally built images are tagged `local`. They are
@@ -446,6 +446,9 @@ exchange off. The gateway sees a change within about 5 seconds.
   `503 JOB_ORDER_EXCHANGE_DISABLED` or `503 JOB_ORDER_WRITES_DISABLED`. To see those refusals,
   switch them off as `sandbox-admin` under *Job orders in the data exchange* and *Job-order changes
   in the data exchange* on the client registry page.
+- **The route tool is on.** The [trade-route](resources/trade-routes.md) routes answer instead of
+  `404 TRADE_ROUTES_DISABLED`. The sandbox holds no UEX prices, so its catalogue is all but empty
+  and a search completes without a route: enough to build the job handling against.
 
 ## Test scenarios
 
@@ -899,10 +902,12 @@ issue at [krt-profit/basetool][issues]. Never attach a credential of anything bu
 - **No e-mail.** Neither the Basetool nor Keycloak sends mail.
 - **No production data.** No member, ship or blueprint of the real organisation, and no catalogue
   import: only the [seeded data](#seeded-data) and what you write.
-- **No `HANGAR_LOANERS_BUSY` on demand.** A ship or loaner change set answers it only while a
-  catalogue update holds the member's loaners for longer than 1.5 seconds, and the sandbox's
-  catalogue updates finish well within that. Handle it as [errors](errors.md#request-errors)
-  describes: retry the same request under the same key after a few seconds.
+- **No `HANGAR_LOANERS_BUSY` on demand.** A ship or loaner change set or a home-location choice
+  answers it only while another change locks the member's ships and loaners for longer than
+  1.5 seconds, and the sandbox's changes finish well within that. The same holds for the
+  `PESSIMISTIC_LOCK` of a home-location choice behind a patch change. Handle both as
+  [errors](errors.md#request-errors) describes: retry the same request under the same key after a few
+  seconds.
 - **One global switch, as in production.** The exchange switch turns the whole exchange off for
   every client and member; the seed turns it on. It is not a per-client setting — suspending a
   client is.

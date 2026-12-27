@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.traderoute.api;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.UUID;
+import lombok.With;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -39,8 +40,18 @@ public record RouteJobShip(
     @NotNull UUID shipTypeId,
     @Nullable UUID hangarShipId,
     int plannedScu,
-    @NotNull RouteShipValues values,
+    @With @NotNull RouteShipValues values,
     @Nullable RouteJobLoadout loadout) {
+
+  /**
+   * Leaves out which drive the route counts with.
+   *
+   * @return the same ship without its drive
+   */
+  @NotNull
+  public RouteJobShip withoutDrive() {
+    return withValues(values.withDrive(null));
+  }
 
   /**
    * Names its quantum drive.

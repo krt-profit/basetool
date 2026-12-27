@@ -27,6 +27,7 @@ import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapObjectFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapPlaceReader;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.MapShopFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapShopItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapShopReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapShopStock;
@@ -66,7 +67,8 @@ class StarmapShopServiceTest {
           new StarmapProperties(
               new StarmapProperties.Grouping(100_000),
               new StarmapProperties.Measure(10, 60),
-              new StarmapProperties.Shops(30)),
+              new StarmapProperties.Shops(30),
+              new StarmapProperties.Filter(120)),
           Clock.fixed(NOW, ZoneOffset.UTC));
 
   private MapObjectFacts place;
@@ -89,6 +91,44 @@ class StarmapShopServiceTest {
     assertThat(shops.read(place.id()).orElseThrow().shops())
         .extracting(StarmapShopDto::name, StarmapShopDto::itemCount)
         .containsExactly(tuple("Arms desk", 12), tuple("Empty desk", 0), tuple("Pumps", null));
+  }
+
+  @Test
+  @DisplayName("shops without items fold into one row per name and kind, one with items never")
+  void shopsWithoutItemsFold() {
+    MapShopFacts stocked = shop("HDShowcase", null);
+    place =
+        MapObjectFixture.object("Manmade", "Everus")
+            .linked()
+            .withShops(
+                List.of(
+                    shop("CryAstro Resupply All", null),
+                    stocked,
+                    shop("CryAstro Resupply All", null),
+                    shop("HDShowcase", null),
+                    shop("CryAstro Resupply All", "SERVICE"),
+                    shop("CryAstro Resupply All", null)))
+            .facts();
+    when(places.facts(place.id())).thenReturn(Optional.of(place));
+    when(reader.itemCounts(any())).thenReturn(Map.of(stocked.id(), 7));
+
+    List<StarmapShopDto> rows = shops.read(place.id()).orElseThrow().shops();
+
+    assertThat(rows)
+        .extracting(
+            StarmapShopDto::name,
+            StarmapShopDto::kind,
+            StarmapShopDto::itemCount,
+            StarmapShopDto::shopCount)
+        .containsExactlyInAnyOrder(
+            tuple("CryAstro Resupply All", null, 0, 3),
+            tuple("CryAstro Resupply All", "SERVICE", 0, 1),
+            tuple("HDShowcase", null, 7, 1),
+            tuple("HDShowcase", null, 0, 1));
+    assertThat(rows).extracting(StarmapShopDto::name).isSorted();
+    assertThat(rows.stream().mapToInt(StarmapShopDto::shopCount).sum())
+        .as("the rows stand for as many shops as the tab counts")
+        .isEqualTo(StarmapShop.at(place).size());
   }
 
   @Test
@@ -120,6 +160,10 @@ class StarmapShopServiceTest {
   private static MapShopItem item(
       @Nullable Double buyPrice, @Nullable Double sellPrice, @Nullable Instant reportedAt) {
     return new MapShopItem(UUID.randomUUID(), "Gun", null, buyPrice, sellPrice, reportedAt);
+  }
+
+  private static MapShopFacts shop(String name, @Nullable String kind) {
+    return new MapShopFacts(UUID.randomUUID(), name, name, kind, null);
   }
 
   private static MapTerminalFacts terminal(String name, MapTerminalKind kind) {

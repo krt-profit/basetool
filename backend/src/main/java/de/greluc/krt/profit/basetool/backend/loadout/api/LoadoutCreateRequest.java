@@ -35,9 +35,9 @@ public record LoadoutCreateRequest(
     @NotBlank @Size(max = LoadoutLimits.MAX_NAME) String name,
     @Nullable @ErkulLink String erkulUrl) {
 
-  /** Strips both texts. */
+  /** Strips and composes both texts. */
   public LoadoutCreateRequest {
-    name = StringNormalization.trimToNull(name);
-    erkulUrl = StringNormalization.trimToNull(erkulUrl);
+    name = StringNormalization.stripAndCompose(name);
+    erkulUrl = StringNormalization.stripAndCompose(erkulUrl);
   }
 }

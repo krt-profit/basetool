@@ -116,7 +116,8 @@ final class P4kShipCoverage implements P4kMatchRules<ShipType> {
     if (base != null && held != null && base.equals(groupOf(held))) {
       return true;
     }
-    return NOT_OWNED.contains(P4kClosedSet.parse(P4kShipPlayability.class, record.playability()));
+    return NOT_OWNED.contains(
+        P4kClosedSet.parse(P4kShipPlayability.class, record.playability().value()));
   }
 
   /**

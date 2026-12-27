@@ -47,8 +47,8 @@ import org.jetbrains.annotations.Nullable;
  *   <dt>{@code manufacturerGuid}
  *   <dd>the GUID of the manufacturer
  *   <dt>{@code playability}
- *   <dd>{@code player}, {@code ai}, {@code mission}, {@code special}, another value or {@code
- *       null}; read through {@link P4kClosedSet#parse} as a {@link P4kShipPlayability}
+ *   <dd>{@code player}, {@code ai}, {@code mission}, {@code special}, another value, or none with
+ *       the reason; read through {@link P4kClosedSet#parse} as a {@link P4kShipPlayability}
  *   <dt>{@code variantOf}
  *   <dd>the GUID of the base of the ship's variant group, absent for a base and an ungrouped ship
  *   <dt>{@code role}
@@ -73,19 +73,18 @@ import org.jetbrains.annotations.Nullable;
  *   <dd>the tags the vehicle requires of the items on its own ports (p4kx {@code
  *       requiredItemTags}), in the same form
  *   <dt>{@code cargoScu}
- *   <dd>the cargo capacity in SCU, a lower bound unless {@code cargoComplete} is {@code true}
- *   <dt>{@code cargoComplete}
- *   <dd>whether the catalogue states the cargo total complete ({@code cargo.scuComplete}), or
- *       {@code null} when it does not say
- *   <dt>{@code freight}
- *   <dd>the ship's freight capacity (REQ-P4K-031)
+ *   <dd>the normal cargo capacity in SCU: the complete freight, absent while the catalogue leaves
+ *       it open (REQ-P4K-031)
+ *   <dt>{@code cargo}
+ *   <dd>what the ship's cargo grids hold besides (REQ-P4K-031)
  *   <dt>{@code cargoContainerScu}
- *   <dd>the container sizes in SCU the ship's cargo grids take, ascending; empty for a ship without
- *       a grid that holds containers, absent when the catalogue cannot tell (REQ-P4K-104)
+ *   <dd>the container sizes in SCU the ship's freight grids take, ascending; empty for a ship
+ *       without a freight grid that holds containers, absent when the catalogue cannot tell
+ *       (REQ-P4K-104)
  *   <dt>{@code powerPools}
  *   <dd>the ship's power pools, or {@code null} when the catalogue lists none (REQ-P4K-119)
  *   <dt>{@code insurance}
- *   <dd>the insurance facts, or {@code null}
+ *   <dd>the insurance facts
  *   <dt>{@code fuel}
  *   <dd>the fuel capacity the import derives from the default loadout, {@link P4kShipFuel#UNSTATED}
  *       until it does
@@ -99,7 +98,7 @@ public record P4kShipDto(
     @Nullable P4kLocalisedText name,
     @Nullable P4kLocalisedText description,
     @NotNull P4kSourced<String> manufacturerGuid,
-    @Nullable String playability,
+    @NotNull P4kSourced<String> playability,
     @NotNull P4kSourced<String> variantOf,
     @Nullable P4kLocalisedText role,
     @Nullable P4kLocalisedText career,
@@ -111,10 +110,20 @@ public record P4kShipDto(
     @NotNull P4kSourced<List<String>> itemPortTags,
     @NotNull P4kSourced<List<String>> requiredItemTags,
     @NotNull P4kSourced<Double> cargoScu,
-    @Nullable Boolean cargoComplete,
-    @NotNull P4kShipFreight freight,
+    @NotNull P4kShipCargo cargo,
     @NotNull P4kSourced<List<Double>> cargoContainerScu,
     @Nullable P4kComponentValue<ShipPowerPools> powerPools,
-    @Nullable P4kShipInsurance insurance,
+    @NotNull P4kShipInsurance insurance,
     @With @NotNull P4kShipFuel fuel)
-    implements P4kRecord {}
+    implements P4kRecord {
+
+  /**
+   * Tells whether the ship is no variant of another one.
+   *
+   * @return {@code true} for a base and an ungrouped ship; {@code false} for a variant and for a
+   *     ship whose {@code variantOf} cannot be read
+   */
+  public boolean headsGroup() {
+    return variantOf.value() == null && variantOf.gap() != P4kGap.UNREADABLE;
+  }
+}

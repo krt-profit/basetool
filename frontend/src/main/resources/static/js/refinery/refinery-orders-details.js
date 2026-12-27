@@ -22,6 +22,7 @@
 import { showFrontendErrorToast, showKrtConfirm } from '/js/kernel/toast.js';
 import { resetUnsavedChanges } from '/js/kernel/unsaved-changes.js';
 import { krtModal } from '/js/kernel/krt-modal.js';
+import { isLockHeld } from '/js/kernel/krt-conflict.js';
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { ownerPickerError, refreshOwnerPicker } from '/js/kernel/krt-owner-picker.js';
 import { krtEvents } from '/js/kernel/event-delegation.js';
@@ -185,9 +186,11 @@ function _submitRefinery(options) {
     /**
      * @param {any} [_status] the HTTP status, or the network error on a transport failure
      * @param {any} [body] the parsed RFC 7807 problem body, if any
+     * @returns {boolean} false for a held entry, whose message the transport shows
      */
     function fail(_status, body) {
         if (options.onFailure) options.onFailure();
+        if (isLockHeld(body)) return false;
         showFrontendErrorToast(
             body && body.code === 'MISSION_PARTICIPANT_REQUIRED'
                 ? REFINERY_DETAIL_MSG.missionParticipantRequired
