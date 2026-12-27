@@ -413,7 +413,8 @@ qualities, its note and everything below it to another slot of the same loadout.
   had when the journal kept the state; a row without names shows the slot alone. The slot has the name of
   the loadout page, below the slots it sits in (REQ-LOADOUT-030); a slot the game no longer knows shows its
   path. It lists 100 at most and always the total. This holds for every loadout an undo sets back (REQ-LXCH-008). An admin's undo lists
-  none, since a loadout's name is the member's own text.
+  none: its run keeps the entries it skipped and the loadouts that came back inactive, not the parts that
+  were left out.
 
 **Acceptance**
 
