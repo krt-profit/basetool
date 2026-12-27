@@ -160,6 +160,11 @@ class TradeRoutesE2eTest {
         E2eSupport.navigate(list, STACK.baseUrl() + "/trade-routes/routes");
         planner.findRoute(page);
         PageLayout.assertTidyAt(page, WINDOW_HEIGHT, WINDOW_WIDTHS);
+        assertEquals(
+            page.locator("#route-ship-0-reserve").boundingBox().y,
+            page.locator("#route-ship-0-capital").boundingBox().y,
+            1,
+            "the fields beside each other stand on one line");
         page.locator("[data-testid='route-times']").click();
         assertThat(page.locator("#route-times-modal")).isVisible();
         PageLayout.assertTidyAt(page, WINDOW_HEIGHT, WINDOW_WIDTHS);
