@@ -219,10 +219,14 @@
             --chain-actions-height: calc(var(--touch-target) + var(--space-2) + var(--space-3));
         }
 
+        .map-section__actions--flight > .btn {
+            padding-inline: var(--space-2);
+        }
+
         .map-section__notice:not(:has(button)) {
             flex: 1 1 12rem;
             order: 1;
-            padding-block: 0;
+            padding: 0 var(--space-2);
             font-size: var(--fs-sm);
         }
     }
