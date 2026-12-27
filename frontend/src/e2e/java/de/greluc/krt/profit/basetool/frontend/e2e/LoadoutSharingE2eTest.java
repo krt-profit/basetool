@@ -340,8 +340,8 @@ class LoadoutSharingE2eTest {
         assertThat(openSlot(page, 0).getByTestId("loadout-note")).hasValue("Erst Schilde");
         assertNoSidewaysScroll(page);
 
-        openSlot(page, 0).getByTestId("loadout-note-delete").click();
-        confirm(page);
+        press(page, openSlot(page, 0).getByTestId("loadout-note-delete"));
+        press(page, page.locator(".krt-confirm-overlay .krt-confirm-ok"));
         assertThat(slot(page, 0).getByTestId("loadout-noted")).hasCount(0);
       } catch (RuntimeException | AssertionError failure) {
         E2eSupport.dump(page, "loadout-note");
