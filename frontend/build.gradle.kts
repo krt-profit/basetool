@@ -1120,6 +1120,22 @@ val testTableSort =
     )
   }
 
+val testMaterialsMatrixJs =
+  registerNodeScriptTest(
+    "testMaterialsMatrixJs",
+    "Regression tests for the price matrix: shown and last reported prices, rings, spread and keyboard (REQ-UI-014).",
+    "scripts/materials-matrix.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/mini-dom.mjs"))
+    inputs.files(
+      fileTree("src/main/resources/static/js") {
+        include("catalogue/*matri*.js", "catalogue/category-filter.js", "kernel/krt-*.js")
+      },
+    )
+  }
+
 val testCategoryFilterJs =
   registerNodeScriptTest(
     "testCategoryFilterJs",
@@ -3392,6 +3408,7 @@ tasks.named("check").configure {
     testScrollCue,
     testTableSort,
     testCategoryFilterJs,
+    testMaterialsMatrixJs,
     testReorderJs,
     testShortcutsJs,
     testNavRailJs,

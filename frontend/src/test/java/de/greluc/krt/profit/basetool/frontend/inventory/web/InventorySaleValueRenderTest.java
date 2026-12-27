@@ -71,6 +71,9 @@ class InventorySaleValueRenderTest {
   private static final String SELECTION_SLOT = "data-lager-sale-value-slot";
   private static final String SELECTION_SALE_VALUE = "/api/v1/inventory/my-inventory/sale-value";
   private static final String TERMINAL = "ARC-L1 Wide Forest Station";
+  private static final String PRICE_PER_TERMINAL =
+      "Je Terminal zählt der UEX-Durchschnittspreis, ohne Durchschnitt der letzte gemeldete Preis."
+          + " ";
   private static final String SWITCH_FROM_AVERAGE =
       "Im Profil kannst du auf Best- oder Minimalpreis umstellen.";
 
@@ -106,11 +109,12 @@ class InventorySaleValueRenderTest {
         .contains("324.675", "172.200", "≈ 496.875")
         .contains(
             "title=\"Durchschnittlicher Verkaufspreis 2.700 aUEC/SCU über 3 Terminals. "
+                + PRICE_PER_TERMINAL
                 + SWITCH_FROM_AVERAGE
                 + "\"")
         .contains("Durchschnittlicher Verkaufspreis 820 aUEC/SCU über ein Terminal.")
         .contains(SUM_ROW, "Geschätzter Verkaufswert", "1 Material ohne Terminalpreis")
-        .contains("Menge × durchschnittlicher aktueller Verkaufspreis je Material")
+        .contains("Menge × durchschnittlicher Verkaufspreis je Material", PRICE_PER_TERMINAL)
         .doesNotContain("(gefiltert)", "Gestohlene Bestände nicht bewertet");
   }
 
@@ -136,8 +140,10 @@ class InventorySaleValueRenderTest {
         .contains(
             "title=\"Bester Verkaufspreis 2.700 aUEC/SCU bei "
                 + TERMINAL
-                + ". Im Profil kannst du auf Durchschnitts- oder Minimalpreis umstellen.\"")
-        .contains("Menge × höchster aktueller Verkaufspreis je Material");
+                + ". "
+                + PRICE_PER_TERMINAL
+                + "Im Profil kannst du auf Durchschnitts- oder Minimalpreis umstellen.\"")
+        .contains("Menge × höchster Verkaufspreis je Material");
   }
 
   @Test

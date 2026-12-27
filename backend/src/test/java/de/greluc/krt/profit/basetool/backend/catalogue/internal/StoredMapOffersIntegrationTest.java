@@ -83,6 +83,25 @@ class StoredMapOffersIntegrationTest {
   }
 
   @Test
+  @DisplayName("a commodity counts with the average, and without one with the last reported price")
+  void aCommodityCountsWithItsAverage() {
+    Material tin = material("Map Tin");
+    MaterialPrice averaged = price(terminal(place, _ -> {}), tin, "100", "1200");
+    averaged.setPriceBuyAvg(new BigDecimal("130"));
+    averaged.setPriceSellAvg(new BigDecimal("1000"));
+    MaterialPrice untraded = price(terminal(place, _ -> {}), tin, null, "1100");
+    untraded.setPriceBuyAvg(new BigDecimal("90"));
+    untraded.setPriceSellAvg(BigDecimal.ZERO);
+
+    assertThat(commodity(tin, MapTradeSide.BUY).offers())
+        .extracting(offer -> offer.price().doubleValue(), offer -> offer.lastPrice().doubleValue())
+        .containsExactly(tuple(130.0, 100.0));
+    assertThat(commodity(tin, MapTradeSide.SELL).offers())
+        .extracting(offer -> offer.price().doubleValue(), offer -> offer.lastPrice().doubleValue())
+        .containsExactlyInAnyOrder(tuple(1000.0, 1200.0), tuple(1100.0, 1100.0));
+  }
+
+  @Test
   @DisplayName(
       "a hidden terminal, one of another kind and a place that left the game trade nothing")
   void whatTheMapDoesNotShowTradesNothing() {
@@ -118,11 +137,15 @@ class StoredMapOffersIntegrationTest {
     entities.flush();
 
     assertThat(offers.item(rifle.getId()).orElseThrow().offers())
-        .extracting(MapOffer::placeId, MapOffer::terminalKind, MapOffer::price)
+        .extracting(MapOffer::placeId, MapOffer::terminalKind, MapOffer::price, MapOffer::lastPrice)
         .containsExactlyInAnyOrder(
-            tuple(place.getId(), MapTerminalKind.ITEM, new BigDecimal("1200.0")),
-            tuple(place.getId(), MapTerminalKind.FUEL, null),
-            tuple(elsewhere.getId(), null, null));
+            tuple(
+                place.getId(),
+                MapTerminalKind.ITEM,
+                new BigDecimal("1200.0"),
+                new BigDecimal("1200.0")),
+            tuple(place.getId(), MapTerminalKind.FUEL, null, null),
+            tuple(elsewhere.getId(), null, null, null));
   }
 
   @Test
@@ -178,7 +201,7 @@ class StoredMapOffersIntegrationTest {
     return item;
   }
 
-  private void price(
+  private MaterialPrice price(
       Terminal terminal, Material material, @Nullable String buy, @Nullable String sell) {
     MaterialPrice price = new MaterialPrice();
     price.setTerminal(terminal);
@@ -187,6 +210,7 @@ class StoredMapOffersIntegrationTest {
     price.setPriceSell(sell == null ? null : new BigDecimal(sell));
     price.setDateModified(REPORTED);
     entities.persist(price);
+    return price;
   }
 
   private void price(Terminal terminal, GameItem item, double buy) {

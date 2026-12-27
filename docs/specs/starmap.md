@@ -411,8 +411,9 @@ accepted this.
   offers *Rückgängig*, which hands the keyboard focus to the filter button. Choosing a stock source
   switches on its block and *Nur Orte mit Bestand* and narrows both to that source.
 - A search for one commodity sets the commodity filter and names the area's best buy and sell price
-  with place and age. An expired or unknown price is never the best, and neither price nor name of the
-  commodity before stands there while the next one loads or fails.
+  with place and age, chosen and written as in the list of REQ-MAP-024. An expired or unknown price is
+  never the best, and neither price nor name of the commodity before stands there while the next one
+  loads or fails.
 - The details read both stock blocks while they are open, whatever stock layers are on.
 
 **Acceptance**
@@ -541,8 +542,12 @@ accepted this.
 #### REQ-MAP-024 — A commodity filter lists its places by price
 
 - The matches are all places that trade the commodity in the chosen direction, best price first, with
-  the price's age. Expired prices and „Preis unbekannt" follow at the end, muted. An item filter lists
-  the places whose shops sell it the same way.
+  the age of the report. Expired prices and „Preis unbekannt" follow at the end, muted. An item filter
+  lists the places whose shops sell it the same way, by the last reported price.
+- A commodity ranks by its expected price (REQ-DATA-030). Where that is an average that reads
+  differently from the last reported price, the row shows „Ø 1.080 aUEC", then „zuletzt 1.100 aUEC" and
+  its age; otherwise it shows the one price. A line above the rows says what counts. An expired report
+  stays below every other one, whatever its average. Decided by the owner on 2026-12-27.
 - A place stands in the list once, with its best terminal. An item's price counts as expired after the
   days of REQ-MAP-018 (`starmap.shops.old-after-days`). The list covers all systems, whatever level is
   on screen, and names the systems that are not loaded.
@@ -551,6 +556,8 @@ accepted this.
 **Acceptance**
 
 - [x] A better but expired price stands below every price that is not expired.
+- [x] The higher average leads, not the higher last reported price, and the row shows both
+  (`StarmapOfferServiceTest`, `StoredMapOffersIntegrationTest`, `starmap-steps.test.mjs`).
 
 #### REQ-MAP-025 — One place list is the result list and the text alternative
 

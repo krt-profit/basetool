@@ -29,8 +29,8 @@ import org.jetbrains.annotations.Nullable;
  *
  * @param materialId the material's id
  * @param materialName the material's name
- * @param minBuyPrice the lowest positive purchase price per SCU
- * @param maxSellPrice the highest positive sale price per SCU
+ * @param minBuyPrice the lowest expected purchase price per SCU (REQ-DATA-030)
+ * @param maxSellPrice the highest expected sale price per SCU (REQ-DATA-030)
  * @param profitPerScu {@code maxSellPrice - minBuyPrice}, negative for a loss
  * @param marginPercent the profit per SCU as a percentage of the purchase price
  * @param fullLoadCost the purchase price of a full load of the ship, or {@code null} while its
@@ -67,8 +67,8 @@ public record ProfitCalculationDto(
    *
    * @param materialId the material's id
    * @param materialName the material's name
-   * @param minBuyPrice the lowest positive purchase price per SCU
-   * @param maxSellPrice the highest positive sale price per SCU
+   * @param minBuyPrice the lowest expected purchase price per SCU (REQ-DATA-030)
+   * @param maxSellPrice the highest expected sale price per SCU (REQ-DATA-030)
    * @param profitPerScu {@code maxSellPrice - minBuyPrice}, negative for a loss
    * @param marginPercent the profit per SCU as a percentage of the purchase price
    * @param fullLoadCost the purchase price of a full load of the ship, or {@code null} while its

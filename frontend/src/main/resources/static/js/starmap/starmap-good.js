@@ -24,6 +24,7 @@
 
 import { localisedName } from '/js/kernel/krt-localised-name.js';
 import { LiveRows } from '/js/starmap/starmap-live-rows.js';
+import { offerPrices } from '/js/starmap/starmap-offer-price.js';
 import { MapRead } from '/js/starmap/starmap-read.js';
 import { mapText } from '/js/starmap/starmap-text.js';
 
@@ -119,7 +120,7 @@ export class GoodOffers {
                 const rows = live.arrange(
                     answer.offers ?? [],
                     ({ placeId }) => placeId ?? '',
-                    ({ price }) => [price],
+                    offerPrices,
                 );
                 this.shown = { good, answer, rows };
             }

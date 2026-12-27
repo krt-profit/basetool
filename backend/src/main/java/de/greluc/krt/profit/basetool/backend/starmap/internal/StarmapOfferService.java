@@ -100,6 +100,7 @@ public class StarmapOfferService {
                 new StarmapOfferDto(
                     offer.placeId(),
                     offer.price(),
+                    offer.lastPrice(),
                     offer.reportedAt(),
                     ageOf.apply(offer.reportedAt())))
             .collect(

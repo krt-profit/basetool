@@ -56,6 +56,7 @@ import { countText, mapText } from '/js/starmap/starmap-text.js';
  * @property {Set<string>} [behind] the objects on the far side of the globe
  * @property {SearchState | null} [search] the search, whose hits replace the places
  * @property {OffersState | null} [offers] the good of the filter, whose places replace the level
+ * @property {boolean} [filtering] whether the good or the stock of the filter is being read
  * @property {LayerView['lists']} [lists] the lists of the layers, shown above the places
  * @property {RowSigns} [signs] the stock signs of the layers
  */
@@ -210,13 +211,15 @@ export function renderPlaceList(target, state) {
         return;
     }
     if (state.offers) {
-        target.setAttribute('aria-busy', String(state.offers.loading.length > 0));
+        const busy = state.filtering || state.offers.loading.length > 0;
+        target.setAttribute('aria-busy', String(busy));
         const notes = filterNotes(state.model, null);
         updateRegion(target, krtHtml`${notes}${renderOffers(state.offers, state)}`);
         return;
     }
-    const { model, focus, loading } = state;
-    target.setAttribute('aria-busy', String(loading !== 'ready' && loading !== 'failed'));
+    const { model, focus, loading, filtering } = state;
+    const settled = loading === 'ready' || loading === 'failed';
+    target.setAttribute('aria-busy', String(filtering || !settled));
     if (loading !== 'ready') {
         const name = focus === null ? null : model.pathTo(focus).at(-1)?.name;
         updateRegion(target, missingNote(name ?? null, loading === 'failed'));
