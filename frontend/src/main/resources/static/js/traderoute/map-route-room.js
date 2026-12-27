@@ -38,16 +38,21 @@ export class ActionsRoom {
         this.body = body;
         /** The height of the row in pixels, 0 without one. */
         this.height = 0;
-        /** How much of the list was in view above the row at its last size, in pixels. */
+        /** The most of the list that was in view above the row since its last size was told, in pixels. */
         this.free = 0;
         const sizes = new ResizeObserver(() => {
             const before = this.free;
             this.fit();
-            this.free = section.clientHeight - this.height;
+            this.free = this.room;
             if (this.free < before) onLess(before);
         });
         sizes.observe(section);
         sizes.observe(body);
+    }
+
+    /** @returns {number} how much of the list is in view above the row, in pixels */
+    get room() {
+        return this.section.clientHeight - this.height;
     }
 
     /**
@@ -59,10 +64,11 @@ export class ActionsRoom {
         const row = /** @type {HTMLElement | null} */ (
             this.body.querySelector('[data-map-flight-buttons]')
         );
-        const height = row?.offsetHeight ?? 0;
         const before = this.height;
-        if (height === before) return false;
+        const height = row?.offsetHeight ?? 0;
         this.height = height;
+        this.free = Math.max(this.free, this.room);
+        if (height === before) return false;
         if (height > 0) this.section.style.setProperty(ROOM, `${height}px`);
         else this.section.style.removeProperty(ROOM);
         return height > before;

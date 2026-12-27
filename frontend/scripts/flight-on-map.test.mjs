@@ -281,6 +281,13 @@ test('the entry of the step stays in view when the list loses room under it', as
     await page.click('starmap-crumbs', { mapLevel: '' });
     await page.resize(300, 290);
     assert.deepEqual(seen, [{ block: 'nearest' }], 'also when the list is drawn in between');
+    seen.length = 0;
+    section.clientHeight = 300;
+    await page.click('starmap-crumbs', { mapLevel: '' });
+    bottom = 240;
+    section.clientHeight = 250;
+    await page.resize(300, 300);
+    assert.deepEqual(seen, [{ block: 'nearest' }], 'also when it was drawn with more room');
 });
 
 test('the row that stays in view holds the steps alone, the ways out follow it', async () => {
