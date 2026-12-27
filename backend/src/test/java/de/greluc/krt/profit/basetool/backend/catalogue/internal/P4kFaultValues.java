@@ -36,6 +36,9 @@ import tools.jackson.databind.node.ObjectNode;
 @RequiredArgsConstructor
 final class P4kFaultValues {
 
+  /** The position of the port a specimen's freight grid is mounted at. */
+  private static final int FREIGHT_PORT = 1;
+
   /** The edges of a box that holds one SCU, in metres. */
   private static final double[] ONE_SCU = {1.25, 1.25, 1.25};
 
@@ -220,16 +223,18 @@ final class P4kFaultValues {
   }
 
   /**
-   * Mounts what copies of the specimen are: the cargo grid of each in a ship of its own and one of
-   * them as a tank in the player's, and lets each of them fit into a grid.
+   * Mounts what copies of the specimen are: the cargo grid of each as the freight grid of a ship of
+   * its own and one of them as a tank in the player's, and lets each of them fit into a grid.
    *
    * @param items the copies, of which the second becomes a power plant and the last the tank
    */
   void mount(@NotNull List<UUID> items) {
     List<UUID> ships = P4kReducedRecords.keys(root, P4kReducedRecords.SHIPS, GUID);
     for (UUID item : items) {
-      P4kReducedRecords.mountFacility(
-          root, ships.get(items.indexOf(item)), item, P4kCellSpecimen.COMPONENT);
+      UUID ship = ships.get(items.indexOf(item));
+      P4kReducedRecords.cargoByPurpose(root, ship, 8.0, 2.0, 1.0, 11.0);
+      P4kReducedRecords.cargoMount(root, ship, "freight", FREIGHT_PORT);
+      P4kReducedRecords.mountFacility(root, ship, item, P4kCellSpecimen.COMPONENT, FREIGHT_PORT);
       P4kReducedRecords.occupancy(root, item, 1, ONE_SCU);
     }
     set(P4kReducedRecords.attachment(root, items.get(1)), "itemType", text("PowerPlant"));

@@ -468,7 +468,7 @@ class P4kUnreadableValueImportTest {
     ObjectNode readable = P4kTestCatalogues.tree();
     P4kReducedRecords.ship(readable, guid).putArray("itemPortTags").add("AEGS_Avenger");
     runs.apply(P4kTestCatalogues.bytes(readable), false);
-    List<String> columns = List.of("mass", "health", "role", "item_port_tags", "scu");
+    List<String> columns = List.of("mass", "health", "role", "item_port_tags", "installed_scu");
     final List<String> before =
         columns.stream().map(column -> new Column("ship_type", column, guid).value()).toList();
 
@@ -488,14 +488,15 @@ class P4kUnreadableValueImportTest {
     titan.setClassName("AEGS_Avenger_Titan");
     shipTypeRepository.save(titan);
     UUID guid = P4kTestCatalogues.PLAYER_SHIP;
-    runs.apply(P4kTestCatalogues.fixtureBytes(), false);
+    ObjectNode storable = P4kTestCatalogues.tree();
+    P4kReducedRecords.cargoByPurpose(storable, guid, 8.0, 0.0, 0.0, 8.0);
+    runs.apply(P4kTestCatalogues.bytes(storable), false);
     Column scu = new Column("ship_type", "scu", guid);
     final String before = scu.value();
     ObjectNode root = P4kTestCatalogues.tree();
-    P4kReducedRecords.cargo(root, guid)
-        .set("scu", JsonMapper.shared().readTree(P4kCells.cell("1e9")));
+    P4kReducedRecords.cargoByPurpose(root, guid, 1e9, 0.0, 0.0, 8.0);
 
-    assertReported(root, guid, "scu");
+    assertReported(root, guid, "scu", "freight_scu");
 
     assertThat(scu.value()).isNotNull().isEqualTo(before);
     assertThat(scu.isAttested()).isFalse();
@@ -510,7 +511,7 @@ class P4kUnreadableValueImportTest {
     assertThat(
             unreadable(
                 P4kImportRuns.report(changeRepository, runId), P4kTestCatalogues.PLAYER_SHIP))
-        .containsExactlyInAnyOrder("mass", "health", "role", "item_port_tags", "scu");
+        .containsExactlyInAnyOrder("mass", "health", "role", "item_port_tags", "installed_scu");
   }
 
   @Test

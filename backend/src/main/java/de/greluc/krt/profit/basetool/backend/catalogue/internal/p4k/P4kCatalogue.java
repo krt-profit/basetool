@@ -19,7 +19,13 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k;
 
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 import java.util.function.UnaryOperator;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
@@ -258,6 +264,20 @@ public record P4kCatalogue(
     };
   }
 
+  /** Changes the records of one kind. */
+  @FunctionalInterface
+  private interface RecordChange {
+
+    /**
+     * Returns the records to list instead.
+     *
+     * @param records the listed records
+     * @return the records, each of the class of the list
+     */
+    @NotNull
+    List<? extends P4kRecord> changed(@NotNull List<? extends P4kRecord> records);
+  }
+
   /**
    * Returns a copy whose records of one kind went through a function; every other part stays.
    *
@@ -273,33 +293,84 @@ public record P4kCatalogue(
     if (kind == P4kKind.SHIP_PLEDGE) {
       throw new IllegalArgumentException("The pledge dataset is no list of records.");
     }
+    return replaced(head, kind, records -> records.stream().map(mapper).toList());
+  }
+
+  /**
+   * Returns a copy that lists each GUID of a kind once, with its first record, and whose head
+   * counts the others (REQ-P4K-082). A record without a readable GUID stays.
+   *
+   * @return the copy, or this catalogue when it repeats no GUID
+   */
+  @NotNull
+  public P4kCatalogue firstRecords() {
+    Map<P4kKind, Integer> repeated = new EnumMap<>(P4kKind.class);
+    P4kCatalogue first = this;
+    for (P4kKind kind : P4kKind.values()) {
+      int repeats = kind == P4kKind.SHIP_PLEDGE ? 0 : repeats(records(kind));
+      if (repeats > 0) {
+        repeated.put(kind, repeats);
+        first =
+            first.replaced(head.withRepeatedRecords(repeated), kind, P4kCatalogue::firstOfEachGuid);
+      }
+    }
+    return first;
+  }
+
+  private static int repeats(@NotNull List<? extends P4kRecord> records) {
+    return records.size() - firstOfEachGuid(records).size();
+  }
+
+  @NotNull
+  private static List<? extends P4kRecord> firstOfEachGuid(
+      @NotNull List<? extends P4kRecord> records) {
+    Set<UUID> seen = new HashSet<>();
+    return records.stream()
+        .filter(record -> {
+          UUID guid = record.parsedGuid();
+          return guid == null || seen.add(guid);
+        })
+        .toList();
+  }
+
+  /**
+   * Returns a copy with another head and other records of one kind; every other part stays.
+   *
+   * @param head the head
+   * @param kind the kind
+   * @param change returns the records to list instead, each of the class of the list
+   * @return the copy
+   */
+  @NotNull
+  private P4kCatalogue replaced(
+      @NotNull P4kCatalogueHead head, @NotNull P4kKind kind, @NotNull RecordChange change) {
     return new P4kCatalogue(
         head,
-        mapped(kind, P4kKind.MANUFACTURER, manufacturers, P4kManufacturerDto.class, mapper),
-        mapped(kind, P4kKind.ITEM, items, P4kItemDto.class, mapper),
-        mapped(kind, P4kKind.SHIP, ships, P4kShipDto.class, mapper),
-        mapped(kind, P4kKind.COMMODITY, commodities, P4kCommodityDto.class, mapper),
-        mapped(kind, P4kKind.BLUEPRINT, blueprints, P4kBlueprintDto.class, mapper),
-        mapped(kind, P4kKind.STARMAP_OBJECT, starmapObjects, P4kStarmapObjectDto.class, mapper),
-        mapped(kind, P4kKind.SHOP, shops, P4kShopDto.class, mapper),
+        mapped(kind, P4kKind.MANUFACTURER, manufacturers, P4kManufacturerDto.class, change),
+        mapped(kind, P4kKind.ITEM, items, P4kItemDto.class, change),
+        mapped(kind, P4kKind.SHIP, ships, P4kShipDto.class, change),
+        mapped(kind, P4kKind.COMMODITY, commodities, P4kCommodityDto.class, change),
+        mapped(kind, P4kKind.BLUEPRINT, blueprints, P4kBlueprintDto.class, change),
+        mapped(kind, P4kKind.STARMAP_OBJECT, starmapObjects, P4kStarmapObjectDto.class, change),
+        mapped(kind, P4kKind.SHOP, shops, P4kShopDto.class, change),
         shipStoreSlugs,
         shipStorePledges,
         paints,
-        mapped(kind, P4kKind.RESOURCE_GROUP, resourceGroups, P4kResourceGroupDto.class, mapper),
-        mapped(kind, P4kKind.RESOURCE_TYPE, resourceTypes, P4kResourceTypeDto.class, mapper),
+        mapped(kind, P4kKind.RESOURCE_GROUP, resourceGroups, P4kResourceGroupDto.class, change),
+        mapped(kind, P4kKind.RESOURCE_TYPE, resourceTypes, P4kResourceTypeDto.class, change),
         mapped(
             kind,
             P4kKind.CARGO_LOADING_RULE,
             cargoLoadingRules,
             P4kCargoLoadingRuleDto.class,
-            mapper),
+            change),
         mapped(
             kind,
             P4kKind.BLUEPRINT_CATEGORY,
             blueprintCategories,
             P4kBlueprintCategoryDto.class,
-            mapper),
-        mapped(kind, P4kKind.BLUEPRINT_POOL, blueprintPools, P4kBlueprintPoolDto.class, mapper),
+            change),
+        mapped(kind, P4kKind.BLUEPRINT_POOL, blueprintPools, P4kBlueprintPoolDto.class, change),
         crafting,
         new P4kReputationCatalogue(
             mapped(
@@ -307,58 +378,58 @@ public record P4kCatalogue(
                 P4kKind.REPUTATION_STANDING,
                 reputation.standings(),
                 P4kReputationStandingDto.class,
-                mapper),
+                change),
             mapped(
                 kind,
                 P4kKind.REPUTATION_SCOPE,
                 reputation.scopes(),
                 P4kReputationScopeDto.class,
-                mapper),
+                change),
             mapped(
                 kind,
                 P4kKind.REPUTATION_CONTEXT,
                 reputation.contexts(),
                 P4kReputationContextDto.class,
-                mapper),
+                change),
             mapped(
                 kind,
                 P4kKind.REPUTATION_PERK_LIST,
                 reputation.perkLists(),
                 P4kReputationPerkListDto.class,
-                mapper),
+                change),
             mapped(
                 kind,
                 P4kKind.FACTION_REPUTATION,
                 reputation.factionReputations(),
                 P4kFactionReputationDto.class,
-                mapper),
+                change),
             mapped(
                 kind,
                 P4kKind.GAME_FACTION,
                 reputation.gameFactions(),
                 P4kGameFactionDto.class,
-                mapper)),
+                change)),
         new P4kContractCatalogue(
-            mapped(kind, P4kKind.CONTRACT, contracts.contracts(), P4kContractDto.class, mapper),
+            mapped(kind, P4kKind.CONTRACT, contracts.contracts(), P4kContractDto.class, change),
             mapped(
                 kind,
                 P4kKind.CONTRACT_SCENARIO,
                 contracts.scenarios(),
                 P4kContractScenarioDto.class,
-                mapper)),
+                change)),
         gameTexts);
   }
 
   /**
-   * Maps the records of a list when it holds the kind being mapped.
+   * Changes the records of a list when it holds the kind being changed.
    *
-   * @param kind the kind being mapped
+   * @param kind the kind being changed
    * @param listKind the kind the list holds
    * @param records the list
    * @param type the class of its records
-   * @param mapper the function
+   * @param change returns the records to list instead
    * @param <T> the record type
-   * @return the mapped list, or the list itself when it holds another kind
+   * @return the changed list, or the list itself when it holds another kind
    */
   @NotNull
   @Unmodifiable
@@ -367,9 +438,14 @@ public record P4kCatalogue(
       @NotNull P4kKind listKind,
       @NotNull @Unmodifiable List<T> records,
       @NotNull Class<T> type,
-      @NotNull UnaryOperator<P4kRecord> mapper) {
-    return kind == listKind
-        ? records.stream().map(record -> type.cast(mapper.apply(record))).toList()
-        : records;
+      @NotNull RecordChange change) {
+    if (kind != listKind) {
+      return records;
+    }
+    List<T> changed = new ArrayList<>(records.size());
+    for (P4kRecord record : change.changed(records)) {
+      changed.add(type.cast(record));
+    }
+    return List.copyOf(changed);
   }
 }

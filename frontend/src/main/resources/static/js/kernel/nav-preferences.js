@@ -30,6 +30,15 @@ const STATE_SELECTOR = '[data-favourites-state]';
 /** Lock scope that queues every preference write of the page, so each echoes a current version. */
 export const WRITE_LOCK = 'nav-preferences';
 
+/** The marker the state attributes use for an automatic tab-bar slot. */
+export const AUTOMATIC_SLOT = '-';
+
+/** Each navigation mode as the server names it and as the state fields spell it. */
+const MODES = /** @type {const} */ ([
+    ['member', 'Member'],
+    ['admin', 'Admin'],
+]);
+
 /** Fired on the document after the personalised lists were swapped in place. */
 export const NAV_RENDERED_EVENT = 'krt:nav-rendered';
 
@@ -192,17 +201,42 @@ export function enterAdminViaStartPage() {
 }
 
 /**
+ * Reads the server's current rendering of the navigation. A rendering without the member's
+ * preferences, which the server sends when it could not read them, counts as not read.
+ *
+ * @returns {Promise<{ doc: Document, freshState: HTMLElement } | null>} the rendering and its state
+ *     element, or null when the navigation could not be read
+ */
+async function readMenu() {
+    let markup;
+    try {
+        const response = await krtFetch.get(MENU_URL, { accept: 'text/html' });
+        if (!response || !response.ok) {
+            return null;
+        }
+        markup = await response.text();
+    } catch (_unreachable) {
+        return null;
+    }
+    const doc = krtFetch.parseTrustedDocument(markup);
+    const freshState = doc.querySelector(STATE_SELECTOR);
+    return freshState instanceof HTMLElement && freshState.dataset.loaded === 'true'
+        ? { doc, freshState }
+        : null;
+}
+
+/**
  * Swaps both modes' lists and the preference state for the server's current rendering and tells
- * the rest of the page.
+ * the rest of the page. Lists and state stay as they are when the navigation could not be read.
  *
  * @returns {Promise<boolean>} whether the lists were re-rendered
  */
 export async function reloadMenu() {
-    const response = await krtFetch.get(MENU_URL, { accept: 'text/html' });
-    if (!response || !response.ok) {
+    const menu = await readMenu();
+    if (!menu) {
         return false;
     }
-    const doc = krtFetch.parseTrustedDocument(await response.text());
+    const { doc, freshState } = menu;
     document.querySelectorAll('#sidebar .nav-mode[data-nav-mode]').forEach((container) => {
         const mode = container.getAttribute('data-nav-mode');
         const fresh = doc.querySelector(`.nav-mode[data-nav-mode="${mode}"]`);
@@ -227,8 +261,7 @@ export async function reloadMenu() {
         }
     });
     const state = stateElement();
-    const freshState = doc.querySelector(STATE_SELECTOR);
-    if (state && freshState instanceof HTMLElement) {
+    if (state) {
         STATE_FIELDS.forEach((field) => {
             state.dataset[field] = freshState.dataset[field] || '';
         });
@@ -238,10 +271,86 @@ export async function reloadMenu() {
 }
 
 /**
+ * @typedef {object} StoredKeys
+ * @property {string[]} keys the stored entry keys
+ * @property {number} version the section's version
+ */
+
+/**
+ * @typedef {object} StoredTabBar
+ * @property {(string | null)[]} slots the stored slots, null for an automatic one
+ * @property {number} version the section's version
+ */
+
+/**
+ * The sections a write's answer carries; a section the write did not touch may be absent.
+ *
+ * @typedef {object} StoredPreferences
+ * @property {StoredKeys} [favourites] the favourites
+ * @property {StoredKeys} [hidden] the hidden pages
+ * @property {{ member?: { version: number }, admin?: { version: number } }} [order] the order by mode
+ * @property {{ member?: StoredTabBar, admin?: StoredTabBar }} [tabBars] the tab bar by mode
+ */
+
+/**
+ * Takes over what the server stored, so the next write starts from it even when the lists cannot
+ * be read again.
+ *
+ * @param {StoredPreferences} stored the sections of the write's answer
+ */
+export function takeOverStored({ favourites, hidden, order, tabBars }) {
+    const state = stateElement();
+    if (!state) {
+        return;
+    }
+    const { dataset } = state;
+    if (favourites) {
+        dataset.keys = favourites.keys.join(' ');
+        dataset.version = String(favourites.version);
+    }
+    if (hidden) {
+        dataset.hiddenKeys = hidden.keys.join(' ');
+        dataset.hiddenVersion = String(hidden.version);
+    }
+    MODES.forEach(([mode, name]) => {
+        const modeOrder = order?.[mode];
+        if (modeOrder) {
+            dataset[`order${name}Version`] = String(modeOrder.version);
+        }
+        const bar = tabBars?.[mode];
+        if (bar) {
+            dataset[`tabbar${name}Stored`] = bar.slots
+                .map((key) => key ?? AUTOMATIC_SLOT)
+                .join(' ');
+            dataset[`tabbar${name}Version`] = String(bar.version);
+        }
+    });
+}
+
+/**
+ * Takes over a stored write and re-renders the lists. Throws when they could not be read again, so
+ * that the write's own success handling says that the change is saved and the display is old
+ * (REQ-FE-036).
+ *
+ * @param {StoredPreferences} stored the sections of the write's answer
+ * @param {() => void} [onDone] runs once the lists show the stored state
+ * @returns {Promise<void>} settles when the lists are re-rendered
+ */
+export async function renderSavedMenu(stored, onDone) {
+    takeOverStored(stored);
+    if (!(await reloadMenu())) {
+        throw new Error('The navigation lists could not be read again after a stored change');
+    }
+    if (onDone) {
+        onDone();
+    }
+}
+
+/**
  * Writes a change of the favourites, the hidden pages or both through the endpoint that checks
  * exactly the versions involved. The change is computed when the write is sent, so a queued write
  * starts from the state the previous one left. A version conflict drops the change, reloads the
- * lists and says so.
+ * lists before the next queued write is sent and says so.
  *
  * @param {(favourites: string[], hidden: string[]) => NavChange} compute derives the change from
  *     the stored state
@@ -265,6 +374,7 @@ export function writePreferences(compute, options = {}) {
             hiddenChanged: change.hidden !== undefined,
         };
     };
+    let sent = plan();
     const favouritesVersion = () => versionOf(state.dataset, 'version');
     const hiddenVersion = () => versionOf(state.dataset, 'hiddenVersion');
     krtFetch.write({
@@ -277,30 +387,33 @@ export function writePreferences(compute, options = {}) {
             return next.hiddenChanged ? HIDDEN_URL : FAVOURITES_URL;
         },
         payload: () => {
-            const next = plan();
-            const favourites = { keys: next.favourites, version: favouritesVersion() };
-            const hidden = { keys: next.hidden, version: hiddenVersion() };
-            if (next.favouritesChanged && next.hiddenChanged) {
+            sent = plan();
+            const favourites = { keys: sent.favourites, version: favouritesVersion() };
+            const hidden = { keys: sent.hidden, version: hiddenVersion() };
+            if (sent.favouritesChanged && sent.hiddenChanged) {
                 return { favourites, hidden };
             }
-            return next.hiddenChanged ? hidden : favourites;
+            return sent.hiddenChanged ? hidden : favourites;
         },
         serialize: WRITE_LOCK,
         submitter: options.submitter,
         toast: false,
         errorMessage: state.dataset.hiddenError || state.dataset.error,
-        onSuccess: async () => {
-            if ((await reloadMenu()) && options.onDone) {
-                options.onDone();
+        onSuccess: (body) => {
+            if (sent.favouritesChanged && sent.hiddenChanged) {
+                return renderSavedMenu(body, options.onDone);
             }
+            return renderSavedMenu(
+                sent.hiddenChanged ? { hidden: body } : { favourites: body },
+                options.onDone,
+            );
         },
         onError: (status) => {
             if (status !== 409) {
                 return false;
             }
             showFrontendErrorToast(state.dataset.conflict || '');
-            reloadMenu();
-            return true;
+            return reloadMenu().then(() => true);
         },
     });
 }

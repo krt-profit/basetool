@@ -119,19 +119,13 @@ class P4kReconcilers {
     if (context.isApply()) {
       shipRepairs.forEach(repair -> repair.finish(context.getNow()));
     }
-    if (!catalogue.starmapObjects().isEmpty()) {
-      boolean storageStated = catalogue.head().isComplete(P4kCatalogue.STORAGE_REGISTRATIONS);
-      P4kStarmapTree tree =
-          starmapReconciler.reconcile(catalogue.starmapObjects(), storageStated, context);
-      P4kStarmapAbsence absence =
-          P4kStarmapAbsence.of(
-              catalogue, tree, sweeper.plan(catalogue, P4kKind.STARMAP_OBJECT, context));
-      P4kStarmapLinker.StoragePlaces places = starmapLinker.link(tree, absence, context);
-      storagePlaceFollower.follow(places, tree, context);
-      storagePlaceReview.review(tree, catalogue, absence, places, context);
-    }
+    final P4kShopLinker.Starmap starmap =
+        catalogue.starmapObjects().isEmpty()
+            ? shopLinker.storedStarmap(context)
+            : reconcileStarmap(catalogue, context);
     shopLinker.link(
         shopReconciler.reconcile(catalogue.shops(), catalogue.head(), context),
+        starmap,
         catalogue.starmapObjects(),
         context);
     reputationReconciler.reconcile(
@@ -139,6 +133,28 @@ class P4kReconcilers {
     contractReconciler.reconcile(catalogue.contracts().contracts(), context);
     contractScenarioReconciler.reconcile(catalogue.contracts().scenarios(), context);
     return new Outcome(ingredientsResolved, commodities, shipRepairs.size());
+  }
+
+  /**
+   * Reconciles the starmap tree, links the UEX locations to it and settles the storage places.
+   *
+   * @param catalogue the catalogue, which lists starmap objects
+   * @param context the run
+   * @return the starmap after the run, which the shops are linked over
+   */
+  @NotNull
+  private P4kShopLinker.Starmap reconcileStarmap(
+      @NotNull P4kCatalogue catalogue, @NotNull P4kImportContext context) {
+    boolean storageStated = catalogue.head().isComplete(P4kCatalogue.STORAGE_REGISTRATIONS);
+    P4kStarmapTree tree =
+        starmapReconciler.reconcile(catalogue.starmapObjects(), storageStated, context);
+    P4kStarmapAbsence absence =
+        P4kStarmapAbsence.of(
+            catalogue, tree, sweeper.plan(catalogue, P4kKind.STARMAP_OBJECT, context));
+    P4kStarmapLinker.Links links = starmapLinker.link(tree, absence, context);
+    storagePlaceFollower.follow(links.storagePlaces(), tree, context);
+    storagePlaceReview.review(tree, catalogue, absence, links.storagePlaces(), context);
+    return new P4kShopLinker.Starmap(tree, links.terminalsByPlace());
   }
 
   /**

@@ -31,7 +31,7 @@ import org.jetbrains.annotations.Nullable;
  * @param name its name
  * @param manufacturer its manufacturer
  * @param description its English description, falling back to the German one
- * @param scu its cargo capacity
+ * @param scu its normal cargo capacity, or {@code null} when it is unknown
  * @param hidden whether an admin hid it from the pickers
  * @param catalogueFacts the source-owned vehicle facts, or {@code null} in a summary
  * @param noLongerInGame whether the P4K stamped it as gone from the game or an admin hid it through
@@ -66,7 +66,7 @@ public record ShipTypeDto(
    * @param name its name
    * @param manufacturer its manufacturer
    * @param description its English description, falling back to the German one
-   * @param scu its cargo capacity
+   * @param scu its normal cargo capacity, or {@code null} when it is unknown
    * @param hidden whether an admin hid it from the pickers
    * @param catalogueFacts the source-owned vehicle facts, or {@code null} in a summary
    * @param noLongerInGame whether it is gone from the game or hidden through a review case

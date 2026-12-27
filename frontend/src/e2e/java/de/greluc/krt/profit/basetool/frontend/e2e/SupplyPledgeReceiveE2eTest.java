@@ -137,6 +137,7 @@ class SupplyPledgeReceiveE2eTest {
         Locator receive = page.locator("[data-testid='supply-donation-receive']").first();
         assertThat(receive).isVisible(new LocatorAssertions.IsVisibleOptions().setTimeout(10_000));
         receive.click();
+        assertThat(page.locator("#supply-receive-modal .btn-ghost")).isFocused();
         selectFirstOption(page, "#supply-receive-location");
         clearToasts(page);
         page.locator("[data-testid='supply-receive-submit']").click();

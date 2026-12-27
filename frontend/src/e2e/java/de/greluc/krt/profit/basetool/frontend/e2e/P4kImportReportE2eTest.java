@@ -172,6 +172,7 @@ class P4kImportReportE2eTest {
     assertThat(preview).isVisible();
     assertThat(selected).isVisible();
     assertThat(unselected).isVisible();
+    assertThat(preview.locator("button[data-review-batch-cancel]")).isFocused();
     preview.locator("button[data-review-batch-confirm]").click();
     assertThat(selected).hasCount(0);
     assertThat(unselected).isVisible();
@@ -191,6 +192,7 @@ class P4kImportReportE2eTest {
     Locator comparison = page.getByTestId("p4k-review-preview");
     assertThat(comparison).containsText("Link P4K record");
     assertThat(link).isVisible();
+    assertThat(comparison.locator("button[data-review-cancel]")).isFocused();
     comparison.locator("button[data-review-confirm]").click();
     assertThat(link).hasCount(0);
   }

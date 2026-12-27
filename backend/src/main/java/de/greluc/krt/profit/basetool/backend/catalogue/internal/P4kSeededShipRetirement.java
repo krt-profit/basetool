@@ -164,6 +164,7 @@ class P4kSeededShipRetirement {
     names.remove(P4kMatchKeys.fold(row.getName()));
     names.add(folded);
     if (context.isApply()) {
+      context.getReleasedNames().release(P4kKind.SHIP, row.getName());
       row.setName(released);
     }
     context.writeKey(P4kKind.SHIP, row, P4kRowKey.NAME, released);

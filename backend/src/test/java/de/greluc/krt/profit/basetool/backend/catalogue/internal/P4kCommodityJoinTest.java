@@ -25,9 +25,11 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCommodityDto;
 import java.io.ByteArrayInputStream;
+import java.time.Instant;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -72,7 +74,11 @@ class P4kCommodityJoinTest {
       @NotNull P4kCatalogue catalogue, @NotNull Material... stored) {
     Map<UUID, Material> rows = new HashMap<>();
     Arrays.stream(stored).forEach(row -> rows.put(row.getP4kUuid(), row));
-    return P4kCommodityJoin.of(catalogue, P4kResourceTypes.of(catalogue), rows::get);
+    return P4kCommodityJoin.of(
+        catalogue,
+        P4kResourceTypes.of(catalogue),
+        rows::get,
+        P4kImportContext.forPreview(catalogue, Instant.EPOCH, Set.of()).getRows());
   }
 
   @NotNull

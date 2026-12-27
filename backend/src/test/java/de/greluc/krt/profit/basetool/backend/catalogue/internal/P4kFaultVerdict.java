@@ -39,6 +39,7 @@ import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
+import tools.jackson.databind.node.ObjectNode;
 
 /** Tells whether an import did with bad values what it may do with them (REQ-P4K-003). */
 final class P4kFaultVerdict {
@@ -61,7 +62,10 @@ final class P4kFaultVerdict {
   /** How many names of a path one report field may join. */
   private static final int JOINED = 4;
 
-  /** The report fields that are not named like the value of the export. */
+  /**
+   * The report fields and columns that are not named like the value of the export, such as the
+   * editability of a port, which is reported as {@code mountFlags.editability} (REQ-P4K-040).
+   */
   private static final Map<String, Set<String>> ALIASES =
       Map.ofEntries(
           Map.entry("requirement_groups", Set.of("tiers", "ingredients", "gameplay_properties")),
@@ -70,6 +74,7 @@ final class P4kFaultVerdict {
           Map.entry("dismantle_time_seconds", Set.of("time_seconds", "dismantle")),
           Map.entry("p4k_grade_raw", Set.of("grade")),
           Map.entry("abbreviation", Set.of("code")),
+          Map.entry("freight_scu", Set.of("cargo_scu")),
           Map.entry("description_en", Set.of("description")),
           Map.entry("p4k_subtype_uuid", Set.of("subtype_guid")),
           Map.entry("category_id", Set.of("type_guid")),
@@ -97,7 +102,8 @@ final class P4kFaultVerdict {
           Map.entry("position_z", Set.of("position")),
           Map.entry("quantum_destination", Set.of("destination")),
           Map.entry("tiers", Set.of("faction_tiers", "faction_reward_tiers")),
-          Map.entry("wiki_type", Set.of("item_type")));
+          Map.entry("wiki_type", Set.of("item_type")),
+          Map.entry("mount_editability", Set.of("editability")));
 
   /**
    * The columns, and places within one, that hold what the import derives from the values of the
@@ -138,17 +144,57 @@ final class P4kFaultVerdict {
           "configurations\\.blueprintTiers\\.rows\\[]\\.costs\\[]\\.meaning\\.quantityScu"
               + "|definitions\\.dismantleProcesses\\.rows\\[]\\..*\\.efficiency(=.*)?");
 
+  /** The mounts of a vehicle flagged editable, added up where a vehicle is stated twice. */
+  private static final String SUM = "game_item_default_mount.editable_mounts";
+
+  /** The mounts one row of a vehicle adds to it (REQ-P4K-084). */
+  private static final String SUMMAND = "items[].defaultMountEditability=.byVehicle[].editable";
+
   /** The columns that hold a list the export states as one text, which another one replaces. */
   private static final Set<String> TEXT_LISTS = Set.of("game_item_tags.tags");
 
   /** The column that hides an item nobody can get, which only a value the export states may do. */
   private static final String HIDDEN = "game_item.p4k_hidden_at";
 
-  /** The fire action of a weapon's mode; a place that states none is a mode of no known kind. */
-  private static final String FIRE_ACTION = "configurations.weaponActions.rows[].fireActions=[]";
+  /**
+   * A value the import stores for one of the export that it cannot store as it stands.
+   *
+   * @param column the table and the column
+   * @param place the place of the value in the export
+   * @param forNone whether it stands for no value there, not for one the export states
+   * @param value what is stored for it, as the database prints it
+   */
+  private record Substitute(
+      @NotNull String column, @NotNull String place, boolean forNone, @NotNull String value) {
 
-  /** The freight of a ship, which is read of a complete one only. */
-  private static final String FREIGHT = "projections.shipBaseFacts.rows[].cargo.freight.scu";
+    private boolean isFor(@NotNull Case one) {
+      return place.equals(one.place()) && forNone == one.fault().states().isEmpty();
+    }
+  }
+
+  /**
+   * The substitutes: a weapon's mode that names no node, or one without a kind or whose kind names
+   * no type, is one of no known kind (REQ-P4K-030), and a quality beyond the range is cut to it
+   * (REQ-DATA-023).
+   */
+  private static final List<Substitute> SUBSTITUTES =
+      List.of(
+          kindOfMode("fireActions=[]"),
+          kindOfMode("actionNodes[].kind"),
+          kindOfMode("actionNodes[].kind="),
+          kindOfMode("actionNodes[].kind=.type"),
+          new Substitute(
+              "blueprint_requirement_modifier.quality_min",
+              "configurations.blueprintTiers.rows[].costs[].context.modifiers[].ranges[].startQuality",
+              false,
+              "1000.0"));
+
+  /** The cargo totals of a ship's roles, each read of a complete role only (REQ-P4K-031). */
+  private static final Set<String> ROLE_TOTALS =
+      Set.of(
+          "projections.shipBaseFacts.rows[].cargo.crafting.scu",
+          "projections.shipBaseFacts.rows[].cargo.freight.scu",
+          "projections.shipBaseFacts.rows[].cargo.mining.scu");
 
   /**
    * The parts of the model that are stored nowhere, so that nobody is told of them (REQ-P4K-003).
@@ -236,7 +282,7 @@ final class P4kFaultVerdict {
         .filter(one -> one.effect() == Effect.KEEPS && one.fault().states().isEmpty())
         .filter(one -> read.contains(one.place()) && !isLinkListEntry(one))
         .filter(one -> !PASSED_OVER.matcher(one.place()).matches())
-        .filter(one -> !(FREIGHT.equals(one.place()) && one.fault().isForNothing()))
+        .filter(one -> !(ROLE_TOTALS.contains(one.place()) && one.fault().isForNothing()))
         .toList();
   }
 
@@ -291,6 +337,7 @@ final class P4kFaultVerdict {
   /**
    * Lists the changes of the stored rows the bad values do not allow.
    *
+   * @param root the valid catalogue
    * @param cases the bad values, which may all do the same
    * @param reported what only this import reports
    * @param differences what the import changed
@@ -298,6 +345,7 @@ final class P4kFaultVerdict {
    */
   @NotNull
   static List<String> forbidden(
+      @NotNull ObjectNode root,
       @NotNull List<Case> cases,
       @NotNull Collection<P4kImportChange> reported,
       @NotNull List<Difference> differences) {
@@ -306,10 +354,10 @@ final class P4kFaultVerdict {
             switch (cases.getFirst().effect()) {
               case KEEPS, KEEPS_UNTOLD -> true;
               case MAY_RENAME -> false;
-              case MAY_REPLACE -> statesOther(difference, cases, true);
+              case MAY_REPLACE -> statesOther(root, difference, cases, true);
               case MAY_BE_UNKNOWN ->
                   difference.gone() > difference.come()
-                      || statesOther(difference, cases, false)
+                      || statesOther(root, difference, cases, false)
                       || !difference.emptied().stream()
                           .allMatch(column -> isToldEmpty(column, difference, cases, reported));
             })
@@ -341,14 +389,22 @@ final class P4kFaultVerdict {
   }
 
   /**
-   * Whether an import may try a fault with no other one: it allows any return of a dismantle or any
-   * amount of one, which must not cover for another fault.
+   * Whether an import may try a fault with no other one: it allows a value the fault does not
+   * state, which must not cover for another fault. Such are the returns of a dismantle, a
+   * substitute and a sum without one of its parts.
    *
    * @param one the fault
-   * @return {@code true} when it may change the returns
+   * @return {@code true} when it allows such a value
    */
   static boolean standsAlone(@NotNull Case one) {
-    return !one.keeps() && isDerived(RETURNS, RETURNED_AMOUNT, one);
+    return !one.keeps()
+        && (isDerived(RETURNS, RETURNED_AMOUNT, one)
+            || isSummandLeftOut(one)
+            || SUBSTITUTES.stream().anyMatch(it -> it.isFor(one)));
+  }
+
+  private static boolean isSummandLeftOut(@NotNull Case one) {
+    return SUMMAND.equals(one.place()) && one.fault().states().isEmpty();
   }
 
   /** Whether the import derives a column, or a place within one, from what a fault changes. */
@@ -412,31 +468,59 @@ final class P4kFaultVerdict {
   /**
    * Whether a table holds a new value that none of the faults states and none derives from.
    *
+   * @param root the valid catalogue
+   * @param difference what the import changed of the table
+   * @param cases the faults
    * @param hides whether an item may be hidden by them
    */
   private static boolean statesOther(
-      @NotNull Difference difference, @NotNull List<Case> cases, boolean hides) {
+      @NotNull ObjectNode root,
+      @NotNull Difference difference,
+      @NotNull List<Case> cases,
+      boolean hides) {
     Set<String> states =
         cases.stream()
-            .flatMap(P4kFaultVerdict::states)
+            .flatMap(one -> one.fault().states().stream())
             .map(stated -> stated.toLowerCase(Locale.ROOT))
             .collect(Collectors.toSet());
     return difference.stated().entrySet().stream()
         .filter(column ->
             cases.stream().noneMatch(one -> isDerived(difference.table(), column.getKey(), one)))
         .filter(column -> !hides || !HIDDEN.equals(difference.table() + "." + column.getKey()))
-        .flatMap(column -> column.getValue().stream())
-        .map(value -> value.toLowerCase(Locale.ROOT))
-        .anyMatch(value -> states.stream().noneMatch(stated -> isStated(value, stated)));
+        .anyMatch(column -> {
+          Set<String> substitutes =
+              substitutes(root, difference.table() + "." + column.getKey(), cases);
+          return column.getValue().stream()
+              .filter(value -> !substitutes.contains(value))
+              .map(value -> value.toLowerCase(Locale.ROOT))
+              .anyMatch(value -> states.stream().noneMatch(stated -> isStated(value, stated)));
+        });
   }
 
-  /** The values a fault states, with the kind a place without a fire action has. */
   @NotNull
-  private static Stream<String> states(@NotNull Case one) {
-    Stream<String> stated = one.fault().states().stream();
-    return FIRE_ACTION.equals(one.place())
-        ? Stream.concat(stated, Stream.of(WeaponFireModeKind.OTHER.name()))
-        : stated;
+  private static Substitute kindOfMode(@NotNull String place) {
+    return new Substitute(
+        "game_item_weapon_mode.mode_kind",
+        "configurations.weaponActions.rows[]." + place,
+        true,
+        WeaponFireModeKind.OTHER.name());
+  }
+
+  /** What a column may hold for the values the faults state. */
+  @NotNull
+  private static Set<String> substitutes(
+      @NotNull ObjectNode root, @NotNull String column, @NotNull List<Case> cases) {
+    if (SUM.equals(column)) {
+      return cases.stream()
+          .filter(P4kFaultVerdict::isSummandLeftOut)
+          .map(one -> P4kMountSum.without(root, one.pointer()))
+          .collect(Collectors.toSet());
+    }
+    return SUBSTITUTES.stream()
+        .filter(it -> it.column().equals(column))
+        .filter(it -> cases.stream().anyMatch(it::isFor))
+        .map(Substitute::value)
+        .collect(Collectors.toSet());
   }
 
   /** Whether a stored value holds a stated one, a number in whatever form the database prints. */

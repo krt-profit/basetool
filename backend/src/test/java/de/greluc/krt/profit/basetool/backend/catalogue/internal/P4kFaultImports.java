@@ -50,8 +50,7 @@ import tools.jackson.databind.node.ObjectNode;
  * what it may do. Faults that change different parts of the model share an import; one that changes
  * what it must not is halved until the fault stands alone, and a fault whose report row may be
  * another one's is tried again apart from it. What the mass guard holds does not count: the preview
- * asks what the APPLY was told. Nor does a ship created for a pledge: its preview reads the stored
- * codes of the manufacturers.
+ * asks what the APPLY was told.
  */
 @SpringBootTest
 @Transactional
@@ -233,7 +232,7 @@ abstract class P4kFaultImports {
             switch (change.getChangeType()) {
               case SWEEP_SKIPPED -> false;
               case VANISHED -> !held.contains(change.getKind());
-              default -> change.getKind() != P4kKind.SHIP_PLEDGE;
+              default -> true;
             })
         .map(P4kFaultImports::line)
         .sorted()
@@ -293,7 +292,7 @@ abstract class P4kFaultImports {
           .forEach(one -> unnamed.add(one + ": the report does not name it, " + named(one, own)));
       P4kFaultVerdict.doubt(cases, own, differences, doubts);
     }
-    failures.addAll(P4kFaultVerdict.forbidden(cases, own, differences));
+    failures.addAll(P4kFaultVerdict.forbidden(root, cases, own, differences));
     savepoint().rollBack();
     return failures;
   }

@@ -34,8 +34,10 @@ import org.jetbrains.annotations.Nullable;
  * @param maxSellPrice the highest sale price per SCU
  * @param profitPerScu the profit per SCU between the two
  * @param marginPercent the margin in percent
- * @param fullLoadCost the cost of a full load of the ship
- * @param maxProfitFullLoad the profit of a full load of the ship
+ * @param fullLoadCost the cost of a full load of the ship, or {@code null} while its capacity is
+ *     unknown
+ * @param maxProfitFullLoad the profit of a full load of the ship, or {@code null} while its
+ *     capacity is unknown
  * @param buyTerminalName the cheapest buying terminal
  * @param buyTerminalLocation that terminal's location
  * @param sellTerminalName the best selling terminal
@@ -50,8 +52,8 @@ public record ProfitCalculationDto(
     BigDecimal maxSellPrice,
     BigDecimal profitPerScu,
     BigDecimal marginPercent,
-    BigDecimal fullLoadCost,
-    BigDecimal maxProfitFullLoad,
+    @Nullable BigDecimal fullLoadCost,
+    @Nullable BigDecimal maxProfitFullLoad,
     String buyTerminalName,
     String buyTerminalLocation,
     String sellTerminalName,
@@ -67,8 +69,10 @@ public record ProfitCalculationDto(
    * @param maxSellPrice the highest sale price per SCU
    * @param profitPerScu the profit per SCU between the two
    * @param marginPercent the margin in percent
-   * @param fullLoadCost the cost of a full load of the ship
-   * @param maxProfitFullLoad the profit of a full load of the ship
+   * @param fullLoadCost the cost of a full load of the ship, or {@code null} while its capacity is
+   *     unknown
+   * @param maxProfitFullLoad the profit of a full load of the ship, or {@code null} while its
+   *     capacity is unknown
    * @param buyTerminalName the cheapest buying terminal
    * @param buyTerminalLocation that terminal's location
    * @param sellTerminalName the best selling terminal
@@ -81,8 +85,8 @@ public record ProfitCalculationDto(
       BigDecimal maxSellPrice,
       BigDecimal profitPerScu,
       BigDecimal marginPercent,
-      BigDecimal fullLoadCost,
-      BigDecimal maxProfitFullLoad,
+      @Nullable BigDecimal fullLoadCost,
+      @Nullable BigDecimal maxProfitFullLoad,
       String buyTerminalName,
       String buyTerminalLocation,
       String sellTerminalName,

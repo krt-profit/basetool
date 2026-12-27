@@ -231,13 +231,12 @@ class P4kPreviewLedKeysImportTest {
    * @param expected a row the preview must report
    */
   private void assertPreviewAgrees(byte[] catalogue, P4kKind kind, String expected) {
-    List<String> previewed = P4kImportRuns.lines(runs.previewWithReport(catalogue).changes(), kind);
-    List<String> applied =
-        P4kImportRuns.lines(
-            P4kImportRuns.report(changes, runs.apply(catalogue, true).runId()), kind);
+    List<P4kImportChange> previewed = runs.previewWithReport(catalogue).changes();
+    List<P4kImportChange> applied =
+        P4kImportRuns.report(changes, runs.apply(catalogue, true).runId());
 
-    assertThat(previewed).contains(expected);
-    assertThat(applied).containsExactlyInAnyOrderElementsOf(previewed);
+    assertThat(P4kImportRuns.lines(previewed, kind)).contains(expected);
+    P4kImportRuns.assertAlike(previewed, applied, kind);
   }
 
   /**
