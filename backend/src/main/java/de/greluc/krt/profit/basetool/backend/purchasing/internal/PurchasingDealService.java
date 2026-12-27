@@ -24,6 +24,7 @@ import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
 import de.greluc.krt.profit.basetool.backend.audit.api.PurchasingAuditEventType;
 import de.greluc.krt.profit.basetool.backend.bank.api.BankPurposeKind;
 import de.greluc.krt.profit.basetool.backend.bank.api.PurposeBoundRequests;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.QualityTierRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.RetiredGameItemException;
@@ -425,10 +426,8 @@ public class PurchasingDealService {
       finalClass = requestedClass;
     }
     validate(deal, need, partner, amount, unitPrice, total, finalClass);
+    supplyNeedCatalogue(deal, need);
     deal.setPartnerId(partner.getId());
-    deal.setMaterial(null);
-    deal.setGameItem(null);
-    deal.setQualityTier(null);
     deal.setAmount(amount);
     deal.setUnitPrice(unitPrice);
     deal.setTotal(total);
@@ -436,18 +435,30 @@ public class PurchasingDealService {
     deal.setRiskClass(finalClass);
     deal.setEscortWish(escortWish);
     deal.setMissionId(missionId);
-    supplyNeedCatalogue(deal, need);
   }
 
   private void supplyNeedCatalogue(@NotNull PurchasingDeal deal, @NotNull NeedRef need) {
     deal.setMaterial(
         need.materialId() == null ? null : materialRepository.getReferenceById(need.materialId()));
-    deal.setGameItem(
-        need.gameItemId() == null ? null : selectableGameItems.require(need.gameItemId()));
+    deal.setGameItem(itemOf(deal, need));
     deal.setQualityTier(
         need.qualityTierId() == null
             ? null
             : qualityTierRepository.getReferenceById(need.qualityTierId()));
+  }
+
+  /**
+   * Resolves the item of a deal's need. An item the deal names already needs no hold: a merge waits
+   * for the deal's locked row.
+   */
+  private @Nullable GameItem itemOf(@NotNull PurchasingDeal deal, @NotNull NeedRef need) {
+    if (need.gameItemId() == null) {
+      return null;
+    }
+    GameItem named = deal.getGameItem();
+    return named != null && named.getId().equals(need.gameItemId())
+        ? selectableGameItems.requireSelectable(named)
+        : selectableGameItems.require(need.gameItemId());
   }
 
   private void validate(

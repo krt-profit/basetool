@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.support;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.catchThrowable;
 
 import de.greluc.krt.profit.basetool.backend.kernel.Roles;
 import de.greluc.krt.profit.basetool.backend.scope.api.RequestScopeResolver;
@@ -61,6 +62,12 @@ public final class LockRace implements AutoCloseable {
 
   /** How long a step may take to reach its lock wait or its end. */
   private static final Duration STEP_TIMEOUT = Duration.ofSeconds(30);
+
+  /**
+   * How long a write that waits for a lock may take to be refused: more than a member's write waits
+   * even on a slow machine, and less than any general bound.
+   */
+  private static final Duration REFUSED_WITHIN = Duration.ofSeconds(10);
 
   /** How often the lock-wait probe asks which sessions are blocked. */
   private static final Duration PROBE_INTERVAL = Duration.ofMillis(20);
@@ -314,6 +321,35 @@ public final class LockRace implements AutoCloseable {
               return waiting;
             });
     return finish(held.commit());
+  }
+
+  /**
+   * Sends a write while another transaction holds a lock and waits for its answer. Then it frees
+   * the lock and lets a write that still waits end, so the test sees what it stored.
+   *
+   * @param lock takes the lock
+   * @param caller the caller the write runs as, or {@code null} for none
+   * @param write the write, which opens its own transaction
+   * @return the refusal, a timeout when there was no answer in time, or {@code null} when the write
+   *     did not wait
+   * @throws Exception when the lock could not be held
+   */
+  public @Nullable Throwable refusalWhileLocked(
+      @NotNull Runnable lock, @Nullable Caller caller, @NotNull Supplier<?> write)
+      throws Exception {
+    Held<Boolean> holder =
+        hold(
+            null,
+            () -> {
+              lock.run();
+              return true;
+            });
+    Future<?> sent = start(caller, write);
+    Throwable refusal =
+        catchThrowable(() -> sent.get(REFUSED_WITHIN.toSeconds(), TimeUnit.SECONDS));
+    holder.commit();
+    catchThrowable(() -> finish(sent));
+    return refusal;
   }
 
   /**

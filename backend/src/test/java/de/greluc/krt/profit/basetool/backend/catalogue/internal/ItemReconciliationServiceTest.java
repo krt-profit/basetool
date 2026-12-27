@@ -24,6 +24,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -39,6 +40,8 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemStatRepositor
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemWeaponModeRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Manufacturer;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Terminal;
+import de.greluc.krt.profit.basetool.backend.platform.api.LockWaitBound;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -46,6 +49,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -63,6 +67,7 @@ class ItemReconciliationServiceTest {
   @Mock private P4kMergeConflictRecorder p4kConflicts;
   @Mock private AuditRecorder auditRecorder;
   @Mock private ItemSelectabilityAnnouncer selectability;
+  @Mock private LockWaitBound waitBound;
 
   @Test
   void differentP4kGuidsAreNeverMergedButGoToTheP4kReview() {
@@ -524,6 +529,25 @@ class ItemReconciliationServiceTest {
     verifyNoInteractions(redirects, auditRecorder);
   }
 
+  @Test
+  void eachMerge_boundsItsLockWaits_beforeItTouchesTheItems() {
+    GameItem retired = item(GameItemSourceSystem.UEX_ONLY);
+    GameItem survivor = item(GameItemSourceSystem.WIKI_ONLY);
+    when(items.lockReconciliationRows(any())).thenReturn(List.of());
+
+    service().mergeExisting(survivor, retired.getId(), UUID.randomUUID(), sameItem());
+    service().mergeReviewed(survivor, retired.getId(), sameItem());
+    service()
+        .mergeUexTwin(
+            pair(retired, survivor, UexItemTwinRule.GAME_UUID), census(92), UUID.randomUUID());
+
+    InOrder order = inOrder(waitBound, items);
+    for (int merge = 0; merge < 3; merge++) {
+      order.verify(waitBound).untilTransactionEnds(Duration.ofMillis(500));
+      order.verify(items).lockReconciliationRows(any());
+    }
+  }
+
   private ItemReconciliationService service() {
     return new ItemReconciliationService(
         items,
@@ -537,7 +561,8 @@ class ItemReconciliationServiceTest {
         reports,
         p4kConflicts,
         auditRecorder,
-        selectability);
+        selectability,
+        waitBound);
   }
 
   private static ItemReconciliationService.WikiIdentity sameItem() {

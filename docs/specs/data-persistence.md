@@ -815,7 +815,8 @@ apart from the lock waits (`BackendWriteQueryTimeouts`, REQ-OBS-011).
 
 - **A transaction may set its own bound** with a transaction-local `lock_timeout` (the patch-change
   trigger 20 s, REQ-PATCH-005; a member write's wait for the loaner locks or for a ship 1.5 s,
-  REQ-HANGAR-036); the general one is back when it ends.
+  REQ-HANGAR-036, and for an item it names 1.5 s, an item merge 500 ms, REQ-DATA-034); the general one
+  is back when it ends.
 - **It is shorter than the query timeout**, so a single lock wait inside a query ends as one; the
   query timeout still ends a query whose waits and own work together reach it.
   A lock timeout that is not below the query timeout, which Hibernate rounds to whole seconds,
@@ -2043,9 +2044,27 @@ UEX-first and Wiki-first arrivals produce the same verified source link. Repairi
 persisted equivalent rows runs atomically, locks both catalogue identities in deterministic
 order, and delegates reference changes to each owning module through its catalogue SPI.
 The catalogue row locks fence concurrent FK inserts. Reconciliation acquires stock advisory
-locks and the rows of the loadouts that name a retired item without waiting while holding that fence;
-a busy lot or loadout rolls back and retries at most three
-times in fresh transactions. Exhaustion records a deferred failure and suppresses cleanup.
+locks and the rows of the loadouts that name a retired item without waiting while holding that fence. A merge gives way to a write it has to wait for: it
+waits at most 500 ms for one lock, from its first statement to the end of its transaction, so a write
+that holds a row the merge needs and names one of its items goes on instead of ending as a deadlock
+victim, but for a narrow case. A write that holds nothing the merge needs waits for the merge. Where
+it holds the item before it names it, a new entry then takes the surviving item, under the same
+checks as the chosen one, and an item order is refused as changed; elsewhere the write is refused
+with `409 DATA_INTEGRITY_VIOLATION` and nothing is stored. A new Lager, stock level, supply,
+purchasing or Materialbörse entry, an item order and a write of a loadout wait for a held item, also
+behind a P4K APPLY, at most as long as a member's write waits for a lock
+(`LockWaitBound#MEMBER_WRITE`; a loadout write's wait for its ship counts towards it), which is
+shorter than the frontend waits for the answer; past it the answer is `409 PESSIMISTIC_LOCK` and
+nothing is stored, so the member can safely repeat the write (`SupplyDonationBusyItemTest`). The
+concurrency guide names the narrow case and the writers of each kind
+(`docs/agents/backend-concurrency.md`). A busy lot or loadout, a lock not granted in time or a
+deadlock rolls the whole merge back. The two item syncs
+then retry it in fresh transactions, five attempts in all with growing pauses. Exhaustion counts as a
+failed item of that sync and leaves the pair to its next run; the SC Wiki sync then also skips its
+cleanup, while the UEX sync still runs its own, which goes by the listings UEX sent. A merge an administrator confirms in the P4K review is
+tried once; past the bound the answer is `409 PESSIMISTIC_LOCK`, nothing is stored, and the page
+shows the message of a held entry (REQ-FE-003; `ItemMergeLockOrderTest`, `UexItemTwinMergerTest`,
+`ScWikiItemSyncServiceBackfillTest`).
 Stock, order, allocation, ownership and location records retain their ids and quantities.
 Both original item rows and their complete price/statistic sets are archived before active
 duplicates are removed. A colliding price keeps the newer source timestamp (the merge of a second

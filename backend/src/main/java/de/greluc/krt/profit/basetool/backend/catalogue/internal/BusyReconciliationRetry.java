@@ -19,42 +19,49 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
-import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueReconciliationBusyException;
 import java.time.Duration;
 import java.util.concurrent.locks.LockSupport;
 import java.util.function.Supplier;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.NotNull;
+import org.springframework.dao.PessimisticLockingFailureException;
 
-/** Tries a merge again whose stock lots or loadouts another transaction holds (REQ-DATA-034). */
+/**
+ * Tries a merge again that gave way to another transaction: it met a held row or lock, or
+ * PostgreSQL ended it to resolve a deadlock (REQ-DATA-034).
+ */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 final class BusyReconciliationRetry {
 
-  private static final int ATTEMPTS = 3;
-  private static final Duration DELAY = Duration.ofMillis(25);
+  private static final int ATTEMPTS = 5;
+
+  /** The pause after the first attempt; each further one is twice as long. */
+  private static final Duration FIRST_PAUSE = Duration.ofMillis(50);
 
   /**
-   * Runs a merge until it meets no held row, three times at most.
+   * Runs a merge until it gets every lock, five times at most.
    *
    * @param merge the merge, which opens a transaction of its own each time
    * @param <T> what it answers
    * @return its answer
-   * @throws CatalogueReconciliationBusyException when the last attempt meets a held row as well, or
+   * @throws PessimisticLockingFailureException when the last attempt does not get a lock either, or
    *     the thread is interrupted
    */
   static <T> T whileBusy(@NotNull Supplier<T> merge) {
+    Duration pause = FIRST_PAUSE;
     for (int attempt = 1; ; attempt++) {
       try {
         return merge.get();
-      } catch (CatalogueReconciliationBusyException failure) {
+      } catch (PessimisticLockingFailureException failure) {
         if (attempt >= ATTEMPTS || Thread.currentThread().isInterrupted()) {
           throw failure;
         }
-        LockSupport.parkNanos(DELAY.toNanos());
+        LockSupport.parkNanos(pause.toNanos());
         if (Thread.currentThread().isInterrupted()) {
           throw failure;
         }
+        pause = pause.multipliedBy(2);
       }
     }
   }

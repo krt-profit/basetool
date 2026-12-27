@@ -483,16 +483,18 @@ ship-type merge follows REQ-LOADOUT-019.
   answers `409`.
 - [x] A copy of a loadout that names the retired item answers `409` in the same case, and an undo leaves
   the item out.
-
+- [x] A write whose item stays locked, as during a P4K APPLY, answers `409 PESSIMISTIC_LOCK` before the
+  page gives up, and nothing is stored later.
 - [x] A merge that meets a loadout another write holds gives up at once and moves its entries in a later
   attempt.
 
-A save, a copy and an undo hold the items they name before they write a loadout, in the order in which
-a merge locks both. A transaction that writes several loadouts can hold one of them and then wait for an
-item of the next, so a merge never waits for a loadout: it is busy like one that meets a held stock lot
-(REQ-DATA-034), rolls back and is tried again.
+A save, a copy, a take-over and an undo hold the items they name before they write a loadout, in the
+order in which a merge locks both. A member's write waits for its ship and its items together at most as
+long as REQ-DATA-034 allows. A merge never waits for a loadout, because a transaction that
+writes several can hold one and then wait for an item of the next: it rolls back and is tried again, as
+with a held stock lot.
 
-**Tests:** `LoadoutItemReassignmentTest`, `LoadoutItemMergeRaceTest`
+**Tests:** `LoadoutItemReassignmentTest`, `LoadoutItemMergeRaceTest`, `BusyItemRefusalTest`
 
 #### REQ-LOADOUT-021 — Account merge and erasure
 

@@ -21,7 +21,6 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueMetricNames;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueReconciliationBusyException;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
@@ -54,6 +53,7 @@ import org.jetbrains.annotations.Nullable;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -583,13 +583,11 @@ public class ScWikiItemSyncService {
         if (outcome != BackfillOutcome.SKIPPED) {
           syncReportService.recordApplied(1);
         }
-      } catch (CatalogueReconciliationBusyException _) {
+      } catch (PessimisticLockingFailureException _) {
         ctx.deferred++;
         ctx.failedWrites++;
         syncReportService.recordFailed(1);
-        log.warn(
-            "Reference-owner locks stayed busy for SC Wiki item {}; deferring reconciliation",
-            dto.uuid());
+        log.warn("Locks stayed busy for SC Wiki item {}; deferring it to the next run", dto.uuid());
       } catch (OptimisticLockingFailureException _) {
         ctx.deferred++;
         ctx.failedWrites++;
