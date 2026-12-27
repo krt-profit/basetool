@@ -24,7 +24,9 @@ import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRo
 import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRouteWorld.READ;
 import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRouteWorld.WRITE;
 import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRouteWorld.assertAnswers;
+import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRouteWorld.assertNamesFlownDrives;
 import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRouteWorld.assertRefused;
+import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRouteWorld.frozenShips;
 import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRouteWorld.hangarRequest;
 import static de.greluc.krt.profit.basetool.backend.exchange.web.ExchangeTradeRouteWorld.hangarShips;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -53,6 +55,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.shared.SharedRo
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.shared.SharedRouteSummary;
 import de.greluc.krt.profit.basetool.backend.travel.TestDrives;
 import de.greluc.krt.profit.basetool.backend.travel.api.DriveSource;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -297,6 +300,23 @@ class ExchangeTradeRouteOpeningTest {
             202);
     assertThat(plain.path("frozenShipValues").isBoolean()).isTrue();
     assertThat(plain.path("frozenShipValues").asBoolean()).isFalse();
+  }
+
+  @Test
+  void aSavedRouteAndItsJobNameTheDriveAShipFliesWith_theChosenOneFirst() throws Exception {
+    UUID own = UUID.randomUUID();
+    UUID chosen = UUID.randomUUID();
+    RouteRequest request =
+        JobsForSaving.REQUEST.withShips(frozenShips(world.shipType(100), own, chosen));
+    List<RouteJobShip> ships =
+        Collections.nCopies(request.ships().size(), JobsForSaving.SHIPS.getFirst());
+    UUID id = saved(JobsForSaving.ended(jobs, owner(), found, request, ships));
+
+    JsonNode route = assertAnswers(world.read("/saved-routes/" + id, READ), 200);
+    JsonNode job = assertAnswers(world.send(OPEN_SAVED, savedBody(id, ""), BOTH), 202);
+
+    assertNamesFlownDrives(route, own, chosen);
+    assertNamesFlownDrives(job, own, chosen);
   }
 
   @Test
