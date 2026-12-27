@@ -568,7 +568,12 @@ class ExchangeRelayTest {
 
     ExchangeRelay.Result result =
         relay.forwardLarge(
-            HttpMethod.POST, "/api/v1/exchange/me/stock/changes", changeSet(), context(), null);
+            HttpMethod.POST,
+            "/api/v1/exchange/me/stock/changes",
+            changeSet(),
+            context(),
+            null,
+            null);
 
     backend.verify();
     assertThat(result.status()).isEqualTo(503);
@@ -587,6 +592,26 @@ class ExchangeRelayTest {
   }
 
   @Test
+  void aLargeChangeSetCarriesTheKeyItIsGiven() {
+    backend
+        .expect(requestTo("https://backend/api/v1/exchange/org-stock/changes"))
+        .andExpect(header(ExchangeRelay.IDEMPOTENCY_KEY_HEADER, "large-set-1"))
+        .andRespond(withSuccess(RESULT, MediaType.APPLICATION_JSON));
+
+    ExchangeRelay.Result result =
+        relay.forwardLarge(
+            HttpMethod.POST,
+            "/api/v1/exchange/org-stock/changes",
+            changeSet(),
+            context(),
+            null,
+            "large-set-1");
+
+    backend.verify();
+    assertThat(result.isOk()).isTrue();
+  }
+
+  @Test
   void aLargeChangeSetTakesASlotOnlyWhileItIsRelayed() {
     backend
         .expect(requestTo("https://backend/api/v1/exchange/me/stock/changes"))
@@ -597,10 +622,20 @@ class ExchangeRelayTest {
 
     ExchangeRelay.Result failed =
         relay.forwardLarge(
-            HttpMethod.POST, "/api/v1/exchange/me/stock/changes", changeSet(), context(), null);
+            HttpMethod.POST,
+            "/api/v1/exchange/me/stock/changes",
+            changeSet(),
+            context(),
+            null,
+            null);
     ExchangeRelay.Result next =
         relay.forwardLarge(
-            HttpMethod.POST, "/api/v1/exchange/me/stock/changes", changeSet(), context(), null);
+            HttpMethod.POST,
+            "/api/v1/exchange/me/stock/changes",
+            changeSet(),
+            context(),
+            null,
+            null);
 
     backend.verify();
     assertThat(failed.code()).isEqualTo("BACKEND_RELAY_FAILED");
@@ -623,7 +658,12 @@ class ExchangeRelayTest {
 
     ExchangeRelay.Result result =
         relay.forward(
-            HttpMethod.POST, "/api/v1/exchange/me/stock/changes", changeSet(), context(), null);
+            HttpMethod.POST,
+            "/api/v1/exchange/me/stock/changes",
+            changeSet(),
+            context(),
+            null,
+            null);
 
     backend.verify();
     assertThat(result.isOk()).isTrue();

@@ -36,7 +36,8 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param output what the item generates, or {@code null}
  * @param signature the item's signature, or {@code null}
  * @param flight the limits of a flight controller, or {@code null}
- * @param unstatedDraw the resources it draws without a stated amount, or {@code null} for none
+ * @param unstatedDraw the resources it draws without a stated amount, or {@code null} without a
+ *     resource component
  * @param pilotControl whether the pilot can fire a turret, or {@code null} when it is not stated
  */
 public record LoadoutItemValues(

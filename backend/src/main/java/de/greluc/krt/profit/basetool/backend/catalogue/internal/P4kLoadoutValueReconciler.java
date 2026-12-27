@@ -60,7 +60,7 @@ class P4kLoadoutValueReconciler {
    * @param signatures the items' signatures
    * @param controllers the speed and rotation limits
    * @param pilotControls whether the pilot can fire the turrets
-   * @param unstatedDraws the items that draw a resource without a stated amount
+   * @param unstatedDraws whether the items draw a resource without a stated amount
    * @param entityManager the run's entity manager
    */
   P4kLoadoutValueReconciler(
@@ -80,49 +80,56 @@ class P4kLoadoutValueReconciler {
                 entityManager,
                 P4kCatalogue.CARGO_GRIDS,
                 P4kItemLoadoutValues::cargoGrid,
-                GameItemCargoGrid::new),
+                GameItemCargoGrid::new,
+                false),
             new P4kItemValueReconciler<>(
                 GameItemMissile.class,
                 missiles,
                 entityManager,
                 P4kCatalogue.MISSILES,
                 P4kItemLoadoutValues::missile,
-                GameItemMissile::new),
+                GameItemMissile::new,
+                false),
             new P4kItemValueReconciler<>(
                 GameItemResourceOutput.class,
                 outputs,
                 entityManager,
                 P4kCatalogue.RESOURCE_OUTPUT,
                 P4kItemLoadoutValues::resourceOutput,
-                GameItemResourceOutput::new),
+                GameItemResourceOutput::new,
+                false),
             new P4kItemValueReconciler<>(
                 GameItemSignature.class,
                 signatures,
                 entityManager,
                 P4kCatalogue.SIGNATURES,
                 P4kItemLoadoutValues::signature,
-                GameItemSignature::new),
+                GameItemSignature::new,
+                false),
             new P4kItemValueReconciler<>(
                 GameItemFlightController.class,
                 controllers,
                 entityManager,
                 P4kCatalogue.FLIGHT_CONTROLLERS,
                 P4kItemLoadoutValues::flight,
-                GameItemFlightController::new),
+                GameItemFlightController::new,
+                false),
             new P4kItemValueReconciler<>(
                 GameItemPilotControl.class,
                 pilotControls,
                 entityManager,
                 P4kCatalogue.PILOT_CONTROL,
                 P4kItemLoadoutValues::pilotControl,
-                GameItemPilotControl::new),
+                GameItemPilotControl::new,
+                false),
             new P4kItemValueReconciler<>(
                 GameItemUnstatedDraw.class,
                 unstatedDraws,
                 entityManager,
                 P4kCatalogue.UNSTATED_DRAW,
                 P4kItemLoadoutValues::unstatedDraw,
-                GameItemUnstatedDraw::new));
+                GameItemUnstatedDraw::new,
+                true));
   }
 
   /**

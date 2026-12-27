@@ -20,13 +20,14 @@
 /**
  * Tests for the kernel modules that keep presses and late answers apart: the openings of a dialog
  * (own-dialog.js), the last press that waits (last-wish.js) and the run that happens once
- * (run-once.js).
+ * (run-once.js); and for where the focus goes when a dialog (krt-modal.js) closes.
  */
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import vm from 'node:vm';
-import { flattenModule } from './flatten-module.mjs';
+import { BrowserPage } from './browser-page.mjs';
+import { flattenModule, linkModules } from './flatten-module.mjs';
 
 const STUBS = {
     '/js/kernel/krt-modal.js': [
@@ -42,11 +43,8 @@ const STUBS = {
 
 /** Loads the modules on a page without a dialog. */
 function load() {
-    const page = { modal: null, question: null, errors: [] };
-    const context = vm.createContext({
-        __page: page,
-        document: { querySelector: () => page.question },
-    });
+    const page = { modal: null, errors: [] };
+    const context = vm.createContext({ __page: page });
     vm.runInContext(flattenModule(['kernel/own-dialog.js', 'kernel/run-once.js'], STUBS), context);
     const named = 'openOwnDialog, isCovered, askLast, dropWish, tellFailure, ReadFailure, runOnce';
     return { page, ...vm.runInContext(`({ ${named} })`, context) };
@@ -81,15 +79,13 @@ test('an opening of one dialog leaves the count of another alone', () => {
     assert.equal(first.isShown(), true);
 });
 
-test('the page is covered by a dialog and by a question', () => {
-    const { page, openOwnDialog, isCovered } = load();
+test('the page is covered while a dialog is open', () => {
+    const { openOwnDialog, isCovered } = load();
     assert.equal(isCovered(), false);
-    openOwnDialog('dialog').close();
-    page.question = {};
+    const dialog = openOwnDialog('dialog');
     assert.equal(isCovered(), true);
-    page.question = null;
-    openOwnDialog('dialog');
-    assert.equal(isCovered(), true);
+    dialog.close();
+    assert.equal(isCovered(), false);
 });
 
 test('only the last press that waits gets its answer', async () => {
@@ -221,4 +217,63 @@ test('a run that failed can start again', async () => {
         }),
     );
     assert.equal(await runOnce('close', async () => 'closed'), 'closed');
+});
+
+const LIST = '<button type="button" id="named">Eins</button><button type="button">Zwei</button>';
+
+/**
+ * Opens a page with two buttons in a list and a dialog, with the real dialogs.
+ *
+ * @returns {{ page: BrowserPage, list: any, buttons: () => any[], lost: any[], modal: any }} the
+ *     page, what it renders, the controls that got no focus back, and what opens a dialog
+ */
+function openPage() {
+    const page = new BrowserPage({
+        url: 'http://localhost/',
+        markup: `<main id="list">${LIST}</main><dialog class="krt-modal-overlay is-hidden" id="dialog">
+            <div class="krt-modal"><input type="text" id="field"></div></dialog>`,
+        fetch: () => Promise.reject(new TypeError('offline')),
+    });
+    page.run(linkModules('kernel/krt-modal.js'));
+    const list = page.document.getElementById('list');
+    const lost = [];
+    page.document.addEventListener('krt:focus-lost', ({ detail }) => lost.push(detail.control));
+    const { krtModal: modal } = page.window;
+    return { page, list, buttons: () => list.querySelectorAll('button'), lost, modal };
+}
+
+test('a dialog gives the focus to the element with the id of its opener', async () => {
+    const { page, list, buttons, modal, lost } = openPage();
+    const [opener] = buttons();
+    await page.tabTo(opener);
+    modal.open('dialog');
+    assert.equal(page.active.id, 'field');
+    list.innerHTML = LIST;
+    modal.close('dialog');
+    assert.ok(page.active !== opener && page.active === buttons()[0]);
+    assert.equal(lost.length, 0);
+});
+
+test('the page hears of an opener that cannot take the focus back', async () => {
+    for (const lose of [
+        ({ list }) => (list.innerHTML = LIST),
+        ({ buttons }) => (buttons()[1].disabled = true),
+    ]) {
+        const it = openPage();
+        const [, opener] = it.buttons();
+        await it.page.tabTo(opener);
+        it.modal.open('dialog');
+        lose(it);
+        it.modal.close('dialog');
+        assert.equal(it.lost.length, 1);
+        assert.ok(it.lost[0] === opener);
+    }
+});
+
+test('a dialog that opened while nothing had the focus gives none back', () => {
+    const { page, modal, lost } = openPage();
+    modal.open('dialog');
+    modal.close('dialog');
+    assert.ok(!page.active);
+    assert.equal(lost.length, 0);
 });

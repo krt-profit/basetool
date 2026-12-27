@@ -516,7 +516,12 @@ class ExchangeRefineryStoreControllerTest {
           massChangeService.preview(
               member,
               new ConnectedAppMassChangeRequestDto(
-                  client, KEY, "refinery-orders", "{\"ops\": [" + pickup + "]}", Instant.now()));
+                  client,
+                  KEY,
+                  "refinery-orders",
+                  "{\"ops\": [" + pickup + "]}",
+                  Instant.now(),
+                  null));
     } finally {
       RequestContextHolder.resetRequestAttributes();
       SecurityContextHolder.clearContext();

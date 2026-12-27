@@ -634,10 +634,12 @@ second request is `GET /api/v1/loadouts/marks`.
 
 **Rules**
 
-- The **effective cargo capacity** is the sum over the cargo grids mounted in the loadout, without
-  grids for mined ore. When the loadout changes no part that carries a grid, the answer is "as the
-  type". The container sizes come from the same grids (REQ-P4K-104).
-- A grid whose capacity the catalogue does not state, or that it does not know, makes the answer
+- The **effective cargo capacity** is the sum over the freight grids mounted in the loadout
+  (REQ-LCALC-003). When the loadout changes no part that carries a grid, the answer is "as the
+  type", which is the ship type's normal cargo capacity (REQ-P4K-031). The container sizes come
+  from the same grids (REQ-P4K-104).
+- A grid whose capacity or use the catalogue does not state, such as one in a cargo module the member
+  mounts, or that it does not know, makes the answer
   "unknown", and so does a module of the member whose ports the catalogue does not state, because it may
   carry a grid. A loadout that mounts no grid answers with 0 SCU.
 - The reason of a part standing in is one of: the loadout's part is retired, it does not fit, or the
@@ -656,7 +658,10 @@ second request is `GET /api/v1/loadouts/marks`.
 **Acceptance**
 
 - [x] Ten ships cost no more queries than one.
-- [x] A Retaliator with cargo modules answers with their sum, one without a changed grid "as the type".
+- [x] A ship without one of its factory cargo modules answers with the sum of the others, one without a
+  changed grid "as the type".
+- [x] A cargo module the member mounts makes the cargo unknown, since the export states no use for
+  its grid.
 - [x] A dormant loadout, chosen or active, answers like the default one.
 - [ ] The starmap and a trade route give the same flight time for a ship with an active loadout.
 
@@ -696,8 +701,8 @@ bar on a phone, icons for copying and sharing) are added to it by the change tha
 - A dormant loadout opens read only, with the reason and „Löschen".
 - Saving a name or link that another page changed meanwhile keeps the typed text in the dialog and shows
   what is stored; saving again replaces it. The dialog says that a copy takes the private notes along.
-- After a switch or a write the focus rests above the editor, so the page keeps following other pages. It
-  stays where the member is typing or in an open dialog.
+- After a switch the focus rests on the loadout's name above the editor, so the page keeps following other
+  pages. REQ-LOADOUT-032 says where it rests after every other action.
 - **A press works on the loadout it was made on.** A dialog and a write keep the loadout they were opened
   for. A late answer closes only its own dialog, a second press waits for the first one's outcome instead
   of being refused, and a dialog never opens over another one.
@@ -825,12 +830,31 @@ It can be opened. A slot that differs, or that has a note or a mark of its own, 
   answers come or whether they come at all. An answer is shown only while its loadout is on view; a
   quality without an answer stays in its field.
 - **An answer never takes the page from under the member's hands.** It waits for a press inside the
-  editor and for text an input method composes there (REQ-FE-038), keeps the text and the caret of the field being typed in and the focus on the control in use, and
-  a choice whose write got no answer goes back to what is stored. Text whose slot, field or loadout is
-  gone after an answer is shown in a message, so it can be copied. Only what the member gives up is not:
-  the changes they discard, and what they typed before confirming the deletion of its loadout. While the
-  tool is being updated, the page shows no error messages, these included
-  ([REQ-FE-040](frontend-ajax-mutations.md)).
+  editor and for text an input method composes there (REQ-FE-038), keeps the text and the caret of the
+  field being typed in and the focus on the control in use, and a choice whose write got no answer goes
+  back to what is stored. Text whose slot, field or loadout is gone after an answer is shown in a message,
+  so it can be copied. Only what the member gives up is not: the changes they discard, and what they typed
+  before confirming the deletion of its loadout. While the tool is being updated, the page shows no error
+  messages, these included ([REQ-FE-040](frontend-ajax-mutations.md)). A quality whose request got lost
+  after its field was gone is told when the tool answers again, and leaving asks until then; one the
+  server failed to handle is told at once. No text moves into the field of another part: it is told, and
+  the focus goes to the line of the slot.
+- **A deletion ends on the default loadout.** When its request gets lost, it comes once the tool answers
+  again. When the server fails to load it, a message asks for a reload, and the deleted loadout stays on
+  view until then. A change made after confirming the deletion is told as lost with the loadout, not as a
+  change made elsewhere.
+- **A held Enter presses one button of the editor once**, also when the focus goes on to the next one.
+- **The focus is never lost.** It stays on the control in use, also after its write, its dialog or its
+  question. When that control is gone or cannot be used any more, the focus goes to the line of its slot
+  or to the button of its menu. From an entry or a note without a slot it goes to the same button of the
+  next one, and from the button that reapplies unsaved changes to „Speichern". It goes to the loadout's
+  name above the editor only
+  - when another loadout is on view, and
+  - from the controls that go with what they did: the buttons that save or discard unsaved changes,
+    „Als aktiv markieren", „Freigabe beenden", „Link kopieren" of a sharing that has ended, the buttons of
+    the last entry or note without a slot, and the tab of a loadout that is gone.
+- **A dialog belongs to the loadout on view.** A press on „Name" or „Auf anderen Slot übertragen" that
+  waits for a save keeps its loadout on view, so a copy made meanwhile only gets its tab.
 - **What a lost answer left stored counts as saved.** When the server refuses the next press because it
   already holds the same slots, note, or name and link, the page says so instead of naming a change made
   elsewhere.
@@ -852,7 +876,10 @@ It can be opened. A slot that differs, or that has a note or a mark of its own, 
 - [x] A number typed while an answer arrives is the number that is stored, and a press on „Speichern"
   across an answer saves.
 - [x] Leaving asks while a save is under way.
+- [x] After every action, in a wide and a narrow window, the focus is on the page, and on the loadout's
+  name only in the cases above.
 - [x] A note and a name whose answer got lost are saved by the next press, without a conflict.
+- [x] A note whose stored state cannot be read after a refusal is not called saved.
 - [x] After a deletion made on another page, a message holds each text that was typed and not saved.
 
 **Tests:** `ship-loadout-draft.test.mjs`, `ship-loadout-notes.test.mjs`, `ship-loadout-hands.test.mjs`,

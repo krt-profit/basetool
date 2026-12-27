@@ -19,13 +19,14 @@
 
 /**
  * Merges the order of one mode's favourites into the stored list of both modes: the mode's keys
- * take the new order in the places they held, every other key stays where it is.
+ * take the new order in the places they held, every other key stays where it is. A moved key that is
+ * no longer stored is left out.
  *
  * @param {string[]} stored the stored favourites of both modes
  * @param {string[]} moved the mode's favourites in their new order
  * @returns {string[]} the stored list in the new order
  */
 export function mergeFavouriteOrder(stored, moved) {
-    const remaining = [...moved];
+    const remaining = moved.filter((key) => stored.includes(key));
     return stored.map((key) => (moved.includes(key) ? (remaining.shift() ?? key) : key));
 }

@@ -43,13 +43,16 @@ let composition = null;
 const waiters = new Set();
 
 /**
- * Tells whether a press or a composition that began inside the element has not settled yet.
+ * Tells whether a press or a composition that began inside the element has not settled yet. One whose
+ * target left the document holds nothing.
  *
  * @param {Element} element the element
  * @returns {boolean} true while one of them holds the element
  */
 export function isHeld(element) {
-    return [pointerPress, composition].some((held) => held && element.contains(held.target));
+    return [pointerPress, composition].some(
+        (held) => held?.target.isConnected && element.contains(held.target),
+    );
 }
 
 /** Forgets an ended press and releases every waiter nothing holds any longer. */
@@ -133,6 +136,15 @@ window.addEventListener(
     },
     true,
 );
+/** Forgets the present composition once the handlers of its last event ran, unless a next one began. */
+function endComposition() {
+    const ended = composition;
+    window.setTimeout(() => {
+        if (composition === ended) composition = null;
+        releaseWaiters();
+    }, 0);
+}
+
 window.addEventListener('blur', () => endPress(0));
 window.addEventListener(
     'compositionstart',
@@ -141,14 +153,12 @@ window.addEventListener(
     },
     true,
 );
+window.addEventListener('compositionend', endComposition, true);
+// A field that loses the focus composes nothing, also when no compositionend tells so.
 window.addEventListener(
-    'compositionend',
-    () => {
-        const ended = composition;
-        window.setTimeout(() => {
-            if (composition === ended) composition = null;
-            releaseWaiters();
-        }, 0);
+    'focusout',
+    ({ target }) => {
+        if (composition && composition.target === target) endComposition();
     },
     true,
 );

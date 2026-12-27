@@ -129,6 +129,7 @@ class P4kShipTwinsLockOrderTest {
     P4kImportContext run = mock(P4kImportContext.class);
     when(run.isApply()).thenReturn(true);
     when(run.getReport()).thenReturn(new P4kImportReport(Set.of()));
+    when(run.getShips()).thenReturn(new P4kRunShips(run));
     return transactions.execute(status -> {
       status.setRollbackOnly();
       return twins.merge(found, Map.of(), run);

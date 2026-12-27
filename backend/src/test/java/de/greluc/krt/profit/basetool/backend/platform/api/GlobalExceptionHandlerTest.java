@@ -22,7 +22,6 @@ package de.greluc.krt.profit.basetool.backend.platform.api;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -43,6 +42,7 @@ import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import jakarta.persistence.EntityNotFoundException;
+import jakarta.persistence.LockTimeoutException;
 import jakarta.persistence.OptimisticLockException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolation;
@@ -235,6 +235,25 @@ class GlobalExceptionHandlerTest {
 
     assertCommon(resp, HttpStatus.CONFLICT, GlobalExceptionHandler.CODE_PESSIMISTIC_LOCK);
     assertEquals("Resource busy", resp.getBody().getTitle());
+    assertEquals(
+        "This entry is being changed elsewhere right now. Please try again in a moment.",
+        resp.getBody().getDetail());
+  }
+
+  @Test
+  void handlePessimisticLocking_jpaVariant_returns409AndIsCountedFromZero() {
+    Counter counted =
+        meterRegistry
+            .get(MetricNames.HTTP_ERROR)
+            .tag(MetricNames.TAG_CODE, GlobalExceptionHandler.CODE_PESSIMISTIC_LOCK)
+            .counter();
+    assertEquals(0.0d, counted.count(), "the series exists before the first conflict");
+
+    ResponseEntity<ProblemDetail> resp =
+        handler.handlePessimisticLocking(new LockTimeoutException("busy"), request);
+
+    assertCommon(resp, HttpStatus.CONFLICT, GlobalExceptionHandler.CODE_PESSIMISTIC_LOCK);
+    assertHttpErrorCounted(GlobalExceptionHandler.CODE_PESSIMISTIC_LOCK);
   }
 
   @Test
@@ -274,11 +293,13 @@ class GlobalExceptionHandlerTest {
     }
 
     assertEquals(1.0d, timeouts.count());
-    assertNull(
+    assertEquals(
+        0.0d,
         meterRegistry
-            .find(MetricNames.HTTP_ERROR)
+            .get(MetricNames.HTTP_ERROR)
             .tag(MetricNames.TAG_CODE, GlobalExceptionHandler.CODE_PESSIMISTIC_LOCK)
-            .counter());
+            .counter()
+            .count());
     assertTrue(
         appender.list.stream()
             .anyMatch(line ->

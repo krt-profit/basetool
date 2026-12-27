@@ -36,7 +36,7 @@ const STUBS = {
         '  swap(opts) { __page.swaps.push(opts); return __page.answer(); },',
         '  async write(opts) {',
         '    __page.writes.push(opts);',
-        '    if (__page.refusal) __page.handled = await opts.onError(__page.refusal, {});',
+        '    if (__page.refusal) __page.handled = await opts.onError(__page.refusal, __page.problem);',
         '    return { ok: !__page.refusal };',
         '  },',
         '};',
@@ -216,12 +216,18 @@ const cases = {
             assert.deepEqual(page.refreshes, ['reports false']);
         }
     },
-    async 'another failure is left to the transport and keeps the list'() {
-        const { page } = open('loadout/admin-loadout-reports.js');
-        page.refusal = 500;
-        await page.handlers['loadout-sharing-lift'](new HTMLElement({ memberId: 'moth' }));
-        assert.equal(page.handled, false);
-        assert.deepEqual(page.refreshes, []);
+    async 'another failure and a held entry are left to the transport and keep the list'() {
+        for (const [status, problem] of [
+            [500, {}],
+            [409, { code: 'PESSIMISTIC_LOCK' }],
+        ]) {
+            const { page } = open('loadout/admin-loadout-reports.js');
+            page.refusal = status;
+            page.problem = problem;
+            await page.handlers['loadout-sharing-lift'](new HTMLElement({ memberId: 'moth' }));
+            assert.equal(page.handled, false);
+            assert.deepEqual(page.refreshes, []);
+        }
     },
     async 'a ban and an ended share need the confirmation, and the ban names the member'() {
         const { page } = open('loadout/admin-loadout-reports.js');

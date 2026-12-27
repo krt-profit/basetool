@@ -25,7 +25,7 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * The resources an item draws although the catalogue does not state how much it draws while online
- * (REQ-P4K-119, REQ-LCALC-004).
+ * (REQ-P4K-119, REQ-LCALC-004); neither for an item that states each draw or draws nothing.
  *
  * @param power whether that holds for power
  * @param coolant whether that holds for coolant

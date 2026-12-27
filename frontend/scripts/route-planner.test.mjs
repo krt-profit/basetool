@@ -1890,11 +1890,12 @@ test('an update refused under an open question leaves the question alone', async
     });
     await page.press('[data-route-action="update"]');
     const question = page.document.createElement('div');
-    question.className = 'krt-confirm-overlay';
+    question.id = 'question';
     page.document.body.append(question);
+    page.window.krtModal.open(question);
     await send.arrive({ status: 409, body: { code: 'OPTIMISTIC_LOCK' } });
 
-    assert.deepEqual(page.did.opened, []);
+    assert.deepEqual(page.did.opened, ['question']);
     assert.deepEqual(page.did.errors, ['conflict.later<{0}|{1}>']);
 });
 

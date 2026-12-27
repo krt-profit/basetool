@@ -120,9 +120,19 @@ class P4kReducedLoadoutValuesTest {
   void anExplosiveOfAnotherKind_isNoMissile() {
     values.accept(
         P4kReducedLoadoutValues.EXPLOSIVES,
-        component(ITEM, 1, "configuration", cell(object("type", "\"grenade\""))));
+        component(ITEM, 1, "configuration", cell(object("type", "\"bomb\""))));
 
     assertThat(read().missile()).isEqualTo(stated(null));
+  }
+
+  @Test
+  void anExplosiveOfAnUnknownKind_isReported() {
+    values.accept(
+        P4kReducedLoadoutValues.EXPLOSIVES,
+        component(ITEM, 1, "configuration", cell(object("type", "\"grenade\""))));
+
+    assertThat(read().missile().value()).isNull();
+    assertThat(read().missile().unreadable()).containsExactly("configuration.type");
   }
 
   @Test
@@ -235,6 +245,10 @@ class P4kReducedLoadoutValuesTest {
     assertThat(silent.of(ITEM, null).pilotControl()).isEqualTo(stated(null));
   }
 
+  /** The path of the amount {@link #consumption} states. */
+  private static final String DRAWN_AMOUNT =
+      "states.deltas.consumption.resourceAmountPerSecond.standardResourceUnits";
+
   @Test
   void aComponentThatDrawsInAnotherStateThanOnline_drawsAnUnstatedAmount() {
     values.accept(
@@ -254,7 +268,8 @@ class P4kReducedLoadoutValuesTest {
             drawing(
                 "Online", consumption("Power", UNREADABLE), consumption("Coolant", number(3)))));
 
-    assertThat(read().unstatedDraw()).isEqualTo(stated(new UnstatedDrawValues(true, false)));
+    assertThat(read().unstatedDraw().value()).isEqualTo(new UnstatedDrawValues(true, false));
+    assertThat(read().unstatedDraw().unreadable()).containsExactly(DRAWN_AMOUNT);
   }
 
   @Test
@@ -262,20 +277,22 @@ class P4kReducedLoadoutValuesTest {
     values.accept(RESOURCES, component(ITEM, 2, "states", UNREADABLE));
 
     assertThat(read().unstatedDraw().value()).isEqualTo(new UnstatedDrawValues(true, true));
+    assertThat(read().unstatedDraw().unreadable()).containsExactly("states");
   }
 
   @Test
-  void aComponentThatStatesItsOnlineDraw_orDrawsNothing_hasNoUnstatedDraw() {
+  void aComponentThatStatesItsOnlineDraw_orDrawsNothing_drawsNeitherResourceUnstated() {
     values.accept(
         RESOURCES,
         states(
             drawing("Idle", consumption("Power", number(1)), consumption("Coolant", number(1))),
             drawing("Online", consumption("Power", number(3)))));
-    assertThat(read().unstatedDraw()).isEqualTo(stated(null));
+    assertThat(read().unstatedDraw()).isEqualTo(stated(new UnstatedDrawValues(false, false)));
 
     P4kReducedLoadoutValues silent = new P4kReducedLoadoutValues();
     silent.accept(RESOURCES, states(drawing("Idle")));
-    assertThat(silent.of(ITEM, null).unstatedDraw()).isEqualTo(stated(null));
+    assertThat(silent.of(ITEM, null).unstatedDraw())
+        .isEqualTo(stated(new UnstatedDrawValues(false, false)));
   }
 
   @Test
@@ -285,7 +302,8 @@ class P4kReducedLoadoutValuesTest {
         states(
             drawing("Online", consumption("Power", UNREADABLE), consumption("Power", number(3)))));
 
-    assertThat(read().unstatedDraw()).isEqualTo(stated(new UnstatedDrawValues(true, false)));
+    assertThat(read().unstatedDraw().value()).isEqualTo(new UnstatedDrawValues(true, false));
+    assertThat(read().unstatedDraw().unreadable()).containsExactly(DRAWN_AMOUNT);
   }
 
   @Test

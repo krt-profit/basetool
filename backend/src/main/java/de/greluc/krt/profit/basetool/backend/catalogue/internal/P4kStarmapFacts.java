@@ -218,13 +218,9 @@ final class P4kStarmapFacts {
       @NotNull Function<StarmapObject, String> stored,
       @NotNull BiConsumer<StarmapObject, String> setter,
       @NotNull Function<P4kStarmapProfile, P4kSourced<String>> stated) {
-    return new P4kMirroredFacts.Fact<>(
-        column,
-        stored,
-        setter,
-        record -> stated.apply(record.profile()),
-        Function.identity(),
-        P4kStarmapFacts::changesJurisdiction);
+    return new P4kMirroredFacts.Fact<P4kStarmapObjectDto, StarmapObject, String>(
+            column, stored, setter, record -> stated.apply(record.profile()))
+        .outdatedWhen(P4kStarmapFacts::changesJurisdiction);
   }
 
   /**

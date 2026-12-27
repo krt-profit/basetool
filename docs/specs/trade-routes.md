@@ -419,9 +419,11 @@ stored loadout of a hangar ship; the form shows and judges the ship by the loado
 
 #### REQ-TRADE-018 — Cargo capacity is the P4K freight, minus the reserve
 
-- The capacity of a type is P4K `cargo.freight.scu` when the freight total is complete. Otherwise it
-  is `ship_type.scu` (REQ-P4K-031), and a type UEX flags `is_mining` and not `is_cargo` is not
+- The capacity of a type is the P4K's confirmed freight (`freight_scu`), workbench and mining storage
+  left out. Without one it is the normal cargo capacity of REQ-P4K-031, unknown for a type of which
+  only the installed total is known, and a type UEX flags `is_mining` and not `is_cargo` is not
   offered, since UEX lists its ore capacity as `scu`.
+- A ship of unknown capacity is refused as unknown, never as a ship without cargo space.
 - The route plans with the capacity minus the ship's **reserved SCU** (0 by default, at most the
   capacity).
 - For a hangar ship, a loadout that changes a part with a cargo grid replaces the type's value by the
@@ -436,11 +438,12 @@ stored loadout of a hangar ship; the form shows and judges the ship by the loado
 
 **Acceptance**
 
-- [x] A complete freight total wins; an incomplete one falls back with the mining exclusion.
+- [x] A confirmed freight wins; without one the type falls back with the mining exclusion, and an
+  installed total is never the capacity.
+- [x] A ship of unknown capacity and a ship without cargo space are refused with a reason of their own.
 - [x] The reserve lowers the planned capacity and cannot exceed it. A ship whose whole hold is
   reserved trades nothing.
 - [x] A loadout that changes no cargo grid leaves the type's value, its fallback included.
-- [x] An unknown capacity and a missing cargo space are refused with different reasons.
 
 #### REQ-TRADE-019 — The effective drive is the request's, else the loadout's, else the default
 
@@ -1051,8 +1054,9 @@ Recorded in [ADR-0474](../adr/0474-convoy-routes-share-one-stop-sequence-with-ca
   positions, obstructions and waypoints per map object, and the system graph. It is rebuilt after a
   P4K import, the distance or jump-point job or an admin change to a place's link or visibility, on
   the replica that made the change at once and on every other one after `travel.geometry.max-age`
-  (15 minutes) at the latest. Its version is a digest of the data, so equal data has equal versions on
-  every replica, and a rebuild that finds nothing new keeps the geometry.
+  (15 minutes) at the latest. The replica that made the change hands out no older geometry once it
+  announces the change to the open starmaps (REQ-DATA-011). Its version is a digest of the data, so
+  equal data has equal versions on every replica, and a rebuild that finds nothing new keeps the geometry.
 - While the switch is on, each replica builds a snapshot per **data version**: offers by terminal and
   commodity, terminal attributes, the ends of the legs taken from `travel`, and the rating
   aggregates. It is rebuilt after a price

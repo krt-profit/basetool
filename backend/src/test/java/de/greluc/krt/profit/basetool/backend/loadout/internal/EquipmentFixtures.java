@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.CargoPurpose;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
@@ -296,6 +297,17 @@ final class EquipmentFixtures {
   }
 
   /**
+   * States what the ship uses the factory cargo grid of a port for.
+   *
+   * @param port the port of the ship type
+   * @param purpose the use
+   */
+  void cargoPurpose(@NotNull UUID port, @NotNull CargoPurpose purpose) {
+    jdbc.update(
+        "UPDATE ship_type_loadout_port SET cargo_purpose = ? WHERE id = ?", purpose.name(), port);
+  }
+
+  /**
    * Removes a port of the ship type with everything below it, as an import does.
    *
    * @param name the port's name
@@ -405,8 +417,9 @@ final class EquipmentFixtures {
    * @param partType the type and the subtype of the part, or {@code null} for a part the export
    *     mounts without defining it
    * @param values the part's values as JSON
+   * @return the port's id
    */
-  void factoryPart(
+  UUID factoryPart(
       @NotNull String name,
       @NotNull List<String> types,
       @Nullable String partType,
@@ -432,6 +445,7 @@ final class EquipmentFixtures {
         part,
         String.join(",", types),
         port);
+    return port;
   }
 
   /**

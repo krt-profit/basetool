@@ -18,8 +18,8 @@ tests:
           - exp_labels:
               severity: warning
             exp_annotations:
-              summary: "Loaner writes refused (>5 in 15m)"
-              description: "More than 5 member writes that can change loaners (a ship create, retype or delete, the hangar import, an Exchange ship or loaner change set, a hide or show) were refused with HANGAR_LOANERS_BUSY within 15 minutes, because a catalogue trigger or a patch change held the loaner locks longer than the 1.5 s the writes wait. Nothing was written; the members were asked to try again. Find the long holder: a patch change holds the locks of the members it touches to its commit, a P4K APPLY that merges ship-type twins holds the lock to its commit, a matrix revision, a mapping edit, a pair or concept-ship override or a ship-type merge holds it for its reconcile. Check the P4K import page and the latest CATALOGUE_* and PATCH_CHANGE_* audit events."
+              summary: "Ship or loaner writes refused (>5 in 15m)"
+              description: "More than 5 writes were refused with HANGAR_LOANERS_BUSY within 15 minutes, because another change held what they lock longer than the 1.5 s they wait: the loaner locks (basetool_loaner_grants_wait_seconds, outcome refused; a ship create, retype or delete, the hangar import, an Exchange ship or loaner change set, a hide or show) or a ship itself (basetool_ship_lock_refusals_total; a mission unit's ship, a loadout, a bulk change, a home location, a unit change, a loaner edit). Nothing was written; the members were asked to try again. Find the long holder: a patch change holds the locks of the members it touches to its commit, a P4K APPLY that merges ship-type twins holds the lock to its commit, a matrix revision, a mapping edit, a pair or concept-ship override or a ship-type merge holds it for its reconcile. Check the P4K import page and the latest CATALOGUE_* and PATCH_CHANGE_* audit events."
 
   - name: silent - a refusal now and then while a short trigger reconciles
     interval: 1m
@@ -45,8 +45,40 @@ tests:
           - exp_labels:
               severity: warning
             exp_annotations:
-              summary: "Loaner writes refused (>5 in 15m)"
-              description: "More than 5 member writes that can change loaners (a ship create, retype or delete, the hangar import, an Exchange ship or loaner change set, a hide or show) were refused with HANGAR_LOANERS_BUSY within 15 minutes, because a catalogue trigger or a patch change held the loaner locks longer than the 1.5 s the writes wait. Nothing was written; the members were asked to try again. Find the long holder: a patch change holds the locks of the members it touches to its commit, a P4K APPLY that merges ship-type twins holds the lock to its commit, a matrix revision, a mapping edit, a pair or concept-ship override or a ship-type merge holds it for its reconcile. Check the P4K import page and the latest CATALOGUE_* and PATCH_CHANGE_* audit events."
+              summary: "Ship or loaner writes refused (>5 in 15m)"
+              description: "More than 5 writes were refused with HANGAR_LOANERS_BUSY within 15 minutes, because another change held what they lock longer than the 1.5 s they wait: the loaner locks (basetool_loaner_grants_wait_seconds, outcome refused; a ship create, retype or delete, the hangar import, an Exchange ship or loaner change set, a hide or show) or a ship itself (basetool_ship_lock_refusals_total; a mission unit's ship, a loadout, a bulk change, a home location, a unit change, a loaner edit). Nothing was written; the members were asked to try again. Find the long holder: a patch change holds the locks of the members it touches to its commit, a P4K APPLY that merges ship-type twins holds the lock to its commit, a matrix revision, a mapping edit, a pair or concept-ship override or a ship-type merge holds it for its reconcile. Check the P4K import page and the latest CATALOGUE_* and PATCH_CHANGE_* audit events."
       - eval_time: 40m
         alertname: LoanerWritesRefused
         exp_alerts: []
+
+  - name: fires - three refusals behind a loaner lock and three behind a ship add up
+    interval: 1m
+    input_series:
+      - series: 'basetool_loaner_grants_wait_seconds_count{outcome="refused"}'
+        values: "0x10 3x30"
+      - series: 'basetool_ship_lock_refusals_total'
+        values: "0x10 3x30"
+    alert_rule_test:
+      - eval_time: 12m
+        alertname: LoanerWritesRefused
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: "Ship or loaner writes refused (>5 in 15m)"
+              description: "More than 5 writes were refused with HANGAR_LOANERS_BUSY within 15 minutes, because another change held what they lock longer than the 1.5 s they wait: the loaner locks (basetool_loaner_grants_wait_seconds, outcome refused; a ship create, retype or delete, the hangar import, an Exchange ship or loaner change set, a hide or show) or a ship itself (basetool_ship_lock_refusals_total; a mission unit's ship, a loadout, a bulk change, a home location, a unit change, a loaner edit). Nothing was written; the members were asked to try again. Find the long holder: a patch change holds the locks of the members it touches to its commit, a P4K APPLY that merges ship-type twins holds the lock to its commit, a matrix revision, a mapping edit, a pair or concept-ship override or a ship-type merge holds it for its reconcile. Check the P4K import page and the latest CATALOGUE_* and PATCH_CHANGE_* audit events."
+
+  - name: fires - six writes refused behind a ship while no loaner lock was waited for
+    interval: 1m
+    input_series:
+      - series: 'basetool_ship_lock_refusals_total'
+        values: "0x10 8x30"
+    alert_rule_test:
+      - eval_time: 12m
+        alertname: LoanerWritesRefused
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: "Ship or loaner writes refused (>5 in 15m)"
+              description: "More than 5 writes were refused with HANGAR_LOANERS_BUSY within 15 minutes, because another change held what they lock longer than the 1.5 s they wait: the loaner locks (basetool_loaner_grants_wait_seconds, outcome refused; a ship create, retype or delete, the hangar import, an Exchange ship or loaner change set, a hide or show) or a ship itself (basetool_ship_lock_refusals_total; a mission unit's ship, a loadout, a bulk change, a home location, a unit change, a loaner edit). Nothing was written; the members were asked to try again. Find the long holder: a patch change holds the locks of the members it touches to its commit, a P4K APPLY that merges ship-type twins holds the lock to its commit, a matrix revision, a mapping edit, a pair or concept-ship override or a ship-type merge holds it for its reconcile. Check the P4K import page and the latest CATALOGUE_* and PATCH_CHANGE_* audit events."

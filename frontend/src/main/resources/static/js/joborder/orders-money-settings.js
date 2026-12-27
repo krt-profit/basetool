@@ -20,6 +20,7 @@
 import { krtEvents } from '/js/kernel/event-delegation.js';
 import { bindBankAccounts } from '/js/joborder/orders-money-bank.js';
 import { showMovementField } from '/js/joborder/orders-money-movement-parties.js';
+import { isConflict } from '/js/kernel/krt-conflict.js';
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtModal } from '/js/kernel/krt-modal.js';
 import { krtNumberInput } from '/js/kernel/krt-number-input.js';
@@ -286,13 +287,13 @@ function bindEditScope(form, url, scope) {
             url,
             payload: { ...submitted, ...basis.versions },
             submitter: event.submitter,
-            onError: (status) => status === 409,
+            onError: isConflict,
         });
         if (result.ok && !result.redirected) {
             await refresh();
             if (JSON.stringify(scope.read()) === JSON.stringify(submitted)) reset();
             else basis = scope.current();
-        } else if (result.status === 409) {
+        } else if (isConflict(result.status, result.body)) {
             await refresh();
             basis = scope.current();
             notice.hidden = false;

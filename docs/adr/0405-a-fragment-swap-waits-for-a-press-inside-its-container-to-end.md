@@ -76,7 +76,8 @@ An input method shows text in the field that the member has not confirmed yet. R
 that composition off, and the text composed so far may be lost, however well a page carries text and
 caret over. `pressSettled(element)` therefore also waits while a composition inside the element is in
 progress, from `compositionstart` until the macrotask after `compositionend`, so the `input` a browser
-reports after the confirmation is handled first.
+reports after the confirmation is handled first. It also ends when its field loses the focus or leaves the
+page, so a browser that reports no `compositionend` cannot hold an update for good.
 
 - On-screen keyboards that compose every word hold an update until the word ends or the field loses the
   focus. Pressing any button does the latter, so a press never works on a state that waits.

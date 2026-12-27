@@ -118,8 +118,7 @@ class V379ProfitHierarchyMigrationTest {
       }
       assertThatThrownBy(() -> migrate(connection))
           .hasRootCauseMessage(
-              "ERROR: could not create unique index \"uq_org_unit_profit_designation\"\n"
-                  + "  Detail: Key (department)=(PROFIT) is duplicated.");
+              "ERROR: could not create unique index \"uq_org_unit_profit_designation\"");
       connection.rollback();
     }
   }

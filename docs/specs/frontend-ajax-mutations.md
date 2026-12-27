@@ -35,15 +35,16 @@ renders none, since no page of theirs is live (ADR-0424). `create` reads the met
 only list of allowed keys (ADR-0289 amendment, #2762):
 
 - `write` decorates `krtFetch.write` with the section's localized success/error/conflict
-  strings and the per-section `serialize` default (ADR-0071). A 409 shows the conflict confirm
-  and neither re-renders nor broadcasts. `propagateVersion: true` writes the response version to
+  strings and the per-section `serialize` default (ADR-0071). An `OPTIMISTIC_LOCK` shows the
+  conflict confirm, and a refused write neither re-renders nor broadcasts. `propagateVersion: true` writes the response version to
   the section container and every `[data-version]` in it. It replaces a hand-written
   `dataset.version =` or `syncVersion` write on a page that patches the DOM without a re-render; a
   section re-rendered after the write gets its version from the fragment. `refresh: [keys]` re-renders and
   broadcasts those sections once after a 2xx, before the caller's `onSuccess`.
 - `write` takes `onConflict(body, response)` for a page with its own answer to a 409 (a toast and a
-  re-pull instead of the reload confirm): it runs instead of `onError`, which never sees a 409,
-  and replaces the conflict confirm unless it returns `false`. `submitForm` is the same
+  re-pull instead of the reload confirm): it runs instead of `onError` and replaces the conflict
+  confirm unless it returns `false`. A `PESSIMISTIC_LOCK` is no conflict and reaches `onError` like
+  any other refusal (REQ-FE-003). `submitForm` is the same
   decoration over `krtFetch.submitForm`. `sections` and `pageUrl` are optional for a page that
   only writes, and `receiver.refresh(keys, run)` wraps a peer re-render for a page that restores
   state around the swap. A `conflict` object passed to a write wins, field by field, over the
@@ -354,6 +355,17 @@ aggregate sends the fresh version and does not 409. When propagation cannot be m
 place, the handler reloads deliberately (the conflict-confirm path) rather than leaving a stale
 version. This is the client half of the `@Version` rules in `AGENTS.md`.
 
+**A held entry is no conflict (ADR-0012 Amendment 1).** A `409 PESSIMISTIC_LOCK` means that another
+write held the entry for too long. Nothing was saved, and the same press may work a moment later.
+`krtFetch` shows the message with the section prefix and asks nothing: the form, the dialog and the
+typed text stay, and the pressed control is usable again. A script that answers a 409 itself asks
+`isConflict` of `kernel/krt-conflict.js`, which is false for this code. Three requests keep the
+reload-confirm for it, because the relay saves them in several backend writes and earlier ones may
+be saved: the mission form (`mission-detail-tabs.js`), the system settings and the member form (both
+through `severalWrites`). The backend's message says that the entry is being changed elsewhere, not
+who changes it or that nothing was saved, since these three show it too. Only the fallback of
+`krtFetch` for a single write without a message adds that nothing was saved.
+
 **Backend obligation.** The contract above only holds if the mutation response carries the
 _post-write_ version. A service (or class-`@Transactional` controller) that maps the response DTO
 **inside the still-open transaction** must persist with `saveAndFlush`, not `save`: the `@Version`
@@ -387,6 +399,14 @@ stale save 409s instead of silently clobbering a concurrent edit; the fresh vers
 - [ ] A second consecutive action on the same row/aggregate after a successful write does not
   produce a 409.
 - [ ] All related `[data-version]` attributes in the DOM context hold the new version after success.
+- [x] A `409 PESSIMISTIC_LOCK` shows its message, asks no question and keeps the typed text; only the
+  three requests in several writes ask, and no script outside the listed ones compares the status
+  itself; the list also holds how often each may (`lock-held.test.mjs`).
+- [x] The profile's description, payout and blueprint-sharing saves, the material create and update,
+  the inventory note, the mission's actual time and the operation's paid-out switch relay a backend
+  refusal with its status, code and message (`ProfileControllerTest`,
+  `AdminMaterialsPageControllerTest`, `InventoryPageControllerTest`, `MissionPageControllerMvcTest`,
+  `OperationPageControllerMvcTest`).
 - [ ] A write whose response feeds an in-place version writeback returns the flushed
   (post-increment) version — `saveAndFlush` wherever the DTO is mapped inside the transaction.
 - [ ] The mission unit and crew edit forms echo the child `@Version`; a stale full-form unit/crew
@@ -969,7 +989,8 @@ An incoming refresh must **never yank a section out from under an active edit**:
 focus sits inside the target section's container, or that container holds a form with unsaved edits
 (REQ-FE-024), the refresh is deferred behind a DS-styled "Aktualisierungen verfügbar" pill (no native
 dialog) that applies, on click, the held-back sections nothing holds any more. A click never discards
-an unsaved form; a section such a form holds back re-renders by itself once the form is saved or
+an unsaved form. A KRT confirm on the page holds nothing back, since it carries no edit. A section an
+unsaved form holds back re-renders by itself once the form is saved or
 reset, and focus inside that form, such as on its save or discard button, no longer holds it back.
 A re-render the page starts by itself drops the changes of that section known when it started, so no
 pill offers what is already on screen; a change that arrives while it runs stays, and so does every
@@ -1314,8 +1335,8 @@ progress**, and writes once the press has ended:
 - a press outside the container holds nothing.
 
 **Text an input method composes inside the container holds the write in the same way**, from
-`compositionstart` until the macrotask after `compositionend`: replacing the field would break the
-composition off.
+`compositionstart` until the macrotask after `compositionend` or after the field lost the focus, and no
+longer than the field is on the page: replacing the field would break the composition off.
 
 `krtFetch.place(container, html)` writes markup a page already holds, such as the answer to a write,
 under the same hold. Both raise `krt:swapping` on the document right before the write and `krt:swapped`
@@ -1332,6 +1353,8 @@ after it, so a page can carry the focus and the caret over.
 - [ ] A swap superseded during the hold performs no write and no `krt:swapped` dispatch.
 - [x] A swap that arrives while an input method composes inside the container writes after the text is
   confirmed; a composition elsewhere holds nothing.
+- [x] A composition whose field lost the focus or was removed holds nothing, also without a
+  `compositionend`.
 
 **Enforced by:** `:frontend:testKrtFetchSwapPressJs` (`scripts/krt-fetch-swap-press.test.mjs`) ·
 `FragmentSwapPressE2eTest` · `scripts/ship-loadout-hands.test.mjs` (a composed note) ·
@@ -3307,7 +3330,8 @@ member knowing that, rather than reading "save failed" and reloading the page aw
   static file the frontend serves itself, so the probe neither creates nor refreshes a session
   (ADR-0088) and opens no new public path. The first regular answer — of the probe or of any
   `krtFetch` request — switches the banner to "saving works again" and hides it after 8 s. The
-  member can close the banner; the next failure shows it again.
+  member can close the banner; the next failure shows it again. The end of the mode raises
+  `krt:reachable` on the document, so a page can then tell what it had to keep to itself.
 - **Nothing is resent.** A write that met the window is not repeated automatically: a `502` or `504`
   can hit a request the server already processed. The member saves again once the banner says so.
   A page whose repeated write would do harm says so in the page itself, not as a toast, for as long
@@ -3325,7 +3349,8 @@ member knowing that, rather than reading "save failed" and reloading the page aw
 - [x] The banner shows the localized text on the topmost layer, error toasts stay silent while it
   is on, and a dialog that closes hands it back to the body.
 - [x] The probe asks the favicon without a cookie, keeps waiting on a maintenance answer or a
-  failure, and the first regular answer switches the banner to "back" and hides it after 8 s.
+  failure, and the first regular answer switches the banner to "back", raises `krt:reachable` and
+  hides the banner after 8 s.
 - [x] `krtFetch` hands each answer of a write and a read to the check and enters the mode on a
   transport failure; no write is resent.
 - [x] The frontend closes every live-sync socket with `1012` ahead of the graceful shutdown and

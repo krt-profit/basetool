@@ -403,11 +403,11 @@ function fakeContainer(forms = [], others = []) {
  * document listeners that `dispatchEvent` reaches. The order section holds a form with a save
  * button and, outside the form, a filter field.
  *
- * @returns {{page: object, modal: {open: boolean}, pills: object[], orderForm: object,
+ * @returns {{page: object, modal: {open: boolean, asks: boolean}, pills: object[], orderForm: object,
  *     saveButton: object, filterField: object}} the fake page and its state
  */
 function sectionPage() {
-    const modal = { open: false };
+    const modal = { open: false, asks: false };
     const pills = [];
     const saveButton = {};
     const filterField = {};
@@ -425,7 +425,11 @@ function sectionPage() {
             (listeners[event.type] || []).forEach((fn) => fn(event));
             return true;
         },
-        querySelectorAll: (sel) => (sel === '.krt-modal-overlay' && modal.open ? [{}] : []),
+        querySelectorAll: (sel) => {
+            if (!sel.startsWith('.krt-modal-overlay')) return [];
+            const seesQuestions = !sel.includes(':not(.krt-confirm-overlay)');
+            return modal.open || (modal.asks && seesQuestions) ? [{}] : [];
+        },
         querySelector: (sel) => containers[sel] || null,
         getElementById: (id) => pills.find((pill) => pill.id === id && !pill.removed) || null,
         createElement: () => {
@@ -483,6 +487,15 @@ test('a signal section is applied while a modal defers the others', () => {
     r.flush();
     assert.deepEqual(r.refreshed, [['deleted']]);
     assert.equal(r.fake.pills.length, 1);
+});
+
+test('a question on the page holds no section back', () => {
+    const r = signalReceiver();
+    r.fake.modal.asks = true;
+    r.ws.message({ type: 'changed', topic: 'refinery-order:1', sections: ['order'] });
+    r.flush();
+    assert.deepEqual(r.refreshed, [['order']]);
+    assert.equal(r.fake.pills.length, 0);
 });
 
 test('a subscribe denial and its pill never refresh a signal section', () => {

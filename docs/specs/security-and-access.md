@@ -3801,7 +3801,7 @@ would not repair an identity, it would falsify history.
 |-----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------|
 | Stock, hangar, refinery orders, personal inventory and blueprints                                   | The audit trail, in both its forms                                                                                    |
 | Org-unit memberships and the Grand-Admiral office                                                   | Who granted, requested, decided, initiated, executed, paid out                                                        |
-| Missions owned, party-lead and unit responsibility, manager and participant rows, order assignments | The account's own approval history, and who decided it                                                                |
+| Missions owned, party-lead and unit responsibility, manager and participant rows with their finance entries and crew places, the payout marks of operations, order assignments | The account's own approval history, and who decided it                                                                |
 | Materialbörse offers, requests and interest                                                         | `terms_acceptance` — consent is recorded per account; the member is asked once more rather than having one back-dated |
 | Bank grants, view grants, approval limits, the holder row                                           | The exchange's client revocations, change sequence and write journal (REQ-XCH-008, REQ-XCH-013, REQ-XCH-022)          |
 | Notifications, rule selectors                                                                       | The admin bulk-undo runs (who requested them) and their per-member skips (REQ-XCH-034)                                |
@@ -3820,21 +3820,24 @@ account rows: the job-order money identity lock comes first, as in every money w
 notice, so a merge never deadlocks against a writer of either account
 (`JobOrderAccountMergeLockOrderIntegrationTest`). The route tool locks both members' saved, shared
 and unit routes there, ordered by id (REQ-TRADE-170, `RouteLockOrderIntegrationTest`).
-Twenty-eight participants take part; `UserReassignmentOrderTest` pins their order, columns and
-conflict keys.
+`UserReassignmentOrderTest` pins the participants, their order, columns and conflict keys.
 
 **The classification is exhaustive by construction.** `UserAccountMergeCoverageTest` reads every
-foreign key into `app_user` out of the live schema, adds the two deliberately FK-less audit target
-columns, and fails the build unless each appears in exactly one of the two classifications — the
-union of the participants' declarations — and unless every declared column still exists. A new
+foreign key into `app_user` out of the live schema, adds every `uuid` column without a foreign key
+whose name is `user_id` or `member_id` or ends in `_by`, `_user_id` or `_member_id`, and the
+references kept as text or in a `uuid[]` (three authors in the catalogue and the blueprints, the
+payout key, the members an order was last announced to), and fails the build unless each appears in
+exactly one of the two classifications — the union of the participants' declarations — and unless
+every declared column still exists. A new
 user-referencing column cannot be forgotten here; it can only be classified, by someone who had to
-decide which side it belongs on.
+decide which side it belongs on. The sweep cannot tell a member id kept as text, or in a `uuid[]`,
+from other values: such a column is added to the test's list by hand.
 
-**Conflicts are deduplicated where they are duplicates and refused where they are not.** Fifteen
+**Conflicts are deduplicated where they are duplicates and refused where they are not.** Some
 moved tables carry a unique constraint over the user column, so one member may legitimately hold a
 row on both accounts (two sign-ups for one Einsatz, the same blueprint owned twice). The source's
 row is dropped where the target already has an equivalent — safe precisely because the two accounts
-are one person. A duplicate membership is dropped only if the survivor's row already preserves
+are one person — once what hangs on it is safe (below). A duplicate membership is dropped only if the survivor's row already preserves
 its rank, Kommandogruppe and capability flags. The combined memberships must satisfy REQ-ORG-017.
 An incompatible merge returns HTTP 409 before a Discord link is written to Keycloak, and the
 database merge checks the same rules again. If the database transaction fails, consolidation
@@ -3844,6 +3847,60 @@ linked identity is preserved. The audit event includes dropped-row counts.
 `bank_holder` is unique on the
 user **alone**, so a holder on both means two ledgers; that is an accounting decision with money in
 it, and the merge aborts with `409` rather than guessing which postings belong to whom.
+
+**Two participations in one mission become one without losing what hangs on them.** Before the
+source's participation is dropped, `SharedMissionReassignment` moves
+
+- **every finance entry** to the surviving participation, so the mission's sums stay the same;
+- **the crew place** with its jobs, when the survivor has none in that mission; otherwise the
+  survivor keeps its own and the source's is dropped;
+- **check-in and check-out**, by the rule below;
+- **the planned job**, with the mission lead when the source held it, and **the comment**, each when
+  the survivor has none; otherwise the survivor keeps its own.
+
+Two attendances become one. When only the source checked in, the survivor takes over check-in and
+check-out. When both did and the two windows overlap or touch, the survivor gets the earliest check-in
+and the latest check-out. With a gap between them the longer window stays, at equal length the
+survivor's. For this comparison both windows are clipped to the mission's actual start and end, as in
+the payout, and one without a check-out runs until now at most; it stays open when it stays or is
+joined.
+
+**The survivor's payout choice counts for the whole operation.** The payout has one row per member and
+operation, and one participation with `DONATE` makes that row a donation. Where both accounts take
+part in an operation without a paid mark, in one mission or in different ones, only the survivor's
+stored choice counts and the source's is dropped: `SharedMissionReassignment` sets the source's
+donations there to `PAYOUT` before the participations join, so the payout derives the choice from the
+survivor's own participations alone, while the attendance of both still adds up. A mere sign-up counts
+as taking part, and so does a mission that has not ended.
+
+A stored `PAYOUT` cannot be told from the default, because every sign-up stores it unless the member
+or their default says `DONATE`. So a donation of the source becomes a payout even when the survivor
+never chose. The choice can be set again on the mission page while the operation has no paid mark.
+
+In an operation the survivor takes no part in, the source's choice stays. In a mission without an
+operation no payout depends on the choice: an attendance only the source has brings its choice, of two
+attendances the survivor's choice stays. The audit row counts as
+`mission_participant.payout_preference.dropped` the operations in which the source's choice would have
+had another effect, and the missions without an operation in which it gave way.
+
+The survivor keeps its own org units and job wishes. The audit row names what was moved and what was
+dropped per kind, and the attendances joined as `mission_participant.start_time.joined`.
+`UserAccountMergeCoverageTest` reads every table that hangs on a row the merge can drop out of the
+live schema and fails until each has a decision, including the tables the merge deletes from by a rule
+of its own (`mission_crew`, and `ship` for duplicate loaners).
+
+**The payout mark follows the member, and a settled operation never joins two payouts.**
+`operation_payout_status.participant_key` holds the member's id as text; it moves to the survivor, so
+a member who was paid stays paid. In an operation without a paid mark the source's duplicate mark is
+dropped. While an operation has a paid mark, its amounts are frozen (REQ-MISSION-034, ADR-0375). The
+merge returns `409` with the operation's name, before anything moves, when it would join two payout
+rows there: both accounts take part in the operation (in the same or in different missions) or hold a
+mark in it, or one does and the other advanced refining costs in it. The refusal does not ask
+whether an amount would change. The way out is the existing reversal: withdraw every paid mark of the
+operation, merge, mark the payouts again. The text is localized
+(`error.account_merge.settled_operation`) and names every operation concerned. The merge takes the
+payout lock of every operation concerned before it locks the account rows, and collects them again
+until no further one turns up.
 
 **What it deliberately does not do.** It does not approve the registration — repairing the data must
 not imply admitting the member — and it does not delete the emptied source row, which is the
@@ -3858,11 +3915,23 @@ user-deletion flow's job and carries its own fail-closed Keycloak probe (REQ-DAT
 - [x] A row the target already has is dropped instead of violating the unique constraint.
 - [x] A row recording an act stays on the source.
 - [x] Two bank ledgers refuse the merge; an account cannot be merged into itself.
+- [x] Two accounts in one mission: its income and expense sums are the same before and after, every
+  entry is on the survivor's participation, and a crew place of either account blocks nothing.
+- [x] Two attendances in one mission become one: joined when they overlap or touch, the longer one
+  with a gap.
+- [x] Two different payout choices in an open operation, in one mission or in several, leave the
+  survivor's for the whole operation, a mere sign-up included; the attendance of both adds up, and the
+  audit row counts the source's choice. A choice in an operation the survivor takes no part in stays.
+- [x] A mission led by the source keeps its lead when the survivor has no planned job of its own.
+- [x] A paid mark follows the member; a settled operation both accounts have a part in refuses the
+  merge and names the operation in the caller's language, and nothing has moved. With the paid marks
+  withdrawn the merge runs and the payout can be marked again.
 - [x] Every column referencing a member is classified, and no classification names a column that no
   longer exists.
 - [x] One `USER_MERGED` audit event names both ids and the per-table counts, never the callsign.
 
-**Enforced by:** `UserAccountMergeEndStateTest` (real Postgres: the 29 followed columns, the
+**Enforced by:** `UserAccountMergeSharedMissionTest` (real Postgres: shared missions and operations),
+`OperationUserReassignmentTest`, `UserAccountMergeEndStateTest` (real Postgres: 29 followed columns, the
 duplicates dropped, a bystander's rows, the rows that stay, the `USER_MERGED` details and their
 order), `UserAccountMergeServiceTest`, `UserAccountMergeCoverageTest`, `UserReassignmentOrderTest` ·
 **Code:** `UserAccountMergeService`, `platform/api/UserReassignmentParticipant`,
@@ -4946,7 +5015,8 @@ round from `POST /admin/registrations/{id}/merge`. Deliberate: the admin acts on
 in the member list, so the URL names the row they clicked.
 
 It composes rather than reimplements. `UserAccountMergeService#merge` (`REQ-SEC-046`) decides which
-rows follow the member and which stay with the act, and refuses two bank ledgers rather than guessing;
+rows follow the member and which stay with the act, and refuses two bank ledgers and a settled
+operation both accounts have a part in rather than guessing;
 `KeycloakService` moves the federated identity and removes the duplicate's realm user;
 `UserDeletionService` purges the emptied row. A read-only transaction reserves both account IDs
 before preflight. A concurrent consolidation or registration link that shares either account
@@ -4964,7 +5034,8 @@ deletes the throwaway row first and stamps the survivor second.
 reassigns shared aggregates to „some other admin“, and that fallback must not be reasoning about the
 row being removed); a target that is not `ACTIVE`; a target carrying a **different** Discord identity
 — the *same* one is the ordinary half-finished case, where someone linked the survivor before
-disposing of the duplicate, and is allowed; two bank ledgers (`REQ-SEC-046`); and a stale
+disposing of the duplicate, and is allowed; two bank ledgers or a settled
+operation both accounts have a part in (`REQ-SEC-046`); and a stale
 optimistic-lock version. Each is a `409`.
 
 **Acceptance**
@@ -5021,20 +5092,22 @@ The TTL is therefore configuration — `app.security.authorities-cache.ttl`, rea
 
 It is **bounded at both ends, and the context refuses to start outside them**. Zero or negative
 would disable the cache and silently restore the storm. Above `PT15M` widens something else: the TTL
-is also **the window in which a revoked role, a withdrawn permission, a reversed approval or a
-removed org-unit membership stays effective within one Keycloak session**. A fresh login always
-misses, because it opens a new session, so re-authentication picks up new authorities at once. A
-role assigned or withdrawn in the Basetool evicts every entry of the member once it commits, so it
-bites on the member's next request (REQ-SEC-088). A refreshed token whose **claims** changed — a
+is also **the window in which a removed membership, a changed seat or membership flag, a deactivated
+unit, a moved parent unit or a changed permission set of a role stays without effect within one
+Keycloak session**. A fresh login always misses, because it opens a new session, so
+re-authentication picks up new authorities at once. A role assigned or withdrawn in the Basetool, a
+deletion and a departure do not wait for it: each evicts every entry of the member at its commit, so
+it bites on the member's next request (REQ-SEC-088). An account removed from Keycloak keeps its stored
+roles, so for it the limit is the lifetime of the last access token (300 s). A refreshed token whose
+**claims** changed — a
 renamed account, a new e-mail address — also misses: every claim except `iat`, `exp`, `nbf` and
-`jti` is hashed into the key. An approval does not wait for the TTL either: the pending-approval verdict
-(`ROLE_PENDING_APPROVAL`) is **never cached**, so the first request after an admin approves a
-registration assembles the member's real authorities — a member who was signed in while pending
-reaches the consent page and the dashboard at once, within the same Keycloak session. What the TTL
-alone bounds is the remaining change the token cannot carry: a local role's permissions, an org-unit
-membership flag, a withdrawn approval. At the default `PT5M` that window equals
-the five-minute access-token lifespan that bounded it before; raising the TTL now really widens it,
-which is what the `PT15M` ceiling is for.
+`jti` is hashed into the key. An approval does not wait for the TTL either: the pending-approval
+verdict (`ROLE_PENDING_APPROVAL`) is **never cached**, so the first request after an admin approves
+a registration assembles the member's real authorities — a member who was signed in while pending
+reaches the consent page and the dashboard at once, within the same Keycloak session. An approval
+once given is not withdrawn: only a pending registration is decided and only a rejected one
+reopened. At the default `PT5M` the TTL's window equals the five-minute access-token lifespan that
+bounded it before; raising the TTL now really widens it, which is what the `PT15M` ceiling is for.
 
 The cache publishes its hits, misses, evictions and size as `cache_gets_total{cache="jwt-authorities"}`
 and siblings, so the Spring-apps dashboard's cache panels and the `CacheHitRatioLow` /
@@ -5240,7 +5313,7 @@ independent quality/quantity evidence, foreign-record exclusion and removal of t
 **What the sections cover beyond the core tables.** The account section lists the optional RSI
 handle, and as a name spelling it is scrubbed from other members' free text (REQ-SEC-072); the
 Lager section lists each row's „gestohlen" marker (REQ-INV-053). The external client exchange
-contributes six sections: the installations with their labels (`connectedApps`, the label scrubbed
+contributes eight sections: the installations with their labels (`connectedApps`, the label scrubbed
 like other free text; a revoked installation is the deny-list entry for its key), the client
 revocations (`connectedAppRevocations`), the change sequence (`exchangeChanges`: resource, key,
 channel and client of every change to the member's synced data, kept 90 days, ADR-0224), the write
@@ -5248,10 +5321,11 @@ journal (`exchangeJournal`: client, resource, key, action and the entry before a
 client write, kept 90 days; the states scrubbed like other free text, since a note or a ship name
 can name somebody), what an admin's bulk undo left alone for the member (`exchangeBulkUndoSkips`:
 run, client, resource, reason and when the run started, kept 90 days) and the ship links
-(`exchangeShipLinks`: client, the installation's id for the ship, the ship and when it was linked)
-and the refinery-order keys (`exchangeRefineryOrderKeys`: client, the client's key, the order and
-when the client created it)
-— REQ-XCH-007, -008, -013, -017, -022, -034.
+(`exchangeShipLinks`: client, the installation's id for the ship, the ship and when it was linked),
+the refinery-order keys (`exchangeRefineryOrderKeys`: client, the client's key, the order and
+when the client created it) and the kept org-stock requests (`exchangeKeyedWrites`: client, the
+request's key, the hash of its content, its result and when it ran, kept 7 days)
+— REQ-XCH-007, -008, -013, -017, -022, -034, -045.
 
 The job-order module adds `jobOrdersCreatedThroughClients`: the aUEC orders the member created
 through a connected application (order number, client, creation time), selected by the creating
@@ -7185,8 +7259,12 @@ condition of the admin OTP (REQ-SEC-082); the Basetool never reads it.
   authorities from the stored roles and ignores a `realm_access` claim; the stored `Admin` confers
   only with a second factor the token attests (REQ-SEC-082). A committed role change
   publishes `UserRolesChangedEvent`, which evicts every cached authority set of the member, so the
-  backend applies it on the member's next request; an assembly that overlapped a role change does
-  not cache its result, so it cannot put the old roles back for the cache's TTL. The frontend maps no role from the OIDC token;
+  backend applies it on the member's next request. A role change, a deletion and a departure evict
+  as the first step of their commit (`kernel.FirstAtCommit`), before anything is announced and before
+  any call to Keycloak that follows; a rolled-back change evicts nothing. An assembly that overlapped one of the three does
+  not cache its result, so it can neither put the old roles back for the cache's TTL nor show them to
+  another request for a moment (`MemberAuthoritiesCache`). Other changes of a member's rights follow
+  within the TTL (REQ-SEC-056). The frontend maps no role from the OIDC token;
   `BackendRoleSyncFilter` takes the roles from `/api/v1/users/me` on the first request of a
   session and every 60 seconds after (ADR-0122).
 - **Never written by login or sync.** The login (`UserReconciliationService#syncUser(Jwt)`) and the
@@ -7277,6 +7355,10 @@ says how the realm role `Admin` is kept in step with the Basetool's `Admin`.
   enabled again restores access on the next request (`UserReconciliationServiceTest`,
   `CustomJwtGrantedAuthoritiesConverterTest`, `FirstLoginAuthoritiesIntegrationTest`).
 - [x] A role assigned in the Basetool applies on the member's next request of the same session.
+- [x] A withdrawn role, a deletion and a departure take effect at the commit, at an announcement and
+  during a slow call to Keycloak alike (`RightsAtTheCommitTest`), and an assembly under way leaves
+  nothing old to read (`MemberAuthoritiesCacheTest`). An account removed from Keycloak is bounded by
+  its last access token instead (REQ-SEC-056).
 - [x] Approving a registration grants KRT Member.
 - [x] An account merge moves the source's roles onto the target and bumps both role-set counters
   (`UserAccountMergeEndStateTest`).

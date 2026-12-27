@@ -73,7 +73,7 @@ public class GameContractScenario extends AbstractEntity<UUID> implements P4kKey
   private String className;
 
   /** The record path without {@code .xml}. */
-  @Column(name = "record_path")
+  @Column(name = "record_path", columnDefinition = "TEXT")
   @Nullable
   private String recordPath;
 
@@ -116,4 +116,14 @@ public class GameContractScenario extends AbstractEntity<UUID> implements P4kKey
   @Column(name = "p4k_seen_run_id")
   @Nullable
   private UUID p4kSeenRunId;
+
+  @Override
+  public void withdrawP4kOrigins() {
+    P4kKeyedRow.super.withdrawP4kOrigins();
+    tiers =
+        P4kEntryOrigins.withdrawn(
+            tiers,
+            GameContractScenarioTier::p4kValueOrigin,
+            GameContractScenarioTier::withP4kValueOrigin);
+  }
 }

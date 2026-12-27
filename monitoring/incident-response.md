@@ -86,7 +86,7 @@ The backend serves requests with a login that owns, or may act as the owner of, 
 
 ### PostgresDeadlocks
 
-The PostgreSQL log names both statements; in the backend it is usually two transactions locking the same rows in opposite order — check the multi-step transaction rules in `docs/agents/backend-concurrency.md`.
+The PostgreSQL log names the statement that was ended, not the other one, because `log_error_verbosity=terse` leaves out the detail that lists both; in the backend it is usually two transactions locking the same rows in opposite order — check the multi-step transaction rules in `docs/agents/backend-concurrency.md`.
 
 ### PostgresLongTransaction
 
@@ -278,7 +278,7 @@ Within 24 hours the settlement a P4K APPLY runs right after its commit failed (`
 
 ### LoanerWritesRefused
 
-More than 5 member writes that can change loaners were refused with `409 HANGAR_LOANERS_BUSY` within 15 minutes (`basetool_loaner_grants_wait_seconds_count{outcome="refused"}`, REQ-HANGAR-036): a catalogue trigger or a patch change held the loaner locks longer than the 1.5 s a member's write waits. Nothing was written; the members saw „Die Schiffe und Loaner sind gerade durch eine andere Änderung gesperrt …“ and retry. Find the long holder: a patch change holds the loaner locks of the members whose ships it wipes or whose active loadouts it clears until it commits (the latest `PATCH_CHANGE_*` events); a P4K APPLY that merges ship-type twins holds the lock from before its first ship-type write to its commit (the APPLY's `CATALOGUE_SHIP_TYPE_MERGED` events, the P4K import page); a revision, a mapping edit, a pair or concept-ship override or a ship-type merge holds it for its reconcile of every affected member (the latest `CATALOGUE_*` events). The panel „Members' loaner lock wait“ shows how long the waits ran. It clears once the holder commits.
+More than 5 writes were refused with `409 HANGAR_LOANERS_BUSY` within 15 minutes, because another change held what they lock longer than the 1.5 s they wait (REQ-HANGAR-036): the loaner locks (`basetool_loaner_grants_wait_seconds_count{outcome="refused"}`) or a ship itself (`basetool_ship_lock_refusals_total`: a mission unit's ship, a loadout, a bulk change, a home location, a unit change, a loaner edit). Nothing was written; the members saw „Betroffene Schiffe oder Loaner sind gerade durch eine andere Änderung gesperrt …“ and retry. Find the long holder: a patch change holds the loaner locks of the members whose ships it wipes or whose active loadouts it clears until it commits (the latest `PATCH_CHANGE_*` events); a P4K APPLY that merges ship-type twins holds the lock from before its first ship-type write to its commit (the APPLY's `CATALOGUE_SHIP_TYPE_MERGED` events, the P4K import page); a revision, a mapping edit, a pair or concept-ship override or a ship-type merge holds it for its reconcile of every affected member (the latest `CATALOGUE_*` events). A holder of ships alone is one of these as well or a write of the member that hangs; look for it in the backend log and in `pg_stat_activity`. The panel „Ship or loaner writes refused“ tells the two apart, and „Members' loaner lock wait“ shows how long the waits for the loaner locks ran. `BackendWriteQueryTimeouts` counts other answers: such a refusal is never a `PESSIMISTIC_LOCK`. It clears once the holder commits.
 
 ### CatalogueAttemptIncomplete
 
@@ -595,7 +595,11 @@ Check recent deploys; look for a coarse lock or a missed `data-version` propagat
 
 ### BackendWriteQueryTimeouts
 
-The general query timeout (30 s) ended a statement of a request that can write; the user got `409 PESSIMISTIC_LOCK` and nothing was saved, so the 5xx rate does not show it. The database gives the same error for a statement that waited for a lock and for one that is slow. In Loki, the backend's WARN line `A write ran into the query timeout` names the route and the correlation id. A patch change, a catalogue import or another long transaction at that time points to a lock: `basetool_loaner_grants_wait_seconds` and the audit log show it. If there was none, or the same route returns, the statement itself is slow: look at its plan and at the backend latency on dashboard `03`.
+The general query timeout (30 s) ended a statement of a request that can write; the user got `409 PESSIMISTIC_LOCK` and nothing was saved, so the 5xx rate does not show it. A single wait for a lock ends sooner and fires `BackendLockWaitsEnded`, so the statement waited for several locks one after the other or was slow itself. In Loki, the backend's WARN line `A write ran into the query timeout` names the route and the correlation id. A patch change, a catalogue import or another long transaction at that time points to locks: `basetool_loaner_grants_wait_seconds` and the audit log show it. If there was none, or the same route returns, the statement itself is slow: look at its plan and at the backend latency on dashboard `03`.
+
+### BackendLockWaitsEnded
+
+A request waited for a database lock until its bound ended it — the general lock timeout of 25 s (REQ-DATA-009), the patch-change trigger's 20 s — or PostgreSQL ended a deadlock. The backend saved nothing and answered `409 PESSIMISTIC_LOCK`: an Exchange client gets that answer, a web user has usually seen the page's timeout message before. An account merge that finds the accounts still joining operations gives the same answer without a lock wait. On the route `/api/v1/exchange/org-stock/changes` it can also be an Exchange client that repeated a change set while its own first request still ran; that repeat booked nothing. In Loki, the backend's WARN line `Pessimistic locking conflict` names the route and the correlation id; the audit log shows a patch change or a catalogue import at that time. A single one behind such a run needs nothing more. If it returns, find the session that holds the lock while it lasts: `pg_stat_activity` with `pg_blocking_pids(pid)` names it, and `HikariPoolPending` shows whether the pool runs short.
 
 ### IdentityProviderUnavailable
 

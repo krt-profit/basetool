@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.refinery.api;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 
@@ -66,4 +67,13 @@ public interface RefineryOrderFinanceReader {
    */
   @NotNull
   Map<UUID, Double> profitByMission(@NotNull List<UUID> missionIds);
+
+  /**
+   * Finds the missions whose linked orders name the member as the one who advanced costs.
+   *
+   * @param ownerId the owning member
+   * @return the mission ids
+   */
+  @NotNull
+  Set<UUID> missionsWithCostsAdvancedBy(@NotNull UUID ownerId);
 }

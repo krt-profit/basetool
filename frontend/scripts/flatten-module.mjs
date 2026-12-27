@@ -32,6 +32,7 @@ import { fileURLToPath } from 'node:url';
  * node test replaces them with inert functions of the same names.
  */
 export const UI_STUBS = {
+    '/js/kernel/just-disabled.js': 'function wasJustDisabled() { return false; }',
     '/js/kernel/krt-modal.js':
         'const krtModal = { open() {}, close() {}, isOpen() { return false; }, topmost() { return null; }, layerRoot() { return null; } };',
     '/js/kernel/toast.js':

@@ -324,6 +324,7 @@ class BankBookingE2eTest {
         rows.first()
             .locator("[data-testid='bank-reverse-open']")
             .click(new Locator.ClickOptions().setTimeout(20_000));
+        assertThat(page.locator("#bank-reverse-modal .btn-ghost")).isFocused();
         page.waitForResponse(
             r -> r.url().contains("/reversal") && "POST".equals(r.request().method()),
             new Page.WaitForResponseOptions().setTimeout(60_000),

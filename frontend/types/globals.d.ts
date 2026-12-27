@@ -54,7 +54,7 @@ interface KrtModalApi {
     isOpen(ref: Element | string | null | undefined): boolean;
     /** The topmost open overlay, or null. */
     topmost(): HTMLElement | null;
-    /** Where toasts, confirms and download links are appended: the open modal, else the body. */
+    /** Where toasts and download links are appended: the topmost open modal, else the body. */
     layerRoot(): HTMLElement;
 }
 
@@ -158,6 +158,11 @@ interface KrtSendOpts {
     /** Localized strings for the optimistic-lock conflict dialog. */
     conflict?: KrtConflictStrings;
     /**
+     * Set for a request the server saves in several steps: a `PESSIMISTIC_LOCK` then asks like an
+     * `OPTIMISTIC_LOCK`, since earlier steps may be saved and their versions on the page stale.
+     */
+    severalWrites?: boolean;
+    /**
      * The submit button disabled for the in-flight request (double-submit guard), whose form a 2xx
      * marks saved; omitted, the button of the submit in progress. `false` for a write that saves no
      * form, which then never takes that button.
@@ -211,8 +216,8 @@ interface KrtWriteOpts extends KrtSendOpts {
     /** After a 2xx, re-renders these sections and broadcasts once, before `onSuccess`. */
     refresh?: string | string[];
     /**
-     * With a `krtPageSections` write: runs on a 409 instead of `onError`. Unless it returns
-     * `false`, it replaces the conflict confirm.
+     * With a `krtPageSections` write: runs instead of `onError` on a 409 other than
+     * `PESSIMISTIC_LOCK`. Unless it returns `false`, it replaces the conflict confirm.
      */
     onConflict?: (body: any, response: Response) => unknown;
 }
@@ -238,7 +243,7 @@ interface KrtSubmitFormOpts extends KrtSendOpts {
     propagateVersion?: boolean;
     /** After a 2xx, re-renders these sections and broadcasts once, before `onSuccess`. */
     refresh?: string | string[];
-    /** With a `krtPageSections` submit: runs on a 409 instead of `onError`. */
+    /** With a `krtPageSections` submit: as on {@linkcode KrtWriteOpts.onConflict}. */
     onConflict?: (body: any, response: Response) => unknown;
 }
 
@@ -860,11 +865,22 @@ interface KrtComboboxI18n extends Partial<Record<string, unknown>> {
     kinds?: Record<string, Partial<Omit<KrtComboboxI18n, 'kinds'>>>;
 }
 
+/** The application's custom events of a single element. */
+interface HTMLElementEventMap {
+    /** Fired on a dialog that is about to close through `krtModal`; what depends on it closes first. */
+    'krt:modal-closing': CustomEvent<null>;
+}
+
 /**
  * The application's custom DOM events, so `addEventListener` infers the `CustomEvent` and its
  * `detail` shape.
  */
 interface DocumentEventMap {
+    /**
+     * Fired when the control that should get the focus back is gone or cannot take it, so a page that
+     * renders its controls anew can choose another one.
+     */
+    'krt:focus-lost': CustomEvent<{ control: HTMLElement }>;
     /** Fired for every notification the notification stream delivers. */
     'krt:notification': CustomEvent<null>;
     /** Fired right before a container's content is replaced, while the old markup still stands. */
@@ -874,6 +890,13 @@ interface DocumentEventMap {
      * re-run on the new markup.
      */
     'krt:swapped': CustomEvent<{ container: Element | null }>;
+    /**
+     * Fired when a dialog or a question closed and the control that opened it cannot take the focus
+     * back, so a page that renders its controls anew can choose another one.
+     */
+    'krt:focus-lost': CustomEvent<{ control: HTMLElement }>;
+    /** Fired when the tool answers again, so error messages show from now on. */
+    'krt:reachable': CustomEvent<null>;
     /** Fired when a mission section changed locally and peers must re-render it. */
     'krt:mission-changed': CustomEvent<{ section?: string }>;
     /** Fired when the mission page must drop its local state and re-fetch. */

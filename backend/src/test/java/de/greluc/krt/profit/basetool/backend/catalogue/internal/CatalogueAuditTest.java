@@ -124,7 +124,7 @@ class CatalogueAuditTest {
   @Mock private ExternalSyncReportRepository externalSyncReportRepository;
   @Mock private MeterRegistry meterRegistry;
   @Mock private AdminDashboardLiveSync adminDashboardLiveSync;
-  @Mock private CatalogueLiveSync catalogueLiveSync;
+  @Mock private CatalogueChange catalogueChange;
 
   @InjectMocks private CityService cityService;
   @InjectMocks private OutpostService outpostService;
@@ -300,7 +300,7 @@ class CatalogueAuditTest {
             mock(StarmapVisibility.class),
             mock(UexStoragePlaceRows.class),
             mock(StarmapStorageProposals.class),
-            mock(CatalogueAdminLiveSync.class));
+            catalogueChange);
     Location location = new Location();
     location.setId(ID);
     location.setName("Home");
@@ -332,7 +332,7 @@ class CatalogueAuditTest {
             mock(StarmapVisibility.class),
             mock(UexStoragePlaceRows.class),
             mock(StarmapStorageProposals.class),
-            mock(CatalogueAdminLiveSync.class));
+            catalogueChange);
     Location location = new Location();
     location.setId(ID);
     location.setName("Home");

@@ -28,9 +28,14 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemSourceSystem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import jakarta.persistence.EntityManager;
+import java.util.List;
 import java.util.UUID;
+import java.util.function.Consumer;
+import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
@@ -76,6 +81,128 @@ class P4kSeededItemRetirementImportTest {
                 && change.getKind() == P4kKind.ITEM
                 && SEAT.equals(change.getGuid())
                 && "p4k_hidden_at".equals(change.getFieldName()));
+  }
+
+  @Test
+  void aSeededItemWhosePlayabilityNobodyCanReadStaysVisible() {
+    GameItem seeded = items.saveAndFlush(seededSeat());
+    ObjectNode root = P4kTestCatalogues.tree();
+    P4kReducedRecords.item(root, SEAT).put("playability", 5);
+
+    UUID runId = runs.apply(P4kTestCatalogues.bytes(root), false).runId();
+
+    assertThat(seeded.getP4kHiddenAt()).isNull();
+    assertThat(seededCase()).isFalse();
+    assertThat(reported(runId, SEAT, "playability")).containsExactly("unreadable");
+  }
+
+  @Test
+  void aSeededItemOfAnUnknownPlayabilityStaysVisible() {
+    GameItem seeded = items.saveAndFlush(seededSeat());
+    ObjectNode root = P4kTestCatalogues.tree();
+    P4kReducedRecords.item(root, SEAT).put("playability", "krt-unheard-of");
+
+    UUID runId = runs.apply(P4kTestCatalogues.bytes(root), false).runId();
+
+    assertThat(seeded.getP4kHiddenAt()).isNull();
+    assertThat(seededCase()).isFalse();
+    assertThat(reported(runId, SEAT, "playability")).containsExactly("krt-unheard-of");
+  }
+
+  /** What an export does not tell of the shop and the blueprint that keep the seat. */
+  private enum Untold {
+    LIST_OF_ANOTHER_FORM(root -> cubbyBlast(root).put("itemGuids", 5), true),
+    LIST_MISSING(root -> cubbyBlast(root).remove("itemGuids"), false),
+    ENTRY_OF_ANOTHER_FORM(
+        root ->
+            P4kShopFixtures.itemGuids(root, P4kShopFixtures.CUBBY_BLAST).set(0, root.numberNode(5)),
+        true),
+    KEY_OF_ANOTHER_FORM(root -> cubbyBlast(root).put("key", 5), true),
+    PRODUCT_OF_ANOTHER_FORM(root -> blueprint(root).put("producedItem", 5), true),
+    PRODUCT_NO_GUID(root -> blueprint(root).put("producedItem", "seat"), true),
+    PRODUCT_MISSING(root -> blueprint(root).remove("producedItem"), false);
+
+    private final Consumer<ObjectNode> change;
+    private final boolean isReported;
+
+    Untold(@NotNull Consumer<ObjectNode> change, boolean isReported) {
+      this.change = change;
+      this.isReported = isReported;
+    }
+
+    private boolean isOfShop() {
+      return switch (this) {
+        case LIST_OF_ANOTHER_FORM, LIST_MISSING, ENTRY_OF_ANOTHER_FORM, KEY_OF_ANOTHER_FORM -> true;
+        case PRODUCT_OF_ANOTHER_FORM, PRODUCT_NO_GUID, PRODUCT_MISSING -> false;
+      };
+    }
+
+    @NotNull
+    private static ObjectNode cubbyBlast(@NotNull ObjectNode root) {
+      return P4kShopFixtures.shop(root, P4kShopFixtures.CUBBY_BLAST);
+    }
+
+    @NotNull
+    private static ObjectNode blueprint(@NotNull ObjectNode root) {
+      return P4kReducedRecords.blueprintPresentation(root, HEAVY_BLUEPRINT);
+    }
+  }
+
+  /** The seat is kept by one shop or one blueprint only, whose stored link then decides. */
+  @ParameterizedTest
+  @EnumSource(Untold.class)
+  void aSeededItemTheStoredShopOrBlueprintKeepsStaysVisibleWhenTheExportDoesNotTell(
+      @NotNull Untold untold) {
+    GameItem seeded = items.saveAndFlush(seededSeat());
+    ObjectNode root = P4kTestCatalogues.tree();
+    if (untold.isOfShop()) {
+      P4kShopFixtures.itemGuids(root, P4kShopFixtures.CUBBY_BLAST).insert(0, SEAT.toString());
+    } else {
+      P4kReducedRecords.blueprintPresentation(root, HEAVY_BLUEPRINT)
+          .put("producedItem", SEAT.toString());
+    }
+    long before = unreadable(runs.apply(P4kTestCatalogues.bytes(root), true).runId(), untold);
+    assertThat(seeded.getP4kHiddenAt()).isNull();
+    untold.change.accept(root);
+
+    UUID runId = runs.apply(P4kTestCatalogues.bytes(root), true).runId();
+
+    assertThat(seeded.getP4kHiddenAt()).isNull();
+    assertThat(unreadable(runId, untold) - before).isEqualTo(untold.isReported ? 1 : 0);
+  }
+
+  /** Counts the unreadable values a run reports of the shops or blueprints. */
+  private long unreadable(@NotNull UUID runId, @NotNull Untold untold) {
+    return P4kImportRuns.report(changes, runId).stream()
+        .filter(change ->
+            change.getChangeType() == P4kChangeType.UNKNOWN_VALUE
+                && change.getKind() == (untold.isOfShop() ? P4kKind.SHOP : P4kKind.BLUEPRINT)
+                && "unreadable".equals(change.getNewValue()))
+        .count();
+  }
+
+  @Test
+  void aSeededItemNoShopSellsAnyLongerIsHidden() {
+    GameItem seeded = items.saveAndFlush(seededSeat());
+    ObjectNode root = P4kTestCatalogues.tree();
+    P4kShopFixtures.itemGuids(root, P4kShopFixtures.CUBBY_BLAST).insert(0, SEAT.toString());
+    runs.apply(P4kTestCatalogues.bytes(root), false);
+    assertThat(seeded.getP4kHiddenAt()).isNull();
+
+    runs.apply(P4kTestCatalogues.fixtureBytes(), false);
+
+    assertThat(seeded.getP4kHiddenAt()).isNotNull();
+  }
+
+  private @NotNull List<String> reported(
+      @NotNull UUID runId, @NotNull UUID guid, @NotNull String field) {
+    return P4kImportRuns.report(changes, runId).stream()
+        .filter(change ->
+            change.getChangeType() == P4kChangeType.UNKNOWN_VALUE
+                && guid.equals(change.getGuid())
+                && field.equals(change.getFieldName()))
+        .map(P4kImportChange::getNewValue)
+        .toList();
   }
 
   @Test

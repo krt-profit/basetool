@@ -13346,7 +13346,7 @@
           "required" : false,
           "schema" : {
             "type" : "string",
-            "enum" : [ "ADDED", "UNMATCHED", "COVERED", "MERGED", "REVIEW", "IDENTITY_MISMATCH", "UNKNOWN_VALUE", "CHANGED", "VANISHED", "REAPPEARED", "SWEEP_SKIPPED", "LOADOUT_ISSUES", "CONCEPT_OVERRIDE_CONTRADICTED", "CORRECTED" ]
+            "enum" : [ "ADDED", "UNMATCHED", "COVERED", "MERGED", "BLUEPRINT_CONFLICT", "REVIEW", "IDENTITY_MISMATCH", "UNKNOWN_VALUE", "CHANGED", "VANISHED", "REAPPEARED", "SWEEP_SKIPPED", "LOADOUT_ISSUES", "CONCEPT_OVERRIDE_CONTRADICTED", "CORRECTED" ]
           }
         }, {
           "in" : "query",
@@ -14793,7 +14793,7 @@
           "required" : false,
           "schema" : {
             "type" : "string",
-            "enum" : [ "ADDED", "UNMATCHED", "COVERED", "MERGED", "REVIEW", "IDENTITY_MISMATCH", "UNKNOWN_VALUE", "CHANGED", "VANISHED", "REAPPEARED", "SWEEP_SKIPPED", "LOADOUT_ISSUES", "CONCEPT_OVERRIDE_CONTRADICTED", "CORRECTED" ]
+            "enum" : [ "ADDED", "UNMATCHED", "COVERED", "MERGED", "BLUEPRINT_CONFLICT", "REVIEW", "IDENTITY_MISMATCH", "UNKNOWN_VALUE", "CHANGED", "VANISHED", "REAPPEARED", "SWEEP_SKIPPED", "LOADOUT_ISSUES", "CONCEPT_OVERRIDE_CONTRADICTED", "CORRECTED" ]
           }
         }, {
           "in" : "query",
@@ -117935,6 +117935,10 @@
             "maxLength" : 64,
             "minLength" : 0
           },
+          "idempotencyKey" : {
+            "type" : "string",
+            "pattern" : "[A-Za-z0-9._~-]{8,128}"
+          },
           "installationKey" : {
             "type" : "string",
             "maxLength" : 64,
@@ -131899,7 +131903,7 @@
         "properties" : {
           "changeType" : {
             "type" : "string",
-            "enum" : [ "ADDED", "UNMATCHED", "COVERED", "MERGED", "REVIEW", "IDENTITY_MISMATCH", "UNKNOWN_VALUE", "CHANGED", "VANISHED", "REAPPEARED", "SWEEP_SKIPPED", "LOADOUT_ISSUES", "CONCEPT_OVERRIDE_CONTRADICTED", "CORRECTED" ]
+            "enum" : [ "ADDED", "UNMATCHED", "COVERED", "MERGED", "BLUEPRINT_CONFLICT", "REVIEW", "IDENTITY_MISMATCH", "UNKNOWN_VALUE", "CHANGED", "VANISHED", "REAPPEARED", "SWEEP_SKIPPED", "LOADOUT_ISSUES", "CONCEPT_OVERRIDE_CONTRADICTED", "CORRECTED" ]
           },
           "className" : {
             "type" : "string"
@@ -139881,6 +139885,9 @@
               "format" : "double"
             }
           },
+          "craftingScu" : {
+            "type" : "number"
+          },
           "fuelHydrogenScu" : {
             "type" : "number",
             "format" : "double"
@@ -139903,6 +139910,9 @@
           "medicalTier" : {
             "type" : "integer",
             "format" : "int32"
+          },
+          "miningScu" : {
+            "type" : "number"
           },
           "oreCapacityScu" : {
             "type" : "number",

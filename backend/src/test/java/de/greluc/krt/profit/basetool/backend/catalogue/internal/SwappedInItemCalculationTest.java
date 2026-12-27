@@ -92,7 +92,7 @@ class SwappedInItemCalculationTest {
   }
 
   @Test
-  void aCargoModule_bringsTheCapacityOfItsGrid() {
+  void aCargoModule_namesItsGrid_whoseUseTheExportDoesNotState() {
     ObjectNode root = P4kTestCatalogues.tree();
     P4kItemsWithParts.playerItem(root, mounted, "Module", 4);
     P4kItemsWithParts.part(root, part, "CargoGrid");
@@ -106,8 +106,11 @@ class SwappedInItemCalculationTest {
     LoadoutResourcesDto resources = swappedIn(root).resources();
 
     assertThat(resources.cargo()).isNotNull();
-    assertThat(resources.cargo().state()).isEqualTo(SumState.COMPLETE);
-    assertThat(resources.cargo().value()).isEqualTo(16.0);
+    assertThat(resources.cargo().state()).isEqualTo(SumState.UNAVAILABLE);
+    assertThat(resources.cargo().missing())
+        .extracting(SlotPartDto::slot)
+        .singleElement()
+        .matches(nestedPath());
   }
 
   @Test

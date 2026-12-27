@@ -112,11 +112,11 @@ public class Manufacturer extends AbstractEntity<UUID> implements P4kKeyedRow {
   private UUID scwikiUuid;
 
   /** SC Wiki manufacturer short code (e.g. {@code "RSI"}, {@code "AEGS"}). */
-  @Column(name = "scwiki_code")
+  @Column(name = "scwiki_code", length = 64)
   private String scwikiCode;
 
   /** Industry / sector label exposed by UEX (e.g. {@code "Aerospace"}, {@code "Fashion"}). */
-  @Column(name = "industry")
+  @Column(name = "industry", length = 128)
   private String industry;
 
   /** Whether UEX flags this company as an item manufacturer; {@code null} until the first sync. */

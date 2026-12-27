@@ -1,6 +1,6 @@
 # ADR-0177 — The app has exactly one dialog shape
 
-- **Status:** Accepted — implemented; amended 2026-09-23 (native `<dialog>`; one shell). *Status corrected 2026-09-22:* it read "Proposed", but the change it decides has been on `main` since 2026-09-14 (`0a7c1d592`).
+- **Status:** Accepted — implemented; amended 2026-09-23 (native `<dialog>`; one shell) and 2026-12-26 (the KRT confirm is a dialog of the contract). *Status corrected 2026-09-22:* it read "Proposed", but the change it decides has been on `main` since 2026-09-14 (`0a7c1d592`).
 - **Date:** 2026-09-14
 - **Deciders:** @greluc (pending)
 - **Related:** specs [`REQ-UI-013`](../specs/ui-design-system.md) (amended here) ·
@@ -163,7 +163,8 @@ Decided alongside:
 - **Transient overlays go into the open dialog** (`layerRoot()`): toasts, the KRT confirm, the
   download anchors. Outside it they would be inert and painted beneath the top layer.
 - **Focus lands on a field, never on a button**, so a confirmation opened by mouse cannot be
-  answered by an accidental Enter.
+  answered by an accidental Enter. *Amended 2026-12-26:* a dialog that only asks opens on its cancel
+  button.
 
 Rejected: moving the ninety hand-written shells onto `fragments/modal-wrapper.html` in the same
 change. The behaviour they duplicated is gone; the markup they still duplicate would change on
@@ -195,3 +196,42 @@ that mistake.
   wrapper. `ModalWrapperRenderTest` renders every parameter shape. `DialogA11yE2eTest` walks every
   page route plus seeded detail pages and runs the contract on every dialog it finds. A declared
   dialog it cannot reach must be listed with its reason.
+
+## Amendment 2026-12-26 — the KRT confirm is a dialog of the contract
+
+The confirm was a `div` inside the open dialog with a key listener of its own on the document. The
+listener confirmed on Enter whichever button had the focus, answered every open question at once,
+and took the keys of a dialog opened above the question. The focus could leave the question for the
+page behind it.
+
+- **`showKrtConfirm` builds a native `<dialog>` and opens it through `krtModal`.** The browser gives
+  the keys to the topmost dialog and holds the focus; no script decides that a second time.
+- **It lies in the body, not in the open dialog.** A dialog inside one that closes stays in the top
+  layer unseen and keeps the page inert. `krtModal` announces `krt:modal-closing` before it closes a
+  dialog, and a question cancels itself when the dialog under it goes.
+- **`topmost()` follows the order of opening.** With questions in the body, the document order no
+  longer tells which dialog lies on top.
+- **The cancel button has the first focus** (owner decision, 2026-12-26), in every question, so two
+  quick presses of Enter delete nothing. An Enter or Escape held down since any dialog opened or
+  closed is ignored, by one listener in `krt-modal.js`.
+- **The same holds for a dialog of the wrapper that only asks.** `krtModal` recognises one by its
+  foot and its fields instead of a mark in some forty dialogs, so a new dialog has it without a
+  line of its own: no field, or a red action and no empty `required` field. A template names the
+  button with `autofocus` only where the markup does not tell. That is also how a dialog with a
+  preset amount opens on its cancel button (owner decision, 2026-12-26): `krtModal` cannot tell a
+  preset amount from a stored value that is edited. Tests hold every template and script to it.
+  Rejected: the cancel button in every dialog with a red action, because a reason that must be given
+  is typed first.
+- **No second way to open one.** The observer of FE-SIMP-04b no longer turns a dialog shown by its
+  style into a modal one: such a dialog had neither the first focus nor the guard against a held key,
+  and four dialogs of „Mein Lager" opened that way unnoticed. The observer still closes a dialog that
+  is hidden without the contract.
+- **One key listener stays, and it decides nothing.** Pages close their dialogs on Escape by
+  listeners on the document. While a question is topmost, a capturing listener keeps its Escape from
+  them; the browser still cancels the question. Changing every page's listener would leave the same
+  trap for the next page.
+- **It is built by script, not by `modal-wrapper :: modal`.** Its text comes from the caller and it
+  has two buttons and no ✕, so it keeps its own frame `.krt-confirm-dialog`.
+
+Rejected: another correction of the key listener. Each of its faults was a decision the browser takes
+for a modal dialog anyway.

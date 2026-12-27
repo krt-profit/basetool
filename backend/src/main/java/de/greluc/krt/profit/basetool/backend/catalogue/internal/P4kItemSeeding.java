@@ -19,20 +19,12 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kBlueprintDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kClosedSet;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGuids;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemPlayability;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShopDto;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
-import java.util.List;
-import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
 
@@ -40,29 +32,34 @@ import org.jetbrains.annotations.Unmodifiable;
  * Decides for the items of one catalogue whether a run may create them (REQ-P4K-009), from the
  * facts the catalogue states elsewhere.
  *
- * @param obtainable the GUIDs of the items a shop sells or a blueprint produces
+ * @param obtainable the GUIDs of the items a shop sells or a blueprint produces ({@link
+ *     P4kObtainableItems})
  * @param fittingModules the GUIDs of the modules a player ship takes ({@link P4kFittingModules})
- * @param everyLoadoutStated whether the catalogue lists every loadout, so a module that is not
- *     among them fits no player ship
+ * @param everySlotStated whether the catalogue tells every slot of every player ship, so a module
+ *     that is not among them fits none
  */
 record P4kItemSeeding(
     @NotNull @Unmodifiable Set<UUID> obtainable,
     @NotNull @Unmodifiable Set<UUID> fittingModules,
-    boolean everyLoadoutStated) {
+    boolean everySlotStated) {
 
   /**
    * Reads the facts of a catalogue.
    *
+   * @param obtainable the items a shop sells or a blueprint produces
    * @param catalogue the catalogue
    * @param loadouts streams the catalogue's loadouts
    * @return the decisions
    */
   static @NotNull P4kItemSeeding of(
-      @NotNull P4kCatalogue catalogue, @NotNull P4kLoadoutReconciler.LoadoutStream loadouts) {
+      @NotNull @Unmodifiable Set<UUID> obtainable,
+      @NotNull P4kCatalogue catalogue,
+      @NotNull P4kLoadoutReconciler.LoadoutStream loadouts) {
+    P4kFittingModules.Found modules = P4kFittingModules.of(catalogue, loadouts);
     return new P4kItemSeeding(
-        obtainable(catalogue),
-        P4kFittingModules.of(catalogue, loadouts),
-        catalogue.head().isComplete(P4kCatalogue.LOADOUTS));
+        obtainable,
+        modules.fitting(),
+        modules.everySlotRead() && catalogue.head().isComplete(P4kCatalogue.LOADOUTS));
   }
 
   /**
@@ -78,7 +75,7 @@ record P4kItemSeeding(
       return P4kSeeding.CREATE;
     }
     return P4kSeeding.forItem(
-        P4kClosedSet.parse(P4kItemPlayability.class, item.playability()),
+        P4kClosedSet.parse(P4kItemPlayability.class, item.playability().value()),
         guid != null && obtainable.contains(guid));
   }
 
@@ -86,55 +83,34 @@ record P4kItemSeeding(
    * Tells whether a row an earlier run created for an item stays without a review (REQ-P4K-010).
    *
    * @param item the item
-   * @return {@code true} when a rule creates it, or when it is a module whose slots the catalogue
-   *     may leave out
+   * @return {@code true} when a rule creates it, or when the catalogue does not tell all the rule
+   *     asks for
    */
   boolean keeps(@NotNull P4kItemDto item) {
-    return rule(item) == P4kSeeding.CREATE || isUndecidedModule(item);
+    return rule(item) == P4kSeeding.CREATE || isUndecided(item);
   }
 
   /**
-   * Tells whether an item an earlier run created is one no rule would create (REQ-P4K-056). A
-   * module whose slots the catalogue may leave out is not.
+   * Tells whether an item an earlier run created is one no rule would create (REQ-P4K-056). One the
+   * catalogue does not tell enough of is not.
    *
    * @param item the item
    * @return {@code true} when the rule only counts it
    */
   boolean onlyCounted(@NotNull P4kItemDto item) {
-    return rule(item) == P4kSeeding.COUNT_ONLY && !isUndecidedModule(item);
+    return rule(item) == P4kSeeding.COUNT_ONLY && !isUndecided(item);
   }
 
   /**
-   * Tells whether an item is a module whose slots the catalogue may leave out.
+   * Tells whether the rule for an item rests on something the catalogue does not tell
+   * (REQ-P4K-003): its playability, whether it is a module, or the slots of a module.
    *
    * @param item the item
-   * @return {@code true} for such a module of a catalogue that does not list every loadout
+   * @return {@code true} for an item whose stored row outlives the rule
    */
-  private boolean isUndecidedModule(@NotNull P4kItemDto item) {
-    return !everyLoadoutStated && P4kFittingModules.isOpenModule(item);
-  }
-
-  /**
-   * Collects the items a player can obtain by the catalogue's own facts: those a shop sells and
-   * those a blueprint produces.
-   *
-   * @param catalogue the catalogue
-   * @return their GUIDs
-   */
-  private static @NotNull Set<UUID> obtainable(@NotNull P4kCatalogue catalogue) {
-    Stream<String> sold =
-        catalogue.shops().stream()
-            .map(P4kShopDto::itemGuids)
-            .filter(Objects::nonNull)
-            .flatMap(List::stream)
-            .map(P4kSourced::value);
-    Stream<String> produced =
-        catalogue.blueprints().stream()
-            .map(P4kBlueprintDto::producedItemGuid)
-            .map(P4kSourced::value);
-    return Stream.concat(sold, produced)
-        .map(P4kGuids::parse)
-        .filter(Objects::nonNull)
-        .collect(Collectors.toUnmodifiableSet());
+  private boolean isUndecided(@NotNull P4kItemDto item) {
+    return !P4kSeeding.isTold(P4kItemPlayability.class, item.playability())
+        || P4kFittingModules.mayBeOpenModule(item)
+        || (!everySlotStated && P4kFittingModules.isOpenModule(item));
   }
 }

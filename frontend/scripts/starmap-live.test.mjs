@@ -176,6 +176,39 @@ function elapse() {
 }
 
 {
+    const known = new Map([['stanton', 'a']]);
+    let stored = 'b';
+    const answers = [];
+    const updates = new MapUpdates({
+        readOverview: () => Promise.resolve({ systems: [{ id: 'stanton', checksum: stored }] }),
+        readSystem: (id) => {
+            const checksum = stored;
+            return new Promise((resolve) => answers.push(() => resolve({ id, checksum })));
+        },
+        known: () => known,
+        onState: () => {},
+        onApply: (_overview, [system]) => known.set(system.id, system.checksum),
+    });
+    updates.look();
+    await rest();
+    updates.apply();
+    await rest();
+    stored = 'c';
+    updates.look();
+    await rest();
+    answers[0]();
+    await rest();
+    assert.equal(known.get('stanton'), 'b');
+    assert.equal(updates.waiting, true, 'a change during the swap is not lost');
+    updates.apply();
+    await rest();
+    answers[1]();
+    await rest();
+    assert.equal(known.get('stanton'), 'c');
+    assert.equal(updates.waiting, false);
+}
+
+{
     let settled = 0;
     const rows = new LiveRows(() => (settled += 1));
     const arrange = (...list) =>

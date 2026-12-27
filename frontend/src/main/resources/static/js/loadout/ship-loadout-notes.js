@@ -110,28 +110,16 @@ export function initNotes({ editor, sections, text, hands, draft }) {
     }
 
     /**
-     * Renders the slots with the stored notes and keeps the focus near the note.
-     *
-     * @param {string} fieldId the id of the note's field
-     */
-    async function showNotes(fieldId) {
-        await draft.rerender();
-        if (document.activeElement === document.body) {
-            fieldOf(fieldId)?.focus({ preventScroll: true });
-        }
-    }
-
-    /**
      * Shows above the typed text what another page stored, or that it deleted the note, which needs
      * no word when nothing is typed. The rendered form carries the present counter, so the next save
      * goes through. When the refused text is what is stored, as after a save whose answer got lost, it
-     * counts as saved.
+     * counts as saved. A failed rendering reports itself, and nothing is said about what is stored.
      *
      * @param {string} fieldId the id of the note's field
      * @param {string | undefined} sent the refused text, undefined for a deletion
      */
     async function showStored(fieldId, sent) {
-        await showNotes(fieldId);
+        if (!(await draft.rerender())) return;
         const field = fieldOf(fieldId);
         if (field?.form?.dataset.noteId && isSameText(field.defaultValue, sent ?? '')) {
             if (typed.get(fieldId) === sent) {
@@ -310,7 +298,7 @@ export function initNotes({ editor, sections, text, hands, draft }) {
      */
     async function showWritten(fieldId, settled) {
         if (typed.get(fieldId) === settled) typed.delete(fieldId);
-        await showNotes(fieldId);
+        await draft.rerender();
         sections.notify('loadouts');
     }
 

@@ -21,15 +21,12 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipDto;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipFreight;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipFuel;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipInsurance;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
+import de.greluc.krt.profit.basetool.backend.kernel.StringNormalization;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
 import org.jetbrains.annotations.NotNull;
@@ -55,32 +52,20 @@ final class P4kReducedShips {
   /** The ships in catalogue order, each waiting for its cargo facts and texts. */
   private final List<Function<Built, P4kShipDto>> ships = new ArrayList<>();
 
-  /** The cargo facts by ship GUID; the first row of a GUID counts. */
-  private final Map<String, Cargo> cargo = new HashMap<>();
-
-  /**
-   * The cargo facts of one ship.
-   *
-   * @param scu the cargo capacity in SCU
-   * @param complete whether the producer states the cargo total complete
-   * @param freight the freight capacity
-   */
-  private record Cargo(
-      @NotNull P4kSourced<Double> scu,
-      @Nullable Boolean complete,
-      @NotNull P4kShipFreight freight) {}
+  /** The cargo facts. */
+  private final P4kReducedShipCargo cargo = new P4kReducedShipCargo();
 
   /**
    * What a ship row needs once every dataset is read.
    *
    * @param texts the text tables
-   * @param cargo the cargo facts by ship GUID
+   * @param cargo the cargo facts
    * @param containerSizes the container sizes a ship's cargo grids take, by ship GUID
    * @param powerPools the ships' power pools
    */
   private record Built(
       @NotNull P4kReducedTexts texts,
-      @NotNull Map<String, Cargo> cargo,
+      @NotNull P4kReducedShipCargo cargo,
       @NotNull Function<String, P4kSourced<List<Double>>> containerSizes,
       @NotNull P4kReducedPowerPools powerPools) {}
 
@@ -92,16 +77,7 @@ final class P4kReducedShips {
    */
   void accept(@NotNull String path, @NotNull JsonNode row) {
     if (BASE_FACTS.equals(path)) {
-      String guid = P4kReducedCells.text(row.get("shipGuid"));
-      if (guid != null && !cargo.containsKey(guid)) {
-        JsonNode facts = P4kReducedCells.field(row, "cargo");
-        cargo.put(
-            guid,
-            new Cargo(
-                P4kReducedCells.sourcedNumber(facts.get("scu")),
-                P4kReducedCells.bool(facts.get("scuComplete")),
-                freight(facts.path("freight"))));
-      }
+      cargo.accept(row);
       return;
     }
     String guid = P4kReducedCells.text(row.get("guid"));
@@ -113,9 +89,9 @@ final class P4kReducedShips {
     P4kSourced<String> roleId = P4kReducedCells.sourcedText(row.get("role"));
     P4kSourced<String> careerId = P4kReducedCells.sourcedText(row.get("career"));
     P4kSourced<String> manufacturerGuid =
-        P4kReducedCells.sourcedLink(
-            P4kReducedCells.child(row.get("vehicleManufacturer"), "manufacturer"));
-    String playability = P4kReducedCells.text(row.get("playability"));
+        P4kReducedCells.sourcedIn(
+            row.get("vehicleManufacturer"), "manufacturer", P4kReducedCells::sourcedLink);
+    P4kSourced<String> playability = P4kReducedCells.sourcedText(row.get("playability"));
     P4kSourced<String> variantOf = P4kReducedCells.sourcedLink(row.get("variantOf"));
     P4kSourced<Integer> crewSize = P4kReducedCells.sourcedInteger(row.get("crewSize"));
     P4kSourced<Double> mass = P4kReducedCells.sourcedNumber(row.get("mass"));
@@ -125,49 +101,42 @@ final class P4kReducedShips {
     P4kSourced<List<String>> itemPortTags = vehicleTags(row.get("itemPortTags"));
     P4kSourced<List<String>> requiredItemTags = vehicleTags(row.get("requiredItemTags"));
     P4kShipInsurance insurance = insurance(row.get("insurance"));
-    ships.add(built -> {
-      Cargo facts = guid == null ? null : built.cargo().get(guid);
-      return new P4kShipDto(
-          guid,
-          className,
-          recordPath,
-          identityOrigin,
-          built.texts().resolve(nameId),
-          built.texts().resolve(descriptionId),
-          manufacturerGuid,
-          playability,
-          variantOf,
-          built.texts().resolve(roleId),
-          built.texts().resolve(careerId),
-          crewSize,
-          mass,
-          hullHealth,
-          size,
-          vehicleKind,
-          itemPortTags,
-          requiredItemTags,
-          facts == null ? P4kSourced.absent() : facts.scu(),
-          facts == null ? null : facts.complete(),
-          facts == null ? P4kShipFreight.UNSTATED : facts.freight(),
-          guid == null ? P4kSourced.absent() : built.containerSizes().apply(guid),
-          built.powerPools().of(guid),
-          insurance,
-          P4kShipFuel.UNSTATED);
-    });
+    ships.add(built ->
+        new P4kShipDto(
+            guid,
+            className,
+            recordPath,
+            identityOrigin,
+            built.texts().resolve(nameId),
+            built.texts().resolve(descriptionId),
+            manufacturerGuid,
+            playability,
+            variantOf,
+            built.texts().resolve(roleId),
+            built.texts().resolve(careerId),
+            crewSize,
+            mass,
+            hullHealth,
+            size,
+            vehicleKind,
+            itemPortTags,
+            requiredItemTags,
+            built.cargo().freight(guid),
+            built.cargo().of(guid),
+            guid == null ? P4kSourced.absent() : built.containerSizes().apply(guid),
+            built.powerPools().of(guid),
+            insurance,
+            P4kShipFuel.UNSTATED));
   }
 
   /**
-   * Reads the freight capacity, plain values that share one marker.
+   * Returns the cargo facts of the ships.
    *
-   * @param freight the {@code freight} object, a missing node when the row has none
-   * @return the capacity, unstated while its total is incomplete
+   * @return the facts, complete once every row is taken
    */
   @NotNull
-  private static P4kShipFreight freight(@NotNull JsonNode freight) {
-    P4kValueOrigin origin = P4kReducedCells.markedOrigin(freight);
-    Boolean complete = P4kReducedCells.bool(freight.get("complete"));
-    Double scu = Boolean.TRUE.equals(complete) ? P4kReducedCells.number(freight.get("scu")) : null;
-    return new P4kShipFreight(P4kSourced.of(scu, origin), P4kSourced.of(complete, origin));
+  P4kReducedShipCargo cargo() {
+    return cargo;
   }
 
   /**
@@ -193,43 +162,47 @@ final class P4kReducedShips {
    *
    * @param node the cell, or {@code null} for a catalogue without it
    * @return the tags in catalogue order without repeats, with the cell's origin; empty for an
-   *     omitted attribute; the absent value for a cell the catalogue cannot read and for no cell
+   *     omitted attribute; the cell's gap when it holds no list or one with a tag the catalogue
+   *     cannot read
    */
   @NotNull
   static P4kSourced<List<String>> vehicleTags(@Nullable JsonNode node) {
     if (P4kReducedCells.isAbsentCell(node)) {
       return P4kSourced.of(List.of(), P4kReducedCells.origin(node));
     }
-    List<String> tags = P4kReducedCells.texts(node);
-    if (tags == null) {
-      return P4kSourced.absent();
-    }
-    List<String> distinct =
-        tags.stream().filter(Objects::nonNull).filter(tag -> !tag.isBlank()).distinct().toList();
-    return P4kSourced.of(distinct, P4kReducedCells.origin(node));
+    return P4kReducedLists.texts(node)
+        .map(tags -> tags.stream().filter(tag -> !tag.isBlank()).distinct().toList());
   }
 
   /**
    * Reads the insurance cell of a ship.
    *
    * @param node the cell, or {@code null}
-   * @return the insurance with the strictest origin of its cells, or {@code null} when the ship
-   *     states none
+   * @return the facts, each with the strictest origin of the insurance's cells; the gap of a
+   *     container that holds no object is that of its facts
    */
-  @Nullable
+  @NotNull
   private static P4kShipInsurance insurance(@Nullable JsonNode node) {
-    JsonNode insurance = P4kReducedCells.value(node);
-    if (!insurance.isObject()) {
-      return null;
-    }
-    JsonNode params = P4kReducedCells.field(insurance, "shipInsuranceParams");
-    String entityClassName = P4kReducedCells.text(params.get("shipEntityClassName"));
+    P4kValueOrigin origin = P4kReducedCells.strictest(node);
     return new P4kShipInsurance(
-        P4kReducedCells.bool(insurance.get("restoreOnClaim")),
-        entityClassName == null || entityClassName.isEmpty() ? null : entityClassName,
-        P4kReducedCells.number(params.get("baseWaitTimeMinutes")),
-        P4kReducedCells.number(params.get("mandatoryWaitTimeMinutes")),
-        P4kReducedCells.whole(params.get("expediteFee")),
-        P4kReducedCells.strictest(node));
+        P4kReducedCells.sourcedIn(node, "restoreOnClaim", P4kReducedCells::sourcedBool).and(origin),
+        insuranceParameter(node, "shipEntityClassName", P4kReducedCells::sourcedText)
+            .resolve(StringNormalization::blankToNull)
+            .and(origin),
+        insuranceParameter(node, "baseWaitTimeMinutes", P4kReducedCells::sourcedNumber).and(origin),
+        insuranceParameter(node, "mandatoryWaitTimeMinutes", P4kReducedCells::sourcedNumber)
+            .and(origin),
+        insuranceParameter(node, "expediteFee", P4kReducedCells::sourcedWhole).and(origin));
+  }
+
+  @NotNull
+  private static <T> P4kSourced<T> insuranceParameter(
+      @Nullable JsonNode insurance,
+      @NotNull String name,
+      @NotNull Function<JsonNode, P4kSourced<T>> reader) {
+    return P4kReducedCells.sourcedIn(
+        insurance,
+        "shipInsuranceParams",
+        params -> P4kReducedCells.sourcedIn(params, name, reader));
   }
 }

@@ -23,6 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemSourceSystem;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipManufacturerWords;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipStorePledge;
 import java.time.Instant;
@@ -142,7 +143,13 @@ class P4kShipTwinsRsiSlugTest {
   void aSlugOnlyARetiringRowHoldsGivesNoTwin() {
     when(rsiIdentities.findAll()).thenReturn(List.of(identity(pledged, RSI_ID, IDENTITY_SLUG)));
 
-    assertThat(twins.find(List.of(uexListing, pledged), List.of(), false, Set.of(pledged.getId())))
+    assertThat(
+            twins.find(
+                List.of(uexListing, pledged),
+                ShipManufacturerWords.NONE,
+                List.of(),
+                false,
+                Set.of(pledged.getId())))
         .isEmpty();
   }
 
@@ -217,7 +224,7 @@ class P4kShipTwinsRsiSlugTest {
    * @return the twins
    */
   private @NotNull List<P4kShipTwins.Twin> find(@NotNull ShipType... stored) {
-    return twins.find(List.of(stored), List.of(), false, Set.of());
+    return twins.find(List.of(stored), ShipManufacturerWords.NONE, List.of(), false, Set.of());
   }
 
   /**

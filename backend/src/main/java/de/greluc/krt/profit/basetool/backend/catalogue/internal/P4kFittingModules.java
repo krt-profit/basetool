@@ -33,6 +33,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemPlaya
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemTags;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLoadoutDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLoadoutPortDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalisedText;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kMountFlags;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kPortEditability;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kPortVisibility;
@@ -43,8 +44,10 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
@@ -62,13 +65,34 @@ final class P4kFittingModules {
   /** The player ships by GUID. */
   private final Map<UUID, P4kShipDto> ships;
 
+  /** The ships of which the catalogue does not tell whether a player can own them. */
+  private final Set<UUID> undecidedShips;
+
   /** The modules a slot takes so far. */
   private final Set<UUID> fitting = new HashSet<>();
 
+  /** Whether every loadout of a ship a player may own was read as a whole so far. */
+  private boolean everySlotRead = true;
+
+  /**
+   * What the loadouts told.
+   *
+   * @param fitting the GUIDs of the modules a player ship takes
+   * @param everySlotRead whether every listed loadout of a player ship could be read as a whole;
+   *     without it a module that is not among them may still fit
+   */
+  record Found(@NotNull @Unmodifiable Set<UUID> fitting, boolean everySlotRead) {}
+
   private P4kFittingModules(
-      @NotNull Map<UUID, LoadoutItem> candidates, @NotNull Map<UUID, P4kShipDto> ships) {
+      @NotNull Map<UUID, LoadoutItem> candidates, @NotNull List<P4kShipDto> listed) {
     this.candidates = candidates;
-    this.ships = ships;
+    this.ships = playerShips(listed);
+    this.undecidedShips =
+        listed.stream()
+            .filter(ship -> !P4kSeeding.isTold(P4kShipPlayability.class, ship.playability()))
+            .map(P4kShipDto::parsedGuid)
+            .filter(Objects::nonNull)
+            .collect(Collectors.toUnmodifiableSet());
   }
 
   /**
@@ -77,9 +101,9 @@ final class P4kFittingModules {
    *
    * @param catalogue the catalogue
    * @param loadouts streams the catalogue's loadouts
-   * @return the modules' GUIDs
+   * @return the modules and whether another one may fit as well
    */
-  static @NotNull @Unmodifiable Set<UUID> of(
+  static @NotNull Found of(
       @NotNull P4kCatalogue catalogue, @NotNull P4kLoadoutReconciler.LoadoutStream loadouts) {
     Map<UUID, LoadoutItem> candidates = new HashMap<>();
     for (P4kItemDto item : catalogue.items()) {
@@ -89,11 +113,11 @@ final class P4kFittingModules {
       }
     }
     if (candidates.isEmpty()) {
-      return Set.of();
+      return new Found(Set.of(), true);
     }
-    P4kFittingModules modules = new P4kFittingModules(candidates, playerShips(catalogue));
+    P4kFittingModules modules = new P4kFittingModules(candidates, catalogue.ships());
     loadouts.forEach(modules::accept);
-    return Set.copyOf(modules.fitting);
+    return new Found(Set.copyOf(modules.fitting), modules.everySlotRead);
   }
 
   /**
@@ -103,11 +127,26 @@ final class P4kFittingModules {
    * @return {@code true} for a module with the playability {@code special} or none
    */
   static boolean isOpenModule(@NotNull P4kItemDto item) {
-    String playability = item.playability();
-    return LoadoutSlotKind.MODULE.getPortType().equals(item.type().value())
-        && (playability == null
-            || P4kClosedSet.parse(P4kItemPlayability.class, playability)
-                == P4kItemPlayability.SPECIAL);
+    return LoadoutSlotKind.MODULE.getPortType().equals(item.type().value()) && isOpen(item);
+  }
+
+  /**
+   * Tells whether an item may be such a module although the catalogue does not tell its type or its
+   * name, which the fit rule asks for.
+   *
+   * @param item the item
+   * @return {@code true} when its row must not be judged as one that fits nowhere
+   */
+  static boolean mayBeOpenModule(@NotNull P4kItemDto item) {
+    return (isOpen(item) && item.type().keepsStored())
+        || (isOpenModule(item) && P4kLocalisedText.isUnreadable(item.name()));
+  }
+
+  private static boolean isOpen(@NotNull P4kItemDto item) {
+    String playability = item.playability().value();
+    return playability == null
+        ? !item.playability().keepsStored()
+        : P4kClosedSet.parse(P4kItemPlayability.class, playability) == P4kItemPlayability.SPECIAL;
   }
 
   /**
@@ -122,7 +161,7 @@ final class P4kFittingModules {
     if (guid == null || name == null) {
       return null;
     }
-    P4kItemTags tags = item.tags();
+    P4kItemTags tags = item.tags().value();
     return new LoadoutItem(
         guid,
         name,
@@ -137,15 +176,15 @@ final class P4kFittingModules {
   /**
    * Indexes the ships a player can own.
    *
-   * @param catalogue the catalogue
+   * @param listed the catalogue's ships
    * @return the ships by GUID
    */
-  private static @NotNull Map<UUID, P4kShipDto> playerShips(@NotNull P4kCatalogue catalogue) {
+  private static @NotNull Map<UUID, P4kShipDto> playerShips(@NotNull List<P4kShipDto> listed) {
     Map<UUID, P4kShipDto> ships = new HashMap<>();
-    for (P4kShipDto ship : catalogue.ships()) {
+    for (P4kShipDto ship : listed) {
       UUID guid = ship.parsedGuid();
       if (guid != null
-          && P4kClosedSet.parse(P4kShipPlayability.class, ship.playability())
+          && P4kClosedSet.parse(P4kShipPlayability.class, ship.playability().value())
               == P4kShipPlayability.PLAYER) {
         ships.putIfAbsent(guid, ship);
       }
@@ -154,13 +193,21 @@ final class P4kFittingModules {
   }
 
   /**
-   * Judges the modules against the slots of one loadout when it is a player ship's.
+   * Judges the modules against the slots of one loadout when it is a player ship's; one that is not
+   * whole tells nothing.
    *
    * @param loadout the loadout
    */
   private void accept(@NotNull P4kLoadoutDto loadout) {
     UUID guid = loadout.isShip() ? P4kGuids.parse(loadout.entityGuid()) : null;
-    P4kShipDto ship = guid == null ? null : ships.get(guid);
+    if (guid == null) {
+      return;
+    }
+    P4kShipDto ship = ships.get(guid);
+    if (undecidedShips.contains(guid) || (ship != null && !loadout.isWhole())) {
+      everySlotRead = false;
+      return;
+    }
     if (ship == null || loadout.ports() == null) {
       return;
     }

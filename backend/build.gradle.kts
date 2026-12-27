@@ -45,7 +45,7 @@ dependencies {
   implementation(libs.mapstruct.core)
   annotationProcessor(libs.mapstruct.processor)
 
-  runtimeOnly("org.postgresql:postgresql")
+  implementation("org.postgresql:postgresql")
   implementation(libs.flyway.core)
   implementation(libs.flyway.postgresql)
 
@@ -68,7 +68,6 @@ dependencies {
   testImplementation("io.opentelemetry:opentelemetry-sdk-testing")
   testImplementation(libs.testcontainers.junit)
   testImplementation(libs.testcontainers.postgresql)
-  testImplementation("org.postgresql:postgresql")
   testImplementation(libs.archunit.core)
   testImplementation(libs.spring.modulith.core)
   testImplementation(libs.spring.modulith.docs)

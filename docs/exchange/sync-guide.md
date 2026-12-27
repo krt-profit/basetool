@@ -207,17 +207,23 @@ Every change set and draft carries an `Idempotency-Key` of 8 to 128 characters o
 `0–9`, `.`, `_`, `~` and `-`; a random UUID is a good key.
 
 - **One key per logical write.** Reuse a key only to retry the identical request after a timeout, a
-  dropped connection, a `5xx`, a `429`, `409 IDEMPOTENCY_IN_PROGRESS`, `409 PESSIMISTIC_LOCK` or
-  `409 RELOCATION_PENDING`.
+  dropped connection, a `5xx`, a `429`, `409 IDEMPOTENCY_IN_PROGRESS`, `409 PESSIMISTIC_LOCK`,
+  `409 HANGAR_LOANERS_BUSY` or `409 RELOCATION_PENDING`.
 - For 1 hour the server answers the same request under the same key with its first answer and
   `Idempotency-Replayed: true`. That includes `2xx`, `400`, `404`, `409`, `410` and `422` answers, so
   a request you changed — after a conflict, after a merge — needs a new key. A retry sent later than
-  that runs as a new write: retry within the hour, or re-read the resource and send what is still
-  missing.
+  that runs as a new write, except on the routes that keep their key longer (below): retry within the
+  hour, or re-read the resource and send what is still missing.
 - The same key with a different request — another route or another body — is
-  `422 IDEMPOTENCY_KEY_REUSED`.
+  `422 IDEMPOTENCY_KEY_REUSED`. If you meant to repeat a request, read the resource before you send
+  anything under a new key: the first request may have been written.
 - Keys are kept per client and member, not per installation: two installations of your client for
   one member share them. Random keys never collide.
+- An [org-stock](resources/org-stock.md#a-repeated-change-set) change set that applied at least one
+  op keeps its key with its result for **7 days**. Its repeat under the key gets that result and books
+  nothing, also after the hour, after a `5xx`, after a timeout and after the member confirmed the
+  set in the browser. The result is the one of the first request, whatever happened to its entries
+  since.
 - A [bank raise](resources/bank.md) and a [job-order create](resources/job-orders.md#the-create)
   keep their key with what they created, so a retry under the key answers the first request or order
   even after the hour and after a `5xx`. A write on an existing job order keeps none: after the
@@ -225,13 +231,14 @@ Every change set and draft carries an `Idempotency-Key` of 8 to 128 characters o
   ([writes on an existing order](resources/job-orders.md#writes-on-an-existing-order)).
 
 `401`, `403`, `413`, `415`, `429`, `5xx`, `409 MASS_CHANGE_CONFIRMATION_REQUIRED`,
-`409 PESSIMISTIC_LOCK`, `409 RELOCATION_PENDING` and the `400 SCHEMA_INVALID` for a body that is not
-a JSON document are never cached, and neither are the answers about the key itself —
-`400 IDEMPOTENCY_KEY_MISSING`, `409 IDEMPOTENCY_IN_PROGRESS` and `422 IDEMPOTENCY_KEY_REUSED`. A
-retry after `IDEMPOTENCY_IN_PROGRESS` gets the first request's answer once it is stored, and a retry
-after `PESSIMISTIC_LOCK` or `RELOCATION_PENDING` runs the change set again. An answer the server
-could not store — its store failed, or the answer exceeded 32 KiB — is not replayed either: a retry
-under the key runs the request again.
+`409 PESSIMISTIC_LOCK`, `409 HANGAR_LOANERS_BUSY`, `409 RELOCATION_PENDING` and the
+`400 SCHEMA_INVALID` for a body that is not a JSON document are never cached, and neither are the
+answers about the key itself — `400 IDEMPOTENCY_KEY_MISSING`, `409 IDEMPOTENCY_IN_PROGRESS` and
+`422 IDEMPOTENCY_KEY_REUSED`. A retry after `IDEMPOTENCY_IN_PROGRESS` gets the first
+request's answer once it is stored, and a retry after `PESSIMISTIC_LOCK`, `HANGAR_LOANERS_BUSY` or
+`RELOCATION_PENDING` runs the request again. An answer the server could not store — its store
+failed, or the answer exceeded 32 KiB — is not replayed either: a retry under the key runs the
+request again, except on the routes that keep their key longer.
 
 ## Batches
 

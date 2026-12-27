@@ -72,18 +72,20 @@ public class P4kBlueprintCategoryReconciler {
         continue;
       }
       P4kRowWriter writer = new P4kRowWriter(context, P4kKind.BLUEPRINT_CATEGORY, category);
-      writer.lead(
+      writer.leadKey(
+          P4kRowKey.CLASS_NAME,
           P4kReportColumns.CLASS_NAME,
-          row.getClassName(),
+          row,
+          BlueprintCategory::getClassName,
           category.className(),
-          row::setClassName,
-          Function.identity());
-      writer.lead(
+          row::setClassName);
+      writer.leadKey(
+          P4kRowKey.NAME,
           P4kReportColumns.NAME,
-          row.getName(),
+          row,
+          BlueprintCategory::getName,
           category.nameEn(),
-          row::setName,
-          Function.identity());
+          row::setName);
       writer.lead(
           P4kReportColumns.NAME_DE,
           row.getNameDe(),
@@ -96,17 +98,19 @@ public class P4kBlueprintCategoryReconciler {
       context.stamp(P4kKind.BLUEPRINT_CATEGORY, category, row, guid);
       context.indexBlueprintCategory(guid, row);
       context.getReport().matched(P4kKind.BLUEPRINT_CATEGORY, writer.isChanged());
+      writer.reportUnreadable(P4kReportColumns.NAME, category.name());
     }
   }
 
   /**
-   * Creates a category, or in a preview counts it.
+   * Creates a category, or in a preview counts it; one whose class name does not fit its column is
+   * reported unmatched.
    *
    * @param category the record
    * @param guid the record's GUID
    * @param className the record's class name
    * @param context the run
-   * @return the saved category of an APPLY, empty in a preview
+   * @return the created category (unsaved in a preview), empty for one not created
    */
   @NotNull
   private Optional<BlueprintCategory> create(
@@ -118,14 +122,23 @@ public class P4kBlueprintCategoryReconciler {
     row.setClassName(className);
     row.setName(P4kLocalisedText.enOf(category.name()));
     row.setNameDe(P4kFields.germanName(category.name()));
+    if (!P4kNewRows.admit(P4kKind.BLUEPRINT_CATEGORY, category, row, context)) {
+      context.getReport().unmatched(P4kKind.BLUEPRINT_CATEGORY, category);
+      return Optional.empty();
+    }
     if (context.isApply()) {
       attest(row, category);
-      context.stamp(P4kKind.BLUEPRINT_CATEGORY, category, row, guid);
+    }
+    context.stamp(P4kKind.BLUEPRINT_CATEGORY, category, row, guid);
+    if (context.isApply()) {
       repository.save(row);
     }
     context.indexBlueprintCategory(guid, row);
     context.getReport().added(P4kKind.BLUEPRINT_CATEGORY, category);
-    return context.isApply() ? Optional.of(row) : Optional.empty();
+    context
+        .getReport()
+        .ifUnreadable(P4kKind.BLUEPRINT_CATEGORY, category, P4kReportColumns.NAME, category.name());
+    return Optional.of(row);
   }
 
   /**

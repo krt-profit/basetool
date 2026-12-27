@@ -90,6 +90,9 @@ public class BackendApiClient {
 
   private final BackendCallPolicy callPolicy;
 
+  /** Retires the cache keys of an evicted domain. */
+  private final CatalogueGenerations generations = new CatalogueGenerations();
+
   /**
    * Creates the client.
    *
@@ -182,7 +185,10 @@ public class BackendApiClient {
    * @param <T> the response body type
    * @return the decoded (possibly cached) response body
    */
-  @Cacheable(cacheResolver = "catalogCacheResolver", key = "#catalog.name()", sync = true)
+  @Cacheable(
+      cacheResolver = "catalogCacheResolver",
+      key = "#root.target.cacheKey(#catalog)",
+      sync = true)
   public <T> T getCached(CachedCatalog catalog, ParameterizedTypeReference<T> responseType) {
     if (catalog.isPageWalked()) {
       return fetchCompleteCatalog(catalog, responseType);
@@ -202,7 +208,10 @@ public class BackendApiClient {
    *     cannot decode the generic {@code PageResponse} the walk requires, and a plain single-page
    *     GET of such a catalogue would silently truncate it (REQ-ADMIN-003)
    */
-  @Cacheable(cacheResolver = "catalogCacheResolver", key = "#catalog.name()", sync = true)
+  @Cacheable(
+      cacheResolver = "catalogCacheResolver",
+      key = "#root.target.cacheKey(#catalog)",
+      sync = true)
   public <T> T getCached(CachedCatalog catalog, Class<T> responseType) {
     if (catalog.isPageWalked()) {
       throw new IllegalArgumentException(
@@ -251,14 +260,28 @@ public class BackendApiClient {
   }
 
   /**
+   * Returns the key {@link #getCached} keeps a catalogue under until the next eviction of its
+   * domain; public for the {@code @Cacheable} expressions only.
+   *
+   * @param catalog the catalogue
+   * @return its current cache key
+   */
+  @NotNull
+  public Object cacheKey(@NotNull CachedCatalog catalog) {
+    return generations.keyOf(catalog);
+  }
+
+  /**
    * Evicts the named cache of each given {@link CacheDomain}; call after an admin mutation with the
-   * domain(s) it changed so only the affected catalogues are dropped (FE-CACHE-2). A domain cache
-   * absent from the manager is tolerated.
+   * domain(s) it changed so only the affected catalogues are dropped (FE-CACHE-2). No later read is
+   * served the answer of a read that is under way (REQ-DATA-007). A domain cache absent from the
+   * manager is tolerated.
    *
    * @param domains the invalidation domains to clear
    */
   public void evict(CacheDomain... domains) {
     for (CacheDomain domain : domains) {
+      generations.advance(domain);
       Cache cache = cacheManager.getCache(domain.getCacheName());
       if (cache != null) {
         cache.clear();

@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Blueprint;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintIngredient;
@@ -33,13 +34,18 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCells;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.assertj.core.groups.Tuple;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
@@ -62,6 +68,9 @@ class P4kBlueprintImportTest {
 
   private static final String ARMS_KEY = "BP_CRAFT_vgl_armor_light_arms_01_01_20";
 
+  /** The field of the crafting globals with the materials no dismantle returns. */
+  private static final String EXCLUDED = "dismantleBlacklistResources";
+
   /** The {@code ResourceType} of the CASING line, which no commodity record carries. */
   private static final UUID CASING_RESOURCE =
       UUID.fromString("7f4599b0-a2b2-4178-8c7e-13292054ab20");
@@ -76,6 +85,7 @@ class P4kBlueprintImportTest {
 
   @Autowired private P4kImportService service;
   @Autowired private P4kImportJobRepository jobRepository;
+  @Autowired private P4kImportChangeRepository changeRepository;
   @Autowired private BlueprintRepository blueprintRepository;
   @Autowired private GameItemRepository gameItemRepository;
   @Autowired private MaterialRepository materialRepository;
@@ -294,9 +304,7 @@ class P4kBlueprintImportTest {
     assertThat(line(blueprint, P4kTestCatalogues.ASLARITE).getMaterial()).isEqualTo(aslarite);
     assertThat(blueprint.getDismantleReturns())
         .extracting(r -> r.getP4kResourceGuid(), r -> r.getQuantityScu())
-        .containsExactly(
-            org.assertj.core.groups.Tuple.tuple(CASING_RESOURCE, 0.015),
-            org.assertj.core.groups.Tuple.tuple(P4kTestCatalogues.ASLARITE, 0.01));
+        .containsExactly(tuple(CASING_RESOURCE, 0.015), tuple(P4kTestCatalogues.ASLARITE, 0.01));
     BlueprintRequirementModifier casing =
         blueprint.getRequirementGroups().getFirst().getModifiers().getFirst();
     assertThat(casing.getPropertyKey()).isEqualTo("armor_damagemitigation");
@@ -306,6 +314,81 @@ class P4kBlueprintImportTest {
     assertThat(casing.getModifierAtMaxQuality()).isEqualTo(1.15);
     assertThat(result.blueprintCategories()).isNotNull();
     assertThat(result.blueprintCategories().created()).isEqualTo(2);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"null", "absent"})
+  void aListOfExcludedMaterialsThatStatesNone_bringsBackEveryReturn(String form) {
+    Material aslarite = material("Aslarite");
+    Blueprint blueprint = wikiBlueprint();
+    runs.apply(P4kTestCatalogues.bytes(excluding(P4kTestCatalogues.ASLARITE)), false);
+    assertThat(returns(blueprint)).containsExactly(tuple(0, CASING_RESOURCE, null, null, 0.015));
+    ObjectNode tree = P4kTestCatalogues.tree();
+    if ("null".equals(form)) {
+      craftingGlobal(tree).putNull(EXCLUDED);
+    } else {
+      craftingGlobal(tree).set(EXCLUDED, P4kCells.withState(form));
+    }
+
+    runs.apply(P4kTestCatalogues.bytes(tree), false);
+
+    assertThat(returns(blueprint))
+        .containsExactly(
+            tuple(0, CASING_RESOURCE, null, null, 0.015),
+            tuple(1, P4kTestCatalogues.ASLARITE, aslarite, "Aslarite", 0.01));
+  }
+
+  @Test
+  void aMissingListOfExcludedMaterials_keepsTheStoredReturns() {
+    material("Aslarite");
+    Blueprint blueprint = wikiBlueprint();
+    runs.apply(P4kTestCatalogues.bytes(excluding(P4kTestCatalogues.ASLARITE)), false);
+    ObjectNode tree = P4kTestCatalogues.tree();
+    craftingGlobal(tree).remove(EXCLUDED);
+
+    UUID runId = runs.apply(P4kTestCatalogues.bytes(tree), false).runId();
+
+    assertThat(returns(blueprint)).containsExactly(tuple(0, CASING_RESOURCE, null, null, 0.015));
+    assertThat(P4kImportRuns.report(changeRepository, runId))
+        .extracting(P4kImportChange::getFieldName)
+        .doesNotContain("dismantle_returns");
+  }
+
+  /**
+   * Reads a blueprint's stored dismantle returns.
+   *
+   * @param blueprint the blueprint
+   * @return the place, resource, material, name and quantity of each
+   */
+  private static List<Tuple> returns(Blueprint blueprint) {
+    return blueprint.getDismantleReturns().stream()
+        .map(row ->
+            tuple(
+                row.getOrderIndex(),
+                row.getP4kResourceGuid(),
+                row.getMaterial(),
+                row.getWikiNameSnapshot(),
+                row.getQuantityScu()))
+        .toList();
+  }
+
+  /**
+   * Builds the fixture with one more material no dismantle returns.
+   *
+   * @param resource the material's resource GUID
+   * @return the catalogue
+   */
+  private static ObjectNode excluding(UUID resource) {
+    ObjectNode tree = P4kTestCatalogues.tree();
+    ArrayNode excluded = (ArrayNode) P4kReducedRecords.value(craftingGlobal(tree).get(EXCLUDED));
+    JsonNode entry = excluded.get(0).deepCopy();
+    ((ObjectNode) P4kReducedRecords.value(entry)).put("guid", resource.toString());
+    excluded.add(entry);
+    return tree;
+  }
+
+  private static ObjectNode craftingGlobal(ObjectNode tree) {
+    return (ObjectNode) P4kReducedRecords.rows(tree, "configurations.craftingGlobal").get(0);
   }
 
   @Test

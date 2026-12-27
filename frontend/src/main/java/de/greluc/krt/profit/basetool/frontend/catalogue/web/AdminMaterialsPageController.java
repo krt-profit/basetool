@@ -19,6 +19,8 @@
 
 package de.greluc.krt.profit.basetool.frontend.catalogue.web;
 
+import static de.greluc.krt.profit.basetool.frontend.kernel.web.BackendErrorResponses.propagateBackendError;
+
 import de.greluc.krt.profit.basetool.frontend.catalogue.client.CatalogueBackendClient;
 import de.greluc.krt.profit.basetool.frontend.catalogue.client.CatalogueListBackendClient;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.MaterialCategoryDto;
@@ -146,11 +148,12 @@ public class AdminMaterialsPageController {
    *
    * @param id material id
    * @param request AJAX patch payload
-   * @return the re-fetched material, 400 on an unknown update type, 500 on backend failure
+   * @return the re-fetched material, 400 on an unknown update type, or the relayed backend {@code
+   *     problem+json}
    */
   @ResponseBody
   @PutMapping("/{id}/ajax")
-  public ResponseEntity<MaterialDto> updateMaterialAjax(
+  public ResponseEntity<Object> updateMaterialAjax(
       @PathVariable @NotNull UUID id, @Valid @RequestBody MaterialUpdateAjaxRequest request) {
     try {
       MaterialDto currentMaterial = catalogueClient.material(id);
@@ -211,7 +214,7 @@ public class AdminMaterialsPageController {
     } catch (BackendServiceException e) {
       SectionFallback.rethrowHandOff(e);
       BackendErrorLogging.warn(log, "PUT /api/v1/materials", id, e);
-      return ResponseEntity.status(500).build();
+      return propagateBackendError(e);
     }
   }
 
@@ -220,11 +223,11 @@ public class AdminMaterialsPageController {
    * entry, and clears the static-data cache on success.
    *
    * @param request validated create payload
-   * @return the persisted material, or an empty body with the backend's status on failure
+   * @return the persisted material, or the relayed backend {@code problem+json}
    */
   @ResponseBody
   @PostMapping("/ajax")
-  public ResponseEntity<MaterialDto> createMaterialAjax(
+  public ResponseEntity<Object> createMaterialAjax(
       @Valid @RequestBody MaterialCreateAjaxRequest request) {
     try {
       MaterialDto created = catalogueClient.createMaterial(request);
@@ -237,7 +240,7 @@ public class AdminMaterialsPageController {
           e.getStatusCode(),
           e.getProblemCode(),
           e.getReadableErrorMessage());
-      return ResponseEntity.status(e.getStatusCode()).build();
+      return propagateBackendError(e);
     }
   }
 }

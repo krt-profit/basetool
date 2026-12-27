@@ -21,17 +21,22 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kKeyedRow;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueHead;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKindCompleteness;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kRecord;
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.TypedQuery;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -65,12 +70,34 @@ class P4kSweeperTest {
             UUID.randomUUID(),
             new P4kApplyChoices(false, false, false),
             Set.of());
+    P4kKnownRow unlisted =
+        new P4kKnownRow(UUID.randomUUID(), UUID.randomUUID(), null, "Unlisted", false, false);
+    P4kKeyedRow stored = mock(P4kKeyedRow.class);
+    TypedQuery<P4kKnownRow> live = queryOf(unlisted);
+    TypedQuery<P4kKeyedRow> byId = queryOf(stored);
     EntityManager entityManager = mock(EntityManager.class);
+    when(entityManager.createQuery(anyString(), eq(P4kKnownRow.class))).thenReturn(live);
+    when(entityManager.createQuery(anyString(), eq(P4kKeyedRow.class))).thenReturn(byId);
 
     new P4kSweeper(entityManager).sweep(catalogue, context);
 
     assertThat(context.getReport().sweepResult(P4kKind.ITEM).outcome())
         .isEqualTo(P4kSweepOutcome.SKIPPED_PARTIAL);
-    verifyNoInteractions(entityManager);
+    verify(stored, never()).setP4kDeletedAt(any());
+  }
+
+  /**
+   * Mocks a query that finds one row.
+   *
+   * @param row the row
+   * @param <T> the row type
+   * @return the query
+   */
+  @SuppressWarnings("unchecked")
+  private static <T> TypedQuery<T> queryOf(T row) {
+    TypedQuery<T> query = mock(TypedQuery.class);
+    when(query.setParameter(anyString(), any())).thenReturn(query);
+    when(query.getResultList()).thenReturn(List.of(row));
+    return query;
   }
 }

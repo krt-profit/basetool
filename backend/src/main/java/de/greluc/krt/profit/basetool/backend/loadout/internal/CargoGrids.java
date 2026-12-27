@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CargoGridValues;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.CargoPurpose;
 import de.greluc.krt.profit.basetool.backend.loadout.api.OutfitCargo;
 import java.util.ArrayList;
 import java.util.List;
@@ -44,7 +45,8 @@ final class CargoGrids {
   private CargoGrids() {}
 
   /**
-   * Adds up the capacity of the cargo grids. A grid for mined goods only does not count.
+   * Adds up the capacity of the normal cargo hold. The storage of a workbench and of mined goods
+   * does not count; a grid of unstated use is missing in the sum.
    *
    * @param parts the mounted parts
    * @return the capacity in SCU, or {@code null} without a grid that counts
@@ -55,7 +57,7 @@ final class CargoGrids {
       CargoGridValues grid = part.values().cargoGrid();
       sum.add(
           part.named(),
-          grid == null || grid.miningOnly() == null ? null : grid.capacityScu(),
+          grid == null || part.slot().cargoPurpose() == null ? null : grid.capacityScu(),
           List.of());
     }
     return sum.total();
@@ -102,10 +104,27 @@ final class CargoGrids {
       @NotNull List<CountedPart> parts) {
     return parts.stream()
         .filter(part -> mayHoldGrid(part.slot()))
-        .filter(part ->
-            part.values().cargoGrid() == null
-                || !Boolean.TRUE.equals(part.values().cargoGrid().miningOnly()))
+        .filter(CargoGrids::mayCarryFreight)
         .toList();
+  }
+
+  /**
+   * Tells whether a grid belongs to the normal cargo hold or may belong to it.
+   *
+   * @param part the grid
+   * @return {@code false} for the storage of a workbench or of mined goods; a grid of unstated use
+   *     counts as the latter when it takes nothing but mined goods
+   */
+  private static boolean mayCarryFreight(@NotNull CountedPart part) {
+    CargoPurpose purpose = part.slot().cargoPurpose();
+    return switch (purpose) {
+      case null -> {
+        CargoGridValues grid = part.values().cargoGrid();
+        yield grid == null || !Boolean.TRUE.equals(grid.miningOnly());
+      }
+      case FREIGHT -> true;
+      case CRAFTING, MINING -> false;
+    };
   }
 
   /**

@@ -19,17 +19,22 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemFact;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutItemValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.PilotControlValues;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.UnstatedDrawValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponFireMode;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.P4kRecordCorrections;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kComponentValue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemLoadoutValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
@@ -37,15 +42,27 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Turns the catalogue's item into the row of a factory part (REQ-P4K-123), with the values a
- * catalogue item keeps in tables of its own. A value the import cannot read is left out; only the
- * statement on who fires a turret then stays as it is stored.
+ * catalogue item keeps in tables of its own. A value the import cannot read stays as it is stored
+ * (REQ-P4K-003), and the row is unattested then (REQ-P4K-085).
  */
 final class P4kFactoryPartFacts {
 
   /** The beam values of an entry that fires no beam: none stated. */
   private static final P4kItemStats.Beam NO_BEAM = new P4kItemStats.Beam(null, null, null);
 
-  private P4kFactoryPartFacts() {}
+  /** The columns of a row, which limit its texts. */
+  private static final P4kColumnLimits LIMITS = P4kColumnLimits.of(LoadoutFactoryPartRow.class);
+
+  private final P4kItemDto item;
+  private final LoadoutItemValues stored;
+
+  /** Whether a stored value outlived an unreadable one so far. */
+  private boolean keeps;
+
+  private P4kFactoryPartFacts(@NotNull P4kItemDto item, @NotNull LoadoutItemValues stored) {
+    this.item = item;
+    this.stored = stored;
+  }
 
   /**
    * Builds the row of a part the export mounts but does not define.
@@ -59,64 +76,122 @@ final class P4kFactoryPartFacts {
   }
 
   /**
-   * Builds the row of a part the export defines. An unreadable statement on who fires the part
-   * keeps the stored one, and the row is unattested then (REQ-P4K-085).
+   * Builds the row of a part the export defines.
    *
    * @param guid the part's GUID
    * @param item what the catalogue states about it
    * @param stored the part's stored row, or {@code null}
+   * @param corrections the corrections the run laid over the item
    * @return the row
    */
   static @NotNull LoadoutFactoryPartRow of(
-      @NotNull UUID guid, @NotNull P4kItemDto item, @Nullable LoadoutFactoryPartRow stored) {
+      @NotNull UUID guid,
+      @NotNull P4kItemDto item,
+      @Nullable LoadoutFactoryPartRow stored,
+      @NotNull P4kRecordCorrections corrections) {
+    return new P4kFactoryPartFacts(
+            item, stored == null ? LoadoutItemValues.NONE : stored.getPartValues())
+        .row(guid, stored, P4kItemStatExtractor.read(item.stats(), corrections));
+  }
+
+  private @NotNull LoadoutFactoryPartRow row(
+      @NotNull UUID guid,
+      @Nullable LoadoutFactoryPartRow row,
+      @NotNull P4kItemStatExtractor.Reading stats) {
+    String type = after(LIMITS.fit("p4k_type", item.type()), row == null ? null : row.getType());
+    String subType =
+        after(LIMITS.fit("p4k_sub_type", item.subType()), row == null ? null : row.getSubType());
+    Integer size = after(item.size(), row == null ? null : row.getSize());
     P4kItemLoadoutValues stated = item.loadoutValues();
-    P4kItemFacts facts = item.facts();
-    PilotControlValues kept = keptPilotControl(stated.pilotControl(), stored);
-    return new LoadoutFactoryPartRow(
-        guid,
-        true,
-        item.type().value(),
-        item.subType().value(),
-        P4kFields.nonNegative(item.size().value()),
+    LoadoutItemValues values =
         new LoadoutItemValues(
-            P4kItemStatExtractor.extract(item.stats()),
-            facts == null ? Map.of() : facts.values(),
+            withStored(stats.values(), stats.unstated(), stored.stats()),
+            facts(item.facts()),
             fireModes(item.stats()),
-            read(stated.cargoGrid()),
-            read(stated.missile()),
-            read(stated.resourceOutput()),
-            read(stated.signature()),
-            read(stated.flight()),
-            read(stated.unstatedDraw()),
-            kept == null ? read(stated.pilotControl()) : kept),
-        kept == null ? origin(item) : null);
+            after(stated.cargoGrid(), stored.cargoGrid()),
+            after(stated.missile(), stored.missile()),
+            after(stated.resourceOutput(), stored.output()),
+            after(stated.signature(), stored.signature()),
+            after(stated.flight(), stored.flight()),
+            unstatedDraw(stated.unstatedDraw()),
+            after(stated.pilotControl(), stored.pilotControl()));
+    return new LoadoutFactoryPartRow(
+        guid, true, type, subType, P4kFields.nonNegative(size), values, keeps ? null : origin());
   }
 
   /**
-   * Returns the stored statement on who fires a part whose present one cannot be read.
+   * Notes a stored value that outlives an unreadable one.
    *
-   * @param stated what the catalogue states
-   * @param stored the part's stored row, or {@code null}
-   * @return the stored statement, or {@code null} when the present one counts or nothing is stored
+   * @param value the stored value, or {@code null}
+   * @param <V> the value type
+   * @return the value
    */
-  private static @Nullable PilotControlValues keptPilotControl(
-      @Nullable P4kComponentValue<PilotControlValues> stated,
-      @Nullable LoadoutFactoryPartRow stored) {
-    return stated == null || stated.unreadable().isEmpty() || stored == null
-        ? null
-        : stored.getPartValues().pilotControl();
+  private <V> @Nullable V kept(@Nullable V value) {
+    keeps |= value != null;
+    return value;
   }
 
-  private static <V> @Nullable V read(@Nullable P4kComponentValue<V> component) {
-    return component == null || !component.unreadable().isEmpty() ? null : component.value();
+  private <V> @Nullable V after(@NotNull P4kSourced<V> stated, @Nullable V storedValue) {
+    return stated.keepsStored() ? kept(storedValue) : stated.value();
   }
 
-  private static @NotNull List<WeaponFireMode> fireModes(@Nullable P4kItemStats stats) {
-    return P4kItemStatExtractor.fireModesUnstated(stats)
-        ? List.of()
-        : P4kItemStatExtractor.fireModes(stats).stream()
-            .map(P4kFactoryPartFacts::fireMode)
-            .toList();
+  private <V> @Nullable V after(@Nullable P4kComponentValue<V> stated, @Nullable V storedValue) {
+    if (stated == null) {
+      return null;
+    }
+    return stated.keepsStored() ? kept(storedValue) : stated.value();
+  }
+
+  /**
+   * Reads which draws are unstated; what an unreadable component may draw stands until a stored
+   * value does.
+   *
+   * @param stated what the catalogue states, or {@code null} without a resource component
+   * @return the value of the row
+   */
+  private @Nullable UnstatedDrawValues unstatedDraw(
+      @Nullable P4kComponentValue<UnstatedDrawValues> stated) {
+    if (stated == null || !stated.keepsStored() || stored.unstatedDraw() != null) {
+      return after(stated, stored.unstatedDraw());
+    }
+    return kept(stated.value());
+  }
+
+  private @NotNull Map<GameItemFact, Double> facts(@Nullable P4kItemFacts facts) {
+    return facts == null ? Map.of() : withStored(facts.values(), facts.unstated(), stored.facts());
+  }
+
+  /**
+   * Adds the stored values of the keys the catalogue does not tell.
+   *
+   * @param stated the values the catalogue gives
+   * @param untold the keys it does not tell
+   * @param storedValues the stored values
+   * @param <K> the key type
+   * @return the values of the row
+   */
+  private <K> @NotNull Map<K, Double> withStored(
+      @NotNull Map<K, Double> stated,
+      @NotNull Set<K> untold,
+      @NotNull Map<K, Double> storedValues) {
+    Map<K, Double> values = new HashMap<>(stated);
+    for (K key : untold) {
+      Double value = stated.containsKey(key) ? null : kept(storedValues.get(key));
+      if (value != null) {
+        values.put(key, value);
+      }
+    }
+    return values;
+  }
+
+  private @NotNull List<WeaponFireMode> fireModes(@Nullable P4kItemStats stats) {
+    if (P4kItemStatExtractor.fireModesUnstated(stats)) {
+      keeps |= !stored.fireModes().isEmpty();
+      return stored.fireModes();
+    }
+    return P4kItemStatExtractor.fireModes(stats).stream()
+        .map(P4kFactoryPartFacts::fireMode)
+        .toList();
   }
 
   private static @NotNull WeaponFireMode fireMode(@NotNull P4kItemStats.FireMode mode) {
@@ -135,12 +210,11 @@ final class P4kFactoryPartFacts {
   }
 
   /**
-   * Joins the origins of everything the row holds.
+   * Joins the origins of everything a row holds that keeps no stored value.
    *
-   * @param item the catalogue's item
    * @return the strictest of them
    */
-  private static @NotNull P4kValueOrigin origin(@NotNull P4kItemDto item) {
+  private @NotNull P4kValueOrigin origin() {
     P4kItemLoadoutValues stated = item.loadoutValues();
     P4kItemStats stats = item.stats();
     Stream<P4kValueOrigin> values =
@@ -152,7 +226,8 @@ final class P4kFactoryPartFacts {
                 stated.flight(),
                 stated.unstatedDraw(),
                 stated.pilotControl())
-            .filter(component -> component != null && component.value() != null)
+            .filter(component ->
+                component != null && component.value() != null && !component.keepsStored())
             .map(P4kComponentValue::origin);
     Stream<P4kValueOrigin> own =
         Stream.of(item.type().origin(), item.subType().origin(), item.size().origin());

@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.frontend.mission.web;
 
+import static de.greluc.krt.profit.basetool.frontend.kernel.web.BackendErrorResponses.propagateBackendError;
 import static de.greluc.krt.profit.basetool.frontend.kernel.web.BackendErrorResponses.relay;
 import static de.greluc.krt.profit.basetool.frontend.mission.web.MissionWriteValues.fieldErrors;
 import static de.greluc.krt.profit.basetool.frontend.mission.web.MissionWriteValues.parseToInstant;
@@ -47,7 +48,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.context.MessageSource;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -86,7 +86,7 @@ public class MissionWriteController {
    */
   @PostMapping("/{id}/actual-time")
   @ResponseBody
-  public ResponseEntity<MissionDto> updateActualTime(
+  public ResponseEntity<Object> updateActualTime(
       @PathVariable @NotNull UUID id, @Valid @RequestBody MissionActualTimeUpdateRequest request) {
     if (request == null
         || request.version() == null
@@ -97,7 +97,7 @@ public class MissionWriteController {
     try {
       MissionDto current = missionClient.reloadMission(id);
       if (current == null) {
-        return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
+        return ResponseEntity.notFound().build();
       }
 
       Instant newStart =
@@ -119,14 +119,7 @@ public class MissionWriteController {
     } catch (BackendServiceException e) {
       SectionFallback.rethrowHandOff(e);
       log.debug("Update actual time failed with status {}: {}", e.getStatusCode(), e.getMessage());
-      HttpStatus status;
-      switch (e.getStatusCode()) {
-        case 409 -> status = HttpStatus.CONFLICT;
-        case 403, 401 -> status = HttpStatus.FORBIDDEN;
-        case 404 -> status = HttpStatus.NOT_FOUND;
-        default -> status = HttpStatus.INTERNAL_SERVER_ERROR;
-      }
-      return ResponseEntity.status(status).build();
+      return propagateBackendError(e);
     }
   }
 

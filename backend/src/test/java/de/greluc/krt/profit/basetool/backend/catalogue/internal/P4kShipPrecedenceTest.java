@@ -115,13 +115,10 @@ class P4kShipPrecedenceTest {
   }
 
   @Test
-  void
-      aShipWhoseCargoTotalIsNotComplete_keepsItsCargoAndReportsTheDifference_thoughEveryGridWasRead() {
+  void aShipWhoseFreightIsNotComplete_keepsItsCargo_andReportsAnotherInstalledTotal() {
     ShipType titan = titan();
     ObjectNode root = P4kTestCatalogues.tree();
-    ObjectNode cargo = P4kReducedRecords.cargo(root, P4kTestCatalogues.PLAYER_SHIP);
-    cargo.put("gridsWithIssue", 0);
-    cargo.put("scuComplete", false);
+    P4kReducedRecords.cargoByPurpose(root, P4kTestCatalogues.PLAYER_SHIP, null, null, null, 8.0);
 
     UUID runId = runs.apply(P4kTestCatalogues.bytes(root), false).runId();
 
@@ -130,14 +127,15 @@ class P4kShipPrecedenceTest {
         .singleElement()
         .satisfies(d ->
             assertThat(d)
-                .contains("column=scu", "stored=12.000", "source=8.000", "cargoComplete=false"));
+                .contains("column=scu", "stored=12.000", "source=8.000", "freightComplete=false"));
   }
 
   @Test
-  void aShipWhoseCatalogueDoesNotSayWhetherItsCargoIsComplete_keepsItsCargo() {
+  void aShipWithoutBaseFacts_keepsItsCargo() {
     ShipType titan = titan();
     ObjectNode root = P4kTestCatalogues.tree();
-    P4kReducedRecords.cargo(root, P4kTestCatalogues.PLAYER_SHIP).remove("scuComplete");
+    P4kReducedRecords.remove(
+        root, "projections.shipBaseFacts", "shipGuid", P4kTestCatalogues.PLAYER_SHIP.toString());
 
     runs.apply(P4kTestCatalogues.bytes(root), false);
 
@@ -186,7 +184,7 @@ class P4kShipPrecedenceTest {
     UUID stale = UUID.randomUUID();
     variantRepository.save(new ShipTypeP4kVariant(stale, "TEST_Stale_Variant", HORNET_BASE, null));
 
-    runs.apply(P4kTestCatalogues.fixtureBytes(), false);
+    runs.apply(P4kTestCatalogues.fixtureBytes(), false, true);
     entityManager.flush();
     entityManager.clear();
 

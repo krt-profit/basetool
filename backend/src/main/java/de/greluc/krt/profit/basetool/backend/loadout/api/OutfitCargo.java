@@ -30,7 +30,7 @@ public sealed interface OutfitCargo {
   record AsType() implements OutfitCargo {}
 
   /**
-   * The cargo grids the loadout mounts, those for mined ore apart.
+   * The normal cargo hold of the loadout, without workbenches and mined goods.
    *
    * @param scu their capacity in SCU, 0 without a grid
    * @param containerScu the container sizes in SCU any of them takes, ascending; empty when none
@@ -50,6 +50,6 @@ public sealed interface OutfitCargo {
     }
   }
 
-  /** The loadout mounts a cargo grid whose capacity is not known. */
+  /** The loadout mounts a cargo grid whose capacity or use is not known. */
   record Unknown() implements OutfitCargo {}
 }

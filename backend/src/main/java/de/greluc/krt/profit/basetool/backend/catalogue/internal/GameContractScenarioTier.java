@@ -26,6 +26,7 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import java.util.List;
 import java.util.UUID;
+import lombok.With;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 import org.jetbrains.annotations.NotNull;
@@ -58,15 +59,15 @@ public record GameContractScenarioTier(
     @Column(name = "faction_reputation_guid") @Nullable UUID factionReputationGuid,
     @Column(name = "points_as_percent") @Nullable Boolean pointsAsPercent,
     @Column(name = "progression_index", nullable = false) int progressionIndex,
-    @Column(name = "completion_type") @Nullable String completionType,
+    @Column(name = "completion_type", length = 64) @Nullable String completionType,
     @Column(name = "min_multiplier_threshold") @Nullable Double minMultiplierThreshold,
     @Column(name = "tier_index", nullable = false) int tierIndex,
     @Column(name = "min_points") @Nullable Long minPoints,
     @Column(name = "global_points_multiplier") @Nullable Long globalPointsMultiplier,
-    @Column(name = "badge_to_award") @Nullable String badgeToAward,
+    @Column(name = "badge_to_award", length = 128) @Nullable String badgeToAward,
     @JdbcTypeCode(SqlTypes.ARRAY)
         @Column(name = "blueprint_pool_guids", columnDefinition = "uuid[]", nullable = false)
         @NotNull
         List<UUID> blueprintPoolGuids,
-    @Enumerated(EnumType.STRING) @Column(name = "p4k_value_origin", length = 16) @Nullable
+    @With @Enumerated(EnumType.STRING) @Column(name = "p4k_value_origin", length = 16) @Nullable
         P4kValueOrigin p4kValueOrigin) {}

@@ -902,10 +902,12 @@ issue at [krt-profit/basetool][issues]. Never attach a credential of anything bu
 - **No e-mail.** Neither the Basetool nor Keycloak sends mail.
 - **No production data.** No member, ship or blueprint of the real organisation, and no catalogue
   import: only the [seeded data](#seeded-data) and what you write.
-- **No `HANGAR_LOANERS_BUSY` on demand.** A ship or loaner change set answers it only while another
-  change locks the member's ships and loaners for longer than 1.5 seconds, and the sandbox's
-  changes finish well within that. Handle it as [errors](errors.md#request-errors)
-  describes: retry the same request under the same key after a few seconds.
+- **No `HANGAR_LOANERS_BUSY` on demand.** A ship or loaner change set or a home-location choice
+  answers it only while another change locks the member's ships and loaners for longer than
+  1.5 seconds, and the sandbox's changes finish well within that. The same holds for the
+  `PESSIMISTIC_LOCK` of a home-location choice behind a patch change. Handle both as
+  [errors](errors.md#request-errors) describes: retry the same request under the same key after a few
+  seconds.
 - **One global switch, as in production.** The exchange switch turns the whole exchange off for
   every client and member; the seed turns it on. It is not a per-client setting — suspending a
   client is.

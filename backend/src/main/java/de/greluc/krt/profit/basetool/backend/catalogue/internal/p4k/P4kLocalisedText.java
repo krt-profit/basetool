@@ -68,6 +68,26 @@ public record P4kLocalisedText(
   }
 
   /**
+   * Returns the text of an id the catalogue cannot give.
+   *
+   * @return a text without key and translations, of the origin {@link P4kValueOrigin#ENCRYPTED}
+   */
+  @NotNull
+  public static P4kLocalisedText unreadable() {
+    return new P4kLocalisedText(null, null, null, P4kValueOrigin.ENCRYPTED);
+  }
+
+  /**
+   * Whether the catalogue names a text it cannot give.
+   *
+   * @param text the localised text, or {@code null}
+   * @return {@code true} for a text without key and translations
+   */
+  public static boolean isUnreadable(@Nullable P4kLocalisedText text) {
+    return text != null && text.key == null && text.en == null && text.de == null;
+  }
+
+  /**
    * Returns the English text of a possibly absent localised text.
    *
    * @param text the localised text, or {@code null}

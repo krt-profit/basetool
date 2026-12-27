@@ -24,18 +24,13 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import jakarta.persistence.EntityManager;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 
 /** One run's pass over the item loadouts (REQ-P4K-101), stored per item. */
 final class ItemLoadoutTrees extends LoadoutTrees<GameItemLoadoutPort> {
-
-  /** The most owners one sweep delete names. */
-  private static final int SWEEP_BATCH = 1000;
 
   /** The items' ports. */
   private final GameItemLoadoutPortRepository portRepository;
@@ -68,7 +63,8 @@ final class ItemLoadoutTrees extends LoadoutTrees<GameItemLoadoutPort> {
         items,
         records,
         context,
-        context.isApply() ? storedDigests(digestRepository) : Map.of(),
+        storedDigests(digestRepository),
+        portRepository.findOwnerItemIds(),
         entityManager,
         texts);
     this.portRepository = portRepository;
@@ -113,23 +109,18 @@ final class ItemLoadoutTrees extends LoadoutTrees<GameItemLoadoutPort> {
   @Override
   void deleteTrees(@NotNull List<UUID> ownerIds) {
     portRepository.deleteTrees(ownerIds);
+    deleteDigests(ownerIds);
+  }
+
+  @Override
+  void deleteDigests(@NotNull List<UUID> ownerIds) {
     digestRepository.deleteDigests(ownerIds);
   }
 
-  /**
-   * Deletes the trees and digests of the items with a stored tree or digest the run did not store a
-   * tree for, in batches, so no statement names every listed item.
-   *
-   * @param kept the items the run stored a tree for; never empty
-   */
+  @NotNull
   @Override
-  void deleteTreesExcept(@NotNull Set<UUID> kept) {
-    Set<UUID> outdated = new HashSet<>(portRepository.findOwnerItemIds());
-    outdated.addAll(digestedBefore());
-    outdated.removeAll(kept);
-    List<UUID> owners = List.copyOf(outdated);
-    for (int from = 0; from < owners.size(); from += SWEEP_BATCH) {
-      deleteTrees(owners.subList(from, Math.min(owners.size(), from + SWEEP_BATCH)));
-    }
+  P4kRowAttestations attestations(@NotNull EntityManager entityManager) {
+    return new P4kRowAttestations(
+        entityManager, GameItemLoadoutPort.class, "ownerItemId", PORT_ORIGINS);
   }
 }

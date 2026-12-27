@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.kernel;
 
+import java.util.List;
 import java.util.Map;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -196,6 +197,18 @@ public abstract sealed class AppException extends RuntimeException
   @Unmodifiable
   public Map<String, Object> extraProperties() {
     return Map.of();
+  }
+
+  /**
+   * The values filled into the text the message names as an i18n key; empty for a message without
+   * placeholders.
+   *
+   * @return the arguments in placeholder order; never {@code null}
+   */
+  @NotNull
+  @Unmodifiable
+  public List<String> messageArguments() {
+    return List.of();
   }
 
   /**

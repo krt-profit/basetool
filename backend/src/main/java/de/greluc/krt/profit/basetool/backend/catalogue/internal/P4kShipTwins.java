@@ -84,6 +84,7 @@ class P4kShipTwins {
    * Finds the twins among the stored ship types.
    *
    * @param stored the stored ship types
+   * @param words the manufacturer words of the stored ship types
    * @param ships the catalogue's ships
    * @param shipsComplete whether the ships kind is complete, the only case a GUID can be departed
    * @param retiring the ship types this run retires (REQ-P4K-052); none of them takes a twin
@@ -93,11 +94,12 @@ class P4kShipTwins {
   @NotNull
   List<Twin> find(
       @NotNull List<ShipType> stored,
+      @NotNull ShipManufacturerWords words,
       @NotNull List<P4kShipDto> ships,
       boolean shipsComplete,
       @NotNull Set<UUID> retiring) {
     Catalogue catalogue = Catalogue.of(ships, shipsComplete);
-    Holders holders = Holders.of(stored, retiring);
+    Holders holders = Holders.of(stored, words, retiring);
     RsiSlugs rsiSlugs = RsiSlugs.of(stored, retiring, rsiIdentities.findAll());
     Map<UUID, Twin> byRow = new LinkedHashMap<>();
     for (ShipType row : stored) {
@@ -159,15 +161,12 @@ class P4kShipTwins {
     for (Twin twin : twins) {
       UUID twinId = Objects.requireNonNull(twin.row().getId());
       UUID survivorId = Objects.requireNonNull(twin.survivor().getId());
+      UUID survivorGuid = moves.getOrDefault(survivorId, twin.survivor().getP4kUuid());
       String twinName = twin.row().getName();
       boolean done =
-          !context.isApply()
-              || merges.merge(
-                  twinId,
-                  survivorId,
-                  moves.getOrDefault(survivorId, twin.survivor().getP4kUuid()),
-                  twin.reason());
+          !context.isApply() || merges.merge(twinId, survivorId, survivorGuid, twin.reason());
       if (done) {
+        context.getShips().merge(twin.row(), twin.survivor(), survivorGuid, twin.reason());
         context
             .getReport()
             .merged(P4kKind.SHIP, twin.record(), twinName, twin.survivor().getName());
@@ -738,7 +737,7 @@ class P4kShipTwins {
      * @return whether its playability is {@code player}
      */
     private static boolean isPlayer(@NotNull P4kShipDto record) {
-      return P4kClosedSet.parse(P4kShipPlayability.class, record.playability())
+      return P4kClosedSet.parse(P4kShipPlayability.class, record.playability().value())
           == P4kShipPlayability.PLAYER;
     }
 
@@ -807,12 +806,15 @@ class P4kShipTwins {
      * Indexes the rows that can take a twin.
      *
      * @param stored the stored ship types
+     * @param words the manufacturer words of the stored ship types
      * @param retiring the ship types this run retires
      * @return the index
      */
     @NotNull
-    static Holders of(@NotNull List<ShipType> stored, @NotNull Set<UUID> retiring) {
-      ShipManufacturerWords words = ShipManufacturerWords.of(stored);
+    static Holders of(
+        @NotNull List<ShipType> stored,
+        @NotNull ShipManufacturerWords words,
+        @NotNull Set<UUID> retiring) {
       Map<UUID, ShipType> byGuid = new HashMap<>();
       Map<String, List<ShipType>> byName = new HashMap<>();
       Map<String, List<ShipType>> byShortName = new HashMap<>();

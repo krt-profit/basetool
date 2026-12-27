@@ -6,13 +6,14 @@ evaluation_interval: 10m
 tests:
   - name: fires - the UEX orbit-distance sync that has never succeeded
     interval: 1m
+    start_timestamp: 100800
     input_series:
       - series: 'process_start_time_seconds{job="basetool-backend"}'
-        values: "0x1900"
+        values: "0x120"
       - series: 'basetool_scheduled_job_enabled{task="uex_distance_sync"}'
-        values: "1x1900"
+        values: "1x120"
     alert_rule_test:
-      - eval_time: 30h
+      - eval_time: 2h
         alertname: ScheduledJobStale
         exp_alerts:
           - exp_labels:
@@ -24,11 +25,12 @@ tests:
 
   - name: fires - the UEX orbit-distance sync stopped succeeding
     interval: 1m
+    start_timestamp: 100800
     input_series:
       - series: 'basetool_scheduled_job_last_success_timestamp_seconds{task="uex_distance_sync"}'
-        values: "60x1900"
+        values: "60x120"
     alert_rule_test:
-      - eval_time: 30h
+      - eval_time: 2h
         alertname: ScheduledJobStale
         exp_alerts:
           - exp_labels:
@@ -40,26 +42,28 @@ tests:
 
   - name: silent - the UEX orbit-distance sync succeeds every day
     interval: 1m
+    start_timestamp: 100800
     input_series:
       - series: 'process_start_time_seconds{job="basetool-backend"}'
-        values: "0x1900"
+        values: "0x120"
       - series: 'basetool_scheduled_job_enabled{task="uex_distance_sync"}'
-        values: "1x1900"
+        values: "1x120"
       - series: 'basetool_scheduled_job_last_success_timestamp_seconds{task="uex_distance_sync"}'
-        values: "0x1439 86400x461"
+        values: "86400x120"
     alert_rule_test:
-      - eval_time: 30h
+      - eval_time: 2h
         alertname: ScheduledJobStale
         exp_alerts: []
 
   - name: silent - a switched-off orbit-distance sync is not a stale one
     interval: 1m
+    start_timestamp: 100800
     input_series:
       - series: 'process_start_time_seconds{job="basetool-backend"}'
-        values: "0x1900"
+        values: "0x120"
       - series: 'basetool_scheduled_job_enabled{task="uex_distance_sync"}'
-        values: "0x1900"
+        values: "0x120"
     alert_rule_test:
-      - eval_time: 30h
+      - eval_time: 2h
         alertname: ScheduledJobStale
         exp_alerts: []

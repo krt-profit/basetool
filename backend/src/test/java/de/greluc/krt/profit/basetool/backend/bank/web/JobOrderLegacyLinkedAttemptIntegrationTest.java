@@ -24,6 +24,7 @@ import static org.springframework.security.test.web.servlet.setup.SecurityMockMv
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -255,6 +256,34 @@ class JobOrderLegacyLinkedAttemptIntegrationTest {
         .andExpect(jsonPath("$.state").value("POSTED"));
 
     assertFigures(order, HELD_AFTER_PAYMENT, PAID, PAID_FEE, "IN_PROGRESS");
+  }
+
+  @Test
+  void aRecordedRepairAnswersItsRepeatAfterTheOrderWasRejected() throws Exception {
+    UUID order = fundedOrder("500000");
+    UUID custodian = world.holder(Holder.EMPLOYEE_DEPOSIT_HOLDER);
+    fundBank(Account.CARTEL, custodian);
+    Submitted handover =
+        submit(handover(order, designate(order, Map.of("name", PAYEE)), custodian));
+    reject(request(order, handover)).andExpect(status().isOk());
+    Map<String, ?> repair = Map.of("revision", 1, "amount", PAID, "outsideBank", true);
+    replace(order, handover, repair).andExpect(status().isOk());
+    JsonNode current =
+        body(
+            mvc.perform(get("/api/v1/orders/{id}", order).with(writer()))
+                .andExpect(status().isOk()));
+    send(
+            put("/api/v1/orders/{id}/status", order).with(writer()),
+            Map.of("status", "REJECTED", "version", current.path("lifecycleVersion").asLong()))
+        .andExpect(status().isOk());
+
+    replace(order, handover, repair)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.operationId").value(handover.operationId().toString()))
+        .andExpect(jsonPath("$.bankHandling").value(false))
+        .andExpect(jsonPath("$.state").value("POSTED"));
+
+    assertFigures(order, HELD_AFTER_PAYMENT, PAID, PAID_FEE, "REJECTED");
   }
 
   @Test

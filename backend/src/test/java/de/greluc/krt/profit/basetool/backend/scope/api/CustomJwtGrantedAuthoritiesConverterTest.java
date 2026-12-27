@@ -37,9 +37,11 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeClientDir
 import de.greluc.krt.profit.basetool.backend.exchange.internal.KnownExchangeClients;
 import de.greluc.krt.profit.basetool.backend.identity.api.ApprovalStatus;
 import de.greluc.krt.profit.basetool.backend.identity.api.DisabledAccountException;
+import de.greluc.krt.profit.basetool.backend.identity.api.ErasedAccountException;
 import de.greluc.krt.profit.basetool.backend.identity.api.Role;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserReconciliationService;
+import de.greluc.krt.profit.basetool.backend.identity.api.events.AccountErasedEvent;
 import de.greluc.krt.profit.basetool.backend.identity.api.events.MemberDepartedEvent;
 import de.greluc.krt.profit.basetool.backend.identity.api.events.UserRolesChangedEvent;
 import de.greluc.krt.profit.basetool.backend.kernel.OrgUnitKind;
@@ -352,6 +354,27 @@ class CustomJwtGrantedAuthoritiesConverterTest {
 
     assertFalse(after.contains("ROLE_ADMIN"), "the withdrawn role must not be served from cache");
     verify(userReconciliationService, times(2)).syncUser(jwt);
+  }
+
+  /**
+   * An assembly that read the account before its deletion committed does not cache its result, so a
+   * still-valid token of the deleted account is refused on its next request (REQ-DATA-048).
+   */
+  @Test
+  void convert_whenTheAccountIsErasedWhileAssembling_isRefusedOnTheNextRequest() {
+    Jwt jwt = token("session-1", "basetool-frontend", 1_700_000_000L);
+    when(userReconciliationService.syncUser(jwt))
+        .thenAnswer(_ -> {
+          converter.onAccountErased(new AccountErasedEvent(USER_ID));
+          return krtMember();
+        })
+        .thenThrow(new ErasedAccountException());
+    when(orgUnitMembershipRepository.findAllOnActiveOrgUnitsByIdUserId(USER_ID))
+        .thenReturn(List.of());
+
+    converter.convert(jwt);
+
+    assertThrows(ErasedAccountException.class, () -> converter.convert(jwt));
   }
 
   /** Another member's role change leaves this member's cached authorities alone. */

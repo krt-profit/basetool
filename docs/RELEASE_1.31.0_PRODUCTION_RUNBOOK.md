@@ -32,6 +32,7 @@ In this order:
 | Step | Brought by | Where it is described |
 |---|---|---|
 | `BASETOOL_EXCHANGE_CATALOG_PSEUDONYM_KEY` is set in `basetool.env`; the ingest does not start without it | REQ-CATX-014 | [`deployment.md` → pseudonym key](deployment.md#the-public-catalogue-switch-and-its-pseudonym-key) |
+| `APP_DB_QUERY_TIMEOUT_MS` is not set in `basetool.env`, or is 25500 or more; the backend does not start with a lower one unless `APP_DB_LOCK_TIMEOUT_MS` is set below it, counted in whole seconds. 1.30.4 ignores the variable there, 1.31.0 reads it | REQ-DATA-009 | [`README.md`](../README.md), environment variables |
 | The storage-place check finds nothing, days ahead | REQ-P4K-115 | section 1 |
 | The backup changeover is **finished**, with one green backup and one green restore drill of the new scripts | #4518 | [#4265](https://github.com/krt-profit/basetool/issues/4265) section 2, [`backup.md`](backup.md) |
 | The host scripts and their companions match the 1.31.0 tag; the way back needs their `deploy.sh --install-only` | ADR-0247, REQ-OPS-075 | [`deployment.md` → host scripts](deployment.md#before-a-promotion-the-host-scripts) |

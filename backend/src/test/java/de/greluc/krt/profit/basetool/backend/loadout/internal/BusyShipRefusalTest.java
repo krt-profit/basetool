@@ -25,10 +25,14 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
+import de.greluc.krt.profit.basetool.backend.hangar.api.HangarMetricNames;
 import de.greluc.krt.profit.basetool.backend.hangar.api.HangarProblemCode;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin;
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRelocation;
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRequestDto;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarFittedResetService;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarService;
+import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarShipOrgUnitService;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarShipOriginService;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.kernel.DomainProblem;
@@ -39,11 +43,16 @@ import de.greluc.krt.profit.basetool.backend.mission.api.Mission;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionParticipant;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionRepository;
 import de.greluc.krt.profit.basetool.backend.mission.internal.MissionStructureService;
+import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnit;
+import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitRepository;
+import de.greluc.krt.profit.basetool.backend.orgunit.api.Squadron;
 import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
 import de.greluc.krt.profit.basetool.backend.support.LockRace;
 import de.greluc.krt.profit.basetool.backend.support.TestPlaces;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.ExecutionException;
@@ -63,7 +72,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Holds a ship while a write that needs it is sent: the write is refused before the page gives up
- * and stores nothing once the ship is free (REQ-HANGAR-036).
+ * and stores nothing once the ship is free, and the refusal is counted (REQ-HANGAR-036).
  */
 @SpringBootTest
 class BusyShipRefusalTest {
@@ -74,11 +83,16 @@ class BusyShipRefusalTest {
   @Autowired private ApplicationContext context;
   @Autowired private TransactionTemplate transactions;
   @Autowired private JdbcTemplate jdbc;
+  @Autowired private MeterRegistry meterRegistry;
   @Autowired private MissionRepository missions;
   @Autowired private MissionStructureService structure;
   @Autowired private LoadoutCommands loadouts;
   @Autowired private LoadoutShareService sharing;
+  @Autowired private LoadoutShareModeration moderation;
   @Autowired private LoadoutTakeOverService takeOver;
+  @Autowired private ShipRelocation relocation;
+  @Autowired private HangarShipOrgUnitService shipUnits;
+  @Autowired private OrgUnitRepository orgUnits;
   @Autowired private HangarService hangarService;
   @Autowired private HangarShipOriginService origins;
   @Autowired private HangarFittedResetService fittedReset;
@@ -92,9 +106,11 @@ class BusyShipRefusalTest {
   private ShipType type;
   private User member;
   private UUID ship;
+  private double refusalsBefore;
 
   @BeforeEach
   void seed() {
+    refusalsBefore = refusals();
     race = new LockRace(transactions, jdbc);
     hangar =
         HangarFixtures.of(context).withTag("BusyShip" + UUID.randomUUID()).withCommitted(committed);
@@ -156,18 +172,89 @@ class BusyShipRefusalTest {
   }
 
   @Test
+  void aLoadoutOfABusyShip_isNotShared_andTheMemberIsToldAtOnce() throws Exception {
+    UUID loadout = loadout();
+
+    Throwable refusal = refusalWhileTheShipIsHeld(() -> sharing.share(member.getId(), loadout));
+
+    assertThat(shares(loadout)).isZero();
+    assertBusy(refusal);
+  }
+
+  @Test
+  void theShareOfABusyShip_isNotEndedByAnAdministrator_whoIsToldAtOnce() throws Exception {
+    UUID loadout = loadout();
+    sharing.share(member.getId(), loadout);
+
+    Throwable refusal =
+        refusalWhileTheShipIsHeld(() -> {
+          moderation.endShare(loadout);
+          return null;
+        });
+
+    assertThat(shares(loadout)).isOne();
+    assertBusy(refusal);
+  }
+
+  @Test
   void theHomeLocationOfABusyShip_isRefused_andIsNotSetLater() throws Exception {
-    Location home = TestPlaces.onOwnObject(new Location(), jdbc);
-    home.setName("Busy home " + UUID.randomUUID());
-    home.setHomeLocation(true);
-    UUID location = committed.place(locations.saveAndFlush(home).getId());
+    UUID location = homeLocation();
 
     Throwable refusal =
         refusalWhileTheShipIsHeld(
             () -> hangarService.setHomeLocationForMyShips(member.getId(), location));
 
-    assertThat(jdbc.queryForObject("SELECT location_id FROM ship WHERE id = ?", UUID.class, ship))
-        .isNull();
+    assertThat(locationOf(ship)).isNull();
+    assertBusy(refusal);
+  }
+
+  @Test
+  void theHomeLocationChosenAfterAPatch_isRefusedForABusyShip_andMovesItNotLater()
+      throws Exception {
+    UUID location = homeLocation();
+    Instant live = Instant.now().plus(Duration.ofHours(1));
+
+    Throwable refusal =
+        refusalWhileTheShipIsHeld(
+            () -> transactions.execute(_ -> relocation.relocate(member.getId(), live, location)));
+
+    assertThat(locationOf(ship)).isNull();
+    assertBusy(refusal);
+  }
+
+  @Test
+  void anotherUnitForABusyShip_isRefused_andIsNotSetLater() throws Exception {
+    OrgUnit unit = new Squadron();
+    unit.setName("Busy unit " + UUID.randomUUID());
+    unit.setShorthand("B" + UUID.randomUUID().toString().substring(0, 8));
+    jdbc.update(
+        "UPDATE ship SET owning_org_unit_id = ? WHERE id = ?",
+        committed.orgUnit(orgUnits.saveAndFlush(unit).getId()),
+        ship);
+
+    Throwable refusal =
+        refusalWhileTheShipIsHeld(() -> shipUnits.changeShipOrgUnit(member.getId(), ship, null, 0));
+
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT owning_org_unit_id FROM ship WHERE id = ?", UUID.class, ship))
+        .isEqualTo(unit.getId());
+    assertBusy(refusal);
+  }
+
+  @Test
+  void theEditOfABusyLoaner_isRefused_andIsNotMadeLater() throws Exception {
+    UUID location = homeLocation();
+    ship = hangar.ship(member, type, HangarFixtures.LOANER).getId();
+
+    Throwable refusal =
+        refusalWhileTheShipIsHeld(() ->
+            hangarService.updateShip(
+                member.getId(),
+                ship,
+                ShipRequestDto.loanerEdit(type.getId(), location, false, null)));
+
+    assertThat(locationOf(ship)).isNull();
     assertBusy(refusal);
   }
 
@@ -216,7 +303,32 @@ class BusyShipRefusalTest {
     return answer;
   }
 
-  private static void assertBusy(@NotNull Throwable refusal) {
+  private UUID homeLocation() {
+    Location home = TestPlaces.onOwnObject(new Location(), jdbc);
+    home.setName("Busy home " + UUID.randomUUID());
+    home.setHomeLocation(true);
+    return committed.place(locations.saveAndFlush(home).getId());
+  }
+
+  private UUID locationOf(@NotNull UUID held) {
+    return jdbc.queryForObject("SELECT location_id FROM ship WHERE id = ?", UUID.class, held);
+  }
+
+  private UUID loadout() {
+    return loadouts.create(member.getId(), ship, new LoadoutCreateRequest("Escort", null)).id();
+  }
+
+  private Long shares(@NotNull UUID loadout) {
+    return jdbc.queryForObject(
+        "SELECT count(*) FROM share_code WHERE target_id = ?", Long.class, loadout);
+  }
+
+  private double refusals() {
+    return meterRegistry.get(HangarMetricNames.SHIP_LOCK_REFUSALS).counter().count();
+  }
+
+  private void assertBusy(@NotNull Throwable refusal) {
+    assertThat(refusals()).isEqualTo(refusalsBefore + 1);
     assertThat(refusal).isInstanceOf(ExecutionException.class);
     assertThat(refusal.getCause())
         .isInstanceOfSatisfying(

@@ -332,8 +332,8 @@ public class HangarService {
    * the version and audited by its field name only (REQ-HANGAR-017). A ship of a concept type, or
    * retyped to one, reads {@code PLEDGE} and loses its fitted mark; a ship retyped to one leaves
    * the units of unfinished missions with the gap notice (REQ-HANGAR-006). A plain read of the
-   * ship, which locks nothing, tells a loaner edit, which takes no loaner lock, from a ship edit,
-   * which takes the member's loaner locks before it reads a ship type or locks a row
+   * ship, which locks nothing, tells a loaner edit, which bounds the wait for that one row, from a
+   * ship edit, which takes the member's loaner locks before it reads a ship type or locks a row
    * (REQ-HANGAR-036). A retype then locks every ship of the member, since it can end or change any
    * of their loaners, and the mission units of the ship and of the loaners it can end.
    *
@@ -357,6 +357,7 @@ public class HangarService {
       @NotNull UUID userId, @NotNull UUID shipId, @NotNull ShipRequestDto dto) {
     Ship ship = Entities.require(shipRepository.findById(shipId), "Ship not found");
     if (ship.isLoaner()) {
+      shipLockWait.bounded(() -> shipRepository.lockIds(List.of(shipId)));
       return editShip(userId, ship, dto);
     }
     memberLoaners.lock(userId);

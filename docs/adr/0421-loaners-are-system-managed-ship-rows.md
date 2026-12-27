@@ -195,14 +195,20 @@ patch change was through, and a retry added the ship a second time.
 **Decision.** A write someone waits for takes both loaner locks within the one bound of 1.5 s
 (`LockWaitBound#MEMBER_WRITE`) and is refused with `409 HANGAR_LOANERS_BUSY` past it, whichever of
 the two is busy. The account erasure, the account merge, the patch change and the administrator's
-bulk undo wait longer for a member lock, up to the 20 s of the patch change's own bound or the 30 s
-of the general query timeout (REQ-DATA-009): refusing them for one member's short write would make
+bulk undo wait longer for a member lock, up to the 20 s of the patch change's own bound or the 25 s
+of the general lock timeout (REQ-DATA-009): refusing them for one member's short write would make
 an administrator repeat the whole action.
 
 A write that locks ships without a loaner lock has the same bound for each ship it waits for, not
-for all together, and the same refusal (`ShipLockWait`): a unit's ship assignment, the writes of a loadout, the bulk
-changes, the home location and the reset of the fitted marks. Two of them would otherwise be stored
-twice by a retry, a unit with a ship and a shared loadout taken over.
+for all together, and the same refusal (`ShipLockWait`): a unit's ship assignment, the writes of a
+loadout, the bulk changes, a ship's change of unit, the edit of a loaner, the home location, the
+home-location choice after a patch change and the reset of the fitted marks. Two of them would
+otherwise be stored twice by a retry, a unit with a ship and a shared loadout taken over. The
+home-location choice takes the patch-change history before its ships, with the same bound and `409
+PESSIMISTIC_LOCK`, because a patch change holds that lock to its commit: without the bound the choice
+would wait there and never reach the bounded ships. It waits up to 3 s when it meets both. The ships'
+refusals have a counter of their own, `basetool_ship_lock_refusals_total`, so the wait timer keeps
+describing the loaner locks alone; `LoanerWritesRefused` adds the two.
 
 **Consequences.** Two writes of one member at the same moment still queue, since each lasts far
 less than the bound. The message names no catalogue update any more, because the cause can be a

@@ -24,7 +24,9 @@
  */
 
 import { krtEvents } from '/js/kernel/event-delegation.js';
+import { giveFocusBack } from '/js/kernel/focus-return.js';
 import { krtFetch } from '/js/kernel/krt-fetch.js';
+import { dropWish } from '/js/kernel/last-wish.js';
 import { isCovered } from '/js/kernel/own-dialog.js';
 import { showFrontendErrorToast, showFrontendSuccessToast } from '/js/kernel/toast.js';
 import {
@@ -58,8 +60,7 @@ export const HTTP_NOT_FOUND = 404;
  * @property {KrtPageSections} sections the page's section seam
  * @property {(name: string) => string} text reads a text the page carries for its script
  * @property {import('/js/loadout/ship-loadout-hands.js').Hands} hands follows the renderings
- * @property {() => void} focusOutcome puts the focus on the name of the loadout on view unless the
- *     member is busy elsewhere
+ * @property {() => void} focusShown puts the focus on the name of the loadout on view
  * @property {() => string[]} noteTexts lists the notes that are not saved
  * @property {() => HTMLFormElement | null} unsavedNote finds the form of a note that is not saved
  */
@@ -85,8 +86,8 @@ export const HTTP_NOT_FOUND = 404;
  * @property {(load: () => Promise<boolean>) => Promise<boolean>} replace loads another loadout into
  *     the editor, which takes no input meanwhile; for a caller that asked about unsaved changes
  * @property {(load: () => Promise<boolean>) => Promise<boolean>} follow does what `replace` does once
- *     every edit is answered, or renders the editor anew when something is not saved then or a
- *     dialog is open
+ *     every edit is answered, or renders the editor anew when something is not saved then, or a
+ *     dialog is open or about to open
  * @property {() => Promise<Work>} work what is typed now and what the edits made so far come to
  * @property {(loadoutId: string, given: Work, load: () => Promise<boolean>) => Promise<boolean>} leave
  *     does what `replace` does when a deleted loadout is on view, and renders the editor anew
@@ -133,6 +134,8 @@ export function createLoadoutDraft(page) {
      * @type {string[]}
      */
     let givenUp = [];
+    /** The loadout this page deleted last. */
+    let deleted = '';
     /**
      * The slots and values that return after the next rendering of the same loadout.
      *
@@ -193,9 +196,13 @@ export function createLoadoutDraft(page) {
         else resetUnsavedChanges();
     }
 
-    /** Tells that the loadout an edit was made on is no longer on view. */
-    function tellGone() {
-        showFrontendErrorToast(page.text('conflict'));
+    /**
+     * Tells that the loadout an edit was made on is no longer on view.
+     *
+     * @param {string} loadoutId the loadout
+     */
+    function tellGone(loadoutId) {
+        showFrontendErrorToast(page.text(loadoutId === deleted ? 'changeLost' : 'conflict'));
     }
 
     /**
@@ -240,10 +247,12 @@ export function createLoadoutDraft(page) {
             method: 'POST',
             url: loadoutUrl() + path,
             payload: { draft, edit, basis: asked || null },
+            submitter: false,
             accept: 'text/html',
             toast: false,
             errorMessage: page.text('loadError'),
-            onSuccess: (html) => (loadoutOnView() === before ? place(html, asked) : tellGone()),
+            onSuccess: (html) =>
+                loadoutOnView() === before ? place(html, asked) : tellGone(before),
         });
         return result.ok;
     }
@@ -270,7 +279,8 @@ export function createLoadoutDraft(page) {
         return writes.run('edit', () =>
             krtFetch.serialize(QUEUE, async () => {
                 if (loadoutOnView() === edited) return send('/draft', state(), edit);
-                tellGone();
+                // A quality typed into a loadout deleted here is told with its text.
+                if (edit.kind !== 'QUALITY' || edited !== deleted) tellGone(edited);
                 return true;
             }),
         );
@@ -340,7 +350,7 @@ export function createLoadoutDraft(page) {
             ? writes.run('edit', () => renderAnew(true, opts))
             : renderAnew(false, opts));
         guard();
-        if (worked && loadoutOnView() !== loadoutId) tellGone();
+        if (worked && loadoutOnView() !== loadoutId) tellGone(loadoutId);
         return shown;
     }
 
@@ -366,12 +376,15 @@ export function createLoadoutDraft(page) {
     }
 
     /**
-     * Runs a task that loads another loadout; the editor takes no input until it is done.
+     * Runs a task that loads a loadout. The editor takes no input until it is done; then the focus
+     * it lost goes to the name of another loadout, or back when the same one is on view.
      *
      * @param {() => Promise<boolean>} task the task
      * @returns {Promise<boolean>} its outcome
      */
     async function closed(task) {
+        const focused = document.activeElement;
+        const before = loadoutOnView();
         loading += 1;
         editor.inert = true;
         try {
@@ -380,29 +393,35 @@ export function createLoadoutDraft(page) {
             loading -= 1;
             editor.inert = loading > 0;
             guard();
+            if (document.activeElement === document.body) {
+                if (loadoutOnView() === before) giveFocusBack(focused);
+                else page.focusShown();
+            }
         }
     }
 
     /**
-     * Loads another loadout into the editor, which takes no input from now on.
+     * Loads another loadout into the editor, which takes no input from now on. A press that still
+     * waits is taken back.
      *
      * @param {() => Promise<boolean>} load loads it
      * @returns {Promise<boolean>} whether it is shown
      */
     function replace(load) {
+        dropWish();
         return closed(() => krtFetch.serialize(QUEUE, load));
     }
 
     /**
      * Loads another loadout once every edit before is answered, or renders the editor anew when
-     * something is not saved then or a dialog is open, which belongs to the loadout on view.
+     * something is not saved then, or a dialog of the loadout on view is open or about to open.
      *
      * @param {() => Promise<boolean>} load loads it
      * @returns {Promise<boolean>} whether the editor was rendered
      */
     function follow(load) {
         return krtFetch.serialize(QUEUE, () =>
-            holdsInput() || isCovered() ? refreshNow() : closed(load),
+            holdsInput() || isCovered() || writes.isAsked() ? refreshNow() : closed(load),
         );
     }
 
@@ -416,12 +435,13 @@ export function createLoadoutDraft(page) {
      * @returns {Promise<boolean>} whether the editor was rendered
      */
     function leave(loadoutId, given, load) {
+        deleted = loadoutId;
         return krtFetch.serialize(QUEUE, async () => {
             if (loadoutOnView() !== loadoutId) return refreshNow();
             const last = unsaved();
             givenUp = given.texts;
             const shown = await closed(load).finally(() => (givenUp = []));
-            if (shown && last && last !== given.state) tellGone();
+            if (shown && last && last !== given.state) tellGone(loadoutId);
             return shown;
         });
     }
@@ -445,7 +465,6 @@ export function createLoadoutDraft(page) {
             });
             return shown;
         });
-        page.focusOutcome();
     }
 
     /** Names what another page saved and offers the two ways on. */
@@ -457,10 +476,11 @@ export function createLoadoutDraft(page) {
             accept: 'text/html',
             toast: false,
             errorMessage: page.text('conflict'),
-            onSuccess(html) {
+            async onSuccess(html) {
                 const notice = document.getElementById('loadout-conflict');
-                krtFetch.setTrustedHtml(notice, html);
-                notice?.scrollIntoView({ block: 'nearest' });
+                if (!notice || typeof html !== 'string') return;
+                await krtFetch.place(notice, html);
+                notice.scrollIntoView({ block: 'nearest' });
             },
         });
     }
@@ -486,12 +506,6 @@ export function createLoadoutDraft(page) {
         return rebased?.dataset.changes === '0';
     }
 
-    /** Shows what is stored after a save. */
-    async function showSaved() {
-        await sections.refresh('loadouts');
-        page.focusOutcome();
-    }
-
     /** Saves everything the loadout sets, unless a save before did so. Holds the queue. */
     async function saveNow() {
         const draft = state();
@@ -502,11 +516,11 @@ export function createLoadoutDraft(page) {
             payload: { equipmentVersion: draft.equipmentVersion, ...draft.current },
             submitter: false,
             successMessage: page.text('saved'),
-            onSuccess: showSaved,
+            onSuccess: () => sections.refresh('loadouts'),
             async onConflict(body) {
                 if (body?.code !== STALE_WRITE) return false;
                 if (await isStored()) {
-                    await showSaved();
+                    await sections.refresh('loadouts');
                     showFrontendSuccessToast(page.text('saved'));
                 } else {
                     await showConflict();

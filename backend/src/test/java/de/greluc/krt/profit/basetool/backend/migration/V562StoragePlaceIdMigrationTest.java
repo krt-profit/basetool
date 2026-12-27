@@ -29,6 +29,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigins;
+import de.greluc.krt.profit.basetool.backend.platform.api.DatabaseMigrationCommand;
 import de.greluc.krt.profit.basetool.testsupport.containers.TestImages;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -40,6 +41,9 @@ import java.util.UUID;
 import org.flywaydb.core.api.FlywayException;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.SingleConnectionDataSource;
@@ -253,6 +257,25 @@ class V562StoragePlaceIdMigrationTest {
     place(jdbc, null, null, object(jdbc));
 
     assertStops(database, "storage places without a starmap object: " + unlinked);
+  }
+
+  @Test
+  @ExtendWith(OutputCaptureExtension.class)
+  void theMigrationStepTellsTheOperatorWhatToDo(CapturedOutput output) {
+    SingleConnectionDataSource database = DATABASES.create();
+    JdbcTemplate jdbc = new JdbcTemplate(database);
+    UUID unlinked = place(jdbc, uexRow(jdbc, "city", null), null, null);
+
+    assertThatThrownBy(() ->
+            DatabaseMigrationCommand.run(
+                "--spring.datasource.url=" + database.getUrl(),
+                "--spring.datasource.username=" + database.getUsername(),
+                "--spring.datasource.password=" + database.getPassword()))
+        .isInstanceOf(FlywayException.class)
+        .hasMessageContaining(unlinked.toString());
+
+    assertThat(output)
+        .contains("Nothing was changed. RELEASE_1.31.0_PRODUCTION_RUNBOOK.md in the repository");
   }
 
   @Test

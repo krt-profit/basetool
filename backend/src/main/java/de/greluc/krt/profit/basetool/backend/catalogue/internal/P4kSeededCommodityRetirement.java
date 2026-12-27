@@ -22,7 +22,6 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialSourceSystem;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCommodityDto;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -128,7 +127,6 @@ class P4kSeededCommodityRetirement {
     Material row = candidate.row();
     Material twin = candidate.twin();
     if (twin == null) {
-      context.retire(P4kKind.COMMODITY, Objects.requireNonNull(row.getId()));
       retirement.hide(row, candidate.record(), P4kLeftoverRule.SEEDED_NOT_CREATABLE, context);
       return false;
     }
@@ -170,7 +168,7 @@ class P4kSeededCommodityRetirement {
     return record != null
             && guid.equals(record.parsedGuid())
             && join.leads(record)
-            && !join.isCreatable(record)
+            && !join.mayBeCreatable(record)
         ? record
         : null;
   }

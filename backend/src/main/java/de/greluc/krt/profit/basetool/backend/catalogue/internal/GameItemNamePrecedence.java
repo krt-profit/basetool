@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kText;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -63,14 +64,18 @@ public final class GameItemNamePrecedence {
   }
 
   /**
-   * Tells whether a Wiki name can serve as a display name: not blank and free of markup.
+   * Tells whether a Wiki name can serve as a display name: not blank, free of markup and no marker
+   * of the game files (REQ-P4K-121).
    *
    * @param wikiName display name of a Wiki payload
    * @return whether the name is usable
    */
   @Contract("null -> false")
   static boolean isUsableWikiName(@Nullable String wikiName) {
-    return StringUtils.hasText(wikiName) && !wikiName.contains("<") && !wikiName.contains(">");
+    return StringUtils.hasText(wikiName)
+        && !wikiName.contains("<")
+        && !wikiName.contains(">")
+        && P4kText.display(wikiName) != null;
   }
 
   private static boolean isNamedByP4kOrWiki(@NotNull GameItem item) {

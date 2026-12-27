@@ -74,7 +74,7 @@
             <p class="bank-field-hint" th:text="#{admin.deletionRequests.decline.hint}">Die Begr&uuml;ndung wird dem Mitglied mitgeteilt und gespeichert.</p>
             <div class="bank-form-row">
                 <label for="decline-note" th:text="#{admin.deletionRequests.decline.note}">Begr&uuml;ndung</label>
-                <textarea id="decline-note" rows="4" data-testid="decline-note"></textarea>
+                <textarea id="decline-note" rows="4" required data-testid="decline-note"></textarea>
                 <span class="bank-field-error" data-error-for="note"></span>
             </div>
             <span class="bank-field-error" data-error-for="_global"></span>

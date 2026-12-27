@@ -36,6 +36,10 @@ export const TEXTS = new Proxy({}, { get: (_target, key) => `${String(key)}<{0}|
 export function load(modules, names, stubs = {}) {
     globalThis.MutationObserver = class {
         observe() {}
+
+        takeRecords() {
+            return [];
+        }
     };
     globalThis.window = {
         krtRouteI18n: TEXTS,

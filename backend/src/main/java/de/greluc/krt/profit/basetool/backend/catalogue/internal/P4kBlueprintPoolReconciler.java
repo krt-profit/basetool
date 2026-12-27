@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kMirroredFacts.Fact;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kBlueprintPoolDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kBlueprintPoolSlot;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kBlueprintRewardSource;
@@ -32,9 +33,9 @@ import org.springframework.stereotype.Component;
 
 /**
  * Imports the catalogue's blueprint pools (REQ-P4K-106): each pool is matched by its P4K GUID or
- * added, and its slots and reward sources replace the stored ones whenever the catalogue states
- * them. A slot keeps the GUID of its blueprint, so a blueprint the Basetool lacks does not drop the
- * slot.
+ * added, and its columns mirror the catalogue; what it cannot read or does not tell about keeps the
+ * stored value without an attestation. A slot keeps the GUID of its blueprint, so a blueprint the
+ * Basetool lacks does not drop the slot.
  */
 @Component
 @RequiredArgsConstructor
@@ -49,6 +50,37 @@ public class P4kBlueprintPoolReconciler {
   /** The report column of the reward sources. */
   static final String REWARD_SOURCES = "reward_sources";
 
+  /** The mirrored columns. */
+  private static final P4kMirroredFacts<P4kBlueprintPoolDto, BlueprintPool> FACTS =
+      new P4kMirroredFacts<>(
+          List.of(
+              Fact.className(BlueprintPool::getClassName, BlueprintPool::setClassName),
+              new Fact<>(
+                  TOTAL_WEIGHT,
+                  BlueprintPool::getTotalWeight,
+                  BlueprintPool::setTotalWeight,
+                  P4kBlueprintPoolDto::totalWeight),
+              Fact.entries(
+                  SLOTS,
+                  BlueprintPool::getSlots,
+                  BlueprintPool::setSlots,
+                  record ->
+                      record
+                          .slots()
+                          .map(slots ->
+                              slots.stream().map(P4kBlueprintPoolReconciler::slot).toList()),
+                  slot -> slot.withP4kValueOrigin(null)),
+              Fact.entries(
+                  REWARD_SOURCES,
+                  BlueprintPool::getRewardSources,
+                  BlueprintPool::setRewardSources,
+                  record ->
+                      record
+                          .rewardSources()
+                          .map(sources ->
+                              sources.stream().map(P4kBlueprintPoolReconciler::source).toList()),
+                  source -> source.withP4kValueOrigin(null))));
+
   private final BlueprintPoolRepository poolRepository;
 
   /**
@@ -60,58 +92,7 @@ public class P4kBlueprintPoolReconciler {
   void reconcile(@NotNull List<P4kBlueprintPoolDto> records, @NotNull P4kImportContext context) {
     new P4kGuidRows<>(P4kKind.BLUEPRINT_POOL, poolRepository)
         .reconcile(
-            records,
-            BlueprintPool::new,
-            (record, row, writer) -> {
-              writer.mirror(
-                  P4kReportColumns.CLASS_NAME,
-                  row.getClassName(),
-                  record.className(),
-                  row::setClassName);
-              writer.mirror(
-                  TOTAL_WEIGHT,
-                  row.getTotalWeight(),
-                  record.totalWeight().value(),
-                  row::setTotalWeight);
-            },
-            P4kBlueprintPoolReconciler::linkLists,
-            context);
-  }
-
-  /**
-   * Sets a pool's slots and reward sources and, in an APPLY, attests the origins of its columns.
-   *
-   * @param pending the pool of the run
-   */
-  private static void linkLists(
-      @NotNull P4kGuidRows.Pending<P4kBlueprintPoolDto, BlueprintPool> pending) {
-    BlueprintPool row = pending.row();
-    P4kBlueprintPoolDto record = pending.record();
-    List<P4kBlueprintPoolSlot> slots = record.slots();
-    pending.links(
-        SLOTS,
-        row.getSlots(),
-        slots == null ? null : slots.stream().map(P4kBlueprintPoolReconciler::slot).toList(),
-        row::setSlots);
-    pending.links(
-        REWARD_SOURCES,
-        row.getRewardSources(),
-        record.rewardSources().stream().map(P4kBlueprintPoolReconciler::source).toList(),
-        row::setRewardSources);
-    if (pending.context().isApply()) {
-      row.setP4kValueOrigins(
-          row.getP4kValueOrigins()
-              .confirm(
-                  P4kReportColumns.CLASS_NAME,
-                  row.getClassName(),
-                  record.className(),
-                  record.identityOrigin())
-              .confirm(
-                  TOTAL_WEIGHT,
-                  row.getTotalWeight(),
-                  record.totalWeight().value(),
-                  record.totalWeight().origin()));
-    }
+            records, BlueprintPool::new, FACTS::mirror, pending -> pending.attest(FACTS), context);
   }
 
   /**

@@ -23,9 +23,9 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialCategory;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCommodityDto;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGuids;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalisedText;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kResourceGroupDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import java.util.HashMap;
@@ -82,7 +82,9 @@ public class P4kResourceGroupReconciler {
       @NotNull P4kResourceTypes types,
       @NotNull P4kImportContext context) {
     Set<UUID> referenced =
-        referenced(catalogue, P4kMaterialTypeGroups.needed(materialRepository.findAll(), types));
+        referenced(
+            catalogue,
+            P4kMaterialTypeGroups.needed(materialRepository.findAll(), types, context.getRows()));
     Function<MaterialCategory, UUID> p4kUuid = context.p4kUuids(P4kKind.RESOURCE_GROUP);
     P4kRowIndex<MaterialCategory> stored =
         new P4kRowIndex<>(
@@ -127,14 +129,13 @@ public class P4kResourceGroupReconciler {
             if (created == null) {
               context.getReport().unmatched(P4kKind.RESOURCE_GROUP, group);
             } else {
-              if (context.isApply()) {
-                stored.add(created);
-              }
+              stored.add(created);
               rows.put(group, created);
             }
           });
     }
-    rows.forEach((group, row) -> linkParent(group, row, rows.size(), context));
+    P4kResourceGroupParents parents = new P4kResourceGroupParents(context, rows.size());
+    rows.forEach((group, row) -> linkParent(group, row, parents, context));
     if (context.isApply()) {
       rows.forEach((group, row) -> attest(group, row, names, context));
       resolvedCases.settleRun(
@@ -148,7 +149,7 @@ public class P4kResourceGroupReconciler {
 
   /**
    * Writes the names the P4K leads onto a matched group, a shared name told apart by the class
-   * name.
+   * name; a name the catalogue cannot read is reported and leaves the stored one.
    *
    * @param writer the row's writer
    * @param row the group
@@ -160,13 +161,17 @@ public class P4kResourceGroupReconciler {
       @NotNull MaterialCategory row,
       @NotNull P4kResourceGroupDto group,
       @NotNull P4kResourceGroupNames names) {
-    writer.leadKey(
-        P4kRowKey.NAME,
-        P4kReportColumns.NAME,
-        row,
-        MaterialCategory::getName,
-        names.english(group).value(),
-        row::setName);
+    if (P4kLocalisedText.isUnreadable(group.name())) {
+      writer.reportUnreadable(P4kReportColumns.NAME, group.name());
+    } else {
+      writer.leadKey(
+          P4kRowKey.NAME,
+          P4kReportColumns.NAME,
+          row,
+          MaterialCategory::getName,
+          names.english(group).value(),
+          row::setName);
+    }
     writer.lead(
         P4kReportColumns.NAME_DE,
         row.getNameDe(),
@@ -189,7 +194,8 @@ public class P4kResourceGroupReconciler {
    * @param names the written names of the catalogue's groups
    * @param guid the record's GUID, {@code null} when it has none
    * @param context the run
-   * @return the created group (unsaved in a preview), or {@code null} when it has no GUID or name
+   * @return the created group (unsaved in a preview), or {@code null} when it has no GUID or no
+   *     name its column holds
    */
   @Nullable
   private MaterialCategory create(
@@ -205,12 +211,18 @@ public class P4kResourceGroupReconciler {
     row.setName(name);
     row.setNameDe(names.german(group).value());
     row.setClassName(group.className());
+    if (!P4kNewRows.admit(P4kKind.RESOURCE_GROUP, group, row, context)) {
+      return null;
+    }
+    context.stamp(P4kKind.RESOURCE_GROUP, group, row, guid);
     if (context.isApply()) {
-      context.stamp(P4kKind.RESOURCE_GROUP, group, row, guid);
       repository.save(row);
     }
     context.indexResourceGroup(guid, row);
     context.getReport().added(P4kKind.RESOURCE_GROUP, group);
+    context
+        .getReport()
+        .ifUnreadable(P4kKind.RESOURCE_GROUP, group, P4kReportColumns.NAME, group.name());
     return row;
   }
 
@@ -221,40 +233,47 @@ public class P4kResourceGroupReconciler {
    *
    * @param group the record
    * @param row the group's row
-   * @param maxDepth an upper bound of the ancestor chain, the number of groups of the run
+   * @param parents the parent links of the run
    * @param context the run
    */
   private static void linkParent(
       @NotNull P4kResourceGroupDto group,
       @NotNull MaterialCategory row,
-      int maxDepth,
+      @NotNull P4kResourceGroupParents parents,
       @NotNull P4kImportContext context) {
     P4kSourced<String> stated = group.parentGuid();
     if (stated.keepsStored()) {
-      if (stated.gap() == P4kGap.UNREADABLE) {
-        context.getReport().unreadable(P4kKind.RESOURCE_GROUP, group, P4kReportColumns.PARENT_ID);
-      }
+      context
+          .getReport()
+          .ifUnreadable(P4kKind.RESOURCE_GROUP, group, P4kReportColumns.PARENT_ID, stated);
       return;
     }
     MaterialCategory parent = context.resourceGroup(stated.value());
-    if (parent != null && isAncestorOrSelf(row, parent, maxDepth)) {
+    if (parent != null && parents.isAncestorOrSelf(row, parent)) {
       return;
     }
-    MaterialCategory current = row.getParent();
+    MaterialCategory current = parents.of(row);
     if (Objects.equals(parent, current)) {
       return;
     }
-    if (context.isApply()) {
-      row.setParent(parent);
-    }
+    parents.link(row, parent);
     context
         .getReport()
         .changed(
             P4kKind.RESOURCE_GROUP,
             group,
             P4kReportColumns.PARENT_ID,
-            current == null ? null : current.getName(),
-            parent == null ? null : parent.getName());
+            nameOf(current, context),
+            nameOf(parent, context));
+  }
+
+  /** Returns the name a group holds within the run, {@code null} for no group. */
+  @Nullable
+  private static String nameOf(
+      @Nullable MaterialCategory group, @NotNull P4kImportContext context) {
+    return group == null
+        ? null
+        : context.key(P4kKind.RESOURCE_GROUP, group, P4kRowKey.NAME, MaterialCategory::getName);
   }
 
   /**
@@ -288,26 +307,6 @@ public class P4kResourceGroupReconciler {
                 row.getParent(),
                 context.resourceGroup(parent.value()),
                 parent.origin()));
-  }
-
-  /**
-   * Whether a group is the candidate itself or one of the candidate's ancestors.
-   *
-   * @param group the group
-   * @param candidate the would-be parent
-   * @param maxDepth the most links to follow
-   * @return {@code true} when linking would form a cycle
-   */
-  private static boolean isAncestorOrSelf(
-      @NotNull MaterialCategory group, @NotNull MaterialCategory candidate, int maxDepth) {
-    MaterialCategory step = candidate;
-    for (int depth = 0; step != null && depth <= maxDepth; depth++) {
-      if (group.equals(step)) {
-        return true;
-      }
-      step = step.getParent();
-    }
-    return false;
   }
 
   /**

@@ -28,6 +28,9 @@ import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kKeyedRow;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigins;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
@@ -37,6 +40,8 @@ import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.domain.PageRequest;
@@ -157,6 +162,67 @@ class P4kImportServiceSweepTest {
 
     assertThat(gone.getP4kDeletedAt()).isNull();
     assertSkipped(result, P4kSweepOutcome.SKIPPED_DUPLICATE_GUID);
+  }
+
+  @Test
+  void aRecordWithoutAReadableGuid_voidsTheCensus_andTheReportSaysWhy() {
+    List<UUID> listed = P4kSweepFixtures.guids(60);
+    List<GameItem> known = fixtures.knownItems(listed);
+    ObjectNode root = itemsListing(listed);
+    String unreadable = listed.getFirst().toString();
+    P4kReducedRecords.row(root, P4kReducedRecords.ITEMS, "guid", unreadable).put("guid", "no-guid");
+
+    P4kImportResultDto result = runs.apply(P4kTestCatalogues.bytes(root), false);
+
+    assertThat(known).allSatisfy(row -> assertThat(row.getP4kDeletedAt()).isNull());
+    assertSkipped(result, P4kSweepOutcome.SKIPPED_PARTIAL);
+  }
+
+  @ParameterizedTest
+  @EnumSource(
+      value = P4kSweepOutcome.class,
+      names = {"SKIPPED_EMPTY", "SKIPPED_PARTIAL", "SKIPPED_DUPLICATE_GUID", "SKIPPED_MASS_GUARD"})
+  void aRowTheRunKeepsWithoutListingIt_losesItsOrigins(P4kSweepOutcome outcome) {
+    List<UUID> listed = new ArrayList<>(P4kSweepFixtures.guids(9));
+    GameItem unlistedItem = attested(fixtures.knownItem(UUID.randomUUID()));
+    ShipType unlistedShip = attested(fixtures.knownShip(UUID.randomUUID()));
+    List<GameItem> items = fixtures.knownItems(listed);
+    if (outcome == P4kSweepOutcome.SKIPPED_DUPLICATE_GUID) {
+      listed.add(listed.getFirst());
+    } else if (outcome == P4kSweepOutcome.SKIPPED_EMPTY) {
+      listed.clear();
+    }
+    ObjectNode root = itemsListing(listed);
+    P4kSweepFixtures.listOnlyShips(root, P4kTestCatalogues.PLAYER_SHIP, listed);
+    if (outcome == P4kSweepOutcome.SKIPPED_PARTIAL) {
+      P4kReducedRecords.partial(root, P4kReducedRecords.ITEMS);
+      P4kReducedRecords.partial(root, P4kReducedRecords.SHIPS);
+    }
+
+    P4kImportResultDto preview = runs.preview(P4kTestCatalogues.bytes(root));
+    assertThat(nameOrigin(unlistedItem)).isEqualTo(P4kValueOrigin.UNENCRYPTED);
+    P4kImportResultDto result = runs.apply(P4kTestCatalogues.bytes(root), false);
+
+    assertThat(result.sweeps()).isEqualTo(preview.sweeps());
+    assertThat(sweep(result, P4kKind.ITEM).outcome()).isEqualTo(outcome);
+    assertThat(sweep(result, P4kKind.SHIP).outcome()).isEqualTo(outcome);
+    assertThat(unlistedItem.getP4kDeletedAt()).isNull();
+    assertThat(unlistedItem.getP4kValueOrigins()).isEqualTo(P4kValueOrigins.NONE);
+    assertThat(unlistedShip.getP4kValueOrigins()).isEqualTo(P4kValueOrigins.NONE);
+    if (!listed.isEmpty()) {
+      assertThat(items).allSatisfy(row -> assertThat(nameOrigin(row)).isNotNull());
+    }
+  }
+
+  private static <T extends P4kKeyedRow> T attested(T row) {
+    row.setP4kValueOrigins(
+        P4kValueOrigins.NONE.confirm("name", "name", "name", P4kValueOrigin.UNENCRYPTED));
+    return row;
+  }
+
+  private static P4kValueOrigin nameOrigin(P4kKeyedRow row) {
+    P4kValueOrigins.Attestation name = row.getP4kValueOrigins().columns().get("name");
+    return name == null ? null : name.origin();
   }
 
   @Test

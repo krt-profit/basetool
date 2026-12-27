@@ -5,13 +5,37 @@ the one narrowing on a transition named in [versioning](versioning.md).
 
 ## 2026-12-26
 
+- **Fixed: a repeated org-stock change set is booked once.** Until now a repeat under the same
+  `Idempotency-Key` could book a second time when the first answer was lost on the way or timed
+  out. The server now keeps the key of a change set that applied at least one op for 7 days with its
+  result and answers the repeat with it, also after the member confirmed the set in the browser.
+  Another change set under the key is `422 IDEMPOTENCY_KEY_REUSED`. No schema changes
+  ([org stock](resources/org-stock.md#a-repeated-change-set)).
 - **Changed: `HANGAR_LOANERS_BUSY` covers every change that locks the member's ships and loaners.**
   A ship or loaner change set that meets a patch change or another write of the same member waits at
   most 1.5 seconds and is then refused, as behind a catalogue update; it waited longer before.
   Retry it the same way ([errors](errors.md#request-errors)). No schema changes.
+- **Fixed: a change set beside a patch change answers `409 PESSIMISTIC_LOCK`.** A stock, org-stock,
+  ship or loaner change set that arrived while a patch change was being recorded got `502
+  BACKEND_RELAY_FAILED`, which left open whether anything was written. Nothing is: retry the same
+  request under the same key ([errors](errors.md#request-errors)). A set that only adds new stock
+  still goes through. No schema changes.
+- **Changed: a home-location choice can answer `409 PESSIMISTIC_LOCK` and `409 HANGAR_LOANERS_BUSY`.**
+  `POST /exchange/v1/me/patch-change/home-location` waits at most 1.5 seconds while a patch change
+  is being recorded (`PESSIMISTIC_LOCK`) and at most 1.5 seconds for a ship another change holds
+  (`HANGAR_LOANERS_BUSY`) and is then refused; nothing moved. It waited longer before and could end
+  in a `5xx`. Retry the same request under the same key
+  ([patch change](resources/patch-change.md#errors)). No schema changes.
 
 ## 2026-12-24
 
+- **New: the cargo of a ship by purpose.** Rows of the catalogue domain `ships` carry
+  `installedScu` (every cargo grid together), `craftingScu` (workbenches and fabricators) and
+  `miningScu` (mined material) beside `cargoScu`
+  ([catalogue domains](resources/catalog-domains.md)). Additive: new fields of `catalog-ships`.
+- **Fixed: `cargoScu` of `ships` is the normal cargo hold only.** It could hold the installed
+  total, workbench storage included, such as 14 instead of 12 SCU for the Clipper. It is `null`
+  while only that total is known. `cargoContainerScu` lists the sizes of the freight grids only.
 - **Added: trade routes.** The new route family `/exchange/v1/trade-routes` lets a client compute
   trade routes as the Basetool's route tool does ([trade routes](resources/trade-routes.md)). It
   answers `404 TRADE_ROUTES_DISABLED` until the tool is switched on, and no client holds its scopes

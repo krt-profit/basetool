@@ -947,7 +947,8 @@ OL seat (REQ-ROLE-005) does not count.
 > records who *did* something stays where it happened (REQ-SEC-046), the Discord identity is
 > re-linked in Keycloak, and the duplicate's row **and** its Keycloak user are removed. It refuses
 > rather than guesses: self-consolidation, the acting admin's own account, a target that is not
-> active, a target carrying a *different* Discord identity, two bank ledgers, or a stale version are
+> active, a target carrying a *different* Discord identity, two bank ledgers, a settled operation both
+> accounts have a part in, or a stale version are
 > each a `409`. While the duplicate is still `PENDING` the approval queue's cheaper „Verknüpfen“
 > (REQ-SEC-026) does the same job in one click and without a belongings move — this action exists
 > because approving the row takes that one away.

@@ -102,7 +102,9 @@ public class ExchangeStockController {
   @ApiResponse(responseCode = "200", description = "The result")
   @ApiResponse(
       responseCode = "409",
-      description = "The member must confirm the batch (MASS_CHANGE_CONFIRMATION_REQUIRED)")
+      description =
+          "The member must confirm the batch (MASS_CHANGE_CONFIRMATION_REQUIRED), or a patch"
+              + " change is being recorded (PESSIMISTIC_LOCK); nothing was written")
   public ResponseEntity<ExchangeChangeResultDto> stockChanges(
       @NotNull @Valid @RequestBody ExchangeStockChangeSet changeSet,
       @NotNull Authentication authentication) {

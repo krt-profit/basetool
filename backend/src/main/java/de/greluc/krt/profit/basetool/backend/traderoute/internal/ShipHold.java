@@ -63,7 +63,7 @@ public record ShipHold(
   @NotNull
   public static ShipHold ofType(@NotNull ShipType type) {
     BigDecimal scu = type.tradeCapacityScu();
-    boolean oreOnly = scu == null && type.getScu() != null;
+    boolean oreOnly = scu == null && type.cargoCapacityScu() != null;
     return new ShipHold(
         scu == null ? 0 : whole(scu),
         type.getContainerSizes() == null ? List.of() : type.getContainerSizes(),

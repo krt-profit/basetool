@@ -127,7 +127,7 @@ const draft =
               sections,
               text: pageText,
               hands,
-              focusOutcome,
+              focusShown,
               noteTexts: () => notes?.texts() || [],
               unsavedNote: () => notes?.unsavedForm() || null,
           })
@@ -140,11 +140,6 @@ if (editor && hands && draft) {
     initValuesBar(hands.onReplaced);
 }
 initSharing({ sections, text: pageText, pageUrl, showStored: async () => draft?.refresh() });
-
-/** Does what {@link focusShown} does unless the member is at something else. */
-function focusOutcome() {
-    if (!hands?.busy()) focusShown();
-}
 
 /**
  * Shows the state another page saved and keeps what is not saved here.
@@ -335,7 +330,7 @@ async function saveNaming(opening) {
     const saved = /** @type {Loadout} */ (result.body);
     opening.dialog.close();
     if (opening.mode === 'label') await draft?.refresh();
-    else if (await draft?.follow(() => load(saved.id || ''))) focusOutcome();
+    else await draft?.follow(() => load(saved.id || ''));
     return true;
 }
 
@@ -359,8 +354,22 @@ async function deleteLoadout(loadoutId, dialog) {
     if (!ok && status !== HTTP_NOT_FOUND) return false;
     showFrontendSuccessToast(pageText('deleted'));
     dialog.close();
-    if (given && (await draft?.leave(loadoutId, await given, () => load('')))) focusOutcome();
+    if (given) await showDefault(loadoutId, await given);
     return true;
+}
+
+/**
+ * Shows the default loadout in place of a deleted one, once the tool answers again when it does not
+ * now.
+ *
+ * @param {string} loadoutId the deleted loadout
+ * @param {import('/js/loadout/ship-loadout-draft.js').Work} given the work the member gave up with it
+ */
+async function showDefault(loadoutId, given) {
+    if (await draft?.leave(loadoutId, given, () => load(''))) return;
+    document.addEventListener('krt:reachable', () => void showDefault(loadoutId, given), {
+        once: true,
+    });
 }
 
 labelForm?.addEventListener('submit', (event) => {
@@ -375,8 +384,10 @@ deleteForm?.addEventListener('submit', async (event) => {
     event.preventDefault();
     if (!deleting) return;
     const { dialog, loadoutId } = deleting;
-    const isDeleted = await draft?.writes.run('other', () =>
-        runOnce(`delete ${loadoutId}`, () => deleteLoadout(loadoutId, dialog)),
+    const isDeleted = await draft?.writes.run(
+        'other',
+        () => runOnce(`delete ${loadoutId}`, () => deleteLoadout(loadoutId, dialog)),
+        dialog,
     );
     if (isDeleted) dialog.close();
 });
@@ -405,15 +416,13 @@ krtEvents.on('click', 'loadout-delete', (button) => {
  *
  * @param {string} loadoutId the loadout
  * @param {number} shownVersion the counter the page shows
- * @param {HTMLElement} submitter the pressed button
  * @returns {Promise<boolean>} whether it is marked
  */
-async function markActive(loadoutId, shownVersion, submitter) {
+async function markActive(loadoutId, shownVersion) {
     const result = await sections.write({
         method: 'PUT',
         url: `${pageUrl}/active`,
         payload: { loadoutId, activeVersion: Math.max(shownVersion, markVersion) },
-        submitter,
         successMessage: pageText('activated'),
         onConflict: showRefusal,
     });
@@ -430,7 +439,7 @@ krtEvents.on('click', 'loadout-activate', async (button) => {
     const shownVersion = Number(button.dataset.activeVersion);
     try {
         const isMarked = await krtFetch.serialize(ACTIVE_QUEUE, () =>
-            markActive(loadoutId, shownVersion, button),
+            markActive(loadoutId, shownVersion),
         );
         if (isMarked) await draft?.refresh();
     } finally {
@@ -458,7 +467,7 @@ editor?.addEventListener('click', async (event) => {
     draft?.guard();
     if (hasUnsavedChanges()) return;
     event.preventDefault();
-    const shown = await draft?.replace(() =>
+    void draft?.replace(() =>
         krtFetch.swap({
             url: href,
             container: editor,
@@ -467,8 +476,6 @@ editor?.addEventListener('click', async (event) => {
             errorMessage: pageText('loadError'),
         }),
     );
-    if (shown) focusShown();
-    else tabOf(href)?.focus();
 });
 
 /**
