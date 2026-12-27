@@ -26,9 +26,9 @@ import org.jetbrains.annotations.NotNull;
 import org.springframework.http.HttpStatus;
 
 /**
- * Refuses a home-location choice that did not get the patch-change history's lock within its
- * bounded wait, because a patch change is being recorded or a phase ended (REQ-PATCH-064). Its
- * transaction rolls back, so nothing was stored or moved and a retry is a fresh attempt.
+ * Refuses a write that needs the patch-change history's lock while a patch change is being
+ * recorded, a phase ended or a label corrected (REQ-PATCH-064). Its transaction rolls back, so
+ * nothing was stored or moved and a retry is a fresh attempt.
  *
  * <p>Answers {@code 409} with code {@code PESSIMISTIC_LOCK} and a localized detail.
  */
@@ -36,13 +36,21 @@ public final class PatchChangeHistoryBusyException extends DomainProblem {
 
   @Serial private static final long serialVersionUID = 1L;
 
+  /** The i18n key of the localized detail. */
+  private static final String DETAIL_KEY = "error.patch_change.history_busy";
+
+  /** Creates the refusal of a write that does not wait for the lock. */
+  public PatchChangeHistoryBusyException() {
+    super(DETAIL_KEY);
+  }
+
   /**
-   * Creates the exception; the message is the i18n key of the localized detail.
+   * Creates the refusal of a write whose bounded wait for the lock ran out.
    *
-   * @param cause the lock wait that ran out, kept for the server log
+   * @param cause the lock wait, kept for the server log
    */
   public PatchChangeHistoryBusyException(@NotNull Throwable cause) {
-    super("error.patch_change.history_busy", cause);
+    super(DETAIL_KEY, cause);
   }
 
   /**

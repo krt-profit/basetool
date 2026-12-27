@@ -429,7 +429,10 @@ class HomeLocationRelocationIntegrationTest {
 
     try (HeldHistory _ = HeldHistory.hold(transactionManager, jdbc)) {
       assertThatThrownBy(() -> note(locked, logistician, true))
-          .isInstanceOf(BusinessConflictException.class)
+          .isInstanceOfSatisfying(
+              AppException.class,
+              refused ->
+                  assertThat(refused.code()).isEqualTo(CoreProblemCode.PESSIMISTIC_LOCK.code()))
           .hasMessage("error.patch_change.history_busy");
     }
     assertThatThrownBy(() -> note(locked, logistician, true))

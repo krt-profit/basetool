@@ -1753,7 +1753,8 @@ outlived the two minutes never frees the lock of the request that took the key a
   between its lookup and its lock replays instead of writing again, sixteen parallel duplicates run
   the write once per key, and an expired holder's token does not release the next holder's lock.*
 - [x] A `409 PESSIMISTIC_LOCK` is not cached: the same change set retried under the same key reaches
-  the backend again and gets its new answer, not a replay. *`ExchangeRefineryOrderRouteTest`.*
+  the backend again and gets its new answer, not a replay. *`ExchangeRefineryOrderRouteTest`,
+  `ExchangeChangeRouteTest`.*
 - [x] A `409 RELOCATION_PENDING` is not cached: the same stock change set retried under the same key
   reaches the backend again and gets its new answer, not a replay. *`ExchangeChangeRouteTest`.*
 

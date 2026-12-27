@@ -53,7 +53,8 @@ class HangarRelocationGuard {
    * Refuses the write when one of the ships is locked for the caller.
    *
    * @param shipIds the ships the write changes
-   * @throws RuntimeException the lock's {@code 409 RELOCATION_PENDING} problem
+   * @throws RuntimeException the lock's {@code 409 RELOCATION_PENDING} problem, or its {@code 409
+   *     PESSIMISTIC_LOCK} while a trigger holds the patch-change history
    */
   void requireWritable(@NotNull Collection<UUID> shipIds) {
     if (shipIds.isEmpty()) {

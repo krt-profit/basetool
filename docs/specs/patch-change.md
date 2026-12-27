@@ -1515,8 +1515,8 @@ The trigger and the relocation take the history first, before the Profit hierarc
 scopes, the lots, the rows and the ships. A relocation holds no other lock while it waits, and it
 waits at most 1.5 s (`LockWaitBound#MEMBER_WRITE`): past that the choice is refused with `409
 PESSIMISTIC_LOCK` and the text of `error.patch_change.history_busy`, so it does not move anything
-after the page gave up. Any other write takes the history without waiting and refuses with `409`
-(`error.patch_change.history_busy`) while a trigger, a phase end or a label correction holds the
+after the page gave up. Any other write takes the history without waiting and refuses with the same
+code and text while a trigger, a phase end or a label correction holds the
 history or waits for it, so a write holding other locks never waits behind the trigger and the
 order cannot deadlock. A write that does not consult the phase takes no history lock.
 
@@ -1525,13 +1525,17 @@ order cannot deadlock. A write that does not consult the phase takes no history 
 - [x] A write after a trigger in the same request judges the lock by the new phase, not by the
   phase the request read before.
 - [x] While another transaction holds the history exclusively, a write that judges the lock is
-  refused with `error.patch_change.history_busy`; afterwards it is judged by the lock.
+  refused with `409 PESSIMISTIC_LOCK` and `error.patch_change.history_busy`; afterwards it is
+  judged by the lock.
+- [x] A connected app's change to a stored lot or ship beside a patch change is refused with that code,
+  which the gateway passes on and never caches, and the same request goes through afterwards.
 - [x] A home-location choice that meets a held history is refused before the page stops waiting,
   moves nothing, and succeeds once the history is free.
 
 **Enforced by:** `HomeLocationRelocationIntegrationTest`, `PatchChangeMergeCutoffTest`,
 `HangarRelocationGuardTest` · **Code:** `HomeLocationPhases#openForWrite`,
-`PatchChangeRepository#tryLockHistoryShared`, `MemberRelocations`, `RelocationLocks#writeCutoff`,
+`PatchChangeRepository#tryLockHistoryShared`, `PatchChangeHistoryBusyException`,
+`MemberRelocations`, `RelocationLocks#writeCutoff`,
 `PatchChangeMergeCutoff#cutoffForWrite`, `InventoryRelocationGuard`, `HangarRelocationGuard`
 
 ### REQ-PATCH-065 — The trigger holds every order write off
