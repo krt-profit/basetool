@@ -21,9 +21,17 @@
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { combined, flight, later, load as job, ratedFlight } from './flight-harness.mjs';
+import {
+    combined,
+    flight,
+    later,
+    load as job,
+    ratedFlight,
+    ratingsRead,
+} from './flight-harness.mjs';
 import { FLIGHT, openFlight } from './flight-page.mjs';
 import { CHOICES, leg } from './route-harness.mjs';
+import { later as open, READ_RATINGS } from './route-page.mjs';
 
 /** Answers a move with the flight at the wanted step. */
 const moving = (state) => ({
@@ -202,21 +210,178 @@ test('a change of another device shows in place with a word about it, its end cl
     assert.equal(did.closed.length, 1);
 });
 
-test('a combined rating shows while enough members stand for it and goes in the open flight', async () => {
-    const state = flight(['a', 'b']);
+/** Opens a flight whose first stop is rated in the flight and in the read of the ratings. */
+async function openRated(state, planned, today = planned, answers = {}) {
     const [first, ...others] = CHOICES.terminals;
     const terminals = [{ ...first, placeId: 'place-a', placeName: 'Place a' }, ...others];
-    const { held, signal, did, view } = await openFlight(ratedFlight(state, combined(4.25)), {
+    const all = { today };
+    const page = await openFlight(ratedFlight(state, planned), {
         'GET /api/proxy/trade-routes/choices': () => ({ body: { ...CHOICES, terminals } }),
+        [READ_RATINGS]: () => ratingsRead(state, all.today),
+        ['GET /api/proxy/trade-routes/ratings?terminalId=a&terminalId=b&terminalId=c']: () =>
+            ratingsRead(state, all.today),
+        ...answers,
     });
-    const said = () => view().querySelector('#flight-stop .route-ratings').textContent;
+    const said = () => page.view().querySelector('#flight-stop .route-ratings').textContent;
+    const own = page.did.topics['traderoutes:member'];
+    return { ...page, all, said, own };
+}
+
+test('a combined rating shows while enough members stand for it and goes in the open flight', async () => {
+    const state = flight(['a', 'b']);
+    const { held, signal, did, said, all } = await openRated(state, combined(4.25));
     assert.match(said(), /rating\.danger.*4,3.*rating\.bugs.*4,3/s);
     assert.doesNotMatch(said(), /rating\.none/);
+    all.today = null;
     held.state = ratedFlight(state, null);
     await signal();
     assert.match(said(), /rating\.danger.*rating\.none.*rating\.bugs.*rating\.none/s);
     assert.doesNotMatch(said(), /4,3|rating\.members/);
     assert.deepEqual(did.successes, []);
+});
+
+test('an open flight reads the ratings again after a report elsewhere and after a gap', async () => {
+    const { own, all, said, asked, settle } = await openRated(flight(['a', 'b']), combined(4.25));
+    all.today = null;
+    own.onChanged(['reports']);
+    await settle();
+    assert.doesNotMatch(said(), /4,3/);
+    assert.match(said(), /rating\.danger.*rating\.none.*rating\.bugs.*rating\.none/s);
+    const before = asked(READ_RATINGS).length;
+    own.onResync();
+    await settle();
+    assert.ok(asked(READ_RATINGS).length > before);
+});
+
+test('a new version of the data makes the open flight read its ratings once, a closed one never', async () => {
+    const { did, all, said, asked, settle, document } = await openRated(
+        flight(['a', 'b']),
+        combined(4.25),
+    );
+    const data = did.topics['traderoutes-data'];
+    const own = did.topics['traderoutes:member'];
+    const before = asked(READ_RATINGS).length;
+    assert.equal(before, 1);
+    all.today = combined(2);
+    data.onChanged([]);
+    await settle();
+    assert.equal(asked(READ_RATINGS).length, before + 1);
+    assert.match(said(), /rating\.bugs[^:]*: 2/);
+
+    document.getElementById('flight-layer').fire('close');
+    data.onChanged([]);
+    own.onChanged(['reports']);
+    own.onResync();
+    await settle();
+    assert.equal(asked(READ_RATINGS).length, before + 1);
+});
+
+test('the ratings a flight was planned with never come back, not even without a further read', async () => {
+    const state = flight(['a', 'b']);
+    const page = await openRated(state, combined(4.25), null);
+    const { held, signal, said, answers } = page;
+    assert.doesNotMatch(said(), /4,3/);
+    answers[READ_RATINGS] = () => ({ status: 500, body: {} });
+    held.state = later(ratedFlight(state, combined(4.25)), { undoSteps: 1, routeCounter: 5 });
+    await signal();
+    assert.match(said(), /rating\.bugs[^:]*: rating\.none/);
+    assert.doesNotMatch(said(), /4,3/);
+});
+
+/** Takes the danger of the first stop from a flight. */
+const undangerous = (state) => {
+    const [first, ...others] = state.route.stops;
+    return { ...state, route: { ...state.route, stops: [{ ...first, danger: null }, ...others] } };
+};
+
+test('a rating the flight lost goes without a further read, and the others stay those of today', async () => {
+    const state = flight(['a', 'b']);
+    const page = await openRated(state, combined(4.25), combined(2));
+    const { held, signal, said, asked } = page;
+    const before = asked(READ_RATINGS).length;
+    for (const minute of [1, 2]) {
+        held.state = later(undangerous(ratedFlight(state, combined(4.25))), {}, minute);
+        await signal();
+        assert.match(said(), /rating\.danger[^:]*: rating\.none/);
+        assert.match(said(), /rating\.bugs[^:]*: 2/);
+        assert.doesNotMatch(said(), /4,3/);
+    }
+    assert.equal(asked(READ_RATINGS).length, before);
+
+    held.state = ratedFlight(state, combined(4.25));
+    await signal();
+    assert.match(said(), /rating\.danger[^:]*: 2/);
+    assert.doesNotMatch(said(), /4,3/);
+});
+
+test('a rating the flight misses stays the one of a later read, whatever the flight does then', async () => {
+    const state = flight(['a', 'b']);
+    const { held, signal, said, did, all, settle } = await openRated(state, null, combined(2));
+    assert.match(said(), /rating\.danger[^:]*: 2/);
+    held.state = later(ratedFlight(state, null), { undoSteps: 1 });
+    await signal();
+    assert.match(said(), /rating\.danger[^:]*: 2/);
+
+    held.state = later(ratedFlight(state, combined(4.25)), { undoSteps: 2 }, 2);
+    await signal();
+    held.state = later(ratedFlight(state, null), { undoSteps: 1 }, 3);
+    await signal();
+    assert.match(said(), /rating\.danger[^:]*: rating\.none/);
+    all.today = combined(3);
+    did.topics['traderoutes-data'].onChanged([]);
+    await settle();
+    held.state = later(ratedFlight(state, null), { undoSteps: 2 }, 4);
+    await signal();
+    assert.match(said(), /rating\.danger[^:]*: 3/);
+});
+
+test('a rating goes with the answer to an own step that no longer shows it', async () => {
+    const state = flight(['a', 'b', 'c']);
+    const moved = later(undangerous(ratedFlight(state, combined(4.25))), { step: 1 });
+    const page = await openRated(state, combined(4.25), combined(2), {
+        [`POST ${FLIGHT}/flight-1/position`]: () => ({ body: moved }),
+    });
+    assert.match(page.said(), /rating\.danger[^:]*: 2/);
+    await page.press('[data-flight-act="on"]');
+    page.answers[`POST ${FLIGHT}/flight-1/position`] = () => ({
+        body: later(moved, { step: 0 }, 2),
+    });
+    await page.press('[data-flight-act="back"]');
+    assert.match(page.said(), /rating\.danger[^:]*: rating\.none/);
+    assert.match(page.said(), /rating\.bugs[^:]*: 2/);
+});
+
+test('a flight that is read again keeps the ratings of today, not those it was planned with', async () => {
+    const state = flight(['a', 'b']);
+    const { held, signal, said } = await openRated(state, combined(4.25), combined(2));
+    assert.match(said(), /rating\.bugs[^:]*: 2/);
+    held.state = later(ratedFlight(state, combined(4.25)), { undoSteps: 1 });
+    await signal();
+    assert.match(said(), /rating\.bugs[^:]*: 2/);
+    assert.doesNotMatch(said(), /4,3/);
+});
+
+test('a new step shows from its top, unless the timeline was opened meanwhile', async () => {
+    const state = flight(['a', 'b', 'c'], { step: 1, stepCounter: 1 });
+    const answers = [open(), open()];
+    let sent = 0;
+    const page = await openFlight(state, {
+        [`POST ${FLIGHT}/flight-1/position`]: () => answers[sent++].answer,
+    });
+    const body = () => page.view().querySelector('[data-flight-body]');
+    const arrive = (nth, step) =>
+        answers[nth].arrive({ body: later(state, { step, stepCounter: step }, step) });
+
+    await page.press('[data-flight-act="on"]');
+    body().scrollTop = 300;
+    await arrive(0, 2);
+    assert.deepEqual([page.document.activeElement.id, body().scrollTop], ['flight-step', 0]);
+
+    await page.press('[data-flight-act="on"]');
+    await page.press('[data-flight-act="adjust"]');
+    body().scrollTop = 300;
+    await arrive(1, 3);
+    assert.equal(body().scrollTop, 300);
 });
 
 test("a reader's view carries no enabled write control", async () => {

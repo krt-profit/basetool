@@ -134,7 +134,16 @@ test('a wait is told once, in minutes from two minutes on', () => {
     assert.match(told('RATE_LIMIT_EXCEEDED', 119), /^status\.tooMany\S* status\.again<119/);
     assert.match(told('RATE_LIMIT_EXCEEDED', 120), / status\.again\.minutes<2\|/);
     assert.match(told('RATE_LIMIT_EXCEEDED', 3001), / status\.again\.minutes<51\|/);
-    assert.match(told('TRADE_ROUTE_BUDGET_EXCEEDED', 9), /^busy, try later status\.again<9/);
+    for (const [code, reason] of [
+        ['TRADE_ROUTE_BUDGET_EXCEEDED', 'budget'],
+        ['TRADE_ROUTE_SEARCH_BUSY', 'searchBusy'],
+        ['TRADE_ROUTE_FAST_LANE_BUSY', 'fastLaneBusy'],
+        ['TRADE_ROUTE_EDIT_LIMIT_REACHED', 'editLimit'],
+    ]) {
+        assert.match(told(code, 9), new RegExp(`^status\\.${reason}\\S* status\\.again<9`));
+        assert.equal(told(code, null), 'busy, try later');
+    }
+    assert.match(told('SOMETHING_ELSE', 9), /^busy, try later status\.again<9/);
     assert.equal(told('RATE_LIMIT_EXCEEDED', null), 'busy, try later');
 });
 

@@ -40,6 +40,9 @@ import org.jetbrains.annotations.Unmodifiable;
  *     reported
  * @param rules how the reports of each scale count
  * @param terminals those of the asked terminals that can be reported on, in a fixed order
+ * @param minimumMembers from how many members on there is an aggregate, shown or used by a
+ *     threshold
+ * @param distributionMembers from how many members on an aggregate has a distribution
  */
 public record StopRatings(
     @NotNull String dataVersion,
@@ -48,4 +51,6 @@ public record StopRatings(
     @With @NotNull @Unmodifiable List<@NotNull RatingAggregate> ratings,
     @NotNull @Unmodifiable List<@NotNull RatingObject> reportable,
     @NotNull @Unmodifiable List<@NotNull RatingRule> rules,
-    @NotNull @Unmodifiable List<@NotNull UUID> terminals) {}
+    @NotNull @Unmodifiable List<@NotNull UUID> terminals,
+    int minimumMembers,
+    int distributionMembers) {}

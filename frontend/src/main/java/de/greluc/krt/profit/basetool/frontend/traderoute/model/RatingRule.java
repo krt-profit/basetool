@@ -24,12 +24,10 @@ import de.greluc.krt.profit.basetool.frontend.kernel.model.DtoMirror;
 
 /**
  * Frontend mirror of the backend {@code RatingRule}: how the reports of one scale count
- * (REQ-TRADE-121, REQ-TRADE-125).
+ * (REQ-TRADE-121).
  *
  * @param scale the scale
  * @param halfLifeHours after how many hours a report weighs half
- * @param minimumMembers how many members have to report before a threshold of a route applies
  */
 @DtoMirror
-public record RatingRule(
-    @BackendEnumAsString String scale, long halfLifeHours, int minimumMembers) {}
+public record RatingRule(@BackendEnumAsString String scale, long halfLifeHours) {}

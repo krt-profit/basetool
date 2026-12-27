@@ -178,6 +178,9 @@ export const settle = async () => {
     }
 };
 
+/** The read of the ratings of the stops a and b. */
+export const READ_RATINGS = 'GET /api/proxy/trade-routes/ratings?terminalId=a&terminalId=b';
+
 /** Joins rooms, whose listeners `topics` holds as one per room, until the last one leaves. */
 function rooms(topics) {
     const listeners = new Map();
@@ -500,7 +503,7 @@ export const READS = {
     'GET /api/proxy/trade-routes/choices': () => ({ body: CHOICES }),
     'GET /api/proxy/trade-routes/choices/ships': () => ({ body: SHIPS }),
     'GET /api/proxy/trade-routes/saved': () => ({ body: [{}, {}] }),
-    'GET /api/proxy/trade-routes/ratings?terminalId=a&terminalId=b': () => ({ body: {} }),
+    [READ_RATINGS]: () => ({ body: {} }),
     'GET /api/proxy/trade-routes/choices/ship-types/cutlass/drives': () => ({
         body: { drives: [] },
     }),

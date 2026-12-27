@@ -58,6 +58,7 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Predicate;
 import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.AfterEach;
@@ -105,13 +106,13 @@ class RatingDisclosureIntegrationTest {
   private MockMvc mockMvc;
   private RouteToolSwitchRow tool;
   private MissionFlightWorld world;
+  private HangarFixtures accounts;
   private List<RatingObject> rated;
   private UUID leaving;
   private UUID staying;
   private List<String> copies;
   private final List<UUID> audited = new ArrayList<>();
 
-  /** Rates terminal A with exactly the least number of members and stores a route over it. */
   @BeforeEach
   void setUp() {
     mockMvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
@@ -119,23 +120,29 @@ class RatingDisclosureIntegrationTest {
     settings.putSettingValue(RouteToolSwitchRow.KEY, "true");
     world = new MissionFlightWorld(context, committed);
     audited.addAll(List.of(world.market.station, world.market.a));
-    HangarFixtures accounts =
+    accounts =
         HangarFixtures.of(context).withTag("Rated" + UUID.randomUUID()).withCommitted(committed);
     leaving = accounts.member("leaving").getId();
     staying = accounts.member("staying").getId();
-    UUID third = accounts.member("third").getId();
     RatingObject stock =
         RatingObject.availability(world.market.a, world.market.ore, TradeSide.PURCHASE);
     rated =
         List.of(
             RatingObject.danger(world.market.station), RatingObject.bugs(world.market.a), stock);
-    for (UUID member : List.of(leaving, staying, third)) {
+  }
+
+  /** Rates terminal A with some members, the leaving one among them, and stores a route over it. */
+  private void rateAndStore(int members) {
+    List<UUID> reporters = new ArrayList<>(List.of(leaving, staying));
+    while (reporters.size() < members) {
+      reporters.add(accounts.member("further" + reporters.size()).getId());
+    }
+    for (UUID member : reporters) {
       ratings.report(member, new StopRatingRequest(rated.getFirst(), HIGH));
       ratings.report(member, new StopRatingRequest(rated.get(1), HIGH));
+      ratings.report(member, new StopRatingRequest(rated.getLast(), LESS));
     }
-    ratings.report(leaving, new StopRatingRequest(stock, LESS));
-    ratings.report(staying, new StopRatingRequest(stock, LESS));
-    aged("2 hours", leaving, staying, third);
+    aged("2 hours", reporters.toArray(UUID[]::new));
     world.market.publish();
     copies = storedCopies();
   }
@@ -149,7 +156,9 @@ class RatingDisclosureIntegrationTest {
   }
 
   @Test
-  void withEnoughMembersEveryPageShowsTheAggregates() throws Exception {
+  void withEnoughMembersEveryPageShowsTheAggregatesWithoutADistribution() throws Exception {
+    rateAndStore(3);
+
     for (String copy : copies) {
       assertThat(shownBy(copy, world.manager, Roles.KRT_MEMBER))
           .as(copy)
@@ -159,11 +168,35 @@ class RatingDisclosureIntegrationTest {
         .containsExactlyInAnyOrder(RatingScale.values());
     assertThat(shownBy(TOOL + "/choices", world.reader, Roles.KRT_MEMBER))
         .containsExactlyInAnyOrder(RatingScale.DANGER, RatingScale.BUGS);
+    for (String page : everyPage()) {
+      assertThat(spreadBy(page, Roles.KRT_MEMBER)).as(page).isEmpty();
+      assertThat(spreadBy(page, Roles.ADMIN)).as(page).isEmpty();
+    }
+  }
+
+  @Test
+  void theDistributionIsShownFromFiveMembersOnAndLeavesBeforeTheValue() throws Exception {
+    rateAndStore(5);
+    for (String page : everyPage()) {
+      assertThat(spreadBy(page, Roles.KRT_MEMBER))
+          .as(page)
+          .isNotEmpty()
+          .isEqualTo(shownBy(page, world.manager, Roles.KRT_MEMBER));
+    }
+
+    lose(Loss.DELETION);
+
+    for (String page : everyPage()) {
+      assertThat(shownBy(page, world.manager, Roles.KRT_MEMBER)).as(page).isNotEmpty();
+      assertThat(spreadBy(page, Roles.KRT_MEMBER)).as(page).isEmpty();
+      assertThat(spreadBy(page, Roles.ADMIN)).as(page).isEmpty();
+    }
   }
 
   @ParameterizedTest
   @EnumSource(Loss.class)
   void withOneMemberLessNoPageShowsThemToAnybody(@NotNull Loss loss) throws Exception {
+    rateAndStore(3);
     lose(loss);
 
     for (String copy : copies) {
@@ -178,6 +211,7 @@ class RatingDisclosureIntegrationTest {
 
   @Test
   void aMemberStillReadsTheirOwnReports() throws Exception {
+    rateAndStore(3);
     lose(Loss.DELETION);
     JobOwner reporter = MissionFlightWorld.web(staying);
 
@@ -318,16 +352,34 @@ class RatingDisclosureIntegrationTest {
     return TOOL + "/ratings?terminalId=" + world.market.a;
   }
 
+  @NotNull
+  private List<String> everyPage() {
+    return Stream.concat(copies.stream(), Stream.of(ratingsPage(), TOOL + "/choices")).toList();
+  }
+
   /** Reads of which scales an answer holds an aggregate about the rated stop. */
   @NotNull
   private Set<RatingScale> shownBy(
       @NotNull String path, @NotNull JobOwner member, @NotNull String role) throws Exception {
-    Set<RatingScale> shown = EnumSet.noneOf(RatingScale.class);
-    read(path, member, role).findParents("members").stream()
+    return scalesIn(read(path, member, role), _ -> true);
+  }
+
+  /** Reads of which scales an answer holds the distribution of such an aggregate. */
+  @NotNull
+  private Set<RatingScale> spreadBy(@NotNull String path, @NotNull String role) throws Exception {
+    return scalesIn(
+        read(path, world.manager, role), rating -> !rating.path("distribution").isNull());
+  }
+
+  @NotNull
+  private Set<RatingScale> scalesIn(@NotNull JsonNode answer, @NotNull Predicate<JsonNode> wanted) {
+    Set<RatingScale> scales = EnumSet.noneOf(RatingScale.class);
+    answer.findParents("members").stream()
+        .filter(wanted)
         .map(rating -> rating.path("object"))
         .filter(this::isAboutTheRatedStop)
-        .forEach(object -> shown.add(RatingScale.valueOf(object.path("scale").asString())));
-    return shown;
+        .forEach(object -> scales.add(RatingScale.valueOf(object.path("scale").asString())));
+    return scales;
   }
 
   private boolean isAboutTheRatedStop(@NotNull JsonNode object) {

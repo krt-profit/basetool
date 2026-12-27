@@ -2197,6 +2197,21 @@ val testMissionRoutesPageJs =
     inputs.dir(layout.projectDirectory.dir("src/main/resources/templates/traderoute"))
   }
 
+val testMissionDetailHeadJs =
+  registerNodeScriptTest(
+    "testMissionDetailHeadJs",
+    "Tests of the condensed head of a mission on the phone class (REQ-MISSION-033).",
+    "scripts/mission-detail-head.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/mini-dom.mjs"))
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/mission/mission-detail-head.js"),
+    )
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+  }
+
 val testMissionFlightJs =
   registerNodeScriptTest(
     "testMissionFlightJs",
@@ -3063,6 +3078,7 @@ tasks.named("check").configure {
     testRouteFormJs,
     testRoutePlannerJs,
     testRouteStoredPageJs,
+    testMissionDetailHeadJs,
     testMissionFlightJs,
     testMissionRandomJs,
     testRouteLastPressJs,

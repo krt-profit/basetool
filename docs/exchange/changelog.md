@@ -25,8 +25,9 @@ the one narrowing on a transition named in [versioning](versioning.md).
     route the member flies. Edit jobs take the flight as `base`, and a job can end with status
     `FLIGHT_CHANGED` ([the flown trade route](resources/trade-route-flight.md)).
   - `GET …/stop-ratings`, `GET …/stop-ratings/mine`, `POST …/stop-ratings/reports` and
-    `POST …/reports/{id}/delete`: what members report about stops. An aggregate is absent while too
-    few members report the object ([stop ratings](resources/stop-ratings.md)).
+    `POST …/reports/{id}/delete`: what members report about stops. An aggregate is absent while
+    fewer than three members report the object, and its `distribution` is `null` while fewer than five
+    do ([stop ratings](resources/stop-ratings.md)).
   - A request may carry `stopTimes`, the minutes a stop costs, in place of the member's own
     ([searching](resources/trade-routes.md#searching)).
   - `dataAt` in a job result, a saved route and the flight tells when the prices were last synced.

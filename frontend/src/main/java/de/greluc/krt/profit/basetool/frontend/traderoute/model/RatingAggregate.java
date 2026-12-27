@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.frontend.traderoute.model;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.DtoMirror;
 import java.math.BigDecimal;
 import java.util.List;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * Frontend mirror of the backend {@code RatingAggregate}: what the counting reports of all members
@@ -32,7 +33,8 @@ import java.util.List;
  * @param value the mean of danger or bugs with one decimal, or the reliability in whole percent
  * @param members how many members' reports count
  * @param ageDays how many calendar days in UTC ago the newest report was made
- * @param distribution the share of each value in the order of the scale
+ * @param distribution the share of each value in the order of the scale, or {@code null} while
+ *     fewer members report than it takes to show one
  */
 @DtoMirror
 public record RatingAggregate(
@@ -40,4 +42,4 @@ public record RatingAggregate(
     BigDecimal value,
     int members,
     int ageDays,
-    List<RatingShare> distribution) {}
+    @Nullable List<RatingShare> distribution) {}

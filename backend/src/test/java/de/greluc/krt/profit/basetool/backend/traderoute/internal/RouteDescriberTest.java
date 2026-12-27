@@ -235,7 +235,7 @@ class RouteDescriberTest {
   }
 
   private static RatingAggregate rated(RatingObject object) {
-    return new RatingAggregate(object, BigDecimal.TWO, 3, 0, List.of());
+    return new RatingAggregate(object, BigDecimal.TWO, 3, 0, null);
   }
 
   @Test

@@ -75,7 +75,9 @@ class StopRatingAggregatesTest {
     mockMvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
     HangarFixtures accounts = HangarFixtures.of(context).withTag("Aggregates" + UUID.randomUUID());
     reporters =
-        Stream.of("first", "second", "third").map(name -> accounts.member(name).getId()).toList();
+        Stream.of("first", "second", "third", "fourth", "fifth")
+            .map(name -> accounts.member(name).getId())
+            .toList();
     reader = accounts.member("reader").getId();
     settings.putSettingValue(SWITCH, "true");
     jdbc.update("INSERT INTO terminal (id, name) VALUES (?, 'Aggregate desk')", terminal);
@@ -124,7 +126,15 @@ class StopRatingAggregatesTest {
     JsonNode answer = json.readTree(body);
     assertThat(answer.propertyNames())
         .containsExactlyInAnyOrder(
-            "dataVersion", "own", "places", "ratings", "reportable", "rules", "terminals");
+            "dataVersion",
+            "own",
+            "places",
+            "ratings",
+            "reportable",
+            "rules",
+            "terminals",
+            "minimumMembers",
+            "distributionMembers");
     assertThat(answer.path("own")).isEmpty();
     JsonNode rating =
         answer

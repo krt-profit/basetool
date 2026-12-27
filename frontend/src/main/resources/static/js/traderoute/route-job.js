@@ -19,6 +19,7 @@
 
 /** Starts a route job, follows it to its end and stops it (REQ-TRADE-039 to REQ-TRADE-042). */
 
+import { beginAsk } from '/js/traderoute/latest-ratings.js';
 import { lossOf } from '/js/traderoute/lost-answer.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
@@ -121,6 +122,25 @@ export async function isHeld(fetch, jobId) {
     }
 }
 
+/**
+ * The number of the request that began each job of this page. A job computes on the data of its start,
+ * so a later state holds no newer rating (REQ-TRADE-131). It may leave one out that too few members stand
+ * for by then, which the page takes from the next read of the ratings.
+ *
+ * @type {Map<string, number>}
+ */
+const begunAt = new Map();
+
+/**
+ * Finds when the page asked for a job.
+ *
+ * @param {RouteJob} job the job
+ * @returns {number} the number of the request, 0 for a job from before the page was opened
+ */
+export function askedFor({ id }) {
+    return begunAt.get(id ?? '') ?? 0;
+}
+
 /** How many followers the page made, which tells their reads apart. */
 let followers = 0;
 
@@ -174,6 +194,7 @@ export class RouteJobs {
         const { turn } = this;
         /** @type {JobRefusal} */
         let refusal = { status: 0, code: null, message: null, retryAfter: null };
+        const asked = beginAsk();
         const answer = await this.ports.fetch.write({
             method: 'POST',
             url,
@@ -193,7 +214,9 @@ export class RouteJobs {
             this.ports.onRefused(refusal);
             return false;
         }
-        this.take(jobOf(answer.body));
+        const job = jobOf(answer.body);
+        begunAt.set(/** @type {string} */ (job.id), asked);
+        this.take(job);
         return true;
     }
 

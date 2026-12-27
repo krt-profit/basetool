@@ -71,7 +71,7 @@ export function flight(ids, extra = {}) {
 }
 
 /** Builds what enough members say of something. */
-export const combined = (value) => ({ value, members: 4, ageDays: 2, distribution: [] });
+export const combined = (value) => ({ value, members: 4, ageDays: 2, distribution: null });
 
 /**
  * Rates the first stop of a flight and what it sells there as the backend sends it. The flight was not
@@ -86,6 +86,28 @@ export function ratedFlight(state, rating) {
     const trades = first.trades.map((traded) => ({ ...traded, availability: rating }));
     const stops = [{ ...first, danger: rating, bugs: rating, trades }, ...others];
     return { ...state, route: { ...state.route, stops } };
+}
+
+/**
+ * Answers the read of all ratings with what enough members say about the first stop of a flight.
+ *
+ * @param {object} state the flight
+ * @param {object | null} rating the rating, or null below the minimum of members
+ * @returns {object} the answer, for a stop whose place is `place-` and its id
+ */
+export function ratingsRead(state, rating) {
+    const [{ terminalId, trades }] = state.route.stops;
+    const objects = [
+        { scale: 'DANGER', placeId: `place-${terminalId}` },
+        { scale: 'BUGS', terminalId },
+        ...trades.map(({ commodityId, side }) => ({
+            scale: 'AVAILABILITY',
+            terminalId,
+            commodityId,
+            side,
+        })),
+    ];
+    return { body: { ratings: rating ? objects.map((object) => ({ ...rating, object })) : [] } };
 }
 
 /** Tells a write how it ended the way the requests of the route tool do. One that stores nothing hears of all. */

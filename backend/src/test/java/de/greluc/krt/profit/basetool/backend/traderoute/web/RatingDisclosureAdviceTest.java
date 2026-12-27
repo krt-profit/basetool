@@ -48,7 +48,7 @@ import org.springframework.web.bind.annotation.RestController;
 class RatingDisclosureAdviceTest {
 
   private final RatingDisclosureAdvice advice =
-      new RatingDisclosureAdvice(new RatingDisclosure(_ -> _ -> false));
+      new RatingDisclosureAdvice(new RatingDisclosure(_ -> _ -> null));
 
   @Test
   void everyAnswerThatCanHoldAnAggregateIsChecked() {

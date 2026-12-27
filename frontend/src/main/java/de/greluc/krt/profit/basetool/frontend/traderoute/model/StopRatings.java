@@ -35,6 +35,9 @@ import java.util.UUID;
  *     reported
  * @param rules how the reports of each scale count
  * @param terminals those of the asked terminals that can be reported on, in a fixed order
+ * @param minimumMembers from how many members on there is an aggregate, shown or used by a
+ *     threshold
+ * @param distributionMembers from how many members on an aggregate has a distribution
  */
 @DtoMirror
 public record StopRatings(
@@ -44,4 +47,6 @@ public record StopRatings(
     List<RatingAggregate> ratings,
     List<RatingObject> reportable,
     List<RatingRule> rules,
-    List<UUID> terminals) {}
+    List<UUID> terminals,
+    int minimumMembers,
+    int distributionMembers) {}

@@ -21,6 +21,8 @@
 
 /** @typedef {ApiDto<'RatingObject'>} RatingObject */
 /** @typedef {ApiDto<'RatingAggregate'>} RatingAggregate */
+/** @typedef {ApiDto<'RatingShare'>} RatingShare */
+/** @typedef {{ key: string, rating: RatingAggregate | null | undefined }} KeyedRating */
 /** @typedef {ApiDto<'OwnLatestRating'>} OwnReport */
 /** @typedef {ApiDto<'TerminalChoice'>} TerminalChoice */
 /** @typedef {NonNullable<RatingObject['scale']>} RatingScale */
@@ -102,6 +104,34 @@ export function objectKey({ scale, placeId, terminalId, commodityId, side }) {
     return [scale, placeId, terminalId, commodityId, side].map((part) => part ?? '').join(':');
 }
 
+/**
+ * Names the danger at a terminal.
+ *
+ * @param {string} terminalId the terminal
+ * @returns {string} the name
+ */
+export function dangerAtKey(terminalId) {
+    return objectKey({ scale: 'DANGER', terminalId });
+}
+
+/**
+ * Lists the combined ratings a stop carries. A stop does not name its place, so its danger has the name of
+ * the terminal.
+ *
+ * @param {ApiDto<'TradeRouteStop'>} stop the stop
+ * @returns {KeyedRating[]} the ratings, each with the name lost ratings have
+ */
+export function ratingsAt({ terminalId = '', danger, bugs, trades = [] }) {
+    return [
+        { key: dangerAtKey(terminalId), rating: danger },
+        { key: objectKey(bugsOf(terminalId)), rating: bugs },
+        ...trades.map(({ commodityId = '', side = 'PURCHASE', availability }) => ({
+            key: objectKey(availabilityOf(terminalId, commodityId, side)),
+            rating: availability,
+        })),
+    ];
+}
+
 /** The aggregates of one data version beside the member's own newest reports. */
 export class StopRatings {
     /** @param {ApiDto<'StopRatings'>} ratings what the backend shows */
@@ -112,6 +142,8 @@ export class StopRatings {
         places = [],
         rules = [],
         terminals = [],
+        minimumMembers = 0,
+        distributionMembers = 0,
     }) {
         this.aggregates = ratings;
         this.byKey = new Map(ratings.map((rating) => [objectKey(rating.object ?? {}), rating]));
@@ -124,6 +156,8 @@ export class StopRatings {
         this.places = new Set(places);
         this.terminals = new Set(terminals);
         this.rules = rules;
+        this.minimumMembers = minimumMembers;
+        this.distributionMembers = distributionMembers;
     }
 
     /**

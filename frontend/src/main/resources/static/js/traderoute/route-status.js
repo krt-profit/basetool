@@ -32,8 +32,14 @@ const PERCENT = 100;
 /** From how many seconds on a wait is told in minutes. */
 const TOLD_IN_MINUTES = 120;
 
-/** The refusal whose message says to try again later without a time. */
-const TOO_MANY = 'RATE_LIMIT_EXCEEDED';
+/** The reasons to show beside a time, for the refusals whose message says to try again without one. */
+const REASONS = new Map([
+    ['RATE_LIMIT_EXCEEDED', 'status.tooMany'],
+    ['TRADE_ROUTE_BUDGET_EXCEEDED', 'status.budget'],
+    ['TRADE_ROUTE_SEARCH_BUSY', 'status.searchBusy'],
+    ['TRADE_ROUTE_FAST_LANE_BUSY', 'status.fastLaneBusy'],
+    ['TRADE_ROUTE_EDIT_LIMIT_REACHED', 'status.editLimit'],
+]);
 
 /** The refusal of a full slot for long searches. */
 const LONG_SLOT_FULL = 'TRADE_ROUTE_LONG_SLOT_FULL';
@@ -230,8 +236,8 @@ function again(seconds) {
  */
 export function withWait({ code, message, retryAfter }, failed) {
     if (retryAfter === null) return message ?? failed;
-    const reason = code === TOO_MANY ? routeText('status.tooMany') : (message ?? failed);
-    return `${reason} ${again(retryAfter)}`;
+    const reason = REASONS.get(code ?? '');
+    return `${reason ? routeText(reason) : (message ?? failed)} ${again(retryAfter)}`;
 }
 
 /**

@@ -529,6 +529,7 @@
       "traderoute/kept-value.js",
       "traderoute/known-routes.js",
       "traderoute/last-wish.js",
+      "traderoute/latest-ratings.js",
       "traderoute/live-route.js",
       "traderoute/lost-answer.js",
       "traderoute/map-flight-steps.js",

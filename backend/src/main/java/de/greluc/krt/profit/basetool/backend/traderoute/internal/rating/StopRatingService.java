@@ -98,15 +98,14 @@ public class StopRatingService {
         ordered(current, rating -> isShown(rating.object(), availabilityAt)),
         rules.tradedAt(availabilityAt).stream().sorted(FIXED_ORDER).toList(),
         Arrays.stream(RatingScale.values()).map(this::rule).toList(),
-        rules.terminalsAmong(availabilityAt).stream().sorted().toList());
+        rules.terminalsAmong(availabilityAt).stream().sorted().toList(),
+        properties.ratings().minMembers().value(),
+        properties.ratings().minMembers().distribution());
   }
 
   @NotNull
   private RatingRule rule(@NotNull RatingScale scale) {
-    return new RatingRule(
-        scale,
-        properties.ratings().halfLife().of(scale).toHours(),
-        properties.ratings().minMembers().of(scale));
+    return new RatingRule(scale, properties.ratings().halfLife().of(scale).toHours());
   }
 
   /**

@@ -26,6 +26,7 @@ import { showFrontendErrorToast } from '/js/kernel/toast.js';
 import { answerWithin } from '/js/traderoute/answer-time.js';
 import { timers } from '/js/traderoute/browser-flight.js';
 import { readOnReturn } from '/js/traderoute/flight-following.js';
+import { rateOpenFlight } from '/js/traderoute/flight-layer.js';
 import { heldDraw } from '/js/traderoute/held-draw.js';
 import { askLast, dropWish, ReadFailure } from '/js/traderoute/last-wish.js';
 import { crewCards, ownChains } from '/js/traderoute/mission-crew-card.js';
@@ -474,6 +475,7 @@ class MissionRoutesTab {
             this.panel?.ratings.refresh();
             this.panel?.view.ratings.refresh();
             this.search?.view.ratings.refresh();
+            rateOpenFlight();
         };
         hearRoutes(tabPart('tab').dataset.liveSyncTopic, {
             onOwn: (sections) => {
@@ -484,7 +486,10 @@ class MissionRoutesTab {
                 signalled();
                 rate();
             },
-            onData: refresh,
+            onData: () => {
+                refresh();
+                rateOpenFlight();
+            },
         });
     }
 }

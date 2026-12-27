@@ -108,8 +108,9 @@ requires it and duplicating it into further files spreads personal data for no g
   `trade_route_stop_rating` (the member's reports about the danger of a place, the bugs of a terminal
   and the availability of a commodity, with time and origin, no free text; a corrected report keeps the
   value it replaced until it no longer counts; other members, admins included, read only aggregates,
-  and those only while at least 3 members (availability: 2) report the object; exported, erased with
-  the account, else at the latest 120 days after the report, REQ-TRADE-117, REQ-TRADE-118,
+  and those only while at least 3 members report the object, their distribution only from 5 on; an
+  admin reset names the number of reports only from 3 members on; exported, erased with the account,
+  else at the latest 120 days after the report, REQ-TRADE-117, REQ-TRADE-118, REQ-TRADE-120,
   REQ-TRADE-123, REQ-TRADE-125),
   `trade_route_flight`, `trade_route_flight_loading` and `trade_route_flight_plan` (the one trade route
   a member flies at a time, with its progress, the traded quantities and prices and the edit steps, no
@@ -380,9 +381,8 @@ and a granted erasure request clears matching names (REQ-SEC-062).
   note and opens a route by a share code, which names nobody; with `exchange.traderoutes.write` it
   saves, renames, replaces and deletes the member's saved routes, audited with the client's id
   and without name or note. With `exchange.stopratings.read` it receives the stop ratings as
-  aggregates that name nobody, none below the minimum number of members, and the member's own
-  reports; with `exchange.stopratings.write` it
-  makes and deletes the member's own reports. With `exchange.traderoutes.fly` it reads and changes
+  aggregates that name nobody, none below 3 members and no distribution below 5, and the member's
+  own reports; with `exchange.stopratings.write` it makes and deletes the member's own reports. With `exchange.traderoutes.fly` it reads and changes
   the one route the member flies and reads and deletes entries of their flight history; the flight
   stores the client that wrote last, and no answer shows it. A report stores the client it came through; no answer
   shows it. A counter per client, member and day of the started route jobs is kept beside the

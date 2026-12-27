@@ -83,6 +83,12 @@ public record TradeRouteProperties(
   /** The highest inventory grade UEX reports, a full terminal. */
   private static final int HIGHEST_GRADE = 7;
 
+  /** The fewest members the privacy policy allows a combined value to stand for. */
+  private static final int FEWEST_FOR_VALUE = 3;
+
+  /** The fewest members the privacy policy allows a distribution to stand for. */
+  private static final int FEWEST_FOR_DISTRIBUTION = 5;
+
   /**
    * Returns the rules a price row is judged by.
    *
@@ -166,7 +172,7 @@ public record TradeRouteProperties(
    *
    * @param halfLife after which time a report weighs half
    * @param lifetimeHalfLives after how many half-lives a report stops counting
-   * @param minMembers from how many members on an aggregate is shown and counts
+   * @param minMembers from how many members on an aggregate and its distribution are shown
    * @param reportBudget how many reports a member may make within an hour on the web
    */
   public record Ratings(
@@ -214,32 +220,34 @@ public record TradeRouteProperties(
   }
 
   /**
-   * From how many members on an aggregate of each scale is shown and moves a threshold. One member
-   * alone would show what that member reported.
+   * From how many members on the parts of an aggregate are shown, the same for every scale. Fewer
+   * would come close to showing what a single member reported.
    *
-   * @param danger for the danger of a place
-   * @param bugs for the bugs of a terminal
-   * @param availability for the availability of a commodity
+   * @param value for the aggregate itself; it moves a threshold from then on as well
+   * @param distribution for the share of each value
    */
   public record MinMembers(
-      @DefaultValue("3") @Min(FEWEST_MEMBERS) int danger,
-      @DefaultValue("3") @Min(FEWEST_MEMBERS) int bugs,
-      @DefaultValue("2") @Min(FEWEST_MEMBERS) int availability) {
-
-    private static final int FEWEST_MEMBERS = 2;
+      @DefaultValue("3") @Min(FEWEST_FOR_VALUE) int value,
+      @DefaultValue("5") @Min(FEWEST_FOR_DISTRIBUTION) int distribution) {
 
     /**
-     * Picks the count of a scale.
+     * Whether members are enough for an aggregate.
      *
-     * @param scale the scale
-     * @return its least number of members
+     * @param members how many report
+     * @return {@code true} when there may be one
      */
-    public int of(@NotNull RatingScale scale) {
-      return switch (scale) {
-        case DANGER -> danger;
-        case BUGS -> bugs;
-        case AVAILABILITY -> availability;
-      };
+    public boolean allowValue(long members) {
+      return members >= value;
+    }
+
+    /**
+     * Whether members are enough for the distribution of an aggregate.
+     *
+     * @param members how many report
+     * @return {@code true} when it may be shown
+     */
+    public boolean allowDistribution(long members) {
+      return members >= distribution;
     }
   }
 

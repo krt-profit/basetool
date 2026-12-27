@@ -46,18 +46,9 @@
           "side": "PURCHASE",
           "rating": {
             "value": 85,
-            "members": 2,
+            "members": 3,
             "ageDays": 0,
-            "distribution": [
-              {
-                "value": 100,
-                "percent": 70.0
-              },
-              {
-                "value": 50,
-                "percent": 30.0
-              }
-            ]
+            "distribution": null
           }
         }
       ]

@@ -29,6 +29,7 @@ import {
 } from '/js/kernel/toast.js';
 import { heldDraw } from '/js/traderoute/held-draw.js';
 import { askLast, dropWish, tellFailure } from '/js/traderoute/last-wish.js';
+import { beginAsk } from '/js/traderoute/latest-ratings.js';
 import { isLost } from '/js/traderoute/lost-answer.js';
 import { mapUrl } from '/js/traderoute/map-route-address.js';
 import { CREW, flightActions, flightButton } from '/js/traderoute/mission-flight-part.js';
@@ -129,8 +130,6 @@ export class MissionRoutePanel {
         /** @type {'plan' | 'today'} */
         this.shown = 'plan';
         this.detail = /** @type {MissionRouteDetail | null} */ (null);
-        /** How many reads of the plan began. */
-        this.reads = 0;
         /** The read the shown plan came from, and the content version of that plan. */
         this.shownRead = { number: 0, version: 0 };
         /** @type {Map<string, Drives>} */
@@ -347,8 +346,7 @@ export class MissionRoutePanel {
     async read() {
         /** @type {MissionRouteDetail} */
         let detail;
-        this.reads += 1;
-        const number = this.reads;
+        const number = beginAsk();
         try {
             detail = await krtFetch.getJson(this.url);
         } catch (_ignored) {
@@ -415,8 +413,10 @@ export class MissionRoutePanel {
 
     /** Draws the stored plan. */
     renderPlan() {
-        const route = this.detail?.plan;
-        if (!route) return;
+        const plan = this.detail?.plan;
+        if (!plan) return;
+        this.ratings.follow(plan.stops ?? [], this.shownRead.number);
+        const route = this.ratings.complete(plan);
         const { ships = [] } = this.route();
         patchHtml(
             this.plan,
@@ -434,7 +434,6 @@ export class MissionRoutePanel {
         );
         this.maps.show(route);
         showPlaceSymbols(this.plan);
-        this.ratings.follow(route.stops ?? []);
     }
 
     /**

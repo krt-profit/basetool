@@ -41,6 +41,7 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTrade
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRouteDto.ExchangeTradeStopMarker;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeTradeRouteDto.ExchangeTradeTunnelDto;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingAggregate;
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RatingShare;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteMark;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipValues;
@@ -406,15 +407,18 @@ final class TradeRouteMapper {
    */
   @NotNull
   static ExchangeTradeRatingDto rating(@NotNull RatingAggregate rating) {
+    List<RatingShare> distribution = rating.distribution();
     return new ExchangeTradeRatingDto(
         rating.value(),
         rating.members(),
         rating.ageDays(),
-        rating.distribution().stream()
-            .map(share ->
-                new ExchangeTradeRatingDto.ExchangeTradeRatingShareDto(
-                    share.value(), share.percent()))
-            .toList());
+        distribution == null
+            ? null
+            : distribution.stream()
+                .map(share ->
+                    new ExchangeTradeRatingDto.ExchangeTradeRatingShareDto(
+                        share.value(), share.percent()))
+                .toList());
   }
 
   @NotNull

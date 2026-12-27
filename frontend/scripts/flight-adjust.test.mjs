@@ -21,9 +21,17 @@
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { combined, flight, later, load as loading, ratedFlight } from './flight-harness.mjs';
+import {
+    combined,
+    flight,
+    later,
+    load as loading,
+    ratedFlight,
+    ratingsRead,
+} from './flight-harness.mjs';
 import { FLIGHT, openFlight } from './flight-page.mjs';
 import { job } from './route-harness.mjs';
+import { READ_RATINGS } from './route-page.mjs';
 
 const JOBS = '/api/proxy/trade-routes/jobs';
 const REPLAN = `POST ${JOBS}/replan`;
@@ -70,8 +78,12 @@ test('only what follows the current stop can change', async () => {
 
 test('the timeline drops a combined rating too few members stand for by now', async () => {
     const state = flight(['a', 'b']);
-    const { tile, held, signal } = await adjust(ratedFlight(state, combined(4.25)));
+    let today = combined(4.25);
+    const { tile, held, signal } = await adjust(ratedFlight(state, today), {
+        [READ_RATINGS]: () => ratingsRead(state, today),
+    });
     assert.match(tile(0).textContent, /rating\.availability<4\|/);
+    today = null;
     held.state = ratedFlight(state, null);
     await signal();
     assert.doesNotMatch(tile(0).textContent, /rating\.availability|rating\.members/);
@@ -196,4 +208,16 @@ test('a new edit takes the reason away why the last one did not start', async ()
     answer = new Promise(() => {});
     await page.edit('pin', 3);
     assert.equal(page.notice(), '');
+});
+
+test('an edit the busy planner refuses names the reason and the wait', async () => {
+    const page = await adjust(flight(FIVE), {
+        [REPLAN]: () => ({
+            status: 503,
+            body: { code: 'TRADE_ROUTE_FAST_LANE_BUSY', detail: 'busy' },
+            headers: { 'Retry-After': '2' },
+        }),
+    });
+    await page.edit('pin', 3);
+    assert.match(page.notice(), /^status\.fastLaneBusy\S* status\.again<2/);
 });

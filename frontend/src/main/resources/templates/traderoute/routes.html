@@ -162,7 +162,7 @@
         </th:block>
 
         <th:block th:if="${activeTab == 'flights'}">
-            <p class="form-hint" data-testid="ended-flight-places"><span th:text="#{traderoute.routes.flights.places(${endedFlights.size()}, ${endedFlightLimit})}">4 von 100</span> &middot; <span th:text="#{traderoute.routes.flights.hint}">90 Tage, ohne Zeiten, nur f&uuml;r dich.</span></p>
+            <p class="form-hint" data-testid="ended-flight-places"><span th:text="#{traderoute.routes.flights.places(${endedFlights.size()}, ${endedFlightLimit})}">4 von 100</span> &middot; <span th:text="#{traderoute.routes.flights.hint}">90 Tage, nur mit dem Ende, nur f&uuml;r dich.</span></p>
             <div class="card card--flush" th:unless="${endedFlights.isEmpty()}">
                 <table class="data-table data-table--stack">
                     <thead><tr>
