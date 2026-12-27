@@ -432,6 +432,8 @@ class P4kFactoryPartImportTest {
     P4kImportResultDto applied = runs.apply(P4kTestCatalogues.fixtureBytes(), true);
 
     assertThat(items.findByP4kUuid(BRACER)).isPresent();
+    assertThat(sweep(applied).known()).isEqualTo(3);
+    assertThat(sweep(applied).vanished()).isZero();
     assertThat(sweep(preview)).isEqualTo(sweep(applied));
   }
 
@@ -449,6 +451,8 @@ class P4kFactoryPartImportTest {
     P4kImportResultDto applied = runs.apply(P4kTestCatalogues.bytes(root), true);
 
     assertThat(items.findByP4kUuid(gun)).isPresent();
+    assertThat(sweep(applied).known()).isEqualTo(1);
+    assertThat(sweep(applied).vanished()).isZero();
     assertThat(sweep(preview)).isEqualTo(sweep(applied));
   }
 
