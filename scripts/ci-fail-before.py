@@ -44,6 +44,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import io
 import os
 import re
 import shutil
@@ -55,6 +56,7 @@ import xml.etree.ElementTree as ET
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
+from unittest import mock
 
 REPO = Path(__file__).resolve().parents[1]
 
@@ -332,12 +334,18 @@ def set_aside(tree: Path, paths: list[str], merge_base: str, changes: list[Chang
 def classify(report: Path) -> str:
     """Read one test class's JUnit XML report.
 
+    A report that is missing or cannot be parsed, as when Gradle was cut while writing it, says
+    nothing about the class.
+
     :param report: the report Gradle writes for the class.
     :return: ``fails``, ``passes`` or ``inconclusive``.
     """
     if not report.is_file():
         return "inconclusive"
-    suite = ET.parse(report).getroot()
+    try:
+        suite = ET.parse(report).getroot()
+    except ET.ParseError:
+        return "inconclusive"
     tests = int(suite.get("tests", "0"))
     skipped = int(suite.get("skipped", "0"))
     failed = int(suite.get("failures", "0")) + int(suite.get("errors", "0"))
@@ -401,7 +409,10 @@ def run_tests(tree: Path, tests: list[TestClass], deadline: Deadline) -> dict[Te
             command += ["--tests", test.name]
             (reports / f"TEST-{test.name}.xml").unlink(missing_ok=True)
         print(f"$ {' '.join(command)}  (in {tree})", flush=True)
+        started = time.monotonic()
         finished = finishes(command, tree, deadline.seconds_left())
+        ending = "ended" if finished else "cut"
+        print(f":{module}:test {ending} after {time.monotonic() - started:.0f} s", flush=True)
         for test in mine:
             outcome = classify(reports / f"TEST-{test.name}.xml")
             cut = outcome == "inconclusive" and not finished
@@ -440,7 +451,15 @@ def explain(outcome: str, results: list[Result]) -> str:
         return MESSAGES[outcome]
     classes = "1 class was" if left_out == 1 else f"{left_out} classes were"
     if outcome == "fails-before":
-        return f"{MESSAGES[outcome]} That settles the verdict, so {classes} not run."
+        return f"{MESSAGES[outcome]} {classes} not run; no result of theirs could change that."
+    before = [r.before for r in results if r.head == "passes" and not r.left_out]
+    if before and set(before) == {"inconclusive"}:
+        tried = "The 1 class" if len(before) == 1 else f"None of the {len(before)} classes"
+        had = "had no result" if len(before) == 1 else "had a result"
+        return (
+            f"{tried} tried on the code before the fix {had} there, usually because the module "
+            f"does not compile without the fix. {classes} not run."
+        )
     return (
         f"The time budget ran out: {classes} not run, and no class that ran fails on the code "
         "before the fix. The verdict stays open."
@@ -688,6 +707,9 @@ def selftest() -> int:
         expect("all green classifies as passes", classify(xml) == "passes")
         xml.write_text('<testsuite tests="1" failures="0" errors="0" skipped="1"/>', "utf-8")
         expect("only skipped tests are inconclusive", classify(xml) == "inconclusive")
+        for half_written in ("", '<testsuite tests="2" failures="1"', "<testsuite><testcase>"):
+            xml.write_text(half_written, "utf-8")
+            expect(f"a report cut at {half_written!r}", classify(xml) == "inconclusive")
         expect("a missing report is inconclusive", classify(root / "none.xml") == "inconclusive")
 
     t = TestClass("m", "m/src/test/java/A.java", "A")
@@ -736,14 +758,22 @@ def selftest() -> int:
         "the summary counts the classes left out",
         "2 classes were not run" in report("inconclusive", [passed, left_out, left_out]),
     )
+    no_result = Result(t, "passes", "inconclusive")
+    untried = report("inconclusive", [no_result, no_result, left_out])
+    expect(
+        "the summary says that no class tried had a result before the fix",
+        "None of the 2 classes tried on the code before the fix had a result there" in untried
+        and "does not compile without the fix" in untried
+        and "1 class was not run" in untried,
+    )
+    expect("and does not blame the time for it", "time budget ran out" not in untried)
     expect(
         "without a class left out it does not",
         "time budget ran out" not in report("inconclusive", [Result(t, "fails", "not-run")]),
     )
-    expect(
-        "a settled verdict names the classes left out",
-        "1 class was not run" in report("fails-before", [Result(t, "passes", "fails"), left_out]),
-    )
+    decided = report("fails-before", [Result(t, "passes", "fails"), left_out])
+    expect("a decided verdict names the classes left out", "1 class was not run" in decided)
+    expect("and gives no reason that may be wrong", "settle" not in decided)
 
     now = [100.0]
     deadline = Deadline(160.0, lambda: now[0])
@@ -754,6 +784,7 @@ def selftest() -> int:
         "no limit never ends",
         Deadline.after(None).seconds_left() is None and not Deadline.after(None).is_over(),
     )
+    expect("a budget counts in minutes", (Deadline.after(45).seconds_left() or 0) > 44 * 60)
     expect(
         "no test starts after the deadline",
         run_tests(Path("no-such-tree"), [t], deadline) == {t: "not-run"},
@@ -761,6 +792,19 @@ def selftest() -> int:
     waits_forever = [sys.executable, "-c", "import threading; threading.Event().wait()"]
     expect("a command is cut when its time is up", not finishes(waits_forever, REPO, 0.1))
     expect("a command within its time finishes", finishes([sys.executable, "-c", ""], REPO, None))
+
+    with tempfile.TemporaryDirectory() as tmp:
+        stub = Path(tmp) / ("gradlew.bat" if os.name == "nt" else "gradlew")
+        stub.write_text(
+            "@for /l %%i in (1,0,2) do @rem\n" if os.name == "nt" else "#!/bin/sh\nexec sleep 60\n",
+            "utf-8",
+        )
+        stub.chmod(0o755)
+        log = io.StringIO()
+        with contextlib.redirect_stdout(log):
+            cut = run_tests(Path(tmp), [t], Deadline(1.0, lambda: 0.0))
+        expect("a class cut in the middle of its run is not run", cut == {t: "not-run"})
+        expect("a run that was cut says how long it took", "cut after" in log.getvalue())
 
     workflow = (REPO / ".github" / "workflows" / "fail-before.yml").read_text("utf-8")
     job_minutes = re.search(r"timeout-minutes: (\d+)", workflow)
@@ -794,6 +838,9 @@ def selftest() -> int:
         test_file.write_text("test", "utf-8")
         for name in ("BTest", "CTest"):
             test_file.with_name(f"{name}.java").write_text("test", "utf-8")
+        packaged = test_file.parent / "a" / "PackagedTest.java"
+        packaged.parent.mkdir()
+        packaged.write_text("class PackagedTest {}", "utf-8")
         git("add", "-A", cwd=repo)
         git("commit", "-q", "-m", "fix", cwd=repo)
         head = git("rev-parse", "HEAD", cwd=repo).strip()
@@ -896,20 +943,30 @@ def selftest() -> int:
             "a scratch tree git cannot remove does not cost the result",
             [r.head for r in spoiled] == ["fails"] * len(classes),
         )
+
+        summary = Path(tmp) / "summary.md"
+        arguments = ["--base", base, "--head", head, "--title", "fix: a", "--budget-minutes", "0"]
+        with (
+            mock.patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": str(summary)}),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            code = run(parse(arguments), repo)
+        expect(
+            "a check whose time is up still ends with a summary",
+            code == 0 and "1 class was not run" in summary.read_text("utf-8"),
+        )
         shutil.rmtree(repo, ignore_errors=True)
 
     print("selftest: FAILED" if failures else "selftest: passed")
     return 1 if failures else 0
 
 
-def main(argv: list[str]) -> int:
-    """Parse the arguments and run the check or its self-test.
+def parse(argv: list[str]) -> argparse.Namespace:
+    """Parse the arguments of a check.
 
     :param argv: the command-line arguments.
-    :return: the exit code.
+    :return: the parsed arguments.
     """
-    if "--selftest" in argv:
-        return selftest()
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--base", required=True, help="the pull request's base commit")
     parser.add_argument("--head", required=True, help="the pull request's head commit")
@@ -918,7 +975,10 @@ def main(argv: list[str]) -> int:
     parser.add_argument(
         "--budget-minutes",
         type=float,
-        help="stop running tests this long after the start; without it there is no limit",
+        help=(
+            "stop running tests this long after the start; without it there is no limit. On "
+            "Windows the build that is running then goes on in the background until it ends"
+        ),
     )
     parser.add_argument("--detect", action="store_true", help="only say whether it is a fix")
     parser.add_argument(
@@ -929,7 +989,18 @@ def main(argv: list[str]) -> int:
     parser.add_argument(
         "--enforce", action="store_true", help="exit 1 when every test passes before the fix"
     )
-    return run(parser.parse_args(argv), REPO)
+    return parser.parse_args(argv)
+
+
+def main(argv: list[str]) -> int:
+    """Parse the arguments and run the check or its self-test.
+
+    :param argv: the command-line arguments.
+    :return: the exit code.
+    """
+    if "--selftest" in argv:
+        return selftest()
+    return run(parse(argv), REPO)
 
 
 if __name__ == "__main__":

@@ -84,8 +84,10 @@ seconds each, and its job reached the timeout of 60 minutes without a verdict or
    the job's 60 minutes; the self-test keeps at least ten minutes between the two. Without the
    option, as in a local run, there is no limit.
 3. **A class left out is `not-run` and proves nothing.** While one is left out and none has failed
-   before the fix, the verdict is `inconclusive`, never `passes-before`, and the summary names the
-   budget as the reason.
+   before the fix, the verdict is `inconclusive`, never `passes-before`. The summary names the
+   budget as the reason, unless no class tried had a result before the fix: then it says that,
+   because more time would not have helped those classes. A report that Gradle was still writing
+   when it was cut counts as no result.
 4. **A scratch worktree that cannot be removed is reported and does not cost the verdict**, because
    an ended build can still hold files in it for a moment.
 
