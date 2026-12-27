@@ -967,10 +967,17 @@ const loadGlobe = () =>
     await page.click('starmap-list', { mapId: 'lorville' });
     assert.equal(heading.textContent, 'good.places.SELL4', 'a choice leaves the list');
 
+    const busy = () => page.element('starmap-list').getAttribute('aria-busy');
+    assert.equal(busy(), 'false');
     reads.length = 0;
-    answer = () => Promise.reject(new Error('down'));
+    let refuse;
+    answer = () => new Promise((_, reject) => (refuse = reject));
     await page.turn('BUY');
     assert.deepEqual(reads, ['commodity?id=g1&side=BUY']);
+    assert.equal(busy(), 'true', 'the list is marked while the prices are read');
+    refuse(new Error('down'));
+    await page.rest();
+    assert.equal(busy(), 'false');
     const alerts = page.element('starmap-alerts');
     assert.match(alerts.markup, /failedgood\.searchGold[^]*data-map-retry="good"/);
     assert.equal(listed().length, 4, 'a failed read keeps the last state');
@@ -1269,7 +1276,14 @@ const loadGlobe = () =>
     assert.equal(prices(), askedPrices + 1, 'a price sync reads them again');
     assert.match(body.markup, /data-map-id="derelict"/, 'a failed read keeps the last prices');
     assert.match(body.markup, /details\.failed[^]*data-area-retry/);
+    let answerOffers;
+    readOffers = () => new Promise((resolve) => (answerOffers = resolve));
+    await page.price('commodity:s2', 'Copper');
+    assert.equal(body.getAttribute('aria-busy'), 'true', 'marked while the prices are read');
+    answerOffers({ name: 'Copper', offers: [] });
+    readOffers = () => Promise.reject(new Error('down'));
     await page.price('commodity:s1', 'Silver');
+    assert.equal(body.getAttribute('aria-busy'), 'false');
     assert.match(body.markup, /area\.pricesSilver/);
     assert.doesNotMatch(
         body.markup,

@@ -39,8 +39,8 @@ const PAGE = `
      data-label-unsorted="Unsortiert" data-label-spread="Spanne"
      data-label-last-both="Zuletzt: Verkauf {0}, Einkauf {1}"
      data-label-last-sell="Zuletzt: Verkauf {0}" data-label-last-buy="Zuletzt: Einkauf {0}"></div>
-<div id="tableContainer"><div id="matrixScroll" class="scroller"><table id="matrixTable"><colgroup id="matrixColgroup"></colgroup>
-<thead id="matrixHead"></thead><tbody id="matrixBody"></tbody></table></div></div>
+<div id="matrixResult" aria-busy="true"><div id="tableContainer"><div id="matrixScroll" class="scroller"><table id="matrixTable"><colgroup id="matrixColgroup"></colgroup>
+<thead id="matrixHead"></thead><tbody id="matrixBody"></tbody></table></div></div></div>
 <div id="matrixCellHint" class="scu-hint__bubble"></div>`;
 
 const TERMINALS = ['A', 'B', 'C'].map((name) => ({ name, starSystemName: 'Stanton' }));
@@ -321,6 +321,19 @@ const textOf = (element, selector) => element.querySelector(selector)?.textConte
     assert.ok(bubble.matches('.is-open'));
     document.dispatchEvent({ type: 'keydown', key: 'Escape' });
     assert.ok(!bubble.matches('.is-open'), 'Escape closes a hovered hint too');
+}
+
+{
+    let answer;
+    const { document } = await open(new Promise((resolve) => (answer = resolve)));
+    const busy = () => document.getElementById('matrixResult').getAttribute('aria-busy');
+    assert.equal(busy(), 'true', 'the table is marked while it is read');
+    answer(GRID);
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(busy(), 'false');
+    const failed = Promise.reject(new Error('down'));
+    const { document: page } = await open(failed);
+    assert.equal(page.getElementById('matrixResult').getAttribute('aria-busy'), 'false');
 }
 
 console.log('materials-matrix: all assertions passed');

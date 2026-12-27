@@ -80,6 +80,7 @@ function initMaterialsMatrix() {
     const table = document.getElementById('matrixTable');
     const hintBubble = document.getElementById('matrixCellHint');
     const loading = document.getElementById('matrixLoading');
+    const result = document.getElementById('matrixResult');
     const errorBox = document.getElementById('matrixError');
     const emptyBox = document.getElementById('matrixEmpty');
     const chipBox = document.getElementById('mtxActiveChips');
@@ -205,9 +206,15 @@ function initMaterialsMatrix() {
         }
     }
 
+    /** @param {boolean} busy whether the table is being read (REQ-UI-009) */
+    function markBusy(busy) {
+        result?.setAttribute('aria-busy', String(busy));
+    }
+
     /** Fetches the grid for the current filter selection; a newer request wins. */
     function fetchGrid() {
         const token = ++fetchToken;
+        markBusy(true);
         krtFetch
             .getJson(DATA_URL + buildFilterQuery())
             .then((data) => {
@@ -221,6 +228,7 @@ function initMaterialsMatrix() {
                 show(loading, false);
                 show(errorBox, false);
                 render();
+                markBusy(false);
             })
             .catch(() => {
                 if (token !== fetchToken) {
@@ -231,6 +239,7 @@ function initMaterialsMatrix() {
                 show(tableCard, false);
                 show(emptyBox, false);
                 show(errorBox, true);
+                markBusy(false);
             });
     }
 
