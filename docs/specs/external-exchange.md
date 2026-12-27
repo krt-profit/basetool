@@ -3024,6 +3024,8 @@ audited.
 - [x] Recent activity: each client's last ten writes to the member's data, newest first, named by
   blueprint, material or item, or ship type, undone ones marked. *`ConnectedAppsControllerTest`,
   `ConnectedAppsPageControllerMvcTest`.*
+- [x] Every action of the change log has a name of its own in both languages, the writes to a unit's
+  shared stock included. *`ExchangeActivityActionMessageCoverageTest`.*
 - [x] The end-to-end run: a client connects through the device grant, syncs a blueprint and a
   stock lot, and the member sees it with its installation, the „Neu" highlight and its activity,
   undoes both writes and disconnects it in place, after which the gateway answers `401
