@@ -69,7 +69,7 @@ import org.springframework.web.context.request.RequestContextHolder;
  */
 class ListenerAndObserverRulesTest {
 
-  private static final JavaClasses PRODUCTION = ModuleSubjects.importBackendMainClasses();
+  private final JavaClasses production = ModuleSubjects.importBackendMainClasses();
 
   private static final JavaClasses FIXTURES =
       new ClassFileImporter().importPackagesOf(ListenerAndObserverFixtures.class);
@@ -122,7 +122,7 @@ class ListenerAndObserverRulesTest {
   @Test
   @DisplayName("no after-commit or asynchronous method records an audit row")
   void noAfterCommitOrAsyncMethodRecordsAudit() {
-    List<JavaMethod> selected = afterCommitOrAsyncMethods(PRODUCTION);
+    List<JavaMethod> selected = afterCommitOrAsyncMethods(production);
     assertThat(selected)
         .as("after-commit and asynchronous methods (an emptied selection would pass vacuously)")
         .hasSizeGreaterThanOrEqualTo(AFTER_COMMIT_OR_ASYNC_FLOOR);
@@ -139,7 +139,7 @@ class ListenerAndObserverRulesTest {
   @Test
   @DisplayName("no listener reads the request-bound scope or security context")
   void noListenerReadsTheRequest() {
-    List<JavaMethod> selected = listenerMethods(PRODUCTION);
+    List<JavaMethod> selected = listenerMethods(production);
     assertThat(selected)
         .as("listener methods (an emptied selection would pass vacuously)")
         .hasSizeGreaterThanOrEqualTo(LISTENER_FLOOR);
@@ -156,7 +156,7 @@ class ListenerAndObserverRulesTest {
   @Test
   @DisplayName("every observer-named interface carries the observer SPI marker")
   void everyObserverInterfaceIsMarked() {
-    assertThat(unmarkedObserverInterfaces(PRODUCTION))
+    assertThat(unmarkedObserverInterfaces(production))
         .as("interfaces named *Observer without @ObserverSpi")
         .isEmpty();
   }
@@ -164,10 +164,10 @@ class ListenerAndObserverRulesTest {
   @Test
   @DisplayName("every observer SPI implementation is MANDATORY")
   void everyObserverImplementationIsMandatory() {
-    assertThat(observerSpis(PRODUCTION))
+    assertThat(observerSpis(production))
         .as("observer SPIs")
         .hasSizeGreaterThanOrEqualTo(OBSERVER_SPI_FLOOR);
-    assertThat(nonMandatoryObserverMethods(PRODUCTION))
+    assertThat(nonMandatoryObserverMethods(production))
         .as(
             """
             Observer SPI implementations that do not join the caller's transaction. An observer \

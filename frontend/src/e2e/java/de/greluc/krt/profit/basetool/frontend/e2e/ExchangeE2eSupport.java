@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.frontend.e2e;
 
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
 import static org.awaitility.Awaitility.await;
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -71,6 +72,59 @@ final class ExchangeE2eSupport {
           "exchange.blueprints.write",
           "exchange.stock.read",
           "exchange.stock.write");
+
+  /** The width of the phone a member approves a device login on. */
+  static final int PHONE_WIDTH = 360;
+
+  /** The height of the phone a member approves a device login on. */
+  static final int PHONE_HEIGHT = 640;
+
+  /** The width of the PC window the consent page is measured in as well. */
+  private static final int DESKTOP_WIDTH = 1280;
+
+  /** The height of the PC window the consent page is measured in as well. */
+  private static final int DESKTOP_HEIGHT = 720;
+
+  /**
+   * The height of the low PC window the sign-in page is measured in: the realm's sign-in button
+   * leaves it when the page keeps its full spacing.
+   */
+  private static final int LOW_WINDOW_HEIGHT = 540;
+
+  /**
+   * Tells whether a member can bring the first match of a selector into view: it starts below the
+   * page's top edge, and nothing clips or covers its centre once the window is scrolled to it.
+   */
+  private static final String REACHABLE =
+      """
+      selector => {
+        const element = document.querySelector(selector);
+        const before = element.getBoundingClientRect();
+        const top = before.top + window.scrollY;
+        window.scrollTo(0, top + before.height / 2 - window.innerHeight / 2);
+        const box = element.getBoundingClientRect();
+        const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+        window.scrollTo(0, 0);
+        return top >= 0 && element.contains(hit);
+      }
+      """;
+
+  /** Tells whether the page keeps the window's width when its heading is one very long word. */
+  private static final String LONG_HEADING_FITS =
+      """
+      () => {
+        const heading = document.querySelector("h1");
+        const text = heading.textContent;
+        heading.textContent = "W".repeat(60);
+        const root = document.documentElement;
+        const fits = root.scrollWidth <= root.clientWidth;
+        heading.textContent = text;
+        return fits;
+      }
+      """;
+
+  /** The text colour of the login theme on its boxes. */
+  private static final String CONSENT_TEXT_COLOR = "rgb(215, 218, 222)";
 
   /** The canonical IRIDIUM Squadron every exchange member is homed in. */
   static final String IRIDIUM_SQUADRON_ID = "00000000-0000-0000-0000-000000000001";
@@ -149,9 +203,10 @@ final class ExchangeE2eSupport {
    * verification page, types the user code, signs in and grants the consent, until neither a login
    * form, a code form nor a consent form is left (REQ-XCH-005, REQ-XCH-027).
    *
-   * <p>Asserts that the code page shows the phishing warning and that the consent page shows its
-   * warning and exactly this login's user code, that both pages were reached, and that the success
-   * page offers the way to the Basetool and the close-tab button.
+   * <p>Asserts that the sign-in page is in view, that the code page shows the phishing warning and
+   * that the consent page shows its warning and exactly this login's user code, that both pages
+   * were reached, and that the success page offers the way to the Basetool and the close-tab
+   * button.
    *
    * @param browser the browser
    * @param login the started device login, whose bare verification page and user code are used
@@ -161,7 +216,10 @@ final class ExchangeE2eSupport {
   static void approveOnTheDevicePage(
       Browser browser, ExchangeTestClient.DeviceLogin login, String member, String password) {
     try (BrowserContext context =
-        browser.newContext(new Browser.NewContextOptions().setIgnoreHTTPSErrors(true))) {
+        browser.newContext(
+            new Browser.NewContextOptions()
+                .setIgnoreHTTPSErrors(true)
+                .setViewportSize(PHONE_WIDTH, PHONE_HEIGHT))) {
       Page page = context.newPage();
       try {
         page.navigate(login.verificationUri());
@@ -175,14 +233,19 @@ final class ExchangeE2eSupport {
           if (accept.count() > 0) {
             assertThat(page.locator("#krt-device-consent-warning")).isVisible();
             assertThat(page.locator("#krt-device-user-code")).hasText(login.userCode());
+            assertConsentReadable(page);
+            page.setViewportSize(DESKTOP_WIDTH, DESKTOP_HEIGHT);
+            assertConsentReadable(page);
             consentPageSeen = true;
             accept.click();
             detached(accept);
           } else if (passwordField.count() > 0) {
+            assertSignInInView(page);
             E2eSupport.submitKeycloakLogin(page, member, password);
             detached(passwordField);
           } else if (userCode.count() > 0) {
             assertThat(page.locator("#krt-device-phishing-warning")).isVisible();
+            assertReachable(page, "#krt-device-phishing-warning");
             userCode.fill(login.userCode());
             codePageSeen = true;
             page.locator("#kc-user-verify-device-user-code-form input[type='submit']").click();
@@ -202,6 +265,68 @@ final class ExchangeE2eSupport {
         throw failure;
       }
     }
+  }
+
+  /**
+   * Fails when the title of the sign-in page cannot be brought into view on a phone or in a low PC
+   * window, or when the sign-in button of the low window needs scrolling (REQ-SEC-066). Leaves the
+   * page in the phone's size.
+   *
+   * @param page the sign-in page, without a message
+   */
+  private static void assertSignInInView(Page page) {
+    assertReachable(page, "#kc-page-title");
+    page.setViewportSize(DESKTOP_WIDTH, LOW_WINDOW_HEIGHT);
+    assertAll(
+        () -> assertReachable(page, "#kc-page-title"),
+        () ->
+            assertTrue(
+                E2eSupport.isKeycloakSubmitInWindow(page),
+                "the sign-in button is in view without scrolling"));
+    page.setViewportSize(PHONE_WIDTH, PHONE_HEIGHT);
+  }
+
+  /**
+   * Fails when a member cannot bring the heading that names the application, the warning or the
+   * code into view, when the language switch covers the heading, when the page is wider than the
+   * window, also with a very long name, or when the warning is dimmer than the rest of the page.
+   *
+   * @param page the consent page
+   */
+  private static void assertConsentReadable(Page page) {
+    assertAll(
+        () -> assertReachable(page, "h1"),
+        () -> assertReachable(page, "#krt-device-consent-warning"),
+        () -> assertReachable(page, "#krt-device-user-code"),
+        () ->
+            assertEquals(
+                Boolean.TRUE,
+                page.evaluate(
+                    "() => { const heading = document.querySelector('h1').getBoundingClientRect();"
+                        + " const locale = document.querySelector('#kc-locale')"
+                        + ".getBoundingClientRect(); return locale.bottom <= heading.top; }"),
+                "the language switch leaves the application's name uncovered"),
+        () ->
+            assertThat(page.locator("#krt-device-consent-warning p").first())
+                .hasCSS("color", CONSENT_TEXT_COLOR),
+        () ->
+            assertEquals(
+                Boolean.TRUE,
+                page.evaluate(
+                    "document.documentElement.scrollWidth <= document.documentElement.clientWidth"),
+                "the consent page does not scroll sideways"),
+        () ->
+            assertEquals(
+                Boolean.TRUE,
+                page.evaluate(LONG_HEADING_FITS),
+                "a very long application name wraps"));
+  }
+
+  private static void assertReachable(Page page, String selector) {
+    assertEquals(
+        Boolean.TRUE,
+        page.evaluate(REACHABLE, selector),
+        () -> selector + " can be scrolled into view and is neither clipped nor covered");
   }
 
   /**

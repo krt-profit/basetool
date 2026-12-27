@@ -50,7 +50,7 @@ import org.junit.jupiter.params.provider.ValueSource;
  */
 class TradeRouteArchitectureTest {
 
-  private static final JavaClasses PRODUCTION = ModuleSubjects.importBackendMainClasses();
+  private final JavaClasses production = ModuleSubjects.importBackendMainClasses();
 
   private static final JavaClasses FIXTURES =
       new ClassFileImporter().importPackagesOf(TradeRouteFixtures.class);
@@ -78,8 +78,8 @@ class TradeRouteArchitectureTest {
   @DisplayName(
       "the engine core depends on the JDK, the request vocabulary, the solver and itself only")
   void theEngineCoreKnowsNoFramework() {
-    assertThat(PRODUCTION.that(ENGINE_CORE)).isNotEmpty();
-    frameworkFree(ENGINE_CORE).check(PRODUCTION);
+    assertThat(production.that(ENGINE_CORE)).isNotEmpty();
+    frameworkFree(ENGINE_CORE).check(production);
   }
 
   @Test
@@ -92,14 +92,14 @@ class TradeRouteArchitectureTest {
             .dependOnClassesThat(SOLVER)
             .because("the class keeps ojAlgo off a system library (ADR-0472)");
 
-    rule.check(PRODUCTION);
+    rule.check(production);
   }
 
   @Test
   @DisplayName("no code path of the trade-route module reaches the UEX client")
   void noRouteCodeReachesTheUexClient() {
-    assertThat(PRODUCTION.that(ROUTE_CODE)).isNotEmpty();
-    withoutUexClient(ROUTE_CODE).check(PRODUCTION);
+    assertThat(production.that(ROUTE_CODE)).isNotEmpty();
+    withoutUexClient(ROUTE_CODE).check(production);
   }
 
   @ParameterizedTest

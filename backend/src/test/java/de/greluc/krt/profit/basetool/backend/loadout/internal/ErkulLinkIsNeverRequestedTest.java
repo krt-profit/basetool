@@ -38,7 +38,7 @@ class ErkulLinkIsNeverRequestedTest {
 
   private static final String LOADOUT = "de.greluc.krt.profit.basetool.backend.loadout..";
 
-  private static final JavaClasses PRODUCTION = ModuleSubjects.importBackendMainClasses();
+  private final JavaClasses production = ModuleSubjects.importBackendMainClasses();
 
   @Test
   void theLoadoutModule_opensNoConnection() {
@@ -56,7 +56,7 @@ class ErkulLinkIsNeverRequestedTest {
         .orShould()
         .dependOnClassesThat()
         .belongToAnyOf(URL.class, URLConnection.class, HttpURLConnection.class, Socket.class)
-        .check(PRODUCTION);
+        .check(production);
   }
 
   @Test
@@ -68,6 +68,6 @@ class ErkulLinkIsNeverRequestedTest {
         .callMethod(Loadout.class, "getErkulUrl")
         .orShould()
         .callMethod(LoadoutDto.class, "erkulUrl")
-        .check(PRODUCTION);
+        .check(production);
   }
 }

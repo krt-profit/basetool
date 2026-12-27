@@ -53,7 +53,7 @@ import org.junit.jupiter.api.Test;
  */
 class P4kRunViewArchitectureTest {
 
-  private static final JavaClasses PRODUCTION = ModuleSubjects.importBackendMainClasses();
+  private final JavaClasses production = ModuleSubjects.importBackendMainClasses();
 
   private static final String STEPS = ModuleSubjects.BACKEND_PACKAGE + ".catalogue.internal";
 
@@ -115,7 +115,7 @@ class P4kRunViewArchitectureTest {
     Map<String, Integer> listed = listed();
     Set<String> steps =
         ENTRIES.stream().map(name -> STEPS + "." + name).collect(Collectors.toUnmodifiableSet());
-    Map<String, Integer> reads = directReads(PRODUCTION, steps);
+    Map<String, Integer> reads = directReads(production, steps);
 
     assertThat(reads).isNotEmpty();
     assertThat(reads)

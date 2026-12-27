@@ -19,13 +19,13 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue;
 
+import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAPackage;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.JavaClass;
-import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.domain.JavaField;
-import com.tngtech.archunit.core.importer.ClassFileImporter;
-import com.tngtech.archunit.core.importer.ImportOption;
+import de.greluc.krt.profit.basetool.backend.architecture.ModuleSubjects;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kTestCatalogues;
 import de.greluc.krt.profit.basetool.backend.kernel.GameMedia;
 import de.greluc.krt.profit.basetool.backend.kernel.GameText;
@@ -50,11 +50,9 @@ import tools.jackson.databind.json.JsonMapper;
  */
 class GameTextClassificationTest {
 
-  /** The catalogue's classes, main sources only. */
-  private static final JavaClasses CATALOGUE =
-      new ClassFileImporter()
-          .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
-          .importPackages("de.greluc.krt.profit.basetool.backend.catalogue");
+  /** Selects the catalogue module's classes. */
+  private static final DescribedPredicate<JavaClass> CATALOGUE =
+      resideInAPackage("de.greluc.krt.profit.basetool.backend.catalogue..");
 
   /**
    * The vendored reduced catalogue schema; its provenance is in {@code p4k/README.md} beside it.
@@ -455,7 +453,7 @@ class GameTextClassificationTest {
    * @return the fields
    */
   private static @NotNull List<JavaField> entityFields() {
-    return CATALOGUE.stream()
+    return ModuleSubjects.importBackendMainClasses().that(CATALOGUE).stream()
         .filter(
             type -> type.isAnnotatedWith(Entity.class) || type.isAnnotatedWith(Embeddable.class))
         .map(JavaClass::getFields)

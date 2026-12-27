@@ -4587,6 +4587,10 @@ routes, shares and reports · **Enforced by (the web pages):** `TradeRoutePageGa
 - [x] With the switch off the price job still runs and stores prices, and no snapshot is built.
 - [x] Switching on builds a snapshot before the first route job runs.
 
+**Enforced by:** `UexCommodityPriceRunIntegrationTest#thePriceJobStoresPricesWhileTheRouteToolIsOff`,
+`RouteDataKeeperTest#nothingIsBuiltByAChangeOrTheCheckWhileTheToolIsOff`,
+`RouteDataKeeperTest#theCheckBuildsTheFirstDataOnceTheToolIsOn`
+
 ### Audit
 
 These rules are the trade-route part of REQ-AUDIT-001's coverage list

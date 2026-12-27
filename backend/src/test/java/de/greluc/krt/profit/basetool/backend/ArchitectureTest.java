@@ -330,7 +330,7 @@ import org.springframework.web.bind.annotation.RestController;
 class ArchitectureTest {
 
   /** The backend's production classes; test sources, the fixtures included, are not imported. */
-  static final JavaClasses CLASSES = ModuleSubjects.importBackendMainClasses();
+  private final JavaClasses classes = ModuleSubjects.importBackendMainClasses();
 
   /** The backend's root package, derived from the application class. */
   static final String ROOT_PACKAGE = BackendApplication.class.getPackageName();
@@ -899,7 +899,7 @@ class ArchitectureTest {
   @Test
   void serviceLayerShouldNotReachIntoSecurityContext() {
     assertClassFloor("serviceLayerShouldNotReachIntoSecurityContext", serviceSelection(), 481);
-    serviceLayerShouldNotReachIntoSecurityContextRule(serviceSelection()).check(CLASSES);
+    serviceLayerShouldNotReachIntoSecurityContextRule(serviceSelection()).check(classes);
   }
 
   static DescribedPredicate<JavaClass> serviceSelection() {
@@ -928,7 +928,7 @@ class ArchitectureTest {
   @Test
   void controllerLayerShouldNotReachIntoSecurityContext() {
     assertClassFloor("controllerLayerShouldNotReachIntoSecurityContext", CONTROLLER_CODE, 104);
-    controllerLayerShouldNotReachIntoSecurityContextRule().check(CLASSES);
+    controllerLayerShouldNotReachIntoSecurityContextRule().check(classes);
   }
 
   static ArchRule controllerLayerShouldNotReachIntoSecurityContextRule() {
@@ -950,7 +950,7 @@ class ArchitectureTest {
         "identityMustBeReadThroughTheSeamNotTheAuthenticationType",
         selection,
         WHOLE_BACKEND_FLOOR - 2);
-    identityMustBeReadThroughTheSeamRule(selection).check(CLASSES);
+    identityMustBeReadThroughTheSeamRule(selection).check(classes);
   }
 
   static DescribedPredicate<JavaClass> outsideTheAuthenticationSeam() {
@@ -976,7 +976,7 @@ class ArchitectureTest {
   @Test
   void mapperLayerShouldNotReachIntoSecurityContext() {
     assertClassFloor("mapperLayerShouldNotReachIntoSecurityContext", MAPPER_CODE, 91);
-    mapperLayerShouldNotReachIntoSecurityContextRule().check(CLASSES);
+    mapperLayerShouldNotReachIntoSecurityContextRule().check(classes);
   }
 
   static ArchRule mapperLayerShouldNotReachIntoSecurityContextRule() {
@@ -994,7 +994,7 @@ class ArchitectureTest {
   @Test
   void noFieldIsAutowired() {
     assertFieldFloor("noFieldIsAutowired", INSTANCE_FIELDS, 8724);
-    noFieldIsAutowiredRule().check(CLASSES);
+    noFieldIsAutowiredRule().check(classes);
   }
 
   /** Every non-static field, the population a field injection could hide in. */
@@ -1017,7 +1017,7 @@ class ArchitectureTest {
   void controllerMethodsShouldNotReturnJpaEntities() {
     DescribedPredicate<JavaMethod> selection = publicMethodsOf(CONTROLLER_CODE);
     assertMethodFloor("controllerMethodsShouldNotReturnJpaEntities", selection, 708);
-    controllerMethodsShouldNotReturnJpaEntitiesRule(selection).check(CLASSES);
+    controllerMethodsShouldNotReturnJpaEntitiesRule(selection).check(classes);
   }
 
   static ArchRule controllerMethodsShouldNotReturnJpaEntitiesRule(
@@ -1036,7 +1036,7 @@ class ArchitectureTest {
   @Test
   void toOneAssociationsAreDeclaredLazy() {
     assertFieldFloor("toOneAssociationsAreDeclaredLazy", TO_ONE_ASSOCIATIONS, 146);
-    toOneAssociationsAreDeclaredLazyRule().check(CLASSES);
+    toOneAssociationsAreDeclaredLazyRule().check(classes);
   }
 
   /** Fields mapping a {@code @ManyToOne} or {@code @OneToOne} association. */
@@ -1057,7 +1057,7 @@ class ArchitectureTest {
   @Test
   void toManyAssociationsAreNeverFetchedEagerly() {
     assertFieldFloor("toManyAssociationsAreNeverFetchedEagerly", TO_MANY_ASSOCIATIONS, 33);
-    toManyAssociationsAreNeverFetchedEagerlyRule().check(CLASSES);
+    toManyAssociationsAreNeverFetchedEagerlyRule().check(classes);
   }
 
   /** Fields mapping a {@code @OneToMany} or {@code @ManyToMany} association. */
@@ -1081,7 +1081,7 @@ class ArchitectureTest {
         "associationsAreNeverTypedToAnOrgUnitSubclass",
         TO_ONE_ASSOCIATIONS.or(TO_MANY_ASSOCIATIONS),
         179);
-    associationsAreNeverTypedToAnOrgUnitSubclassRule().check(CLASSES);
+    associationsAreNeverTypedToAnOrgUnitSubclassRule().check(classes);
   }
 
   static ArchRule associationsAreNeverTypedToAnOrgUnitSubclassRule() {
@@ -1097,7 +1097,7 @@ class ArchitectureTest {
   @Test
   void controllersMustNotInjectTheLazyMembershipMapper() {
     assertClassFloor("controllersMustNotInjectTheLazyMembershipMapper", CONTROLLER_CODE, 99);
-    controllersMustNotInjectRule(OrgUnitMembershipMapper.class).check(CLASSES);
+    controllersMustNotInjectRule(OrgUnitMembershipMapper.class).check(classes);
   }
 
   static ArchRule controllersMustNotInjectRule(Class<?> lazyMapper) {
@@ -1118,7 +1118,7 @@ class ArchitectureTest {
   void everyRestControllerShouldDeclareAtLeastOneAuthorisationAnnotation() {
     assertClassFloor(
         "everyRestControllerShouldDeclareAtLeastOneAuthorisationAnnotation", WEB_CONTROLLERS, 99);
-    everyRestControllerShouldDeclareAnAuthorisationAnnotationRule().check(CLASSES);
+    everyRestControllerShouldDeclareAnAuthorisationAnnotationRule().check(classes);
   }
 
   static ArchRule everyRestControllerShouldDeclareAnAuthorisationAnnotationRule() {
@@ -1136,7 +1136,7 @@ class ArchitectureTest {
   void permitAllIsDeclaredOnlyOnThePublicEndpoints() {
     assertClassFloor("permitAllIsDeclaredOnlyOnThePublicEndpoints", CONTROLLER_CODE, 99);
     List<String> declarations =
-        CLASSES.stream()
+        classes.stream()
             .filter(CONTROLLER_CODE)
             .flatMap(c -> permitAllDeclarations(c).stream())
             .toList();
@@ -1150,7 +1150,7 @@ class ArchitectureTest {
           .anyMatch(d ->
               d.startsWith(allowed.getDeclaringClass().getName() + "." + allowed.getName() + "("));
     }
-    permitAllRule(PERMIT_ALL_ALLOWED_METHODS, PERMIT_ALL_ALLOWED_CONTROLLERS).check(CLASSES);
+    permitAllRule(PERMIT_ALL_ALLOWED_METHODS, PERMIT_ALL_ALLOWED_CONTROLLERS).check(classes);
   }
 
   static ArchRule permitAllRule(Set<Method> allowedMethods, Set<Class<?>> allowedControllers) {
@@ -1175,7 +1175,7 @@ class ArchitectureTest {
             "Every read endpoint must carry an explicit @PreAuthorize (method- or class-level)."
                 + " REQ-SEC-052 leaves the URL matrix naming only the public surface, so a read"
                 + " without a gate of its own is protected by nothing that lives next to it.")
-        .check(CLASSES);
+        .check(classes);
   }
 
   static ArchRule endpointsMustDeclareAnAuthorisationAnnotationRule(
@@ -1189,7 +1189,7 @@ class ArchitectureTest {
         bankSettingsMutations(
             OrgUnitBankSettingsService.class, OrgUnitBankAccountSettingsDto.class);
     assertMethodFloor("orgUnitBankSettingsMutationsMustCallAnAuthorizationHelper", selection, 15);
-    orgUnitBankSettingsMutationsRule(selection).check(CLASSES);
+    orgUnitBankSettingsMutationsRule(selection).check(classes);
   }
 
   static DescribedPredicate<JavaMethod> bankSettingsMutations(
@@ -1218,7 +1218,7 @@ class ArchitectureTest {
     assertClassFloor("controllerLayerShouldNotDependOnRepositoryLayer", CONTROLLER_CODE, 99);
     assertClassFloor(
         "controllerLayerShouldNotDependOnRepositoryLayer (targets)", REPOSITORY_CODE, 107);
-    controllerLayerShouldNotDependOnRepositoryLayerRule().check(CLASSES);
+    controllerLayerShouldNotDependOnRepositoryLayerRule().check(classes);
   }
 
   static ArchRule controllerLayerShouldNotDependOnRepositoryLayerRule() {
@@ -1237,7 +1237,7 @@ class ArchitectureTest {
     assertClassFloor("controllerLayerMustNotWriteAuditRowsDirectly", CONTROLLER_CODE, 99);
     controllerLayerMustNotWriteAuditRowsDirectlyRule(
             AuditRecorder.class, AuditService.class, BankAuditService.class)
-        .check(CLASSES);
+        .check(classes);
   }
 
   static ArchRule controllerLayerMustNotWriteAuditRowsDirectlyRule(Class<?>... auditServices) {
@@ -1281,7 +1281,7 @@ class ArchitectureTest {
 
   @Test
   void onlyTheUnitOverviewsReadTheWidenedScope() {
-    assertThat(readersOfTheWidenedScope(CLASSES, RequestScopeResolver.class))
+    assertThat(readersOfTheWidenedScope(classes, RequestScopeResolver.class))
         .as("classes that read the widened scope")
         .containsExactlyInAnyOrderElementsOf(
             WIDENED_SCOPE_READERS.stream().map(Class::getName).toList());
@@ -1310,7 +1310,7 @@ class ArchitectureTest {
   void everyExchangeControllerMethodCarriesTheExchangeGate() {
     DescribedPredicate<JavaMethod> selection = publicMethodsOf(EXCHANGE_RELAY_CONTROLLERS);
     assertMethodFloor("everyExchangeControllerMethodCarriesTheExchangeGate", selection, 14);
-    everyExchangeControllerMethodCarriesTheExchangeGateRule(selection).check(CLASSES);
+    everyExchangeControllerMethodCarriesTheExchangeGateRule(selection).check(classes);
   }
 
   static ArchRule everyExchangeControllerMethodCarriesTheExchangeGateRule(
@@ -1336,7 +1336,7 @@ class ArchitectureTest {
   void exchangeControllersCallExchangeServicesOnly() {
     DescribedPredicate<JavaClass> selection = EXCHANGE_RELAY_CONTROLLERS;
     assertClassFloor("exchangeControllersCallExchangeServicesOnly", selection, 8);
-    exchangeControllersCallExchangeServicesOnlyRule(selection).check(CLASSES);
+    exchangeControllersCallExchangeServicesOnlyRule(selection).check(classes);
   }
 
   static ArchRule exchangeControllersCallExchangeServicesOnlyRule(
@@ -1358,7 +1358,7 @@ class ArchitectureTest {
   void exchangeDtosStayInTheExchangeLayer() {
     DescribedPredicate<JavaClass> selection = exchangeDtos();
     assertClassFloor("exchangeDtosStayInTheExchangeLayer", selection, 34);
-    exchangeDtosStayInTheExchangeLayerRule(selection).check(CLASSES);
+    exchangeDtosStayInTheExchangeLayerRule(selection).check(classes);
   }
 
   static DescribedPredicate<JavaClass> exchangeDtos() {
@@ -1378,7 +1378,7 @@ class ArchitectureTest {
   void exchangeServicesNeverUseAdminGatesOrTheAdminScope() {
     DescribedPredicate<JavaClass> selection = EXCHANGE_NON_WEB;
     assertClassFloor("exchangeServicesNeverUseAdminGatesOrTheAdminScope", selection, 160);
-    exchangeServicesNeverUseAdminGatesRule(selection, RequestScopeResolver.class).check(CLASSES);
+    exchangeServicesNeverUseAdminGatesRule(selection, RequestScopeResolver.class).check(classes);
   }
 
   static ArchRule exchangeServicesNeverUseAdminGatesRule(
@@ -1407,7 +1407,7 @@ class ArchitectureTest {
   void outboundIntegrationsNeverReadAGameTextOrGameMedia() {
     DescribedPredicate<JavaClass> selection = EXCHANGE_DOMAIN;
     assertClassFloor("outboundIntegrationsNeverReadAGameTextOrGameMedia", selection, 160);
-    outboundIntegrationsNeverReadAGameTextOrGameMediaRule(selection).check(CLASSES);
+    outboundIntegrationsNeverReadAGameTextOrGameMediaRule(selection).check(classes);
   }
 
   /** The class name of the one catalogue reader that may read English display names. */
@@ -1453,14 +1453,14 @@ class ArchitectureTest {
     assertClassFloor(
         "catalogueExchangeReadersNeverReadAGameTextOrGameMedia", CATALOGUE_EXCHANGE_READERS, 4);
     outboundIntegrationsNeverReadAGameTextOrGameMediaRule(CATALOGUE_EXCHANGE_READERS)
-        .check(CLASSES);
+        .check(classes);
   }
 
   @Test
   void theDisplayNameReaderReadsOnlyEnglishDisplayNames() {
     assertClassFloor(
         "theDisplayNameReaderReadsOnlyEnglishDisplayNames", CATALOGUE_DISPLAY_NAME_READER, 1);
-    onlyEnglishDisplayNamesRule(CATALOGUE_DISPLAY_NAME_READER).check(CLASSES);
+    onlyEnglishDisplayNamesRule(CATALOGUE_DISPLAY_NAME_READER).check(classes);
   }
 
   /** The exchange classes that serve trade routes. */
@@ -1476,12 +1476,12 @@ class ArchitectureTest {
   void tradeRouteExchangeReadsNoGameTextOfARoute() {
     assertClassFloor("tradeRouteExchangeReadsNoGameTextOfARoute", TRADE_ROUTE_EXCHANGE, 6);
     assertThat(
-            CLASSES.get(TradeRouteLegPoint.class).getFields().stream()
+            classes.get(TradeRouteLegPoint.class).getFields().stream()
                 .filter(field -> field.isAnnotatedWith(GameText.class))
                 .map(JavaField::getName))
         .as("the names of a place on the way are game texts (REQ-TXCH-006)")
         .containsExactlyInAnyOrder("name", "nameDe");
-    outboundIntegrationsNeverReadAGameTextOrGameMediaRule(TRADE_ROUTE_EXCHANGE).check(CLASSES);
+    outboundIntegrationsNeverReadAGameTextOrGameMediaRule(TRADE_ROUTE_EXCHANGE).check(classes);
   }
 
   static ArchRule outboundIntegrationsNeverReadAGameTextOrGameMediaRule(
@@ -1555,7 +1555,7 @@ class ArchitectureTest {
     assertClassFloor("leafHelpersMustStayDependencyLeaves", LEAF_HELPERS, 136);
     leafHelpersMustStayDependencyLeavesRule(
             LEAF_HELPERS, LEAF_HELPERS.or(MODEL_CODE).or(REPOSITORY_CODE), ROOT_PACKAGE)
-        .check(CLASSES);
+        .check(classes);
   }
 
   static ArchRule leafHelpersMustStayDependencyLeavesRule(
@@ -1580,14 +1580,14 @@ class ArchitectureTest {
   @Test
   void backendPackagesShouldBeFreeOfDependencyCycles() {
     long topLevelPackages =
-        CLASSES.stream()
+        classes.stream()
             .map(JavaClass::getPackageName)
             .filter(p -> p.startsWith(ROOT_PACKAGE + "."))
             .map(p -> p.substring(ROOT_PACKAGE.length() + 1).split("\\.")[0])
             .distinct()
             .count();
     assertFloor("backendPackagesShouldBeFreeOfDependencyCycles (slices)", topLevelPackages, 21);
-    backendPackagesShouldBeFreeOfDependencyCyclesRule(ROOT_PACKAGE).check(CLASSES);
+    backendPackagesShouldBeFreeOfDependencyCyclesRule(ROOT_PACKAGE).check(classes);
   }
 
   static ArchRule backendPackagesShouldBeFreeOfDependencyCyclesRule(String rootPackage) {
@@ -1608,9 +1608,9 @@ class ArchitectureTest {
    */
   @Test
   void layersInsideEachModuleShouldBeFreeOfDependencyCycles() {
-    Set<String> modules = layerModules(CLASSES, ROOT_PACKAGE, LAYER_PACKAGE_NAMES);
+    Set<String> modules = layerModules(classes, ROOT_PACKAGE, LAYER_PACKAGE_NAMES);
     long layerSlices =
-        CLASSES.stream()
+        classes.stream()
             .map(c -> layerModuleOf(c, ROOT_PACKAGE, LAYER_PACKAGE_NAMES))
             .filter(java.util.Objects::nonNull)
             .distinct()
@@ -1619,7 +1619,7 @@ class ArchitectureTest {
         "layersInsideEachModuleShouldBeFreeOfDependencyCycles (modules)", modules.size(), 1);
     assertFloor("layersInsideEachModuleShouldBeFreeOfDependencyCycles (layers)", layerSlices, 21);
     for (String module : modules) {
-      layersInsideModuleRule(module, ROOT_PACKAGE, LAYER_PACKAGE_NAMES).check(CLASSES);
+      layersInsideModuleRule(module, ROOT_PACKAGE, LAYER_PACKAGE_NAMES).check(classes);
     }
   }
 
@@ -1696,7 +1696,7 @@ class ArchitectureTest {
             "the service layer depends on mappers, so a mapper -> service edge re-creates the "
                 + "mapper <-> service package cycle (ADR-0047). Invert it through a small SPI"
                 + " owned by the mapper's domain.")
-        .check(CLASSES);
+        .check(classes);
   }
 
   static ArchRule mustNotDependOnServicesRule(DescribedPredicate<JavaClass> selection) {
@@ -1711,7 +1711,7 @@ class ArchitectureTest {
             "the service layer orchestrates the integration clients, so an integration -> service "
                 + "edge re-creates the integration <-> service package cycle (ADR-0047). "
                 + "Orchestrators that call services belong in service.scwiki, not integration.")
-        .check(CLASSES);
+        .check(classes);
   }
 
   @Test
@@ -1722,13 +1722,13 @@ class ArchitectureTest {
             "event payloads are data-only, so an event -> service edge re-creates the "
                 + "event <-> service package cycle (ADR-0047). Event listeners/producers belong in "
                 + "the service layer.")
-        .check(CLASSES);
+        .check(classes);
   }
 
   @Test
   void validationLayerMustStayADependencyLeaf() {
     assertClassFloor("validationLayerMustStayADependencyLeaf", VALIDATION_CODE, 5);
-    validationLayerMustStayADependencyLeafRule(VALIDATION_CODE).check(CLASSES);
+    validationLayerMustStayADependencyLeafRule(VALIDATION_CODE).check(classes);
   }
 
   static ArchRule validationLayerMustStayADependencyLeafRule(
@@ -1749,7 +1749,7 @@ class ArchitectureTest {
     DescribedPredicate<JavaMethod> selection = publicMethodsOf(CONTROLLER_CODE);
     assertMethodFloor(
         "controllerMethodsShouldNotExposeJpaEntitiesInGenericWrappers", selection, 708);
-    controllerMethodsShouldNotExposeJpaEntitiesInGenericWrappersRule(selection).check(CLASSES);
+    controllerMethodsShouldNotExposeJpaEntitiesInGenericWrappersRule(selection).check(classes);
   }
 
   static ArchRule controllerMethodsShouldNotExposeJpaEntitiesInGenericWrappersRule(
@@ -1768,7 +1768,7 @@ class ArchitectureTest {
         "mutatingServiceMethodsInReadOnlyClassesNeedExplicitTransactional",
         SERVICE_CODE.or(EXCHANGE_NON_WEB).or(BANK_NON_WEB),
         484);
-    mutatingServiceMethodsInReadOnlyClassesRule().check(CLASSES);
+    mutatingServiceMethodsInReadOnlyClassesRule().check(classes);
   }
 
   static ArchRule mutatingServiceMethodsInReadOnlyClassesRule() {
@@ -1785,7 +1785,7 @@ class ArchitectureTest {
   void repositoriesMustNotDeclareNoArgFindAll() {
     DescribedPredicate<JavaMethod> selection = methodsOf(REPOSITORY_CODE);
     assertMethodFloor("repositoriesMustNotDeclareNoArgFindAll", selection, 705);
-    repositoriesMustNotDeclareNoArgFindAllRule(selection).check(CLASSES);
+    repositoriesMustNotDeclareNoArgFindAllRule(selection).check(classes);
   }
 
   static ArchRule repositoriesMustNotDeclareNoArgFindAllRule(
@@ -1816,7 +1816,7 @@ class ArchitectureTest {
                 + "(either method-level or class-level). For deliberately public endpoints "
                 + "use @PreAuthorize(\"permitAll()\") so the auth contract stays visible "
                 + "next to the handler instead of buried in SecurityConfig.")
-        .check(CLASSES);
+        .check(classes);
   }
 
   /**
@@ -1827,7 +1827,7 @@ class ArchitectureTest {
   void staffelScopedServicesMustWireOwnerScopeOrAuthHelper() {
     DescribedPredicate<JavaClass> selection = classesIn(STAFFEL_SCOPED_SERVICES);
     assertClassFloor("staffelScopedServicesMustWireOwnerScopeOrAuthHelper", selection, 12);
-    staffelScopedServicesMustWireAScopeGuardRule(selection, SCOPE_GUARDS).check(CLASSES);
+    staffelScopedServicesMustWireAScopeGuardRule(selection, SCOPE_GUARDS).check(classes);
   }
 
   static ArchRule staffelScopedServicesMustWireAScopeGuardRule(
@@ -1866,7 +1866,7 @@ class ArchitectureTest {
     DescribedPredicate<JavaMethod> selection = peerReadableEndpoints(MISSION_PII_CARRYING_DTOS);
     assertMethodFloor("peerReadableMissionEndpointsMustRedactPii", selection, 19);
     peerReadableMissionEndpointsMustRedactPiiRule(selection, MISSION_PII_CARRYING_DTOS)
-        .check(CLASSES);
+        .check(classes);
   }
 
   static DescribedPredicate<JavaMethod> peerReadableEndpoints(Set<Class<?>> piiDtos) {
@@ -1901,7 +1901,7 @@ class ArchitectureTest {
   void missionWriteRequestDtosMustNotCarryServerManagedFields() {
     DescribedPredicate<JavaClass> selection = classesIn(MISSION_WRITE_REQUESTS);
     assertClassFloor("missionWriteRequestDtosMustNotCarryServerManagedFields", selection, 2);
-    missionWriteRequestDtosRule(selection).check(CLASSES);
+    missionWriteRequestDtosRule(selection).check(classes);
   }
 
   static ArchRule missionWriteRequestDtosRule(DescribedPredicate<JavaClass> selection) {
@@ -1949,7 +1949,7 @@ class ArchitectureTest {
         "missionParticipantsCollectionMustExcludeOptimisticLock",
         classesIn(Set.of(Mission.class)),
         1);
-    missionParticipantsCollectionRule(Mission.class).check(CLASSES);
+    missionParticipantsCollectionRule(Mission.class).check(classes);
   }
 
   static ArchRule missionParticipantsCollectionRule(Class<?> mission) {
@@ -1973,7 +1973,7 @@ class ArchitectureTest {
     DescribedPredicate<JavaMethod> selection =
         addParticipantMethods(Set.of(MissionParticipantService.class));
     assertMethodFloor("missionServiceAddParticipantMustNotSaveMission", selection, 2);
-    addParticipantMustNotSaveRule(selection, MissionRepository.class).check(CLASSES);
+    addParticipantMustNotSaveRule(selection, MissionRepository.class).check(classes);
   }
 
   static DescribedPredicate<JavaMethod> addParticipantMethods(Set<Class<?>> services) {
@@ -2014,7 +2014,7 @@ class ArchitectureTest {
     assertClassFloor("scWikiIntegrationClassesMustWireScWikiClient", selection, 5);
     scWikiIntegrationClassesMustWireTheClientRule(
             selection, ScWikiClient.class, SCWIKI_CLIENT_INJECTION_EXEMPT)
-        .check(CLASSES);
+        .check(classes);
   }
 
   static ArchRule scWikiIntegrationClassesMustWireTheClientRule(
@@ -2058,7 +2058,7 @@ class ArchitectureTest {
     DescribedPredicate<JavaClass> selection = nonInterfaces(MODEL_CODE);
     assertClassFloor(
         "noNewJoinColumnReferencingSquadronIdOutsideGrandfatheredEntities", selection, 120);
-    noSquadronIdJoinColumnRule(selection, SQUADRON_ID_COLUMN_GRANDFATHERED).check(CLASSES);
+    noSquadronIdJoinColumnRule(selection, SQUADRON_ID_COLUMN_GRANDFATHERED).check(classes);
   }
 
   static DescribedPredicate<JavaClass> nonInterfaces(DescribedPredicate<JavaClass> selection) {
@@ -2121,7 +2121,7 @@ class ArchitectureTest {
         "bankClassesMustStaySeasonAndProfitIndependent (targets)",
         profitFlowTypes(ROOT_PACKAGE),
         149);
-    bankClassesMustStaySeasonAndProfitIndependentRule(ROOT_PACKAGE).check(CLASSES);
+    bankClassesMustStaySeasonAndProfitIndependentRule(ROOT_PACKAGE).check(classes);
   }
 
   static DescribedPredicate<JavaClass> profitFlowTypes(String rootPackage) {
@@ -2152,7 +2152,7 @@ class ArchitectureTest {
   void bankClassesMustNotConsultOrgUnitScope() {
     assertClassFloor("bankClassesMustNotConsultOrgUnitScope", BANK_DOMAIN, 121);
     for (Class<?> scopeType : ORG_UNIT_SCOPE_TYPES) {
-      bankClassesMustNotConsultOrgUnitScopeRule(scopeType, ROOT_PACKAGE).check(CLASSES);
+      bankClassesMustNotConsultOrgUnitScopeRule(scopeType, ROOT_PACKAGE).check(classes);
     }
   }
 
@@ -2179,7 +2179,7 @@ class ArchitectureTest {
             "top-level classes named after the bank",
             (JavaClass c) -> c.isTopLevelClass() && c.getSimpleName().contains("Bank"));
     assertClassFloor("everyBankNamedClassIsClassified", selection, 130);
-    everyBankNamedClassIsClassifiedRule(selection).check(CLASSES);
+    everyBankNamedClassIsClassifiedRule(selection).check(classes);
   }
 
   static ArchRule everyBankNamedClassIsClassifiedRule(DescribedPredicate<JavaClass> selection) {
@@ -2223,7 +2223,7 @@ class ArchitectureTest {
                 + " must never branch on admin status, so it can never route an OL/Bereich"
                 + " principal through adminAllScope / isAdmin (epic #692, REQ-ORG-015 hard"
                 + " invariant)")
-        .check(CLASSES);
+        .check(classes);
   }
 
   static ArchRule mustNotDependOnRule(Class<?> subject, Class<?> forbidden) {
@@ -2252,7 +2252,7 @@ class ArchitectureTest {
                   + " + the persisted hierarchy, never the admin-pin / admin-all / cascading scope"
                   + " the org-unit scope services carry (epic #800, REQ-ROLE-004 no-self-promotion"
                   + " / no-admin invariant)")
-          .check(CLASSES);
+          .check(classes);
     }
   }
 
@@ -2267,7 +2267,7 @@ class ArchitectureTest {
     assertClassFloor("orgUnitAwareBankSeamsAreContainedToAdapters", selection, 2);
     orgUnitAwareBankSeamRule(
             selection, Set.of(OrgUnitBankAccessService.class, AuecBankComposition.class))
-        .check(CLASSES);
+        .check(classes);
   }
 
   /**
@@ -2295,9 +2295,9 @@ class ArchitectureTest {
     assertClassFloor(
         "theOrgUnitBankPrefixIsServedBySeamControllersOnly", ORG_UNIT_BANK_CONTROLLERS, 1);
     orgUnitBankControllersAreOnTheOrgUnitSideRule(ORG_UNIT_BANK_CONTROLLERS, ORG_UNIT_BANK_SIDE)
-        .check(CLASSES);
+        .check(classes);
     orgUnitBankControllersRelayOnlyToTheSeamRule(ORG_UNIT_BANK_CONTROLLERS, BANK_DOMAIN)
-        .check(CLASSES);
+        .check(classes);
   }
 
   static ArchRule orgUnitBankControllersAreOnTheOrgUnitSideRule(
@@ -2386,7 +2386,7 @@ class ArchitectureTest {
         "bankLedgerRepositoriesMustStayInsertOnly (callers)",
         DescribedPredicate.alwaysTrue(),
         WHOLE_BACKEND_FLOOR);
-    bankLedgerRepositoriesMustStayInsertOnlyRule(selection, LEDGER_REPOSITORIES).check(CLASSES);
+    bankLedgerRepositoriesMustStayInsertOnlyRule(selection, LEDGER_REPOSITORIES).check(classes);
   }
 
   static DescribedPredicate<JavaMethod> ledgerMethods(
@@ -2656,19 +2656,19 @@ class ArchitectureTest {
     return classes.stream().flatMap(c -> c.getFields().stream()).filter(selection).count();
   }
 
-  static void assertClassFloor(
+  private void assertClassFloor(
       String rule, DescribedPredicate<? super JavaClass> selection, long floor) {
-    assertFloor(rule, countClasses(CLASSES, selection), floor);
+    assertFloor(rule, countClasses(classes, selection), floor);
   }
 
-  static void assertMethodFloor(
+  private void assertMethodFloor(
       String rule, DescribedPredicate<? super JavaMethod> selection, long floor) {
-    assertFloor(rule, countMethods(CLASSES, selection), floor);
+    assertFloor(rule, countMethods(classes, selection), floor);
   }
 
-  static void assertFieldFloor(
+  private void assertFieldFloor(
       String rule, DescribedPredicate<? super JavaField> selection, long floor) {
-    assertFloor(rule, countFields(CLASSES, selection), floor);
+    assertFloor(rule, countFields(classes, selection), floor);
   }
 
   /**
