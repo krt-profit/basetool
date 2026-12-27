@@ -74,7 +74,8 @@ let each peer re-render the affected section through the mechanism it already us
   `MissionPresenceService` / `MissionPresenceWebSocketHandler` (Redis already backs Spring Session, so
   the dependency is in place). We knowingly defer this until horizontal scale is actually needed.
 - **Best-effort, not guaranteed**: a dropped frame (offline socket) is recovered by the reconnect
-  resync or a manual reload; we do not add delivery guarantees or message ordering.
+  resync or a manual reload; we do not add delivery guarantees or message ordering. A change between
+  loading a page and its first join is recovered as [ADR-0505](0505-a-page-says-from-when-its-state-is-when-it-joins-a-room.md) says.
 - The client `changed` signal is trusted only to make peers **re-fetch authenticated fragments**, so
   the worst a malicious client could achieve is a bounded, same-mission re-fetch amplification —
   capped per frame by the server-side key allow-list + count cap and per receiver by the 400 ms

@@ -1005,6 +1005,7 @@ Bursts are coalesced (a debounce window jittered like the reconnect backoff — 
 random()*COALESCE_MS` — so peers that all received the same `changed` frame within microseconds do
 not fire their fragment refetches in one synchronized spike, #1125), and a dropped-then-reconnected
 socket triggers a one-shot resync of every visible section to recover signals missed while offline.
+A change made after the page was read and before its first join triggers the same resync (REQ-FE-015).
 
 **Multi-instance via Redis pub/sub (ADR-0094, ADR-0126).** The `changed` relay fans out across
 frontend replicas through the shared Redis channel described in REQ-FE-015 (local-relay first, so a
@@ -1767,6 +1768,27 @@ section whose container holds an edited, unsaved form counts as busy like a focu
 REQ-FE-024): it waits behind the pill and re-renders once that form is saved or reset, while every
 section without edits refreshes at once.
 
+**A page misses no change before its first join** ([ADR-0505](../adr/0505-a-page-says-from-when-its-state-is-when-it-joins-a-room.md)).
+Every state a page shows has a mark, `<instance>.<ticks>` of the frontend's monotonic clock counted from a random number, which
+`LiveSyncMarkFilter` takes before the request reads anything. A page carries it in
+`meta[name="krt-live-sync-mark"]`, a background answer in the header `X-Live-Sync-Mark`, and
+`krtFetch.swap` writes it as `data-live-sync-mark` onto the container it fills. A receiver names the
+oldest mark of its sections, any other listener the page's. The first `subscribe` of a room carries
+the oldest one of its listeners as `since`; one after a lost connection carries none, because every
+section is read again then anyway. A room joined long after the page was opened therefore names the
+state of the part just drawn in, also for the widgets of the dashboard and the loadouts of a mission,
+which draw by themselves.
+
+The relay notes for each room when it last told of a change, for at most 10,000 rooms and 15 minutes
+back (`LiveSyncChangeMemory`). `subscribed` answers `missed`: `true` when the room was told of a
+change at the mark or after it, and whenever the relay cannot tell, which is the case for no or an
+unreadable mark, a mark of another instance, one older than the memory reaches and a room dropped for
+lack of space. The page then resyncs as after a reconnect. A change that meets the join is either in
+the answer or relayed, never both. The comparison comes after the access check, and `denied` carries
+neither `missed` nor a mark. A second `subscribe` for a room whose check still runs gets the one
+answer of that check, for the older of the two marks. `subscribed` and `changed` carry the relay's
+`mark`, by which the page itself decides for a listener that joins a room it already holds.
+
 **Cross-replica correctness rides Redis pub/sub** (`basetool:livesync:changed`): the relay delivers
 locally first, then publishes `{v, topic, sections, origin}`; instances skip their own origin on
 consume. A Redis outage therefore degrades to single-instance behaviour — never worse — and
@@ -1852,6 +1874,13 @@ because an ordinary navigation also ends a socket after seconds and no threshold
 - [x] The end of an HTTP session (logout or expiry) closes every socket opened under it with `4401`
   and leaves the sockets of other sessions open.
 - [ ] A presence frame sent while its `subscribe` is still being authorized shows no dot.
+- [x] A change made after a page was loaded and before it joined its room appears on the page without
+  a reload, in every browser engine (`LiveSyncFirstJoinE2eTest`).
+- [x] A page that missed nothing reads nothing again after its first join; a refused page learns
+  nothing about the room; a page of another instance, without a mark or older than 15 minutes reads
+  once more (`LiveSyncWebSocketHandlerTest`, `LiveSyncChangeMemoryTest`).
+- [x] A part drawn in later is compared by its own mark (`krt-live-sync.test.mjs`,
+  `krt-fetch-swap-press.test.mjs`).
 - [x] Two listeners of one room on a page both hear its changes, resyncs and denials; one that leaves
   silences only itself, and the last one that leaves frees the room.
 - [x] A reconnect never overwrites an edited, unsaved form in a live-synced section, even with the
@@ -1881,7 +1910,8 @@ separate error series) · `LiveSyncPresenceServiceTest` (the ADR-0126 mirror: lo
 one-dot collapse, wholesale replace, no-change-on-re-gossip, origin/editor caps, partition expiry) ·
 `OperationLiveSyncE2eTest` / `JobOrderQueueLiveSyncE2eTest` / `BankRequestsLiveSyncE2eTest` /
 `MissionOrganisationLiveSyncE2eTest` / `InventorySharedLagerLiveSyncE2eTest` /
-`RefineryOrderLiveSyncE2eTest` (one two-context e2e per page family) ·
+`RefineryOrderLiveSyncE2eTest` (one two-context e2e per page family) · `LiveSyncFirstJoinE2eTest` ·
+`LiveSyncChangeMemoryTest` · `LiveSyncMarkFilterTest` · `LiveSyncRoomsJoinTest` (a change that meets a join) ·
 `MissionListLiveSyncPublishTest` + `RefineryOrderLiveSyncPublishTest` +
 `MemberManagementControllerTest.RosterLiveSyncPublishTests` (the server-side publish fires on success
 and **only** on success) · `AdminOrgStructurePageControllerMvcTest` (the `units` / `forms` fragment
@@ -1890,6 +1920,8 @@ seams render their own section and nothing else) · `RefineryOrderDetailFragment
 inline error rather than a redirect) · **Code:**
 `LiveSyncWebSocketHandler` (with its collaborators `LiveSyncSessionRegistry`,
 `LiveSyncSubscriptions`, `LiveSyncRooms`, `LiveSyncRateLimiter` and `LiveSyncSections`, ADR-0266),
+`LiveSyncMark`, `LiveSyncClock`, `LiveSyncMarkFilter`, `LiveSyncChangeMemory`, `LiveSyncPendingJoins`,
+`krt-live-sync-marks.js` (ADR-0505),
 `LiveSyncTopicClass`, `LiveSyncSubscriptionAuthorizer`, `LiveSyncLocalBus`, `RedisLiveSyncFanout`, `LiveSyncPresenceService` (local + mirrored halves),
 `LiveSyncProperties` (`app.livesync.redis.presence-channel`), `krt-live-sync.js`, the per-page seam
 maps
@@ -1899,7 +1931,7 @@ maps
 (Gesuche, REQ-MARKET-018), broadcast by `materialboerse.js` / `materialgesuch-modal.js`, pinned by
 `LiveSyncSectionMapParityTest`; Phase-3: `MISSIONS_SECTIONS`, `REFINERY_SECTIONS`,
 `MEMBERS_SECTIONS`, `ORG_STRUCTURE_SECTIONS`; `REFINERY_ORDER_SECTIONS`) ·
-**ADR:** ADR-0094, ADR-0126 · **Issues:** #1102, #1115, #1120, #1237, #1235, #1238
+**ADR:** ADR-0094, ADR-0126, ADR-0505 · **Issues:** #1102, #1115, #1120, #1237, #1235, #1238
 
 ### REQ-FE-016 — Catalog pickers (material / game item / location) are searchable comboboxes
 
