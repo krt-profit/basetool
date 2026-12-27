@@ -202,10 +202,10 @@ sends no `request`; it keeps the values.
 `ships[].loadout` tells what a stored loadout means for a hangar ship, and is absent when the ship
 counts with its default one. `loadoutId` names the loadout that counts. `chosenGone` says that the
 ship does not have the chosen one, so its active one counts; without an active one `loadoutId` is
-absent and the default one counts. `craftedDrive` says that the quantum drive counts with the values it was
-crafted with. `standIns` lists the slots the route depends on where the factory part counts, with the
-`reason` (`PART_RETIRED`, `PART_DOES_NOT_FIT`, `EMPTY_DRIVE_SLOT`). A saved route and a flight carry the
-same marks.
+absent and the default one counts. `craftedDrive` says that the quantum drive counts with the values
+it was crafted with. `standIns` lists the slots the route depends on where the factory part counts,
+with the `reason` (`PART_RETIRED`, `PART_DOES_NOT_FIT`, `EMPTY_DRIVE_SLOT`). A saved route and a
+flight carry the same marks.
 
 `result.routes` holds the best route at index 0 and, for a search, up to four alternatives.
 `routes` is empty when nothing fits; `refusal` then holds the code that says why, or `null` when the
