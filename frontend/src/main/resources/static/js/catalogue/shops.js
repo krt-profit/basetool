@@ -153,7 +153,7 @@ function loadShops(page) {
     if (system) params.set('starSystem', system);
     if (unlinked instanceof HTMLInputElement && unlinked.checked)
         params.set('unlinkedOnly', 'true');
-    readJson(`${PAGE_URL}/entries?${params}`, 'shops-entries').then(
+    readJson(`${PAGE_URL}/entries?${params}`, 'shops-entries', $('shops-rows')).then(
         (/** @type {ApiPage<'ShopAdminDto'> | null} */ result) => {
             if (!result) return;
             if (reloadedBeyondEnd(page, result, loadShops)) return;

@@ -26,6 +26,7 @@ import com.microsoft.playwright.BrowserContext;
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import java.nio.file.Path;
+import java.util.UUID;
 import java.util.regex.Pattern;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
@@ -39,6 +40,9 @@ final class RoutePlannerSteps {
 
   /** The seeded terminal that sells the commodity. */
   static final String MINE = "0e2e0000-0000-4000-8000-000000009201";
+
+  /** The most characters the name of a route may have. */
+  private static final int LONGEST_NAME = 80;
 
   private static final String SYSTEM = "0e2e0000-0000-4000-8000-000000009200";
 
@@ -54,6 +58,19 @@ final class RoutePlannerSteps {
     seeder.seedSql("/trade-routes-e2e-seed.sql");
     seeder.showSeededMapObject(username, password, MINE);
     RouteTool.switchOn(browser, baseUrl, username, password);
+  }
+
+  /**
+   * Writes a new name as long as a route's may be and without a place to break a line, so a page
+   * that measures well with it does so with every name.
+   *
+   * @param prefix what the name starts with, in letters only
+   * @return the name
+   */
+  @NotNull
+  static String unbrokenName(@NotNull String prefix) {
+    String unique = prefix + UUID.randomUUID().toString().replace("-", "");
+    return unique + "W".repeat(LONGEST_NAME - unique.length());
   }
 
   /**

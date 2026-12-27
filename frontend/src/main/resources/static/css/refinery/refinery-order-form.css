@@ -80,7 +80,7 @@
         display: grid;
         grid-template-columns:
             minmax(0, 2fr) minmax(0, 0.8fr) minmax(0, 1fr) 1rem minmax(0, 1.6fr)
-            minmax(0, 1fr) minmax(0, 0.8fr) var(--touch-target-dense);
+            minmax(0, 1fr) minmax(0, 0.8fr) var(--icon-button-width);
         gap: var(--space-2);
         align-items: end;
     }
