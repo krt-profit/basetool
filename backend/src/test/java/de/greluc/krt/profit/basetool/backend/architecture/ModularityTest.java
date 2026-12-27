@@ -34,6 +34,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.modulith.ApplicationModule;
@@ -112,14 +113,19 @@ class ModularityTest {
 
   private static final Path DOCUMENTATION = Path.of("build", "spring-modulith-docs");
 
-  private static final ApplicationModules BACKEND = ApplicationModules.of(BackendApplication.class);
+  private final ApplicationModules backend = ApplicationModules.of(BackendApplication.class);
+
+  @AfterAll
+  static void releaseTheModulithGraphs() {
+    ModulithGraphs.release();
+  }
 
   @Test
   void backendDetectsExactlyTheDeclaredModulesAndVerifies() {
     assertThat(DECLARED_MODULES).hasSizeGreaterThanOrEqualTo(DECLARED_MODULE_FLOOR);
-    assertThat(names(BACKEND)).isEqualTo(DECLARED_MODULES);
-    assertThat(BACKEND.withinRootPackages(ModuleSubjects.BACKEND_PACKAGE + ".service")).isTrue();
-    BACKEND.verify();
+    assertThat(names(backend)).isEqualTo(DECLARED_MODULES);
+    assertThat(backend.withinRootPackages(ModuleSubjects.BACKEND_PACKAGE + ".service")).isTrue();
+    backend.verify();
   }
 
   @Test
@@ -141,7 +147,7 @@ class ModularityTest {
   @Test
   void everyDeclaredModulePublishesItsWholeApiTreeAsItsOnlyNamedInterface() {
     JavaClasses classes = ModuleSubjects.importBackendMainClasses();
-    BACKEND.forEach(module -> {
+    backend.forEach(module -> {
       String id = module.getIdentifier().toString();
       if (BASE_PACKAGE_MODULES.contains(id)) {
         assertBasePackageIsTheOnlyInterface(module, classes);
@@ -224,7 +230,7 @@ class ModularityTest {
   @Test
   void reportsATypeInTheBasePackageOfAModuleThatMustPublishNothing() {
     org.springframework.modulith.core.ApplicationModule kernel =
-        BACKEND.getModuleByName("kernel").orElseThrow();
+        backend.getModuleByName("kernel").orElseThrow();
 
     assertThatThrownBy(
             () -> assertModulePublishesNothing(kernel, ModuleSubjects.importBackendMainClasses()))
@@ -259,7 +265,7 @@ class ModularityTest {
   @Tag("module-documentation")
   void documenterWritesTheModuleDocumentationIntoTheBuildDirectory() {
     new Documenter(
-            BACKEND, Documenter.Options.defaults().withOutputFolder(DOCUMENTATION.toString()))
+            backend, Documenter.Options.defaults().withOutputFolder(DOCUMENTATION.toString()))
         .writeDocumentation();
 
     assertThat(DOCUMENTATION.resolve("components.puml")).isRegularFile();

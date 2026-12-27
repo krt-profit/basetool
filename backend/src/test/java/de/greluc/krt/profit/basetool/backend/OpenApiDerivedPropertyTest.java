@@ -50,7 +50,7 @@ import tools.jackson.databind.json.JsonMapper;
 class OpenApiDerivedPropertyTest {
 
   /** Production bytecode of the backend module; test classes are excluded deliberately. */
-  private static final JavaClasses CLASSES = ModuleSubjects.importBackendMainClasses();
+  private final JavaClasses classes = ModuleSubjects.importBackendMainClasses();
 
   /** The committed spec, relative to the module directory tests run in. */
   private static final Path OPENAPI = Paths.get("src/main/resources/api/openapi.json");
@@ -66,7 +66,7 @@ class OpenApiDerivedPropertyTest {
     Set<String> publishedTypes = publishedSchemaNames();
 
     List<JavaMethod> validators =
-        CLASSES.stream()
+        classes.stream()
             .flatMap(javaClass -> javaClass.getMethods().stream())
             .filter(method -> method.isAnnotatedWith(AssertTrue.class))
             .filter(method -> publishedTypes.contains(method.getOwner().getSimpleName()))
@@ -105,7 +105,7 @@ class OpenApiDerivedPropertyTest {
   @Test
   void theCommittedSpecPublishesNoAssertTrueValidator() throws IOException {
     Set<String> derived =
-        CLASSES.stream()
+        classes.stream()
             .flatMap(javaClass -> javaClass.getMethods().stream())
             .filter(method -> method.isAnnotatedWith(AssertTrue.class))
             .map(method -> propertyNameOf(method.getName()))

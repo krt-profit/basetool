@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.architecture;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.tngtech.archunit.core.domain.JavaClass;
+import com.tngtech.archunit.core.domain.JavaClasses;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -38,8 +39,9 @@ class RepositoryFragmentPlacementTest {
 
   @Test
   void everyFragmentImplementationLiesBesideItsInterface() {
+    JavaClasses production = ModuleSubjects.importBackendMainClasses();
     List<JavaClass> fragments =
-        ModuleSubjects.importBackendMainClasses().stream()
+        production.stream()
             .filter(c -> c.isInterface() && c.getSimpleName().endsWith("Fragment"))
             .toList();
 
@@ -49,7 +51,7 @@ class RepositoryFragmentPlacementTest {
     for (JavaClass fragment : fragments) {
       String impl = fragment.getName() + "Impl";
       assertThat(
-              ModuleSubjects.importBackendMainClasses().stream()
+              production.stream()
                   .filter(c -> c.getSimpleName().equals(fragment.getSimpleName() + "Impl"))
                   .map(JavaClass::getName)
                   .toList())

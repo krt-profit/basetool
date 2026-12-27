@@ -23,6 +23,7 @@ import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
+import java.lang.ref.SoftReference;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
@@ -47,15 +48,29 @@ public final class ModuleSubjects {
 
   private static final String PACKAGE_INFO = "package-info";
 
+  private static SoftReference<JavaClasses> production = new SoftReference<>(null);
+
   private ModuleSubjects() {}
 
   /**
    * Imports the backend's production classes, generated MapStruct implementations included.
    *
+   * <p>Calls share one graph while a caller holds the returned {@code JavaClasses} or the heap has
+   * room for it; a later call imports it again. The graph takes about 400 MB once its rules are
+   * evaluated, so no caller keeps it in a static field.
+   *
    * @return every class compiled from the backend's main source set
    */
-  public static @NotNull JavaClasses importBackendMainClasses() {
-    return ProductionClasses.CLASSES;
+  public static synchronized @NotNull JavaClasses importBackendMainClasses() {
+    JavaClasses classes = production.get();
+    if (classes == null) {
+      classes =
+          new ClassFileImporter()
+              .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
+              .importPackages(BACKEND_PACKAGE);
+      production = new SoftReference<>(classes);
+    }
+    return classes;
   }
 
   /**
@@ -96,14 +111,6 @@ public final class ModuleSubjects {
         .filter(javaClass -> !javaClass.getName().contains("$"))
         .filter(javaClass -> !PACKAGE_INFO.equals(javaClass.getSimpleName()))
         .sorted(Comparator.comparing(JavaClass::getName));
-  }
-
-  /** Holds one production import for this test class loader. */
-  private static final class ProductionClasses {
-    private static final JavaClasses CLASSES =
-        new ClassFileImporter()
-            .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
-            .importPackages(BACKEND_PACKAGE);
   }
 
   private static Optional<JavaClass> implementedMapper(JavaClass javaClass) {
