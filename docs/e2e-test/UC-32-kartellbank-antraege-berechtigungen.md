@@ -40,7 +40,7 @@ Ein Officer beantragt eine Buchung für seine Einheit; Bankmitarbeiter entscheid
 
 ### Live-Sync der Warteschlange (`BankRequestsLiveSyncE2eTest`)
 
-8. Zwei Browser-Kontexte desselben Mitarbeiters öffnen `/bank/requests`; ein offener Antrag ist per Backend geseedet. Beide warten, bis `window.krtLiveSync.subscribedTopics()` nicht leer ist. Kontext A lehnt den Antrag ab; Kontext B ist nur Zuschauer und lädt nie neu.
+8. Zwei Browser-Kontexte desselben Mitarbeiters öffnen `/bank/requests`; ein offener Antrag ist per Backend geseedet. Der Test wartet, bis Kontext B dem Raum `bank` beigetreten ist (`E2eSupport.awaitRooms`). Kontext A lehnt den Antrag ab; Kontext B ist nur Zuschauer und lädt nie neu.
 9. Regression: Nach einer Entscheidung klickt der Mitarbeiter in derselben Sitzung den Entscheiden-Button des nächsten Antrags.
 
 ### Sichtbarkeitsmatrix der Konten-Verantwortung (`OrgUnitBankVisibilityMatrixE2eTest`)

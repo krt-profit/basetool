@@ -39,7 +39,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
  * without a reload, via the {@code overview} section of the {@code operation:{id}} room
  * (REQ-FE-015, ADR-0094).
  *
- * <p>Waits for {@code window.krtLiveSync.subscribedTopics()} to be non-empty before mutating.
+ * <p>Waits until the viewer has joined that room before mutating.
  */
 @Tag("e2e")
 @Tag("browser-sensitive")
@@ -112,11 +112,7 @@ class OperationLiveSyncE2eTest {
 
         pageB.evaluate("window.__krtNoReload = true;");
 
-        pageB.waitForCondition(() ->
-            Boolean.TRUE.equals(
-                pageB.evaluate(
-                    "!!(window.krtLiveSync && window.krtLiveSync.subscribedTopics"
-                        + " && window.krtLiveSync.subscribedTopics().length > 0)")));
+        E2eSupport.awaitRooms(pageB, "operation:" + operationId);
 
         pageA.locator("[data-testid='operation-edit']").click();
         pageA.locator("#op-name").fill(RENAMED);
