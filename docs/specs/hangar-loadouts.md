@@ -745,7 +745,7 @@ bar on a phone, icons for copying and sharing) are added to it by the change tha
 
 **Acceptance**
 
-- [ ] Every action of a row works by keyboard and at phone width.
+- [x] Every action of a row works by keyboard and at phone width.
 - [x] The part dialog offers no part the fit rule refuses.
 
 **Tests:** `LoadoutCandidateServiceTest`, `ShipLoadoutTypingE2eTest` (the bars on four phone sizes)
@@ -867,8 +867,8 @@ It can be opened. A slot that differs, or that has a note or a mark of its own, 
 
 **Acceptance**
 
-- [ ] After a conflict, applying the own changes keeps the other tab's change to another slot.
-- [ ] Dropping them shows the new state, and nothing was written.
+- [x] After a conflict, applying the own changes keeps the other tab's change to another slot.
+- [x] Dropping them shows the new state, and nothing was written.
 - [x] An edit right before another tab or another active loadout is kept or asked about, and never
   reaches the other loadout, also in random order and with lost answers.
 - [x] A number typed while an answer arrives is the number that is stored, and a press on „Speichern"
@@ -954,7 +954,7 @@ the bottom, and compares with the default loadout only.
 
 **Acceptance**
 
-- [ ] With the switch on, only slots whose part differs from the factory part are listed, with the
+- [x] With the switch on, only slots whose part differs from the factory part are listed, with the
   slots above them.
 - [x] A loadout that changes while the window is open is shown anew; one the reader may no longer see
   closes with a notice.
@@ -1007,7 +1007,7 @@ REQ-TRADE-090.
 
 - [x] Sharing a shared loadout again gives the same code; after ending it, a new one.
 - [x] Every member with the code reads the loadout; a visitor without a login signs in first.
-- [ ] A change by the owner shows on an open share page without a reload.
+- [x] A change by the owner shows on an open share page without a reload.
 
 **Tests:** `LoadoutShareServiceTest`, `LoadoutShareControllerTest`, `LoadoutAccessMvcTest`,
 `SharedLoadoutMvcTest`, `ShipLoadoutPageMvcTest`, `loadout-sharing.test.mjs`
@@ -1088,7 +1088,7 @@ is never used again.
 **Acceptance**
 
 - [x] Each row of the table holds.
-- [ ] An open share page turns into „Signal verloren" when the share ends.
+- [x] An open share page turns into „Signal verloren" when the share ends.
 
 **Tests:** `LoadoutShareServiceTest`, `ShipLoadoutEffectsTest`, `SharedLoadoutMvcTest`,
 `HangarLoadoutWaysMvcTest`, `hangar-page.test.mjs`
