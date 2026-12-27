@@ -164,7 +164,23 @@ class ProfitCalculationServiceTest {
   }
 
   @Test
-  void shouldUseZeroScu_whenShipScuIsNull() {
+  void leavesTheFullLoadOpen_whenOnlyTheInstalledTotalIsKnown() {
+    UUID shipId = UUID.randomUUID();
+    ShipType ship = newShip(shipId, "Clipper", 14);
+    ship.setInstalledScu(new BigDecimal("14"));
+    ship.setFreightComplete(false);
+    MaterialPrice price = newPrice(newMaterial("Quantanium"), newTerminal(true), 10, 20);
+    when(shipTypeRepository.findById(shipId)).thenReturn(Optional.of(ship));
+    when(materialPriceRepository.findAllAutoLoadPrices()).thenReturn(List.of(price));
+
+    ProfitCalculationDto row = profitCalculationService.calculateProfit(shipId, null).get(0);
+
+    assertNull(row.fullLoadCost());
+    assertNull(row.maxProfitFullLoad());
+  }
+
+  @Test
+  void leavesTheFullLoadOpen_whenShipScuIsNull() {
     UUID shipId = UUID.randomUUID();
     ShipType ship = newShip(shipId, "Aurora", null);
 
@@ -178,8 +194,8 @@ class ProfitCalculationServiceTest {
     List<ProfitCalculationDto> result = profitCalculationService.calculateProfit(shipId, null);
 
     assertEquals(1, result.size());
-    assertEquals(0, BigDecimal.ZERO.compareTo(result.get(0).fullLoadCost()));
-    assertEquals(0, BigDecimal.ZERO.compareTo(result.get(0).maxProfitFullLoad()));
+    assertNull(result.get(0).fullLoadCost());
+    assertNull(result.get(0).maxProfitFullLoad());
     assertEquals(0, BigDecimal.valueOf(10).compareTo(result.get(0).profitPerScu()));
   }
 

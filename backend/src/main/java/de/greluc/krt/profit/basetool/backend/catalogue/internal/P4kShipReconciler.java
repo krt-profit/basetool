@@ -23,12 +23,14 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemSourceSystem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCargoMount;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kClosedSet;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalisedText;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipPlayability;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kVehicleKind;
 import de.greluc.krt.profit.basetool.backend.kernel.StringNormalization;
 import java.util.List;
@@ -61,6 +63,12 @@ public class P4kShipReconciler {
 
   /** The catalogue field holding a ship's vehicle kind. */
   private static final String VEHICLE_KIND = "vehicleKind";
+
+  /** The path of a cargo grid's purpose, for the report of an unknown one. */
+  private static final String CARGO_PURPOSE = "cargo.mounts.purpose";
+
+  /** The cargo grids a ship mounts, for the report of a list that cannot be read. */
+  private static final String CARGO_MOUNTS = "cargo.mounts";
 
   /** The prefix an unreadable value of a ship's power pools is reported under. */
   private static final String POWER_POOLS = "powerPools.";
@@ -186,6 +194,7 @@ public class P4kShipReconciler {
           && P4kClosedSet.parse(P4kVehicleKind.class, rawVehicleKind) == null) {
         context.getReport().unknownValue(P4kKind.SHIP, ship, VEHICLE_KIND, rawVehicleKind);
       }
+      reportCargoPurposes(ship, context);
       reportPowerPools(ship, context);
       P4kSeeding seeding = P4kSeeding.forShip(playability);
       matcher.reconcile(
@@ -208,6 +217,24 @@ public class P4kShipReconciler {
       settleCases(catalogue, context);
     }
     return repairs;
+  }
+
+  /**
+   * Reports each purpose of the ship's cargo grids the import does not know, once per value.
+   *
+   * @param ship the record
+   * @param context the run
+   */
+  private static void reportCargoPurposes(
+      @NotNull P4kShipDto ship, @NotNull P4kImportContext context) {
+    P4kSourced<List<P4kCargoMount>> mounts = ship.cargo().mounts();
+    context.getReport().ifUnreadable(P4kKind.SHIP, ship, CARGO_MOUNTS, mounts);
+    Objects.requireNonNullElse(mounts.readable(), List.<P4kCargoMount>of()).stream()
+        .filter(mount -> mount.knownPurpose() == null)
+        .map(mount -> mount.purpose().value())
+        .filter(Objects::nonNull)
+        .distinct()
+        .forEach(raw -> context.getReport().unknownValue(P4kKind.SHIP, ship, CARGO_PURPOSE, raw));
   }
 
   /**

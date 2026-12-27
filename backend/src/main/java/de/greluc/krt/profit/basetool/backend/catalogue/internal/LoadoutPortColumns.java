@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.CargoPurpose;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kPortEditability;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kPortVisibility;
@@ -167,4 +168,25 @@ public abstract class LoadoutPortColumns {
   @Enumerated(EnumType.STRING)
   @Column(name = "p4k_value_origin", length = 16)
   private P4kValueOrigin p4kValueOrigin;
+
+  /**
+   * Returns what the port's default cargo grid is used for.
+   *
+   * @return the purpose; {@code null} when it is unknown, for a port without a cargo grid and for
+   *     every port of an item's own tree
+   */
+  @Nullable
+  public CargoPurpose getCargoPurpose() {
+    return null;
+  }
+
+  /**
+   * Returns the origin of {@link #getCargoPurpose()} (REQ-P4K-085).
+   *
+   * @return the origin, or {@code null} for no purpose and one the last import did not confirm
+   */
+  @Nullable
+  public P4kValueOrigin getCargoPurposeValueOrigin() {
+    return null;
+  }
 }

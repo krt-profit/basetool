@@ -3,6 +3,16 @@
 Changes to the Exchange API contract, newest first. Every change within `v1` is additive, except
 the one narrowing on a transition named in [versioning](versioning.md).
 
+## 2026-12-24
+
+- **New: the cargo of a ship by purpose.** Rows of the catalogue domain `ships` carry
+  `installedScu` (every cargo grid together), `craftingScu` (workbenches and fabricators) and
+  `miningScu` (mined material) beside `cargoScu`
+  ([catalogue domains](resources/catalog-domains.md)). Additive: new fields of `catalog-ships`.
+- **Fixed: `cargoScu` of `ships` is the normal cargo hold only.** It could hold the installed
+  total, workbench storage included, such as 14 instead of 12 SCU for the Clipper. It is `null`
+  while only that total is known. `cargoContainerScu` lists the sizes of the freight grids only.
+
 ## 2026-12-23
 
 - **Fixed: the standings of a scope in `factions` come lowest first.** The schema

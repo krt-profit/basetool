@@ -39,6 +39,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.NullSource;
 
@@ -310,6 +311,36 @@ class P4kRecordPathsTest {
     assertThatIllegalArgumentException()
         .isThrownBy(() ->
             P4kRecordPaths.target(P4kShipDto.class, P4kCorrectionPath.parse("powerPools"), null));
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "cargo,",
+    "cargo.mounts,0",
+    "cargo.mounts[0],",
+    "cargo.mounts[0].purpose,",
+    "cargo.mounts[purpose=freight].purpose,"
+  })
+  void theGridsAShipsContainerSizesFollow_areRefused(
+      @NotNull String path, @Nullable Integer index) {
+    P4kCorrectionPath address = P4kCorrectionPath.parse(path);
+
+    assertThatIllegalArgumentException()
+        .isThrownBy(() -> P4kRecordPaths.target(P4kShipDto.class, address, index));
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "cargoScu,",
+    "cargo.craftingScu,",
+    "cargo.miningScu,",
+    "cargo.installedScu,",
+    "cargoContainerScu,0"
+  })
+  void theCapacitiesAndContainerSizesOfAShip_areCorrectable(
+      @NotNull String path, @Nullable Integer index) {
+    assertThat(P4kRecordPaths.target(P4kShipDto.class, P4kCorrectionPath.parse(path), index).type())
+        .isEqualTo(Double.class);
   }
 
   @Test

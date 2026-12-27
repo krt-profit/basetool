@@ -33,8 +33,10 @@ import org.jetbrains.annotations.Nullable;
  * @param maxSellPrice the highest positive sale price per SCU
  * @param profitPerScu {@code maxSellPrice - minBuyPrice}, negative for a loss
  * @param marginPercent the profit per SCU as a percentage of the purchase price
- * @param fullLoadCost the purchase price of a full load of the ship
- * @param maxProfitFullLoad the profit of a full load of the ship
+ * @param fullLoadCost the purchase price of a full load of the ship, or {@code null} while its
+ *     capacity is unknown
+ * @param maxProfitFullLoad the profit of a full load of the ship, or {@code null} while its
+ *     capacity is unknown
  * @param buyTerminalName the terminal selling at {@code minBuyPrice}; the first by name on a tie
  * @param buyTerminalLocation that terminal's planet or star system, then its city, station or
  *     outpost; {@code null} when the terminal names no place
@@ -49,8 +51,8 @@ public record ProfitCalculationDto(
     BigDecimal maxSellPrice,
     BigDecimal profitPerScu,
     BigDecimal marginPercent,
-    BigDecimal fullLoadCost,
-    BigDecimal maxProfitFullLoad,
+    @Nullable BigDecimal fullLoadCost,
+    @Nullable BigDecimal maxProfitFullLoad,
     String buyTerminalName,
     @Nullable String buyTerminalLocation,
     String sellTerminalName,
@@ -65,8 +67,10 @@ public record ProfitCalculationDto(
    * @param maxSellPrice the highest positive sale price per SCU
    * @param profitPerScu {@code maxSellPrice - minBuyPrice}, negative for a loss
    * @param marginPercent the profit per SCU as a percentage of the purchase price
-   * @param fullLoadCost the purchase price of a full load of the ship
-   * @param maxProfitFullLoad the profit of a full load of the ship
+   * @param fullLoadCost the purchase price of a full load of the ship, or {@code null} while its
+   *     capacity is unknown
+   * @param maxProfitFullLoad the profit of a full load of the ship, or {@code null} while its
+   *     capacity is unknown
    * @param buyTerminalName the terminal selling at {@code minBuyPrice}
    * @param buyTerminalLocation that terminal's location, or {@code null}
    * @param sellTerminalName the terminal buying at {@code maxSellPrice}
@@ -79,8 +83,8 @@ public record ProfitCalculationDto(
       BigDecimal maxSellPrice,
       BigDecimal profitPerScu,
       BigDecimal marginPercent,
-      BigDecimal fullLoadCost,
-      BigDecimal maxProfitFullLoad,
+      @Nullable BigDecimal fullLoadCost,
+      @Nullable BigDecimal maxProfitFullLoad,
       String buyTerminalName,
       @Nullable String buyTerminalLocation,
       String sellTerminalName,
