@@ -2593,7 +2593,8 @@ in both message bundles. Phone means up to 768 px.
 
 **Acceptance**
 
-- [ ] Each tab shows its count, and each row's actions match the viewer's right.
+- [x] Each tab shows its count, and each row's actions match the viewer's right.
+  *`TradeRoutePageRenderTest`, `UnitRoutesControllerTest`.*
 
 #### REQ-TRADE-108 — An own saved route opens in the planner; unit and shared routes on a route page
 
@@ -3229,7 +3230,9 @@ spec).
 - A flight carries the ratings it was planned with, so a later state of the flight that repeats them is
   no newer than its first one. Once a state misses one that the flight showed before, too few members
   stand for it: that one rating counts from the request of this state on, until the flight shows it
-  again, and the others do not change. It stays so while its stop or trade is off the route.
+  again, and the others do not change. It stays so while its stop or trade is off the route. When another
+  plan of the route brought the loss, as an undo does, enough members may stand for it all the same: the
+  open flight then reads the ratings once more.
 - In a mission's stored plan a violation of a rating limit may be missing until the next new version of
   the data, as the plan does not carry the limits it is judged by.
 - The terminal picker of the request (forced and excluded terminals, REQ-TRADE-073) shows danger and
@@ -3475,18 +3478,20 @@ and channel shows the same state. The decision is recorded in
 **Acceptance**
 
 - [x] A reader outside the fleet flies the stored plan as a flight of their own, and the mission
-  flight goes on untouched.
+  flight goes on untouched. *`MissionFlightsTest`.*
 - [x] A reader outside the fleet who does not manage the mission is refused every flight write.
-- [x] A fleet crew's abandon is refused; a mission manager's succeeds.
-- [x] A crew member who left the fleet's units is refused the next write.
-- [x] An exchange client gets a mission flight neither to read nor to write.
+  *`MissionFlightsTest`.*
+- [x] A fleet crew's abandon is refused; a mission manager's succeeds. *`MissionFlightsTest`.*
+- [x] A crew member who left the fleet's units is refused the next write. *`MissionFlightsTest`.*
+- [x] An exchange client gets a mission flight neither to read nor to write. *`MissionFlightsTest`.*
 - [x] A flier who may not see the loadouts gets no drive of one and no reason out of it, neither from
   the flight, an edit job and an ended flight nor in a copy, also when the fleet flies another drive
   that the mission manager chose. *`MissionFlightDrivesTest`, `MissionFlightChosenDriveTest`.*
 - [x] A start beside the end of its mission leaves no running flight, whichever comes first.
+  *`MissionFlightsTest`.*
 - [x] A first tick beside a merge of its member's account names the surviving account or is refused;
-  beside a deletion it is refused.
-- [x] A new plan of the mission route changes nothing in the running flight.
+  beside a deletion it is refused. *`MissionFlightAccountLocksTest`.*
+- [x] A new plan of the mission route changes nothing in the running flight. *`MissionFlightsTest`.*
 - [x] The end of a mission never deadlocks beside the merge or deletion of an account that ticked in
   its flights, also when that member owns or leads the mission, nor beside a new order of its routes.
   *`MissionEndLocksTest`.*
@@ -3495,7 +3500,7 @@ and channel shows the same state. The decision is recorded in
   *`mission-flight.test.mjs`.*
 - [x] A ticked loading job names who ticked it. *`mission-flight.test.mjs`.*
 
-**Enforced by:** `MissionFlightsTest`, `:frontend:testMissionFlightJs`
+**Enforced by:** `MissionFlightsTest`, `MissionFlightAccountLocksTest`, `:frontend:testMissionFlightJs`
 
 ### Flight progress
 

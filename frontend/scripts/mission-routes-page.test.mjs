@@ -202,6 +202,32 @@ test('a typed fleet outlives a change by somebody else, which says so', async ()
     assert.equal(page.asked(`PUT ${ONE}/content`)[0].payload.contentVersion, 4);
 });
 
+test('a refused job of a stored plan says once when to try again', async () => {
+    const busy = (code, status) => () => ({
+        status,
+        body: { code, detail: 'busy, try later' },
+        headers: { 'Retry-After': '17' },
+    });
+    for (const [code, status, reason] of [
+        ['TRADE_ROUTE_FAST_LANE_BUSY', 503, 'fastLaneBusy'],
+        ['RATE_LIMIT_EXCEEDED', 429, 'tooMany'],
+    ]) {
+        const { page, submitFleet } = await tab({
+            answers: {
+                [`POST ${ONE}/plan`]: busy(code, status),
+                [`POST ${ONE}/copy`]: busy(code, status),
+            },
+        });
+        const told = new RegExp(`^status\\.${reason}\\S* status\\.again<17`);
+        await page.press('[data-mission-open]');
+        await submitFleet();
+        assert.match(page.did.errors.at(-1), told);
+        page.did.errors.length = 0;
+        await page.press('[data-mission-action="share"]');
+        assert.match(page.did.errors.at(-1), told);
+    }
+});
+
 test('a fleet search keeps the stops the manager fixed, which outlive a new reading', async () => {
     const { page, signal } = await tab({
         answers: { [`POST ${ROUTES}/search`]: () => ({ body: job([PLAN]) }) },

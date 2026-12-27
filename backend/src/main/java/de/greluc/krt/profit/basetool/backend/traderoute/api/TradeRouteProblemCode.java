@@ -25,8 +25,9 @@ import org.jetbrains.annotations.NotNull;
 import org.springframework.http.HttpStatus;
 
 /**
- * The problem codes of the trade-route module (REQ-API-019, REQ-TXCH-021). The pages read every one
- * of them as a refusal, so one with a 5xx status is only for a request that changed nothing.
+ * The problem codes of the trade-route module (REQ-API-019, REQ-TXCH-021). The edits of a flight
+ * read every one of them as a refusal, so one with a 5xx status is only for a request that changed
+ * nothing.
  */
 @RequiredArgsConstructor
 public enum TradeRouteProblemCode implements ProblemCode {

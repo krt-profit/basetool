@@ -335,6 +335,63 @@ test('a rating the flight misses stays the one of a later read, whatever the fli
     assert.match(said(), /rating\.danger[^:]*: 3/);
 });
 
+test('a rating an undo takes back is read once more, as enough members may stand for it', async () => {
+    const state = flight(['a', 'b']);
+    const page = await openRated(state, null, combined(2));
+    const { held, signal, said, asked } = page;
+    const planned = (rating, routeCounter) => {
+        held.state = later(ratedFlight(state, rating), { routeCounter }, routeCounter);
+        return signal();
+    };
+    await planned(combined(4.25), 1);
+    const before = asked(READ_RATINGS).length;
+    await planned(null, 2);
+    assert.match(said(), /rating\.danger[^:]*: 2/);
+    assert.match(said(), /rating\.bugs[^:]*: 2/);
+    assert.equal(asked(READ_RATINGS).length, before + 1);
+
+    held.state = later(held.state, { step: 1 }, 3);
+    await signal();
+    held.state = later(held.state, { step: 0 }, 4);
+    await signal();
+    assert.equal(asked(READ_RATINGS).length, before + 1);
+});
+
+test('ratings a plan loses one after the other are read once', async () => {
+    const state = flight(['a', 'b']);
+    const page = await openRated(state, combined(4.25), combined(2));
+    const { held, signal, said, asked } = page;
+    const before = asked(READ_RATINGS).length;
+    held.state = later(undangerous(ratedFlight(state, combined(4.25))), { routeCounter: 1 });
+    await signal();
+    assert.equal(asked(READ_RATINGS).length, before + 1);
+    held.state = later(ratedFlight(state, null), { routeCounter: 1 }, 2);
+    await signal();
+    assert.equal(asked(READ_RATINGS).length, before + 1);
+    assert.match(said(), /rating\.danger[^:]*: 2/);
+    assert.match(said(), /rating\.bugs[^:]*: rating\.none/);
+});
+
+test('a trade that left and returns without its rating at the same terminals is read once more', async () => {
+    const state = ratedFlight(flight(['a', 'b']), combined(4.25));
+    const page = await openRated(state, combined(4.25), combined(2));
+    const { held, signal, view, asked, press } = page;
+    const [first, ...others] = state.route.stops;
+    const [bought] = first.trades;
+    const planned = (trades, routeCounter) => {
+        const plan = { ...state.route, stops: [{ ...first, trades }, ...others] };
+        held.state = later(state, { routeCounter, route: plan }, routeCounter);
+        return signal();
+    };
+    const before = asked(READ_RATINGS).length;
+    await planned([], 1);
+    assert.equal(asked(READ_RATINGS).length, before);
+    await planned([{ ...bought, availability: null }], 2);
+    assert.equal(asked(READ_RATINGS).length, before + 1);
+    await press('[data-flight-act="adjust"]');
+    assert.match(view().textContent, /rating\.availability<2\|/);
+});
+
 test('a rating goes with the answer to an own step that no longer shows it', async () => {
     const state = flight(['a', 'b', 'c']);
     const moved = later(undangerous(ratedFlight(state, combined(4.25))), { step: 1 });

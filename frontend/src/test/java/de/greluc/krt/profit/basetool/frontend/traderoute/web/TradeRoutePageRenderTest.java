@@ -258,7 +258,7 @@ class TradeRoutePageRenderTest {
 
     assertThat(page("/trade-routes/routes?tab=unit&fragment=results"))
         .contains("ehemaliges Mitglied")
-        .contains("#save\"")
+        .contains("#save\"", "#share\"")
         .contains("href=\"/starmap?unitRoute=" + ROUTE + "\"")
         .doesNotContain("data-route-row=\"rename\"")
         .doesNotContain("data-route-row=\"delete\"")
