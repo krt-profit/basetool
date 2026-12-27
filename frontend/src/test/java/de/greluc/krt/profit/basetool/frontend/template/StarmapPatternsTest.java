@@ -170,7 +170,7 @@ class StarmapPatternsTest {
   }
 
   @Test
-  void measurementAndRouteFadeAtACutEdgeButNeverOverAnOpenList()
+  void measurementAndRouteFadeAtACutEdgeButNeverOverAnOpenListOrTheButtonsOfAFlight()
       throws IOException, URISyntaxException {
     assertThat(CssRules.read(STARMAP_PAGE_CSS))
         .filteredOn(rule -> rule.body().contains("mask-image"))
@@ -179,7 +179,7 @@ class StarmapPatternsTest {
           assertThat(rule.selector())
               .isEqualTo(
                   ":is(.measure, .map-section):is(.is-clipped-start, .is-clipped-end)"
-                      + ":not( :has([aria-expanded='true']) )");
+                      + ":not( :has([aria-expanded='true'], .map-section__actions--flight) )");
           assertThat(rule.body()).contains("to bottom");
         });
   }
