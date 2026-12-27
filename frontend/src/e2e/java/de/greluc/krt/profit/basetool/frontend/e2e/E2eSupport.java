@@ -39,9 +39,7 @@ import com.microsoft.playwright.options.LoadState;
 import com.microsoft.playwright.options.RequestOptions;
 import com.microsoft.playwright.options.WaitUntilState;
 import java.io.IOException;
-import java.net.InetAddress;
 import java.net.URI;
-import java.net.UnknownHostException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
@@ -131,7 +129,7 @@ final class E2eSupport {
    * ({@code chromium}, {@code firefox} or {@code webkit}).
    *
    * <p>When {@code managesStack} is set, {@code host.docker.internal} is mapped to the loopback;
-   * WebKit relies on the OS hosts file for that.
+   * WebKit takes a proxy for that.
    *
    * @param playwright the Playwright entry point
    * @param managesStack whether an ephemeral local stack is in play (enables the issuer-host remap)
@@ -190,46 +188,19 @@ final class E2eSupport {
   }
 
   /**
-   * Launches headless WebKit; for the ephemeral stack it first verifies that the OS hosts file maps
-   * {@code host.docker.internal} to the loopback.
+   * Launches headless WebKit; for the ephemeral stack a {@link LoopbackHostProxy} leads {@code
+   * host.docker.internal} to the loopback, because WebKit has no option that maps a host name.
    *
    * @param playwright the Playwright entry point
-   * @param managesStack whether the ephemeral stack is in play (requires the hosts-file mapping)
+   * @param managesStack whether the ephemeral stack is in play (enables the proxy)
    * @return a launched headless WebKit browser
    */
   private static Browser launchWebkit(Playwright playwright, boolean managesStack) {
+    BrowserType.LaunchOptions options = new BrowserType.LaunchOptions().setHeadless(true);
     if (managesStack) {
-      requireHostDockerInternalOnLoopback();
+      options.setProxy(LoopbackHostProxy.start("host.docker.internal"));
     }
-    return playwright.webkit().launch(new BrowserType.LaunchOptions().setHeadless(true));
-  }
-
-  /**
-   * Verifies that {@code host.docker.internal} resolves to the loopback.
-   *
-   * @throws IllegalStateException if the host does not resolve, or resolves to a non-loopback
-   *     address
-   */
-  private static void requireHostDockerInternalOnLoopback() {
-    String fix =
-        "Add '127.0.0.1 host.docker.internal' to your OS hosts file, or run WebKit against an"
-            + " external deployment via E2E_BASE_URL. See docs/e2e-test/README.md.";
-    try {
-      InetAddress address = InetAddress.getByName("host.docker.internal");
-      if (!address.isLoopbackAddress()) {
-        throw new IllegalStateException(
-            "WebKit cannot reach the ephemeral stack: 'host.docker.internal' resolves to "
-                + address.getHostAddress()
-                + ", not the loopback. Unlike Chromium/Firefox, WebKit has no launch-level DNS"
-                + " override. "
-                + fix);
-      }
-    } catch (UnknownHostException e) {
-      throw new IllegalStateException(
-          "WebKit cannot reach the ephemeral stack: 'host.docker.internal' does not resolve. "
-              + fix,
-          e);
-    }
+    return playwright.webkit().launch(options);
   }
 
   /**
