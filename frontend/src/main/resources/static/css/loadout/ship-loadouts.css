@@ -178,9 +178,12 @@
         padding: var(--space-3) var(--space-4);
         background: var(--color-surface-input);
     }
-    /* Only the last row of a box, closed or open, reaches the box's rounded corners. */
+    /* Only the last row on view, closed or open, reaches the rounded corners of its box. */
     .lo-rows > li:not(:last-child) {
         --flush-corner-bottom: 0;
+    }
+    .lo-only-deviations .lo-rows > li:not(:has(~ li:not(.lo-factory))) {
+        --flush-corner-bottom: inherit;
     }
     .lo-band > :last-child,
     .lo-rows > li > .lo-row,

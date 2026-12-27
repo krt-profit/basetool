@@ -122,8 +122,8 @@ class FlushCardCornerTest {
   }
 
   /**
-   * Asserts that the background of a loadout box's last row follows the box's bottom corners,
-   * closed or open, and that no other row does.
+   * Asserts that the background of the last row on view in a loadout box follows the box's bottom
+   * corners, closed or open, and that no other row does.
    *
    * @throws IOException if the stylesheet cannot be read
    * @throws URISyntaxException if the classpath root cannot be resolved
@@ -134,6 +134,11 @@ class FlushCardCornerTest {
     assertThat(CssRules.declarations(loadout, ".lo-rows > li:not(:last-child)"))
         .as("REQ-UI-007: a row above the last one resets the bottom corner")
         .anyMatch(body -> declares(body, "--flush-corner-bottom", "0"));
+    assertThat(
+            CssRules.declarations(
+                loadout, ".lo-only-deviations .lo-rows > li:not(:has(~ li:not(.lo-factory)))"))
+        .as("REQ-UI-007: a row with only hidden rows below it is the last one on view")
+        .anyMatch(body -> declares(body, "--flush-corner-bottom", "inherit"));
     assertThat(
             List.of(
                 ".lo-band > :last-child",
