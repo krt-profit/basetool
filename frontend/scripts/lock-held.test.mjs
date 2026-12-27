@@ -107,7 +107,8 @@ function refusal(body) {
  * @param {Array<Response | Error>} answers the answers; an error rejects like a lost connection
  * @param {string} [page] a page's script to run on top of the modules
  * @returns {{krtFetch: any, krtPageSections: any, isConflict: Function, document: any,
- *     ui: {errors: string[], questions: string[], reloads: number}}} the modules and what they showed
+ *     press: Function | undefined, ui: {errors: string[], questions: string[], reloads: number}}} the modules, the
+ *     page's `pressConfirm` and what they showed
  */
 function harness(answers, page = '') {
     const ui = { errors: [], questions: [], reloads: 0 };
@@ -160,6 +161,7 @@ function harness(answers, page = '') {
         krtPageSections: context.krtPageSections,
         isConflict: context.isConflict,
         document: context.document,
+        press: context.pressConfirm,
         ui,
     };
 }
@@ -340,6 +342,13 @@ function functionsOf(path, names) {
         .join('\n');
 }
 
+/** Lets the scripted answers and everything that waits for them run to their end. */
+async function settled() {
+    for (let turn = 0; turn < 50; turn += 1) {
+        await new Promise((resolve) => setImmediate(resolve));
+    }
+}
+
 const FORM = "const form = { getAttribute: () => '/x', hasAttribute: () => false };";
 
 /** The pages that answer a refused write themselves: the functions, what they need and the call. */
@@ -416,13 +425,47 @@ for (const { path, names, setup, call } of OWN_ANSWERS) {
     await test(`${path} shows the message of a held entry`, async () => {
         const page = [setup, functionsOf(path, names), call].join('\n');
         const h = harness([refusal(HELD)], page);
-        for (let turn = 0; turn < 50; turn += 1) {
-            await new Promise((resolve) => setImmediate(resolve));
-        }
+        await settled();
         assert.deepEqual([...h.ui.errors], ['Held by another write']);
         assert.deepEqual([...h.ui.questions], []);
     });
 }
+
+await test('a held entry leaves the P4K review case open and its action can be pressed again', async () => {
+    const page = `const OPEN_CASE_TOASTS = {};
+        const CONFLICT_TOASTS = {};
+        const sections = krtPageSections.create({});
+        const detail = {
+            review: { version: 1 },
+            options: { candidates: [{ action: 'MERGE_ITEM', targetId: 'target' }] },
+        };
+        const caseId = 'case';
+        const selected = 0;
+        const t = (key) => key;
+        const pageUrl = (path) => path;
+        const onConflict = () => __ui.calls.push('reload');
+        const onApplied = () => __ui.calls.push('applied');
+        const close = () => __ui.calls.push('close');
+        ${functionsOf('catalogue/p4k-review-detail.js', ['apply'])}
+        window.pressConfirm = apply;`;
+    const h = harness([refusal(HELD), new Response('{}'), refusal(CHANGED)], page);
+    const button = { disabled: false };
+    h.ui.calls = [];
+    const press = async () => {
+        assert.equal(button.disabled, false);
+        h.press(button);
+        await settled();
+    };
+    await press();
+    assert.deepEqual([...h.ui.errors], ['Held by another write']);
+    assert.deepEqual([...h.ui.questions], []);
+    assert.deepEqual(h.ui.calls, []);
+    await press();
+    assert.deepEqual(h.ui.calls, ['close', 'applied']);
+    await press();
+    assert.deepEqual([...h.ui.errors], ['Held by another write', 'conflict']);
+    assert.deepEqual(h.ui.calls, ['close', 'applied', 'reload']);
+});
 
 /** The scripts that may read a 409 or a lock code themselves: how often, and why. */
 const OWN_READERS = {

@@ -2060,7 +2060,7 @@ then retry it in fresh transactions, five attempts in all with growing pauses. E
 failed item of that sync and leaves the pair to its next run; the SC Wiki sync then also skips its
 cleanup, while the UEX sync still runs its own, which goes by the listings UEX sent. A merge an administrator confirms in the P4K review is
 tried once; past the bound the answer is `409 PESSIMISTIC_LOCK`, nothing is stored, and the page
-asks to try again in a few seconds (`ItemMergeLockOrderTest`, `UexItemTwinMergerTest`,
+shows the message of a held entry (REQ-FE-003; `ItemMergeLockOrderTest`, `UexItemTwinMergerTest`,
 `ScWikiItemSyncServiceBackfillTest`).
 Stock, order, allocation, ownership and location records retain their ids and quantities.
 Both original item rows and their complete price/statistic sets are archived before active
