@@ -28,6 +28,7 @@ import static de.greluc.krt.profit.basetool.frontend.loadout.web.LoadoutPageFixt
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oidcLogin;
@@ -120,6 +121,20 @@ class SharedLoadoutMvcTest {
         .doesNotContain("data-testid=\"loadout-compare-default\"")
         .doesNotContain("data-testid=\"loadout-difference\"")
         .contains("data-live-sync-topic=\"loadout-share:" + SHARE + "\"");
+  }
+
+  @Test
+  void aVisitorWithoutALogin_isSentToTheLogin_andTheCodeIsNotRead() throws Exception {
+    String login =
+        mockMvc
+            .perform(get(PAGE))
+            .andExpect(status().is3xxRedirection())
+            .andReturn()
+            .getResponse()
+            .getRedirectedUrl();
+
+    assertThat(login).contains("/oauth2/authorization/keycloak");
+    verifyNoInteractions(backendApiClient);
   }
 
   @Test

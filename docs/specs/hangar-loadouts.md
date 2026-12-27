@@ -213,7 +213,7 @@ at most 2000 characters. A slot without an entry and an explicitly empty one can
 **Acceptance**
 
 - [x] A note stays through a swap of the part and through a Build that removes the slot.
-- [ ] No read for anyone but the owner and the owner's applications returns a note.
+- [x] No read for anyone but the owner and the owner's applications returns a note.
 - [x] A note over 2000 characters is refused.
 - [x] Without the right to notes, a copy and a move take them along and say nothing of them.
 - [x] After a conflict the editor keeps the typed note, shows the stored one, and the next save
@@ -747,10 +747,11 @@ bar on a phone, icons for copying and sharing) are added to it by the change tha
 
 **Acceptance**
 
-- [ ] Every action of a row works by keyboard and at phone width.
+- [x] Every action of a row works by keyboard and at phone width.
 - [x] The part dialog offers no part the fit rule refuses.
 
-**Tests:** `LoadoutCandidateServiceTest`, `ShipLoadoutTypingE2eTest` (the bars on four phone sizes)
+**Tests:** `LoadoutCandidateServiceTest`, `ShipLoadoutsE2eTest`, `LoadoutSharingE2eTest` (the note),
+`ShipLoadoutTypingE2eTest` (the bars on four phone sizes)
 
 #### REQ-LOADOUT-029 — Only equipment slots are listed
 
@@ -869,8 +870,8 @@ It can be opened. A slot that differs, or that has a note or a mark of its own, 
 
 **Acceptance**
 
-- [ ] After a conflict, applying the own changes keeps the other tab's change to another slot.
-- [ ] Dropping them shows the new state, and nothing was written.
+- [x] After a conflict, applying the own changes keeps the other tab's change to another slot.
+- [x] Dropping them shows the new state, and nothing was written.
 - [x] An edit right before another tab or another active loadout is kept or asked about, and never
   reaches the other loadout, also in random order and with lost answers.
 - [x] A number typed while an answer arrives is the number that is stored, and a press on „Speichern"
@@ -883,7 +884,7 @@ It can be opened. A slot that differs, or that has a note or a mark of its own, 
 - [x] After a deletion made on another page, a message holds each text that was typed and not saved.
 
 **Tests:** `ship-loadout-draft.test.mjs`, `ship-loadout-notes.test.mjs`, `ship-loadout-hands.test.mjs`,
-`ShipLoadoutTypingE2eTest`
+`ShipLoadoutTypingE2eTest`, `ShipLoadoutsE2eTest`
 
 > `ship-loadout-hands.test.mjs` runs the page's own scripts in a model of the browser and the server and
 > also plays random members, from a seed. `LOADOUT_SEEDS=<from>-<to>` chooses other seeds.
@@ -956,14 +957,15 @@ the bottom, and compares with the default loadout only.
 
 **Acceptance**
 
-- [ ] With the switch on, only slots whose part differs from the factory part are listed, with the
+- [x] With the switch on, only slots whose part differs from the factory part are listed, with the
   slots above them.
 - [x] A loadout that changes while the window is open is shown anew; one the reader may no longer see
   closes with a notice.
 
 **Tests:** `MemberLoadoutsMvcTest`, `UnitLoadoutsMvcTest`, `MissionLoadoutsMvcTest`,
 `SharedLoadoutServiceTest`, `loadout-window.test.mjs`, `loadout-lines.test.mjs`,
-`mission-loadouts.test.mjs`, `HangarLoadoutWaysMvcTest`, `hangar-squadron.test.mjs`
+`mission-loadouts.test.mjs`, `HangarLoadoutWaysMvcTest`, `hangar-squadron.test.mjs`,
+`LoadoutSharingE2eTest`
 
 The page behind a share code shows the same table. In the unit overview the lines are read when the rows
 of a type open. After the window closes, the focus returns to the line that opened it, also when a new list
@@ -1008,11 +1010,12 @@ REQ-TRADE-090.
 **Acceptance**
 
 - [x] Sharing a shared loadout again gives the same code; after ending it, a new one.
-- [ ] Every member with the code reads the loadout; a visitor without a login signs in first.
-- [ ] A change by the owner shows on an open share page without a reload.
+- [x] Every member with the code reads the loadout; a visitor without a login signs in first.
+- [x] A change by the owner shows on an open share page without a reload.
 
 **Tests:** `LoadoutShareServiceTest`, `LoadoutShareControllerTest`, `LoadoutAccessMvcTest`,
-`SharedLoadoutMvcTest`, `ShipLoadoutPageMvcTest`, `loadout-sharing.test.mjs`
+`SharedLoadoutMvcTest`, `ShipLoadoutPageMvcTest`, `loadout-sharing.test.mjs`,
+`LoadoutSharingE2eTest`
 
 The owner's side is `PUT` and `DELETE /api/v1/loadouts/{loadoutId}/share`. The answer of
 `GET /api/v1/loadouts/ships/{shipId}` carries the running shares and whether the owner is banned.
@@ -1090,10 +1093,10 @@ is never used again.
 **Acceptance**
 
 - [x] Each row of the table holds.
-- [ ] An open share page turns into „Signal verloren" when the share ends.
+- [x] An open share page turns into „Signal verloren" when the share ends.
 
 **Tests:** `LoadoutShareServiceTest`, `ShipLoadoutEffectsTest`, `SharedLoadoutMvcTest`,
-`HangarLoadoutWaysMvcTest`, `hangar-page.test.mjs`
+`HangarLoadoutWaysMvcTest`, `hangar-page.test.mjs`, `LoadoutSharingE2eTest`
 
 > Built: every row.
 

@@ -17,6 +17,8 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { revealTab } from '/js/kernel/krt-tab-strips.js';
+
 /** Wires the org-unit account tabs: click, arrow keys and the `#tab=` deeplink. */
 function bindTabs() {
     /** @returns {NodeListOf<HTMLElement>} the tab panels */
@@ -53,8 +55,9 @@ function bindTabs() {
             const on = t.getAttribute('data-tab') === key;
             t.classList.toggle('active', on);
             t.setAttribute('aria-selected', on ? 'true' : 'false');
-            if (on && focus) {
-                t.focus();
+            if (on) {
+                revealTab(t);
+                if (focus) t.focus();
             }
         });
         ps.forEach((p) => {

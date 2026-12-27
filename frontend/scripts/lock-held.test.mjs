@@ -321,8 +321,7 @@ await test('a held entry leaves the booked promise at the version the member saw
 });
 
 /**
- * Reads top-level functions of a page's script; Prettier puts the closing brace of each at the start
- * of a line.
+ * Reads functions of a page's script; Prettier puts the closing brace of each at its own indent.
  *
  * @param {string} path the script below `static/js`
  * @param {string[]} names the functions
@@ -333,7 +332,7 @@ function functionsOf(path, names) {
     return names
         .map((name) => {
             const found = source.match(
-                new RegExp(`^(?:async )?function ${name}\\([\\s\\S]*?^}`, 'm'),
+                new RegExp(`^( *)(?:async )?function ${name}\\([\\s\\S]*?^\\1}`, 'm'),
             );
             assert.ok(found, `${path} has no function ${name}`);
             return found[0];
@@ -345,6 +344,16 @@ const FORM = "const form = { getAttribute: () => '/x', hasAttribute: () => false
 
 /** The pages that answer a refused write themselves: the functions, what they need and the call. */
 const OWN_ANSWERS = [
+    {
+        path: 'inventory/inventory-common.js',
+        names: ['assocSend'],
+        setup: `const assocI18n = { failed: 'generic', conflict: 'changed' };
+            const inventoryConflictI18n = {};
+            const popover = { querySelector: () => null };
+            class HTMLElement {}
+            function refreshAllocationSnapshot() { __ui.errors.push('took the new version'); }`,
+        call: "assocSend('1', 'PATCH', { field: 'JOB_ORDER' }, {}, popover);",
+    },
     {
         path: 'inventory/inventory-note-modal.js',
         names: ['runNoteUpdate'],

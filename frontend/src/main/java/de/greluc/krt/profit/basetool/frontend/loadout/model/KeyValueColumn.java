@@ -34,7 +34,7 @@ public enum KeyValueColumn {
   MISSILES("missiles"),
   /** The speed of the quantum drive. */
   QUANTUM_SPEED("quantumSpeed"),
-  /** The installed cargo. */
+  /** The capacity of the normal cargo hold. */
   CARGO("cargo");
 
   private static final String LABEL = "loadout.value.";

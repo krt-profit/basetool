@@ -25,6 +25,7 @@
 import { applyWidths } from '/js/kernel/inline-style-apply.js';
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { patchHtml } from '/js/kernel/krt-patch.js';
+import { revealTab } from '/js/kernel/krt-tab-strips.js';
 import { askLast, dropWish, ReadFailure, tellFailure } from '/js/kernel/last-wish.js';
 import { showFrontendErrorToast } from '/js/kernel/toast.js';
 import { heldDraw } from '/js/traderoute/held-draw.js';
@@ -146,6 +147,8 @@ export class RouteView {
          */
         this.renderResult = heldDraw(parts.result, () => this.drawResult());
         this.ticking = /** @type {number | null} */ (null);
+        /** The tab that was brought into view last, so that a redraw leaves the strip where it is. */
+        this.revealed = /** @type {string | null} */ (null);
         this.ratings = new RouteRatings(parts.result, choices, ports.ratings, () =>
             this.renderResult(),
         );
@@ -647,6 +650,21 @@ export class RouteView {
         else button.removeAttribute('title');
     }
 
+    /**
+     * Brings the shown tab into view once it is another one.
+     *
+     * @param {string | null | undefined} jobId the job whose routes show
+     */
+    revealShown(jobId) {
+        const at = `${jobId}/${this.work.shown}`;
+        if (at === this.revealed) return;
+        this.revealed = at;
+        const tab = /** @type {HTMLElement | null} */ (
+            this.parts.result.querySelector(`[data-route-tab="${this.work.shown}"]`)
+        );
+        if (tab) revealTab(tab);
+    }
+
     /** Draws the shown route with its tabs, or why there is none. */
     drawResult() {
         this.lockNews();
@@ -688,6 +706,7 @@ export class RouteView {
                 ),
             '#route-card',
         );
+        this.revealShown(job.id);
         this.ports.follow();
         this.ports.onDrawn?.();
     }

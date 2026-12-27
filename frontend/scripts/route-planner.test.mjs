@@ -1253,6 +1253,41 @@ test('a drawn route leaves the focus on the button of the same stop', async () =
     assert.deepEqual([at, commodity], ['1', 'gold']);
 });
 
+test('a chosen route brings its tab into view, and a redraw leaves the strip where it was moved', async () => {
+    const body = found('old', { result: { routes: [SHOWN, TWO_BUYS] } });
+    let searches = 0;
+    const page = await planner({
+        work: kept({ job: body }),
+        form: REQUEST,
+        answers: {
+            [`GET ${JOBS}/old`]: () => ({ body }),
+            [`POST ${JOBS}/search`]: () => ({ body: { ...body, id: `new${(searches += 1)}` } }),
+        },
+    });
+    const strip = page.document.querySelector('.route-tabs');
+    Object.assign(strip, { clientWidth: 200, scrollWidth: 500 });
+    strip.getBoundingClientRect = () => ({ left: 0, right: 200, width: 200 });
+    const [first, second] = page.document.querySelectorAll('[data-route-tab]');
+    first.getBoundingClientRect = () => ({ left: -100, right: 0, width: 100 });
+    second.getBoundingClientRect = () => ({ left: 300, right: 400, width: 100 });
+
+    await page.press('[data-route-tab="1"]');
+    assert.equal(strip.scrollLeft, 250);
+
+    strip.scrollLeft = 0;
+    page.did.topics.own?.onChanged(['reports']);
+    await settle();
+    assert.ok(page.document.querySelector('.route-tabs') === strip);
+    assert.equal(strip.scrollLeft, 0);
+
+    for (const search of [1, 2]) {
+        strip.scrollLeft = 250;
+        await page.press('#route-search');
+        assert.equal(searches, search);
+        assert.equal(strip.scrollLeft, 100);
+    }
+});
+
 test('the request stays open on a phone when nothing was searched, and closes with a search', async () => {
     const page = await planner({
         narrow: true,

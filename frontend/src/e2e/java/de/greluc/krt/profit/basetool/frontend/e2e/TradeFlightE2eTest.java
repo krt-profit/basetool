@@ -55,6 +55,7 @@ class TradeFlightE2eTest {
   private static final int PHONE_HEIGHT = 780;
   private static final int WINDOW_HEIGHT = 800;
   private static final int DESKTOP_WIDTH = 1024;
+  private static final int WIDE_WIDTH = 1600;
 
   /** Scroll distance that carries the head of a mission past its pinned tabs, in CSS pixels. */
   private static final int SCROLL_PAST_HEAD_PX = 900;
@@ -71,7 +72,7 @@ class TradeFlightE2eTest {
       """;
 
   /** A phone, a tablet and two desktops, the last width being the one the tests go on with. */
-  private static final int[] WINDOW_WIDTHS = {PHONE_WIDTH, 810, DESKTOP_WIDTH, 1600};
+  private static final int[] WINDOW_WIDTHS = {PHONE_WIDTH, 810, DESKTOP_WIDTH, WIDE_WIDTH};
 
   private static final String LAYER = "[data-testid='flight-layer']";
   private static final String TICK = LAYER + " [data-flight-tick]";
@@ -113,6 +114,7 @@ class TradeFlightE2eTest {
       try {
         takeOff(page);
         PageLayout.assertTidyAt(page, WINDOW_HEIGHT, WINDOW_WIDTHS);
+        assertOneColumn(page);
         act(page, "adjust").click();
         assertThat(page.locator(LAYER + " #flight-adjust")).isVisible();
         PageLayout.assertTidyAt(page, WINDOW_HEIGHT, WINDOW_WIDTHS);
@@ -246,6 +248,27 @@ class TradeFlightE2eTest {
         throw failure;
       }
     }
+  }
+
+  /**
+   * Fails when the head of a flight and its stop do not start and end at the same place in a window
+   * wider than the column of the flight.
+   *
+   * @param page the page that shows a stop of the flight
+   */
+  private static void assertOneColumn(Page page) {
+    page.setViewportSize(WIDE_WIDTH, WINDOW_HEIGHT);
+    page.waitForFunction(
+        """
+        (layer) => {
+          const box = (part) =>
+            document.querySelector(`${layer} ${part}`).getBoundingClientRect();
+          const head = box('.flight-head__line');
+          const stop = box('.flight-step');
+          return Math.abs(head.left - stop.left) <= 1 && Math.abs(head.right - stop.right) <= 1;
+        }
+        """,
+        LAYER);
   }
 
   /**
