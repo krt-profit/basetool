@@ -109,16 +109,15 @@ class JobLanes {
    */
   @NotNull
   synchronized JobLane.Place take(@NotNull LaneKind kind, @NotNull JobOwner owner) {
-    JobLane lane = Objects.requireNonNull(lanes.get(kind));
-    if (lane.isMemberAtLimit(owner.memberId())) {
-      throw TradeRouteProblemException.retryLater(
-          TradeRouteProblemCode.TRADE_ROUTE_EDIT_LIMIT_REACHED,
-          "error.traderoute.jobs.editLimit",
-          EDIT_STEP);
-    }
-    return switch (lane.take(owner)) {
+    return switch (Objects.requireNonNull(lanes.get(kind)).take(owner)) {
       case JobLane.Place place -> place;
-      case JobLane.Refusal _ -> throw kind.refuse();
+      case JobLane.Refusal.MEMBER_LIMIT ->
+          throw TradeRouteProblemException.retryLater(
+              TradeRouteProblemCode.TRADE_ROUTE_EDIT_LIMIT_REACHED,
+              "error.traderoute.jobs.editLimit",
+              EDIT_STEP);
+      case JobLane.Refusal.FULL, JobLane.Refusal.EXCHANGE_SHARE_USED, JobLane.Refusal.CLOSED ->
+          throw kind.refuse();
     };
   }
 
