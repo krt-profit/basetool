@@ -23,7 +23,9 @@ import static de.greluc.krt.profit.basetool.backend.support.OrgUnitFixtures.squa
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.*;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditService;
@@ -42,6 +44,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.SelectableGameItems;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.SelectableMaterials;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
+import de.greluc.krt.profit.basetool.backend.inventory.api.InventoryBatchEntryException;
 import de.greluc.krt.profit.basetool.backend.inventory.api.InventoryItemDto;
 import de.greluc.krt.profit.basetool.backend.inventory.api.JobOrderEarmark;
 import de.greluc.krt.profit.basetool.backend.inventory.api.MissionEarmark;
@@ -69,6 +72,8 @@ import de.greluc.krt.profit.basetool.backend.orgunit.api.Squadron;
 import de.greluc.krt.profit.basetool.backend.scope.api.OrgUnitStampingService;
 import de.greluc.krt.profit.basetool.backend.scope.api.RequestScopeResolver;
 import de.greluc.krt.profit.basetool.backend.scope.api.ScopePredicate;
+import de.greluc.krt.profit.basetool.backend.support.GrantedLocks;
+import de.greluc.krt.profit.basetool.backend.support.HeldGameItems;
 import de.greluc.krt.profit.basetool.backend.support.InventoryCheckoutFixtures;
 import java.time.Instant;
 import java.util.List;
@@ -80,6 +85,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
@@ -128,6 +134,7 @@ class InventoryItemServiceTest {
 
   @BeforeEach
   void wireDelegates() {
+    HeldGameItems.in(gameItemRepository);
     orderWrites =
         new InventoryOrderWrites(
             inventoryItemRepository, org.mockito.Mockito.mock(OrderLinkedStockWriteObserver.class));
@@ -182,7 +189,7 @@ class InventoryItemServiceTest {
             userRepository,
             new SelectableMaterials(materialRepository),
             gameItemRepository,
-            new SelectableGameItems(gameItemRepository),
+            new SelectableGameItems(gameItemRepository, new GrantedLocks()),
             locationRepository,
             inventoryItemMapper,
             requestScopeResolver,
@@ -748,7 +755,7 @@ class InventoryItemServiceTest {
             userRepository,
             new SelectableMaterials(materialRepository),
             gameItemRepository,
-            new SelectableGameItems(gameItemRepository),
+            new SelectableGameItems(gameItemRepository, new GrantedLocks()),
             locationRepository,
             inventoryItemMapper,
             requestScopeResolver,
@@ -1388,6 +1395,34 @@ class InventoryItemServiceTest {
     assertThrows(
         NotFoundException.class, () -> inventoryItemService.createInventoryItem(dto, userId));
     verify(inventoryItemRepository, never()).save(any(InventoryItem.class));
+  }
+
+  @Test
+  void createInventoryItems_holdsTheItemsOfAllEntriesOnceBeforeTheFirstIsResolved() {
+    UUID userId = UUID.randomUUID();
+    UUID locationId = UUID.randomUUID();
+    Set<UUID> itemIds = Set.of(UUID.randomUUID(), UUID.randomUUID());
+    for (UUID itemId : itemIds) {
+      GameItem item = new GameItem();
+      item.setId(itemId);
+      when(gameItemRepository.findById(itemId)).thenReturn(Optional.of(item));
+    }
+    InventoryItemBatchCreateDto batch =
+        new InventoryItemBatchCreateDto(
+            itemIds.stream()
+                .map(item -> itemCreateDto(userId, item, locationId, null, null, null))
+                .toList());
+
+    assertThrows(
+        InventoryBatchEntryException.class,
+        () -> inventoryItemService.createInventoryItems(batch, userId));
+
+    InOrder order = inOrder(gameItemRepository, userRepository);
+    order
+        .verify(gameItemRepository)
+        .holdAgainstMerge(argThat(held -> itemIds.equals(Set.copyOf(held))));
+    order.verify(userRepository).findById(userId);
+    verify(gameItemRepository, times(1)).holdAgainstMerge(any());
   }
 
   @Test

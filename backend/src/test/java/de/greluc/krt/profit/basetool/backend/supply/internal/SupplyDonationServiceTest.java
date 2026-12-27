@@ -25,6 +25,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyDouble;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -52,6 +53,7 @@ import de.greluc.krt.profit.basetool.backend.inventory.api.StockLot;
 import de.greluc.krt.profit.basetool.backend.inventory.api.StockReads;
 import de.greluc.krt.profit.basetool.backend.inventory.api.StockRow;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
+import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import de.greluc.krt.profit.basetool.backend.notification.api.events.NoticeEvent;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnit;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitRepository;
@@ -62,6 +64,8 @@ import de.greluc.krt.profit.basetool.backend.supply.api.DonationStatus;
 import de.greluc.krt.profit.basetool.backend.supply.api.NeedStatus;
 import de.greluc.krt.profit.basetool.backend.supply.api.SupplyProblemCode;
 import de.greluc.krt.profit.basetool.backend.supply.api.SupplyProblemException;
+import de.greluc.krt.profit.basetool.backend.support.GrantedLocks;
+import de.greluc.krt.profit.basetool.backend.support.HeldGameItems;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Instant;
 import java.util.List;
@@ -119,6 +123,7 @@ class SupplyDonationServiceTest {
 
   @BeforeEach
   void setUp() {
+    HeldGameItems.in(gameItemRepository);
     service =
         new SupplyDonationService(
             donationRepository,
@@ -127,7 +132,7 @@ class SupplyDonationServiceTest {
             needService,
             materialRepository,
             gameItemRepository,
-            new SelectableGameItems(gameItemRepository),
+            new SelectableGameItems(gameItemRepository, new GrantedLocks()),
             locationRepository,
             userRepository,
             orgUnitRepository,
@@ -224,7 +229,7 @@ class SupplyDonationServiceTest {
     SupplyNeed need = openNeed(0);
     need.setStatus(NeedStatus.PAUSED);
     callerIs(DONOR);
-    when(needRepository.findById(need.getId())).thenReturn(Optional.of(need));
+    when(needRepository.findWithCatalogueById(need.getId())).thenReturn(Optional.of(need));
 
     assertThatThrownBy(() -> service.pledge(plainPledge(need.getId(), 2, 500)))
         .isInstanceOfSatisfying(
@@ -251,9 +256,11 @@ class SupplyDonationServiceTest {
     SupplyNeed need = openNeed(0);
     need.setMaterial(null);
     need.setQualityTier(null);
-    need.setGameItem(retiredItem());
+    GameItem retired = retiredItem();
+    need.setGameItem(retired);
+    when(gameItemRepository.findById(retired.getId())).thenReturn(Optional.of(retired));
     callerIs(DONOR);
-    when(needRepository.findById(need.getId())).thenReturn(Optional.of(need));
+    when(needRepository.findWithCatalogueById(need.getId())).thenReturn(Optional.of(need));
     unitAccepts(true);
 
     assertThatThrownBy(() ->
@@ -275,7 +282,7 @@ class SupplyDonationServiceTest {
   void aPledgeBelowTheNeedsTierDoesNotFit() {
     SupplyNeed need = openNeed(800);
     callerIs(DONOR);
-    when(needRepository.findById(need.getId())).thenReturn(Optional.of(need));
+    when(needRepository.findWithCatalogueById(need.getId())).thenReturn(Optional.of(need));
     unitAccepts(true);
 
     assertThatThrownBy(() -> service.pledge(plainPledge(need.getId(), 2, 500)))
@@ -290,7 +297,7 @@ class SupplyDonationServiceTest {
   void aPledgeNamingAnotherUnitThanTheNeedsIsRefused() {
     SupplyNeed need = openNeed(0);
     callerIs(DONOR);
-    when(needRepository.findById(need.getId())).thenReturn(Optional.of(need));
+    when(needRepository.findWithCatalogueById(need.getId())).thenReturn(Optional.of(need));
 
     PledgeRequest request =
         new PledgeRequest(need.getId(), UUID.randomUUID(), material.getId(), null, 500, 2.0, null);
@@ -681,6 +688,24 @@ class SupplyDonationServiceTest {
   }
 
   @Test
+  void aRecordedDonationTakesTheProfitHierarchyBeforeItHoldsItsItem() {
+    UUID item = UUID.randomUUID();
+    callerIs(HOLDER);
+    when(accessPolicy.canManageUnit(unit.getId())).thenReturn(true);
+    unitAccepts(true);
+
+    assertThatThrownBy(() ->
+            service.record(
+                new RecordDonationRequest(
+                    unit.getId(), null, null, item, null, 3.0, null, location.getId())))
+        .isInstanceOf(NotFoundException.class);
+
+    InOrder order = inOrder(profitHierarchy, gameItemRepository);
+    order.verify(profitHierarchy).lockForOrderWrite();
+    order.verify(gameItemRepository, atLeastOnce()).holdAgainstMerge(List.of(item));
+  }
+
+  @Test
   void aRecordedDonationNeedsAManagerOfTheReceivingUnit() {
     callerIs(HOLDER);
     when(accessPolicy.canManageUnit(unit.getId())).thenReturn(false);
@@ -718,7 +743,7 @@ class SupplyDonationServiceTest {
   void theSourcesOfANeedAreTheCallersRowsAtItsTierWithAFreeAmount() {
     SupplyNeed need = openNeed(650);
     callerIs(DONOR);
-    when(needRepository.findById(need.getId())).thenReturn(Optional.of(need));
+    when(needRepository.findWithCatalogueById(need.getId())).thenReturn(Optional.of(need));
     StockRow good = ownRow(700, 12.4, 2.4);
     StockRow tooLow = org.mockito.Mockito.mock(StockRow.class);
     when(tooLow.getQuality()).thenReturn(400);
