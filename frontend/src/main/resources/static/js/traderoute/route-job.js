@@ -19,6 +19,7 @@
 
 /** Starts a route job, follows it to its end and stops it (REQ-TRADE-039 to REQ-TRADE-042). */
 
+import { beginAsk } from '/js/traderoute/latest-ratings.js';
 import { lossOf } from '/js/traderoute/lost-answer.js';
 import { routeText } from '/js/traderoute/route-text.js';
 
@@ -53,7 +54,7 @@ export const JOB_EXPIRED = 'TRADE_ROUTE_JOB_EXPIRED';
 const OPEN = ['QUEUED', 'RUNNING'];
 
 /**
- * Why a job did not start.
+ * Why the backend did not start a job or store a route.
  *
  * @typedef {object} JobRefusal
  * @property {number} status the HTTP status, 0 without an answer
@@ -61,6 +62,24 @@ const OPEN = ['QUEUED', 'RUNNING'];
  * @property {string | null} message the localized reason
  * @property {number | null} retryAfter how many seconds to wait, from `Retry-After`
  */
+
+/**
+ * Reads why the backend refused a request.
+ *
+ * @param {number} status the HTTP status
+ * @param {{ code?: string, detail?: string, message?: string } | null} body the problem
+ * @param {Pick<Response, 'headers'>} response the answer
+ * @returns {JobRefusal} the refusal
+ */
+export function refusalOf(status, body, response) {
+    const wait = Number(response.headers.get('Retry-After'));
+    return {
+        status,
+        code: body?.code ?? null,
+        message: body?.detail ?? body?.message ?? null,
+        retryAfter: wait > 0 ? wait : null,
+    };
+}
 
 /**
  * What the follower works with.
@@ -71,7 +90,8 @@ const OPEN = ['QUEUED', 'RUNNING'];
  * @property {(handle: number) => void} cancel takes that back
  * @property {(job: RouteJob) => void} onJob hears of every state of the job
  * @property {(refusal: JobRefusal) => void} onRefused hears why a job did not start
- * @property {(jobId: string) => void} onLost hears that the job cannot be read any more
+ * @property {(jobId: string, gone: boolean) => void} onLost hears that the job cannot be read any more, and
+ *     whether the server has it no more
  * @property {(isOff: boolean) => void} onSwitched hears that the route tool was switched off while the
  *     job is followed, and that a later read no longer says so
  */
@@ -100,6 +120,25 @@ export async function isHeld(fetch, jobId) {
     } catch (error) {
         return lossOf(error) !== 'gone';
     }
+}
+
+/**
+ * The number of the request that began each job of this page. A job computes on the data of its start,
+ * so a later state holds no newer rating (REQ-TRADE-131). It may leave one out that too few members stand
+ * for by then, which the page takes from the next read of the ratings.
+ *
+ * @type {Map<string, number>}
+ */
+const begunAt = new Map();
+
+/**
+ * Finds when the page asked for a job.
+ *
+ * @param {RouteJob} job the job
+ * @returns {number} the number of the request, 0 for a job from before the page was opened
+ */
+export function askedFor({ id }) {
+    return begunAt.get(id ?? '') ?? 0;
 }
 
 /** How many followers the page made, which tells their reads apart. */
@@ -154,7 +193,8 @@ export class RouteJobs {
         this.leave();
         const { turn } = this;
         /** @type {JobRefusal} */
-        const refusal = { status: 0, code: null, message: null, retryAfter: null };
+        let refusal = { status: 0, code: null, message: null, retryAfter: null };
+        const asked = beginAsk();
         const answer = await this.ports.fetch.write({
             method: 'POST',
             url,
@@ -163,13 +203,7 @@ export class RouteJobs {
             submitter: false,
             stores: false,
             onError: (status, body, response) => {
-                const wait = Number(response.headers.get('Retry-After'));
-                Object.assign(refusal, {
-                    status,
-                    code: body?.code ?? null,
-                    message: body?.detail ?? body?.message ?? null,
-                    retryAfter: wait > 0 ? wait : null,
-                });
+                refusal = refusalOf(status, body, response);
                 return true;
             },
             onNetworkError: () => true,
@@ -180,7 +214,9 @@ export class RouteJobs {
             this.ports.onRefused(refusal);
             return false;
         }
-        this.take(jobOf(answer.body));
+        const job = jobOf(answer.body);
+        begunAt.set(/** @type {string} */ (job.id), asked);
+        this.take(job);
         return true;
     }
 
@@ -274,9 +310,10 @@ export class RouteJobs {
         }
         this.endOff();
         this.failures += 1;
-        if (loss === 'gone' || this.failures > PATIENCE) {
+        const gone = loss === 'gone';
+        if (gone || this.failures > PATIENCE) {
             this.leave();
-            this.ports.onLost(jobId);
+            this.ports.onLost(jobId, gone);
         } else this.plan();
     }
 

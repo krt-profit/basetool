@@ -46,6 +46,17 @@ function about({ stops = [] }, { stop, commodityId, side }) {
 }
 
 /**
+ * Whether a trade is marked.
+ *
+ * @param {Route} route the route
+ * @param {TradeAtStop} trade the trade
+ * @returns {boolean} true once the member found it sold out or unwanted
+ */
+export function isMarked(route, trade) {
+    return (route.marks ?? []).some(about(route, trade));
+}
+
+/**
  * Marks a trade, in the place of an earlier mark of it.
  *
  * @param {Route} route the route

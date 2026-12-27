@@ -21,95 +21,10 @@
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { JOB, ONE, PLAN, ROUTES, summary, tab, unit } from './mission-page.mjs';
 import { job, route, stop, trade } from './route-harness.mjs';
 import { lostAnswers } from './lost-answers.mjs';
-import { later, laterEach, openPage, READS, settle } from './route-page.mjs';
-
-const ROUTES = '/api/proxy/missions/m/trade-routes';
-const ONE = `${ROUTES}/m1`;
-const JOB = '/api/proxy/trade-routes/jobs/job';
-const PLAN = route([stop('a', [trade('PURCHASE')]), stop('b', [trade('SALE')])]);
-
-const unit = (id, extra = {}) => ({
-    id,
-    name: id,
-    shipTypeId: 'hull',
-    shipTypeName: 'Hull',
-    ...extra,
-});
-
-const summary = (contentVersion, id = 'm1', reservedScu = 0) => ({
-    id,
-    name: 'Gold run',
-    title: 'a → b',
-    contentVersion,
-    fleetSelected: true,
-    ships: [{ unitId: 'alpha', unitName: 'alpha', reservedScu, aboard: false, changes: [] }],
-});
-
-/** Opens the tab on a mission whose stored state the test may change. */
-async function tab({ answers: own = {}, state = {} } = {}) {
-    const mission = {
-        routesVersion: 1,
-        limit: 10,
-        manageable: true,
-        units: [unit('alpha'), unit('beta')],
-        chains: [],
-        routes: [summary(3)],
-        ...state,
-    };
-    const answers = {
-        ...READS,
-        [`GET ${ROUTES}`]: () => ({ body: mission }),
-        [`GET ${ONE}`]: () => ({ body: { summary: mission.routes[0], plan: PLAN } }),
-        [`POST ${ONE}/open`]: () => ({ body: job([PLAN]) }),
-        [`POST ${ONE}/plan`]: () => ({ body: job([PLAN]) }),
-        [`GET ${JOB}`]: () => ({ body: job([PLAN]) }),
-        [`PUT ${ONE}/content`]: ({ contentVersion }) => {
-            mission.routes = [summary(contentVersion + 1), ...mission.routes.slice(1)];
-            return { body: { summary: mission.routes[0], plan: PLAN } };
-        },
-        [`PUT ${ROUTES}/order`]: ({ routesVersion, routeIds }) => {
-            if (routesVersion !== mission.routesVersion) return { status: 409 };
-            mission.routesVersion += 1;
-            mission.routes = routeIds.map((id) =>
-                mission.routes.find((stored) => stored.id === id),
-            );
-            return { body: mission };
-        },
-        ...own,
-    };
-    const page = await openPage({
-        templates: [
-            'fragments/mission-routes',
-            'fragments/route-dialogs',
-            'fragments/rating-dialog',
-        ],
-        entry: 'mission-routes',
-        root: 'mission-routes-tab',
-        around: '<span id="mission-routes-count"></span><h2 id="rating-report-modal-title"></h2>',
-        data: { missionId: 'm', liveSyncTopic: 'own' },
-        answers,
-    });
-    const signal = async (next) => {
-        Object.assign(mission, next);
-        page.did.topics['traderoutes-data'].onChanged();
-        await settle();
-    };
-    const submitFleet = async () => {
-        const form = page.document.querySelector('[data-panel-fleet]');
-        form.fire('submit', { submitter: form.querySelector('[type="submit"]') });
-        await settle();
-    };
-    const field = (name) => page.document.querySelector(`[data-fleet-field="${name}"]`);
-    const type = (name, value) => {
-        field(name).focus();
-        field(name).value = value;
-        field(name).fire('input');
-    };
-    const hinted = () => !page.document.querySelector('[data-fleet-outdated]').hidden;
-    return { page, answers, mission, signal, submitFleet, field, type, hinted };
-}
+import { later, laterEach, READ_RATINGS, READS, settle } from './route-page.mjs';
 
 const orderOf = (page) =>
     page.document
@@ -129,6 +44,82 @@ test('a route computed on an older plan is computed anew instead of stored', asy
 
     await page.press('[data-route-action="adopt"]');
     assert.equal(page.asked(`PUT ${ONE}/content`)[0].payload.contentVersion, 4);
+});
+
+test('an opened plan reads its ratings again after a gap and after an own report elsewhere', async () => {
+    const reads = laterEach();
+    const { page } = await tab({
+        answers: { [READ_RATINGS]: reads.next },
+    });
+    const { own } = page.did.topics;
+    own.onResync();
+    assert.equal(reads.count(), 0);
+
+    await page.press('[data-mission-open]');
+    const shown = ['the plan', 'the route of today'];
+    for (const read of shown.keys()) await reads.arrive(read, { status: 500, body: {} });
+    assert.equal(reads.count(), shown.length);
+    own.onResync();
+    assert.equal(reads.count(), 2 * shown.length);
+    own.onChanged(['jobs']);
+    assert.equal(reads.count(), 2 * shown.length);
+    own.onChanged(['reports']);
+    assert.equal(reads.count(), 3 * shown.length);
+});
+
+test('a route found for the fleet reads its ratings again after a gap', async () => {
+    const { page } = await tab({
+        answers: { [`POST ${ROUTES}/search`]: () => ({ body: job([PLAN]) }) },
+    });
+    await page.press('#mission-routes-search');
+    assert.equal(page.asked(READ_RATINGS).length, 1);
+    page.did.topics.own.onResync();
+    assert.equal(page.asked(READ_RATINGS).length, 2);
+});
+
+test('the plan and the route of today drop a rating the last answer no longer holds', async () => {
+    const object = { scale: 'BUGS', terminalId: 'a' };
+    const bugs = (value) => ({ object, value, members: 3, ageDays: 1, distribution: null });
+    const rated = (rating) =>
+        route([
+            stop('a', [trade('PURCHASE')], {
+                bugs: rating,
+                violations: rating ? ['BUGS', 'EXCLUDED'] : ['EXCLUDED'],
+            }),
+            stop('b', [trade('SALE')]),
+        ]);
+    let today = bugs(4.2);
+    const { page, signal } = await tab({
+        answers: {
+            [READ_RATINGS]: () => ({ body: { ratings: today ? [today] : [] } }),
+            [`GET ${ONE}`]: () => ({ body: { summary: summary(3), plan: rated(today) } }),
+            [`POST ${ONE}/open`]: () => ({ body: job([rated(bugs(4.2))]) }),
+        },
+    });
+    await page.press('[data-mission-open]');
+    const says = async (shown) => {
+        await page.press(`[data-mission-tab="${shown}"]`);
+        return page.document.querySelector('[data-panel-shown]').textContent;
+    };
+    assert.match(await says('plan'), /violation\.BUGS.*rating\.bugs[^:]*: 4,2/s);
+    assert.match(await says('today'), /rating\.bugs[^:]*: 4,2/);
+
+    today = null;
+    page.did.topics.own.onChanged(['reports']);
+    await settle();
+    for (const shown of ['plan', 'today']) {
+        const text = await says(shown);
+        assert.match(text, /rating\.bugs[^:]*: rating\.none/, shown);
+        assert.doesNotMatch(text, /4,2|violation\.BUGS/, shown);
+        assert.match(text, /violation\.EXCLUDED/, shown);
+    }
+
+    page.answers[READ_RATINGS] = () => ({ status: 500, body: {} });
+    for (const shown of ['plan', 'today']) assert.doesNotMatch(await says(shown), /4,2/, shown);
+
+    today = bugs(3.5);
+    await signal({});
+    assert.match(await says('plan'), /rating\.bugs[^:]*: 3,5/);
 });
 
 test('another order shows at once and leaves an opened plan open', async () => {
@@ -209,6 +200,44 @@ test('a typed fleet outlives a change by somebody else, which says so', async ()
     assert.equal(page.document.querySelector('[data-fleet-field="reservedScu"]').value, '0');
     await submitFleet();
     assert.equal(page.asked(`PUT ${ONE}/content`)[0].payload.contentVersion, 4);
+});
+
+test('a refused job of a stored plan says once when to try again', async () => {
+    const busy = (code, status) => () => ({
+        status,
+        body: { code, detail: 'busy, try later' },
+        headers: { 'Retry-After': '17' },
+    });
+    for (const [code, status, reason] of [
+        ['TRADE_ROUTE_FAST_LANE_BUSY', 503, 'fastLaneBusy'],
+        ['RATE_LIMIT_EXCEEDED', 429, 'tooMany'],
+    ]) {
+        const { page, submitFleet } = await tab({
+            answers: {
+                [`POST ${ONE}/plan`]: busy(code, status),
+                [`POST ${ONE}/copy`]: busy(code, status),
+            },
+        });
+        const told = new RegExp(`^status\\.${reason}\\S* status\\.again<17`);
+        await page.press('[data-mission-open]');
+        await submitFleet();
+        assert.match(page.did.errors.at(-1), told);
+        page.did.errors.length = 0;
+        await page.press('[data-mission-action="share"]');
+        assert.match(page.did.errors.at(-1), told);
+    }
+});
+
+test('a job of a stored plan whose start gets no answer is called lost', async () => {
+    for (const status of [0, 504]) {
+        const { page, submitFleet } = await tab({
+            answers: { [`POST ${ONE}/plan`]: () => ({ status }) },
+        });
+        await page.press('[data-mission-open]');
+        await submitFleet();
+        const told = [...page.did.errors, ...page.did.muted];
+        assert.deepEqual(told, ['mission.lost<{0}|{1}>'], `status ${status}`);
+    }
 });
 
 test('a fleet search keeps the stops the manager fixed, which outlive a new reading', async () => {
@@ -679,8 +708,12 @@ const ratedPlan = (value) =>
 
 test('the stored plan shows the ratings of today and lets the member rate its stops', async () => {
     let plan = ratedPlan(2);
+    const today = () => [{ object: { scale: 'BUGS', terminalId: 'a' }, ...plan.stops[0].bugs }];
     const { page, signal } = await tab({
-        answers: { [`GET ${ONE}`]: () => ({ body: { summary: summary(3), plan } }) },
+        answers: {
+            [`GET ${ONE}`]: () => ({ body: { summary: summary(3), plan } }),
+            [READ_RATINGS]: () => ({ body: { ratings: today() } }),
+        },
     });
     const shown = () => page.document.querySelector('[data-route-stop-tile="0"] .route-ratings');
     await page.press('[data-mission-open]');
@@ -698,6 +731,53 @@ test('the stored plan shows the ratings of today and lets the member rate its st
     plan = ratedPlan(4);
     await signal({});
     assert.match(shown().textContent, /rating\.bugs[^:]*: 4 /);
+});
+
+test('a plan read after an empty read of the ratings counts, though it holds the same value', async () => {
+    const { page, signal } = await tab({
+        answers: {
+            [`GET ${ONE}`]: () => ({ body: { summary: summary(3), plan: ratedPlan(2) } }),
+            [READ_RATINGS]: () => ({ body: { ratings: [] } }),
+        },
+    });
+    const shown = () => page.document.querySelector('[data-route-stop-tile="0"] .route-ratings');
+    await page.press('[data-mission-open]');
+    assert.match(shown().textContent, /rating\.bugs[^:]*: rating\.none/);
+
+    await signal({});
+    assert.match(shown().textContent, /rating\.bugs[^:]*: 2 /);
+});
+
+test('an own report shows at the plan although a search over other terminals was read last', async () => {
+    const object = {
+        scale: 'AVAILABILITY',
+        terminalId: 'a',
+        commodityId: 'gold',
+        side: 'PURCHASE',
+    };
+    const own = [{ object, value: 50, reportedAt: new Date().toISOString() }];
+    const found = route([stop('b', [trade('PURCHASE')]), stop('c', [trade('SALE')])]);
+    const OTHER = 'GET /api/proxy/trade-routes/ratings?terminalId=b&terminalId=c';
+    const reads = laterEach();
+    const { page } = await tab({
+        answers: {
+            [READ_RATINGS]: reads.next,
+            [OTHER]: () => ({ body: {} }),
+            [`POST ${ROUTES}/search`]: () => ({ body: job([found]) }),
+        },
+    });
+    await page.press('#mission-routes-search');
+    await page.press('[data-mission-open]');
+    const opened = reads.count();
+    for (let read = 0; read < opened; read += 1) await reads.arrive(read, { body: {} });
+    page.did.topics.own.onResync();
+    await settle();
+    assert.equal(page.asked(OTHER).length, 2);
+    for (let read = opened; read < reads.count(); read += 1) {
+        await reads.arrive(read, { body: { own } });
+    }
+    const plan = page.document.querySelector('[data-panel-shown]').textContent;
+    assert.match(plan, /marker\.own[^]*scale\.AVAILABILITY\.50/);
 });
 
 test('an answer taken back while it is sent takes no unsent answer out of the dialog', async () => {
@@ -730,7 +810,9 @@ test('an answer taken back while it is sent takes no unsent answer out of the di
 });
 
 test('an answer that comes late leaves the newer ratings of the plan', async () => {
-    const { page, answers, signal } = await tab();
+    const { page, answers, signal } = await tab({
+        answers: { [READ_RATINGS]: () => ({ status: 500, body: {} }) },
+    });
     const shown = () => page.document.querySelector('[data-route-stop-tile="0"] .route-ratings');
     const rated = (bugs) => ({ body: { summary: summary(3), plan: ratedPlan(bugs) } });
     await page.press('[data-mission-open]');
@@ -1103,6 +1185,58 @@ test('a name the member typed stays when another route is chosen', async () => {
     await settle();
 
     assert.equal(name.value, 'Convoy');
+});
+
+test('a stored value stays in the field that has the focus and is stored again as it is', async () => {
+    const stored = { reservedScu: 0, stopTimes: undefined };
+    const opened = await tab({
+        answers: {
+            [`POST ${ONE}/plan`]: ({ fleet, stopTimes }) => {
+                Object.assign(stored, { reservedScu: fleet[0].reservedScu, stopTimes });
+                return { body: job([PLAN]) };
+            },
+            [`PUT ${ONE}/content`]: ({ contentVersion }) => {
+                const next = summary(contentVersion + 1, 'm1', stored.reservedScu);
+                opened.mission.routes = [{ ...next, stopTimes: stored.stopTimes }];
+                return { body: { summary: opened.mission.routes[0], plan: PLAN } };
+            },
+        },
+    });
+    const { page, submitFleet, field, type, hinted } = opened;
+    await page.press('[data-mission-open]');
+    const planned = () => page.asked(`POST ${ONE}/plan`).map(({ payload }) => payload);
+
+    type('reservedScu', '20');
+    const form = page.document.querySelector('[data-panel-fleet]');
+    const reset = form.reset.bind(form);
+    const shown = [];
+    form.reset = () => {
+        reset();
+        shown.push(field('reservedScu').value);
+    };
+    await submitFleet();
+    assert.deepEqual(new Set(shown), new Set(['20']), 'no drawing shows the old value');
+    assert.equal(field('reservedScu').value, '20');
+    await submitFleet();
+    assert.deepEqual(
+        planned().map(({ fleet }) => fleet[0].reservedScu),
+        [20, 20],
+    );
+
+    type('stopOverheads.city', '7');
+    await submitFleet();
+    assert.equal(field('stopOverheads.city').value, '7');
+    await submitFleet();
+    assert.deepEqual(
+        planned()
+            .slice(2)
+            .map(({ fleet, stopTimes }) => [fleet[0].reservedScu, stopTimes.stopOverheads.city]),
+        [
+            [20, 7],
+            [20, 7],
+        ],
+    );
+    assert.equal(hinted(), false);
 });
 
 /** The routes of a mission as the read after a lost answer tells them. */

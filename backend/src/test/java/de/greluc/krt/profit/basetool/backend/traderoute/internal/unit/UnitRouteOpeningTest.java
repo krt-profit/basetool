@@ -112,6 +112,8 @@ class UnitRouteOpeningTest {
   void theRecomputedRouteIsStoredNowhere() {
     opening.open(READER, ROUTE);
 
+    verify(reopening).reopen(any(), eq(READER), eq(RouteEcho.FULL));
+    verifyNoMoreInteractions(reopening);
     verify(routes).findLine(ROUTE);
     verify(routes).findById(ROUTE);
     verifyNoMoreInteractions(routes);

@@ -85,6 +85,7 @@
 </th:block>
 
 <th:block th:fragment="pageTail">
+<th:block th:replace="~{traderoute/fragments/route-i18n :: waitI18n}"></th:block>
 <script th:inline="javascript" th:attr="nonce=${cspNonce}">
     var tradeRouteAdminI18n = {
         saved:            /*[[#{traderoute.admin.saved}]]*/ 'Gespeichert.',

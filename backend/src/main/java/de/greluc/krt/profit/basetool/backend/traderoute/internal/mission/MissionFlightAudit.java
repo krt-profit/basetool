@@ -119,7 +119,11 @@ class MissionFlightAudit {
           write(log, MissionAuditEventType.MISSION_FLIGHT_EDIT_REDONE, flight.with(STOPS, stops));
       case FlightEvent.Ended ended -> end(log, flight, ended);
     }
-    liveSync.missionFlightChanged(missionId);
+    if (event instanceof FlightEvent.Started || event instanceof FlightEvent.Ended) {
+      liveSync.missionFlightStartedOrEnded(missionId);
+    } else {
+      liveSync.missionFlightChanged(missionId);
+    }
   }
 
   private void end(

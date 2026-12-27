@@ -20,7 +20,7 @@
 /** Finds what a member has to know before flying a route (REQ-TRADE-075). */
 
 import { distance, duration } from '/js/traderoute/route-format.js';
-import { countText, routeText } from '/js/traderoute/route-text.js';
+import { countText, estimateText, routeText } from '/js/traderoute/route-text.js';
 
 /** @import { RouteChoices } from '/js/traderoute/route-choices.js' */
 
@@ -79,7 +79,7 @@ function estimates({ legs = [], stops = [] }, { ships = [] }) {
         ...ships.flatMap((ship) => ship.values?.drive?.estimates ?? []),
         ...ships.flatMap((ship) => (ship.values?.scuEstimated ? ['HOLD'] : [])),
     ];
-    return names(reasons.map((reason) => routeText(`estimate.${reason}`)));
+    return names(reasons.map(estimateText));
 }
 
 /**

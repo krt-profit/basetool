@@ -31,7 +31,7 @@ import {
 } from '/js/traderoute/route-format.js';
 import { isEnded, JOB_EXPIRED, RouteJobs } from '/js/traderoute/route-job.js';
 import { refusalStatus, switchedOffStatus, workingStatus } from '/js/traderoute/route-status.js';
-import { countText, routeText } from '/js/traderoute/route-text.js';
+import { countText, refusedText, routeText } from '/js/traderoute/route-text.js';
 
 /** @import { RankKey } from '/js/traderoute/route-candidates.js' */
 /** @import { RouteChoices } from '/js/traderoute/route-choices.js' */
@@ -154,7 +154,7 @@ export class CandidatePanel {
         this.showStatus(
             candidates
                 ? null
-                : krtHtml`${routeText(refusal ? `refused.${refusal}` : 'status.ABORTED')}`,
+                : krtHtml`${refusal ? refusedText(refusal) : routeText('status.ABORTED')}`,
         );
     }
 

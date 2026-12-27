@@ -263,6 +263,12 @@ test('a route stored in another tab or by another member draws the open list ane
     assert.deepEqual(did.swapped, ['#route-lists', '#route-lists']);
 });
 
+test('a flight that ended or was deleted on another device draws the open list anew', async () => {
+    const { did } = await lists();
+    did.receivers.own.refresh(['flight-history']);
+    assert.deepEqual(did.swapped, ['#route-lists']);
+});
+
 test('a route renamed late leaves the dialog of another one open', async () => {
     const send = later();
     const page = await lists({

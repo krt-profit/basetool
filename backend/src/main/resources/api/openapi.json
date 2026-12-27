@@ -143344,6 +143344,10 @@
           "enabled" : {
             "type" : "boolean"
           },
+          "flightHistoryLimit" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
           "savedRouteLimit" : {
             "type" : "integer",
             "format" : "int32"

@@ -106,25 +106,31 @@ const named = (work) =>
     );
 
 test('each source offers its own actions before an edit', () => {
-    assert.deepEqual(named(opened(null)), ['action.save cta', 'action.share', 'action.unit']);
+    assert.deepEqual(named(opened(null)), [
+        'action.save cta',
+        'action.fly',
+        'action.share',
+        'action.unit',
+    ]);
     assert.deepEqual(named(opened(SAVED)), [
-        'action.saved cta off',
+        'action.fly cta',
         'action.share',
         'action.unit',
         'action.searchAgain',
         'action.optimise',
     ]);
-    assert.deepEqual(named(opened(SHARED)), ['action.saveOwn cta', 'action.unit']);
-    assert.deepEqual(named(opened(UNIT)), ['action.saveOwn cta', 'action.share']);
+    assert.deepEqual(named(opened(SHARED)), ['action.saveOwn cta', 'action.fly', 'action.unit']);
+    assert.deepEqual(named(opened(UNIT)), ['action.fly cta', 'action.saveOwn', 'action.share']);
 });
 
-test('the page of a unit or shared route offers a copy, the planner and the own ship', () => {
+test('the page of a unit or shared route offers the flight, a copy, the planner and the own ship', () => {
     const offered = (source) => pageButtons(opened(source)).map(({ key }) => key);
-    const everyone = ['action.saveOwn', 'action.edit', 'action.ownShip'];
+    const change = ['action.edit', 'action.ownShip'];
+    const ofUnit = ['action.fly', 'action.saveOwn', ...change, 'action.share'];
 
-    assert.deepEqual(offered({ ...UNIT, manageable: true }), [...everyone, 'action.share']);
-    assert.deepEqual(offered({ ...UNIT, manageable: false }), [...everyone, 'action.share']);
-    assert.deepEqual(offered(SHARED), [...everyone, 'action.unit']);
+    assert.deepEqual(offered({ ...UNIT, manageable: true }), ofUnit);
+    assert.deepEqual(offered({ ...UNIT, manageable: false }), ofUnit);
+    assert.deepEqual(offered(SHARED), ['action.saveOwn', 'action.fly', ...change, 'action.unit']);
 });
 
 test('a saved route is searched around its fixed stops only while one is free and few enough', () => {
@@ -149,10 +155,12 @@ test('an edited unit route is updated by who may manage it and saved anew by eve
         'action.updateUnit cta',
         'action.unitNew',
         'action.saveOwn',
+        'action.fly',
     ]);
     assert.deepEqual(named(opened({ ...UNIT, manageable: false }, { edit: true })), [
         'action.saveOwn cta',
         'action.unitNew',
+        'action.fly',
     ]);
 });
 
@@ -160,12 +168,14 @@ test('after an edit a saved route is updated or saved anew, a shared one only sa
     assert.deepEqual(named(opened(SAVED, { edit: true })), [
         'action.update cta',
         'action.saveNew',
+        'action.fly',
         'action.share',
         'action.unit',
     ]);
-    assert.deepEqual(named(opened(SHARED, { edit: true })), ['action.saveOwn cta']);
+    assert.deepEqual(named(opened(SHARED, { edit: true })), ['action.saveOwn cta', 'action.fly']);
     assert.deepEqual(named(opened(null, { edit: true })), [
         'action.save cta',
+        'action.fly',
         'action.share',
         'action.unit',
     ]);
@@ -178,9 +188,34 @@ test('a running job locks what stores a route', () => {
     assert.deepEqual(named(work), [
         'action.update cta off',
         'action.saveNew off',
+        'action.fly off',
         'action.share off',
         'action.unit off',
     ]);
+});
+
+test('a route page offers the flight of its route', () => {
+    const keys = (source) => pageButtons(opened(source)).map(({ key }) => key);
+    assert.deepEqual(keys(UNIT), [
+        'action.fly',
+        'action.saveOwn',
+        'action.edit',
+        'action.ownShip',
+        'action.share',
+    ]);
+    assert.deepEqual(keys(SHARED), [
+        'action.saveOwn',
+        'action.fly',
+        'action.edit',
+        'action.ownShip',
+        'action.unit',
+    ]);
+});
+
+test('a route with a single stop cannot be flown', () => {
+    const work = opened(null);
+    work.job = job([route([stop('a', [])])]);
+    assert.ok(named(work).includes('action.fly off'));
 });
 
 /** Updates the source of an edited route, whose write is answered with one answer. */
@@ -223,7 +258,7 @@ test('an update sends the version the route was opened with and keeps the new on
     ]);
     assert.deepEqual(heard, ['stored']);
     assert.equal(work.source.contentVersion, 4);
-    assert.ok(named(work).includes('action.saved cta off'));
+    assert.ok(named(work).includes('action.fly cta'));
     work.edits[0].undo();
     assert.ok(named(work).includes('action.update cta'));
 });

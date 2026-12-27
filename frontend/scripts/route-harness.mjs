@@ -30,9 +30,10 @@ export const TEXTS = new Proxy({}, { get: (_target, key) => `${String(key)}<{0}|
  *
  * @param {string[]} modules the modules below `static/js/traderoute`, without their ending
  * @param {string[]} names the names to hand out
+ * @param {Record<string, string>} [stubs] what stands in for a module, by its asset path
  * @returns {Record<string, any>} the exports by name
  */
-export function load(modules, names) {
+export function load(modules, names, stubs = {}) {
     globalThis.MutationObserver = class {
         observe() {}
     };
@@ -47,7 +48,10 @@ export function load(modules, names) {
         querySelectorAll: () => [],
         getElementById: () => null,
     };
-    const source = bundleModule(modules.map((name) => `traderoute/${name}.js`));
+    const source = bundleModule(
+        modules.map((name) => `traderoute/${name}.js`),
+        stubs,
+    );
     return vm.runInThisContext(
         `(({ ${names.join(', ')} }) => ({ ${names.join(', ')} }))(${source})`,
     );

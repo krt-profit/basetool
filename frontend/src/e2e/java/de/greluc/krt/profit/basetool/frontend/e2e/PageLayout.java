@@ -30,7 +30,7 @@ final class PageLayout {
    * Lists what leaves its box, has no inner distance, shows no icon or lies under something else,
    * and selects and folds without the look of the design system. Content of a box that scrolls
    * sideways itself may leave the box, except in a dialog. An open dialog is measured instead of
-   * the page.
+   * the page and its header, whose parts stay inside it and apart.
    */
   private static final String FAULTS =
       """
@@ -61,6 +61,17 @@ final class PageLayout {
             faults.push(`${name(element)} leaves ${name(box)}`);
           }
         }
+        const header = document.querySelector('body > header');
+        const parts = root.matches('dialog') ? [] : [...(header?.children ?? [])].filter(seen);
+        parts.forEach((part, index) => {
+          const { top, bottom } = part.getBoundingClientRect();
+          const outer = header.getBoundingClientRect();
+          if (top < outer.top - 1 || bottom > outer.bottom + 1) {
+            faults.push(`${name(part)} leaves the page header`);
+          }
+          const above = parts[index - 1]?.getBoundingClientRect().bottom ?? top;
+          if (top < above - 1) faults.push(`${name(part)} lies over ${name(parts[index - 1])}`);
+        });
         for (const box of root.querySelectorAll('.card:not(.card--flush), .alert')) {
           if (seen(box) && parseFloat(getComputedStyle(box).paddingLeft) === 0) {
             faults.push(`${name(box)} has no inner distance`);

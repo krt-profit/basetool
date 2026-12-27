@@ -38,6 +38,7 @@ import {
     updateSource,
 } from '/js/traderoute/route-source.js';
 import { StartScreen } from '/js/traderoute/route-start.js';
+import { accepting } from '/js/traderoute/route-stops.js';
 import { routeText } from '/js/traderoute/route-text.js';
 import { RouteView } from '/js/traderoute/route-view.js';
 import { holdShown, isShown, startBuilding, stateOf } from '/js/traderoute/route-work.js';
@@ -116,6 +117,7 @@ function pageOf(source) {
  * @property {(conflict: Conflict, holds: () => boolean) => Promise<'reload' | 'save' | null>} conflicted asks what becomes
  *     of an update whose route changed or is gone
  * @property {(view: RouteView) => Promise<void>} share shares the shown route
+ * @property {(view: RouteView) => Promise<void>} fly flies the shown route
  * @property {(view: RouteView, onAdded: AddedToUnit) => Promise<void>} toUnit adds the shown route to a unit
  * @property {(view: RouteView, beside: Extract<Beside, { kind: 'mission' }>, onAdded: AddedToMission)
  *     => Promise<void>} toMission adds the shown route to a mission
@@ -292,6 +294,7 @@ export class RoutePlanner {
         if (action === 'save') this.save();
         if (action === 'update') void this.alone(() => this.update());
         if (action === 'share') this.ports.share(this.view);
+        if (action === 'fly') this.ports.fly(this.view);
         if (action === 'unit') this.toUnit();
         if (action === 'search') this.search();
         if (action === 'optimise') this.editor.act(action);
@@ -415,6 +418,23 @@ export class RoutePlanner {
     }
 
     /**
+     * Plans the cargo of an ended flight's stops on today's data. No flight starts (REQ-TRADE-151).
+     *
+     * @param {string} entryId the entry of the flight
+     * @param {() => void} onOpened hears that the job started
+     */
+    async openFlown(entryId, onOpened) {
+        await this.open(
+            `/api/proxy/trade-routes/flight-history/${entryId}/replan`,
+            undefined,
+            (job) => {
+                onOpened();
+                return { job, source: null };
+            },
+        );
+    }
+
+    /**
      * Takes a change of the form. The request of an opened route does not become the one the member
      * starts their next route with.
      *
@@ -494,11 +514,42 @@ export class RoutePlanner {
         if (built.endTerminalId) {
             return this.connect(built);
         }
+        this.startAt(built);
+        return true;
+    }
+
+    /**
+     * Shows the start screen of a build.
+     *
+     * @param {RouteDraft} built the request with its start terminal
+     */
+    startAt(built) {
         this.view.leave();
         this.editor.leave();
-        startBuilding(work, built);
+        startBuilding(this.work, built);
         this.showBuilt();
         this.begin.focus();
+    }
+
+    /**
+     * Starts a build at the terminal a flight ended at, with its ships and its request. The terminals the
+     * flight had to visit and its end are done (REQ-TRADE-071).
+     *
+     * @param {ApiDto<'RouteRequest'> | undefined} request the request of the flight
+     * @param {string} terminalId the terminal
+     * @returns {Promise<boolean>} whether the shown route may go
+     */
+    async buildOn(request, terminalId) {
+        if (!(await this.mayDiscard(true))) return false;
+        const draft = {
+            ...accepting(draftOf(request), terminalId),
+            startTerminalId: terminalId,
+            endTerminalId: null,
+            forcedTerminalIds: [],
+        };
+        this.work.draft = draft;
+        this.form.show(draft);
+        this.startAt(structuredClone(draft));
         return true;
     }
 
@@ -533,7 +584,7 @@ export class RoutePlanner {
      *
      * @param {string} url where the route is opened
      * @param {unknown} payload the body of the request
-     * @param {(body: any) => { job: RouteJob, source: RouteSource }} read reads the answer
+     * @param {(body: any) => { job: RouteJob, source: RouteSource | null }} read reads the answer
      */
     async open(url, payload, read) {
         await this.view.open(url, payload, (body) => {

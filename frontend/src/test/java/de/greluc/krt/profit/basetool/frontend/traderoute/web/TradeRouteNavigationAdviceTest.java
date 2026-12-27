@@ -25,33 +25,87 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.frontend.kernel.security.FrontendAuthHelperService;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.security.oauth2.core.oidc.user.OidcUser;
+import org.springframework.ui.ExtendedModelMap;
 
-/** When the navigation hears that the route tool is on. */
+/**
+ * Unit tests for {@link TradeRouteNavigationAdvice}: when the navigation shows the route tool and
+ * whose flight the bar follows (REQ-TRADE-161, REQ-TRADE-168).
+ */
+@ExtendWith(MockitoExtension.class)
 class TradeRouteNavigationAdviceTest {
 
-  private final TradeRouteFeatureState featureState = mock(TradeRouteFeatureState.class);
-  private final FrontendAuthHelperService authHelper = mock(FrontendAuthHelperService.class);
-  private final TradeRouteNavigationAdvice advice =
-      new TradeRouteNavigationAdvice(featureState, authHelper);
+  private static final String MEMBER = "00000000-0000-0000-0000-000000000001";
 
-  @ParameterizedTest
-  @ValueSource(booleans = {true, false})
-  void aSignedInCallerSeesTheSwitch(boolean on) {
-    when(authHelper.isAuthenticated()).thenReturn(true);
-    when(featureState.enabled()).thenReturn(on);
+  @Mock private TradeRouteFeatureState featureState;
+  @Mock private FrontendAuthHelperService authHelper;
 
-    assertThat(advice.tradeRoutesEnabled(new MockHttpServletRequest())).isEqualTo(on);
+  private final ExtendedModelMap model = new ExtendedModelMap();
+  private TradeRouteNavigationAdvice advice;
+
+  @BeforeEach
+  void setUp() {
+    advice = new TradeRouteNavigationAdvice(featureState, authHelper);
   }
 
   @Test
-  void anAnonymousCallerNeverSeesTheToolAndTheSwitchIsNotRead() {
+  void aMemberHearsTheirOwnRoomWhileTheToolIsOn() {
+    signIn(true, true);
+
+    expose(member());
+
+    assertThat(model).containsEntry("tradeRoutesEnabled", true);
+    assertThat(String.valueOf(model.get("flightTopic"))).endsWith(MEMBER);
+  }
+
+  @Test
+  void anAccountWithoutTheMemberRoleGetsNoBar() {
+    signIn(true, false);
+
+    expose(member());
+
+    assertThat(model).containsEntry("tradeRoutesEnabled", true).containsEntry("flightTopic", null);
+  }
+
+  @Test
+  void aSwitchedOffToolShowsNeitherPagesNorBar() {
+    when(authHelper.isAuthenticated()).thenReturn(true);
+    when(featureState.enabled()).thenReturn(false);
+
+    expose(mock(OidcUser.class));
+
+    assertThat(model).containsEntry("tradeRoutesEnabled", false).containsEntry("flightTopic", null);
+  }
+
+  @Test
+  void anAnonymousCallerNeverReadsTheSwitch() {
     when(authHelper.isAuthenticated()).thenReturn(false);
 
-    assertThat(advice.tradeRoutesEnabled(new MockHttpServletRequest())).isFalse();
+    expose(null);
+
+    assertThat(model).containsEntry("tradeRoutesEnabled", false).containsEntry("flightTopic", null);
     verifyNoInteractions(featureState);
+  }
+
+  private void signIn(boolean enabled, boolean memberOrAbove) {
+    when(authHelper.isAuthenticated()).thenReturn(true);
+    when(authHelper.isMemberOrAbove()).thenReturn(memberOrAbove);
+    when(featureState.enabled()).thenReturn(enabled);
+  }
+
+  private OidcUser member() {
+    OidcUser user = mock(OidcUser.class);
+    when(user.getSubject()).thenReturn(MEMBER);
+    return user;
+  }
+
+  private void expose(OidcUser principal) {
+    advice.exposeTradeRoutes(new MockHttpServletRequest(), principal, model);
   }
 }

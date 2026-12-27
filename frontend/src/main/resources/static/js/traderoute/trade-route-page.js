@@ -30,6 +30,9 @@ import {
     openUnitDialog,
     readUnits,
 } from '/js/traderoute/route-dialogs.js';
+import { FLIGHT_PAGE } from '/js/traderoute/route-address.js';
+import { fly } from '/js/traderoute/flight-start.js';
+import { FLIGHT_SECTION, memberFlight } from '/js/traderoute/member-flight.js';
 import { factList, sharedFacts, unitFacts } from '/js/traderoute/route-facts.js';
 import { isEnded } from '/js/traderoute/route-job.js';
 import { hearRoutes } from '/js/traderoute/route-live.js';
@@ -157,6 +160,9 @@ async function start() {
                 view.markSaved(storable.route),
             );
         },
+        fly: async () => {
+            if (await fly(view)) window.location.assign(FLIGHT_PAGE);
+        },
         edit: () => toPlanner(PLANNER),
         ship: () => toPlanner(`${PLANNER}#ships`),
         share: async () => {
@@ -200,6 +206,7 @@ async function start() {
         onOwn: (sections) => {
             if (sections.includes('jobs')) view.jobs.signalled();
             if (sections.includes('reports')) view.ratings.refresh();
+            if (sections.includes(FLIGHT_SECTION)) void memberFlight.read();
         },
         onResync: () => {
             view.jobs.signalled();

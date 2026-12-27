@@ -29,13 +29,14 @@ import { storedRouteUrl } from '/js/traderoute/route-address.js';
 import { unitsOf } from '/js/traderoute/mission-plan.js';
 import { replacedRoute } from '/js/traderoute/route-outcomes.js';
 import { searchObstacle } from '/js/traderoute/route-edit-controls.js';
+import { LEAST_STOPS } from '/js/traderoute/route-request.js';
 import { routeText } from '/js/traderoute/route-text.js';
 import { computedRoute, isStored, keyOf, stateOf } from '/js/traderoute/route-work.js';
 
 /** @import { RouteButton } from '/js/traderoute/route-result.js' */
 /** @import { StorableRoute } from '/js/traderoute/route-content.js' */
-/** @import { ComputedRoute, RouteSource, RouteWork } from '/js/traderoute/route-work.js' */
-/** @import { RouteFetch } from '/js/traderoute/route-write.js' */
+/** @import { ComputedRoute, FlownRoute, RouteSource, RouteWork } from '/js/traderoute/route-work.js' */
+/** @import { OutcomeReader, OutcomeTeller, RouteFetch } from '/js/traderoute/route-write.js' */
 
 /**
  * How a stored route differs from the one the working state was opened from.
@@ -46,9 +47,10 @@ import { computedRoute, isStored, keyOf, stateOf } from '/js/traderoute/route-wo
 /**
  * What writing back works with.
  *
+ * @template {any[]} Heard
  * @typedef {object} WriteBackPorts
  * @property {Pick<RouteFetch, 'write'>} fetch the requests
- * @property {() => void} onStored hears that the route was updated
+ * @property {(...heard: Heard) => void} onStored hears that the route was updated
  * @property {(conflict: Conflict) => void} onConflict hears that the update found another route or
  *     none
  */
@@ -56,8 +58,11 @@ import { computedRoute, isStored, keyOf, stateOf } from '/js/traderoute/route-wo
 /** The answer to an update whose route changed meanwhile. */
 const CONFLICT = 409;
 
-/** The refusal of a plan whose ships are not the ones the mission's units bring. */
-const FLEET_CHANGED = 'TRADE_ROUTE_FLEET_CHANGED';
+/**
+ * The refusals with that status whose stored route is as the page knows it: the mission's units bring
+ * other ships, or today's data cannot plan the route of the flight.
+ */
+const NO_CONFLICT = ['TRADE_ROUTE_FLEET_CHANGED', 'TRADE_ROUTE_FLIGHT_NOT_PLANNABLE'];
 
 /**
  * Finds the shown route.
@@ -96,6 +101,20 @@ function buttonsWhile(running) {
 }
 
 /**
+ * Names the action that flies the shown route (REQ-TRADE-134).
+ *
+ * @param {RouteWork} work the working state
+ * @param {boolean} running whether its job still runs
+ * @param {RouteButton['kind']} [kind] how it looks
+ * @returns {RouteButton} the action, which a route with a single stop cannot take
+ */
+function flyButton(work, running, kind = 'btn-outline') {
+    const { job, index = 0 } = stateOf(work) ?? {};
+    const stops = job?.result?.routes?.[index]?.stops ?? [];
+    return { id: 'fly', key: 'action.fly', kind, disabled: running || stops.length < LEAST_STOPS };
+}
+
+/**
  * Names the actions of a route whose source is an own saved route.
  *
  * @param {RouteWork} work the working state
@@ -109,7 +128,7 @@ function savedButtons(work, running, searchStops) {
     if (showsSource(work)) {
         const reason = searchObstacle(shownRoute(work), searchStops);
         return [
-            { id: 'save', key: 'action.saved', kind: 'btn--cta', disabled: true },
+            flyButton(work, running, 'btn--cta'),
             ...passOn,
             { id: 'search', key: 'action.searchAgain', kind: 'btn-ghost' },
             {
@@ -119,7 +138,12 @@ function savedButtons(work, running, searchStops) {
             },
         ];
     }
-    return [main('update', 'action.update'), more('save', 'action.saveNew'), ...passOn];
+    return [
+        main('update', 'action.update'),
+        more('save', 'action.saveNew'),
+        flyButton(work, running),
+        ...passOn,
+    ];
 }
 
 /**
@@ -146,11 +170,18 @@ function saveButton(work, running, key) {
 function unitButtons(work, running) {
     const { main, more } = buttonsWhile(running);
     const save = saveButton(work, running, 'action.saveOwn');
-    if (showsSource(work)) return [save, more('share', 'action.share')];
+    if (showsSource(work)) {
+        return [
+            flyButton(work, running, 'btn--cta'),
+            { ...save, kind: 'btn-ghost' },
+            more('share', 'action.share'),
+        ];
+    }
     const anew = more('unit', 'action.unitNew');
+    const fly = flyButton(work, running);
     return work.source?.manageable
-        ? [main('update', 'action.updateUnit'), anew, { ...save, kind: 'btn-ghost' }]
-        : [save, anew];
+        ? [main('update', 'action.updateUnit'), anew, { ...save, kind: 'btn-ghost' }, fly]
+        : [save, anew, fly];
 }
 
 /**
@@ -175,11 +206,12 @@ export function plannerButtons(work, searchStops) {
         ];
     }
     const unit = more('unit', 'action.unit');
+    const fly = flyButton(work, running);
     if (kind === 'shared') {
         const save = saveButton(work, running, 'action.saveOwn');
-        return showsSource(work) ? [save, unit] : [save];
+        return showsSource(work) ? [save, fly, unit] : [save, fly];
     }
-    return [saveButton(work, running, 'action.save'), more('share', 'action.share'), unit];
+    return [saveButton(work, running, 'action.save'), fly, more('share', 'action.share'), unit];
 }
 
 /**
@@ -192,12 +224,16 @@ export function pageButtons(work) {
     const { job } = work;
     const running = !job || !isEnded(job);
     const { more } = buttonsWhile(running);
-    return [
-        saveButton(work, running, 'action.saveOwn'),
-        more('edit', 'action.edit'),
-        more('ship', 'action.ownShip'),
-        work.source?.kind === 'unit' ? more('share', 'action.share') : more('unit', 'action.unit'),
-    ];
+    const save = saveButton(work, running, 'action.saveOwn');
+    const change = [more('edit', 'action.edit'), more('ship', 'action.ownShip')];
+    return work.source?.kind === 'unit'
+        ? [
+              flyButton(work, running, 'btn--cta'),
+              { ...save, kind: 'btn-ghost' },
+              ...change,
+              more('share', 'action.share'),
+          ]
+        : [save, flyButton(work, running), ...change, more('unit', 'action.unit')];
 }
 
 /**
@@ -286,13 +322,43 @@ export function missionSource(missionId, route, computed) {
 export const SOURCE_OF = /** @type {const} */ ({ saved: savedSource, unit: unitSource });
 
 /**
+ * Replaces the content of a stored route.
+ *
+ * @param {string} url the address of the stored route
+ * @param {{ source: ComputedRoute | FlownRoute, contentVersion: number | null | undefined }} payload
+ *     the new content and the version it replaces
+ * @param {WriteBackPorts<[any]>} ports what writing back works with; `onStored` hears the answer
+ * @param {OutcomeReader | OutcomeTeller} outcome finds out what became of an update whose answer is lost
+ */
+export async function writeBack(url, payload, { fetch, onStored, onConflict }, outcome) {
+    await fetch.write({
+        method: 'PUT',
+        url: `${url}/content`,
+        payload,
+        successMessage: routeText('update.done'),
+        errorMessage: routeText('update.failed'),
+        lostMessage: routeText('store.unknown'),
+        submitter: false,
+        onSuccess: onStored,
+        onError: (status, body) => {
+            const { code = '' } = /** @type {{ code?: string }} */ (body ?? {});
+            const gone = lossOf({ status, problem: body }) === 'gone' && code !== JOB_EXPIRED;
+            if ((status !== CONFLICT || NO_CONFLICT.includes(code)) && !gone) return false;
+            onConflict(gone ? 'deleted' : 'changed');
+            return true;
+        },
+        ...outcome,
+    });
+}
+
+/**
  * Replaces the content of the stored route the working state was opened from (REQ-TRADE-106). A
  * working state that has another source by the time of the answer keeps that one.
  *
  * @param {RouteWork} work the working state
  * @param {RouteSource} source the stored route
  * @param {StorableRoute} storable the route that replaces its content
- * @param {WriteBackPorts} ports what writing back works with
+ * @param {WriteBackPorts<[]>} ports what writing back works with
  */
 export async function updateSource(
     work,
@@ -302,30 +368,24 @@ export async function updateSource(
 ) {
     if (source.kind === 'shared') return;
     const { kind, missionId = '' } = source;
-    await fetch.write({
-        method: 'PUT',
-        url: `${storedRouteUrl(kind, source)}/content`,
-        payload: { source: computed, contentVersion: source.contentVersion },
-        successMessage: routeText('update.done'),
-        errorMessage: routeText('update.failed'),
-        lostMessage: routeText('store.unknown'),
-        reread: () => replacedRoute(kind, source, content),
-        submitter: false,
-        onSuccess: (route) => {
-            if (work.source !== source) return;
-            work.source =
-                kind === 'mission'
-                    ? missionSource(missionId, route.summary, computed)
-                    : SOURCE_OF[kind](route, computed);
-            onStored();
+    await writeBack(
+        storedRouteUrl(kind, source),
+        { source: computed, contentVersion: source.contentVersion },
+        {
+            fetch,
+            onStored: (route) => {
+                if (work.source !== source) return;
+                work.source =
+                    kind === 'mission'
+                        ? missionSource(missionId, route.summary, computed)
+                        : SOURCE_OF[kind](route, computed);
+                onStored();
+            },
+            onConflict: (conflict) => {
+                if (work.source === source) onConflict(conflict);
+                else showFrontendErrorToast(routeText('update.failed'));
+            },
         },
-        onError: (status, body) => {
-            const { code } = /** @type {{ code?: string }} */ (body ?? {});
-            const gone = lossOf({ status, problem: body }) === 'gone' && code !== JOB_EXPIRED;
-            if ((status !== CONFLICT || code === FLEET_CHANGED) && !gone) return false;
-            if (work.source === source) onConflict(gone ? 'deleted' : 'changed');
-            else showFrontendErrorToast(routeText('update.failed'));
-            return true;
-        },
-    });
+        { reread: () => replacedRoute(kind, source, content) },
+    );
 }

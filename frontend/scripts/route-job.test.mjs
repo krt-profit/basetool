@@ -23,10 +23,19 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { job, load } from './route-harness.mjs';
 
-const { ASK_AFTER, LONGEST_PAUSE, RouteJobs, jobStatus, openedStatus, refusalStatus } = load(
-    ['route-job', 'route-status'],
-    ['ASK_AFTER', 'LONGEST_PAUSE', 'RouteJobs', 'jobStatus', 'openedStatus', 'refusalStatus'],
-);
+const { ASK_AFTER, LONGEST_PAUSE, RouteJobs, jobStatus, openedStatus, refusalStatus, refusalText } =
+    load(
+        ['route-job', 'route-status'],
+        [
+            'ASK_AFTER',
+            'LONGEST_PAUSE',
+            'RouteJobs',
+            'jobStatus',
+            'openedStatus',
+            'refusalStatus',
+            'refusalText',
+        ],
+    );
 
 /** Waits until every promise that is due has run. */
 const settle = () => new Promise((resolve) => setImmediate(resolve));
@@ -117,6 +126,25 @@ test('a refused job tells its reason and the wait from Retry-After', async () =>
     const text = String(refusalStatus(did.refused[0], 5));
     assert.match(text, /status\.longFull&lt;.*status\.again&lt;17.*status\.longFull\.short&lt;5/);
     assert.match(text, /data-route-retry/);
+});
+
+test('a wait is told once, in minutes from two minutes on', () => {
+    const told = (code, retryAfter) =>
+        refusalText({ status: 429, code, message: 'busy, try later', retryAfter }, 5);
+    assert.match(told('RATE_LIMIT_EXCEEDED', 119), /^status\.tooMany\S* status\.again<119/);
+    assert.match(told('RATE_LIMIT_EXCEEDED', 120), / status\.again\.minutes<2\|/);
+    assert.match(told('RATE_LIMIT_EXCEEDED', 3001), / status\.again\.minutes<51\|/);
+    for (const [code, reason] of [
+        ['TRADE_ROUTE_BUDGET_EXCEEDED', 'budget'],
+        ['TRADE_ROUTE_SEARCH_BUSY', 'searchBusy'],
+        ['TRADE_ROUTE_FAST_LANE_BUSY', 'fastLaneBusy'],
+        ['TRADE_ROUTE_EDIT_LIMIT_REACHED', 'editLimit'],
+    ]) {
+        assert.match(told(code, 9), new RegExp(`^status\\.${reason}\\S* status\\.again<9`));
+        assert.equal(told(code, null), 'busy, try later');
+    }
+    assert.match(told('SOMETHING_ELSE', 9), /^busy, try later status\.again<9/);
+    assert.equal(told('RATE_LIMIT_EXCEEDED', null), 'busy, try later');
 });
 
 test('a job that is gone is lost at once, a failed read is asked again', async () => {

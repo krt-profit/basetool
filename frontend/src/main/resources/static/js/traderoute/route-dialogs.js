@@ -28,7 +28,10 @@ import {
     showFrontendSuccessToast,
     showKrtConfirm,
 } from '/js/kernel/toast.js';
+import { answerWithin } from '/js/traderoute/answer-time.js';
+import { timers } from '/js/traderoute/browser-flight.js';
 import { KnownRoutes } from '/js/traderoute/known-routes.js';
+import { renewalOf, sourceOf } from '/js/traderoute/live-route.js';
 import { missionList } from '/js/traderoute/mission-list.js';
 import { oneAtATime } from '/js/traderoute/one-at-a-time.js';
 import { openOwnDialog } from '/js/traderoute/own-dialog.js';
@@ -43,6 +46,7 @@ import { routeFetch } from '/js/traderoute/route-write.js';
 /** @import { LabelledKind } from '/js/traderoute/route-address.js' */
 /** @import { Beside } from '/js/traderoute/route-beside.js' */
 /** @import { StoredLine } from '/js/traderoute/known-routes.js' */
+/** @import { LiveRoute, StoredFrom } from '/js/traderoute/live-route.js' */
 /** @import { OwnDialog } from '/js/traderoute/own-dialog.js' */
 /** @import { StoredAt } from '/js/traderoute/route-outcomes.js' */
 /** @import { SentContent, StorableRoute } from '/js/traderoute/route-content.js' */
@@ -118,13 +122,14 @@ function labelOf(name, note) {
  * @property {string} url where the request goes
  * @property {() => Record<string, unknown>} payload what the request says besides the texts
  * @property {SentContent | null} content what the route holds
+ * @property {LiveRoute['renew']} [renew] reads the route of a flight again
  * @property {StoringTexts} texts what the dialog says
  * @property {(stored: Stored) => void} onStored hears of the answer
  * @property {(own: Line) => void} onFound hears of the stored route when its answer was lost
  */
 
 /**
- * Asks for a name and a note and stores a computed route.
+ * Asks for a name and a note and stores a route.
  *
  * @template {StoredLine} Line
  * @template Stored
@@ -163,26 +168,58 @@ function askForLabel(title, kind, { known, payload, content, ...target }) {
 }
 
 /**
- * Asks for a name and a note and saves a computed route. The number of kept routes is a hint, which
- * is left out when it cannot be read.
+ * Asks for a name and a note and saves a route as the member's own. The number of kept routes is a
+ * hint, which is left out when it cannot be read.
  *
- * @param {StorableRoute} storable the route
  * @param {string} title the stop sequence, the suggested name
  * @param {number} limit how many routes the member may have
  * @param {(route: SavedRoute) => void} onSaved hears of the saved route
+ * @param {Pick<LabelTarget<SavedRoute, SavedRoute>, 'url' | 'payload' | 'content' | 'renew'>} target
+ *     which route it is and where it goes
  */
-export function openSaveDialog({ route: source, content }, title, limit, onSaved) {
+function askToSave(title, limit, onSaved, target) {
     const known = new KnownRoutes(savedList((held) => showPlaces(held, limit)));
     const showPlaces = askForLabel(title, 'saved', {
+        ...target,
         known,
-        url: `${ROUTES}/saved`,
-        payload: () => ({ source }),
-        content,
         texts: { done: 'saved.done', failed: 'saved.failed' },
         onStored: onSaved,
         onFound: onSaved,
     });
     void known.begin();
+}
+
+/**
+ * Asks for a name and a note and saves a computed route or the one of a running flight.
+ *
+ * @param {StoredFrom} storable the route
+ * @param {string} title the stop sequence, the suggested name
+ * @param {number} limit how many routes the member may have
+ * @param {(route: SavedRoute) => void} onSaved hears of the saved route
+ */
+export function openSaveDialog({ route, content }, title, limit, onSaved) {
+    askToSave(title, limit, onSaved, {
+        url: `${ROUTES}/saved`,
+        payload: () => ({ source: sourceOf(route) }),
+        content,
+        renew: renewalOf(route),
+    });
+}
+
+/**
+ * Asks for a name and a note and saves the route of an ended flight.
+ *
+ * @param {string} entryId the entry of the flight
+ * @param {string} title the stop sequence, the suggested name
+ * @param {number} limit how many routes the member may have
+ * @param {(route: SavedRoute) => void} onSaved hears of the saved route
+ */
+export function openSaveFlownDialog(entryId, title, limit, onSaved) {
+    askToSave(title, limit, onSaved, {
+        url: `${ROUTES}/flight-history/${entryId}/save`,
+        payload: () => ({}),
+        content: null,
+    });
 }
 
 /**
@@ -231,30 +268,23 @@ export function openMissionDialog(
  * Reads the units a route can be added to.
  *
  * @returns {ReturnType<typeof readUnitTargets>} the units with their taken places
+ * @throws {ReadFailure} when nobody answers in time
  */
 export async function readUnits() {
-    try {
-        return await readUnitTargets(routeFetch);
-    } catch (_ignored) {
-        throw new ReadFailure(routeText('unit.failed'));
-    }
+    const targets = await answerWithin(readUnitTargets(routeFetch), null, timers).catch(() => null);
+    if (!targets) throw new ReadFailure(routeText('unit.failed'));
+    return targets;
 }
 
 /**
- * Asks for a unit, a name and a note and adds a copy of a computed route to the unit's list
- * (REQ-TRADE-093).
+ * Asks for a unit, a name and a note and adds a copy of a route to the unit's list (REQ-TRADE-093).
  *
- * @param {StorableRoute} storable the route
+ * @param {StoredFrom} storable the route
  * @param {string} title the suggested name
  * @param {UnitChoice} choice the units
  * @param {(route: UnitRoute) => void} onAdded hears of the unit route
  */
-export function openUnitDialog(
-    { route: source, content },
-    title,
-    { targets, unitId = null },
-    onAdded,
-) {
+export function openUnitDialog({ route, content }, title, { targets, unitId = null }, onAdded) {
     const units = /** @type {HTMLSelectElement} */ (element('route-unit-unit'));
     const name = /** @type {HTMLInputElement} */ (element('route-unit-name'));
     const note = /** @type {HTMLTextAreaElement} */ (element('route-unit-note'));
@@ -292,8 +322,9 @@ export function openUnitDialog(
             const label = labelOf(name, note);
             return storeRoute(dialog, listOf(units.value), {
                 url: `${ROUTES}/unit`,
-                payload: { owningOrgUnitId: units.value, source, ...label },
+                payload: { owningOrgUnitId: units.value, source: sourceOf(route), ...label },
                 sent: { ...label, content },
+                renew: renewalOf(route),
                 texts: { done: 'unit.done', failed: 'unit.failed' },
                 submitter,
                 onStored: onAdded,
@@ -451,7 +482,7 @@ export function openShareDialog(origin, title, content) {
                 url: `${ROUTES}/shared`,
                 payload: { ...origin, ...label },
                 sent: { ...label, note: null, content: await content },
-                texts: { unknown: 'lost', failed: 'share.failed' },
+                texts: { running: 'share.running', unknown: 'lost', failed: 'share.failed' },
                 staysOpen: true,
                 submitter,
                 onStored: show,

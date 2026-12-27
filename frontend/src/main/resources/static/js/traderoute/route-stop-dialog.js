@@ -26,10 +26,9 @@ import { CandidatePanel } from '/js/traderoute/route-candidate-panel.js';
 import { editStops, isAppended } from '/js/traderoute/route-stops.js';
 import { terminalList, terminalsFor } from '/js/traderoute/route-terminal-search.js';
 import { routeText } from '/js/traderoute/route-text.js';
-import { holdShown } from '/js/traderoute/route-work.js';
 
 /** @import { OpenedFor } from '/js/traderoute/own-dialog.js' */
-/** @import { RouteEditor } from '/js/traderoute/route-editor.js' */
+/** @import { DialogEditor } from '/js/traderoute/route-edit-dialogs.js' */
 /** @import { JobPorts } from '/js/traderoute/route-job.js' */
 /** @import { RouteDraft } from '/js/traderoute/route-request.js' */
 
@@ -71,7 +70,7 @@ const verbOf = (appended) => (appended ? 'candidate.append' : 'candidate.insert'
 /** Lets a member choose a terminal for a further stop. */
 export class StopDialog {
     /**
-     * @param {RouteEditor} editor edits the shown route
+     * @param {DialogEditor} editor edits the shown route; every opening can be about another one
      * @param {Pick<JobPorts, 'fetch' | 'later' | 'cancel'> & { storage: () => Storage }} ports what
      *     the ranking works with
      */
@@ -99,9 +98,8 @@ export class StopDialog {
     open(position, soldCommodityId) {
         const { editor } = this;
         const route = editor.route();
-        const { job, asked } = editor.state();
         const stops = editStops(route);
-        const request = asked ?? editor.work.draft;
+        const request = editor.request();
         const appended = isAppended(route, position, request.endTerminalId);
         const fixedEnd = position < stops.length;
         const name = (/** @type {number} */ index) => route.stops?.[index]?.terminalName ?? '';
@@ -115,7 +113,7 @@ export class StopDialog {
         this.opening = openedFor(
             openOwnDialog(DIALOG, { focus: dialogPart('route-stop-panel') }),
             { position, appended, request, taken },
-            holdShown(editor.work),
+            editor.held(),
         );
         this.renderSearch();
         this.panel.show({
@@ -128,7 +126,7 @@ export class StopDialog {
             holdable:
                 appended && !soldCommodityId && stops.length - (fixedEnd ? 1 : 0) >= LEAST_TO_HOLD,
             stops: (route.stops ?? []).length,
-            ships: (job.ships ?? []).length,
+            ships: editor.ships().length,
             verb: verbOf(appended),
         });
     }

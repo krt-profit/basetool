@@ -84,6 +84,16 @@ public class TradeRouteFeatureState {
     return current().savedRouteLimit();
   }
 
+  /**
+   * Tells how many ended flights a member keeps.
+   *
+   * @return the limit
+   * @throws BackendServiceException when the state cannot be read
+   */
+  public int flightHistoryLimit() {
+    return current().flightHistoryLimit();
+  }
+
   private @NotNull TradeRouteStateResponse current() {
     Remembered last = remembered;
     if (last != null && last.until().isAfter(Instant.now())) {

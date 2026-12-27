@@ -20,7 +20,7 @@
 /** The status line of the route job (REQ-TRADE-074). */
 
 import { krtHtml } from '/js/kernel/krt-html.js';
-import { decimal, time } from '/js/traderoute/route-format.js';
+import { decimal, SECONDS_PER_MINUTE, time } from '/js/traderoute/route-format.js';
 import { isEnded } from '/js/traderoute/route-job.js';
 import { countText, routeText } from '/js/traderoute/route-text.js';
 
@@ -28,6 +28,18 @@ import { countText, routeText } from '/js/traderoute/route-text.js';
 
 const MILLIS_PER_SECOND = 1_000;
 const PERCENT = 100;
+
+/** From how many seconds on a wait is told in minutes. */
+const TOLD_IN_MINUTES = 120;
+
+/** The reasons to show beside a time, for the refusals whose message says to try again without one. */
+const REASONS = new Map([
+    ['RATE_LIMIT_EXCEEDED', 'status.tooMany'],
+    ['TRADE_ROUTE_BUDGET_EXCEEDED', 'status.budget'],
+    ['TRADE_ROUTE_SEARCH_BUSY', 'status.searchBusy'],
+    ['TRADE_ROUTE_FAST_LANE_BUSY', 'status.fastLaneBusy'],
+    ['TRADE_ROUTE_EDIT_LIMIT_REACHED', 'status.editLimit'],
+]);
 
 /** The refusal of a full slot for long searches. */
 const LONG_SLOT_FULL = 'TRADE_ROUTE_LONG_SLOT_FULL';
@@ -204,20 +216,42 @@ export function openedStatus({ result }, source) {
 }
 
 /**
+ * Says when to try again.
+ *
+ * @param {number} seconds how long to wait
+ * @returns {string} the sentence
+ */
+function again(seconds) {
+    return seconds < TOLD_IN_MINUTES
+        ? routeText('status.again', seconds)
+        : routeText('status.again.minutes', Math.ceil(seconds / SECONDS_PER_MINUTE));
+}
+
+/**
+ * Says why the server refused a request and, where it names a time, when to try again.
+ *
+ * @param {Pick<JobRefusal, 'code' | 'message' | 'retryAfter'>} refusal the refusal
+ * @param {string} failed the text for one without a reason
+ * @returns {string} the reason with the time to wait
+ */
+export function withWait({ code, message, retryAfter }, failed) {
+    if (retryAfter === null) return message ?? failed;
+    const reason = REASONS.get(code ?? '');
+    return `${reason ? routeText(reason) : (message ?? failed)} ${again(retryAfter)}`;
+}
+
+/**
  * Says why a job did not start.
  *
  * @param {JobRefusal} refusal the refusal
  * @param {number} shortSearchStops the most stops of a short search
  * @returns {string} the reason
  */
-export function refusalText({ code, message, retryAfter }, shortSearchStops) {
-    const wait = retryAfter === null ? '' : ` ${routeText('status.again', retryAfter)}`;
-    return code === LONG_SLOT_FULL
-        ? `${routeText('status.longFull')}${wait} ${routeText(
-              'status.longFull.short',
-              shortSearchStops,
-          )}`
-        : `${message ?? routeText('status.failed')}${wait}`;
+export function refusalText(refusal, shortSearchStops) {
+    const failed = routeText('status.failed');
+    if (refusal.code !== LONG_SLOT_FULL) return withWait(refusal, failed);
+    const full = withWait({ ...refusal, message: routeText('status.longFull') }, failed);
+    return `${full} ${routeText('status.longFull.short', shortSearchStops)}`;
 }
 
 /**

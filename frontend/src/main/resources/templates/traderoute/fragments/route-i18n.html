@@ -1,7 +1,21 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org">
 <body>
+<th:block th:fragment="waitI18n">
+<script th:inline="javascript" th:attr="nonce=${cspNonce}">
+    window.krtRouteWaitI18n = {
+        'status.again': /*[[#{traderoute.page.status.again}]]*/ 'status.again',
+        'status.again.minutes': /*[[#{traderoute.page.status.again.minutes}]]*/ 'status.again.minutes',
+        'status.tooMany': /*[[#{traderoute.page.status.tooMany}]]*/ 'status.tooMany',
+        'status.budget': /*[[#{traderoute.page.status.budget}]]*/ 'status.budget',
+        'status.searchBusy': /*[[#{traderoute.page.status.searchBusy}]]*/ 'status.searchBusy',
+        'status.fastLaneBusy': /*[[#{traderoute.page.status.fastLaneBusy}]]*/ 'status.fastLaneBusy',
+        'status.editLimit': /*[[#{traderoute.page.status.editLimit}]]*/ 'status.editLimit',
+    };
+</script>
+</th:block>
 <th:block th:fragment="routeI18n">
+<th:block th:replace="~{traderoute/fragments/route-i18n :: waitI18n}"></th:block>
 <script th:inline="javascript" th:attr="nonce=${cspNonce}">
     window.krtRouteI18n = {
         'age.minutes': /*[[#{traderoute.page.age.minutes}]]*/ 'age.minutes',
@@ -154,7 +168,6 @@
         'status.ABORTED': /*[[#{traderoute.page.status.ABORTED}]]*/ 'status.ABORTED',
         'status.DISCARDED': /*[[#{traderoute.page.status.DISCARDED}]]*/ 'status.DISCARDED',
         'status.failed': /*[[#{traderoute.page.status.failed}]]*/ 'status.failed',
-        'status.again': /*[[#{traderoute.page.status.again}]]*/ 'status.again',
         'status.longFull': /*[[#{traderoute.page.status.longFull}]]*/ 'status.longFull',
         'status.longFull.short': /*[[#{traderoute.page.status.longFull.short}]]*/ 'status.longFull.short',
         'phase.twoStops': /*[[#{traderoute.page.phase.twoStops}]]*/ 'phase.twoStops',
@@ -245,6 +258,7 @@
         'estimate.STALE_LOADOUT_ENTRY': /*[[#{traderoute.page.estimate.STALE_LOADOUT_ENTRY}]]*/ 'estimate.STALE_LOADOUT_ENTRY',
         'estimate.EMPTY_LOADOUT_SLOT': /*[[#{traderoute.page.estimate.EMPTY_LOADOUT_SLOT}]]*/ 'estimate.EMPTY_LOADOUT_SLOT',
         'estimate.HOLD': /*[[#{traderoute.page.estimate.HOLD}]]*/ 'estimate.HOLD',
+        'estimate.other': /*[[#{traderoute.page.estimate.other}]]*/ 'estimate.other',
         'marker.estimated': /*[[#{traderoute.page.marker.estimated}]]*/ 'marker.estimated',
         'marker.demandUnknown': /*[[#{traderoute.page.marker.demandUnknown}]]*/ 'marker.demandUnknown',
         'marker.stale': /*[[#{traderoute.page.marker.stale}]]*/ 'marker.stale',
@@ -290,6 +304,7 @@
         'warn.marks': /*[[#{traderoute.page.warn.marks}]]*/ 'warn.marks',
         'warn.marks.one': /*[[#{traderoute.page.warn.marks.one}]]*/ 'warn.marks.one',
         'notComputable': /*[[#{traderoute.page.notComputable}]]*/ 'notComputable',
+        'refused.other': /*[[#{traderoute.page.refused.other}]]*/ 'refused.other',
         'refused.TRADE_ROUTE_UNKNOWN_REFERENCE': /*[[#{traderoute.page.refused.TRADE_ROUTE_UNKNOWN_REFERENCE}]]*/ 'refused.TRADE_ROUTE_UNKNOWN_REFERENCE',
         'refused.TRADE_ROUTE_SHIP_NOT_OFFERED': /*[[#{traderoute.page.refused.TRADE_ROUTE_SHIP_NOT_OFFERED}]]*/ 'refused.TRADE_ROUTE_SHIP_NOT_OFFERED',
         'refused.TRADE_ROUTE_SHIP_NO_SPACESHIP': /*[[#{traderoute.page.refused.TRADE_ROUTE_SHIP_NO_SPACESHIP}]]*/ 'refused.TRADE_ROUTE_SHIP_NO_SPACESHIP',
@@ -331,9 +346,10 @@
         'saved.places': /*[[#{traderoute.page.saved.places}]]*/ 'saved.places',
         'list.added': /*[[#{traderoute.page.list.added}]]*/ 'list.added',
         'lost': /*[[#{traderoute.page.lost}]]*/ 'lost',
-        'store.unknown': /*[[#{traderoute.page.store.unknown}]]*/ 'store.unknown',
         'saved.done': /*[[#{traderoute.page.saved.done}]]*/ 'saved.done',
         'saved.failed': /*[[#{traderoute.page.saved.failed}]]*/ 'saved.failed',
+        'store.unknown': /*[[#{traderoute.page.store.unknown}]]*/ 'store.unknown',
+        'store.running': /*[[#{traderoute.page.store.running}]]*/ 'store.running',
         'rename.done': /*[[#{traderoute.page.rename.done}]]*/ 'rename.done',
         'rename.failed': /*[[#{traderoute.page.rename.failed}]]*/ 'rename.failed',
         'delete.title': /*[[#{traderoute.page.delete.title}]]*/ 'delete.title',
@@ -341,6 +357,7 @@
         'delete.failed': /*[[#{traderoute.page.delete.failed}]]*/ 'delete.failed',
         'share.done': /*[[#{traderoute.page.share.done}]]*/ 'share.done',
         'share.failed': /*[[#{traderoute.page.share.failed}]]*/ 'share.failed',
+        'share.running': /*[[#{traderoute.page.share.running}]]*/ 'share.running',
         'revoke': /*[[#{traderoute.page.revoke}]]*/ 'revoke',
         'revoke.title': /*[[#{traderoute.page.revoke.title}]]*/ 'revoke.title',
         'revoke.text': /*[[#{traderoute.page.revoke.text}]]*/ 'revoke.text',
@@ -478,6 +495,7 @@
         'way.PURCHASE': /*[[#{traderoute.page.way.PURCHASE}]]*/ 'way.PURCHASE',
         'way.SALE': /*[[#{traderoute.page.way.SALE}]]*/ 'way.SALE',
         'way.none': /*[[#{traderoute.page.way.none}]]*/ 'way.none',
+        'way.aboard': /*[[#{traderoute.page.way.aboard}]]*/ 'way.aboard',
         'way.running': /*[[#{traderoute.page.way.running}]]*/ 'way.running',
         'way.sellsAt': /*[[#{traderoute.page.way.sellsAt}]]*/ 'way.sellsAt',
         'way.sellThere': /*[[#{traderoute.page.way.sellThere}]]*/ 'way.sellThere',
@@ -663,12 +681,39 @@
         'mission.crew.transfer': /*[[#{traderoute.page.mission.crew.transfer}]]*/ 'mission.crew.transfer',
         'mission.crew.total': /*[[#{traderoute.page.mission.crew.total}]]*/ 'mission.crew.total',
         'mission.crew.hint': /*[[#{traderoute.page.mission.crew.hint}]]*/ 'mission.crew.hint',
+        'mission.flight.start': /*[[#{traderoute.page.mission.flight.start}]]*/ 'mission.flight.start',
+        'mission.flight.join': /*[[#{traderoute.page.mission.flight.join}]]*/ 'mission.flight.join',
+        'mission.flight.watch': /*[[#{traderoute.page.mission.flight.watch}]]*/ 'mission.flight.watch',
+        'mission.flight.copy': /*[[#{traderoute.page.mission.flight.copy}]]*/ 'mission.flight.copy',
+        'mission.flight.running': /*[[#{traderoute.page.mission.flight.running}]]*/ 'mission.flight.running',
+        'mission.flight.jobs': /*[[#{traderoute.page.mission.flight.jobs}]]*/ 'mission.flight.jobs',
+        'mission.flight.since': /*[[#{traderoute.page.mission.flight.since}]]*/ 'mission.flight.since',
+        'mission.flight.note': /*[[#{traderoute.page.mission.flight.note}]]*/ 'mission.flight.note',
+        'mission.flight.last': /*[[#{traderoute.page.mission.flight.last}]]*/ 'mission.flight.last',
+        'mission.flight.details': /*[[#{traderoute.page.mission.flight.details}]]*/ 'mission.flight.details',
+        'mission.flight.heading': /*[[#{traderoute.page.mission.flight.heading}]]*/ 'mission.flight.heading',
+        'mission.flight.lost': /*[[#{traderoute.page.mission.flight.lost}]]*/ 'mission.flight.lost',
+        'mission.flight.kept': /*[[#{traderoute.page.mission.flight.kept}]]*/ 'mission.flight.kept',
         'operation.column.mission': /*[[#{traderoute.page.operation.column.mission}]]*/ 'operation.column.mission',
         'operation.column.route': /*[[#{traderoute.page.operation.column.route}]]*/ 'operation.column.route',
         'operation.column.ships': /*[[#{traderoute.page.operation.column.ships}]]*/ 'operation.column.ships',
         'operation.column.profit': /*[[#{traderoute.page.operation.column.profit}]]*/ 'operation.column.profit',
         'operation.column.duration': /*[[#{traderoute.page.operation.column.duration}]]*/ 'operation.column.duration',
         'operation.column.rate': /*[[#{traderoute.page.operation.column.rate}]]*/ 'operation.column.rate',
+        'action.fly': /*[[#{traderoute.page.action.fly}]]*/ 'action.fly',
+        'flight.lost': /*[[#{traderoute.page.flight.lost}]]*/ 'flight.lost',
+        'flight.replace': /*[[#{traderoute.page.flight.replace}]]*/ 'flight.replace',
+        'flight.replace.title': /*[[#{traderoute.page.flight.replace.title}]]*/ 'flight.replace.title',
+        'flight.replace.text': /*[[#{traderoute.page.flight.replace.text}]]*/ 'flight.replace.text',
+        'flight.replace.not': /*[[#{traderoute.page.flight.replace.not}]]*/ 'flight.replace.not',
+        'flight.start.offline': /*[[#{traderoute.page.flight.start.offline}]]*/ 'flight.start.offline',
+        'flight.start.unknown': /*[[#{traderoute.page.flight.start.unknown}]]*/ 'flight.start.unknown',
+        'flight.start.changed': /*[[#{traderoute.page.flight.start.changed}]]*/ 'flight.start.changed',
+        'flight.start.missed': /*[[#{traderoute.page.flight.start.missed}]]*/ 'flight.start.missed',
+        'flight.start.earlier': /*[[#{traderoute.page.flight.start.earlier}]]*/ 'flight.start.earlier',
+        'flight.start.used': /*[[#{traderoute.page.flight.start.used}]]*/ 'flight.start.used',
+        'flight.start.other': /*[[#{traderoute.page.flight.start.other}]]*/ 'flight.start.other',
+        'flight.start.refused': /*[[#{traderoute.page.flight.start.refused}]]*/ 'flight.start.refused',
     };
 </script>
 </th:block>

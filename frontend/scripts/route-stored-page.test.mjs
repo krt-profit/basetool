@@ -23,7 +23,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { job, route, stop } from './route-harness.mjs';
 import { lostAnswers } from './lost-answers.mjs';
-import { later, laterEach, openPage, READS, settle } from './route-page.mjs';
+import { later, laterEach, openPage, READS, settle, textsOf } from './route-page.mjs';
 
 const ROUTES = '/api/proxy/trade-routes';
 const OPEN = `POST ${ROUTES}/shared/open`;
@@ -86,6 +86,25 @@ test('editing takes the route and its source to the planner', async () => {
     assert.equal(page.kept().source.kind, 'shared');
     assert.equal(page.kept().source.name, 'Shared gold');
     assert.equal(page.kept().job.id, 'open1');
+});
+
+test('"Losfliegen" flies an expired route as it was opened anew and shows the flight', async () => {
+    const page = await sharedPage({
+        [`GET ${ROUTES}/jobs/open1`]: () => EXPIRED,
+        [`GET ${ROUTES}/flight`]: () => ({ status: 204 }),
+        [`POST ${ROUTES}/flight`]: () => ({ status: 201, body: { id: 'flight' } }),
+    });
+    await page.press('[data-route-action="fly"]');
+
+    const { startId, ...request } = page.asked(`POST ${ROUTES}/flight`)[0].payload;
+    assert.ok(startId);
+    assert.deepEqual(request, {
+        jobId: 'open2',
+        routeIndex: 0,
+        sourceKind: 'SHARED',
+        replacesFlightId: null,
+    });
+    assert.deepEqual(page.did.addresses, ['/trade-routes#flight']);
 });
 
 test('an expired route is opened anew before it is saved', async () => {
@@ -339,24 +358,47 @@ lostAnswers('the stop times', {
 /** The texts of the settings page. */
 const SETTINGS_TEXTS = { saved: 'saved<{0}|{1}>', lost: 'lost<{0}|{1}>', error: 'failed' };
 
+/** Opens the settings page with the texts it has. */
+function openSettings(answers) {
+    Object.assign(globalThis, {
+        tradeRouteAdminI18n: SETTINGS_TEXTS,
+        tradeRouteAdminConflict: {},
+    });
+    return openPage({
+        templates: ['admin/trade-route-settings'],
+        entry: 'trade-route-admin',
+        texts: { krtRouteWaitI18n: textsOf('fragments/route-i18n', 'waitI18n') },
+        answers,
+    });
+}
+
+/** Switches the route tool on. */
+async function switchOn(page) {
+    page.document.getElementById('trade-route-enabled').checked = true;
+    page.document.getElementById('trade-route-settings-form').fire('submit', {});
+    await settle();
+}
+
+test('the settings page says when to try again in a text it has', async () => {
+    for (const [code, reason] of [
+        ['RATE_LIMIT_EXCEEDED', 'status.tooMany<{0}|{1}>'],
+        ['ANOTHER_ONE', 'too many'],
+    ]) {
+        const page = await openSettings({
+            [`PUT ${ROUTES}/admin/settings`]: () => ({
+                status: 429,
+                body: { code, detail: 'too many' },
+                headers: { 'Retry-After': '17' },
+            }),
+        });
+        await switchOn(page);
+        assert.deepEqual(page.did.errors, [`${reason} status.again<17|{1}>`]);
+    }
+});
+
 lostAnswers('the switch of the route tool', {
-    open: async (answers) => {
-        Object.assign(globalThis, {
-            tradeRouteAdminI18n: SETTINGS_TEXTS,
-            tradeRouteAdminConflict: {},
-        });
-        const page = await openPage({
-            templates: ['admin/trade-route-settings'],
-            entry: 'trade-route-admin',
-            answers,
-        });
-        return page;
-    },
-    send: async (page) => {
-        page.document.getElementById('trade-route-enabled').checked = true;
-        page.document.getElementById('trade-route-settings-form').fire('submit', {});
-        await settle();
-    },
+    open: openSettings,
+    send: switchOn,
     call: `PUT ${ROUTES}/admin/settings`,
     read: `GET ${ROUTES}/admin/settings`,
     before: { enabled: false, version: 1 },

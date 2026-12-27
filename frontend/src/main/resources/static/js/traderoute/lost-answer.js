@@ -19,9 +19,11 @@
 
 /** Tells a refusal from an answer that never came. */
 
-/** The HTTP status for somebody who may not see something, and for something that is not there. */
+/** The HTTP status for somebody who may not see something. */
 const FORBIDDEN = 403;
-const NOT_THERE = 404;
+
+/** The HTTP status for something that is not there. */
+export const NOT_THERE = 404;
 
 /** The refusal of the route tool while its switch is off. */
 export const SWITCHED_OFF = 'TRADE_ROUTES_DISABLED';

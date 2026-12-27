@@ -95,6 +95,9 @@ class TradeRouteAdminPageRenderTest {
     assertThat(tag(on, "trade-route-enabled")).contains("checked");
     assertThat(tag(on, "trade-route-state-on")).doesNotContain("hidden");
     assertThat(tag(on, "trade-route-state-off")).contains("hidden");
+    assertThat(on)
+        .contains("krtRouteWaitI18n", "Versuche es in {0} s noch einmal.")
+        .doesNotContain("??");
 
     stored(false);
     String off = page();

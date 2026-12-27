@@ -34,6 +34,8 @@ import de.greluc.krt.profit.basetool.frontend.traderoute.model.StopOverheadsUpda
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import org.springframework.http.HttpMethod;
 import org.springframework.stereotype.Service;
 
 /** Typed backend client of the route requests and their jobs, over {@link BackendApiClient}. */
@@ -93,20 +95,22 @@ public class RouteJobBackendClient {
    * Plans the cargo of a given stop order.
    *
    * @param request the route and what happens to its cargo
+   * @param device the kind of device a flight is edited from, or {@code null}
    * @return the job
    */
-  public RouteJob replan(@NotNull RouteReplanRequest request) {
-    return backendApiClient.post(JOBS + "/replan", request, RouteJob.class);
+  public RouteJob replan(@NotNull RouteReplanRequest request, @Nullable FlightDevice device) {
+    return edit("/replan", request, device);
   }
 
   /**
    * Searches better stops around the pinned ones.
    *
    * @param request the route
+   * @param device the kind of device a flight is edited from, or {@code null}
    * @return the job
    */
-  public RouteJob optimise(@NotNull RouteOptimiseRequest request) {
-    return backendApiClient.post(JOBS + "/optimise", request, RouteJob.class);
+  public RouteJob optimise(@NotNull RouteOptimiseRequest request, @Nullable FlightDevice device) {
+    return edit("/optimise", request, device);
   }
 
   /**
@@ -166,5 +170,15 @@ public class RouteJobBackendClient {
    */
   public StopOverheadsResponse replaceStopOverheads(@NotNull StopOverheadsUpdateRequest request) {
     return backendApiClient.put(OVERHEADS, request, StopOverheadsResponse.class);
+  }
+
+  private RouteJob edit(
+      @NotNull String kind, @NotNull Object request, @Nullable FlightDevice device) {
+    String uri = JOBS + kind;
+    return backendApiClient.execute(
+        HttpMethod.POST,
+        uri,
+        client -> client.post().uri(uri).headers(FlightDevice.header(device)).bodyValue(request),
+        response -> response.bodyToMono(RouteJob.class));
   }
 }

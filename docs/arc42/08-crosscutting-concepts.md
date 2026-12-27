@@ -422,7 +422,8 @@ Two binding rules shape every UI change:
   dialog's `is-open`) win outright (REQ-UI-024, ADR-0212, `CascadeLayerOrderTest`). The `migration`
   layer went with `inline-migration.css` on 2026-10-04 (REQ-UI-027 phase 4, `NoMigrationClassTest`).
 - **One navigation chrome, rendered once** (2026-10-03). Every app page includes
-  `kernel/fragments/header.html` and `kernel/fragments/sidebar.html`; the drawer is also the phone menu sheet, and
+  `kernel/fragments/header.html` and `kernel/fragments/sidebar.html`; what a domain shows below the
+  header is its own `HeaderSlot` bean (REQ-FE-033); the drawer is also the phone menu sheet, and
   the `Ctrl`/`⌘` + `K` quick access indexes the links the server rendered into it and into the
   palette's own source lists, so the server alone decides which pages a member is offered; tabs
   whose visibility needs a backend decision are gated on capability flags of the layout read

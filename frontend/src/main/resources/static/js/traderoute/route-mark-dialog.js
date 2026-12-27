@@ -33,10 +33,9 @@ import { refusalStatus, switchedOffStatus, workingStatus } from '/js/traderoute/
 import { canInsert, editStops } from '/js/traderoute/route-stops.js';
 import { countText, routeText } from '/js/traderoute/route-text.js';
 import { aboard } from '/js/traderoute/route-timeline.js';
-import { holdShown } from '/js/traderoute/route-work.js';
 
 /** @import { OpenedFor, OwnDialog } from '/js/traderoute/own-dialog.js' */
-/** @import { RouteEditor } from '/js/traderoute/route-editor.js' */
+/** @import { DialogEditor } from '/js/traderoute/route-edit-dialogs.js' */
 /** @import { JobPorts, RouteJob } from '/js/traderoute/route-job.js' */
 /** @import { TradeAtStop } from '/js/traderoute/route-marks.js' */
 /** @import { RouteFetch, RouteWriteOpts } from '/js/traderoute/route-write.js' */
@@ -69,7 +68,7 @@ function markPart(id) {
 /** Marks trades and offers what else a stop can load or where cargo can go. */
 export class MarkDialog {
     /**
-     * @param {RouteEditor} editor edits the shown route
+     * @param {DialogEditor} editor edits the shown route; every opening can be about another one
      * @param {Pick<JobPorts, 'fetch' | 'later' | 'cancel'>} ports what the search for alternatives
      *     works with
      * @param {(position: number, soldCommodityId: string) => void} insert lets the member insert a
@@ -86,12 +85,15 @@ export class MarkDialog {
             ...ports,
             onJob: (job) => this.take(job),
             onRefused: (refusal) => {
-                if (refusal.code === JOB_EXPIRED) {
+                const { choices, renew } = this.editor;
+                if (refusal.code === JOB_EXPIRED && renew) {
                     // Without the plan of the route the ways would count its holds as empty.
-                    if (this.opening?.settle()) void editor.renew().catch(tellFailure);
+                    if (this.opening?.settle()) {
+                        void renew.call(this.editor).catch(tellFailure);
+                    }
                     return;
                 }
-                this.showStatus(refusalStatus(refusal, editor.choices.limits.shortSearchStops));
+                this.showStatus(refusalStatus(refusal, choices.limits.shortSearchStops));
             },
             onLost: () => this.showStatus(krtHtml`${routeText('status.ABORTED')}`),
             onSwitched: (isOff) =>
@@ -159,7 +161,7 @@ export class MarkDialog {
         markPart('route-mark-left-label').textContent = routeText(`mark.left.${side}`);
         left.value = '0';
         const opening = openDialog(MARK, { focus: left });
-        const about = openedFor(opening, trade, holdShown(this.editor.work));
+        const about = openedFor(opening, trade, this.editor.held());
         form.onsubmit = async (event) => {
             event.preventDefault();
             const marked = about.settle();
@@ -181,10 +183,7 @@ export class MarkDialog {
         const { editor } = this;
         const route = editor.route();
         const { terminalId = '', terminalName = '' } = route.stops?.[trade.stop] ?? {};
-        const hold = (editor.state().job.ships ?? []).reduce(
-            (sum, { plannedScu = 0 }) => sum + plannedScu,
-            0,
-        );
+        const hold = editor.ships().reduce((sum, { plannedScu = 0 }) => sum + plannedScu, 0);
         const free = aboard(route).map((loaded) => hold - loaded);
         const sale = trade.side === 'SALE';
         this.alternatives = [];
@@ -199,10 +198,12 @@ export class MarkDialog {
         markPart('route-other-way-take').hidden = sale;
         const dialog = openOwnDialog(OTHER_WAY, { focus: markPart('route-other-way-replan') });
         const about = { trade, terminalId, free };
-        this.opening = { ...dialog, ...openedFor(dialog, about, holdShown(editor.work)) };
+        this.opening = { ...dialog, ...openedFor(dialog, about, editor.held()) };
         const stop = sale ? boughtAt(route, editor.earlier(), trade) : trade.stop;
         if (stop === null) this.showStatus(krtHtml`${routeText('way.none')}`);
-        else {
+        else if (stop < this.editor.openStop()) {
+            this.showStatus(krtHtml`${routeText('way.aboard')}`);
+        } else {
             this.showStatus(workingStatus('way.running').markup);
             this.jobs.start('alternatives', { edit: editor.basis().edit, stop });
         }
@@ -344,16 +345,14 @@ export class MarkDialog {
      */
     apply(taken) {
         if (!this.opening?.settle()) return;
-        this.editor.ask({
-            mode: 'ADD',
-            taken: taken.map(({ commodityId = '', buyStop = 0, sellStop = 0, scu = 0 }) => ({
+        this.editor.addTrades(
+            taken.map(({ commodityId = '', buyStop = 0, sellStop = 0, scu = 0 }) => ({
                 commodityId,
                 buyStop,
                 sellStop,
                 scu,
             })),
-            what: 'taken',
-            about: taken.map(({ commodityName }) => commodityName).join(', '),
-        });
+            taken.map(({ commodityName }) => commodityName).join(', '),
+        );
     }
 }

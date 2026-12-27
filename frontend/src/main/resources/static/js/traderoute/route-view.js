@@ -31,7 +31,7 @@ import { heldDraw } from '/js/traderoute/held-draw.js';
 import { contentOf } from '/js/traderoute/route-content.js';
 import { keepFocus } from '/js/traderoute/route-focus.js';
 import { time } from '/js/traderoute/route-format.js';
-import { isEnded, isHeld, jobsUrl, RouteJobs } from '/js/traderoute/route-job.js';
+import { askedFor, isEnded, isHeld, jobsUrl, RouteJobs } from '/js/traderoute/route-job.js';
 import { RouteRatings } from '/js/traderoute/route-ratings.js';
 import { routeCard, routeTabs } from '/js/traderoute/route-result.js';
 import {
@@ -664,8 +664,8 @@ export class RouteView {
             this.ports.onDrawn?.();
             return;
         }
-        this.ratings.follow(routes[shown].stops ?? []);
-        const route = this.ratings.complete(routes[shown], job.request?.offers);
+        this.ratings.follow(routes[shown].stops ?? [], askedFor(job));
+        const route = this.ratings.complete(routes[shown], job.request?.offers ?? {});
         const { editor } = this.ports;
         const tabs = routeTabs(routes, shown, editor?.edited(), this.work.built !== null);
         keepFocus(
