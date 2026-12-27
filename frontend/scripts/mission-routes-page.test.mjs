@@ -1348,6 +1348,21 @@ test('a mission that ends while a route is open leaves its plan, and opens it ag
     assert.equal(page.document.getElementById('mission-routes-add').hidden, false);
 });
 
+test('the tab of today comes into view again after the mission was over', async () => {
+    const { page, told } = await tab();
+    await page.press('[data-mission-open]');
+    const strip = wideStrip(page.document.querySelector('[data-panel-tabs]'));
+    await page.press('[data-mission-tab="today"]');
+    assert.equal(strip.scrollLeft, 250);
+
+    await told({ frozen: true });
+    await told({ frozen: false });
+    strip.scrollLeft = 0;
+    assert.ok(page.document.querySelector('[data-panel-tabs]') === strip);
+    await page.press('[data-mission-tab="today"]');
+    assert.equal(strip.scrollLeft, 250);
+});
+
 test('a computation that runs when the mission ends is followed no more', async () => {
     const { page, told } = await tab({
         answers: { [`POST ${ONE}/open`]: RUNNING, [`GET ${JOB}`]: RUNNING },
