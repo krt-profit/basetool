@@ -21,7 +21,10 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.RETURNS_DEEP_STUBS;
+import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.QuantumDriveCatalogue;
@@ -61,6 +64,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -118,6 +122,29 @@ class RouteDataAnnouncementOrderTest {
             () -> catalogue.current().shipTypes());
 
     assertThat(read).hasSize(1);
+  }
+
+  @ParameterizedTest
+  @MethodSource("announcements")
+  @DisplayName("a job that holds no transaction finds both replaced once it has announced")
+  void aJobWithoutATransaction(Record event) {
+    data.current();
+    catalogue.current();
+    UUID system = UUID.randomUUID();
+    doReturn(systems(system)).when(reader).read();
+    doReturn(List.of(hauler())).when(shipTypes).findAll();
+    clearInvocations(reader);
+    TransactionTemplate job =
+        new TransactionTemplate(context.getBean(PlatformTransactionManager.class));
+    job.setPropagationBehavior(TransactionDefinition.PROPAGATION_NOT_SUPPORTED);
+
+    job.executeWithoutResult(_ -> {
+      context.publishEvent(event);
+
+      verify(reader).read();
+      assertThat(data.current().catalogue().starSystemIds()).containsExactly(system);
+      assertThat(catalogue.current().shipTypes()).hasSize(1);
+    });
   }
 
   /** Commits an announced change and reads on another thread when the commit tells of it. */

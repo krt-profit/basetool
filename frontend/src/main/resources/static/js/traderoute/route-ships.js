@@ -144,6 +144,22 @@ export class RouteShips {
     }
 
     /**
+     * Tells what is known about the drive an entry flies with: the chosen one, else the frozen one,
+     * else the one of its ship.
+     *
+     * @param {ShipEntry} entry the entry
+     * @returns {Outfit['drive'] | undefined} the knowledge, or nothing for a ship or a loadout that
+     *     is gone
+     */
+    driveKnowledge(entry) {
+        const { quantumDriveId, values } = entry;
+        if (quantumDriveId) return 'KNOWN';
+        if (!values) return this.flown(entry)?.drive;
+        if (!values.drive) return 'UNKNOWN';
+        return (values.drive.estimates ?? []).length > 0 ? 'ESTIMATED' : 'KNOWN';
+    }
+
+    /**
      * Renders one entry.
      *
      * @param {ShipEntry} entry the entry
@@ -155,12 +171,11 @@ export class RouteShips {
         const flown = this.flown(entry);
         const name = this.choices.shipName(entry) ?? routeText('ship.unknown');
         const scu = entry.values?.scu ?? flown?.scu;
+        const drive = this.driveKnowledge(entry);
         const marks = [
             (entry.values?.scuEstimated ?? flown?.scuEstimated) && routeText('mark.scuEstimated'),
-            !entry.quantumDriveId &&
-                flown?.drive === 'ESTIMATED' &&
-                routeText('mark.driveEstimated'),
-            !entry.quantumDriveId && flown?.drive === 'UNKNOWN' && routeText('mark.driveUnknown'),
+            drive === 'ESTIMATED' && routeText('mark.driveEstimated'),
+            drive === 'UNKNOWN' && routeText('mark.driveUnknown'),
             flown?.refusal && routeText(`refusal.${flown.refusal}`),
         ].filter((mark) => typeof mark === 'string');
         const id = `route-ship-${index}`;
@@ -371,10 +386,6 @@ export class RouteShips {
      * @returns {boolean} true with such a ship
      */
     anyDriveUnknown(draft) {
-        return draft.ships.some((entry) => {
-            if (entry.quantumDriveId) return false;
-            if (entry.values) return !entry.values.drive;
-            return this.flown(entry)?.drive === 'UNKNOWN';
-        });
+        return draft.ships.some((entry) => this.driveKnowledge(entry) === 'UNKNOWN');
     }
 }

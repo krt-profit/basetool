@@ -325,6 +325,31 @@ test('a ship is described with the loadout the member picked', async () => {
     assert.match(tile(), /0 SCU.*refusal\.NO_CARGO_SPACE/s);
 });
 
+test('a ship with frozen values is described with the drive that counts', async () => {
+    const drive = (...estimates) => ({ source: 'FACTORY', crafted: false, estimates, values: {} });
+    const marksOf = async (known, frozen, chosen = {}) => {
+        const values = { scu: 46, containerSizes: [], scuEstimated: false, drive: frozen };
+        const page = await formWith(
+            { ships: [{ ...TYPE, values, ...chosen }] },
+            {
+                'GET /api/proxy/trade-routes/choices/ships': () => ({
+                    body: { own: [], types: [{ ...SHIPS.types[0], drive: known }] },
+                }),
+            },
+        );
+        const { textContent } = page.document.querySelector('[data-route-ship]');
+        return textContent.match(/mark\.drive\w+/g) ?? [];
+    };
+    const unknown = ['mark.driveUnknown'];
+    const estimated = ['mark.driveEstimated'];
+
+    assert.deepEqual(await marksOf('KNOWN', null), unknown);
+    assert.deepEqual(await marksOf('KNOWN', drive('SUBSTITUTE_VALUES')), estimated);
+    assert.deepEqual(await marksOf('UNKNOWN', drive()), []);
+    assert.deepEqual(await marksOf('ESTIMATED', drive()), []);
+    assert.deepEqual(await marksOf('UNKNOWN', null, { quantumDriveId: 'x' }), []);
+});
+
 test('a ship can be chosen while one of its loadouts has room', async () => {
     const none = { scu: 0, scuEstimated: false, refusal: 'NO_CARGO_SPACE', drive: 'KNOWN' };
     const optionOf = async (own) => {

@@ -42,6 +42,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /** When the geometry is read again and what a computation in progress sees (REQ-TRADE-043). */
 @ExtendWith(MockitoExtension.class)
@@ -87,6 +89,23 @@ class TravelGeometryKeeperTest {
     verify(catalogue, times(2)).read();
     assertThat(keeper.current().version()).isNotEqualTo(version);
     assertThat(inUse.version()).isEqualTo(version);
+  }
+
+  @Test
+  @DisplayName("a job that holds no transaction replaces the geometry when it announces")
+  void aJobWithoutATransactionReplacesTheGeometry() {
+    when(catalogue.read()).thenReturn(BEFORE, AFTER);
+    keeper.current();
+    TransactionTemplate job = new TransactionTemplate(new RecordingTransactionManager());
+    job.setPropagationBehavior(TransactionDefinition.PROPAGATION_NOT_SUPPORTED);
+
+    job.executeWithoutResult(_ -> {
+      announceAChange();
+
+      verify(catalogue, times(2)).read();
+    });
+
+    assertThat(keeper.current().version()).isEqualTo(versionOf(AFTER));
   }
 
   @Test
