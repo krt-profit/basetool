@@ -32,7 +32,7 @@
         display: grid;
         grid-template-columns:
             minmax(0, 2fr) 6rem 10rem minmax(0, 2fr)
-            var(--touch-target-dense);
+            var(--icon-button-width);
         gap: var(--space-3);
         align-items: center;
     }
