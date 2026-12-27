@@ -17,6 +17,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { busyWhile } from '/js/kernel/krt-busy.js';
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { krtI18nText } from '/js/kernel/krt-i18n.js';
@@ -84,10 +85,21 @@ function initMaterialsMatrix() {
     const errorBox = document.getElementById('matrixError');
     const emptyBox = document.getElementById('matrixEmpty');
     const chipBox = document.getElementById('mtxActiveChips');
-    if (!config || !card || !scroller || !colgroup || !head || !body || !table || !hintBubble) {
+    if (
+        !config ||
+        !card ||
+        !scroller ||
+        !colgroup ||
+        !head ||
+        !body ||
+        !table ||
+        !hintBubble ||
+        !result
+    ) {
         return;
     }
     const tableCard = card;
+    const region = result;
     const scroll = scroller;
     const colgroupEl = colgroup;
     const headEl = head;
@@ -200,41 +212,36 @@ function initMaterialsMatrix() {
         }
     }
 
-    /** @param {boolean} busy whether the table is being read (REQ-UI-009) */
-    function markBusy(busy) {
-        result?.setAttribute('aria-busy', String(busy));
-    }
-
     /** Fetches the grid for the current filter selection; a newer request wins. */
     function fetchGrid() {
         const token = ++fetchToken;
-        markBusy(true);
-        krtFetch
-            .getJson(DATA_URL + buildFilterQuery())
-            .then((data) => {
-                if (token !== fetchToken) {
-                    return;
-                }
-                grid = {
-                    terminals: (data && data.terminals) || [],
-                    groups: (data && data.groups) || [],
-                };
-                show(loading, false);
-                show(errorBox, false);
-                render();
-                markBusy(false);
-            })
-            .catch(() => {
-                if (token !== fetchToken) {
-                    return;
-                }
-                grid = null;
-                show(loading, false);
-                show(tableCard, false);
-                show(emptyBox, false);
-                show(errorBox, true);
-                markBusy(false);
-            });
+        void busyWhile(region, () => readGrid(token));
+    }
+
+    /**
+     * Reads the grid and renders it, or the error of a failed read.
+     *
+     * @param {number} token the request; a superseded one renders nothing
+     */
+    async function readGrid(token) {
+        try {
+            const data = await krtFetch.getJson(DATA_URL + buildFilterQuery());
+            if (token !== fetchToken) return;
+            grid = {
+                terminals: (data && data.terminals) || [],
+                groups: (data && data.groups) || [],
+            };
+            show(loading, false);
+            show(errorBox, false);
+            render();
+        } catch {
+            if (token !== fetchToken) return;
+            grid = null;
+            show(loading, false);
+            show(tableCard, false);
+            show(emptyBox, false);
+            show(errorBox, true);
+        }
     }
 
     /**
