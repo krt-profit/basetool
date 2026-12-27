@@ -28,6 +28,7 @@ import de.greluc.krt.profit.basetool.backend.blueprint.internal.quality.CombatQu
 import de.greluc.krt.profit.basetool.backend.blueprint.internal.quality.QualityEvaluation;
 import de.greluc.krt.profit.basetool.backend.blueprint.internal.quality.QualityFormula;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintStatProperty;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.CargoPurpose;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.DamageByType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemWeaponMode;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.NominalProjectile;
@@ -196,11 +197,17 @@ class LoadoutFormulaParityTest {
               CountedPartFixtures.grid(
                   "grid_" + parts.size(),
                   number(grid.path("scu")),
-                  grid.path("miningOnly").booleanValue()));
+                  grid.path("miningOnly").booleanValue(),
+                  grid.path("miningOnly").booleanValue()
+                      ? CargoPurpose.MINING
+                      : CargoPurpose.FREIGHT));
         }
         parts.add(
             CountedPartFixtures.grid(
-                vector.path("slot").stringValue(), number(module.path("scu")), false));
+                vector.path("slot").stringValue(),
+                number(module.path("scu")),
+                false,
+                CargoPurpose.FREIGHT));
         checkNumber(module.path("expected"), CargoGrids.capacity(parts));
       }
     }

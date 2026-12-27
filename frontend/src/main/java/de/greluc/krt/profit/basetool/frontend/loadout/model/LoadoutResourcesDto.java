@@ -29,7 +29,7 @@ import org.jetbrains.annotations.Nullable;
  * @param power the power generated and drawn
  * @param cooling the coolant generated and drawn
  * @param powerPools the power pools of the ship, or {@code null} when unknown
- * @param cargo the cargo installed in SCU without grids for mined goods only, or {@code null}
+ * @param cargo the normal cargo hold in SCU, without workbenches and mined goods, or {@code null}
  *     without a cargo grid
  */
 @DtoMirror

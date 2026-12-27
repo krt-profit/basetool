@@ -634,10 +634,12 @@ second request is `GET /api/v1/loadouts/marks`.
 
 **Rules**
 
-- The **effective cargo capacity** is the sum over the cargo grids mounted in the loadout, without
-  grids for mined ore. When the loadout changes no part that carries a grid, the answer is "as the
-  type". The container sizes come from the same grids (REQ-P4K-104).
-- A grid whose capacity the catalogue does not state, or that it does not know, makes the answer
+- The **effective cargo capacity** is the sum over the freight grids mounted in the loadout
+  (REQ-LCALC-003). When the loadout changes no part that carries a grid, the answer is "as the
+  type", which is the ship type's normal cargo capacity (REQ-P4K-031). The container sizes come
+  from the same grids (REQ-P4K-104).
+- A grid whose capacity or use the catalogue does not state, such as one in a cargo module the member
+  mounts, or that it does not know, makes the answer
   "unknown", and so does a module of the member whose ports the catalogue does not state, because it may
   carry a grid. A loadout that mounts no grid answers with 0 SCU.
 - The reason of a part standing in is one of: the loadout's part is retired, it does not fit, or the
@@ -654,7 +656,10 @@ second request is `GET /api/v1/loadouts/marks`.
 **Acceptance**
 
 - [x] Ten ships cost no more queries than one.
-- [x] A Retaliator with cargo modules answers with their sum, one without a changed grid "as the type".
+- [x] A ship without one of its factory cargo modules answers with the sum of the others, one without a
+  changed grid "as the type".
+- [x] A cargo module the member mounts makes the cargo unknown, since the export states no use for
+  its grid.
 - [x] A dormant loadout, chosen or active, answers like the default one.
 - [ ] The starmap and a trade route give the same flight time for a ship with an active loadout.
 
