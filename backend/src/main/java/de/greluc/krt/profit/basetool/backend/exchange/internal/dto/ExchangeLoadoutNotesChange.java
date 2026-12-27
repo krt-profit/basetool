@@ -38,4 +38,11 @@ public record ExchangeLoadoutNotesChange(
     @NotNull UUID loadoutId,
     @NotNull @Size(min = 1, max = ExchangeLoadoutNoteChangeSet.MAX_OPS)
         List<@NotNull @Valid Op> ops,
-    boolean dryRun) {}
+    boolean dryRun)
+    implements ExchangeOpSet<Op> {
+
+  @Override
+  public boolean removes(@org.jetbrains.annotations.NotNull Op op) {
+    return op.deletes();
+  }
+}

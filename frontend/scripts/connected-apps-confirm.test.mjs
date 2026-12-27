@@ -35,6 +35,19 @@ const STUBS = {
 
 const STATES = ['cac-loading', 'cac-preview', 'cac-missing', 'cac-failed', 'cac-outcome'];
 
+const PARTS = ['cac-confirm', 'cac-summary', 'cac-hint'];
+
+const HINTS = {
+    blueprints: 'hintBlueprints',
+    stock: 'hintStock',
+    ships: 'hintShips',
+    'org-stock': 'hintOrgStock',
+    'refinery-orders': 'hintRefineryOrders',
+    loaners: 'hintLoaners',
+    loadouts: 'hintLoadouts',
+    'loadout-notes': 'hintLoadoutNotes',
+};
+
 class FakeElement {
     constructor(dataset = {}) {
         this.dataset = dataset;
@@ -58,12 +71,17 @@ class FakeElement {
  * @returns {object} the elements by id, the recorded confirmation request, all requests and toasts
  */
 function confirm() {
-    const el = Object.fromEntries([...STATES, 'cac-confirm'].map((id) => [id, new FakeElement()]));
+    const el = Object.fromEntries([...STATES, ...PARTS].map((id) => [id, new FakeElement()]));
     el['cac-box'] = new FakeElement({ handoffId: 'hid-1' });
     el['cac-i18n'] = new FakeElement({
         refused: 'The application may no longer make this change.',
         keyReused: 'Nothing was changed: another change ran under the same key.',
         done: 'Applied: {0} entries.',
+        summary: '{0} changes {2} in {1}; {3} so, {4} not.',
+        summaryRemoves: '{0} removes {2} from {1}; {3} so, {4} not.',
+        summaryMixed: '{0} changes {2} in {1} and removes {5}; {3} so, {4} not.',
+        resourceShips: 'your ships',
+        ...Object.fromEntries(Object.values(HINTS).map((key) => [key, `text of ${key}`])),
     });
     const ui = { writes: [], toasts: [] };
     const context = vm.createContext({
@@ -84,6 +102,27 @@ function confirm() {
     return { el, apply, writes: ui.writes, toasts: ui.toasts };
 }
 
+/**
+ * Opens the page and answers its preview request.
+ *
+ * @param {object} result what differs from a preview of two changed ships
+ * @returns {object} the elements by id
+ */
+function preview(result) {
+    const { el, writes } = confirm();
+    writes[0].onSuccess({
+        clientName: 'VerseKit',
+        resource: 'ships',
+        dryRun: true,
+        applied: 2,
+        unchanged: 1,
+        notApplied: 0,
+        removed: 0,
+        ...result,
+    });
+    return el;
+}
+
 let failures = 0;
 
 /** Runs one named case, recording rather than throwing so every case reports. */
@@ -96,6 +135,30 @@ function test(name, fn) {
         console.error(`not ok - ${name}\n${e.stack}`);
     }
 }
+
+for (const [resource, key] of Object.entries(HINTS)) {
+    test(`a held change of ${resource} says what of it can be taken back`, () => {
+        const el = preview({ resource });
+
+        assert.equal(el['cac-hint'].textContent, `text of ${key}`);
+        assert.equal(el['cac-preview'].hidden, false);
+    });
+}
+
+test('a resource without a text of its own promises nothing', () => {
+    assert.equal(preview({ resource: 'something-new' })['cac-hint'].textContent, '');
+});
+
+test('removals are named as such', () => {
+    const summary = (result) => preview(result)['cac-summary'].textContent;
+
+    assert.equal(summary({}), 'VerseKit changes 2 in your ships; 1 so, 0 not.');
+    assert.equal(summary({ removed: 2 }), 'VerseKit removes 2 from your ships; 1 so, 0 not.');
+    assert.equal(
+        summary({ removed: 1 }),
+        'VerseKit changes 2 in your ships and removes 1; 1 so, 0 not.',
+    );
+});
 
 test('a key that stands for another change set says so and offers no retry', () => {
     const { el, apply } = confirm();

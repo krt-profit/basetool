@@ -21,6 +21,10 @@ package de.greluc.krt.profit.basetool.backend.exchange.internal.dto;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
@@ -61,6 +65,20 @@ public record ExchangeChangeResultDto(
     @Nullable Integer detachedFromMissions,
     @Nullable Integer loanersAdded,
     @Nullable Integer loanersRemoved) {
+
+  /**
+   * Picks the ops of a change set that this result reports as applied.
+   *
+   * @param ops the ops the result is about, in the order they were sent
+   * @param <O> the resource's op
+   * @return the applied ops in that order
+   */
+  public <O> @NotNull Stream<O> appliedOf(@NotNull List<O> ops) {
+    Set<Integer> notApplied = results.stream().map(OpResult::index).collect(Collectors.toSet());
+    return IntStream.range(0, ops.size())
+        .filter(index -> !notApplied.contains(index))
+        .mapToObj(ops::get);
+  }
 
   /**
    * The outcome of one op that was not applied.

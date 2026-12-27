@@ -30,6 +30,7 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeChang
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeLoadoutChangeSet;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeLoadoutNotesChange;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeLoanerChangeSet;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeOpSet;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeOrgStockChangeSet;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeRefineryOrderChangeSet;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeShipChangeSet;
@@ -115,7 +116,8 @@ public class ExchangeMassChangeService {
     ExchangeCaller caller =
         new ExchangeCaller(member, request.clientId(), request.installationKey());
     ExchangeChangeResultDto result = run(caller, client, request, true);
-    return toDto(client, request, result, hiddenLoaners(member, request, result));
+    return toDto(
+        client, request, result, removed(request, result), hiddenLoaners(member, request, result));
   }
 
   /**
@@ -154,7 +156,8 @@ public class ExchangeMassChangeService {
       counter(client.getClientId(), resourceOf(request)).increment();
     }
     ExchangeChangeResultDto result = outcome.result();
-    return toDto(client, request, result, hiddenLoaners(member, request, result));
+    return toDto(
+        client, request, result, removed(request, result), hiddenLoaners(member, request, result));
   }
 
   /**
@@ -379,6 +382,32 @@ public class ExchangeMassChangeService {
   }
 
   /**
+   * Counts the entries a staged change set takes away, for the member's preview and confirmation.
+   *
+   * @param request the staged change set
+   * @param result what it does, or did
+   * @return how many of its applied ops remove an entry
+   */
+  private int removed(
+      @NotNull ConnectedAppMassChangeRequestDto request, @NotNull ExchangeChangeResultDto result) {
+    return read(request, changeSetType(resourceOf(request))).removed(result);
+  }
+
+  private static @NotNull Class<? extends ExchangeOpSet<?>> changeSetType(
+      @NotNull ExchangeResource resource) {
+    return switch (resource) {
+      case BLUEPRINT -> ExchangeBlueprintChangeSet.class;
+      case STOCK -> ExchangeStockChangeSet.class;
+      case SHIP -> ExchangeShipChangeSet.class;
+      case ORG_STOCK -> ExchangeOrgStockChangeSet.class;
+      case REFINERY_ORDER -> ExchangeRefineryOrderChangeSet.class;
+      case LOANER -> ExchangeLoanerChangeSet.class;
+      case LOADOUT -> ExchangeLoadoutChangeSet.class;
+      case LOADOUT_NOTE -> ExchangeLoadoutNotesChange.class;
+    };
+  }
+
+  /**
    * Maps the staged change set's resource name to its resource before anything depends on it.
    *
    * @param request the staged change set
@@ -417,6 +446,7 @@ public class ExchangeMassChangeService {
    * @param client the client
    * @param request the staged change set
    * @param result the result
+   * @param removed how many entries the change set takes away
    * @param hiddenLoaners the loaner types a loaner change set hides, or {@code null}
    * @return the page's result
    */
@@ -424,6 +454,7 @@ public class ExchangeMassChangeService {
       @NotNull ExchangeClient client,
       @NotNull ConnectedAppMassChangeRequestDto request,
       @NotNull ExchangeChangeResultDto result,
+      int removed,
       @Nullable List<ShipTypeNameDto> hiddenLoaners) {
     return new ConnectedAppMassChangeResultDto(
         client.getDisplayName(),
@@ -432,6 +463,7 @@ public class ExchangeMassChangeService {
         result.applied(),
         result.unchanged(),
         result.notApplied(),
+        removed,
         hiddenLoaners);
   }
 

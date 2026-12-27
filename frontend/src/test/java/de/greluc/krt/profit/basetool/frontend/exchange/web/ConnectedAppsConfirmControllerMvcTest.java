@@ -40,6 +40,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
+import de.greluc.krt.profit.basetool.frontend.architecture.RepositoryPaths;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.ShipTypeNameDto;
 import de.greluc.krt.profit.basetool.frontend.exchange.model.ConnectedAppMassChangeRequestDto;
 import de.greluc.krt.profit.basetool.frontend.exchange.model.ConnectedAppMassChangeResultDto;
@@ -47,6 +48,8 @@ import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendServiceException;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.IngestHandoffService;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.HandoffKind;
+import java.io.IOException;
+import java.nio.file.Files;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -56,11 +59,14 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -73,6 +79,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
+import org.springframework.web.util.HtmlUtils;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -177,6 +184,98 @@ class ConnectedAppsConfirmControllerMvcTest {
     assertThat(html.indexOf("id=\"cac-hidden\"")).isLessThan(html.indexOf("id=\"cac-discard\""));
   }
 
+  /**
+   * The page brings a text of its own on what can be taken back for every resource the backend can
+   * hold back (REQ-XCH-021).
+   *
+   * @param language the page's language
+   * @throws Exception if the request fails
+   */
+  @ParameterizedTest
+  @ValueSource(strings = {"de", "en"})
+  void thePageSaysForEveryResourceWhatCanBeTakenBack(String language) throws Exception {
+    String html = page(language);
+    List<String> resources = heldResources();
+
+    assertThat(resources).hasSizeGreaterThanOrEqualTo(8).contains("loadout-notes");
+    assertThat(resources)
+        .allSatisfy(resource -> {
+          assertThat(html).containsPattern("data-hint-" + resource + "=\"[^\"?]{20,}\"");
+          assertThat(html).containsPattern("data-resource-" + resource + "=\"[^\"?]+\"");
+        });
+  }
+
+  /**
+   * A text promises no more than the undo of its resource keeps.
+   *
+   * @param resource the resource, as the backend spells it
+   * @param undoable whether the undo covers it at all
+   * @param lost what the text names as not coming back, or empty
+   * @throws Exception if the request fails
+   */
+  @ParameterizedTest
+  @CsvSource(
+      delimiter = '|',
+      value = {
+        "blueprints      | true  | ''",
+        "stock           | true  | Notizen und Materialb\u00f6rse-Angebote",
+        "org-stock       | true  | Notizen, Materialb\u00f6rse-Angebote und Verkaufserl\u00f6se",
+        "ships           | true  | Notizen und Freigaben von Loadouts",
+        "loaners         | true  | Zuordnung zu Eins\u00e4tzen",
+        "loadouts        | true  | Notizen, Freigaben und die Auswahl f\u00fcr Eins\u00e4tze",
+        "loadout-notes   | false | Gel\u00f6schte und \u00fcberschriebene Notizen",
+        "refinery-orders | true  | Eingelagerten Ertrag"
+      })
+  void theTextOfAResourcePromisesNoMoreThanItsUndoKeeps(
+      String resource, boolean undoable, String lost) throws Exception {
+    Matcher hint =
+        Pattern.compile("data-hint-" + resource + "=\"([^\"]*)\"")
+            .matcher(HtmlUtils.htmlUnescape(page("de").replace("&quot;", "'")));
+
+    assertThat(hint.find()).isTrue();
+    assertThat(hint.group(1)).contains(lost);
+    assertThat(hint.group(1).startsWith("Du kannst die \u00c4nderung sp\u00e4ter"))
+        .isEqualTo(undoable);
+    assertThat(hint.group(1).startsWith("Das l\u00e4sst sich nicht zur\u00fccknehmen"))
+        .isNotEqualTo(undoable);
+  }
+
+  /**
+   * Reads how the backend spells the resources of a held-back change set from its source, since the
+   * frontend holds no backend classes.
+   *
+   * @return the names
+   * @throws IOException when the source cannot be read
+   */
+  private static @NotNull List<String> heldResources() throws IOException {
+    String source =
+        Files.readString(
+            RepositoryPaths.resolve(
+                "backend/src/main/java/de/greluc/krt/profit/basetool/backend/exchange/internal/"
+                    + "ExchangeResource.java"));
+    int start = source.indexOf("public String massChangeName()");
+    assertThat(start).isPositive();
+    String body = source.substring(start, source.indexOf("};", start));
+    return Pattern.compile("-> \"([a-z-]+)\";")
+        .matcher(body)
+        .results()
+        .map(match -> match.group(1))
+        .toList();
+  }
+
+  private @NotNull String page(@NotNull String language) throws Exception {
+    return mockMvc
+        .perform(
+            get("/connected-apps/confirm")
+                .param("handoff", HANDOFF)
+                .param("lang", language)
+                .with(user("member").roles("KRT_MEMBER")))
+        .andExpect(status().isOk())
+        .andReturn()
+        .getResponse()
+        .getContentAsString();
+  }
+
   @Test
   void aMalformedIdIsNotHandedOn() throws Exception {
     mockMvc
@@ -201,14 +300,14 @@ class ConnectedAppsConfirmControllerMvcTest {
             eq(ConnectedAppMassChangeResultDto.class),
             any(Duration.class)))
         .thenReturn(
-            new ConnectedAppMassChangeResultDto("VerseKit", "blueprints", true, 1, 0, 0, null));
+            new ConnectedAppMassChangeResultDto("VerseKit", "blueprints", true, 1, 0, 0, 0, null));
     when(backendApiClient.postWithin(
             eq(CONFIRM),
             eq(expected),
             eq(ConnectedAppMassChangeResultDto.class),
             any(Duration.class)))
         .thenReturn(
-            new ConnectedAppMassChangeResultDto("VerseKit", "blueprints", false, 1, 0, 0, null));
+            new ConnectedAppMassChangeResultDto("VerseKit", "blueprints", false, 1, 0, 0, 0, null));
     MockHttpSession session = new MockHttpSession();
 
     step("load", session)
@@ -244,12 +343,12 @@ class ConnectedAppsConfirmControllerMvcTest {
             any(Duration.class)))
         .thenReturn(
             new ConnectedAppMassChangeResultDto(
-                "VerseKit", "loaners", true, 3, 0, 0, List.of(kraken, polaris, polaris)));
+                "VerseKit", "loaners", true, 3, 0, 0, 0, List.of(kraken, polaris, polaris)));
     when(backendApiClient.postWithin(
             eq(CONFIRM), any(), eq(ConnectedAppMassChangeResultDto.class), any(Duration.class)))
         .thenReturn(
             new ConnectedAppMassChangeResultDto(
-                "VerseKit", "loaners", false, 2, 0, 1, List.of(polaris, polaris)));
+                "VerseKit", "loaners", false, 2, 0, 1, 0, List.of(polaris, polaris)));
     MockHttpSession session = new MockHttpSession();
 
     step("load", session)
@@ -283,7 +382,7 @@ class ConnectedAppsConfirmControllerMvcTest {
             any(Duration.class)))
         .thenThrow(new BackendServiceException("timed out", null, 504))
         .thenReturn(
-            new ConnectedAppMassChangeResultDto("VerseKit", "blueprints", true, 1, 0, 0, null));
+            new ConnectedAppMassChangeResultDto("VerseKit", "blueprints", true, 1, 0, 0, 0, null));
     MockHttpSession session = new MockHttpSession();
 
     step("load", session).andExpect(status().is5xxServerError());
@@ -323,7 +422,7 @@ class ConnectedAppsConfirmControllerMvcTest {
             any(Duration.class)))
         .thenThrow(new BackendServiceException("held", null, 409, code, null, List.of(), "held"))
         .thenReturn(
-            new ConnectedAppMassChangeResultDto("VerseKit", "blueprints", false, 1, 0, 0, null));
+            new ConnectedAppMassChangeResultDto("VerseKit", "blueprints", false, 1, 0, 0, 0, null));
 
     step("apply", session)
         .andExpect(status().isConflict())
@@ -359,7 +458,7 @@ class ConnectedAppsConfirmControllerMvcTest {
     when(backendApiClient.postWithin(
             anyString(), any(), eq(ConnectedAppMassChangeResultDto.class), any(Duration.class)))
         .thenReturn(
-            new ConnectedAppMassChangeResultDto("VerseKit", "blueprints", true, 1, 0, 0, null));
+            new ConnectedAppMassChangeResultDto("VerseKit", "blueprints", true, 1, 0, 0, 0, null));
     String hostile =
         "{\"handoffId\":\""
             + HANDOFF

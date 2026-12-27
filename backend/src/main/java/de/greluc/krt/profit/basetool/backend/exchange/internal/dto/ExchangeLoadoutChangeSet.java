@@ -43,7 +43,8 @@ import org.jetbrains.annotations.Nullable;
  */
 public record ExchangeLoadoutChangeSet(
     @NotNull @Size(min = 1, max = ExchangeLoadoutChangeSet.MAX_OPS) List<@NotNull @Valid Op> ops,
-    boolean dryRun) {
+    boolean dryRun)
+    implements ExchangeOpSet<ExchangeLoadoutChangeSet.Op> {
 
   /** The most ops one set holds. */
   public static final int MAX_OPS = 100;
@@ -58,6 +59,11 @@ public record ExchangeLoadoutChangeSet(
    */
   public int slotChanges() {
     return ops.stream().mapToInt(Op::slotChanges).sum();
+  }
+
+  @Override
+  public boolean removes(@org.jetbrains.annotations.NotNull Op op) {
+    return op.kind() == Kind.DELETE;
   }
 
   /**

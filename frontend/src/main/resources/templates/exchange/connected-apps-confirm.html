@@ -10,7 +10,7 @@
 <th:block th:fragment="pageContent">
 <main>
     <span id="cac-i18n" hidden
-          th:attr="data-error=#{notification.error.title},data-summary=#{connectedApps.confirmMass.summary},data-done=#{connectedApps.confirmMass.done},data-discarded=#{connectedApps.confirmMass.discarded},data-refused=#{connectedApps.confirmMass.refused},data-key-reused=#{connectedApps.confirmMass.keyReused},data-resource-blueprints=#{connectedApps.confirmMass.resource.blueprints},data-resource-stock=#{connectedApps.confirmMass.resource.stock},data-resource-ships=#{connectedApps.confirmMass.resource.ships},data-resource-org-stock=#{connectedApps.confirmMass.resource.orgStock},data-resource-refinery-orders=#{connectedApps.confirmMass.resource.refineryOrders},data-resource-loaners=#{connectedApps.confirmMass.resource.loaners},data-resource-loadouts=#{connectedApps.confirmMass.resource.loadouts},data-resource-loadout-notes=#{connectedApps.confirmMass.resource.loadoutNotes}"></span>
+          th:attr="data-error=#{notification.error.title},data-summary=#{connectedApps.confirmMass.summary},data-summary-removes=#{connectedApps.confirmMass.summary.removes},data-summary-mixed=#{connectedApps.confirmMass.summary.mixed},data-done=#{connectedApps.confirmMass.done},data-discarded=#{connectedApps.confirmMass.discarded},data-refused=#{connectedApps.confirmMass.refused},data-key-reused=#{connectedApps.confirmMass.keyReused},data-resource-blueprints=#{connectedApps.confirmMass.resource.blueprints},data-resource-stock=#{connectedApps.confirmMass.resource.stock},data-resource-ships=#{connectedApps.confirmMass.resource.ships},data-resource-org-stock=#{connectedApps.confirmMass.resource.orgStock},data-resource-refinery-orders=#{connectedApps.confirmMass.resource.refineryOrders},data-resource-loaners=#{connectedApps.confirmMass.resource.loaners},data-resource-loadouts=#{connectedApps.confirmMass.resource.loadouts},data-resource-loadout-notes=#{connectedApps.confirmMass.resource.loadoutNotes},data-hint-blueprints=#{connectedApps.confirmMass.hint.blueprints},data-hint-stock=#{connectedApps.confirmMass.hint.stock},data-hint-ships=#{connectedApps.confirmMass.hint.ships},data-hint-org-stock=#{connectedApps.confirmMass.hint.orgStock},data-hint-refinery-orders=#{connectedApps.confirmMass.hint.refineryOrders},data-hint-loaners=#{connectedApps.confirmMass.hint.loaners},data-hint-loadouts=#{connectedApps.confirmMass.hint.loadouts},data-hint-loadout-notes=#{connectedApps.confirmMass.hint.loadoutNotes}"></span>
 
     <th:block th:replace="~{kernel/fragments/page-head :: pageHead(eyebrowKey='connectedApps.title', eyebrowHref=@{/connected-apps}, titleText=#{connectedApps.confirmMass.title})}"></th:block>
 
@@ -22,7 +22,7 @@
             <div id="cac-hidden" class="chip-line cac-hidden" data-testid="cac-hidden" hidden>
                 <span class="chip-line__key" th:text="#{connectedApps.confirmMass.hiddenLoaners}">Blendet aus</span>
             </div>
-            <p class="form-hint" th:text="#{connectedApps.confirmMass.hint}">Du kannst die &Auml;nderung sp&auml;ter zur&uuml;cknehmen.</p>
+            <p id="cac-hint" class="form-hint" data-testid="cac-hint"></p>
             <div class="cac-actions">
                 <button type="button" class="btn btn-ghost" id="cac-discard" data-testid="cac-discard"
                         th:text="#{connectedApps.confirmMass.discard}">Verwerfen</button>

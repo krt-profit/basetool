@@ -3064,7 +3064,7 @@ val testHiddenLoanersJs =
 val testConnectedAppsConfirmJs =
   registerNodeScriptTest(
     "testConnectedAppsConfirmJs",
-    "Regression tests for the confirmation page of a held change set: what the member reads after each refusal.",
+    "Regression tests for the confirmation page of a held change set: what the member reads before and after confirming.",
     "scripts/connected-apps-confirm.test.mjs",
     "npmSetup",
   ) {

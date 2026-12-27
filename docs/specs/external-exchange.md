@@ -1865,6 +1865,12 @@ each against its own number (REQ-LXCH-008); a held-back batch is confirmed under
   outcome is open cannot.
   *`ConnectedAppsConfirmControllerMvcTest.aConfirmationRefusedByAnotherWriteCanBeRepeated`,
   `….aConfirmationWhoseOutcomeIsOpenIsNotRepeated`, `connected-apps-confirm.test.mjs`.*
+- [x] The confirmation page says for each resource what of the change can be taken back, and says of
+  loadout notes that nothing can; a resource without a text of its own fails the build.
+  *`ConnectedAppsConfirmControllerMvcTest.thePageSaysForEveryResourceWhatCanBeTakenBack`,
+  `….theTextOfAResourcePromisesNoMoreThanItsUndoKeeps`, `connected-apps-confirm.test.mjs`.*
+- [x] The summary names removals as such. *`ExchangeOpSetTest`, `ExchangeMassChangeControllerTest`,
+  `connected-apps-confirm.test.mjs`.*
 
 The counting rule is `ExchangeMassChangeGuard`: over the journal's live removals of the client,
 member and resource in the last 24 hours plus the batch's, a batch trips above 25, or when that total
@@ -1937,6 +1943,23 @@ the outcome is open and the batch is gone from the session. The preview
 of a loaner batch lists the loaner types it hides in a chip line „Blendet aus" below its summary,
 one data chip per type with the number of the member's loaners of it, in name order
 (`hiddenLoaners`, REQ-XCH-060).
+
+**The page promises only what the undo keeps.** The summary says „entfernen“ when every applied op takes
+an entry away, and names the number of removals beside other changes (`removed`,
+`ExchangeOpSet.removes`): a blueprint, ship, refinery order, loadout or note that is removed, and a
+lot set to 0. Hidden loaners stand in their own chip line instead. A line below it says what the undo
+(REQ-XCH-022) does not bring back:
+
+| Resource | Not brought back |
+| --- | --- |
+| blueprints | nothing |
+| stock | notes and Materialbörse offers |
+| org-stock | notes, Materialbörse offers and sale proceeds |
+| ships | notes and shares of their loadouts, loadouts on loaners that go, mission assignments |
+| loaners | mission assignments |
+| loadouts | notes, shares and the choice for a mission |
+| refinery-orders | a yield already booked into stock, which the member takes back in the warehouse |
+| loadout-notes | everything: deleted and overwritten notes are gone for good (REQ-LXCH-008) |
 
 The preview and the confirmation run as long as the gateway's relay of the same batch may take:
 the frontend calls both within a 30-second budget (`ExchangeBackendClient.MASS_CHANGE_RESPONSE_BUDGET`,

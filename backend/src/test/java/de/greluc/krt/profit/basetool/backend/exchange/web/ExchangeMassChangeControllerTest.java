@@ -174,6 +174,7 @@ class ExchangeMassChangeControllerTest {
         .andExpect(jsonPath("$.clientName").value("VerseKit"))
         .andExpect(jsonPath("$.dryRun").value(true))
         .andExpect(jsonPath("$.applied").value(6))
+        .andExpect(jsonPath("$.removed").value(6))
         .andExpect(jsonPath("$.hiddenLoaners").doesNotExist());
     assertThat(owned()).hasSize(6);
 
@@ -231,6 +232,7 @@ class ExchangeMassChangeControllerTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.resource").value("loaners"))
         .andExpect(jsonPath("$.applied").value(5))
+        .andExpect(jsonPath("$.removed").value(0))
         .andExpect(jsonPath("$.hiddenLoaners.length()").value(5))
         .andExpect(jsonPath("$.hiddenLoaners[0].name").value(startsWith("Loaner 0 ")))
         .andExpect(jsonPath("$.hiddenLoaners[4].name").value(startsWith("Loaner 4 ")));
