@@ -1283,6 +1283,29 @@ await test('an answered read and an emptied target end the loading state of thei
     assert.equal(runs.getAttribute('aria-busy'), 'false');
 });
 
+for (const [entry, loadList, rowsId] of [
+    ['catalogue/shops.js', 'loadShops', 'shops-rows'],
+    ['catalogue/factions.js', 'loadFactions', 'factions-rows'],
+    ['catalogue/admin-items.js', 'loadItems', 'admin-items-rows'],
+]) {
+    await test(`${entry} keeps its list busy while it reads a page of it`, () => {
+        const rows = new FakeElement(rowsId);
+        const regions = [];
+        const page = load(entry, { [rowsId]: rows }, undefined, {
+            '/js/catalogue/catalogue-link-admin.js': LINK_ADMIN_AS_IMPORTED.replace(
+                /const jsonReader = .*/,
+                'const jsonReader = () => (...args) => __ui.read(...args);',
+            ),
+        });
+        page.ui.read = (_url, _target, busy) => {
+            regions.push(busy);
+            return new Promise(() => {});
+        };
+        page.fn(loadList)(0);
+        assert.deepEqual(regions, [rows]);
+    });
+}
+
 /**
  * Loads the P4K report module with a transport whose reads the test settles by URL.
  *
