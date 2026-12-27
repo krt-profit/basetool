@@ -94,6 +94,8 @@ class JobOrderBankMoneyE2eTest {
         order.getByTestId("order-money-bank-repair").click();
         assertThat(order.getByTestId("order-money-repair-bank")).isChecked();
         assertThat(order.getByTestId("order-money-repair-bank-free")).isHidden();
+        assertThat(order.locator("#order-money-repair-modal .krt-modal-foot .btn-ghost"))
+            .isFocused();
         order.getByTestId("order-money-repair-account").selectOption(fixture.collectionAccount());
         order.getByTestId("order-money-repair-amount").fill(FOUR_MILLION);
         String repairPath = money + "/operations/" + operation + "/bank-replacement";

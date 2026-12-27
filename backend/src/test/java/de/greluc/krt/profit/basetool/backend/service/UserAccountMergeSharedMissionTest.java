@@ -27,6 +27,7 @@ import static org.junit.jupiter.params.provider.Arguments.arguments;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.identity.api.KeycloakService;
+import de.greluc.krt.profit.basetool.backend.identity.api.PayoutPreference;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.kernel.BusinessConflictException;
@@ -51,6 +52,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.i18n.LocaleContextHolder;
@@ -74,6 +76,10 @@ class UserAccountMergeSharedMissionTest {
   private static final Duration LENGTH = Duration.ofHours(2);
   private static final Instant END = START.plus(LENGTH);
   private static final Instant HALF = START.plus(LENGTH.dividedBy(2));
+
+  private static final String SETTLED = "error.account_merge.settled_operation";
+  private static final String ONE_CHOICE_DROPPED =
+      " mission_participant.payout_preference=0 mission_participant.payout_preference.dropped=1";
 
   @Autowired private UserAccountMergeService mergeService;
   @Autowired private OperationPayoutService payoutService;
@@ -119,7 +125,8 @@ class UserAccountMergeSharedMissionTest {
     assertThat(participationsOf(mission)).containsExactlyInAnyOrder(target, comrade);
     assertThat(auditDetails())
         .contains(" mission_finance_entry.mission_participant_id=2")
-        .contains(" mission_participant.user_id=0 mission_participant.user_id.dropped=1");
+        .contains(" mission_participant.user_id=0 mission_participant.user_id.dropped=1")
+        .doesNotContain("payout_preference");
   }
 
   @Test
@@ -184,11 +191,11 @@ class UserAccountMergeSharedMissionTest {
 
     merge();
 
-    assertThat(attendanceOf(kept)).containsExactly(expected.start(), expected.end());
+    assertThat(attendanceOf(kept)).as(name).containsExactly(expected.start(), expected.end());
     assertThat(choiceOf(kept))
         .as("the choice of the survivor's own attendance")
         .isEqualTo("PAYOUT");
-    assertThat(auditDetails()).contains(audited);
+    assertThat(auditDetails()).contains(audited).contains(ONE_CHOICE_DROPPED);
   }
 
   static Stream<Arguments> attendances() {
@@ -219,6 +226,42 @@ class UserAccountMergeSharedMissionTest {
             window(0, 20),
             window(30, null),
             window(30, null),
+            survivorStays),
+        arguments(
+            "check-out cleared in the ended mission",
+            window(110, null),
+            window(0, 60),
+            window(0, 60),
+            survivorStays),
+        arguments(
+            "check-in after the end",
+            window(130, null),
+            window(0, 60),
+            window(0, 60),
+            survivorStays),
+        arguments(
+            "survivor's check-out cleared in the ended mission",
+            window(0, 60),
+            window(110, null),
+            window(0, 60),
+            emptiedWins),
+        arguments(
+            "check-out after the end",
+            window(110, 400),
+            window(0, 60),
+            window(0, 60),
+            survivorStays),
+        arguments(
+            "survivor's check-out after the end",
+            window(0, 60),
+            window(110, 400),
+            window(0, 60),
+            emptiedWins),
+        arguments(
+            "check-in before the start",
+            window(-300, 10),
+            window(60, 120),
+            window(60, 120),
             survivorStays));
   }
 
@@ -289,6 +332,10 @@ class UserAccountMergeSharedMissionTest {
     participant(mission, source, START, END);
     participant(mission, comrade, START, END);
     mark(operation, source, true);
+    jdbc.update(
+        "UPDATE operation_payout_status SET updated_at = ? WHERE operation_id = ?",
+        Timestamp.from(END),
+        operation);
     List<OperationPayoutDto> before = payouts(operation);
 
     merge();
@@ -298,6 +345,12 @@ class UserAccountMergeSharedMissionTest {
     assertThat(rowOf(after, target).payoutAmount())
         .isEqualByComparingTo(rowOf(before, source).payoutAmount());
     assertThat(marksOf(operation)).containsExactly(target.toString());
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT updated_at FROM operation_payout_status WHERE operation_id = ?",
+                Timestamp.class,
+                operation))
+        .isAfter(Timestamp.from(END));
     assertThat(auditDetails()).contains(" operation_payout_status.participant_key=1");
   }
 
@@ -328,7 +381,7 @@ class UserAccountMergeSharedMissionTest {
     entry(mission, emptied, "EXPENSE", 1_200);
     mark(operation, comrade, true);
 
-    assertRefused();
+    assertRefused(SETTLED);
 
     assertThat(amountsOf(emptied)).containsExactly("EXPENSE 1200");
     assertThat(participationsOf(mission)).containsExactlyInAnyOrder(source, target);
@@ -341,7 +394,7 @@ class UserAccountMergeSharedMissionTest {
     participant(mission(operation), target, START, END);
     mark(operation, target, true);
 
-    assertRefused();
+    assertRefused(SETTLED);
 
     assertThat(marksOf(operation)).containsExactly(target.toString());
   }
@@ -354,7 +407,7 @@ class UserAccountMergeSharedMissionTest {
     refiningCosts(mission, source, 400);
     mark(operation, target, true);
 
-    assertRefused();
+    assertRefused(SETTLED);
   }
 
   @Test
@@ -365,7 +418,7 @@ class UserAccountMergeSharedMissionTest {
     participant(mission, target, START, END);
     mark(operation, source, true);
     mark(operation, target, true);
-    assertRefused();
+    assertRefused(SETTLED);
 
     setPaid(operation, source, false);
     setPaid(operation, target, false);
@@ -383,21 +436,199 @@ class UserAccountMergeSharedMissionTest {
     participant(mission(operation), source, START, END);
     participant(mission(operation), target, START, END);
     mark(operation, target, true);
-    entityManager.flush();
-    BusinessConflictException refusal =
-        catchThrowableOfType(
-            BusinessConflictException.class, () -> mergeService.merge(source, target, admin));
 
-    LocaleContextHolder.setLocale(Locale.of(language));
-    try {
-      ProblemDetail problem =
-          problems.handleAppException(refusal, new MockHttpServletRequest()).getBody();
+    assertThat(refusalIn(language)).startsWith(opening).contains(": Shared-Op-" + tag + ". ");
+  }
 
-      assertThat(problem).isNotNull();
-      assertThat(problem.getDetail()).startsWith(opening).contains("Shared-Op-" + tag);
-    } finally {
-      LocaleContextHolder.resetLocaleContext();
+  @ParameterizedTest(name = "{0}: {3} into {4}")
+  @MethodSource("differentChoices")
+  void inOneMissionOfAnOpenOperationTheSurvivorsChoiceCounts(
+      String name, Window emptied, Window survivor, String given, String own) {
+    UUID operation = operation();
+    UUID mission = mission(operation);
+    choose(participant(mission, source, emptied.start(), emptied.end()), given);
+    choose(participant(mission, target, survivor.start(), survivor.end()), own);
+
+    merge();
+
+    assertThat(treatmentIn(operation)).as(name).isEqualTo(own);
+    assertThat(auditDetails()).as(name).contains(ONE_CHOICE_DROPPED);
+  }
+
+  @ParameterizedTest
+  @CsvSource({"DONATE, PAYOUT", "PAYOUT, DONATE"})
+  void inTwoMissionsTheSurvivorsChoiceCountsForTheTimeOfBoth(String given, String own) {
+    UUID operation = operation();
+    UUID first = mission(operation);
+    choose(participant(first, source, START, END), given);
+    choose(participant(mission(operation), target, START, END), own);
+    entry(first, participant(first, comrade, START, HALF), "INCOME", 9_000);
+
+    merge();
+
+    OperationPayoutDto row = rowOf(payouts(operation), target);
+    assertThat(row.payoutPreference()).isEqualTo(PayoutPreference.valueOf(own));
+    assertThat("DONATE".equals(own) ? row.donatedAmount() : row.shareAmount())
+        .as("the share of four hours of five")
+        .isEqualByComparingTo("7200");
+    assertThat(auditDetails()).contains(ONE_CHOICE_DROPPED);
+  }
+
+  @ParameterizedTest
+  @CsvSource({"DONATE, PAYOUT", "PAYOUT, DONATE"})
+  void inAnOpenOperationAMereSignUpOfTheSurvivorKeepsItsChoice(String given, String own) {
+    UUID operation = operation();
+    UUID mission = mission(operation);
+    choose(participant(mission, source, START, HALF), given);
+    UUID kept = participant(mission, target, null, null);
+    choose(kept, own);
+
+    merge();
+
+    assertThat(attendanceOf(kept)).containsExactly(START, HALF);
+    assertThat(treatmentIn(operation)).isEqualTo(own);
+    assertThat(auditDetails()).contains(ONE_CHOICE_DROPPED);
+  }
+
+  @Test
+  void aSignUpOfTheSurvivorInAnotherMissionCountsAsTakingPart() {
+    UUID operation = operation();
+    choose(participant(mission(operation), source, START, END), "DONATE");
+    participant(mission(operation), target, null, null);
+
+    merge();
+
+    assertThat(treatmentIn(operation)).isEqualTo("PAYOUT");
+  }
+
+  @Test
+  void aDroppedDonationDoesNotComeBackWhenItsMissionEnds() {
+    UUID operation = operation();
+    UUID running = mission(operation);
+    jdbc.update("UPDATE mission SET actual_end_time = NULL WHERE id = ?", running);
+    choose(participant(running, source, START, null), "DONATE");
+    participant(mission(operation), target, START, END);
+
+    merge();
+    jdbc.update(
+        "UPDATE mission SET actual_end_time = ? WHERE id = ?", Timestamp.from(END), running);
+
+    assertThat(treatmentIn(operation)).isEqualTo("PAYOUT");
+  }
+
+  @Test
+  void aDonationOfTheSurvivorInAnotherMissionCountsForTheWholeOperation() {
+    UUID operation = operation();
+    UUID shared = mission(operation);
+    choose(participant(shared, source, START, END), "DONATE");
+    participant(shared, target, START, END);
+    choose(participant(mission(operation), target, START, END), "DONATE");
+
+    merge();
+
+    assertThat(treatmentIn(operation)).isEqualTo("DONATE");
+    assertThat(auditDetails()).doesNotContain("payout_preference");
+  }
+
+  @Test
+  void ofTwoDonationsInOneOperationOneChoiceIsCountedAsDropped() {
+    UUID operation = operation();
+    choose(participant(mission(operation), source, START, END), "DONATE");
+    choose(participant(mission(operation), source, START, END), "DONATE");
+    participant(mission(operation), target, START, END);
+
+    merge();
+
+    assertThat(auditDetails()).contains(ONE_CHOICE_DROPPED);
+  }
+
+  @Test
+  void aPayoutBesideADonationOfTheEmptiedAccountIsNoDifferentChoice() {
+    UUID operation = operation();
+    choose(participant(mission(operation), source, START, END), "DONATE");
+    participant(mission(operation), source, START, END);
+    choose(participant(mission(operation), target, START, END), "DONATE");
+
+    merge();
+
+    assertThat(treatmentIn(operation)).isEqualTo("DONATE");
+    assertThat(auditDetails()).doesNotContain("payout_preference");
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void aChoiceInAnOperationTheSurvivorTakesNoPartInStays(boolean settled) {
+    UUID operation = operation();
+    choose(participant(mission(operation), source, START, END), "DONATE");
+    participant(mission(operation()), target, START, END);
+    if (settled) {
+      mark(operation, source, true);
     }
+
+    merge();
+
+    assertThat(treatmentIn(operation)).isEqualTo("DONATE");
+    assertThat(auditDetails()).doesNotContain("payout_preference");
+  }
+
+  @Test
+  void differentChoicesInASettledOperationRefuseTheMergeAndStay() {
+    UUID operation = operation();
+    UUID left = participant(mission(operation), source, START, END);
+    choose(left, "DONATE");
+    UUID kept = participant(mission(operation), target, START, END);
+    mark(operation, target, true);
+
+    assertRefused(SETTLED);
+
+    assertThat(List.of(choiceOf(left), choiceOf(kept))).containsExactly("DONATE", "PAYOUT");
+  }
+
+  static Stream<Arguments> differentChoices() {
+    return Stream.of(
+            List.of("gap", window(0, 60), window(100, 120)),
+            List.of("overlap", window(0, 90), window(80, 120)),
+            List.of("touch", window(0, 60), window(60, 120)))
+        .flatMap(shape ->
+            Stream.of(
+                arguments(shape.get(0), shape.get(1), shape.get(2), "DONATE", "PAYOUT"),
+                arguments(shape.get(0), shape.get(1), shape.get(2), "PAYOUT", "DONATE")));
+  }
+
+  @Test
+  void noChoiceCountsAsPayout() {
+    UUID mission = mission(operation());
+    choose(participant(mission, source, START, END), null);
+    participant(mission, target, START, END);
+
+    merge();
+
+    assertThat(auditDetails()).doesNotContain("payout_preference");
+  }
+
+  @Test
+  void anOpenCheckOutCountsOnlyUntilTheMissionEnded() {
+    UUID operation = operation();
+    UUID mission = mission(operation);
+    participant(mission, source, minute(110), null);
+    participant(mission, target, minute(0), minute(60));
+    entry(mission, participant(mission, comrade, START, END), "INCOME", 9_000);
+
+    merge();
+
+    assertThat(rowOf(payouts(operation), target).payoutAmount()).isEqualByComparingTo("2985");
+  }
+
+  @Test
+  void anOpenCheckOutInARunningMissionCountsUntilNow() {
+    UUID mission = mission(null);
+    jdbc.update("UPDATE mission SET actual_end_time = NULL WHERE id = ?", mission);
+    participant(mission, source, minute(110), null);
+    UUID kept = participant(mission, target, minute(0), minute(60));
+
+    merge();
+
+    assertThat(attendanceOf(kept)).containsExactly(minute(110), null);
   }
 
   @Test
@@ -423,11 +654,28 @@ class UserAccountMergeSharedMissionTest {
     entityManager.clear();
   }
 
-  private void assertRefused() {
+  private void assertRefused(String messageKey) {
     entityManager.flush();
     assertThatThrownBy(() -> mergeService.merge(source, target, admin))
         .isInstanceOf(BusinessConflictException.class)
-        .hasMessage("error.account_merge.settled_operation");
+        .hasMessage(messageKey);
+  }
+
+  /** The text a caller of the given language reads when the merge is refused. */
+  private String refusalIn(String language) {
+    entityManager.flush();
+    BusinessConflictException refusal =
+        catchThrowableOfType(
+            BusinessConflictException.class, () -> mergeService.merge(source, target, admin));
+    LocaleContextHolder.setLocale(Locale.of(language));
+    try {
+      ProblemDetail problem =
+          problems.handleAppException(refusal, new MockHttpServletRequest()).getBody();
+      assertThat(problem).isNotNull();
+      return problem.getDetail();
+    } finally {
+      LocaleContextHolder.resetLocaleContext();
+    }
   }
 
   private String auditDetails() {
@@ -517,9 +765,11 @@ class UserAccountMergeSharedMissionTest {
   private record Window(Instant start, Instant end) {}
 
   private static Window window(int fromMinute, Integer toMinute) {
-    return new Window(
-        START.plus(Duration.ofMinutes(fromMinute)),
-        toMinute == null ? null : START.plus(Duration.ofMinutes(toMinute)));
+    return new Window(minute(fromMinute), toMinute == null ? null : minute(toMinute));
+  }
+
+  private static Instant minute(int afterStart) {
+    return START.plus(Duration.ofMinutes(afterStart));
   }
 
   private List<UUID> crewPlacesOf(UUID participant) {
@@ -545,6 +795,11 @@ class UserAccountMergeSharedMissionTest {
     entityManager.flush();
     entityManager.clear();
     return payoutService.getOperationPayouts(operation);
+  }
+
+  /** How the payout treats the surviving member in the operation. */
+  private String treatmentIn(UUID operation) {
+    return rowOf(payouts(operation), target).payoutPreference().name();
   }
 
   private static OperationPayoutDto rowOf(List<OperationPayoutDto> payouts, UUID user) {

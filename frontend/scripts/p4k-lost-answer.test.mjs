@@ -27,7 +27,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import vm from 'node:vm';
-import { flattenModule } from './flatten-module.mjs';
+import { flattenModule, UI_STUBS } from './flatten-module.mjs';
 
 const JOBS_URL = '/admin/p4k-import/jobs';
 
@@ -41,6 +41,7 @@ const SIZE = 700;
 const LOST_ANSWERS = [502, 504, null];
 
 const SOURCE = flattenModule('catalogue/p4k-import.js', {
+    '/js/kernel/just-disabled.js': UI_STUBS['/js/kernel/just-disabled.js'],
     '/js/kernel/krt-html.js': [
         'function krtHtml(strings, ...values) { return { strings, values }; }',
         'krtHtml.set = (el, markup) => { el.markup = markup; };',

@@ -78,7 +78,7 @@ export function initPhaseEnd(sections, i18n) {
         }
         ending = row.dataset.patchChangeId || null;
         text.textContent = format(i18n.phaseEndText, [row.dataset.label || '']);
-        krtModal.open(MODAL_ID, { focus: submit });
+        krtModal.open(MODAL_ID);
     });
 
     formEl.addEventListener('submit', (event) => {

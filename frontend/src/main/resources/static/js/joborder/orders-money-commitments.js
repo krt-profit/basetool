@@ -159,14 +159,11 @@ function bindCommitmentForm(form) {
         render();
     });
 
-    form.addEventListener('submit', async (event) => {
-        event.preventDefault();
+    /** @param {string} value the outstanding amount to write; zero ends the commitment */
+    const write = async (value) => {
         const { orderId, error } = form.dataset;
         const option = selected();
         const unitId = option?.value;
-        const isEnd =
-            event.submitter instanceof HTMLButtonElement && event.submitter.value === 'end';
-        const value = isEnd ? '0' : amount.value;
         if (
             saving ||
             needsReview ||
@@ -209,5 +206,11 @@ function bindCommitmentForm(form) {
             saving = false;
             render();
         }
+    };
+
+    form.addEventListener('submit', (event) => {
+        event.preventDefault();
+        void write(amount.value);
     });
+    end.addEventListener('click', () => void write('0'));
 }

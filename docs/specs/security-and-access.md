@@ -3819,9 +3819,11 @@ columns and conflict keys.
 
 **The classification is exhaustive by construction.** `UserAccountMergeCoverageTest` reads every
 foreign key into `app_user` out of the live schema, adds every `uuid` column without a foreign key
-whose name ends in `_by`, `_user_id` or `_member_id` and the four references kept as text (three
-authors in the catalogue and the blueprints, the payout key), and fails the build unless each appears in exactly one of the two classifications — the
-union of the participants' declarations — and unless every declared column still exists. A new
+whose name is `user_id` or `member_id` or ends in `_by`, `_user_id` or `_member_id`, and the
+references kept as text or in a `uuid[]` (three authors in the catalogue and the blueprints, the
+payout key, the members an order was last announced to), and fails the build unless each appears in
+exactly one of the two classifications — the union of the participants' declarations — and unless
+every declared column still exists. A new
 user-referencing column cannot be forgotten here; it can only be classified, by someone who had to
 decide which side it belongs on. The sweep cannot tell a member id kept as text, or in a `uuid[]`,
 from other values: such a column is added to the test's list by hand.
@@ -3851,12 +3853,30 @@ source's participation is dropped, `SharedMissionReassignment` moves
 - **the planned job**, with the mission lead when the source held it, and **the comment**, each when
   the survivor has none; otherwise the survivor keeps its own.
 
-Two attendances become one. When only the source checked in, the survivor takes over check-in,
-check-out and the payout choice made for them. When both did and the two windows overlap or touch,
-the survivor gets the earliest check-in and the latest check-out. With a gap between them the longer
-window stays, at equal length the survivor's. A window without a check-out counts as running until
-now for this comparison only, and stays open when it stays or is joined. A survivor with an attendance
-of its own keeps its own payout choice in every case.
+Two attendances become one. When only the source checked in, the survivor takes over check-in and
+check-out. When both did and the two windows overlap or touch, the survivor gets the earliest check-in
+and the latest check-out. With a gap between them the longer window stays, at equal length the
+survivor's. For this comparison both windows are clipped to the mission's actual start and end, as in
+the payout, and one without a check-out runs until now at most; it stays open when it stays or is
+joined.
+
+**The survivor's payout choice counts for the whole operation.** The payout has one row per member and
+operation, and one participation with `DONATE` makes that row a donation. Where both accounts take
+part in an operation without a paid mark, in one mission or in different ones, only the survivor's
+stored choice counts and the source's is dropped: `SharedMissionReassignment` sets the source's
+donations there to `PAYOUT` before the participations join, so the payout derives the choice from the
+survivor's own participations alone, while the attendance of both still adds up. A mere sign-up counts
+as taking part, and so does a mission that has not ended.
+
+A stored `PAYOUT` cannot be told from the default, because every sign-up stores it unless the member
+or their default says `DONATE`. So a donation of the source becomes a payout even when the survivor
+never chose. The choice can be set again on the mission page while the operation has no paid mark.
+
+In an operation the survivor takes no part in, the source's choice stays. In a mission without an
+operation no payout depends on the choice: an attendance only the source has brings its choice, of two
+attendances the survivor's choice stays. The audit row counts as
+`mission_participant.payout_preference.dropped` the operations in which the source's choice would have
+had another effect, and the missions without an operation in which it gave way.
 
 The survivor keeps its own org units and job wishes. The audit row names what was moved and what was
 dropped per kind, and the attendances joined as `mission_participant.start_time.joined`.
@@ -3873,13 +3893,9 @@ rows there: both accounts take part in the operation (in the same or in differen
 mark in it, or one does and the other advanced refining costs in it. The refusal does not ask
 whether an amount would change. The way out is the existing reversal: withdraw every paid mark of the
 operation, merge, mark the payouts again. The text is localized
-(`error.account_merge.settled_operation`). The merge takes the payout lock of every operation
-concerned before it locks the account rows, and collects them again until no further one turns up.
-
-**A donation chosen on either account applies to the whole operation afterwards.** The payout has one
-row per member, and one participation with `DONATE` makes that row a donation. In an open operation
-in which the accounts took part in different missions, the merge can turn a payout into a donation
-this way.
+(`error.account_merge.settled_operation`) and names every operation concerned. The merge takes the
+payout lock of every operation concerned before it locks the account rows, and collects them again
+until no further one turns up.
 
 **What it deliberately does not do.** It does not approve the registration — repairing the data must
 not imply admitting the member — and it does not delete the emptied source row, which is the
@@ -3897,7 +3913,10 @@ user-deletion flow's job and carries its own fail-closed Keycloak probe (REQ-DAT
 - [x] Two accounts in one mission: its income and expense sums are the same before and after, every
   entry is on the survivor's participation, and a crew place of either account blocks nothing.
 - [x] Two attendances in one mission become one: joined when they overlap or touch, the longer one
-  with a gap; an attendance taken over brings its payout choice.
+  with a gap.
+- [x] Two different payout choices in an open operation, in one mission or in several, leave the
+  survivor's for the whole operation, a mere sign-up included; the attendance of both adds up, and the
+  audit row counts the source's choice. A choice in an operation the survivor takes no part in stays.
 - [x] A mission led by the source keeps its lead when the survivor has no planned job of its own.
 - [x] A paid mark follows the member; a settled operation both accounts have a part in refuses the
   merge and names the operation in the caller's language, and nothing has moved. With the paid marks

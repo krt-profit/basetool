@@ -144,6 +144,7 @@ commits anew. A commitment opened after the live time stays.
 - [ ] A unit commits 6 million and explicitly provides 4 million: 2 million remains committed, not 10 million provided.
 - [ ] Internal collection and requester handover retain the original one-time credit.
 - [ ] An ordinary personal Bearbeiter cannot create a unit commitment by virtue of that entry.
+- [x] Enter in the amount of the commitment dialog saves the amount; only „Zusage beenden" ends the commitment (`:frontend:testOrdersMoneyCommitmentsJs`).
 - [ ] Terminal ending is historical; reopening requires a new conscious commitment.
 - [ ] Transfer preserves an incoming Staffel's commitment and ends the outgoing remainder when it has no active support. Later participation leaves the ended occurrence historical.
 

@@ -86,11 +86,11 @@ class UserAccountMergeServiceTest {
         assertThat(userRepository.tryReserveDiscordLinkAccount(lockedAccount)).isTrue();
         assertThatThrownBy(() -> consolidationService.consolidate(source, target, null, admin))
             .isInstanceOf(BusinessConflictException.class)
-            .hasMessage("An account is already being consolidated");
+            .hasMessage("error.account_merge.already_running");
         assertThatThrownBy(() ->
                 registrationService.linkRegistrationToExistingAccount(source, target, null, admin))
             .isInstanceOf(BusinessConflictException.class)
-            .hasMessage("An account is already being consolidated");
+            .hasMessage("error.account_merge.already_running");
       });
     }
     assertThatThrownBy(() -> consolidationService.consolidate(source, target, null, admin))
@@ -254,7 +254,8 @@ class UserAccountMergeServiceTest {
     UUID account = account("merge-self-" + UUID.randomUUID());
 
     assertThatThrownBy(() -> mergeService.merge(account, account, account))
-        .isInstanceOf(BusinessConflictException.class);
+        .isInstanceOf(BusinessConflictException.class)
+        .hasMessage("error.account_merge.same_account");
   }
 
   /**
