@@ -162,6 +162,13 @@ class FakeElement {
         }
     }
 
+    closest(selector) {
+        for (let current = this; current; current = current.parent) {
+            if (current.matches(selector)) return current;
+        }
+        return null;
+    }
+
     contains(node) {
         for (let current = node; current; current = current.parent) {
             if (current === this) return true;

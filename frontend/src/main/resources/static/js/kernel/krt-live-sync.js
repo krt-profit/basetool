@@ -1,8 +1,11 @@
 import { krtSessionGate } from '/js/kernel/krt-fetch.js';
+import { isSince, oldestMark, oldestPartMark, pageMark } from '/js/kernel/krt-live-sync-marks.js';
 import { krtMaintenance } from '/js/kernel/krt-maintenance.js';
 import { holdsUnsaved, UNSAVED_CLEARED_EVENT } from '/js/kernel/krt-unsaved-marks.js';
 
 const DEFAULT_COALESCE_MS = 400;
+
+/** @typedef {KrtLiveSyncHandlers & { since: string | null }} RoomListener a listener and the mark of the state it shows */
 
 /**
  * @typedef {object} TopicEntry
@@ -12,7 +15,10 @@ const DEFAULT_COALESCE_MS = 400;
  * @property {number | null} resubscribeTimer the pending re-subscribe timer, if any
  * @property {boolean} fallbackFirst whether the relay authorizes the room with its class's fallback
  *     read first, because the page performs that read itself
- * @property {Set<KrtLiveSyncHandlers>} listeners the callbacks of every listener of the room
+ * @property {Set<RoomListener>} listeners every listener of the room
+ * @property {string | null} asked the mark the last first-join frame named
+ * @property {string | null} quietSince the mark from which on the room was told of nothing the page
+ *     did not hear, while it is subscribed
  * @property {Record<string, KrtPresenceEditor[]> | null} presence the editors the relay last
  *     reported, for a listener that joins later
  */
@@ -83,14 +89,24 @@ const syncSocket = (function () {
     }
 
     /**
+     * Asks the relay for a room. Before the first join the frame names the oldest state the room's
+     * listeners show; later every join is followed by a new reading anyway.
+     *
      * @param {string} topic the topic room
      * @param {TopicEntry} entry the topic's state
-     * @returns {{type: string, topic: string, fallbackFirst?: boolean}} the subscribe frame
      */
-    function subscribeFrame(topic, entry) {
-        return entry.fallbackFirst
-            ? { type: 'subscribe', topic, fallbackFirst: true }
-            : { type: 'subscribe', topic };
+    function sendSubscribe(topic, entry) {
+        entry.state = 'pending';
+        entry.quietSince = null;
+        entry.asked = entry.ackedOnce
+            ? null
+            : oldestMark([...entry.listeners].map((listener) => listener.since));
+        rawSend({
+            type: 'subscribe',
+            topic,
+            ...(entry.fallbackFirst && { fallbackFirst: true }),
+            ...(entry.asked && { since: entry.asked }),
+        });
     }
 
     function ensureSocket() {
@@ -117,8 +133,7 @@ const syncSocket = (function () {
         Object.keys(topics).forEach((t) => {
             if (topics[t].state !== 'denied' || topics[t].deniedAttempts > 0) {
                 topics[t].deniedAttempts = 0;
-                topics[t].state = 'pending';
-                rawSend(subscribeFrame(t, topics[t]));
+                sendSubscribe(t, topics[t]);
             }
         });
         while (publishBuffer.length) {
@@ -152,17 +167,37 @@ const syncSocket = (function () {
             if (topics[topic] !== entry || entry.state !== 'idle' || !isOpen()) {
                 return;
             }
-            entry.state = 'pending';
-            rawSend(subscribeFrame(topic, entry));
+            sendSubscribe(topic, entry);
         }, wait);
     }
 
     /**
      * @param {TopicEntry} entry the room
-     * @param {(listener: KrtLiveSyncHandlers) => void} call what each of its listeners hears
+     * @param {(listener: RoomListener) => void} call what each of its listeners hears
      */
     function tellAll(entry, call) {
         [...entry.listeners].forEach(call);
+    }
+
+    /**
+     * Notes the mark from which on the room is quiet; the later one of two counts.
+     *
+     * @param {TopicEntry} entry the room
+     * @param {string | null | undefined} mark the mark
+     */
+    function noteQuiet(entry, mark) {
+        if (mark && !isSince(entry.quietSince, mark)) entry.quietSince = mark;
+    }
+
+    /**
+     * Tells whether a listener shows a state older than a mark.
+     *
+     * @param {RoomListener} listener the listener
+     * @param {string | null} quietSince the mark from which on the room is quiet
+     * @returns {boolean} true also when the two cannot be compared
+     */
+    function showsOlder(listener, quietSince) {
+        return listener.since !== quietSince && !isSince(listener.since, quietSince);
     }
 
     /**
@@ -170,12 +205,13 @@ const syncSocket = (function () {
      * caller holds the subscription.
      *
      * @param {TopicEntry} entry the room
-     * @param {KrtLiveSyncHandlers} listener the listener
+     * @param {RoomListener} listener the listener
      */
     function catchUp(entry, listener) {
         Promise.resolve().then(() => {
             if (!entry.listeners.has(listener) || entry.state !== 'subscribed') return;
             listener.onSubscribed?.();
+            if (showsOlder(listener, entry.quietSince)) listener.onResync?.();
             if (entry.presence) listener.onPresence?.(entry.presence);
         });
     }
@@ -193,14 +229,15 @@ const syncSocket = (function () {
             return;
         }
         if (msg.type === 'subscribed') {
-            const wasAcked = entry.ackedOnce;
+            const readAll = entry.ackedOnce || msg.missed;
+            noteQuiet(entry, readAll ? msg.mark : entry.asked);
             entry.deniedAttempts = 0;
             clearResubscribe(entry);
             entry.state = 'subscribed';
             entry.ackedOnce = true;
             tellAll(entry, (listener) => {
                 listener.onSubscribed?.();
-                if (wasAcked) listener.onResync?.();
+                if (readAll || showsOlder(listener, entry.asked)) listener.onResync?.();
             });
         } else if (msg.type === 'denied') {
             const retryable =
@@ -213,6 +250,7 @@ const syncSocket = (function () {
             tellAll(entry, (listener) => listener.onDenied?.());
         } else if (msg.type === 'changed') {
             const sections = Array.isArray(msg.sections) ? msg.sections : [];
+            noteQuiet(entry, msg.mark);
             tellAll(entry, (listener) => listener.onChanged?.(sections));
         } else if (msg.type === 'presence') {
             const editors = msg.sections || {};
@@ -268,7 +306,8 @@ const syncSocket = (function () {
          *
          * @param {string} topic the topic room
          * @param {KrtLiveSyncHandlers} handlers the callbacks to register
-         * @param {KrtLiveSyncSubscribeOptions} [options] how the relay authorizes the room
+         * @param {KrtLiveSyncSubscribeOptions} [options] how the relay authorizes the room and from
+         *     when the listener's state is
          * @returns {{unsubscribe(): void}} the subscription handle
          */
         subscribe(topic, handlers, options) {
@@ -282,17 +321,21 @@ const syncSocket = (function () {
                 resubscribeTimer: null,
                 fallbackFirst: false,
                 listeners: new Set(),
+                asked: null,
+                quietSince: null,
                 presence: null,
             });
-            const listener = { ...handlers };
+            const listener = {
+                ...handlers,
+                since: options?.since === undefined ? pageMark() : options.since,
+            };
             entry.listeners.add(listener);
             entry.fallbackFirst ||= !!(options && options.fallbackFirst);
             ensureSocket();
             if (isOpen() && entry.state === 'subscribed') {
                 catchUp(entry, listener);
             } else if (isOpen() && entry.state !== 'pending') {
-                entry.state = 'pending';
-                rawSend(subscribeFrame(topic, entry));
+                sendSubscribe(topic, entry);
             }
             return {
                 unsubscribe() {
@@ -359,6 +402,10 @@ function createReceiver(cfg) {
     Object.keys(sections).forEach((sectionKey) => {
         sectionContainers[sectionKey] = containerSelector(sections[sectionKey]);
     });
+    /** @returns {string[]} the selectors of the sections that have a container */
+    function allContainers() {
+        return Object.values(sectionContainers).filter((selector) => selector !== null);
+    }
     /** Signal sections are never deferred and never part of a refresh of every section. */
     const signalSections = Object.keys(sections).filter((sectionKey) => {
         const value = sections[sectionKey];
@@ -605,7 +652,10 @@ function createReceiver(cfg) {
                     deferAllVisibleSections();
                 },
             },
-            { fallbackFirst: !!(cfg && cfg.fallbackFirst) },
+            {
+                fallbackFirst: !!(cfg && cfg.fallbackFirst),
+                since: oldestPartMark(allContainers()),
+            },
         );
     }
 

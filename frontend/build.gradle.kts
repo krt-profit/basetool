@@ -831,6 +831,25 @@ val testLiveSyncJs =
     inputs.file(
       layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-unsaved-marks.js"),
     )
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-live-sync-marks.js"),
+    )
+  }
+
+val testDashboardWidgetsJs =
+  registerNodeScriptTest(
+    "testDashboardWidgetsJs",
+    "Regression tests for the marks a dashboard joins its live rooms with.",
+    "scripts/dashboard-widgets.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/dashboard/dashboard-widgets.js"),
+    )
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-live-sync-marks.js"),
+    )
   }
 
 val testUnsavedChangesJs =
@@ -1031,6 +1050,9 @@ val testKrtFetchSwapPressJs =
     "npmSetup",
   ) {
     inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-live-sync-marks.js"),
+    )
     inputs.file(layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-fetch.js"))
     inputs.file(layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-press.js"))
   }
@@ -1667,6 +1689,9 @@ val testMissionLoadoutsJs =
     "npmSetup",
   ) {
     inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-live-sync-marks.js"),
+    )
     inputs.files(
       layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-fetch.js"),
       layout.projectDirectory.file("src/main/resources/static/js/loadout/mission-loadouts.js"),
@@ -3014,6 +3039,9 @@ val testShipDataLiveSyncJs =
   ) {
     inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
     inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-live-sync-marks.js"),
+    )
+    inputs.file(
       layout.projectDirectory.file("src/main/resources/static/js/catalogue/ship-data.js"),
     )
     inputs.file(
@@ -3464,6 +3492,7 @@ tasks.named("check").configure {
     typecheckJs,
     testGenApiTypes,
     testLiveSyncJs,
+    testDashboardWidgetsJs,
     testUnsavedChangesJs,
     testDraftsJs,
     testOrderItemDraftsJs,

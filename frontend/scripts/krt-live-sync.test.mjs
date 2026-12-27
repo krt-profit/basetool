@@ -81,7 +81,10 @@ function harness(randomValue = 0.5, page = {}) {
                 this.detail = init && init.detail;
             }
         },
-        document: Object.assign({ querySelectorAll: () => [], addEventListener() {} }, page),
+        document: Object.assign(
+            { querySelector: () => null, querySelectorAll: () => [], addEventListener() {} },
+            page,
+        ),
         console,
         getComputedStyle: () => ({ display: 'flex' }),
         addEventListener() {},
@@ -363,6 +366,156 @@ test('a listener that joins an acknowledged room learns its state without a fram
     assert.deepEqual(ws.sent, []);
     assert.deepEqual(first.heard, ['subscribed', 'presence money']);
 });
+
+const INSTANCE = '0123456789abcdef';
+
+/**
+ * Names a mark of the running server instance.
+ *
+ * @param {number} ticks its ticks
+ * @returns {string} the mark
+ */
+const at = (ticks) => `${INSTANCE}.${ticks}`;
+
+/**
+ * A page whose head carries a mark, with parts that carry their own.
+ *
+ * @param {string | null} mark the page's mark
+ * @param {Record<string, string | null>} [parts] the marks of the parts by selector, null for a part
+ *     that came with the page
+ * @returns {object} the fake document parts
+ */
+function markedPage(mark, parts = {}) {
+    const meta = mark ? { getAttribute: () => mark } : null;
+    const part = (own) => ({ closest: () => (own ? { getAttribute: () => own } : null) });
+    return {
+        querySelector: (sel) => (sel === 'meta[name="krt-live-sync-mark"]' ? meta : null),
+        querySelectorAll: (sel) => (sel in parts ? [part(parts[sel])] : []),
+    };
+}
+
+/**
+ * Joins a room on a marked page and answers the subscribe.
+ *
+ * @param {object} answer the fields of the relay's answer beside type and topic
+ * @returns {object} the harness, the socket and the first listener
+ */
+function markedRoom(answer) {
+    const h = harness(0.5, markedPage(at(100)));
+    const first = listener(h.sync, 'order:1');
+    const ws = h.sockets[0];
+    ws.open();
+    ws.message({ type: 'subscribed', topic: 'order:1', ...answer });
+    return { h, ws, first };
+}
+
+test('the first join names the mark of the page and reads again only when a change was missed', () => {
+    const current = markedRoom({ missed: false, mark: at(500) });
+    assert.deepEqual(current.ws.sent, [{ type: 'subscribe', topic: 'order:1', since: at(100) }]);
+    assert.deepEqual(current.first.heard, ['subscribed']);
+
+    const missed = markedRoom({ missed: true, mark: at(500) });
+    assert.deepEqual(missed.first.heard, ['subscribed', 'resync']);
+});
+
+test('a join after a lost connection names no mark and reads again once', () => {
+    const { h, ws, first } = markedRoom({ missed: false, mark: at(500) });
+    ws.close(1006);
+    h.fire(h.live()[0]);
+    const next = h.sockets[1];
+    next.open();
+    next.message({ type: 'subscribed', topic: 'order:1', missed: true, mark: at(900) });
+
+    assert.deepEqual(next.sent, [{ type: 'subscribe', topic: 'order:1' }]);
+    assert.deepEqual(first.heard, ['subscribed', 'subscribed', 'resync']);
+});
+
+test('a first join whose connection broke before the answer still names its mark', () => {
+    const h = harness(0.5, markedPage(at(100)));
+    listener(h.sync, 'order:1');
+    h.sockets[0].open();
+    h.sockets[0].close(1006);
+    h.fire(h.live()[0]);
+    h.sockets[1].open();
+
+    assert.deepEqual(h.sockets[1].sent, [{ type: 'subscribe', topic: 'order:1', since: at(100) }]);
+});
+
+test('listeners that share a first join name the oldest state among them', () => {
+    const h = harness(0.5, markedPage(at(100)));
+    h.sync.subscribe('order:1', {}, { since: at(300) });
+    h.sync.subscribe('order:1', {}, { since: at(200) });
+    h.sockets[0].open();
+
+    assert.deepEqual(h.sockets[0].sent, [{ type: 'subscribe', topic: 'order:1', since: at(200) }]);
+});
+
+test('a listener of another server instance leaves the shared join without a mark', () => {
+    const h = harness(0.5, markedPage(at(100)));
+    h.sync.subscribe('order:1', {});
+    h.sync.subscribe('order:1', {}, { since: 'fedcba9876543210.50' });
+    h.sockets[0].open();
+
+    assert.deepEqual(h.sockets[0].sent, [{ type: 'subscribe', topic: 'order:1' }]);
+});
+
+test('a late listener reads again when its state is older than the last change', async () => {
+    const { h, ws } = markedRoom({ missed: false, mark: at(500) });
+    ws.message({ type: 'changed', topic: 'order:1', sections: ['money'], mark: at(700) });
+    const join = (since) => {
+        const heard = [];
+        h.sync.subscribe('order:1', { onResync: () => heard.push('resync') }, { since });
+        return heard;
+    };
+    const older = join(at(699));
+    const newer = join(at(700));
+    const unknown = join(null);
+    await null;
+
+    assert.deepEqual(older, ['resync']);
+    assert.deepEqual(newer, []);
+    assert.deepEqual(unknown, ['resync']);
+});
+
+test('a late listener with the state the room was joined for reads nothing', async () => {
+    const { h } = markedRoom({ missed: false, mark: at(500) });
+    const late = listener(h.sync, 'order:1');
+    await null;
+
+    assert.deepEqual(late.heard, ['subscribed']);
+});
+
+test('a change heard before the answer is not read twice', () => {
+    const h = harness(0.5, markedPage(at(100)));
+    const first = listener(h.sync, 'order:1');
+    const ws = h.sockets[0];
+    ws.open();
+    ws.message({ type: 'changed', topic: 'order:1', sections: ['money'], mark: at(400) });
+    ws.message({ type: 'subscribed', topic: 'order:1', missed: false, mark: at(399) });
+
+    assert.deepEqual(first.heard, ['changed money', 'subscribed']);
+});
+
+test('a receiver names the oldest mark of its own parts, not the page’s', () => {
+    const page = markedPage(at(100), { '#crew': at(400), '#stock': at(300) });
+    const h = harness(0.5, page);
+    h.sync.createReceiver({
+        topic: 'order:1',
+        sections: { crew: '#crew', stock: '#stock', absent: '#absent' },
+    });
+    h.sockets[0].open();
+
+    assert.equal(h.sockets[0].sent[0].since, at(300));
+});
+
+test('a receiver with a part that came with the page names the page’s mark', () => {
+    const h = harness(0.5, markedPage(at(100), { '#crew': at(400), '#stock': null }));
+    h.sync.createReceiver({ topic: 'order:1', sections: { crew: '#crew', stock: '#stock' } });
+    h.sockets[0].open();
+
+    assert.equal(h.sockets[0].sent[0].since, at(100));
+});
+
 /**
  * A form that keeps its attributes, so the unsaved mark can be set and cleared on it.
  *

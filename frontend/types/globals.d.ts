@@ -499,7 +499,10 @@ interface KrtEventsApi {
 interface KrtLiveSyncHandlers {
     /** Runs when the relay acknowledged the subscription, on every (re)subscribe. */
     onSubscribed?: () => void;
-    /** Runs when a re-subscribe followed a lost connection, so local state must be re-fetched. */
+    /**
+     * Runs when the listener's state may be older than the room's last change, after a lost
+     * connection or a change before the first join, so it must be read again.
+     */
     onResync?: () => void;
     /** Runs with the section keys a peer changed. */
     onChanged?: (sections: string[]) => void;
@@ -545,13 +548,17 @@ interface KrtReceiverConfig {
     fallbackFirst?: boolean;
 }
 
-/** How the relay authorizes a room `krtLiveSync.subscribe` joins. */
+/** How the relay authorizes a room `krtLiveSync.subscribe` joins, and what its listener shows. */
 interface KrtLiveSyncSubscribeOptions {
     /**
      * Authorize with the topic class's fallback read first, for a page that performs that read
      * itself (the bank staff account page); the verdict is the same either way.
      */
     fallbackFirst?: boolean;
+    /**
+     * The mark of the state the listener shows, null when unknown; the page's without the option.
+     */
+    since?: string | null;
 }
 
 /** The handle `krtLiveSync.createReceiver` returns. */

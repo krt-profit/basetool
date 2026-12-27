@@ -21,6 +21,7 @@ import { safeSameOriginUrl } from '/js/kernel/safe-url.js';
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtEvents } from '/js/kernel/event-delegation.js';
 import { krtLiveSync } from '/js/kernel/krt-live-sync.js';
+import { answerMark, markPart } from '/js/kernel/krt-live-sync-marks.js';
 import { krtModal } from '/js/kernel/krt-modal.js';
 
 /**
@@ -334,6 +335,7 @@ export async function loadWidget(item) {
             return;
         }
         krtFetch.setTrustedHtml(body, await response.text());
+        markPart(item, answerMark(response));
         document.dispatchEvent(new CustomEvent('krt:swapped', { detail: { container: body } }));
         followRoom(item.dataset.widgetType ?? '');
         const content = body.querySelector('[data-widget-content]');

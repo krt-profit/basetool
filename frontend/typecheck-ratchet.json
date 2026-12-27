@@ -219,6 +219,7 @@
       "kernel/krt-list-count.js",
       "kernel/krt-list-filter.js",
       "kernel/krt-location-filter.js",
+      "kernel/krt-live-sync-marks.js",
       "kernel/krt-live-sync.js",
       "kernel/krt-localised-name.js",
       "kernel/krt-maintenance.js",

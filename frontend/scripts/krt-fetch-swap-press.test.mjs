@@ -56,8 +56,9 @@ function idle() {
  * Each fragment request answers with the body `fragment <n>`, n counting the requests from 1.
  *
  * @param {number} [status] the status every request answers with
+ * @param {Record<string, string>} [headers] the headers every request answers with
  */
-function harness(status = 200) {
+function harness(status = 200, headers = {}) {
     class FakeNode {
         isConnected = true;
     }
@@ -72,8 +73,12 @@ function harness(status = 200) {
     const listeners = new Map();
     let requests = 0;
     const indicator = { hidden: true, style: {} };
+    const attributes = {};
     const container = {
         id: 'section',
+        setAttribute(name, value) {
+            attributes[name] = value;
+        },
         set innerHTML(markup) {
             writes.push(String(markup));
         },
@@ -130,7 +135,7 @@ function harness(status = 200) {
                 ok: status < 400,
                 status,
                 redirected: false,
-                headers: new Headers(),
+                headers: new Headers(headers),
                 text: () => Promise.resolve(body),
             });
         },
@@ -158,6 +163,7 @@ function harness(status = 200) {
 
     return {
         writes,
+        attributes,
         swapped,
         scrolls,
         /** Moves the window's vertical scroll position, as a user's scroll does. */
@@ -424,6 +430,16 @@ await test('a swap held by a press keeps the scroll position found at its write'
     await h.runTimers();
     assert.equal(await swap, true);
     assert.deepEqual(h.scrolls, [[0, 640]]);
+});
+
+await test('a swapped container carries the live-sync mark of its answer', async () => {
+    const marked = harness(200, { 'X-Live-Sync-Mark': '0123456789abcdef.7' });
+    await marked.swap();
+    assert.deepEqual(marked.attributes, { 'data-live-sync-mark': '0123456789abcdef.7' });
+
+    const unmarked = harness();
+    await unmarked.swap();
+    assert.deepEqual(unmarked.attributes, {});
 });
 
 await test('the loading bar shows while the fragment loads and hides with the write', async () => {

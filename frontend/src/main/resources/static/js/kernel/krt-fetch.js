@@ -6,6 +6,7 @@ import {
 import { wasJustDisabled } from '/js/kernel/just-disabled.js';
 import { isLockHeld } from '/js/kernel/krt-conflict.js';
 import { krtI18nText } from '/js/kernel/krt-i18n.js';
+import { answerMark, markPart } from '/js/kernel/krt-live-sync-marks.js';
 import { krtMaintenance } from '/js/kernel/krt-maintenance.js';
 import { pressSettled } from '/js/kernel/krt-press.js';
 import { clearUnsaved } from '/js/kernel/krt-unsaved-marks.js';
@@ -1189,6 +1190,8 @@ function swap(opts) {
     if (indicator) {
         indicator.hidden = false;
     }
+    /** @type {string | null} */
+    let mark = null;
     return get(url, { signal: aborter ? aborter.signal : undefined })
         .then((res) => {
             if (!res) {
@@ -1202,6 +1205,7 @@ function swap(opts) {
                 });
                 return null;
             }
+            mark = answerMark(res);
             return res.text();
         })
         .then((html) => {
@@ -1225,6 +1229,7 @@ function swap(opts) {
                 if (!isCurrent()) {
                     return false;
                 }
+                markPart(container, mark);
                 writeFragment(container, html, opts, paramName);
                 return true;
             });

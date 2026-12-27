@@ -28,15 +28,14 @@ const DATA_TOPIC = 'traderoutes-data';
  * Hears the member's own room and the one of the data.
  *
  * @param {string | undefined} ownTopic the member's room
- * @param {{ onOwn: (sections: string[]) => void, onResync: () => void, onData: () => void,
- *     onJoined?: () => void }} hear what to do with a signal, and once the member's room is joined
+ * @param {{ onOwn: (sections: string[]) => void, onResync: () => void, onData: () => void }} hear
+ *     what to do with a signal
  * @returns {() => void} leaves both rooms
  */
-export function hearRoutes(ownTopic, { onOwn, onResync, onData, onJoined }) {
+export function hearRoutes(ownTopic, { onOwn, onResync, onData }) {
     const rooms = [krtLiveSync.subscribe(DATA_TOPIC, { onChanged: onData, onResync: onData })];
     if (ownTopic) {
-        const own = { onChanged: onOwn, onResync, onSubscribed: onJoined };
-        rooms.push(krtLiveSync.subscribe(ownTopic, own));
+        rooms.push(krtLiveSync.subscribe(ownTopic, { onChanged: onOwn, onResync }));
     }
     return () => rooms.forEach((room) => room.unsubscribe());
 }

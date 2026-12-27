@@ -132,8 +132,8 @@ async function open({ readable = 'true', answers, outcomes = [] }) {
             }
         },
         krtLiveSync: {
-            subscribe(topic, callbacks) {
-                const room = { topic, callbacks, open: true };
+            subscribe(topic, callbacks, { since }) {
+                const room = { topic, callbacks, since, open: true };
                 page.rooms.push(room);
                 return { unsubscribe: () => (room.open = false) };
             },
@@ -187,6 +187,22 @@ const cases = {
         assert.deepEqual(shown(), ['table=1', '', 'bravo=1']);
         assert.equal(page.rooms.length, 1);
     },
+    async 'the room is joined with the mark of the answer that is shown'() {
+        const headers = { 'X-Live-Sync-Mark': '0123456789abcdef.7' };
+        const marked = () => Promise.resolve(new Response('table=1', { headers }));
+        const { page, tell } = await open({ readable: 'false', answers: [marked] });
+        await tell(true);
+        assert.deepEqual(
+            page.rooms.map((room) => room.since),
+            ['0123456789abcdef.7'],
+        );
+    },
+    async 'a refused reader joins no room, a failed reading does'() {
+        const outside = await open({ answers: [refused(403)] });
+        assert.equal(outside.page.rooms.length, 0);
+        const failed = await open({ answers: [refused(500)] });
+        assert.equal(failed.page.rooms.length, 1);
+    },
     async 'a peer change shows the loadouts and an open window anew'() {
         const { page, shown } = await open({
             answers: [lines('table=1 alpha=1 bravo=1'), lines('table=2 alpha=2')],
@@ -224,7 +240,11 @@ const cases = {
     async 'an older answer never replaces a newer one'() {
         let late = () => {};
         const slow = () => new Promise((resolve) => (late = resolve));
-        const { page, shown } = await open({ answers: [slow, lines('table=2')] });
+        const { page, shown } = await open({
+            answers: [lines('table=0'), slow, lines('table=2')],
+        });
+        page.rooms[0].callbacks.onChanged();
+        await settle();
         page.rooms[0].callbacks.onChanged();
         await settle();
         late(await lines('table=1')());
