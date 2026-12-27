@@ -137,15 +137,11 @@ public class ExchangeEntryLabels {
     }
     Map<UUID, String> materials = new HashMap<>();
     Set<UUID> materialIds = new HashSet<>(materialOf.values());
-    materialRepository
-        .findAllById(materialIds)
-        .forEach(m -> materials.put(m.getId(), m.getName()));
+    materialRepository.findAllById(materialIds).forEach(m -> materials.put(m.getId(), m.getName()));
     nameMerged(materials, materialRepository.findLocalIdRedirects(materialIds));
     Map<UUID, String> items = new HashMap<>();
     Set<UUID> itemIds = new HashSet<>(itemOf.values());
-    gameItemRepository
-        .findAllById(itemIds)
-        .forEach(i -> items.put(i.getId(), i.getName()));
+    gameItemRepository.findAllById(itemIds).forEach(i -> items.put(i.getId(), i.getName()));
     nameMerged(items, gameItemRepository.findLocalIdRedirects(itemIds));
     Map<UUID, UUID> typeOfShip = new HashMap<>();
     for (Ship ship : shipRepository.findAllById(new HashSet<>(shipOf.values()))) {

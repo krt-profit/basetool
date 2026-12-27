@@ -220,8 +220,7 @@ class ExchangeLoadoutItemRaceTest {
 
     assertThat(result.restored()).isZero();
     assertThat(result.skipped())
-        .extracting(
-            ExchangeUndoResultDto.Skipped::label, ExchangeUndoResultDto.Skipped::reason)
+        .extracting(ExchangeUndoResultDto.Skipped::label, ExchangeUndoResultDto.Skipped::reason)
         .containsExactly(tuple(name(high), "GONE"));
     assertThat(pieces(high)).isZero();
   }
@@ -237,8 +236,7 @@ class ExchangeLoadoutItemRaceTest {
 
     assertThat(result.restored()).isZero();
     assertThat(result.skipped())
-        .extracting(
-            ExchangeUndoResultDto.Skipped::label, ExchangeUndoResultDto.Skipped::reason)
+        .extracting(ExchangeUndoResultDto.Skipped::label, ExchangeUndoResultDto.Skipped::reason)
         .containsExactly(tuple(name(high), CHANGED));
     assertThat(pieces(high)).isEqualTo(PIECES - 1);
   }
@@ -256,8 +254,7 @@ class ExchangeLoadoutItemRaceTest {
     assertThat(result.restored()).isEqualTo(1);
     assertThat(result.leftOut())
         .extracting(
-            ExchangeUndoResultDto.LeftOutItem::loadout,
-            ExchangeUndoResultDto.LeftOutItem::part)
+            ExchangeUndoResultDto.LeftOutItem::loadout, ExchangeUndoResultDto.LeftOutItem::part)
         .containsExactly(tuple("First", part));
     assertThat(guns(ship)).isEmpty();
   }
@@ -288,8 +285,7 @@ class ExchangeLoadoutItemRaceTest {
   }
 
   @Test
-  void anUndoOfACreatedShipWhoseLoadoutHoldsAnItemMergedAwaySince_leavesBoth()
-      throws Exception {
+  void anUndoOfACreatedShipWhoseLoadoutHoldsAnItemMergedAwaySince_leavesBoth() throws Exception {
     UUID ship = createdShip();
     applied(
         ("{\"op\":\"create\",\"externalId\":\"new\",\"shipId\":\"%s\",\"name\":\"New\","
@@ -299,9 +295,7 @@ class ExchangeLoadoutItemRaceTest {
     mergeLowIntoHigh();
 
     assertLeftAlone(
-        undo(),
-        tuple("LOADOUT", "New", CHANGED),
-        tuple("SHIP", typeName(), "HOLDS_OWN_LOADOUTS"));
+        undo(), tuple("LOADOUT", "New", CHANGED), tuple("SHIP", typeName(), "HOLDS_OWN_LOADOUTS"));
     assertThat(guns(ship)).containsExactly(high);
   }
 
@@ -339,8 +333,7 @@ class ExchangeLoadoutItemRaceTest {
   }
 
   private @Nullable String typeName() {
-    return jdbc.queryForObject(
-        "SELECT name FROM ship_type WHERE id = ?", String.class, stage.type);
+    return jdbc.queryForObject("SELECT name FROM ship_type WHERE id = ?", String.class, stage.type);
   }
 
   /** Lets the client add a ship to the member's hangar. */

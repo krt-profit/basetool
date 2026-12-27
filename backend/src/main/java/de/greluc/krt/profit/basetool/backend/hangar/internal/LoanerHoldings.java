@@ -232,10 +232,9 @@ class LoanerHoldings {
 
   /**
    * Applies a plan. It locks every loaner row it writes and then their active marks, each at once
-   * and in ascending id order, rewrites
-   * the granting types of the kept loaners whose types changed, which brings each into the
-   * exchange's loaner feed (REQ-XCH-058), then removes and adds loaners; every member whose loaners
-   * it touched has their hangar pages refreshed after the commit.
+   * and in ascending id order, rewrites the granting types of the kept loaners whose types changed,
+   * which brings each into the exchange's loaner feed (REQ-XCH-058), then removes and adds loaners;
+   * every member whose loaners it touched has their hangar pages refreshed after the commit.
    *
    * @param plan what to rewrite, add and remove
    * @param trigger what made the members reconcile

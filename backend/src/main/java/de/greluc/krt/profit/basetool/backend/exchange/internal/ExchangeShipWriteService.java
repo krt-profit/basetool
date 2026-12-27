@@ -181,9 +181,8 @@ public class ExchangeShipWriteService
    * Writes the planned links, creates, updates and removals, then brings the member's loaners in
    * line once, counting the loaners it added and removed and the mission units the removals, the
    * retypes to a concept type and the removed loaners detach, and refreshes the member's hangar
-   * afterwards; a dry run counts none. When the batch removes or retypes a
-   * ship, the mission units and then the active marks of the member's ships are locked together
-   * before the first op writes.
+   * afterwards; a dry run counts none. When the batch removes or retypes a ship, the mission units
+   * and then the active marks of the member's ships are locked together before the first op writes.
    *
    * @param caller the caller
    * @param batch the change set's id

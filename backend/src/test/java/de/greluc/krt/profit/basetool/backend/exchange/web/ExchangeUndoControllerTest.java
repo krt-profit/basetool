@@ -501,8 +501,7 @@ class ExchangeUndoControllerTest {
       LockRace.Held<ExchangeUndoResultDto> own =
           race.hold(null, () -> undoService.undo(member, client, since));
       Future<ExchangeUndoService.Outcome> administrator =
-          race.startWaiting(
-              null, () -> transactions.execute(_ -> withinRun(registered, since)));
+          race.startWaiting(null, () -> transactions.execute(_ -> withinRun(registered, since)));
 
       assertThat(own.commit().restored()).isEqualTo(1);
       assertThat(LockRace.finish(administrator).restored()).isZero();
@@ -542,8 +541,7 @@ class ExchangeUndoControllerTest {
   /** Undoes the client's writes to the member's entries as an administrator's run does. */
   private ExchangeUndoService.Outcome withinRun(
       @NotNull ExchangeClient registered, @NotNull Instant since) {
-    return undoService.undoWithinRun(
-        member, registered, since, null, null, UUID.randomUUID());
+    return undoService.undoWithinRun(member, registered, since, null, null, UUID.randomUUID());
   }
 
   private @Nullable Integer undosAudited() {

@@ -164,8 +164,7 @@ class ShipLockOrderAcrossTypesAndMembersTest {
             .toList();
     UUID high =
         hangar
-            .ship(
-                members.getFirst(), hangar.shipType("Polaris", true), HangarFixtures.LOANER)
+            .ship(members.getFirst(), hangar.shipType("Polaris", true), HangarFixtures.LOANER)
             .getId();
     UUID low =
         hangar
@@ -173,8 +172,8 @@ class ShipLockOrderAcrossTypesAndMembersTest {
             .getId();
     StoredHighFirst loaners = storedHighFirst(high, low);
     List.of(loaners.high(), loaners.low())
-        .forEach(loaner ->
-            jdbc.update("INSERT INTO ship_active_loadout (ship_id) VALUES (?)", loaner));
+        .forEach(
+            loaner -> jdbc.update("INSERT INTO ship_active_loadout (ship_id) VALUES (?)", loaner));
     List<UUID> owners = members.stream().map(User::getId).toList();
 
     LoanerReconcile ended =
@@ -184,8 +183,7 @@ class ShipLockOrderAcrossTypesAndMembersTest {
             () -> lockMark(loaners.high()),
             null,
             () ->
-                transactions.execute(
-                    _ -> loanerHoldings.reconcile(owners, LoanerTrigger.REPAIR)));
+                transactions.execute(_ -> loanerHoldings.reconcile(owners, LoanerTrigger.REPAIR)));
 
     assertThat(ended.byMember()).containsOnlyKeys(owners);
   }
@@ -323,9 +321,7 @@ class ShipLockOrderAcrossTypesAndMembersTest {
 
   private List<UUID> lockMark(UUID ship) {
     return jdbc.queryForList(
-        "SELECT ship_id FROM ship_active_loadout WHERE ship_id = ? FOR UPDATE",
-        UUID.class,
-        ship);
+        "SELECT ship_id FROM ship_active_loadout WHERE ship_id = ? FOR UPDATE", UUID.class, ship);
   }
 
   /** Gives two ships new ids so that a scan of the table meets the higher one first. */

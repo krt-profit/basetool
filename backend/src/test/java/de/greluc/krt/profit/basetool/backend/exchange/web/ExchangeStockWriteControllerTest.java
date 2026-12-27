@@ -1240,8 +1240,7 @@ class ExchangeStockWriteControllerTest {
     assertThat(entryLabels.label(List.of(entry)))
         .containsEntry(
             entry.getId(),
-            jdbc.queryForObject(
-                "SELECT name FROM material WHERE id = ?", String.class, survivor));
+            jdbc.queryForObject("SELECT name FROM material WHERE id = ?", String.class, survivor));
   }
 
   /**
