@@ -20,10 +20,10 @@
 /** Adds the route view and the ratings to the starmap page (REQ-TRADE-188, REQ-TRADE-196). */
 
 import { extendMap } from '/js/kernel/krt-map-extensions.js';
+import { dropWish } from '/js/kernel/last-wish.js';
 import { timers } from '/js/traderoute/browser-flight.js';
 import { readOnReturn } from '/js/traderoute/flight-following.js';
 import { closeFlight } from '/js/traderoute/flight-layer.js';
-import { dropWish } from '/js/kernel/last-wish.js';
 import { openFlightView } from '/js/traderoute/map-flight-view.js';
 import { missionFlightOnMap, readFlightsOnReturn } from '/js/traderoute/map-mission-flight.js';
 import { MapRatings } from '/js/traderoute/map-ratings.js';

@@ -20,12 +20,12 @@
 /** The planner page: it opens the working state of the tab and wires the page's parts together. */
 
 import { readRouteAvoidances, storeRouteAvoidances } from '/js/kernel/krt-route-avoidances.js';
+import { dropWish } from '/js/kernel/last-wish.js';
 import { showKrtConfirm } from '/js/kernel/toast.js';
 import { rateOpenFlight } from '/js/traderoute/flight-layer.js';
 import { continueFlight } from '/js/traderoute/flight-opening.js';
-import { flightMapUrl } from '/js/traderoute/map-route-address.js';
 import { fly } from '/js/traderoute/flight-start.js';
-import { dropWish } from '/js/kernel/last-wish.js';
+import { flightMapUrl } from '/js/traderoute/map-route-address.js';
 import { FLIGHT_SECTION, memberFlight } from '/js/traderoute/member-flight.js';
 import { FLIGHT_HASH } from '/js/traderoute/route-address.js';
 import { askAboutConflict } from '/js/traderoute/route-conflict-dialog.js';
