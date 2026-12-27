@@ -264,6 +264,72 @@ test('an edit on an older state of the flight shows the same banner, which can b
     assert.equal(page.asked(REPLAN).length, 1);
 });
 
+test('a refused edit brings its banner into view once and leaves the focus on its button', async () => {
+    const state = flight(['a', 'b', 'c']);
+    const page = await openFlight(state, {
+        [REPLAN]: () => ended({ refusal: 'TRADE_ROUTE_FLIGHT_CHANGED', routes: [] }),
+    });
+    await page.press('[data-flight-act="adjust"]');
+    const body = page.view().querySelector('[data-flight-body]');
+    const pin = async () => {
+        body.scrollTop = 300;
+        const button = page.view().querySelector('[data-route-edit="pin"][data-stop="2"]');
+        button.focus();
+        button.click();
+        await page.settle();
+        const { routeEdit, stop } = page.document.activeElement.dataset;
+        assert.deepEqual([body.scrollTop, routeEdit, stop], [0, 'pin', '2']);
+        assert.ok(banner(page) !== null);
+    };
+    await pin();
+
+    body.scrollTop = 300;
+    page.held.state = later(state, { pricesChanged: true });
+    await page.signal();
+    assert.ok(banner(page) !== null);
+    assert.equal(body.scrollTop, 300, 'a redraw leaves the place the member scrolled to');
+
+    await pin();
+});
+
+test('a mark that is refused again takes the banner away while it is written', async () => {
+    const state = flight(['a', 'b']);
+    const written = Promise.withResolvers();
+    const refusal = { status: 409, body: { code: 'OPTIMISTIC_LOCK' } };
+    const answers = [refusal, { ...refusal, after: written.promise }];
+    const page = await openFlight(state, { [MARKS]: () => answers.shift() });
+    const markAsSoldOut = async () => {
+        await page.press('[data-route-edit="mark"]');
+        page.document.getElementById('route-mark-left').value = '3';
+        page.document.getElementById('route-mark-form').onsubmit({ preventDefault() {} });
+        await page.settle();
+    };
+    await markAsSoldOut();
+    assert.ok(banner(page) !== null);
+    page.window.navigator.onLine = false;
+    await markAsSoldOut();
+    assert.equal(page.asked(MARKS).length, 1);
+    assert.ok(banner(page) !== null, 'without a connection the refused edit stays');
+
+    page.window.navigator.onLine = true;
+    await markAsSoldOut();
+    assert.equal(page.asked(MARKS).length, 2);
+    assert.ok(banner(page) === null);
+
+    written.resolve();
+    await page.settle();
+    assert.ok(banner(page) !== null);
+});
+
+test('a banner that can name no change shows no empty list', async () => {
+    const page = await openFlight(flight(['a', 'b'], { pricesChanged: true }), {
+        [REPLAN]: () => ended({ refusal: 'TRADE_ROUTE_FLIGHT_CHANGED', routes: [] }),
+    });
+    await page.press('[data-route-edit="check"]');
+    assert.match(banner(page).textContent, /flight\.conflict\.by/);
+    assert.ok(banner(page).querySelector('ul') === null);
+});
+
 test('an edit that found no route says why without a banner', async () => {
     const page = await openFlight(flight(['a', 'b'], { pricesChanged: true }), {
         [REPLAN]: () => ended({ refusal: 'TRADE_ROUTE_SYSTEM_UNREACHABLE', routes: [] }),

@@ -84,6 +84,9 @@ class MissionFlightsTest {
 
   private static final String ROUTE = "SELECT id FROM trade_route_mission WHERE id = ? FOR UPDATE";
 
+  /** A leg and a stop for each of the two stops after the first one. */
+  private static final int STEPS_TO_LAST_STOP = 4;
+
   @Autowired private ApplicationContext context;
   @Autowired private MissionFlights flights;
   @Autowired private MissionRouteService routes;
@@ -183,6 +186,31 @@ class MissionFlightsTest {
         as(world.reader, () -> changes.undo(on(world.reader), flight.id(), flight.routeCounter())));
     refused(() -> abandon(world.reader, flight));
     refused(() -> as(world.reader, () -> world.ended(world.reader, edit(flight))));
+    refused(() -> writeBack(world.reader, contentOf(flight)));
+  }
+
+  @Test
+  void aReaderIsRefusedARedoTheCrewMayMake() {
+    MemberFlight marked = mark(world.pilot, start(world.pilot), 0);
+    MemberFlight undone =
+        as(world.pilot, () -> changes.undo(on(world.pilot), marked.id(), marked.routeCounter()));
+
+    refused(() -> redo(world.reader, undone));
+    assertThat(redo(world.pilot, undone).redoSteps()).isZero();
+  }
+
+  @Test
+  void aReaderIsRefusedTheFinishTheCrewMayMake() {
+    MemberFlight arrived = start(world.pilot);
+    while (arrived.step() < STEPS_TO_LAST_STOP) {
+      arrived = step(world.pilot, arrived);
+    }
+    MemberFlight last = arrived;
+
+    refused(() -> finish(world.reader, last));
+    assertThat(running()).isOne();
+    finish(world.pilot, last);
+    assertThat(running()).isZero();
   }
 
   @Test
@@ -634,6 +662,14 @@ class MissionFlightsTest {
                 on(member),
                 flight.id(),
                 new FlightMarksRequest(List.of(mark), flight.routeCounter())));
+  }
+
+  private MemberFlight redo(JobOwner member, MemberFlight flight) {
+    return as(member, () -> changes.redo(on(member), flight.id(), flight.routeCounter()));
+  }
+
+  private UUID finish(JobOwner member, MemberFlight flight) {
+    return as(member, () -> ending.finish(member, flight.id(), flight.routeCounter()));
   }
 
   private UUID abandon(JobOwner member, MemberFlight flight) {
