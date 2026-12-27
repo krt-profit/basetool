@@ -182,6 +182,10 @@ exempt-column|exchange_journal.client_id
 exempt-column|exchange_journal.entity_key
 exempt-column|exchange_journal.installation_key
 exempt-column|exchange_journal.resource
+exempt-column|exchange_keyed_write.client_id
+exempt-column|exchange_keyed_write.content_hash
+exempt-column|exchange_keyed_write.idempotency_key
+exempt-column|exchange_keyed_write.result
 exempt-column|exchange_loadout_link.client_id
 exempt-column|exchange_loadout_link.external_id
 exempt-column|exchange_loadout_link.installation_key

@@ -692,7 +692,8 @@ class ExchangeLoadoutWriteControllerTest {
                 "{\"ops\":["
                     + many.stream().map(id -> delete(id, 0, 1)).collect(Collectors.joining(","))
                     + "]}",
-                Instant.now()));
+                Instant.now(),
+                null));
     assertThat(confirmed.applied()).isEqualTo(26);
     assertThat(names()).containsExactly("Escort");
   }

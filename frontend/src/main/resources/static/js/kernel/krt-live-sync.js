@@ -26,8 +26,11 @@ function containerSelector(sectionValue) {
     return sectionValue && sectionValue.container ? sectionValue.container : null;
 }
 
+/** A question holds no edit, so it is none of the dialogs that hold a refresh back. */
+const EDIT_DIALOGS = '.krt-modal-overlay:not(.krt-confirm-overlay)';
+
 function anyModalOpen() {
-    return Array.prototype.some.call(document.querySelectorAll('.krt-modal-overlay'), (o) => {
+    return Array.prototype.some.call(document.querySelectorAll(EDIT_DIALOGS), (o) => {
         return window.getComputedStyle(o).display !== 'none';
     });
 }

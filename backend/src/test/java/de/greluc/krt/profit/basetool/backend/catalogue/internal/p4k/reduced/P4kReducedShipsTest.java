@@ -42,17 +42,16 @@ class P4kReducedShipsTest {
   void aCompleteFreight_statesItsCapacity() {
     P4kShipDto ship = ship("{\"scu\":14,\"scuComplete\":true,\"freight\":" + freight("12") + "}");
 
-    assertThat(ship.freight().scu()).isEqualTo(new P4kSourced<>(12.0, P4kValueOrigin.UNENCRYPTED));
-    assertThat(ship.freight().complete())
-        .isEqualTo(new P4kSourced<>(true, P4kValueOrigin.UNENCRYPTED));
+    assertThat(ship.cargoScu()).isEqualTo(new P4kSourced<>(12.0, P4kValueOrigin.UNENCRYPTED));
+    assertThat(ship.cargo().freightComplete()).isTrue();
   }
 
   @Test
   void anExportWithoutTheFreight_doesNotTell() {
     P4kShipDto ship = ship("{\"scu\":14,\"scuComplete\":true}");
 
-    assertThat(ship.freight().scu().gap()).isEqualTo(P4kGap.UNKNOWN);
-    assertThat(ship.freight().complete().gap()).isEqualTo(P4kGap.UNKNOWN);
+    assertThat(ship.cargoScu().gap()).isEqualTo(P4kGap.UNKNOWN);
+    assertThat(ship.cargo().freightComplete()).isNull();
   }
 
   @ParameterizedTest
@@ -66,7 +65,7 @@ class P4kReducedShipsTest {
   void aFreightOfAnotherForm_isUnreadable(@NotNull String freight) {
     P4kShipDto ship = ship("{\"scu\":14,\"scuComplete\":true,\"freight\":" + freight + "}");
 
-    assertThat(ship.freight().scu().gap()).isEqualTo(P4kGap.UNREADABLE);
+    assertThat(ship.cargoScu().gap()).isEqualTo(P4kGap.UNREADABLE);
   }
 
   @ParameterizedTest
@@ -74,7 +73,7 @@ class P4kReducedShipsTest {
   void aTotalNobodyCanTellToBeComplete_isUnreadable(@NotNull String complete) {
     P4kShipDto ship = ship("{\"scu\":14,\"scuComplete\":" + complete + "}");
 
-    assertThat(ship.cargoScu().gap()).isEqualTo(P4kGap.UNREADABLE);
+    assertThat(ship.cargo().installedScu().gap()).isEqualTo(P4kGap.UNREADABLE);
   }
 
   @NotNull

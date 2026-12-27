@@ -25,6 +25,7 @@
  */
 
 import { krtEvents } from '/js/kernel/event-delegation.js';
+import { isConflict } from '/js/kernel/krt-conflict.js';
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtLiveSync } from '/js/kernel/krt-live-sync.js';
 import { showFrontendErrorToast } from '/js/kernel/toast.js';
@@ -123,7 +124,7 @@ function initMissionLoadouts(pane) {
                 own.version = body.choiceVersion ?? own.version;
             },
             onError: (/** @type {number} */ status, /** @type {any} */ body) => {
-                if (status !== 409) return false;
+                if (!isConflict(status, body)) return false;
                 showFrontendErrorToast(body?.detail || pane.dataset.loadError || '');
                 return true;
             },

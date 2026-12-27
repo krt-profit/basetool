@@ -44,6 +44,7 @@ exchange_installation exchange
 exchange_job_order_dirty exchange
 exchange_job_order_fingerprint exchange
 exchange_journal exchange
+exchange_keyed_write exchange
 exchange_loadout_link exchange
 exchange_loadout_take_over exchange
 exchange_name_withholding exchange

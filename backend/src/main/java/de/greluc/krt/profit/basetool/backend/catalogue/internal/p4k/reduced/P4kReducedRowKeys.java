@@ -74,10 +74,33 @@ final class P4kReducedRowKeys {
   /** The GUID a component names its owner by. */
   private static final Key OWNER_KEY = Key.guid(OWNER_GUID);
 
+  /** The place of a ship's record, which its cargo grids name it by. */
+  private static final Key SHIP_INDEX_KEY = Key.whole("shipRecordIndex");
+
+  /**
+   * The number of a record in the datasets whose records are named by a GUID and joined by that
+   * number; one that several records state names none of them.
+   */
+  private static final Map<String, Key> RECORD_NUMBERS =
+      Map.of(
+          P4kReducedBlueprints.BLUEPRINTS,
+          Key.whole(RECORD_INDEX),
+          P4kReducedContracts.CONTRACTS,
+          new Key("source", row -> P4kReducedContracts.sourceKey(row.get("source")).value()));
+
+  /**
+   * The number of a record in the datasets whose records are named by a GUID alone; a number that
+   * cannot be read or that several records state leaves open what is joined by it, and no record.
+   */
+  private static final Map<String, Key> JOIN_NUMBERS =
+      Map.of(P4kReducedShips.BASE_FACTS, SHIP_INDEX_KEY);
+
   /** The keys of each watched dataset. */
   private static final Map<String, Keys> WATCHED = watched();
 
   private final P4kUnreadKeys unread = new P4kUnreadKeys();
+  private final P4kUnreadKeys unjoined = new P4kUnreadKeys();
+  private final Map<String, Map<Object, Integer>> stated = new HashMap<>();
 
   /**
    * One key of a row.
@@ -194,21 +217,53 @@ final class P4kReducedRowKeys {
         unread.add(watched.kind(), path, key.field());
       }
     }
+    Key number = RECORD_NUMBERS.get(path);
+    if (number != null && !noRow) {
+      countRepeated(unread, watched.kind(), path, number, row);
+    }
+    Key join = JOIN_NUMBERS.get(path);
+    if (join != null && !noRow) {
+      if (optional(join).reader().apply(row) == null) {
+        unjoined.add(watched.kind(), path, join.field());
+      }
+      countRepeated(unjoined, watched.kind(), path, join, row);
+    }
+  }
+
+  /** Counts every record of a number that several records state. */
+  private void countRepeated(
+      @NotNull P4kUnreadKeys counts,
+      @NotNull P4kKind kind,
+      @NotNull String path,
+      @NotNull Key key,
+      @NotNull JsonNode row) {
+    Object number = key.reader().apply(row);
+    if (number == null) {
+      return;
+    }
+    int rows = stated.computeIfAbsent(path, _ -> new HashMap<>()).merge(number, 1, Integer::sum);
+    if (rows == 2) {
+      counts.add(kind, path, key.field());
+    }
+    if (rows > 1) {
+      counts.add(kind, path, key.field());
+    }
   }
 
   /**
    * Adds what the rows without a key take away to the catalogue's head.
    *
    * @param head the head as the file states it
-   * @return the head with the rows, and everything built from their datasets partial
+   * @return the head with the rows, and everything built from their datasets partial but for a
+   *     number records are only joined by
    */
   @NotNull
   P4kCatalogueHead narrow(@NotNull P4kCatalogueHead head) {
-    return unread.isEmpty()
+    return unread.isEmpty() && unjoined.isEmpty()
         ? head
         : head.withUnreadKeys(
             P4kReducedCompleteness.without(head.completeness(), unread.datasets()),
-            unread.counted());
+            Stream.concat(unread.counted().stream(), unjoined.counted().stream()).toList());
   }
 
   /**
@@ -266,10 +321,8 @@ final class P4kReducedRowKeys {
             OWNER_KEY,
             Key.whole(COMPONENT_ORDINAL)),
         Keys.of(P4kKind.SHIP, Set.of(P4kReducedShips.SHIPS), GUID_KEY, SHOWN_CLASS_KEY),
-        Keys.of(
-            P4kKind.SHIP,
-            Set.of(P4kReducedShips.BASE_FACTS, P4kReducedCargoGrids.MOUNTS),
-            Key.guid("shipGuid")),
+        Keys.of(P4kKind.SHIP, Set.of(P4kReducedShips.BASE_FACTS), Key.guid("shipGuid")),
+        Keys.of(P4kKind.SHIP, Set.of(P4kReducedCargoGrids.MOUNTS), SHIP_INDEX_KEY),
         Keys.of(P4kKind.SHIP, Set.of(P4kReducedPowerPools.NETWORKS), OWNER_KEY),
         Keys.of(
             P4kKind.ITEM,

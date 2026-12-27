@@ -1027,6 +1027,17 @@ val testPageSectionsJs =
     )
   }
 
+val testLockHeldJs =
+  registerNodeScriptTest(
+    "testLockHeldJs",
+    "Tests of the answer to a write that met a held entry, and the guard over every reader of a 409 (REQ-FE-003).",
+    "scripts/lock-held.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js"))
+  }
+
 val testTrustedTypesJs =
   registerNodeScriptTest(
     "testTrustedTypesJs",
@@ -1187,10 +1198,11 @@ val testOrderMoneyRecoveryJs =
     "npmSetup",
   ) {
     inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
-    inputs.file(
+    inputs.files(
       layout.projectDirectory.file(
         "src/main/resources/static/js/joborder/orders-money-recovery.js",
       ),
+      layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-conflict.js"),
     )
   }
 
@@ -1265,6 +1277,49 @@ val testBankConfirmModalJs =
     )
   }
 
+val testOrdersMoneyCommitmentsJs =
+  registerNodeScriptTest(
+    "testOrdersMoneyCommitmentsJs",
+    "Regression tests for the money commitment dialog: Enter in the amount saves it, and only its own button ends the commitment.",
+    "scripts/orders-money-commitments.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/browser-page.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/joborder"))
+    inputs.file(
+      layout.projectDirectory.file(
+        "src/main/resources/templates/joborder/fragments/order-money-commitments.html",
+      ),
+    )
+  }
+
+val testConfirmDialogJs =
+  registerNodeScriptTest(
+    "testConfirmDialogJs",
+    "Regression tests for the KRT confirmation dialog: the keys, the focus, two questions at once and a question whose dialog closes.",
+    "scripts/krt-confirm.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/browser-page.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+  }
+
+val testDialogFocusJs =
+  registerNodeScriptTest(
+    "testDialogFocusJs",
+    "Tests of where a dialog opens: one that only asks on its cancel button, one that is filled in on its first field; holds every template and script to it.",
+    "scripts/krt-dialog-focus.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/browser-page.mjs"))
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/templates"))
+  }
+
 val testShortcutsJs =
   registerNodeScriptTest(
     "testShortcutsJs",
@@ -1287,6 +1342,30 @@ val testNavRailJs =
   ) {
     inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
     inputs.file(layout.projectDirectory.file("src/main/resources/static/js/kernel/nav-rail.js"))
+  }
+
+val testNavSavedRefreshJs =
+  registerNodeScriptTest(
+    "testNavSavedRefreshJs",
+    "Tests for a navigation change once the server answered: the stored state is taken over, queued changes keep each other, a failed re-read is told.",
+    "scripts/nav-saved-refresh.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    listOf(
+        "dataset-version",
+        "krt-fetch",
+        "nav-edit",
+        "nav-favourite-order",
+        "nav-favourites",
+        "nav-order",
+        "nav-preferences",
+        "nav-reset",
+        "nav-tabbar",
+      )
+      .forEach {
+        inputs.file(layout.projectDirectory.file("src/main/resources/static/js/kernel/$it.js"))
+      }
   }
 
 val testNavToggleNamesJs =
@@ -2231,6 +2310,32 @@ val testHiddenLoanersJs =
     )
   }
 
+val testConnectedAppsConfirmJs =
+  registerNodeScriptTest(
+    "testConnectedAppsConfirmJs",
+    "Regression tests for the confirmation page of a held change set: what the member reads after each refusal.",
+    "scripts/connected-apps-confirm.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(
+      layout.projectDirectory.file(
+        "src/main/resources/static/js/exchange/connected-apps-confirm.js",
+      ),
+    )
+    inputs.file(
+      layout.projectDirectory.file(
+        "src/main/resources/static/js/exchange/connected-apps-hidden-loaners.js",
+      ),
+    )
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-i18n.js"),
+    )
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-localised-name.js"),
+    )
+  }
+
 val testUndoLeftOutJs =
   registerNodeScriptTest(
     "testUndoLeftOutJs",
@@ -2495,6 +2600,7 @@ tasks.named("check").configure {
     testMaintenanceJs,
     testKrtFetchSwapPressJs,
     testKrtMapSymbolsJs,
+    testLockHeldJs,
     testPageSectionsJs,
     testTrustedTypesJs,
     testClientErrorCspJs,
@@ -2504,16 +2610,20 @@ tasks.named("check").configure {
     testReorderJs,
     testShortcutsJs,
     testNavRailJs,
+    testNavSavedRefreshJs,
     testNavToggleNamesJs,
     testFavouriteOrderJs,
     testBoardSyncJs,
     testBankLiveSyncJs,
     testBankConfirmModalJs,
+    testConfirmDialogJs,
+    testDialogFocusJs,
     testMemberRolesJs,
     testHomeLocationJs,
     testOrdersMoneyBankJs,
     testOrdersMoneyPlayerBankJs,
     testOrdersMoneyAccountMovementJs,
+    testOrdersMoneyCommitmentsJs,
     testOrdersMoneyShortfallJs,
     testOrderMoneyRecoveryJs,
     testSearchJs,
@@ -2584,6 +2694,7 @@ tasks.named("check").configure {
     testHiddenLoanersJs,
     testUndoLeftOutJs,
     testUndoOutcomeJs,
+    testConnectedAppsConfirmJs,
     testOwnerPickerJs,
     testOrdersDetailInventoryJs,
     testOrdersDetailProductionJs,

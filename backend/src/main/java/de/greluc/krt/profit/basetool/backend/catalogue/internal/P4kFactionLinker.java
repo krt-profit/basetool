@@ -23,6 +23,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kFactionRe
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGameFactionDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGuids;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalisedText;
 import de.greluc.krt.profit.basetool.backend.kernel.UuidArrayLiteral;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -97,8 +98,8 @@ public class P4kFactionLinker {
       Match match =
           new Match(
               reputation,
-              matches.candidates(row.getName(), names),
-              UexFactionMatches.named(row.getName(), names));
+              matches.candidates(reputation.name(), names),
+              UexFactionMatches.named(reputation.name(), names));
       UUID target = match.target();
       if (target != null) {
         taken.add(target);
@@ -210,7 +211,19 @@ public class P4kFactionLinker {
    * @param row the row
    */
   public record Reputation(
-      @NotNull P4kFactionReputationDto record, @NotNull FactionReputation row) {}
+      @NotNull P4kFactionReputationDto record, @NotNull FactionReputation row) {
+
+    /**
+     * Returns the English name the row holds after the run, which a preview does not write.
+     *
+     * @return the record's name where it leads, else the stored one
+     */
+    @Nullable
+    String name() {
+      String stated = P4kLocalisedText.enOf(record.name());
+      return P4kFields.leads(row.getName(), stated) ? stated : row.getName();
+    }
+  }
 
   /**
    * A faction reputation's UEX faction candidates.

@@ -57,10 +57,10 @@ public final class ActingMemberHeader {
   public static final String EXCHANGE_CONNECTED_AT_HEADER = "X-Exchange-Connected-At";
 
   /**
-   * Carries the client's {@code Idempotency-Key} of a bank raise, a job-order create or a
-   * take-over, which the gateway checked (REQ-XCH-020), so a retry after a lost answer finds what
-   * it created first (REQ-BXCH-004, REQ-OXCH-004); read only by the exchange's raise and create
-   * routes.
+   * Carries the client's {@code Idempotency-Key} of a bank raise, a job-order create, an org-stock
+   * change set or a take-over of a shared loadout, which the gateway checked (REQ-XCH-020), so a
+   * retry after a lost answer finds what it wrote first (REQ-BXCH-004, REQ-OXCH-004, REQ-XCH-045,
+   * REQ-LXCH-009); read only by those routes.
    */
   public static final String EXCHANGE_IDEMPOTENCY_KEY_HEADER = "X-Exchange-Idempotency-Key";
 

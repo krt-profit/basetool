@@ -46,7 +46,7 @@ class ExchangeUndoLock {
    *
    * @param member the member
    * @param run whether an administrator's run undoes, which waits for a running undo of the member
-   *     as long as any statement may take
+   *     up to the general lock timeout
    * @throws ExchangeUndoRunningException when another undo holds the lock past the bound of the
    *     member's own undo; the transaction can only roll back
    */

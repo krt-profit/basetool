@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.CargoPurpose;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutFactoryPart;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutPort;
@@ -126,6 +127,17 @@ record ResolvedSlot(
     return itemId == null
         ? port.itemGuid() != null || port.itemUnresolved()
         : !itemId.equals(port.itemId());
+  }
+
+  /**
+   * Returns what the ship uses the mounted cargo grid for; the use belongs to the factory grid of
+   * the port.
+   *
+   * @return the use, or {@code null} when it is not stated or the member mounted another part
+   */
+  @Nullable
+  CargoPurpose cargoPurpose() {
+    return deviates() ? null : port.cargoPurpose();
   }
 
   /**

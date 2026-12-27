@@ -49,6 +49,8 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param itemUnresolved whether the export names an occupant without a GUID it could resolve
  * @param itemId its factory occupant in the catalogue, or {@code null} when it holds none or one
  *     the catalogue does not know
+ * @param cargoPurpose what the ship uses its factory cargo grid for, or {@code null} when it holds
+ *     none, the export does not state it or the tree is an item's
  * @param ports the nested ports in game order
  */
 public record LoadoutPort(
@@ -67,6 +69,7 @@ public record LoadoutPort(
     @Nullable UUID itemGuid,
     boolean itemUnresolved,
     @Nullable UUID itemId,
+    @Nullable CargoPurpose cargoPurpose,
     @NotNull @Unmodifiable List<LoadoutPort> ports) {
 
   /** What joins the port names of a path. */
@@ -101,6 +104,7 @@ public record LoadoutPort(
    * @param itemGuid the GUID of its factory occupant
    * @param itemUnresolved whether the export could not resolve its occupant
    * @param itemId its factory occupant in the catalogue
+   * @param cargoPurpose what the ship uses its factory cargo grid for
    * @param ports the nested ports
    */
   public LoadoutPort {

@@ -59,6 +59,7 @@ import {
     showKrtConfirm,
 } from '/js/kernel/toast.js';
 import { krtModal } from '/js/kernel/krt-modal.js';
+import { isLockHeld } from '/js/kernel/krt-conflict.js';
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtEvents } from '/js/kernel/event-delegation.js';
 import { joborderHooks } from '/js/joborder/joborder-hooks.js';
@@ -180,7 +181,8 @@ async function oaSend(method, url, opts) {
                 joborderHooks.notifyOrderChanged(['assignees']);
             }
         },
-        onError(status) {
+        onError(status, problem) {
+            if (isLockHeld(problem)) return false;
             showFrontendErrorToast(status === 403 ? I18N_NOTE_FORBIDDEN : errorMsg);
             return true;
         },

@@ -658,13 +658,13 @@ Concrete handling, in order:
   not a user id at all.
 - **Purged by the database** (the exchange's member data, REQ-XCH-007/-008/-013/-017/-022/-034):
   the installations (a revoked one is the deny-list entry for its key), the client revocations, the
-  change sequence, the write journal, the ship and loadout links, which client started a share, the keys of
-  its loadout take-overs and an admin
-  bulk undo's per-member skips —
+  change sequence, the write journal, the ship and loadout links, which client started a share, the
+  keys of its loadout take-overs, the writes kept under their idempotency key (REQ-XCH-045) and an
+  admin bulk undo's per-member skips —
   `exchange_installation`, `exchange_client_revocation`, `exchange_change`, `exchange_journal`,
   `exchange_ship_link`, `exchange_loadout_link`, `exchange_share_origin`, `exchange_loadout_take_over`,
-  `exchange_refinery_order_link`,
-  `exchange_bulk_undo_skip` (`V249`, `V252`–`V254`, `V256`, `V370`, `V792`, `V798`) — each reference
+  `exchange_refinery_order_link`, `exchange_keyed_write`,
+  `exchange_bulk_undo_skip` (`V249`, `V252`–`V254`, `V256`, `V370`, `V593`, `V792`, `V798`) — each reference
   `app_user(id)` with `ON DELETE CASCADE` and go with the account; `UserIdentityColumnForeignKeyTest`
   holds them to it like every other `user_id` column. The bulk-undo run itself stays and keeps its
   counts; its `requested_by` is `ON DELETE SET NULL` (`V256`).
@@ -779,7 +779,7 @@ the `UserErasureParticipant` implementations (`platform.api`),
 `GdprParticipantCoverageTest` (every non-cascading foreign key to `app_user` is a step the
 deletion is checked to call, REQ-DATA-021).
 
-### REQ-DATA-009 — A global statement-execution timeout bounds every query (finding SEC-03)
+### REQ-DATA-009 — A global query timeout and a lock timeout bound every query and every lock wait (finding SEC-03)
 
 Every Hibernate-issued query — JPQL, Spring-Data derived, `@Query` (including `nativeQuery`),
 `@Modifying` bulk updates, and pessimistic-lock waits — is bounded by a global execution timeout
@@ -792,28 +792,63 @@ default, 100 000 on the reviewed opt-outs such as the material × terminal price
 `/api/v1/materials/matrix?size=100000`): the opt-outs legitimately "load all" in one request, so the
 *time* a fetch may run — not only the *number of rows* it may ask for — is the enforceable bound.
 
-The timeout is a **Hibernate** property, so it applies only to application queries: **Flyway
-migrations use raw JDBC and are unaffected**, and a long migration is never killed. The value is
+The query timeout is a **Hibernate** property, so it reaches Hibernate's queries only: not the
+`INSERT`, `UPDATE` and `DELETE` of a flush, nor the statements of a `JdbcTemplate`. The value is
 generous so legitimate load-all reads and batch syncs never trip it; environments with deliberately
 long batch queries raise it via the env override.
 
-A request that can write and meets the timeout rolls back whole and is answered
-`409 PESSIMISTIC_LOCK`, which asks to try again; a read that meets it is answered `500`. The write
-may have waited for a lock or been slow itself, so each one is counted and reported
-(`BackendWriteQueryTimeouts`, REQ-OBS-011).
+**Every single wait for a lock ends as well.** Each connection of the serving backend's pool carries
+PostgreSQL's `lock_timeout` (`app.database.lock.timeout`, default **25 s**, overridable in
+milliseconds via `APP_DB_LOCK_TIMEOUT_MS`; `DatabaseLockTimeoutConfig`). It bounds row, table and
+advisory locks alike, whatever sent the statement, so a write whose row another transaction holds
+gives its pool connection back instead of waiting as long as the holder runs. A request whose
+Hibernate statement runs into it is answered `409 PESSIMISTIC_LOCK` (alert
+`BackendLockWaitsEnded`, REQ-OBS-011). A scheduled job records the failure in its own metric and
+repeats with its next run; a P4K import ends as failed and is started again by an administrator. The
+bound counts per wait, so a statement that waits for several locks one after the other can take
+longer.
+
+**A request that can write and meets the query timeout** rolls back whole and is answered
+`409 PESSIMISTIC_LOCK` as well, which asks to try again; a read that meets it is answered `500`. The
+write may have waited for several locks or been slow itself, so each one is counted and reported
+apart from the lock waits (`BackendWriteQueryTimeouts`, REQ-OBS-011).
+
+- **A transaction may set its own bound** with a transaction-local `lock_timeout` (the patch-change
+  trigger 20 s, REQ-PATCH-005; a member write's wait for the loaner locks or for a ship 1.5 s,
+  REQ-HANGAR-036); the general one is back when it ends.
+- **It is shorter than the query timeout**, so a single lock wait inside a query ends as one; the
+  query timeout still ends a query whose waits and own work together reach it.
+  A lock timeout that is not below the query timeout, which Hibernate rounds to whole seconds,
+  fails the startup, so an environment that lowers `APP_DB_QUERY_TIMEOUT_MS` to less than 25.5 s
+  lowers `APP_DB_LOCK_TIMEOUT_MS` as well.
+- **A host sets both in `basetool.env`.** `docker-compose.yml` and the generated
+  `backend.env.tmpl` pass them on with the application's defaults; an empty value is the default.
+- **A timeout below one millisecond fails the startup**, because PostgreSQL reads `0` as no bound.
+- **Migrations are bound by neither timeout.** Flyway connects outside the serving pool, in the
+  one-shot step (REQ-DATA-051) as in the backend itself, so a long migration is never killed and
+  waits for a lock as long as it takes.
 
 **Acceptance**
 
 - [x] A query that runs longer than the configured timeout is cancelled and surfaces as a
   `jakarta.persistence.QueryTimeoutException` rather than pinning the connection until it completes.
-- [x] Flyway migrations are not subject to the timeout.
-- [x] A write the timeout ended is answered `409 PESSIMISTIC_LOCK`, counted, logged at WARN and
-  reported by an alert; a read is answered `500`.
+- [x] The `UPDATE` and `DELETE` of a flush, the flush at a commit, a `JdbcTemplate` statement, a row
+  lock and an advisory lock each end after the lock timeout while another session holds the lock;
+  the API answers what Hibernate throws then `409 PESSIMISTIC_LOCK`, also when a service flushed
+  the `EntityManager` itself.
+- [x] A write the query timeout ended is answered `409 PESSIMISTIC_LOCK`, counted, logged at WARN
+  and reported by an alert; a read is answered `500`.
+- [x] A transaction's own `lock_timeout` holds until it ends; the general one applies again after it.
+- [x] Flyway's connections carry no lock timeout, and a timeout of zero is refused.
+- [x] The startup fails unless the lock timeout is below the query timeout in whole seconds.
+- [x] The backend's generated environment passes both timeouts with the application's defaults.
 
 **Enforced by:** `QueryTimeoutConfigTest` (real Postgres `pg_sleep` exceeding a short configured
-timeout), `GlobalExceptionHandlerTest`, `PatchChangeQueryTimeoutTest` · **Code:**
-`ConcurrencyProblemHandlers#handleQueryTimeout`, `spring.jpa.properties.jakarta.persistence.query.timeout` in
-`backend/src/main/resources/application.yml`, `PaginationUtil.MAX_PAGE_SIZE` · **Security:** SEC-03
+timeout), `DatabaseLockTimeoutConfigTest`, `GlobalExceptionHandlerTest`,
+`PatchChangeQueryTimeoutTest` · **Code:** `ConcurrencyProblemHandlers#handleQueryTimeout`,
+`spring.jpa.properties.jakarta.persistence.query.timeout` and `app.database.lock.timeout` in
+`backend/src/main/resources/application.yml`, `DatabaseLockTimeoutConfig`, `DatabaseLockProperties`,
+`DatabaseMigrationConfig`, `PaginationUtil.MAX_PAGE_SIZE` · **Security:** SEC-03
 
 ### REQ-DATA-010 — Shared repository abstractions for verbatim-duplicated query shapes (S5, #911)
 
@@ -1375,7 +1410,7 @@ once the transitional `privacy` module dissolves (plan §7.6).
 | `bank` | 12 | `bank_account`, `bank_account_approval_limit`, `bank_account_grant`, `bank_account_view_grant`, `bank_audit_event`, `bank_authorisation`, `bank_booking_request`, `bank_holder`, `bank_holder_posting`, `bank_linked_attempt`, `bank_posting`, `bank_transaction` |
 | `supply` | 3 | `supply_donation`, `supply_need`, `supply_unit_setting` |
 | `purchasing` | 11 | `purchasing_deal`, `purchasing_deal_delivery`, `purchasing_deal_settlement`, `purchasing_deal_tranche`, `purchasing_delegate`, `purchasing_partner`, `purchasing_risk_class`, `purchasing_setting`, `purchasing_setting_allowed_tier`, `purchasing_setting_governing_area`, `purchasing_unit_pause` |
-| `exchange` | 20 | `exchange_bulk_undo_run`, `exchange_bulk_undo_skip`, `exchange_catalog_page`, `exchange_catalog_version`, `exchange_change`, `exchange_client`, `exchange_client_capability`, `exchange_client_revocation`, `exchange_feed_horizon`, `exchange_installation`, `exchange_job_order_dirty`, `exchange_job_order_fingerprint`, `exchange_journal`, `exchange_loadout_link`, `exchange_loadout_take_over`, `exchange_name_withholding`, `exchange_refinery_order_link`, `exchange_settings`, `exchange_share_origin`, `exchange_ship_link` |
+| `exchange` | 21 | `exchange_bulk_undo_run`, `exchange_bulk_undo_skip`, `exchange_catalog_page`, `exchange_catalog_version`, `exchange_change`, `exchange_client`, `exchange_client_capability`, `exchange_client_revocation`, `exchange_feed_horizon`, `exchange_installation`, `exchange_job_order_dirty`, `exchange_job_order_fingerprint`, `exchange_journal`, `exchange_keyed_write`, `exchange_loadout_link`, `exchange_loadout_take_over`, `exchange_name_withholding`, `exchange_refinery_order_link`, `exchange_settings`, `exchange_share_origin`, `exchange_ship_link` |
 | `patchchange` | 5 | `patch_change`, `patch_change_effect_count`, `patch_change_relocation`, `patch_change_wipe_exception`, `patch_change_wipe_group` |
 
 The listed crossings:
@@ -1841,12 +1876,14 @@ UEX serves cargo capacities below one SCU for small vehicles (0.8 SCU on the ATL
 `ship_type.scu` is `NUMERIC(10, 3)` and the whole path — `UexVehicleDto`, `ShipType`, `ShipTypeDto`
 and its frontend mirror — carries a `BigDecimal`, so no capacity is truncated to an integer. The
 profit calculation multiplies by the exact capacity, and the ship picker prints it without trailing
-zeros.
+zeros. While a ship's capacity is unknown (REQ-P4K-031), the calculation states the figures per SCU
+and leaves those of a full load open.
 
 **Acceptance**
 
 - [x] A UEX payload with `"scu": 0.8` decodes to 0.8.
 - [x] The ship picker of the profit calculation lists a ship with a fractional capacity.
+- [x] A ship of unknown capacity gets no cost and no profit of a full load, not 0.
 
 **Enforced by:** `UexClientTest`, `ProfitCalculationServiceTest`,
 `ProfitCalculationPageControllerMvcTest` · **Code:** `UexVehicleDto`, `ShipType`, `ShipTypeDto`,

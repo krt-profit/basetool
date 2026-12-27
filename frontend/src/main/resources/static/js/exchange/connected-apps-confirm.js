@@ -46,6 +46,7 @@ function initConnectedAppsConfirm() {
             done: text('done'),
             discarded: text('discarded'),
             refused: text('refused'),
+            keyReused: text('keyReused'),
             resources: /** @type {Record<string, string>} */ ({
                 blueprints: text('resourceBlueprints'),
                 stock: text('resourceStock'),
@@ -110,14 +111,19 @@ function initConnectedAppsConfirm() {
     /**
      * Handles a refusal of the backend; truthy when it was handled.
      * @param {number} status
+     * @param {any} body
      */
-    function refusal(status) {
+    function refusal(status, body) {
         if (status === 404) {
             show('cac-missing');
             return true;
         }
         if (status === 403) {
             outcome(i18n.refused);
+            return true;
+        }
+        if (status === 422 && body?.code === 'IDEMPOTENCY_KEY_REUSED') {
+            outcome(i18n.keyReused);
             return true;
         }
         return false;
@@ -165,7 +171,8 @@ function initConnectedAppsConfirm() {
             payload: { handoffId },
             toast: false,
             errorMessage: i18n.error,
-            onError: (/** @type {number} */ status) => refusal(status) || failed(),
+            onError: (/** @type {number} */ status, /** @type {any} */ body) =>
+                refusal(status, body) || failed(),
             onNetworkError: failed,
             onSuccess(result) {
                 const summary = document.getElementById('cac-summary');

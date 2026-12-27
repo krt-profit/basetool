@@ -103,6 +103,40 @@ class P4kReducedBlueprintsTest {
   }
 
   @Test
+  void aRecordNumberTwoBlueprintsState_givesNeitherAPresentationNorTiers() {
+    P4kReducedBlueprints blueprints = withTier(tier(cost(0)));
+    blueprints.accept(
+        P4kReducedBlueprints.BLUEPRINTS, MAPPER.createObjectNode().put("recordIndex", BLUEPRINT));
+    blueprints.accept(P4kReducedBlueprints.PRESENTATION, presentation("[]"));
+
+    assertThat(blueprints.blueprints(new P4kReducedTexts(), false))
+        .hasSize(2)
+        .allSatisfy(blueprint -> {
+          assertThat(blueprint.ingredients().gap()).isEqualTo(P4kGap.UNKNOWN);
+          assertThat(blueprint.craftTimeSeconds().gap()).isEqualTo(P4kGap.UNKNOWN);
+          assertThat(blueprint.tiers()).isEmpty();
+        });
+  }
+
+  @Test
+  void ofSeveralPresentationsOfABlueprint_theFirstCounts() {
+    P4kReducedBlueprints blueprints = withTier(tier(cost(0)));
+    blueprints.accept(P4kReducedBlueprints.PRESENTATION, presentation("[]"));
+    blueprints.accept(P4kReducedBlueprints.PRESENTATION, presentation("5"));
+
+    assertThat(blueprints.blueprints(new P4kReducedTexts(), true).getFirst().ingredients().value())
+        .isEmpty();
+  }
+
+  @NotNull
+  private static ObjectNode presentation(@NotNull String ingredients) {
+    ObjectNode presentation = MAPPER.createObjectNode();
+    presentation.putObject("blueprint").put("recordIndex", BLUEPRINT);
+    presentation.set("ingredients", MAPPER.readTree(ingredients));
+    return presentation;
+  }
+
+  @Test
   void aCostOptionThatNamesItsOwnPosition_isAbsent() {
     P4kBlueprintDto blueprint =
         withTier(tier(cost(0, 0, 1), cost(1))).blueprints(new P4kReducedTexts(), true).getFirst();
@@ -459,10 +493,9 @@ class P4kReducedBlueprintsTest {
   private static P4kSourced<List<P4kBlueprintDto.Ingredient>> ingredients(
       @NotNull ObjectNode tier, @NotNull String list) {
     P4kReducedBlueprints blueprints = withTier(tier);
-    ObjectNode presentation = MAPPER.createObjectNode();
-    presentation.putObject("blueprint").put("recordIndex", BLUEPRINT);
-    presentation.set("ingredients", MAPPER.readTree(list.replace("AT", position(0).toString())));
-    blueprints.accept(P4kReducedBlueprints.PRESENTATION, presentation);
+    blueprints.accept(
+        P4kReducedBlueprints.PRESENTATION,
+        presentation(list.replace("AT", position(0).toString())));
     return blueprints.blueprints(new P4kReducedTexts(), true).getFirst().ingredients();
   }
 

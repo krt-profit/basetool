@@ -125,15 +125,12 @@ class P4kManufacturerFamilyImportTest {
     manufacturers.saveAndFlush(manufacturer("Aegis Dynamics", null));
     byte[] catalogue = P4kTestCatalogues.bytes(withSibling());
 
-    List<String> previewed =
-        P4kImportRuns.lines(runs.previewWithReport(catalogue).changes(), P4kKind.MANUFACTURER);
-    List<String> applied =
-        P4kImportRuns.lines(
-            P4kImportRuns.report(changes, runs.apply(catalogue, true).runId()),
-            P4kKind.MANUFACTURER);
+    List<P4kImportChange> previewed = runs.previewWithReport(catalogue).changes();
+    List<P4kImportChange> applied =
+        P4kImportRuns.report(changes, runs.apply(catalogue, true).runId());
 
-    assertThat(previewed).contains("COVERED AEGS_ENV");
-    assertThat(applied).containsExactlyInAnyOrderElementsOf(previewed);
+    assertThat(P4kImportRuns.lines(previewed, P4kKind.MANUFACTURER)).contains("COVERED AEGS_ENV");
+    P4kImportRuns.assertAlike(previewed, applied, P4kKind.MANUFACTURER);
   }
 
   @Test

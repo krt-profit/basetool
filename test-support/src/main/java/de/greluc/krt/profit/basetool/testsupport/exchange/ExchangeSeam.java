@@ -712,8 +712,8 @@ public final class ExchangeSeam {
   public static final String CONNECTED_AT_HEADER = "X-Exchange-Connected-At";
 
   /**
-   * The header relaying the client's idempotency key of a bank raise or a job-order create; sent on
-   * those routes only.
+   * The header relaying the client's idempotency key of a bank raise, a job-order create or an
+   * org-stock change set; sent on those routes only.
    */
   public static final String IDEMPOTENCY_KEY_HEADER = "X-Exchange-Idempotency-Key";
 
@@ -805,6 +805,7 @@ public final class ExchangeSeam {
           "SCHEMA_INVALID",
           "VERSION_CONFLICT",
           "PESSIMISTIC_LOCK",
+          "IDEMPOTENCY_KEY_REUSED",
           "HANGAR_LOANERS_BUSY",
           "LOADOUT_DORMANT",
           "LOADOUT_LIMIT",
@@ -923,7 +924,7 @@ public final class ExchangeSeam {
 
   /** The members of a staged mass change the confirmation page reads. */
   public static final @Unmodifiable Set<String> MASS_CHANGE_FIELDS =
-      Set.of("clientId", "installationKey", "resource", "stagedAt", "changeSet");
+      Set.of("clientId", "installationKey", "resource", "stagedAt", "changeSet", "idempotencyKey");
 
   /** Not instantiable. */
   private ExchangeSeam() {}

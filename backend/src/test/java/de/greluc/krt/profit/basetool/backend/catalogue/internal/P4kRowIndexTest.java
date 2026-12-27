@@ -22,8 +22,13 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 
 /** The in-memory match index answers what the repository queries answer on the current rows. */
@@ -57,6 +62,21 @@ class P4kRowIndexTest {
     assertThat(index.byName("ARROW")).containsExactlyInAnyOrder(first, second);
     assertThat(index.byClassName("Arrow_B")).containsExactly(second);
     assertThat(index.byName("Bow")).isEmpty();
+  }
+
+  @Test
+  void rowsSharingAKey_comeInTheOrderOfTheirGuids_whateverTheOrderTheyWereAddedIn() {
+    List<GameItem> rows =
+        IntStream.range(0, 12).mapToObj(_ -> item("Arrow", "ARROW")).collect(Collectors.toList());
+    rows.stream().skip(1).forEach(row -> row.setP4kUuid(UUID.randomUUID()));
+    List<GameItem> expected = new ArrayList<>(rows.subList(1, rows.size()));
+    expected.sort(Comparator.comparing(GameItem::getP4kUuid));
+    expected.add(rows.getFirst());
+
+    Collections.shuffle(rows);
+
+    assertThat(index(rows).byName("Arrow")).containsExactlyElementsOf(expected);
+    assertThat(index(rows).byClassName("Arrow")).containsExactlyElementsOf(expected);
   }
 
   @Test

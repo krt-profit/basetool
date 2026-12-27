@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.orgunit.internal;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -53,8 +54,7 @@ class OrgUnitMembershipUserReassignmentTest {
     when(memberships.findAllByIdUserId(source)).thenReturn(List.of(sourceRow));
     when(memberships.findAllByIdUserId(target)).thenReturn(List.of(targetRow));
 
-    assertThrows(
-        BusinessConflictException.class, () -> reassignment.assertMergeable(source, target));
+    assertRefused("error.account_merge.membership_differs");
     targetRow.setLogistician(true);
     assertDoesNotThrow(() -> reassignment.assertMergeable(source, target));
   }
@@ -70,8 +70,7 @@ class OrgUnitMembershipUserReassignmentTest {
         .thenReturn(
             List.of(row(source, UUID.randomUUID(), OrgUnitKind.SQUADRON, MembershipRole.MEMBER)));
 
-    assertThrows(
-        BusinessConflictException.class, () -> reassignment.assertMergeable(source, target));
+    assertRefused("error.account_merge.membership_limits");
 
     when(memberships.findAllByIdUserId(source))
         .thenReturn(
@@ -82,8 +81,14 @@ class OrgUnitMembershipUserReassignmentTest {
                     OrgUnitKind.BEREICH,
                     MembershipRole.BEREICHSLEITER)));
 
-    assertThrows(
-        BusinessConflictException.class, () -> reassignment.assertMergeable(source, target));
+    assertRefused("error.account_merge.membership_limits");
+  }
+
+  private void assertRefused(String messageKey) {
+    BusinessConflictException refusal =
+        assertThrows(
+            BusinessConflictException.class, () -> reassignment.assertMergeable(source, target));
+    assertEquals(messageKey, refusal.getMessage());
   }
 
   private static OrgUnitMembership row(

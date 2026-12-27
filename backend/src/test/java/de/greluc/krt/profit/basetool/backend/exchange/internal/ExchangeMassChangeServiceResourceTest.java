@@ -66,7 +66,7 @@ class ExchangeMassChangeServiceResourceTest {
     when(clientRepository.findWithCapabilitiesByClientId(any())).thenReturn(Optional.of(client));
     ConnectedAppMassChangeRequestDto request =
         new ConnectedAppMassChangeRequestDto(
-            "client", "installation", "hangar", "{}", Instant.now());
+            "client", "installation", "hangar", "{}", Instant.now(), null);
 
     assertThatThrownBy(() -> service.preview(UUID.randomUUID(), request))
         .isInstanceOf(BadRequestException.class);

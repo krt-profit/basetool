@@ -19,11 +19,13 @@
 
 package de.greluc.krt.profit.basetool.backend.exchange.internal;
 
+import de.greluc.krt.profit.basetool.backend.platform.api.ActingMemberHeader;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.time.Instant;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * A change set the ingest gateway staged because the mass-change guard held it back, as the
@@ -36,6 +38,7 @@ import java.time.Instant;
  * @param changeSet the change set as the client sent it, as JSON, at most {@link
  *     #MAX_CHANGE_SET_LENGTH} characters
  * @param stagedAt when the gateway staged it, in UTC
+ * @param idempotencyKey the key the client sent it under, or {@code null} when none was staged
  */
 public record ConnectedAppMassChangeRequestDto(
     @NotBlank @Size(max = 64) String clientId,
@@ -46,7 +49,9 @@ public record ConnectedAppMassChangeRequestDto(
                 "^(blueprints|stock|ships|org-stock|refinery-orders|loaners|loadout(s|-notes))$")
         String resource,
     @NotBlank @Size(max = MAX_CHANGE_SET_LENGTH) String changeSet,
-    @NotNull Instant stagedAt) {
+    @NotNull Instant stagedAt,
+    @Nullable @Pattern(regexp = ActingMemberHeader.EXCHANGE_IDEMPOTENCY_KEY_PATTERN)
+        String idempotencyKey) {
 
   /** The longest staged change set a preview or confirmation accepts, in characters. */
   public static final int MAX_CHANGE_SET_LENGTH = 524_288;

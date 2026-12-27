@@ -390,7 +390,7 @@ and a granted erasure request clears matching names (REQ-SEC-062).
 - **Where:** `exchange_installation`, `exchange_client_revocation`, `exchange_change`,
   `exchange_journal`, `exchange_ship_link`, `exchange_loadout_link`, `exchange_share_origin`
   (which client started a running share, without its code), `exchange_loadout_take_over`,
-  `exchange_refinery_order_link`,
+  `exchange_refinery_order_link`, `exchange_keyed_write`,
   `exchange_bulk_undo_run` / `exchange_bulk_undo_skip`, `exchange_name_withholding`,
   `exchange_job_order_fingerprint`; for job orders `job_order.created_by_client_id`,
   `created_by_member_id`, `create_idempotency_key` and `comment_client_id` and
@@ -404,10 +404,14 @@ and a granted erasure request clears matching names (REQ-SEC-062).
   with the account; the change sequence, the journal and the
   bulk-undo runs 90 days; a refinery-order key while its order exists, then until no journal or
   change-sequence entry refers to the order any more, so at most those 90 days longer (owner
-  decision 2026-11-09, the nightly `exchange_change_retention` run, REQ-XCH-056). Every member row
+  decision 2026-11-09, the nightly `exchange_change_retention` run, REQ-XCH-056); the identifier of a
+  client's booking in a unit's warehouse with the client, a SHA-256 of its content and its result —
+  counts, outcomes and reason codes, no notes, names or amounts — 7 days and until the next nightly
+  run, so a repeated request is not booked twice (owner decision 2026-12-26, REQ-XCH-045). Every
+  member row
   goes with the account (`ON DELETE CASCADE`, REQ-DATA-008); a bulk-undo run keeps its counts with
   `requested_by` nulled, and the Redis copy of a revocation (the member's id and the key's
-  thumbprint) expires 90 days after the revocation. The name withholding is kept for as long as the account exists. All eight
+  thumbprint) expires 90 days after the revocation. The name withholding is kept for as long as the account exists. All twelve
   are in the Art. 15 export (REQ-SEC-058). The creating member and the create's key of a job order
   are cleared when the nightly window run finds the order outside the client set — 7 days after
   closing, at most one run later, and for an aUEC order not before its settlement closed — and the
@@ -523,6 +527,7 @@ The single table every other statement about retention must agree with.
 | Exchange refinery-order keys | While the order exists, then until no journal or change-sequence entry refers to it | `ExchangeChangeRetentionTask` (REQ-XCH-056); `ON DELETE CASCADE` with the account (REQ-DATA-008) | `app.exchange.change-retention.max-age` |
 | Exchange loadout take-over keys | Until the copy is deleted, at the latest with the account | `ON DELETE CASCADE` (REQ-LXCH-009, REQ-DATA-008) | — |
 | Exchange: which client started a running share | Until the share ends, at the latest with the account | `ON DELETE CASCADE` from `share_code` (REQ-LXCH-008, REQ-DATA-008) | — |
+| Exchange: key and result of an org-stock change set | **7 days**, at most one nightly run later | `ExchangeChangeRetentionTask` (REQ-XCH-045); `ON DELETE CASCADE` with the account (REQ-DATA-008) | `app.exchange.change-retention.keyed-write-max-age` |
 | Exchange: creating member and key of a client-created job order | Until the order leaves the client set: **7 days** after closing, at most one nightly run later; an aUEC order not before its settlement closed; at the latest with the account | `JobOrderWindowTask` (REQ-OXCH-010); `ON DELETE SET NULL` | `app.exchange.job-order-window.cron` |
 | Exchange revocation and deny-list mirror (Redis) | **90 days** after the revocation | Redis key expiry (REQ-XCH-008) | `ExchangeRevocationMirror.RETENTION` |
 | Exchange idempotency results (Redis) | **1 hour** | Redis key expiry (REQ-XCH-020) | `app.exchange.store.idempotency-ttl` (ingest) |

@@ -163,7 +163,7 @@ class SharedLoadoutServiceTest {
         .doesNotContain("geheim")
         .doesNotContain("Geheimnis")
         .doesNotContain("CRAFTED")
-        .doesNotContain("900")
+        .doesNotContainPattern("(?<![\\w-])900(?![\\w-])")
         .doesNotContain(member.getId().toString())
         .doesNotContain(ship.toString());
     assertThat(shared.toString()).doesNotContain(code);

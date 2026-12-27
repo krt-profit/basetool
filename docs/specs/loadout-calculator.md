@@ -110,7 +110,7 @@ rule of the preset (REQ-LCALC-006).
 | Signatures | EM and IR per part | stored |
 | Flight | speeds and rotation, `SCM` and `NAV` side by side | stored |
 | Quantum drive | speed, spool-up and cooldown | stored |
-| Cargo | cargo installed | formula version 2 |
+| Cargo | capacity of the normal cargo hold | formula version 2 |
 
 - A value with a crafting rule is computed at the qualities of the entry (REQ-INV-074); any other
   value of a crafted part is its stored value.
@@ -143,7 +143,8 @@ number.
   mixed, and neither a balance nor a difference between the two is shown.
 - **Shields** read „installierte Schildkapazität", since backup shields can be included.
 - **Beam DPS** is not part of the DPS sum, and missile damage is not part of the alpha.
-- **Cargo** leaves out grids that only hold mined goods.
+- **Cargo** is the normal cargo hold: the grids the ship uses for freight. The storage of a
+  workbench or fabricator and of mined goods is left out (REQ-P4K-031).
 - **Fire mode.** Each weapon counts with one mode. If a ship weapon has several, the first counts and
   the calculator names it.
 - Conditional alternatives of a weapon are not added up. A fire mode with several entries, such as one
@@ -168,15 +169,22 @@ number.
 - **A sum to which nothing contributes** is absent, unless an assumption says so: then it has no value and
   carries the assumption. A sum without any known value keeps its assumptions as well.
 - Each sum names a missing part once.
-- A cargo grid whose restriction is not stated has no value. A part of unknown type on a port that
-  takes a grid may be one and is named; a part known to be none is not.
+- The use of a cargo grid belongs to its port on the ship. It counts for the factory grid of that
+  port, also inside a factory module, and never for another part a member mounts. A grid without a
+  stated use is left out when it takes nothing but mined goods; any other has no value and is named.
+- A part of unknown type on a port that takes a grid may be one and is named; a part known to be
+  none is not.
+- Where a part is missing in the cargo sum, the page adds that the game data does not say how much normal
+  cargo fits in.
 
 **Acceptance**
 
 - [x] A loadout with one weapon without a modelled value gives the sum of the others, marked and with
   that weapon named.
 - [x] Two power plants with different units give two sums.
-- [x] A ship with a mining-only grid does not count it.
+- [x] A ship counts its freight grids and neither its workbench nor its storage of mined goods.
+- [x] A grid without a stated use is not counted when it is mining-only, else it is named; so is a
+  grid a member mounts in place of the factory one.
 - [x] A weapon and a missile with a damage type that is not stated have no value and are named.
 - [x] A gun whose steps differ only in their rate keeps its alpha, and one whose steps differ in their
   damage has no alpha; both have the DPS of the whole sequence.
@@ -188,10 +196,12 @@ number.
 - [x] A part that draws an unstated amount and one the export names without a GUID leave the drawn sum
   incomplete, and each is named once.
 - [x] An undefined part on a port that takes a grid is named in the cargo sum.
+- [x] A cargo hold of unstated use has no number, and the page says why; another incomplete sum does
+  not carry that sentence.
 - [x] An assumption stays with a sum that has no known value.
 
 **Tests:** `InstalledSumTest`, `WeaponValuesTest`, `LoadoutCalculationServiceTest`,
-`LoadoutFormulaParityTest`
+`LoadoutFormulaParityTest`, `CargoGridsTest`, `LoadoutPortForestTest`, `ShipLoadoutPageMvcTest`
 
 #### REQ-LCALC-005 — The calculator works on the resolved loadout
 

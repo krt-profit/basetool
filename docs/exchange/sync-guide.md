@@ -213,12 +213,18 @@ Every change set and draft carries an `Idempotency-Key` of 8 to 128 characters o
 - For 1 hour the server answers the same request under the same key with its first answer and
   `Idempotency-Replayed: true`. That includes `2xx`, `400`, `404`, `409`, `410` and `422` answers, so
   a request you changed — after a conflict, after a merge — needs a new key. A retry sent later than
-  that runs as a new write: retry within the hour, or re-read the resource and send what is still
-  missing.
+  that runs as a new write, except on the routes that keep their key longer (below): retry within the
+  hour, or re-read the resource and send what is still missing.
 - The same key with a different request — another route or another body — is
-  `422 IDEMPOTENCY_KEY_REUSED`.
+  `422 IDEMPOTENCY_KEY_REUSED`. If you meant to repeat a request, read the resource before you send
+  anything under a new key: the first request may have been written.
 - Keys are kept per client and member, not per installation: two installations of your client for
   one member share them. Random keys never collide.
+- An [org-stock](resources/org-stock.md#a-repeated-change-set) change set that applied at least one
+  op keeps its key with its result for **7 days**. Its repeat under the key gets that result and books
+  nothing, also after the hour, after a `5xx`, after a timeout and after the member confirmed the
+  set in the browser. The result is the one of the first request, whatever happened to its entries
+  since.
 - A [bank raise](resources/bank.md), a [job-order create](resources/job-orders.md#the-create) and the
   [take-over of a shared loadout](resources/loadouts.md#sharing-by-code) keep their key with what they
   created, so a retry under the key answers the first request, order or copy even after the hour and
@@ -234,7 +240,7 @@ answers about the key itself — `400 IDEMPOTENCY_KEY_MISSING`, `409 IDEMPOTENCY
 request's answer once it is stored, and a retry after `PESSIMISTIC_LOCK`, `HANGAR_LOANERS_BUSY` or
 `RELOCATION_PENDING` runs the request again. An answer the server could not store — its store
 failed, or the answer exceeded 32 KiB — is not replayed either: a retry under the key runs the
-request again.
+request again, except on the routes that keep their key longer.
 
 No answer to [sharing a loadout or taking one over](resources/loadouts.md#sharing-by-code) is cached,
 a refusal included: a retry under the key runs again and tells the present state.
@@ -246,15 +252,12 @@ a retry under the same key runs the set again. When only your own connection bro
 normally keeps the answer and the retry gets it. Without any answer you cannot tell which of the two
 happened.
 
-**Never resend a set with an org-stock `book-in` blindly.** A `book-in` carries neither a version nor
-a key of its own, so a second run books the same goods in twice. After a `502` or no answer, pull the
-[org stock](resources/org-stock.md) first and send only what is missing, under a new key.
-
-Every other op of a change set can be retried under the same key. One that was applied then answers:
+Retry the set under the same key. An [org-stock](resources/org-stock.md#a-repeated-change-set) set
+that was applied answers its first result for 7 days. An op of any other set that was applied then
+answers:
 
 | Op | Answer to the retry |
 | --- | --- |
-| An org-stock op on an entry it emptied | `NOT_PERMITTED` |
 | A refinery-order `create` | `ALREADY_EXISTS` with the order's `id` |
 | A refinery-order `delete` | `ORDER_UNKNOWN` |
 | Any other | `unchanged`, or `VERSION_CONFLICT` on your own write |
@@ -382,8 +385,8 @@ retries included.
   all members together hold the gateway's cap of live DPoP proofs. Wait at least that long and
   retry the same request under the same key; read the header rather than these numbers.
 - `502 BACKEND_RELAY_FAILED`, a `503` without `Retry-After` and a network error: back off as below
-  and retry under the same key. After a `502` or a network error, pull first when the write creates
-  something: it may have been applied ([when the answer was lost](#when-the-answer-was-lost)).
+  and retry under the same key. After a `502` or a network error the write may have been applied
+  ([when the answer was lost](#when-the-answer-was-lost)).
 
 ### Back-off and sync cadence
 

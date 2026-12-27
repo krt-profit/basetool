@@ -35,12 +35,17 @@ import tools.jackson.databind.node.ObjectNode;
  * @param definition the change set's definition in {@code change-set.schema.json}
  * @param path the backend path below the exchange's root
  * @param loadoutId the loadout whose notes the set changes, or {@code null} for every other set
+ * @param keyKept whether the backend keeps the request's {@code Idempotency-Key} with the result
  */
 record ChangeSetTarget(
     @NotNull String resource,
     @NotNull String definition,
     @NotNull String path,
-    @Nullable String loadoutId) {
+    @Nullable String loadoutId,
+    boolean keyKept) {
+
+  /** The resource of the org stock's writes, which lie outside {@code /me}. */
+  private static final String ORG_STOCK = "org-stock";
 
   /** The resource of the private loadout notes (REQ-LXCH-007). */
   private static final String LOADOUT_NOTES = "loadout-notes";
@@ -56,7 +61,17 @@ record ChangeSetTarget(
    * @return the target
    */
   static @NotNull ChangeSetTarget of(@NotNull String resource, @NotNull String definition) {
-    return new ChangeSetTarget(resource, definition, "/me/" + resource + CHANGES, null);
+    return new ChangeSetTarget(resource, definition, "/me/" + resource + CHANGES, null, false);
+  }
+
+  /**
+   * The target of a change set to the org stock, whose repeat gets the first result (REQ-XCH-045).
+   *
+   * @return the target
+   */
+  static @NotNull ChangeSetTarget ofOrgStock() {
+    return new ChangeSetTarget(
+        ORG_STOCK, "orgStockChangeSet", "/" + ORG_STOCK + CHANGES, null, true);
   }
 
   /**
@@ -70,7 +85,8 @@ record ChangeSetTarget(
         LOADOUT_NOTES,
         LoadoutChangeSetLimits.NOTES_DEFINITION,
         MEMBER_LOADOUTS + "/" + loadoutId + NOTES + CHANGES,
-        loadoutId);
+        loadoutId,
+        false);
   }
 
   /**

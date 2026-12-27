@@ -57,11 +57,12 @@ class UserAccountMergeCoverageTest {
 
   @Autowired private UserAccountMergeService mergeService;
 
-  /** Member references stored as text, which no sweep of the schema can tell from other text. */
-  private static final List<String> KEPT_AS_TEXT =
+  /** Member references stored as text or in an array, which the sweep of the schema leaves out. */
+  private static final List<String> NAMED_BY_HAND =
       List.of(
           "blueprint_external_alias.created_by",
           "default_blueprint.created_by",
+          "exchange_job_order_fingerprint.announced_member_ids",
           "material_external_alias.created_by",
           "operation_payout_status.participant_key");
 
@@ -142,7 +143,7 @@ class UserAccountMergeCoverageTest {
                 JOIN pg_class rel ON rel.oid = att.attrelid
                 WHERE rel.relkind IN ('r', 'p') AND rel.relnamespace = 'public'::regnamespace
                   AND NOT att.attisdropped AND att.atttypid = 'uuid'::regtype
-                  AND att.attname ~ '(_by|_user_id|_member_id)$'
+                  AND att.attname ~ '(_by|(^|_)(user|member)_id)$'
                   AND NOT EXISTS (
                     SELECT 1 FROM pg_constraint con
                     WHERE con.conrelid = rel.oid AND con.contype = 'f'
@@ -150,7 +151,7 @@ class UserAccountMergeCoverageTest {
                 ORDER BY 1
                 """,
                 String.class));
-    inSchema.addAll(KEPT_AS_TEXT);
+    inSchema.addAll(NAMED_BY_HAND);
     inSchema.removeAll(NOT_A_MEMBER_REFERENCE);
 
     assertThat(inSchema)

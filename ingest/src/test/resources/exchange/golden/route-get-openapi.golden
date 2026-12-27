@@ -3,7 +3,7 @@ GET /exchange/v1/openapi.json
 === response
 200
 cache-control: max-age=3600, public
-content-length: 343111
+content-length: 343177
 content-security-policy: default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'
 content-type: application/json
 vary: Origin, Access-Control-Request-Method, Access-Control-Request-Headers
@@ -11,4 +11,4 @@ x-content-type-options: nosniff
 x-correlation-id: <correlation-id>
 x-frame-options: DENY
 x-xss-protection: 0
-sha-256 ff382c920ea722c8d51c11cab8b92dedeec66600801fbfd34c6ca34a6a81a79b
+sha-256 8e74b96b0f3f9d54cca904e0b6b426b961202a88b4a3817128975e40fa33b308

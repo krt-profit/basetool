@@ -202,6 +202,7 @@ and keep it for that session. Every read counts against the per-minute rate limi
 | `403 SCOPE_MISSING` | The token or the client lacks `exchange.hangar.read`, or `exchange.hangar.write` for a change set. |
 | `409 MASS_CHANGE_CONFIRMATION_REQUIRED` | The batch hides too many loaners; the member confirms it. |
 | `409 RELOCATION_PENDING` | An `update` names a loaner a pending relocation locks; nothing is written. |
+| `409 PESSIMISTIC_LOCK` | A patch change is being recorded right now; nothing is written. Retry the same request under the same key after a few seconds. |
 | `409 HANGAR_LOANERS_BUSY` | Another change, such as a catalogue update or a patch change, locks the member's ships and loaners; nothing is written. Retry the same request under the same key after a few seconds. |
 | `410 CURSOR_EXPIRED` | The cursor is older than the tombstones, or not one the server issued. |
 | `413 BATCH_TOO_LARGE` | More than 500 ops, or too large to hold for the member's confirmation. |

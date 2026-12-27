@@ -31,6 +31,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintStatProperty;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.CargoPurpose;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.kernel.Permissions;
@@ -130,7 +131,7 @@ class LoadoutSurfacesAgreeTest {
     final UUID factoryDrive = parts.item("Drive", "QuantumDrive", 1);
     final UUID grid = parts.item("Grid", "CargoGrid", 1);
     parts.shipPort(null, DRIVE, "QuantumDrive", 1, factoryDrive);
-    parts.shipPort(null, GRID, "CargoGrid", 1, grid);
+    parts.cargoPurpose(parts.shipPort(null, GRID, "CargoGrid", 1, grid), CargoPurpose.FREIGHT);
     parts.shipPort(null, SPARE_SHIELD, "Shield", 1, parts.shield);
     PartValueFixtures values = new PartValueFixtures(entityManager);
     values.gun(parts.gun, 10.0, 2.0, 600.0);

@@ -72,18 +72,20 @@ public class P4kBlueprintCategoryReconciler {
         continue;
       }
       P4kRowWriter writer = new P4kRowWriter(context, P4kKind.BLUEPRINT_CATEGORY, category);
-      writer.lead(
+      writer.leadKey(
+          P4kRowKey.CLASS_NAME,
           P4kReportColumns.CLASS_NAME,
-          row.getClassName(),
+          row,
+          BlueprintCategory::getClassName,
           category.className(),
-          row::setClassName,
-          Function.identity());
-      writer.lead(
+          row::setClassName);
+      writer.leadKey(
+          P4kRowKey.NAME,
           P4kReportColumns.NAME,
-          row.getName(),
+          row,
+          BlueprintCategory::getName,
           category.nameEn(),
-          row::setName,
-          Function.identity());
+          row::setName);
       writer.lead(
           P4kReportColumns.NAME_DE,
           row.getNameDe(),
@@ -108,7 +110,7 @@ public class P4kBlueprintCategoryReconciler {
    * @param guid the record's GUID
    * @param className the record's class name
    * @param context the run
-   * @return the saved category of an APPLY, empty in a preview and for one not created
+   * @return the created category (unsaved in a preview), empty for one not created
    */
   @NotNull
   private Optional<BlueprintCategory> create(
@@ -126,7 +128,9 @@ public class P4kBlueprintCategoryReconciler {
     }
     if (context.isApply()) {
       attest(row, category);
-      context.stamp(P4kKind.BLUEPRINT_CATEGORY, category, row, guid);
+    }
+    context.stamp(P4kKind.BLUEPRINT_CATEGORY, category, row, guid);
+    if (context.isApply()) {
       repository.save(row);
     }
     context.indexBlueprintCategory(guid, row);
@@ -134,7 +138,7 @@ public class P4kBlueprintCategoryReconciler {
     context
         .getReport()
         .ifUnreadable(P4kKind.BLUEPRINT_CATEGORY, category, P4kReportColumns.NAME, category.name());
-    return context.isApply() ? Optional.of(row) : Optional.empty();
+    return Optional.of(row);
   }
 
   /**

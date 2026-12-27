@@ -38,9 +38,9 @@ import tools.jackson.databind.JsonNode;
  *
  * <p>A port's {@code displayNameKey} is kept only as a localisation key of its port definition: a
  * key beginning with {@code @}, not a {@code @LOC…} placeholder, and not taken from an encrypted
- * vehicle implementation, whose {@code display_name} attribute holds raw names as often as keys. A
- * port's origin is the strictest of the cells it stores but its visibility, which keeps an origin
- * of its own (REQ-P4K-085).
+ * vehicle implementation, whose {@code display_name} attribute holds raw names as often as keys.
+ * Any other text of an open source cannot be used. A port's origin is the strictest of the cells it
+ * stores but its visibility, which keeps an origin of its own (REQ-P4K-085).
  */
 final class P4kReducedLoadouts {
 
@@ -143,7 +143,7 @@ final class P4kReducedLoadouts {
             : port.sourced(VISIBILITY, P4kReducedCells::sourcedText),
         port.texts("portTags"),
         port.texts("requiredTags"),
-        displayNameKey(port),
+        port.sourced(DISPLAY_NAME_KEY, P4kReducedLoadouts::displayNameKey).value(),
         port.sourced("itemGuid", P4kReducedCells::sourcedGuid),
         port.text("unresolved"),
         port.list(PORTS, P4kReducedLoadouts::port),
@@ -187,18 +187,20 @@ final class P4kReducedLoadouts {
   /**
    * Reads the localisation key of a port's definition.
    *
-   * @param port the port
-   * @return the key, or {@code null} for none, a placeholder and a value of a vehicle
-   *     implementation
+   * @param cell the cell of the key
+   * @return the key; none for a placeholder and for a text of an encrypted source, {@link
+   *     P4kGap#UNREADABLE} for any other text that is no key
    */
-  @Nullable
-  private static String displayNameKey(@NotNull P4kReducedEntry port) {
-    String key = port.text(DISPLAY_NAME_KEY);
-    if (key == null
-        || P4kReducedCells.encrypted(P4kReducedCells.child(port.cell(), DISPLAY_NAME_KEY))
-        || !key.startsWith(KEY_PREFIX)) {
-      return null;
-    }
-    return key.toLowerCase(Locale.ROOT).startsWith(PLACEHOLDER_PREFIX) ? null : key;
+  @NotNull
+  private static P4kSourced<String> displayNameKey(@Nullable JsonNode cell) {
+    P4kSourced<String> text = P4kReducedCells.sourcedText(cell);
+    return P4kReducedCells.encrypted(cell)
+        ? text.resolve(_ -> null)
+        : text.<String>map(key -> key.startsWith(KEY_PREFIX) ? key : null)
+            .resolve(key -> isPlaceholder(key) ? null : key);
+  }
+
+  private static boolean isPlaceholder(@NotNull String key) {
+    return key.toLowerCase(Locale.ROOT).startsWith(PLACEHOLDER_PREFIX);
   }
 }

@@ -289,7 +289,8 @@ class ExchangeLoadoutNoteControllerTest {
                 ExchangeLoadoutStage.KEY,
                 "loadout-notes",
                 "{\"loadoutId\":\"" + escort + "\",\"ops\":[" + deletes + "]}",
-                Instant.now()));
+                Instant.now(),
+                null));
 
     assertThat(confirmed.applied()).isEqualTo(2);
     assertThat(texts(escort)).isEmpty();

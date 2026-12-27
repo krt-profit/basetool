@@ -36,6 +36,7 @@ import de.greluc.krt.profit.basetool.ingest.contract.ExchangeSchemas;
 import de.greluc.krt.profit.basetool.ingest.gate.ExchangeRequestContext;
 import de.greluc.krt.profit.basetool.ingest.handoff.HandoffKind;
 import de.greluc.krt.profit.basetool.ingest.handoff.HandoffStagingService;
+import de.greluc.krt.profit.basetool.ingest.idempotency.ExchangeIdempotencyFilter;
 import de.greluc.krt.profit.basetool.ingest.observability.ExchangeRefusals;
 import de.greluc.krt.profit.basetool.ingest.registry.ExchangeUnavailableException;
 import de.greluc.krt.profit.basetool.ingest.relay.ExchangeRelay;
@@ -99,9 +100,6 @@ public class ExchangeChangeSetController {
           MEMBER_LOADOUTS, LoadoutChangeSetLimits.DEFINITION,
           MEMBER_REFINERY_ORDERS, "refineryOrderChangeSet");
 
-  /** The resource of the org stock's writes, which lie outside {@code /me}. */
-  private static final String ORG_STOCK = "org-stock";
-
   /** Seconds a client waits when the daily write quota cannot be counted. */
   private static final long QUOTA_UNAVAILABLE_RETRY_AFTER_SECONDS = 30;
 
@@ -159,7 +157,8 @@ public class ExchangeChangeSetController {
 
   /**
    * Books stock into and out of the pools of the member's Logistician units; every op counts
-   * against the daily write quota.
+   * against the daily write quota, and the backend keeps the request's key with the result, so a
+   * repeat after a lost answer books nothing again (REQ-XCH-045).
    *
    * @param body the change set
    * @param request the admitted request
@@ -173,12 +172,7 @@ public class ExchangeChangeSetController {
       @NotNull HttpServletRequest request,
       @Nullable @RequestHeader(value = HttpHeaders.ACCEPT_LANGUAGE, required = false)
           String acceptLanguage) {
-    return changes(
-        new ChangeSetTarget(ORG_STOCK, "orgStockChangeSet", "/org-stock/changes", null),
-        true,
-        body,
-        request,
-        acceptLanguage);
+    return changes(ChangeSetTarget.ofOrgStock(), true, body, request, acceptLanguage);
   }
 
   /**
@@ -273,10 +267,12 @@ public class ExchangeChangeSetController {
       return resent;
     }
     String path = ExchangeController.BACKEND + target.path();
+    String keptKey =
+        target.keyKept() ? request.getHeader(ExchangeIdempotencyFilter.IDEMPOTENCY_KEY) : null;
     ExchangeRelay.Result result =
         relayed.get("ops") instanceof ArrayNode ops && ops.size() > LARGE_CHANGE_SET_OPS
-            ? relay.forwardLarge(HttpMethod.POST, path, relayed, context, acceptLanguage)
-            : relay.forward(HttpMethod.POST, path, relayed, context, acceptLanguage);
+            ? relay.forwardLarge(HttpMethod.POST, path, relayed, context, acceptLanguage, keptKey)
+            : relay.forward(HttpMethod.POST, path, relayed, context, acceptLanguage, keptKey);
     if (ExchangeRefusals.RELAY_BUSY.equals(result.code())) {
       quotas.refundCounted(request);
     }
@@ -320,7 +316,7 @@ public class ExchangeChangeSetController {
   }
 
   /**
-   * Stages a change set the mass-change guard held back, stamped with the time it was staged,
+   * Stages a change set the mass-change guard held back with the time it was staged and its key,
    * records its digest so a byte-identical resend finds it, and answers where the member confirms
    * it.
    *
@@ -345,6 +341,7 @@ public class ExchangeChangeSetController {
     document.put("installationKey", context.keyThumbprint());
     document.put("resource", resource);
     document.put("stagedAt", Instant.now().toString());
+    document.put("idempotencyKey", request.getHeader(ExchangeIdempotencyFilter.IDEMPOTENCY_KEY));
     document.set("changeSet", body);
     String json = objectMapper.writeValueAsString(document);
     long bytes = stagingService.stagedBytes(HandoffKind.MASS_CHANGE, json);

@@ -425,6 +425,45 @@ class P4kFactoryPartImportTest {
   }
 
   @Test
+  void aPartTheRunCreatesAsAnItem_goesInThePreviewAsInTheApply() {
+    apply(P4kTestCatalogues.tree());
+
+    P4kImportResultDto preview = runs.preview(P4kTestCatalogues.fixtureBytes());
+    P4kImportResultDto applied = runs.apply(P4kTestCatalogues.fixtureBytes(), true);
+
+    assertThat(items.findByP4kUuid(BRACER)).isPresent();
+    assertThat(sweep(applied).known()).isEqualTo(3);
+    assertThat(sweep(applied).vanished()).isZero();
+    assertThat(sweep(preview)).isEqualTo(sweep(applied));
+  }
+
+  @Test
+  void aPartOnlyAnItemTheRunCreatesMounts_staysInThePreviewAsInTheApply() {
+    UUID gun = UUID.randomUUID();
+    UUID barrel = UUID.randomUUID();
+    ObjectNode root = P4kTestCatalogues.tree();
+    P4kItemsWithParts.playerItem(root, gun, "WeaponGun", 4);
+    P4kItemsWithParts.mounting(root, gun, List.of(barrel));
+    item(BRACER);
+    parts.saveAndFlush(P4kFactoryPartFacts.undefined(barrel));
+
+    P4kImportResultDto preview = runs.preview(P4kTestCatalogues.bytes(root));
+    P4kImportResultDto applied = runs.apply(P4kTestCatalogues.bytes(root), true);
+
+    assertThat(items.findByP4kUuid(gun)).isPresent();
+    assertThat(sweep(applied).known()).isEqualTo(1);
+    assertThat(sweep(applied).vanished()).isZero();
+    assertThat(sweep(preview)).isEqualTo(sweep(applied));
+  }
+
+  private static @NotNull P4kImportResultDto.Sweep sweep(@NotNull P4kImportResultDto result) {
+    return result.sweeps().stream()
+        .filter(sweep -> P4kCatalogue.FACTORY_PARTS.equals(sweep.dataset()))
+        .findFirst()
+        .orElseThrow();
+  }
+
+  @Test
   void aPreview_storesNothing() {
     runs.preview(P4kTestCatalogues.fixtureBytes());
 

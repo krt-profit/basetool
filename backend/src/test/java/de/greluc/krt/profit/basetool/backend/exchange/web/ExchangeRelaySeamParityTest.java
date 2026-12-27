@@ -472,6 +472,7 @@ class ExchangeRelaySeamParityTest {
             ExchangeProblemException.catalogVersionExpired().code(),
             ExchangeProblemException.catalogNotReady().code(),
             ExchangeProblemException.massChangeConfirmationRequired().code(),
+            ExchangeProblemException.idempotencyKeyReused().code(),
             ExchangeProblemException.jobOrderOpenOrderCap(new IllegalStateException("x")).code(),
             ExchangeProblemException.jobOrderDailyCreateCap(new IllegalStateException("x")).code());
     assertThat(passedThrough).containsAll(passed);

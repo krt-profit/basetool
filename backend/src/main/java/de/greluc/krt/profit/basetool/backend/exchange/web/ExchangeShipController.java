@@ -102,9 +102,9 @@ public class ExchangeShipController {
   @ApiResponse(
       responseCode = "409",
       description =
-          "The member must confirm the batch (MASS_CHANGE_CONFIRMATION_REQUIRED), or another"
-              + " change locks the member's ships and loaners and nothing was written"
-              + " (HANGAR_LOANERS_BUSY)")
+          "The member must confirm the batch (MASS_CHANGE_CONFIRMATION_REQUIRED), a patch"
+              + " change is being recorded (PESSIMISTIC_LOCK), or another change locks the"
+              + " member's ships and loaners (HANGAR_LOANERS_BUSY); nothing was written")
   public ResponseEntity<ExchangeChangeResultDto> shipChanges(
       @NotNull @Valid @RequestBody ExchangeShipChangeSet changeSet,
       @NotNull Authentication authentication) {

@@ -23,6 +23,7 @@ import static java.util.Map.entry;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.CargoPurpose;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kPortEditability;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kPortVisibility;
@@ -86,6 +87,14 @@ class LoadoutTreeDigestTest {
           entry("itemUnresolved", port -> port.setItemUnresolved(true)),
           entry("gameItemId", port -> port.setGameItemId(UUID.randomUUID())),
           entry("p4kValueOrigin", port -> port.setP4kValueOrigin(P4kValueOrigin.ENCRYPTED)));
+
+  /** A change of each field only a ship's port has. */
+  private static final Map<String, Consumer<ShipTypeLoadoutPort>> SHIP_CHANGES =
+      Map.of(
+          "cargoPurpose",
+          port -> port.setCargoPurpose(CargoPurpose.CRAFTING),
+          "cargoPurposeValueOrigin",
+          port -> port.setCargoPurposeValueOrigin(P4kValueOrigin.UNENCRYPTED));
 
   /** The default item of the nested port. */
   private static final UUID ITEM_GUID = UUID.fromString("df89e9ca-8a11-477c-8abd-f4837a277dbe");
@@ -236,6 +245,7 @@ class LoadoutTreeDigestTest {
   @Test
   void everyFieldOfAShipPortIsCoveredOrDeliberatelyLeftOut() {
     Set<String> known = new HashSet<>(CHANGES.keySet());
+    known.addAll(SHIP_CHANGES.keySet());
     known.addAll(LEFT_OUT);
 
     assertThat(fields(ShipTypeLoadoutPort.class)).isEqualTo(known);
@@ -255,6 +265,12 @@ class LoadoutTreeDigestTest {
   void aChangeOfACoveredFieldChangesTheDigest(String field) {
     assertThat(digest(CHANGES.get(field))).isNotEqualTo(digest(_ -> {}));
     assertThat(itemDigest(CHANGES.get(field))).isNotEqualTo(itemDigest(_ -> {}));
+  }
+
+  @Test
+  void aChangeOfAFieldOnlyShipPortsHaveChangesTheDigest() {
+    assertThat(SHIP_CHANGES.values())
+        .allSatisfy(change -> assertThat(digest(change)).isNotEqualTo(digest(_ -> {})));
   }
 
   @Test

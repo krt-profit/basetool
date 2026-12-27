@@ -35,7 +35,7 @@ import org.jetbrains.annotations.Nullable;
  * @param missiles the damage of every mounted missile, or {@code null} without one
  * @param quantumSpeed the speed of the quantum drive in metres per second, or {@code null} without
  *     a drive or when it is unknown
- * @param cargo the installed cargo in SCU, or {@code null} without a grid
+ * @param cargo the normal cargo hold in SCU, or {@code null} without a grid
  */
 public record KeyValuesDto(
     @Nullable LoadoutSumDto<NominalProjectile.Channels> nominalDps,

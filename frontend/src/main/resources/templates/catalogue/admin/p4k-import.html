@@ -23,7 +23,7 @@
             <h2 id="krt-p4k-upload-title" class="card-title" th:text="#{admin.p4kImport.upload.title}">Katalog hochladen</h2>
         </div>
         <p th:text="#{admin.p4kImport.intro}">Der Katalog wird im Hintergrund analysiert.</p>
-        <p class="form-hint" th:text="#{admin.p4kImport.upload.hint}">Nur reduzierte LIVE-Kataloge von p4kx 0.5.6 oder neuer.</p>
+        <p class="form-hint" th:text="#{admin.p4kImport.upload.hint}">Nur reduzierte LIVE-Kataloge von p4kx 0.5.7 oder neuer.</p>
 
         <div class="cluster">
             <input type="file" id="krt-p4k-file" accept=".json,.gz,.zst,application/json,application/gzip,application/zstd" hidden>
@@ -115,7 +115,7 @@
                 </div>
             </div>
             <div class="krt-modal-foot">
-                <button type="button" id="krt-p4k-apply-cancel" class="btn btn-ghost"
+                <button type="button" id="krt-p4k-apply-cancel" class="btn btn-ghost" autofocus
                         th:text="#{admin.p4kImport.apply.panel.cancel}">Abbrechen</button>
                 <button type="button" id="krt-p4k-apply-confirm" class="btn btn--cta"
                         th:text="#{admin.p4kImport.apply.panel.confirm}">Jetzt anwenden</button>
@@ -438,6 +438,7 @@
         'pledgesRevision': /*[[#{admin.p4kImport.runs.pledges.revision}]]*/ 'revision {0}',
         'sweepCounts': /*[[#{admin.p4kImport.report.sweepCounts}]]*/ '{0} of {1}',
         'loadoutIssues': /*[[#{admin.p4kImport.report.loadoutIssues}]]*/ '{0} unresolved ports; issues: {1}',
+        'blueprintConflict': /*[[#{admin.p4kImport.blueprintConflict}]]*/ 'Item: {0} · Other blueprints: {1}',
         'conceptContradiction': /*[[#{admin.p4kImport.conceptContradiction}]]*/ 'Sources: {0} · Setting: {1}',
         'status.FLIGHT_READY': /*[[#{catalogue.typeStatus.FLIGHT_READY}]]*/ 'Flight ready',
         'status.CONCEPT_SHIP': /*[[#{catalogue.typeStatus.CONCEPT_SHIP}]]*/ 'Concept ship',
@@ -567,6 +568,7 @@
         'type.REAPPEARED': /*[[#{admin.p4kImport.change.REAPPEARED}]]*/ 'REAPPEARED',
         'type.UNMATCHED': /*[[#{admin.p4kImport.change.UNMATCHED}]]*/ 'UNMATCHED',
         'type.COVERED': /*[[#{admin.p4kImport.change.COVERED}]]*/ 'COVERED',
+        'type.BLUEPRINT_CONFLICT': /*[[#{admin.p4kImport.change.BLUEPRINT_CONFLICT}]]*/ 'BLUEPRINT_CONFLICT',
         'type.MERGED': /*[[#{admin.p4kImport.change.MERGED}]]*/ 'MERGED',
         'type.REVIEW': /*[[#{admin.p4kImport.change.REVIEW}]]*/ 'REVIEW',
         'type.IDENTITY_MISMATCH': /*[[#{admin.p4kImport.change.IDENTITY_MISMATCH}]]*/ 'IDENTITY_MISMATCH',

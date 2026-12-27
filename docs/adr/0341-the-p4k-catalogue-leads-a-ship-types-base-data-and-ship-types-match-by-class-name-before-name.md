@@ -1,7 +1,7 @@
 # ADR-0341 — The P4K catalogue leads a ship type's base data and ship types match by class name before name
 
 - **Status:** Accepted — Amendment 1 takes the cargo completeness from p4kx; Amendment 2 derives
-  the fuel capacity from the default loadout
+  the fuel capacity from the default loadout; Amendment 3 takes the freight alone as the cargo
 - **Date:** 2026-11-05
 - **Deciders:** @greluc
 - **Related:** the P4K catalogue spec (REQ-P4K-031, REQ-P4K-032), [`docs/specs/p4k-catalogue.md`](../specs/p4k-catalogue.md) ·
@@ -105,3 +105,24 @@ no total per ship. The decision adds:
 Considered and rejected: keeping UEX as a fallback, because its few values do not share a unit
 with the P4K sums; counting external tanks, because a refuelling ship would then show the fuel it
 carries for others as its own range.
+
+## Amendment 3 (2026-12-24) — the cargo is the complete freight, the installed total stands beside it
+
+The cargo total of p4kx covers every mounted grid, the storage of workbenches and fabricators
+included: 14 SCU for the Clipper, whose hold takes 12. From p4kx 0.5.7 on the reduced catalogue
+states each ship's freight, crafting and mining storage apart and the purpose of every mounted grid.
+Amendment 1's decision 2 is replaced:
+
+2. **Cargo.** The P4K leads `scu` with the complete freight only. Crafting, mining and the installed
+   total are stored in columns of their own and are never a planning capacity. An incomplete or
+   missing role changes no stored value of it, and nothing is added up from the mounts.
+9. **An installed total stored as cargo is recognised by value.** Earlier imports wrote the total
+   into `scu`. While the freight has never been confirmed and `scu` equals `installed_scu`, the
+   capacity is unknown: `ShipType.cargoCapacityScu()` returns nothing, and UEX may write its value.
+10. **A purpose belongs to the mount.** It is stored on the ship's loadout port, because one grid item
+    may serve two purposes; container sizes count the freight mounts only.
+
+Considered and rejected: clearing `scu` of every ship in the migration, because the values UEX and the
+P4K confirmed would go with the wrong ones; a source marker beside `scu`, because the stored rows have
+none and the comparison settles them with the first import; falling back to the installed total marked
+as estimated, because a route would then load cargo that does not fit.

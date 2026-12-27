@@ -37,6 +37,7 @@ import de.greluc.krt.profit.basetool.backend.kernel.AppProblemProperties;
 import de.greluc.krt.profit.basetool.backend.kernel.ErrorDisclosurePolicy;
 import de.greluc.krt.profit.basetool.backend.kernel.ProblemResponseFactory;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.LeadershipSeatRequiresKrtMemberException;
+import de.greluc.krt.profit.basetool.backend.patchchange.api.PatchChangeHistoryBusyException;
 import de.greluc.krt.profit.basetool.backend.platform.api.GlobalExceptionHandler;
 import de.greluc.krt.profit.basetool.backend.refinery.api.MissionParticipantRequiredException;
 import de.greluc.krt.profit.basetool.backend.scope.api.OwnerOrgUnitRequiredException;
@@ -214,6 +215,17 @@ class DomainProblemContractTest {
             "problem.exchange_undo_running",
             "problem.exchange_undo_running.detail",
             "Exchange undo running",
+            null,
+            Map.of(),
+            false),
+        new Expected(
+            new PatchChangeHistoryBusyException(new IllegalStateException("lock timeout")),
+            HttpStatus.CONFLICT,
+            "PESSIMISTIC_LOCK",
+            "pessimistic-lock",
+            "problem.pessimistic_lock",
+            "error.patch_change.history_busy",
+            "Patch-change history busy",
             null,
             Map.of(),
             false),

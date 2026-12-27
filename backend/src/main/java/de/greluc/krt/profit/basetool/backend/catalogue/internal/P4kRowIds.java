@@ -35,13 +35,16 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * The rows of one kind by P4K GUID, for the catalogue's references between kinds (paint ships,
- * loadout ports): every row that holds a GUID, overlaid with the rows the run matched, so a preview
- * resolves a match it has not written.
+ * loadout ports): every row that holds a GUID, overlaid with the rows the run matched or created,
+ * so a preview resolves a match it has not written and a row it would create (REQ-P4K-007).
  */
 final class P4kRowIds {
 
   /** The row id per P4K GUID. */
   private final Map<UUID, UUID> idByGuid;
+
+  /** The P4K GUID per row id. */
+  private final Map<UUID, UUID> guidById = new HashMap<>();
 
   /** The ids of the rows that carry an earlier sweep's stamp and that the run does not match. */
   private final Set<UUID> stillStamped;
@@ -55,6 +58,7 @@ final class P4kRowIds {
   private P4kRowIds(@NotNull Map<UUID, UUID> idByGuid, @NotNull Set<UUID> stillStamped) {
     this.idByGuid = idByGuid;
     this.stillStamped = stillStamped;
+    idByGuid.forEach((guid, id) -> guidById.put(id, guid));
   }
 
   /**
@@ -96,9 +100,7 @@ final class P4kRowIds {
             .map(P4kKeyedRow::getId)
             .filter(Objects::nonNull)
             .collect(Collectors.toUnmodifiableSet());
-    entityManager
-        .createQuery(P4kSweepTarget.of(kind).knownRowsQuery(), P4kKnownRow.class)
-        .getResultList()
+    P4kKnownRows.read(entityManager, P4kSweepTarget.of(kind).knownRowsQuery(), kind, context)
         .stream()
         .filter(row -> !updatedRows.contains(row.id()))
         .forEach(row -> {
@@ -107,12 +109,15 @@ final class P4kRowIds {
             stillStamped.add(row.id());
           }
         });
-    for (Map.Entry<UUID, P4kKeyedRow> entry : stamped.entrySet()) {
-      UUID id = entry.getValue().getId();
-      if (id != null) {
-        idByGuid.put(entry.getKey(), id);
+    stamped.forEach((guid, row) -> {
+      UUID id = row.getId();
+      if (id == null && !context.isApply()) {
+        id = context.p4kUuid(kind, row);
       }
-    }
+      if (id != null) {
+        idByGuid.put(guid, id);
+      }
+    });
     return new P4kRowIds(idByGuid, stillStamped);
   }
 
@@ -120,12 +125,24 @@ final class P4kRowIds {
    * Returns the row of a GUID.
    *
    * @param guid the GUID text, or {@code null}
-   * @return the row id, or {@code null} when no row holds the GUID
+   * @return the row id, the P4K GUID for a row a preview would create, or {@code null} when no row
+   *     holds the GUID
    */
   @Nullable
   UUID id(@Nullable String guid) {
     UUID parsed = P4kGuids.parse(guid);
     return parsed == null ? null : idByGuid.get(parsed);
+  }
+
+  /**
+   * Names a row for the report, in a preview as in an APPLY.
+   *
+   * @param id the row id
+   * @return the row's P4K GUID, or the id of a row that holds none
+   */
+  @NotNull
+  String label(@NotNull UUID id) {
+    return guidById.getOrDefault(id, id).toString();
   }
 
   /**

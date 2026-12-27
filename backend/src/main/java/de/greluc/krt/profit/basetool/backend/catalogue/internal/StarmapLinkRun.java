@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -180,6 +181,28 @@ final class StarmapLinkRun {
       linked.put(row, link);
       linkByRow.put(row.id(), link);
     }
+  }
+
+  /**
+   * Groups terminals by the object of their place after the run: the one a terminal links to, else
+   * that of its nearest linked UEX parent (REQ-P4K-043).
+   *
+   * @param terminals the terminals; every row must be recorded
+   * @return the terminals by the object's GUID; a terminal without a linked place is left out
+   */
+  @NotNull
+  @Unmodifiable
+  Map<UUID, List<StarmapPlaceRow>> terminalsByPlace(@NotNull List<StarmapPlaceRow> terminals) {
+    Map<StarmapPlaceKind, Map<String, UUID>> links = linked.byKind();
+    Map<UUID, List<StarmapPlaceRow>> byPlace = new HashMap<>();
+    for (StarmapPlaceRow terminal : terminals) {
+      UUID own = linkOf(terminal.id());
+      UUID place = own == null ? terminal.nearestLinkedParent(links) : own;
+      if (place != null) {
+        byPlace.computeIfAbsent(place, _ -> new ArrayList<>()).add(terminal);
+      }
+    }
+    return Map.copyOf(byPlace);
   }
 
   /**

@@ -163,7 +163,7 @@ class ExchangeRefineryOrderRouteTest {
 
   @Test
   void aChangeSetIsRelayedWithTheWriteCapabilityAndItsAnswerPassesTheContract() throws Exception {
-    when(relay.forward(eq(HttpMethod.POST), eq(BACKEND_CHANGES), any(), any(), any()))
+    when(relay.forward(eq(HttpMethod.POST), eq(BACKEND_CHANGES), any(), any(), any(), any()))
         .thenReturn(ok(example("change-result/valid/refinery-orders.json")));
 
     post(example("change-set--refineryOrderChangeSet/valid/create-then-update-by-client-key.json"))
@@ -173,19 +173,19 @@ class ExchangeRefineryOrderRouteTest {
         .andExpect(jsonPath("$.orders[1].goods[0]").value("7d8e9f0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a"))
         .andExpect(jsonPath("$.orders[1].versions.gameData").value(10));
 
-    verify(relay).forward(eq(HttpMethod.POST), eq(BACKEND_CHANGES), any(), any(), any());
+    verify(relay).forward(eq(HttpMethod.POST), eq(BACKEND_CHANGES), any(), any(), any(), any());
   }
 
   @Test
   void aPickupWithoutStoreLinesIsRelayedWithTheWriteCapabilityAlone() throws Exception {
     grant(Set.of("exchange.connect", "exchange.refinery.read", "exchange.refinery.write"));
-    when(relay.forward(eq(HttpMethod.POST), eq(BACKEND_CHANGES), any(), any(), any()))
+    when(relay.forward(eq(HttpMethod.POST), eq(BACKEND_CHANGES), any(), any(), any(), any()))
         .thenReturn(ok(RESULT));
 
     post(example("change-set--refineryOrderChangeSet/valid/pickup.json"))
         .andExpect(status().isOk());
 
-    verify(relay).forward(eq(HttpMethod.POST), eq(BACKEND_CHANGES), any(), any(), any());
+    verify(relay).forward(eq(HttpMethod.POST), eq(BACKEND_CHANGES), any(), any(), any(), any());
   }
 
   @Test
@@ -196,19 +196,19 @@ class ExchangeRefineryOrderRouteTest {
         .andExpect(status().isForbidden())
         .andExpect(jsonPath("$.code").value("SCOPE_MISSING"));
 
-    verify(relay, never()).forward(any(), anyString(), any(), any(), any());
+    verify(relay, never()).forward(any(), anyString(), any(), any(), any(), any());
     verify(quotas, never()).countWrite(anyString(), anyString());
   }
 
   @Test
   void aPickupWithStoreLinesPassesTheSchemaAndIsRelayed() throws Exception {
-    when(relay.forward(eq(HttpMethod.POST), eq(BACKEND_CHANGES), any(), any(), any()))
+    when(relay.forward(eq(HttpMethod.POST), eq(BACKEND_CHANGES), any(), any(), any(), any()))
         .thenReturn(ok(RESULT));
 
     post(example("change-set--refineryOrderChangeSet/valid/pickup-with-store-lines.json"))
         .andExpect(status().isOk());
 
-    verify(relay).forward(eq(HttpMethod.POST), eq(BACKEND_CHANGES), any(), any(), any());
+    verify(relay).forward(eq(HttpMethod.POST), eq(BACKEND_CHANGES), any(), any(), any(), any());
   }
 
   @Test
@@ -255,19 +255,19 @@ class ExchangeRefineryOrderRouteTest {
 
   @Test
   void aCancelAndADeleteAreRelayedWithTheWriteCapability() throws Exception {
-    when(relay.forward(eq(HttpMethod.POST), eq(BACKEND_CHANGES), any(), any(), any()))
+    when(relay.forward(eq(HttpMethod.POST), eq(BACKEND_CHANGES), any(), any(), any(), any()))
         .thenReturn(ok(RESULT));
 
     post(example("change-set--refineryOrderChangeSet/valid/cancel-and-delete.json"))
         .andExpect(status().isOk());
 
-    verify(relay).forward(eq(HttpMethod.POST), eq(BACKEND_CHANGES), any(), any(), any());
+    verify(relay).forward(eq(HttpMethod.POST), eq(BACKEND_CHANGES), any(), any(), any(), any());
   }
 
   @Test
   void aPessimisticLockIsNotReplayedSoTheRetryUnderTheSameKeyReachesTheBackend() throws Exception {
     ExchangeTestSupport.storeAnswersInMemory(idempotency);
-    when(relay.forward(eq(HttpMethod.POST), eq(BACKEND_CHANGES), any(), any(), any()))
+    when(relay.forward(eq(HttpMethod.POST), eq(BACKEND_CHANGES), any(), any(), any(), any()))
         .thenReturn(
             new ExchangeRelay.Result(
                 HttpStatus.CONFLICT.value(), null, "PESSIMISTIC_LOCK", "Retry the change set."))
@@ -283,13 +283,14 @@ class ExchangeRefineryOrderRouteTest {
         .andExpect(header().doesNotExist(ExchangeIdempotencyFilter.REPLAYED))
         .andExpect(jsonPath("$.applied").value(3));
 
-    verify(relay, times(2)).forward(eq(HttpMethod.POST), eq(BACKEND_CHANGES), any(), any(), any());
+    verify(relay, times(2))
+        .forward(eq(HttpMethod.POST), eq(BACKEND_CHANGES), any(), any(), any(), any());
     verify(idempotency, times(1)).store(anyString(), any());
   }
 
   @Test
   void aChangeSetCountsOnceAgainstTheWriteQuotaWhateverItsOpCount() throws Exception {
-    when(relay.forward(any(), anyString(), any(), any(), any())).thenReturn(ok(RESULT));
+    when(relay.forward(any(), anyString(), any(), any(), any(), any())).thenReturn(ok(RESULT));
 
     post(example("change-set--refineryOrderChangeSet/valid/create-then-update-by-client-key.json"))
         .andExpect(status().isOk());
@@ -316,7 +317,7 @@ class ExchangeRefineryOrderRouteTest {
           .andExpect(jsonPath("$.code").value("SCHEMA_INVALID"));
     }
 
-    verify(relay, never()).forward(any(), anyString(), any(), any(), any());
+    verify(relay, never()).forward(any(), anyString(), any(), any(), any(), any());
   }
 
   /**

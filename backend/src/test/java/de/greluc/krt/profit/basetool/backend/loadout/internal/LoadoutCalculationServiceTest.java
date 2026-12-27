@@ -31,6 +31,7 @@ import static org.assertj.core.api.Assertions.within;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Blueprint;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintStatProperty;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.CargoPurpose;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.DamageByType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.FlightValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
@@ -633,14 +634,16 @@ class LoadoutCalculationServiceTest {
         List.of("FlightController"),
         "FlightController",
         "{\"stats\": {}, \"facts\": {}, \"fireModes\": [], \"flight\": {\"scmSpeed\": 212.0}}");
-    parts.factoryPart(
-        "hold",
-        List.of("Cargo"),
-        "CargoGrid",
-        """
-        {"stats": {}, "facts": {}, "fireModes": [],
-         "cargoGrid": {"capacityScu": 24.0, "miningOnly": false}}
-        """);
+    parts.cargoPurpose(
+        parts.factoryPart(
+            "hold",
+            List.of("Cargo"),
+            "CargoGrid",
+            """
+            {"stats": {}, "facts": {}, "fireModes": [],
+             "cargoGrid": {"capacityScu": 24.0, "miningOnly": false}}
+            """),
+        CargoPurpose.FREIGHT);
     parts.factoryPart("door", List.of("Door"), "Door", NO_VALUES);
     parts.factoryPart("crate", List.of("Cargo"), "Cargo", NO_VALUES);
 
@@ -716,7 +719,7 @@ class LoadoutCalculationServiceTest {
 
   @Test
   void aGridTheExportDoesNotDefine_isNamed_andAPartThatIsNoGridIsNot() {
-    grid("bay", 24.0, false);
+    grid("bay", 24.0, false, CargoPurpose.FREIGHT);
     parts.factoryPart("crate", List.of("Cargo"), "Cargo", NO_VALUES);
     parts.factoryPart("hold", List.of("Cargo"), null, NO_VALUES);
 
@@ -727,14 +730,16 @@ class LoadoutCalculationServiceTest {
   }
 
   @Test
-  void aMiningOnlyGrid_doesNotCount_andAnUnstatedOneIsNamed() {
-    grid("bay", 24.0, false);
-    grid("ore_pod", 32.0, true);
+  void onlyTheFreightHoldCounts_andAGridOfUnstatedUseIsNamed() {
+    grid("bay", 24.0, false, CargoPurpose.FREIGHT);
+    grid("workbench", 2.0, false, CargoPurpose.CRAFTING);
+    grid("ore_pod", 32.0, false, CargoPurpose.MINING);
+    grid("old_ore_pod", 32.0, true, null);
 
     assertThat(calculate().values().resources().cargo())
         .isEqualTo(new LoadoutSumDto<>(SumState.COMPLETE, 24.0, List.of(), List.of()));
 
-    grid("side_bay", 8.0, null);
+    grid("side_bay", 8.0, false, null);
 
     LoadoutSumDto<Double> cargo = calculate().values().resources().cargo();
     assertThat(cargo.state()).isEqualTo(SumState.PARTIAL);
@@ -949,10 +954,17 @@ class LoadoutCalculationServiceTest {
     parts.shipPort(null, port, "PowerPlant", 1, plant);
   }
 
-  private void grid(@NotNull String port, double scu, @Nullable Boolean miningOnly) {
+  private void grid(
+      @NotNull String port,
+      double scu,
+      @Nullable Boolean miningOnly,
+      @Nullable CargoPurpose purpose) {
     UUID grid = parts.item(port, "CargoGrid", 1);
     values.grid(grid, scu, miningOnly);
-    parts.shipPort(null, port, "CargoGrid", 1, grid);
+    UUID stored = parts.shipPort(null, port, "CargoGrid", 1, grid);
+    if (purpose != null) {
+      parts.cargoPurpose(stored, purpose);
+    }
   }
 
   private @NotNull Blueprint recipe(@NotNull UUID item, @NotNull BlueprintStatProperty property) {
