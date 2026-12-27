@@ -31,11 +31,14 @@ import org.jetbrains.annotations.Nullable;
  * @param placeId the starmap object
  * @param terminalKind the kind of the shown terminal that trades it there, or {@code null} for a
  *     shop without one
- * @param price the price in aUEC, or {@code null} when it is unknown
+ * @param price the price in aUEC the offer counts with, or {@code null} when it is unknown: a
+ *     commodity's expected price (REQ-DATA-030), an item's last reported price
+ * @param lastPrice the last reported price in aUEC, or {@code null} when it is unknown
  * @param reportedAt when UEX's data was reported, or {@code null} when unknown
  */
 public record MapOffer(
     @NotNull UUID placeId,
     @Nullable MapTerminalKind terminalKind,
     @Nullable BigDecimal price,
+    @Nullable BigDecimal lastPrice,
     @Nullable Instant reportedAt) {}

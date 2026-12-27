@@ -62,6 +62,8 @@
             </div>
         </div>
 
+        <p class="md-kpi-hint" data-testid="kpi-price-hint" th:text="#{materials.detail.kpi.hint}">Bester Verkauf, bester Einkauf und Ø Verkauf rechnen mit dem UEX-Durchschnittspreis je Terminal.</p>
+
         <section class="card" th:if="${material.miningData != null}" th:with="mining=${material.miningData}"
                  data-testid="material-wiki-mining">
             <h2 class="section-title" th:text="#{catalogue.mining.title}">Mining and cargo</h2>

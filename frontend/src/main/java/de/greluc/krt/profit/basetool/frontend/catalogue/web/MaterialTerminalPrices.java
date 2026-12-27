@@ -43,7 +43,8 @@ import org.springframework.context.i18n.LocaleContextHolder;
 /**
  * The terminal table and the price figures of the material detail page: each terminal's prices with
  * its location, planet tint and UEX update age, sorted by sale price, and the best sale, best
- * purchase and average sale across them.
+ * purchase and average sale across them. The table shows the last reported prices, the figures
+ * compute with each terminal's expected price (REQ-DATA-030).
  */
 public final class MaterialTerminalPrices {
 
@@ -61,6 +62,10 @@ public final class MaterialTerminalPrices {
 
   /** Age beyond which a price counts as stale on UEX (REQ-UI-015). */
   static final Duration STALE_AFTER = Duration.ofDays(7);
+
+  /** Orders rows by terminal name, case-insensitively. */
+  private static final Comparator<Row> BY_TERMINAL_NAME =
+      Comparator.comparing(Row::terminalName, String.CASE_INSENSITIVE_ORDER);
 
   /** Utility class — not instantiable. */
   private MaterialTerminalPrices() {}
@@ -111,8 +116,12 @@ public final class MaterialTerminalPrices {
    * @param location planet (or star system) and the city, station or outpost, or {@code null} when
    *     the terminal is not in the price matrix
    * @param planetCssClass the planet tint class from {@link PlanetColorResolver}
-   * @param priceBuy the purchase price per SCU, or {@code null} when the terminal sells none
-   * @param priceSell the sale price per SCU, or {@code null} when the terminal buys none
+   * @param priceBuy the last reported purchase price per SCU, or {@code null} when the terminal
+   *     sells none
+   * @param priceSell the last reported sale price per SCU, or {@code null} when the terminal buys
+   *     none
+   * @param expectedBuy the purchase price per SCU the figures compute with, or {@code null}
+   * @param expectedSell the sale price per SCU the figures compute with, or {@code null}
    * @param uexAge how long ago UEX last updated the terminal's price, or {@code null} when unknown
    * @param uexStale whether that update is older than {@link #STALE_AFTER}
    * @param averages UEX's running averages of the row
@@ -126,6 +135,8 @@ public final class MaterialTerminalPrices {
       @NotNull String planetCssClass,
       @Nullable BigDecimal priceBuy,
       @Nullable BigDecimal priceSell,
+      @Nullable BigDecimal expectedBuy,
+      @Nullable BigDecimal expectedSell,
       @Nullable UexAge uexAge,
       boolean uexStale,
       @NotNull Averages averages,
@@ -180,7 +191,7 @@ public final class MaterialTerminalPrices {
   }
 
   /**
-   * The four price figures above the table.
+   * The price figures above the table, computed from the expected prices.
    *
    * @param bestSell the highest sale price, or {@code null} when no terminal buys the material
    * @param bestSellTerminal the terminal paying {@code bestSell}, or {@code null}
@@ -265,6 +276,8 @@ public final class MaterialTerminalPrices {
                   : PlanetColorResolver.cssClassFor(item.starSystemName(), item.planetName()),
               positive(price.priceBuy()),
               positive(price.priceSell()),
+              price.expectedPriceBuy(),
+              price.expectedPriceSell(),
               UexAge.of(updatedAt, now),
               updatedAt != null && Duration.between(updatedAt, now).compareTo(STALE_AFTER) > 0,
               new Averages(
@@ -278,7 +291,7 @@ public final class MaterialTerminalPrices {
     rows.sort(
         Comparator.comparing(
                 Row::priceSell, Comparator.nullsLast(Comparator.<BigDecimal>reverseOrder()))
-            .thenComparing(Row::terminalName, String.CASE_INSENSITIVE_ORDER));
+            .thenComparing(BY_TERMINAL_NAME));
     return List.copyOf(rows);
   }
 
@@ -301,7 +314,8 @@ public final class MaterialTerminalPrices {
   }
 
   /**
-   * Picks the best sale, the best purchase and the average sale across the rows.
+   * Picks the best sale, the best purchase and the average sale across the rows, the terminal first
+   * by name on a tie.
    *
    * @param rows the table rows
    * @return the figures; all prices {@code null} when no row carries one
@@ -314,8 +328,8 @@ public final class MaterialTerminalPrices {
     String bestBuyTerminal = null;
     BigDecimal sellTotal = BigDecimal.ZERO;
     int sellCount = 0;
-    for (Row row : rows) {
-      BigDecimal sell = row.priceSell();
+    for (Row row : rows.stream().sorted(BY_TERMINAL_NAME).toList()) {
+      BigDecimal sell = row.expectedSell();
       if (sell != null) {
         sellTotal = sellTotal.add(sell);
         sellCount++;
@@ -324,7 +338,7 @@ public final class MaterialTerminalPrices {
           bestSellTerminal = row.terminalName();
         }
       }
-      BigDecimal buy = row.priceBuy();
+      BigDecimal buy = row.expectedBuy();
       if (buy != null && (bestBuy == null || buy.compareTo(bestBuy) < 0)) {
         bestBuy = buy;
         bestBuyTerminal = row.terminalName();

@@ -37,8 +37,8 @@ import org.jetbrains.annotations.Nullable;
  * @param isIllegal whether the material is contraband
  * @param isVolatileQt whether the material decays during quantum travel
  * @param isVolatileTime whether the material decays over time
- * @param minPriceBuy the lowest positive buy price, or {@code null}
- * @param maxPriceSell the highest positive sell price, or {@code null}
+ * @param minPriceBuy the lowest expected buy price, or {@code null}
+ * @param maxPriceSell the highest expected sell price, or {@code null}
  * @param nameDe the material's German name, or {@code null} (REQ-P4K-023)
  */
 @DtoMirror
@@ -62,8 +62,8 @@ public record MaterialPriceOverviewDto(
    * @param isIllegal whether the material is contraband
    * @param isVolatileQt whether the material decays during quantum travel
    * @param isVolatileTime whether the material decays over time
-   * @param minPriceBuy the lowest positive buy price, or {@code null}
-   * @param maxPriceSell the highest positive sell price, or {@code null}
+   * @param minPriceBuy the lowest expected buy price, or {@code null}
+   * @param maxPriceSell the highest expected sell price, or {@code null}
    */
   public MaterialPriceOverviewDto(
       UUID id,

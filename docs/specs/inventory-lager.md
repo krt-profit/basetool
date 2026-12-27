@@ -2085,9 +2085,10 @@ use.
 The material view of "Mein Lager" (`/inventory?storage=my`) shows what the listed materials would
 fetch at the terminals: a quiet extra beside the Lager's job, which stays managing stock.
 
-- **Terminals.** A material's sale prices are its current positive UEX `priceSell` values at the
-  non-hidden terminals: the terminal set of the material overview's „Bester Verkauf", the material
-  page's terminal table and its figures. The current price, not UEX's running average. Quality does
+- **Terminals.** A material's sale prices are those of the non-hidden terminals with a positive last
+  reported UEX `priceSell`: the terminal set of the price overview's best sale, the material page's
+  terminal table and its figures. Each terminal enters with its expected price, UEX's average or the
+  last reported price without one (REQ-DATA-030); decided by the owner on 2026-12-27. Quality does
   not enter (UEX carries one price per terminal), nor does a terminal's demand limit, so every
   figure is an estimate (`≈`).
 - **Price basis in the profile.** Each member chooses in the profile (section „Verkaufswert im
@@ -2113,8 +2114,9 @@ fetch at the terminals: a quiet extra beside the Lager's job, which stays managi
   whole listing.
 - **Value line.** A group row with a positive value shows it as a dimmed second line under the
   amount (`.tree-value`, right-aligned and tabular like the amount). Its tooltip names the basis,
-  the price per SCU, the terminal or the number of terminals, the stolen amount left out, and that
-  the basis can be switched in the profile. Stack and entry rows show none.
+  the price per SCU, the terminal or the number of terminals, which price counts per terminal, the
+  stolen amount left out, and that the basis can be switched in the profile. Stack and entry rows
+  show none.
 - **Sum row.** A sum row closes the material tree (`.tree-row--total`) when at least one shown
   group has a positive value: „Geschätzter Verkaufswert" with a `?` hint, and the same text as the
   total's tooltip, that explains the rule of the chosen basis and where to switch it; the notes „N
@@ -2138,13 +2140,14 @@ fetch at the terminals: a quiet extra beside the Lager's job, which stays managi
 - **Live update.** The sum row and the value lines live in `#myInventoryTableContainer`, which every
   book-in, book-out, rebooking, filter change and peer change re-renders (section `stock`,
   REQ-INV-002), and every re-render clears the selection, so the row returns to the view's total;
-  a new UEX price or basis shows on the next render. The value is a read and the basis a personal
+  a new UEX average, price or basis shows on the next render. The value is a read and the basis a personal
   display setting: no audit event and no metric of their own.
 
 **Acceptance**
 
-- [x] The prices ignore hidden terminals and non-positive prices; the highest and lowest keep the
-  first terminal by name on a tie, and the average is rounded like the material page's.
+- [x] The prices ignore hidden terminals and non-positive prices and take each terminal's average,
+  or its last reported price without one; the highest and lowest keep the first terminal by name on
+  a tie, and the average is rounded like the material page's.
   *`MaterialMatrixQueryDataTest`, `MaterialSalePriceServiceTest`.*
 - [x] A priced `SCU` group carries its value at the member's basis in whole aUEC without its stolen
   stock; a `PIECE` material, a game item and an unpriced material carry none.

@@ -37,7 +37,6 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialCategory;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialDeletionObserver;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialMapper;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialPriceOverviewDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialReferenceDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialSourceSystem;
@@ -137,34 +136,6 @@ class MaterialServiceTest {
     materialService.searchPicker(null, false, true, pageable);
 
     verify(materialRepository).searchPicker(null, false, MaterialType.RAW, true, pageable);
-  }
-
-  @Test
-  void getMaterialPriceOverview_ShouldReturnPageOfOverviews() {
-    String nameFilter = "Gold";
-    PageRequest pageRequest = PageRequest.of(0, 10);
-    MaterialPriceOverviewDto dto =
-        new MaterialPriceOverviewDto(
-            UUID.randomUUID(),
-            "Gold",
-            new de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialCategoryDto(
-                UUID.randomUUID(), "Mineral", 0L),
-            false,
-            false,
-            false,
-            new BigDecimal("5.0"),
-            new BigDecimal("7.0"));
-    Page<MaterialPriceOverviewDto> expectedPage = new PageImpl<>(List.of(dto));
-
-    when(materialRepository.getMaterialPriceOverview(nameFilter, pageRequest))
-        .thenReturn(expectedPage);
-
-    Page<MaterialPriceOverviewDto> result =
-        materialService.getMaterialPriceOverview(nameFilter, pageRequest);
-
-    assertEquals(1, result.getTotalElements());
-    assertEquals("Gold", result.getContent().get(0).name());
-    assertEquals(new BigDecimal("5.0"), result.getContent().get(0).minPriceBuy());
   }
 
   @Test

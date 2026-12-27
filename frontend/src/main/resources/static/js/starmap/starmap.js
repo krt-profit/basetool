@@ -513,6 +513,7 @@ function initStarmap() {
             behind: onScreen?.behind,
             search: searchState(),
             offers: filtering.offers && { ...filtering.offers, ...pending() },
+            filtering: filtering.notes.some(({ state }) => state === 'loading'),
         };
     }
 
