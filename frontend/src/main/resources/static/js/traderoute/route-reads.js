@@ -21,7 +21,7 @@
 
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { StopRatings } from '/js/traderoute/rating-objects.js';
-import { missionRoutesUrl } from '/js/traderoute/route-address.js';
+import { addressPart, missionRoutesUrl } from '/js/traderoute/route-address.js';
 import { RouteChoices } from '/js/traderoute/route-choices.js';
 
 /** @typedef {ApiDto<'OwnStopRating'>} OwnStopRating */
@@ -92,7 +92,7 @@ export function readUnitTargets(fetch) {
  * @returns {Promise<ApiDto<'MeasuringDrivesDto'>>} the drives
  */
 export function readDrives(shipTypeId) {
-    return krtFetch.getJson(`${CHOICES}/ship-types/${shipTypeId}/drives`);
+    return krtFetch.getJson(`${CHOICES}/ship-types/${addressPart(shipTypeId)}/drives`);
 }
 
 /**

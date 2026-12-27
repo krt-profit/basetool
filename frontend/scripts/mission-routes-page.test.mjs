@@ -24,7 +24,7 @@ import test from 'node:test';
 import { JOB, ONE, PLAN, ROUTES, summary, tab, unit } from './mission-page.mjs';
 import { job, route, stop, trade } from './route-harness.mjs';
 import { lostAnswers } from './lost-answers.mjs';
-import { later, laterEach, READ_RATINGS, READS, settle } from './route-page.mjs';
+import { later, laterEach, READ_RATINGS, READS, settle, wideStrip } from './route-page.mjs';
 
 const orderOf = (page) =>
     page.document
@@ -165,6 +165,37 @@ test('the plan and the route of today drop a rating the last answer no longer ho
     today = bugs(3.5);
     await signal({});
     assert.match(await says('plan'), /rating\.bugs[^:]*: 3,5/);
+});
+
+test('a chosen tab of the tile comes into view, and a redraw leaves the strip where it was moved', async () => {
+    const { page, signal } = await tab();
+    await page.press('[data-mission-open]');
+    const strip = wideStrip(page.document.querySelector('[data-panel-tabs]'));
+
+    await page.press('[data-mission-tab="today"]');
+    assert.equal(strip.scrollLeft, 250);
+
+    strip.scrollLeft = 0;
+    await signal({ routes: [summary(3, 'm1', 2)] });
+    assert.ok(page.document.querySelector('[data-panel-tabs]') === strip);
+    assert.equal(strip.scrollLeft, 0);
+});
+
+test('the shown route of today is in view again when its tab opens again', async () => {
+    const { page } = await tab({
+        answers: { [`POST ${ONE}/open`]: () => ({ body: job([PLAN, PLAN]) }) },
+    });
+    await page.press('[data-mission-open]');
+    await page.press('[data-mission-tab="today"]');
+    const strip = wideStrip(page.document.querySelector('.route-tabs'));
+    await page.press('[data-route-tab="1"]');
+    assert.equal(strip.scrollLeft, 250);
+
+    await page.press('[data-mission-tab="plan"]');
+    strip.scrollLeft = 0;
+    await page.press('[data-mission-tab="today"]');
+    assert.ok(page.document.querySelector('.route-tabs') === strip);
+    assert.equal(strip.scrollLeft, 250);
 });
 
 test('another order shows at once and leaves an opened plan open', async () => {

@@ -27,6 +27,7 @@ import de.greluc.krt.profit.basetool.backend.inventory.api.StockItemCatalogue;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
+import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
@@ -68,11 +69,8 @@ class ExchangeItemSubjects {
               blueprintProducts.resolveByProductKey(productKey),
               () -> "No craftable item (blueprint product) for key: " + productKey));
     }
-    GameItem item = selectableGameItems.require(gameItemId);
-    return blueprintProducts
-        .resolveByGameItem(item.getId())
-        .map(ExchangeItemSubject::of)
-        .orElseGet(() -> stockedByGroup(item));
+    UUID itemId = selectableGameItems.lookUp(gameItemId).getId();
+    return productOf(itemId).orElseGet(() -> heldRow(itemId));
   }
 
   /**
@@ -85,10 +83,25 @@ class ExchangeItemSubjects {
    */
   @NotNull
   ExchangeItemSubject stocked(@NotNull GameItem item) {
-    return blueprintProducts
-        .resolveByGameItem(item.getId())
-        .map(ExchangeItemSubject::of)
+    return productOf(item.getId())
         .orElseGet(() -> ExchangeItemSubject.of(selectableGameItems.requireSelectable(item)));
+  }
+
+  @NotNull
+  private Optional<ExchangeItemSubject> productOf(@NotNull UUID itemId) {
+    return blueprintProducts.resolveByGameItem(itemId).map(ExchangeItemSubject::of);
+  }
+
+  /**
+   * Holds a catalogue row no blueprint produces and names it. The row a merge kept instead goes by
+   * its own blueprint product when it has one.
+   */
+  @NotNull
+  private ExchangeItemSubject heldRow(@NotNull UUID itemId) {
+    GameItem held = selectableGameItems.require(itemId);
+    Optional<ExchangeItemSubject> survivorsProduct =
+        held.getId().equals(itemId) ? Optional.empty() : productOf(held.getId());
+    return survivorsProduct.orElseGet(() -> stockedByGroup(held));
   }
 
   /**

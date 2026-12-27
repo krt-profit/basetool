@@ -318,7 +318,7 @@ const MEANT = {
 function checkToasts(page, toasts) {
     const { store, server, asked, seen, others, alone, faults } = page;
     for (const toast of toasts) {
-        const text = toast.replace(/<.*/, '');
+        const text = toast.split('<', 1)[0];
         if (text in MEANT) {
             const meant = asked.filter((act) => !act.isTold && MEANT[text](act, page));
             if (meant.length === 0) faults.push(`"${text}" is about no write or told twice`);

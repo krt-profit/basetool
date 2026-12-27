@@ -25,6 +25,7 @@
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { askLast, dropWish, ReadFailure } from '/js/kernel/last-wish.js';
 import { oneAtATime } from '/js/traderoute/one-at-a-time.js';
+import { addressPart } from '/js/traderoute/route-address.js';
 import { placeBeside } from '/js/traderoute/route-beside.js';
 import { RouteEditor } from '/js/traderoute/route-editor.js';
 import { RouteForm } from '/js/traderoute/route-form.js';
@@ -69,7 +70,7 @@ const GROUP_OF_GAP = /** @type {const} */ ({
  * @param {RouteSource} source the mission route
  * @returns {string} the address of the mission's tab
  */
-const missionPage = ({ missionId }) => `/missions/${missionId}?tab=routes`;
+const missionPage = ({ missionId }) => `/missions/${addressPart(missionId)}?tab=routes`;
 
 /**
  * Names the page a stored route belongs to.
@@ -80,7 +81,7 @@ const missionPage = ({ missionId }) => `/missions/${missionId}?tab=routes`;
 function pageOf(source) {
     if (source.kind === 'saved') return '/trade-routes/routes';
     if (source.kind === 'mission') return missionPage(source);
-    return `/trade-routes/${source.kind === 'unit' ? `unit/${source.id}` : `code/${source.code}`}`;
+    return `/trade-routes/${source.kind === 'unit' ? `unit/${addressPart(source.id)}` : `code/${addressPart(source.code)}`}`;
 }
 
 /**
@@ -405,7 +406,7 @@ export class RoutePlanner {
      */
     async openStored(kind, id, onOpened) {
         await this.open(
-            `/api/proxy/trade-routes/${kind}/${id}/open`,
+            `/api/proxy/trade-routes/${kind}/${addressPart(id)}/open`,
             undefined,
             ({ job, route }) => {
                 onOpened?.();
@@ -425,7 +426,7 @@ export class RoutePlanner {
      */
     async openFlown(entryId, onOpened) {
         await this.open(
-            `/api/proxy/trade-routes/flight-history/${entryId}/replan`,
+            `/api/proxy/trade-routes/flight-history/${addressPart(entryId)}/replan`,
             undefined,
             (job) => {
                 onOpened();

@@ -33,13 +33,14 @@ import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.NotNull;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 
 /**
  * Merges UEX-only rows without a game UUID into the game rows of their items after a complete UEX
  * item fetch (REQ-DATA-044), whether the fetch still lists the row's UEX item id or not. The twins
  * are found in one read; each merge then runs in a transaction of its own, so a failing pair rolls
- * back alone and is retried by the next run.
+ * back alone and is retried by the next run, one that gives way to another transaction at once.
  */
 @Slf4j
 @Service
@@ -72,9 +73,17 @@ class UexItemTwinMerger {
     for (UexItemTwins.Twin twin : twins) {
       try {
         if (Boolean.TRUE.equals(
-            chunkWriter.inNewTransaction(() -> reconciliation.mergeUexTwin(twin, census, runId)))) {
+            BusyReconciliationRetry.whileBusy(() ->
+                chunkWriter.inNewTransaction(
+                    () -> reconciliation.mergeUexTwin(twin, census, runId))))) {
           merged++;
         }
+      } catch (PessimisticLockingFailureException _) {
+        reports.recordFailed(1);
+        log.warn(
+            "Locks stayed busy for UEX item twin {} into {}; deferring the merge to the next run",
+            twin.twinId(),
+            twin.targetId());
       } catch (RuntimeException e) {
         reports.recordFailed(1);
         log.error("Failed to merge UEX item twin {} into {}", twin.twinId(), twin.targetId(), e);
