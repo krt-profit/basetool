@@ -21,6 +21,7 @@
 
 import { showFrontendErrorToast } from '/js/kernel/toast.js';
 import { resetUnsavedChanges } from '/js/kernel/unsaved-changes.js';
+import { isLockHeld } from '/js/kernel/krt-conflict.js';
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtEvents } from '/js/kernel/event-delegation.js';
 import { krtHtml } from '/js/kernel/krt-html.js';
@@ -488,6 +489,7 @@ function _submitRefineryCreate(form, submitter) {
         toast: false,
         errorMessage: MSG_RFC_CREATE_FAILED,
         onError(status, body) {
+            if (isLockHeld(body)) return false;
             showFrontendErrorToast(_refineryCreateErrorMessage(status, body));
             return true;
         },

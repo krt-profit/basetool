@@ -25,6 +25,7 @@ import {
     showKrtConfirm,
 } from '/js/kernel/toast.js';
 import { krtModal } from '/js/kernel/krt-modal.js';
+import { isLockHeld } from '/js/kernel/krt-conflict.js';
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtPageSections } from '/js/kernel/krt-page-sections.js';
 import { inventoryHooks } from '/js/inventory/inventory-hooks.js';
@@ -181,7 +182,8 @@ function runNoteUpdate(btn, id, noteValue) {
                 inventoryHooks.notifyChanged();
             }
         },
-        onError(status) {
+        onError(status, problem) {
+            if (isLockHeld(problem)) return false;
             if (status === 403) {
                 showInventoryToast('error', noteI18n.forbidden);
             } else if (status === 400 || status === 422) {

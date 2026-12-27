@@ -105,15 +105,17 @@ function refusal(body) {
  * Builds a fresh script context whose fetch gives the scripted answers in order.
  *
  * @param {Array<Response | Error>} answers the answers; an error rejects like a lost connection
+ * @param {string} [page] a page's script to run on top of the modules
  * @returns {{krtFetch: any, krtPageSections: any, isConflict: Function, document: any,
  *     ui: {errors: string[], questions: string[], reloads: number}}} the modules and what they showed
  */
-function harness(answers) {
+function harness(answers, page = '') {
     const ui = { errors: [], questions: [], reloads: 0 };
     const context = {
         console: { warn() {}, log() {}, error() {} },
         Response,
         Headers,
+        FormData: class {},
         AbortController,
         AbortSignal,
         URL,
@@ -152,6 +154,7 @@ function harness(answers) {
     context.window = context;
     vm.createContext(context);
     vm.runInContext(SOURCE, context);
+    vm.runInContext(page, context);
     return {
         krtFetch: context.krtFetch,
         krtPageSections: context.krtPageSections,
@@ -316,6 +319,101 @@ await test('a held entry leaves the booked promise at the version the member saw
     assert.deepEqual([...changed.errors], ['Changed by a peer']);
     assert.deepEqual([...changed.accepted], [true]);
 });
+
+/**
+ * Reads top-level functions of a page's script; Prettier puts the closing brace of each at the start
+ * of a line.
+ *
+ * @param {string} path the script below `static/js`
+ * @param {string[]} names the functions
+ * @returns {string} their source text
+ */
+function functionsOf(path, names) {
+    const source = readFileSync(`${SCRIPTS}${path}`, 'utf8');
+    return names
+        .map((name) => {
+            const found = source.match(
+                new RegExp(`^(?:async )?function ${name}\\([\\s\\S]*?^}`, 'm'),
+            );
+            assert.ok(found, `${path} has no function ${name}`);
+            return found[0];
+        })
+        .join('\n');
+}
+
+const FORM = "const form = { getAttribute: () => '/x', hasAttribute: () => false };";
+
+/** The pages that answer a refused write themselves: the functions, what they need and the call. */
+const OWN_ANSWERS = [
+    {
+        path: 'inventory/inventory-note-modal.js',
+        names: ['runNoteUpdate'],
+        setup: `const noteI18n = { generic: 'generic' };
+            const noteSeam = krtPageSections.create({});
+            function showInventoryToast(_type, text) { __ui.errors.push(text); }`,
+        call: "runNoteUpdate({ getAttribute: () => '1' }, '1', 'typed');",
+    },
+    {
+        path: 'catalogue/mission-data.js',
+        names: ['persistMissionOrder'],
+        setup: `const MISSION_MSG = { error: 'generic' };
+            const MISSION_CONFLICT = {};
+            const missionData = { write: krtFetch.write, refresh: async () => {} };`,
+        call: "persistMissionOrder([{ dataset: { id: '1' } }], '/x');",
+    },
+    {
+        path: 'catalogue/p4k-import.js',
+        names: ['uploadRefused', 'toastError'],
+        setup: "function i18n() { return { error: 'generic' }; }",
+        call: `uploadRefused(409, ${JSON.stringify(HELD)});`,
+    },
+    {
+        path: 'joborder/orders-create.js',
+        names: ['_submitOrderCreate'],
+        setup: FORM,
+        call: "_submitOrderCreate(form, 'invalid', 'generic', null);",
+    },
+    {
+        path: 'operation/operation-detail.js',
+        names: ['handlePayoutPaidToggle'],
+        setup: `const MSG_PAYOUT_PAID_FORBIDDEN = 'forbidden';
+            const MSG_PAYOUT_PAID_ERROR = 'generic';
+            const operationHooks = {};
+            const checkbox = { checked: true, getAttribute: () => '1' };
+            function payoutPaidUrl() { return '/x'; }
+            function canUnsetPaidOut() { return true; }`,
+        call: `handlePayoutPaidToggle(checkbox).then(() => {
+                if (checkbox.checked) __ui.errors.push('the switch still shows the refused value');
+            });`,
+    },
+    {
+        path: 'refinery/refinery-orders-create.js',
+        names: ['_refineryCreateErrorMessage', '_submitRefineryCreate'],
+        setup: `${FORM}
+            const MSG_RFC_MATERIAL_INVALID = 'invalid';
+            const MSG_RFC_CREATE_FAILED = 'generic';`,
+        call: '_submitRefineryCreate(form, null);',
+    },
+    {
+        path: 'refinery/refinery-orders-details.js',
+        names: ['_submitRefinery'],
+        setup: `${FORM}
+            const REFINERY_DETAIL_MSG = {};`,
+        call: "_submitRefinery({ form, errorMessage: 'generic' });",
+    },
+];
+
+for (const { path, names, setup, call } of OWN_ANSWERS) {
+    await test(`${path} shows the message of a held entry`, async () => {
+        const page = [setup, functionsOf(path, names), call].join('\n');
+        const h = harness([refusal(HELD)], page);
+        for (let turn = 0; turn < 50; turn += 1) {
+            await new Promise((resolve) => setImmediate(resolve));
+        }
+        assert.deepEqual([...h.ui.errors], ['Held by another write']);
+        assert.deepEqual([...h.ui.questions], []);
+    });
+}
 
 /** The scripts that may read a 409 or a lock code themselves: how often, and why. */
 const OWN_READERS = {

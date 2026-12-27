@@ -345,7 +345,7 @@ function upload() {
  * Reports an upload the server refused; the file stays chosen.
  *
  * @param {number} status the HTTP status
- * @param {unknown} body the parsed problem body
+ * @param {any} body the parsed problem body
  */
 function uploadRefused(status, body) {
     if (status === 400) {
@@ -353,7 +353,7 @@ function uploadRefused(status, body) {
     } else if (status === 413) {
         showFrontendErrorToast(krtI18nText(i18n().tooLarge, 'krtP4kImportI18n.tooLarge'));
     } else {
-        toastError();
+        toastError(isLockHeld(body) ? body.detail : '');
     }
 }
 
