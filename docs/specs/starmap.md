@@ -713,7 +713,8 @@ accepted this.
 - Where they would leave less than 48 px, so hardly one point, as on a phone held sideways or an upright
   one with little height, they scroll with the measurement instead, and the sheet stays half open for the
   map. A new point and the total then come into view within the measurement by themselves, unless the
-  member scrolls or moves the focus there meanwhile; without room for both the point does.
+  member scrolls or moves the focus there meanwhile; without room for both the point does. A point picked
+  while the measurement is out of view, under a lowered sheet or a search, comes into view once it is back.
 - The sheet itself does not scroll back when a point is picked from its list. The grip names the total
   while the list shows.
 - The head and the tabs stay in place while three rows of 44 px fit under them; on a lower page the
