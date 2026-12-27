@@ -886,6 +886,7 @@
         flex-wrap: wrap;
         align-items: center;
         gap: var(--space-2);
+        max-width: calc(100% - var(--touch-target) - var(--space-2));
     }
     .map-top__row--chips {
         max-width: calc(100% - var(--touch-target));
@@ -1029,6 +1030,10 @@
     @container map-page (width < 768px) and (height < 520px) {
         .map-top {
             top: var(--space-1);
+        }
+
+        .map-top__row {
+            max-width: none;
         }
 
         .map-top__row--chips {
