@@ -49,7 +49,7 @@ import org.springframework.data.jpa.repository.Modifying;
  */
 class StockWriteOwnershipTest {
 
-  private static final JavaClasses PRODUCTION = ModuleSubjects.importBackendMainClasses();
+  private final JavaClasses production = ModuleSubjects.importBackendMainClasses();
 
   private static final JavaClasses FIXTURES =
       new ClassFileImporter().importPackagesOf(StockWriteFixtures.class);
@@ -76,7 +76,7 @@ class StockWriteOwnershipTest {
   @Test
   @DisplayName("only the inventory module writes Lager rows")
   void onlyTheInventoryModuleWritesLagerRows() {
-    assertThat(foreignWriters(PRODUCTION))
+    assertThat(foreignWriters(production))
         .as(
             """
             Classes outside the inventory module that write Lager rows. Ask \

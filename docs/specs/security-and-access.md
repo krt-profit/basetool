@@ -6389,6 +6389,14 @@ keep the contract of the Keycloak base template it overrides:
   member ticked it on a previous attempt of the same login (`login.rememberMe`), exactly as the base
   theme does. A pre-ticked box made the long remember-me session (30 days idle, 180 days max in the
   realm) the default for every login, including one on a shared or borrowed machine.
+- **The buttons stay in view in a low window.** Below a height of 800 px the page takes less space around
+  its headings, so that „Anmelden" and the button of the Discord login are in view without scrolling at
+  1280 × 720 and 1366 × 650 px, as long as the page shows neither a message nor a known username. With
+  one of them the Discord button can need scrolling. No text is left out, the page never starts above the
+  window, and a message does not lie under the language switch. *Every device login of the E2E suite checks
+  the title at 360 × 640 px, and the title and the sign-in button at 1280 × 540 px
+  (`ExchangeE2eSupport.approveOnTheDevicePage`). Its realm has no Discord login, so nothing automated
+  checks that button or a message.*
 - **No inline event handler.** The three krt-theme forms carry no `onsubmit` attribute; the
   double-submit guard it held is not worth inline script on the page that handles a password.
 
@@ -6402,8 +6410,9 @@ keep the contract of the Keycloak base template it overrides:
   credential. _(manual; no theme test harness exists.)_
 
 **Enforced by:** review of the templates (the theme has no automated test harness; the Keycloak base
-template is the reference) · **Code:** `keycloak-theme/krt-theme/login/login.ftl`,
-`login-otp.ftl`, `login-update-password.ftl` · **Related:** THEME-SEC-01 / THEME-SIMP-01 of the
+template is the reference); `ExchangeE2eSupport.approveOnTheDevicePage` for the low window · **Code:**
+`keycloak-theme/krt-theme/login/login.ftl`, `login-otp.ftl`, `login-update-password.ftl`,
+`resources/css/krt-login-v3.css` · **Related:** THEME-SEC-01 / THEME-SIMP-01 of the
 2026-09 improvement audit
 
 ### REQ-SEC-068 — Each service reaches Redis as its own least-privilege ACL user

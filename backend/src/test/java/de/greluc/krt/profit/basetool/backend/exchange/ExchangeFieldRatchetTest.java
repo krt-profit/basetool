@@ -19,11 +19,11 @@
 
 package de.greluc.krt.profit.basetool.backend.exchange;
 
+import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAPackage;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.tngtech.archunit.core.domain.JavaClass;
-import com.tngtech.archunit.core.importer.ClassFileImporter;
-import com.tngtech.archunit.core.importer.ImportOption;
+import de.greluc.krt.profit.basetool.backend.architecture.ModuleSubjects;
 import de.greluc.krt.profit.basetool.backend.exchange.ExchangeFieldRatchet.FieldClass;
 import de.greluc.krt.profit.basetool.backend.exchange.ExchangeFieldRatchet.Origin;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeAccountCheckDto;
@@ -1008,9 +1008,8 @@ class ExchangeFieldRatchetTest {
   private static @NotNull Set<Class<?>> exchangeDtoRecords() {
     Set<Class<?>> out = new HashSet<>();
     for (JavaClass type :
-        new ClassFileImporter()
-            .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
-            .importPackages("de.greluc.krt.profit.basetool.backend.exchange")) {
+        ModuleSubjects.importBackendMainClasses()
+            .that(resideInAPackage("de.greluc.krt.profit.basetool.backend.exchange.."))) {
       if (type.isTopLevelClass() && type.getPackageName().contains(".dto")) {
         out.addAll(ExchangeFieldRatchet.records(type.reflect()));
       }

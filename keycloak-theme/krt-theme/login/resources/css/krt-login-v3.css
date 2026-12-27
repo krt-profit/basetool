@@ -43,6 +43,10 @@
     --radius-control: 6px;
     --radius-tile: 8px;
     --radius-box: 10px;
+    --space-2: 8px;
+    --space-3: 12px;
+    --space-4: 16px;
+    --space-6: 24px;
 
     --color-danger: #a3000a;
     --color-danger-text: #ea8c8c;
@@ -134,6 +138,10 @@ body {
     margin-inline: 0;
 }
 
+.login-pf-page .pf-c-button {
+    white-space: normal;
+}
+
 .login-container {
     background-color: var(--color-bg-dark-gray);
     border: 1px solid var(--color-gray-3);
@@ -183,6 +191,7 @@ h1 {
     text-align: center;
     margin-bottom: 30px;
     font-weight: 700;
+    overflow-wrap: anywhere;
 }
 
 .krt-input,
@@ -1119,6 +1128,40 @@ input[type='checkbox']:focus-visible,
     height: 20px;
     fill: currentColor;
     flex-shrink: 0;
+}
+
+@media (max-height: 799px) {
+    .login-pf-page:has(#kc-form-login) {
+        padding-top: 0;
+    }
+
+    .login-pf-page:has(#kc-form-login) .card-pf {
+        padding-top: var(--space-3);
+    }
+
+    .login-pf-page:has(#kc-form-login) #kc-page-title {
+        margin-block: 0 var(--space-2);
+    }
+
+    .login-pf-page:has(#kc-form-login) .pf-c-alert {
+        margin-top: var(--space-6);
+    }
+
+    .login-pf-page:has(#kc-form-login) .login-container {
+        padding-top: var(--space-4);
+    }
+
+    .login-pf-page:has(#kc-form-login) .login-logo {
+        margin-bottom: var(--space-2);
+    }
+
+    .login-pf-page:has(#kc-form-login) .login-container h1 {
+        margin-block: 0 var(--space-3);
+    }
+
+    .login-pf-page:has(#kc-form-login) .krt-social {
+        margin-top: var(--space-4);
+    }
 }
 
 #kc-info-message .instruction {

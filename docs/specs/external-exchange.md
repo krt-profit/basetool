@@ -510,9 +510,11 @@ accepted. The provisioner applied this on production only **after** the legacy s
   `#krt-device-consent-warning` with exactly that code in `#krt-device-user-code` on the consent
   page, on every exchange E2E connection (G5-I5 of #2092).
 - [x] The consent page starts at its heading, which names the application and which the language switch
-  does not cover, and does not scroll sideways on a phone of 360 × 640 px, however many permissions it
-  lists. The warning beside the code has the text colour of the box, not a dimmed one. *Every device
-  login of the E2E suite: `ExchangeE2eSupport.approveOnTheDevicePage`.*
+  does not cover. The warning and the code below it can be reached by scrolling, and so can the warning of
+  the code page. The page does not scroll sideways, also when the name is one very long word. This holds
+  on a phone of 360 × 640 px and in a window of 1280 × 720 px, however many permissions the page lists.
+  The warning beside the code has the text colour of the box, not a dimmed one. *Every device login of the
+  E2E suite, with the permissions of its test client: `ExchangeE2eSupport.approveOnTheDevicePage`.*
 - [x] The code page and the consent page show their heading once. *`KeycloakThemeHeadingTest`.*
 - [x] The consent page's intro claims only what the page lists („Die Anwendung erhält nur die unten
   aufgeführten Rechte."), never that the application does not learn name, e-mail or roles, which
