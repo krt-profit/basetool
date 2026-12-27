@@ -429,8 +429,10 @@ operation until the original is resolved. A retry sends only the same staging re
 it. A changed or empty slot is checked again. A response with a missing or unrecognised state
 leaves the submission pending. The check of an uncertain Bank replacement ends it only with an
 accepted outcome, a `403` or a `409 BUSINESS_CONFLICT`, which says that another attempt took its
-revision. Any other `409`, such as `PESSIMISTIC_LOCK` or `OPTIMISTIC_LOCK`, ended one request and
-leaves the submission pending. Lookup by UUID alone confers no access. It may project
+revision. Any other
+`409`, such as `PESSIMISTIC_LOCK` or `OPTIMISTIC_LOCK`, ended one request and leaves the submission
+pending. The replacement answers `OPTIMISTIC_LOCK` when the order starts to need the priority queue
+or the affected accounts change before the order is locked. Lookup by UUID alone confers no access. It may project
 only Bank information allowed by the integration contract. Bank request-level or connected-client
 idempotency is not proof of logical-operation idempotency.
 
@@ -447,6 +449,8 @@ idempotency is not proof of logical-operation idempotency.
 - [x] A held lock during the check of an uncertain Bank replacement keeps the submission; on a
   first send it shows the server's message and keeps the editor
   (`order-money-recovery.test.mjs`).
+- [x] A replacement whose facts change between its reads answers `OPTIMISTIC_LOCK`; one whose revision
+  another attempt has taken answers `BUSINESS_CONFLICT` (`JobOrderLinkedMoneyRepairRaceTest`).
 
 **Enforced by:** `JobOrderMoneyIntegrationTest` covers durable provision replay, refusal, terms
 and current authority against PostgreSQL. `JobOrderMoneyE2eTest` covers actual committed response
