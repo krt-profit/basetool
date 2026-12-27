@@ -74,6 +74,7 @@ final class P4kFaultVerdict {
           Map.entry("dismantle_time_seconds", Set.of("time_seconds", "dismantle")),
           Map.entry("p4k_grade_raw", Set.of("grade")),
           Map.entry("abbreviation", Set.of("code")),
+          Map.entry("freight_scu", Set.of("cargo_scu")),
           Map.entry("description_en", Set.of("description")),
           Map.entry("p4k_subtype_uuid", Set.of("subtype_guid")),
           Map.entry("category_id", Set.of("type_guid")),
@@ -188,8 +189,12 @@ final class P4kFaultVerdict {
               false,
               "1000.0"));
 
-  /** The freight of a ship, which is read of a complete one only. */
-  private static final String FREIGHT = "projections.shipBaseFacts.rows[].cargo.freight.scu";
+  /** The cargo totals of a ship's roles, each read of a complete role only (REQ-P4K-031). */
+  private static final Set<String> ROLE_TOTALS =
+      Set.of(
+          "projections.shipBaseFacts.rows[].cargo.crafting.scu",
+          "projections.shipBaseFacts.rows[].cargo.freight.scu",
+          "projections.shipBaseFacts.rows[].cargo.mining.scu");
 
   /**
    * The parts of the model that are stored nowhere, so that nobody is told of them (REQ-P4K-003).
@@ -277,7 +282,7 @@ final class P4kFaultVerdict {
         .filter(one -> one.effect() == Effect.KEEPS && one.fault().states().isEmpty())
         .filter(one -> read.contains(one.place()) && !isLinkListEntry(one))
         .filter(one -> !PASSED_OVER.matcher(one.place()).matches())
-        .filter(one -> !(FREIGHT.equals(one.place()) && one.fault().isForNothing()))
+        .filter(one -> !(ROLE_TOTALS.contains(one.place()) && one.fault().isForNothing()))
         .toList();
   }
 

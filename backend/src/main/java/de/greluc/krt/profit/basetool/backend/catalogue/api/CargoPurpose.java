@@ -17,21 +17,21 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k;
-
-import org.jetbrains.annotations.NotNull;
+package de.greluc.krt.profit.basetool.backend.catalogue.api;
 
 /**
- * The freight capacity of a ship (REQ-P4K-031): the cargo grids of its default loadout without the
- * ones it uses for mined ore only.
- *
- * @param scu the capacity in SCU, absent while the total is incomplete
- * @param complete whether the catalogue states the total complete
+ * What a ship uses a mounted cargo grid for, as the P4K catalogue's {@code
+ * shipBaseFacts[].cargo.mounts[].purpose} states it (REQ-P4K-031). It belongs to the mount: the
+ * same grid may serve another purpose on another port.
  */
-public record P4kShipFreight(
-    @NotNull P4kSourced<Double> scu, @NotNull P4kSourced<Boolean> complete) {
+public enum CargoPurpose {
 
-  /** The freight of a ship the catalogue states no base facts for. */
-  public static final P4kShipFreight UNSTATED =
-      new P4kShipFreight(P4kSourced.absent(), P4kSourced.absent());
+  /** The normal cargo hold. */
+  FREIGHT,
+
+  /** The storage of a workbench or fabricator, which carries no cargo. */
+  CRAFTING,
+
+  /** The storage of mined material, which carries no cargo. */
+  MINING
 }

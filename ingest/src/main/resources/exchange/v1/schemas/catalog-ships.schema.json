@@ -114,6 +114,31 @@
                 "number",
                 "null"
               ],
+              "description": "The normal cargo capacity in SCU; null when unknown, also when only the installed total is known.",
+              "minimum": 0
+            },
+            "installedScu": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "description": "Every cargo grid of the default loadout together in SCU, workbenches and mining storage included; no cargo capacity.",
+              "minimum": 0
+            },
+            "craftingScu": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "description": "The storage of workbenches and fabricators in SCU, which carries no cargo.",
+              "minimum": 0
+            },
+            "miningScu": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "description": "The storage of mined material in SCU, which carries no cargo.",
               "minimum": 0
             },
             "cargoContainerScu": {
@@ -148,6 +173,9 @@
             "mass",
             "hullHealth",
             "cargoScu",
+            "installedScu",
+            "craftingScu",
+            "miningScu",
             "cargoContainerScu",
             "itemPortTags",
             "requiredItemTags",
@@ -245,6 +273,31 @@
                 "number",
                 "null"
               ],
+              "description": "The normal cargo capacity in SCU; null when unknown, also when only the installed total is known.",
+              "minimum": 0
+            },
+            "installedScu": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "description": "Every cargo grid of the default loadout together in SCU, workbenches and mining storage included; no cargo capacity.",
+              "minimum": 0
+            },
+            "craftingScu": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "description": "The storage of workbenches and fabricators in SCU, which carries no cargo.",
+              "minimum": 0
+            },
+            "miningScu": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "description": "The storage of mined material in SCU, which carries no cargo.",
               "minimum": 0
             },
             "cargoContainerScu": {
@@ -276,6 +329,9 @@
             "mass",
             "hullHealth",
             "cargoScu",
+            "installedScu",
+            "craftingScu",
+            "miningScu",
             "cargoContainerScu",
             "itemPortTags",
             "requiredItemTags",
@@ -289,7 +345,7 @@
         "array",
         "null"
       ],
-      "description": "The container sizes in SCU the ship's cargo grids take, ascending; null when unknown.",
+      "description": "The container sizes in SCU the ship's freight grids take, ascending; null when unknown.",
       "maxItems": 64,
       "items": {
         "type": "number",

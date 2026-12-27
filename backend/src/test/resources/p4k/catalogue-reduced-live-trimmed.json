@@ -16,7 +16,7 @@
    "archiveModified": "2026-12-02T14:50:13Z",
    "archiveKey": "given",
    "encryptedEntriesUnread": 0,
-   "toolVersion": "0.5.6",
+   "toolVersion": "0.5.7",
    "exportedAt": "2026-12-14T05:28:42Z"
   },
   "exportHealth": {
@@ -27,6 +27,7 @@
     "configurations.ammoContainers",
     "configurations.attachableModifiers",
     "configurations.blueprintTiers",
+    "configurations.bombs",
     "configurations.cargoLoadingGlobals",
     "configurations.clothing",
     "configurations.craftingGlobal",
@@ -70,6 +71,7 @@
     "definitions.factions",
     "definitions.gameplayProperties",
     "definitions.items",
+    "definitions.jurisdictions",
     "definitions.manufacturers",
     "definitions.missionLocalities",
     "definitions.reputationContexts",
@@ -6762,6 +6764,11 @@
     "selection": "all"
    },
    {
+    "path": "configurations.bombs",
+    "rows": 0,
+    "selection": "bombItems"
+   },
+   {
     "path": "configurations.cargoLoadingGlobals",
     "rows": 1,
     "selection": "all"
@@ -6965,6 +6972,11 @@
     "path": "definitions.items",
     "rows": 16,
     "selection": "all"
+   },
+   {
+    "path": "definitions.jurisdictions",
+    "rows": 0,
+    "selection": "starmapObjectJurisdictions"
    },
    {
     "path": "definitions.manufacturers",
@@ -16582,6 +16594,10 @@
       ]
      }
     ]
+   },
+   "bombs": {
+    "availability": "available",
+    "rows": []
    },
    "cargoLoadingGlobals": {
     "availability": "available",
@@ -28834,6 +28850,10 @@
      }
     ]
    },
+   "jurisdictions": {
+    "availability": "available",
+    "rows": []
+   },
    "manufacturers": {
     "availability": "available",
     "rows": [
@@ -38390,6 +38410,16 @@
         "scu": 0.0,
         "complete": true,
         "containsEncryptedSource": false
+       },
+       "crafting": {
+        "scu": 0.0,
+        "complete": true,
+        "containsEncryptedSource": false
+       },
+       "mining": {
+        "scu": 0.0,
+        "complete": true,
+        "containsEncryptedSource": false
        }
       }
      },
@@ -38422,6 +38452,16 @@
         "scu": 0.0,
         "complete": true,
         "containsEncryptedSource": false
+       },
+       "crafting": {
+        "scu": 0.0,
+        "complete": true,
+        "containsEncryptedSource": false
+       },
+       "mining": {
+        "scu": 0.0,
+        "complete": true,
+        "containsEncryptedSource": false
        }
       }
      },
@@ -38451,6 +38491,16 @@
        "unresolvedLoadout": false,
        "mounts": [],
        "freight": {
+        "scu": 0.0,
+        "complete": true,
+        "containsEncryptedSource": false
+       },
+       "crafting": {
+        "scu": 0.0,
+        "complete": true,
+        "containsEncryptedSource": false
+       },
+       "mining": {
         "scu": 0.0,
         "complete": true,
         "containsEncryptedSource": false
@@ -38498,11 +38548,26 @@
           "state": "present",
           "value": 4.0,
           "containsEncryptedSource": false
+         },
+         "purpose": {
+          "state": "present",
+          "value": "freight",
+          "containsEncryptedSource": false
          }
         }
        ],
        "freight": {
         "scu": 4.0,
+        "complete": true,
+        "containsEncryptedSource": null
+       },
+       "crafting": {
+        "scu": 0.0,
+        "complete": true,
+        "containsEncryptedSource": null
+       },
+       "mining": {
+        "scu": 0.0,
         "complete": true,
         "containsEncryptedSource": null
        }

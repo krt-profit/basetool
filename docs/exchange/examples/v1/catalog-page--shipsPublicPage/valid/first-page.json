@@ -20,6 +20,9 @@
       "mass": null,
       "hullHealth": null,
       "cargoScu": 8.0,
+      "installedScu": 8.0,
+      "craftingScu": 0.0,
+      "miningScu": 0.0,
       "cargoContainerScu": [
         1.0,
         2.0
