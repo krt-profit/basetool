@@ -387,7 +387,10 @@ export async function openPage({
             },
         },
         krtModal: {
-            open: (dialog) => {
+            open: (dialog, { focus } = {}) => {
+                if (focus?.closest('.krt-modal-foot')) {
+                    throw new Error(`${idOf(dialog)} opens on a button that acts`);
+                }
                 did.opened.push(idOf(dialog));
                 shown.add(idOf(dialog));
             },

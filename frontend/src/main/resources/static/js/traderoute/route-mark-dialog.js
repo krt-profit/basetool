@@ -160,7 +160,7 @@ export class MarkDialog {
         );
         markPart('route-mark-left-label').textContent = routeText(`mark.left.${side}`);
         left.value = '0';
-        const opening = openDialog(MARK, { focus: left });
+        const opening = openDialog(MARK);
         const about = openedFor(opening, trade, this.editor.held());
         form.onsubmit = async (event) => {
             event.preventDefault();
@@ -196,7 +196,7 @@ export class MarkDialog {
         );
         markPart('route-other-way-insert').hidden = !sale || !this.canInsertAfter(trade.stop);
         markPart('route-other-way-take').hidden = sale;
-        const dialog = openOwnDialog(OTHER_WAY, { focus: markPart('route-other-way-replan') });
+        const dialog = openOwnDialog(OTHER_WAY);
         const about = { trade, terminalId, free };
         this.opening = { ...dialog, ...openedFor(dialog, about, editor.held()) };
         const stop = sale ? boughtAt(route, editor.earlier(), trade) : trade.stop;

@@ -447,7 +447,8 @@ enabled in `frontend/eslint.config.mjs` (checked 2026-09-22) — see Open questi
 > fields opens ready to send, the template sets `autofocus` on it: „Zurück" on unsaved changes,
 > „Später" on a changed unit, and „Abbrechen" on a Bank confirmation, a P4K APPLY, booking stock out,
 > marking it as stolen, receiving a donation, storing the yield of a refinery order, the delivery,
-> acceptance and settlement of a purchase, and the Bank repair of order money. A dialog that opens on
+> acceptance and settlement of a purchase, marking a trade of a route, and the Bank repair of order
+> money. A dialog that opens on
 > a stored value and changes nothing when it is sent unchanged keeps its first field. A dialog that
 > opens on a button of its foot is described by its text. An Enter or Escape held down since any
 > dialog opened or closed is ignored until it is released. The confirmations inside a page (lifting a

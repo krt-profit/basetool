@@ -56,7 +56,7 @@ export function askAboutConflict(conflict, holds) {
     reload.hidden = conflict === 'deleted';
     return new Promise((resolve) => {
         modal.addEventListener('close', () => resolve(null), { once: true });
-        const opening = openOwnDialog(DIALOG, { focus: part('save') });
+        const opening = openOwnDialog(DIALOG);
         const choose = (/** @type {'reload' | 'save'} */ way) => () => {
             resolve(openedFor(opening, way, holds).current());
             opening.close();
