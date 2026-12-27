@@ -195,8 +195,9 @@ for up to 7 days:
   that takes too long, the answer is `409 PESSIMISTIC_LOCK`. The repeat booked nothing in either case,
   so try again after a short wait.
 - When the first request failed or never arrived, the set runs now.
-- When the first request applied nothing, you get the same answer again for 1 hour. Use a new key to
-  have the set evaluated again; nothing can be booked twice then.
+- When the first request applied nothing, you get the same answer again for 1 hour if the gateway
+  still holds that answer; otherwise the set runs now. Use a new key to have it evaluated again at
+  once. Nothing can be booked twice in either case.
 - When the member had to confirm the set in the browser and did so, you get the result of the
   confirmed set. Repeat it under the key of the request that was held first: a held set you sent again
   under another key is still confirmed under the first one.

@@ -22,11 +22,14 @@ package de.greluc.krt.profit.basetool.backend.exchange.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeOrgStockChangeSet;
+import java.lang.reflect.RecordComponent;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Test;
+import org.springframework.util.ReflectionUtils;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -57,11 +60,60 @@ class ExchangeKeyedWritesTest {
        "dryRun":false}
       """;
 
+  /** The hash of {@link #EVERY_FIELD}, which moves only when that set gains a field. */
+  private static final String PINNED_EVERY_FIELD =
+      "e0ae713712271bcd0c8a8aff23ba9b30173a7d8ef7234715ee08c2f3afd1d1b0";
+
+  /** One op with every field any op can carry; only its hash matters, no op is written so. */
+  private static final String EVERY_FIELD =
+      """
+      {"ops":[
+        {"opId":"op-1","op":"book-in","unit":"11111111-1111-1111-1111-111111111111",
+         "holder":"holder-ref",
+         "material":{"guid":"22222222-2222-2222-2222-222222222222","bt":"bt-1",
+                     "scRecord":"Laranite_Raw","scGuid":"33333333-3333-3333-3333-333333333333",
+                     "uexId":7,"locKey":"items_commodities_laranite","rsiName":"Laranite RSI",
+                     "name":"Laranite","nameLocale":"de"},
+         "location":{"name":"Lorville","uex":{"kind":"CITY","id":3},
+                     "guid":"44444444-4444-4444-4444-444444444444"},
+         "quality":500,"stolen":false,"quantity":{"amount":50.5,"unit":"SCU"},
+         "note":"Hangar 3","mergeScu":true,
+         "jobOrders":[{"jobOrder":"55555555-5555-5555-5555-555555555555",
+                       "quantity":{"amount":50.5,"unit":"SCU"}}],
+         "missions":[{"mission":"66666666-6666-6666-6666-666666666666",
+                      "quantity":{"amount":50.5,"unit":"SCU"}}],
+         "entry":"77777777-7777-7777-7777-777777777777","version":4,
+         "fromJobOrders":[{"jobOrder":"88888888-8888-8888-8888-888888888888",
+                           "quantity":{"amount":50.5,"unit":"SCU"}}],
+         "fromMissions":[{"mission":"99999999-9999-9999-9999-999999999999",
+                          "quantity":{"amount":50.5,"unit":"SCU"}}],
+         "terminal":"Admin - Lorville","proceeds":1200,
+         "toUnit":"aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+         "jobOrder":"bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb",
+         "mission":"cccccccc-cccc-cccc-cccc-cccccccccccc"}],
+       "dryRun":false}
+      """;
+
   private final JsonMapper mapper = JsonMapper.builder().build();
 
   @Test
   void theHashOfAnOrgStockChangeSetIsPinned() {
     assertThat(ExchangeKeyedWrites.hashOf(OPERATION, ops(CHANGE_SET))).isEqualTo(PINNED);
+  }
+
+  @Test
+  void theHashOfASetWithEveryFieldIsPinned() {
+    assertThat(ExchangeKeyedWrites.hashOf(OPERATION, ops(EVERY_FIELD)))
+        .isEqualTo(PINNED_EVERY_FIELD);
+  }
+
+  @Test
+  void theSetWithEveryFieldLeavesNoFieldOut() {
+    assertThat(unfilled("op", ops(EVERY_FIELD).getFirst()))
+        .as("fields the pinned set leaves out; fill them and pin the hash again")
+        .isEmpty();
+    assertThat(unfilled("op", ops(CHANGE_SET).getFirst()))
+        .contains("op.toUnit", "op.missions", "op.material.guid", "op.location.guid");
   }
 
   @Test
@@ -92,6 +144,29 @@ class ExchangeKeyedWritesTest {
 
   private @NotNull List<ExchangeOrgStockChangeSet.Op> ops(@NotNull String changeSet) {
     return mapper.readValue(changeSet, ExchangeOrgStockChangeSet.class).ops();
+  }
+
+  /**
+   * Lists the components of a record that hold nothing, those of the records inside it included.
+   *
+   * @param path the record's path
+   * @param value the record
+   * @return the paths of the components that are {@code null} or an empty list
+   */
+  private static @NotNull List<String> unfilled(@NotNull String path, @NotNull Record value) {
+    List<String> paths = new ArrayList<>();
+    for (RecordComponent component : value.getClass().getRecordComponents()) {
+      String name = path + "." + component.getName();
+      Object held = ReflectionUtils.invokeMethod(component.getAccessor(), value);
+      if (held == null || held instanceof List<?> none && none.isEmpty()) {
+        paths.add(name);
+      } else if (held instanceof Record nested) {
+        paths.addAll(unfilled(name, nested));
+      } else if (held instanceof List<?> lines) {
+        lines.forEach(line -> paths.addAll(unfilled(name, (Record) line)));
+      }
+    }
+    return paths;
   }
 
   /** A request as one release knows it. */

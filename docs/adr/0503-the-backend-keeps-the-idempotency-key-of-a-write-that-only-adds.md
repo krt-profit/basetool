@@ -54,8 +54,8 @@ column of the row they create. A change set creates up to 500 rows, or none, and
 - Each org-stock change set with a key costs one lock, one read and one insert more.
 - A release that renames or removes a field of an op, or fills an absent one with a default, changes
   the hash, and a retry across that deployment is refused with `422`. A client that then took a fresh
-  key would book twice. `ExchangeKeyedWritesTest` pins the hash of a fixed set, so such a change fails
-  the build.
+  key would book twice. `ExchangeKeyedWritesTest` pins the hash of a sparse set and of one with every
+  field, and fails when that one leaves a field out, so such a change fails the build.
 - Repeats are visible as the outcome `replayed` of `basetool_exchange_writes_total`.
 - A mass change held for confirmation carries the key through the staging, the member's session and the
   confirmation.

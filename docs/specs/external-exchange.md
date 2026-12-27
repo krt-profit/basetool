@@ -3545,7 +3545,8 @@ a stale one is refused `VERSION_CONFLICT` for that op (see *Per op* below). Only
     removed, and after the member lost the unit or the right to write to its pool; what the pool holds
     is read from the entries.
   - The gateway answers the repeat of a set that applied nothing from its own cache for its hour
-    (REQ-XCH-020); the set is evaluated again under a new key.
+    (REQ-XCH-020), when it holds that answer; otherwise, and under a new key, the set is evaluated
+    again.
   - A repeat that arrives while the first request still runs waits for it on an advisory lock per
     member, client and key. A wait that reaches the database's lock timeout is `409
     PESSIMISTIC_LOCK`, below the gateway's 30 s, and keeps nothing.
@@ -3635,8 +3636,9 @@ their rows are locked in ascending id order (ADR-0229). `dryRun`
   of another client or another member books on its own. The gateway passes the refusal on and does not
   cache it; the confirmation page says that nothing was changed.
   *`ExchangeOrgStockRepeatTest`, `ExchangeChangeRouteTest`, `connected-apps-confirm.test.mjs`.*
-- [x] The hash of a fixed change set is pinned; an added optional field and another order of the fields
-  leave it as it is. *`ExchangeKeyedWritesTest`.*
+- [x] The hash of a sparse change set and of one with every field is pinned, and a field the latter
+  leaves out fails the test; an added optional field and another order of the fields leave a hash as
+  it is. *`ExchangeKeyedWritesTest`.*
 - [x] A repeat after the member undid the write, and one after the member lost the Logistician flag, get
   the first result and book nothing. *`ExchangeOrgStockRepeatTest`.*
 - [x] The gateway answers the repeat of a set that applied nothing from its cache, and a new key has it
