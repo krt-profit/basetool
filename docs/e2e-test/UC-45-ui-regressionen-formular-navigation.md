@@ -49,7 +49,7 @@ Der Browser stellt eine Seite aus dem Zurück-Cache wieder her; der Nutzer verl�
 
 ### Picker nach Sitzungsverlust (`PickerSessionLossE2eTest`, REQ-FE-031)
 
-10. Auf `/inventory/input?source=admin` alle Cookies des Kontexts löschen (auch die von Keycloak) und im Eigentümer-Picker suchen.
+10. Auf `/inventory/input?source=admin` alle Cookies des Kontexts löschen (auch die von Keycloak) und im Eigentümer-Picker suchen. Jede andere Hintergrundanfrage der Seite bleibt unbeantwortet, damit nur die Suche auf die verlorene Sitzung trifft.
 
 ### Obergrenze der Nutzer-Autocompletes (`MissionUserAutocompleteOverflowE2eTest`, REQ-FE-016)
 

@@ -29,7 +29,7 @@ Der Nutzer legt eine Operation an, bearbeitet oder löscht sie, oder er benennt 
 
 ### Live-Sync der Detailseite (`OperationLiveSyncE2eTest`, #1115)
 
-4. Beide Kontexte öffnen dieselbe Operation und warten, bis `window.krtLiveSync.subscribedTopics()` nicht leer ist. Kontext A benennt im Bearbeiten-Dialog die Operation um und speichert; Kontext B schaut nur zu.
+4. Beide Kontexte öffnen dieselbe Operation und warten, bis Kontext B dem Raum `operation:{id}` beigetreten ist (`E2eSupport.awaitRooms`). Kontext A benennt im Bearbeiten-Dialog die Operation um und speichert; Kontext B schaut nur zu.
 
 ### Änderung vor dem ersten Beitritt (`LiveSyncFirstJoinE2eTest`, REQ-FE-015)
 
@@ -50,6 +50,6 @@ Der Nutzer legt eine Operation an, bearbeitet oder löscht sie, oder er benennt 
 
 ## Sonderfälle & Lehren
 
-- **Operationen waren der erste Nicht-Einsatz-Nutzer des gemultiplexten `/ws/sync`.** Ein Abo gilt erst, wenn seine asynchrone Server-Autorisierung bestätigt ist — deshalb wartet jeder Test vor der Mutation auf `subscribedTopics()`, sonst könnte das Änderungssignal am Abo vorbeilaufen.
+- **Operationen waren der erste Nicht-Einsatz-Nutzer des gemultiplexten `/ws/sync`.** Ein Abo gilt erst, wenn seine asynchrone Server-Autorisierung bestätigt ist — deshalb wartet jeder Test vor der Mutation auf den Beitritt zum Raum, sonst könnte das Änderungssignal am Abo vorbeilaufen.
 - **Warum die Kerndaten und nicht der Auszahlungs-Schalter:** Der Schalter bedient denselben Empfänger, bräuchte aber eine geseedete Auszahlungszeile (ein zugeordneter Einsatz mit eingechecktem Teilnehmer und tatsächlichen Zeiten).
 - **Der einzige oberflächenübergreifende Fall:** Die Abschnitte `missions`/`finance` von `operation:{id}` sendet die Operationsseite selbst nie. Die Einsatzseite bildet `overview → missions` und `finance → finance` ab und veröffentlicht an `operation:{id}`, ohne es zu abonnieren.

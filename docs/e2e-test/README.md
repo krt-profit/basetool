@@ -95,6 +95,12 @@ Die Suite liegt im Source-Set `e2e` des Moduls `frontend` (`frontend/src/e2e/jav
 | --- | --- | --- |
 | [Ressourcenprofil](harnesses.md#ressourcenprofil) | `asset-profile` | `FrontendAssetProfileE2eTest` |
 
+### Werkzeuge der Suite (kein Use Case)
+
+| Dokument | JUnit-Tags | Testklassen |
+| --- | --- | --- |
+| [Proxy für WebKit](harnesses.md#proxy-für-webkit) | `e2e` | `LoopbackHostProxyE2eTest` |
+
 <!-- END generated E2E index -->
 
 ## Gemeinsamer Rahmen

@@ -40,8 +40,8 @@ import org.junit.jupiter.api.extension.RegisterExtension;
  * one viewer appears on another viewer's form without a reload, via the {@code order} section of
  * the {@code refinery-order:{id}} room.
  *
- * <p>Waits for {@code window.krtLiveSync.subscribedTopics()} to be non-empty before mutating, so
- * the change cannot race the subscription. Ore sales is the mutated field.
+ * <p>Waits until the viewer has joined that room before mutating, so the change cannot race the
+ * subscription. Ore sales is the mutated field.
  */
 @Tag("e2e")
 @Tag("browser-sensitive")
@@ -125,11 +125,7 @@ class RefineryOrderLiveSyncE2eTest {
         pageA.evaluate("window.__krtNoReload = true;");
         pageB.evaluate("window.__krtNoReload = true;");
 
-        pageB.waitForCondition(() ->
-            Boolean.TRUE.equals(
-                pageB.evaluate(
-                    "!!(window.krtLiveSync && window.krtLiveSync.subscribedTopics"
-                        + " && window.krtLiveSync.subscribedTopics().length > 0)")));
+        E2eSupport.awaitRooms(pageB, "refinery-order:" + orderId);
 
         E2eSupport.selectComboboxFirstOption(
             pageA.locator(".krt-combobox:has(#inputMaterialId_0) .krt-combobox__input"));

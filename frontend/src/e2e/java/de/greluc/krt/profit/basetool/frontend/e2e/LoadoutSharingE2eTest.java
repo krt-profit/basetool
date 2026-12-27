@@ -163,6 +163,7 @@ class LoadoutSharingE2eTest {
         // A change waits behind a button while the reader's focus is inside the share.
         assertThat(shared.getByTestId("loadout-basis")).isFocused();
         shared.getByTestId("loadout-basis").blur();
+        E2eSupport.awaitRoomOf(shared.getByTestId("shared-loadout"));
 
         openMore(editor, "loadout-label-open");
         saveName(editor, "Geleitschutz");
@@ -171,6 +172,7 @@ class LoadoutSharingE2eTest {
         E2eSupport.capture(shared, "loadout-share");
 
         editor.evaluate("window.__krtNoReload = true;");
+        E2eSupport.awaitRoomOf(editor.getByTestId("loadout-editor"));
         endShareInMemberHangar(reader.newPage(), name);
         assertThat(shared.getByTestId("shared-loadout-lost")).isVisible();
         // The closed dialog gave the focus back to the editor, so the change waits behind a button.
@@ -241,6 +243,7 @@ class LoadoutSharingE2eTest {
         E2eSupport.navigate(shared, link);
         shared.evaluate("window.__krtNoReload = true;");
         assertThat(shared.getByTestId("shared-loadout-name")).hasText("Eskorte");
+        E2eSupport.awaitRoomOf(shared.getByTestId("shared-loadout"));
 
         press(editor, editor.getByTestId("loadout-share-end"));
         press(editor, editor.locator(".krt-confirm-overlay .krt-confirm-ok"));
@@ -375,6 +378,7 @@ class LoadoutSharingE2eTest {
         openMissionLoadouts(other, missionId);
         assertThat(other.getByTestId("mission-loadout-row")).containsText("Kein aktives Loadout");
         assertThat(other.getByTestId("mission-loadout-choice")).hasCount(0);
+        E2eSupport.awaitRooms(other, "mission-loadouts:" + missionId);
 
         openMissionLoadouts(mission, missionId);
         mission.locator("#tab-crew").click();
