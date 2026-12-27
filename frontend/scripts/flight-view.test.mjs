@@ -112,6 +112,28 @@ test('the leg names its target, the figures, the cargo aboard and the gateways a
     assert.match(warning, /flight\.detour\.game/);
 });
 
+test('the time of a leg is an estimate, with the reasons of the drives the reader may see', async () => {
+    const legWith = async (drive, way = {}) => {
+        const state = flight(['a', 'b'], { step: 1 });
+        state.route.legs = [leg(way)];
+        state.ships = [{ shipTypeId: 'hull', plannedScu: 46, values: { scu: 46, drive } }];
+        const { view } = await openFlight(state);
+        const figures = view().querySelector('.flight-step__figures');
+        return [figures.textContent, figures.querySelector('.chip')?.getAttribute('title')];
+    };
+    const guessed = { estimates: ['FACTORY_DRIVE_ASSUMED'] };
+
+    const [known, reason] = await legWith(guessed);
+    assert.match(known, /^≈\u00a05 min/);
+    assert.match(reason, /^estimate\.FACTORY_DRIVE_ASSUMED</);
+    const [concealed, none] = await legWith(null);
+    assert.match(concealed, /^≈\u00a05 min/);
+    assert.equal(none, undefined);
+    const [gap, noTime] = await legWith(guessed, { gap: 'NO_WAY', seconds: null });
+    assert.match(gap, /^gap\.NO_WAY/);
+    assert.equal(noTime, undefined);
+});
+
 test('a reason for an estimate the page has no words for stands as another reason', async () => {
     const state = flight(['a', 'b'], { step: 1 });
     state.route.legs = [leg({ estimates: ['SUBSTITUTE_VALUES'] })];

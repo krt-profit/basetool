@@ -26,6 +26,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
 import java.time.Duration;
 import org.hibernate.validator.constraints.time.DurationMax;
 import org.hibernate.validator.constraints.time.DurationMin;
@@ -174,22 +175,56 @@ public record TradeRouteProperties(
    * @param lifetimeHalfLives after how many half-lives a report stops counting
    * @param minMembers from how many members on an aggregate and its distribution are shown
    * @param reportBudget how many reports a member may make within an hour on the web
+   * @param cleanupCron when the ended reports are deleted, as a cron expression in UTC; {@code -}
+   *     switches the cleanup off
    */
   public record Ratings(
       @DefaultValue @NotNull @Valid HalfLife halfLife,
       @DefaultValue("4") @Min(1) @Max(MOST_HALF_LIVES) int lifetimeHalfLives,
       @DefaultValue @NotNull @Valid MinMembers minMembers,
-      @DefaultValue("60") @Min(1) int reportBudget) {}
+      @DefaultValue("60") @Min(1) int reportBudget,
+      @DefaultValue(CLEANUP_CRON) @NotBlank String cleanupCron) {
+
+    /** When the ended reports are deleted unless configured otherwise. */
+    public static final String CLEANUP_CRON = "0 40 3 * * *";
+
+    /**
+     * Reads when the ended reports are deleted.
+     *
+     * @return the schedule of the cleanup
+     */
+    @NotNull
+    public JobSchedule cleanupSchedule() {
+      return new JobSchedule(cleanupCron);
+    }
+  }
 
   /**
    * How long flights are kept (REQ-TRADE-149, REQ-TRADE-150).
    *
    * @param expiry after which time without a write a running flight ends
    * @param historyRetention how long an ended flight stays in its member's history
+   * @param cleanupCron when the flights are cleaned up, as a cron expression in UTC; {@code -}
+   *     switches the cleanup off
    */
   public record Flight(
       @DefaultValue("P7D") @NotNull @DurationMin(hours = 1) Duration expiry,
-      @DefaultValue("P90D") @NotNull @DurationMin(days = 1) Duration historyRetention) {}
+      @DefaultValue("P90D") @NotNull @DurationMin(days = 1) Duration historyRetention,
+      @DefaultValue(CLEANUP_CRON) @NotBlank String cleanupCron) {
+
+    /** When the flights are cleaned up unless configured otherwise. */
+    public static final String CLEANUP_CRON = "0 50 3 * * *";
+
+    /**
+     * Reads when the flights are cleaned up.
+     *
+     * @return the schedule of the cleanup
+     */
+    @NotNull
+    public JobSchedule cleanupSchedule() {
+      return new JobSchedule(cleanupCron);
+    }
+  }
 
   /**
    * After which time a report of each scale weighs half.

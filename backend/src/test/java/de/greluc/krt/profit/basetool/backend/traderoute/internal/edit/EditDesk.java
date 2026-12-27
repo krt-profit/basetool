@@ -136,7 +136,8 @@ final class EditDesk {
             task.ships(),
             task.vanished(),
             task.target(),
-            task.basedOn());
+            task.basedOn(),
+            false);
     TradeRouteResult answered = writer.write(ticket, outcome.result(), () -> true).orElseThrow();
     RouteJob job =
         new RouteJob(

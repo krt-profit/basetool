@@ -46,6 +46,51 @@ test('a route computed on an older plan is computed anew instead of stored', asy
     assert.equal(page.asked(`PUT ${ONE}/content`)[0].payload.contentVersion, 4);
 });
 
+test('the stored plan marks what it guesses about its ships', async () => {
+    const guessed = summary(3);
+    Object.assign(guessed.ships[0], {
+        scuEstimated: true,
+        drive: { estimates: ['EMPTY_LOADOUT_SLOT'] },
+    });
+    const planOf = async (shown) => {
+        const { page } = await tab({ state: { routes: [shown] } });
+        await page.press('[data-mission-open]');
+        return page.document.getElementById('route-card').textContent;
+    };
+    const plan = await planOf(guessed);
+
+    assert.match(plan, /mark\.driveEstimated/);
+    assert.match(plan, /mark\.scuEstimated/);
+    assert.match(plan, /warn\.estimated.*estimate\.EMPTY_LOADOUT_SLOT/);
+    assert.doesNotMatch(await planOf(summary(3)), /mark\.|estimate\./);
+});
+
+test('a reader who sees no drive sees an estimated duration without a reason', async () => {
+    const values = { scu: 46, containerSizes: [], scuEstimated: false, drive: null };
+    const withheld = summary(3);
+    Object.assign(withheld.ships[0], { scuEstimated: false, drive: null });
+    const { page } = await tab({
+        state: { manageable: false, routes: [withheld] },
+        answers: {
+            [`GET ${JOB}`]: () => ({
+                body: job([PLAN], { ships: [{ shipTypeId: 'hull', plannedScu: 46, values }] }),
+            }),
+        },
+    });
+    const shown = () => page.document.getElementById('route-card').textContent;
+    const neutral = () => {
+        assert.match(shown(), /≈\u00a015 min/);
+        assert.match(shown(), /≈\u00a05 min/);
+        assert.doesNotMatch(shown(), /mark\.|estimate\./);
+    };
+    await page.press('[data-mission-open]');
+    neutral();
+
+    await page.press('[data-mission-tab="today"]');
+    assert.equal(page.asked(`POST ${ONE}/open`).length, 1);
+    neutral();
+});
+
 test('an opened plan reads its ratings again after a gap and after an own report elsewhere', async () => {
     const reads = laterEach();
     const { page } = await tab({
@@ -1244,6 +1289,395 @@ test('a name the member typed stays when another route is chosen', async () => {
     await settle();
 
     assert.equal(name.value, 'Convoy');
+});
+
+const actionsOf = (page) =>
+    page.document
+        .querySelectorAll('[data-mission-action]')
+        .map((button) => button.dataset.missionAction);
+const RUNNING = () => ({ body: job([], { status: 'RUNNING', result: null }) });
+
+/** Lets every planned question of the page be asked. */
+async function runTimers(page) {
+    for (const timer of page.did.timers.filter(Boolean)) timer.run();
+    await settle();
+}
+
+test('a mission that is over offers its stored plans and nothing that computes', async () => {
+    const { page } = await tab({ state: { frozen: true } });
+    const part = (name) => page.document.getElementById(`mission-routes-${name}`);
+    assert.equal(part('frozen').hidden, false);
+    assert.equal(part('add').hidden, true);
+    assert.equal(part('search').hidden, true);
+    assert.ok(page.document.querySelector('[data-mission-move]') !== null);
+
+    await page.press('[data-mission-open]');
+    assert.equal(page.asked(`POST ${ONE}/open`).length, 0);
+    assert.match(page.document.getElementById('route-card').textContent, /Terminal a/);
+    assert.deepEqual(actionsOf(page), ['save', 'unit', 'share', 'rename', 'remove']);
+    assert.ok(page.document.querySelector('[data-mission-tab]') === null);
+    assert.ok(page.document.querySelector('[data-panel-fleet] [type="submit"]') === null);
+    assert.ok(page.document.querySelector('[data-mission-pin]') === null);
+});
+
+test('a route says that its fleet changed until the mission ends, and then no more', async () => {
+    const changed = summary(3);
+    changed.fleetChanged = true;
+    changed.ships[0].changes = ['SHIP_SWAPPED'];
+    for (const manageable of [true, false]) {
+        const { page, told } = await tab({ state: { manageable, routes: [changed] } });
+        await page.press('[data-mission-open]');
+        const said = () => {
+            const hint = page.document.querySelector('[data-panel-fleet] p');
+            const text = page.document.getElementById('mission-routes-tab').textContent;
+            return [/mission\.fleetChanged(?!\.hint)/.test(text), !hint.hidden];
+        };
+        assert.deepEqual(said(), [true, true]);
+
+        await told({ frozen: true, routes: [summary(3)] });
+        assert.deepEqual(said(), [false, false]);
+        assert.doesNotMatch(
+            page.document.querySelector('[data-panel-fleet]').textContent,
+            /mission\.change\./,
+        );
+    }
+});
+
+test('a reader of a mission that is over is not told that a manager decides', async () => {
+    const { page } = await tab({ state: { frozen: true, manageable: false } });
+    await page.press('[data-mission-open]');
+
+    assert.deepEqual(actionsOf(page), ['save', 'unit', 'share']);
+    const actions = page.document.querySelector('[data-panel-actions]');
+    assert.doesNotMatch(actions.textContent, /mission\.managerDecides/);
+});
+
+test('a mission that ends while a route is open leaves its plan, and opens it again', async () => {
+    const { page, told, field, type } = await tab();
+    const status = () => page.document.querySelector('[data-mission-plan] .route-status');
+    await page.press('[data-mission-open]');
+    type('reservedScu', '20');
+    await page.press('[data-mission-tab="today"]');
+    assert.ok(page.document.querySelector('[data-route-action="adopt"]') !== null);
+
+    await told({ frozen: true });
+    assert.ok(page.document.querySelector('[data-route-action="adopt"]') === null);
+    assert.ok(page.document.querySelector('[data-mission-tab]') === null);
+    assert.ok(field('reservedScu') === null);
+    assert.equal(status().hidden, true);
+    assert.match(page.document.getElementById('route-card').textContent, /Terminal a/);
+    assert.equal(page.asked(`POST ${ONE}/open`).length, 1);
+
+    await told({ frozen: false });
+    assert.equal(page.asked(`POST ${ONE}/open`).length, 2);
+    assert.equal(field('reservedScu').value, '0');
+    await page.press('[data-mission-tab="today"]');
+    assert.ok(page.document.querySelector('[data-route-action="adopt"]') !== null);
+    assert.equal(page.document.getElementById('mission-routes-add').hidden, false);
+});
+
+test('the tab of today comes into view again after the mission was over', async () => {
+    const { page, told } = await tab();
+    await page.press('[data-mission-open]');
+    const strip = wideStrip(page.document.querySelector('[data-panel-tabs]'));
+    await page.press('[data-mission-tab="today"]');
+    assert.equal(strip.scrollLeft, 250);
+
+    await told({ frozen: true });
+    await told({ frozen: false });
+    strip.scrollLeft = 0;
+    assert.ok(page.document.querySelector('[data-panel-tabs]') === strip);
+    await page.press('[data-mission-tab="today"]');
+    assert.equal(strip.scrollLeft, 250);
+});
+
+test('a computation that runs when the mission ends is followed no more', async () => {
+    const { page, told } = await tab({
+        answers: { [`POST ${ONE}/open`]: RUNNING, [`GET ${JOB}`]: RUNNING },
+    });
+    await page.press('[data-mission-open]');
+    await page.press('[data-mission-tab="today"]');
+    await told({ frozen: true });
+    const asked = page.asked(`GET ${JOB}`).length;
+    await runTimers(page);
+
+    assert.equal(page.asked(`GET ${JOB}`).length, asked);
+    assert.match(page.document.getElementById('route-card').textContent, /Terminal a/);
+});
+
+test('an opening that is answered after the mission ended shows and follows nothing', async () => {
+    const opening = later();
+    const { page, told } = await tab({
+        answers: { [`POST ${ONE}/open`]: () => opening.answer, [`GET ${JOB}`]: RUNNING },
+    });
+    await page.press('[data-mission-open]');
+    await told({ frozen: true });
+    await opening.arrive(RUNNING());
+    await runTimers(page);
+
+    assert.equal(page.asked(`GET ${JOB}`).length, 0);
+    assert.ok(page.document.querySelector('[data-mission-tab]') === null);
+    assert.ok(page.document.querySelector('[data-route-action="adopt"]') === null);
+    assert.match(page.document.getElementById('route-card').textContent, /Terminal a/);
+});
+
+test('a search that runs when the mission ends leaves the page', async () => {
+    const { page, told } = await tab({
+        answers: { [`POST ${ROUTES}/search`]: RUNNING, [`GET ${JOB}`]: RUNNING },
+    });
+    await page.press('#mission-routes-search');
+    assert.equal(page.document.getElementById('mission-routes-found').hidden, false);
+    await told({ frozen: true });
+    const asked = page.asked(`GET ${JOB}`).length;
+    await runTimers(page);
+
+    assert.equal(page.document.getElementById('mission-routes-found').hidden, true);
+    assert.equal(page.asked(`GET ${JOB}`).length, asked);
+});
+
+test('a fleet that is computed when the mission ends is not stored', async () => {
+    const opened = await tab();
+    const { page, answers, submitFleet } = opened;
+    await page.press('[data-mission-open]');
+    answers[`POST ${ONE}/plan`] = () => {
+        opened.mission.frozen = true;
+        page.document.dispatchEvent({
+            type: 'krt:mission-changed',
+            detail: { sections: ['routes'] },
+        });
+        return RUNNING();
+    };
+    await submitFleet();
+    await runTimers(page);
+
+    assert.equal(page.asked(`POST ${ONE}/plan`).length, 1);
+    assert.equal(page.asked(`PUT ${ONE}/content`).length, 0);
+});
+
+test('a plan refused because the mission ended shows the frozen routes', async () => {
+    const opened = await tab({
+        answers: {
+            [`PUT ${ONE}/content`]: () => {
+                opened.mission.frozen = true;
+                return { status: 409, body: { code: 'TRADE_ROUTE_MISSION_FINISHED' } };
+            },
+        },
+    });
+    const { page } = opened;
+    await page.press('[data-mission-open]');
+    await page.press('[data-mission-tab="today"]');
+    await page.press('[data-route-action="adopt"]');
+
+    assert.equal(page.document.getElementById('mission-routes-frozen').hidden, false);
+    assert.ok(page.document.querySelector('[data-route-action="adopt"]') === null);
+});
+
+const ADD_MODAL = 'mission-route-add-modal';
+const tabsOf = (page) => page.document.querySelectorAll('[data-mission-tab]').length;
+const planOf = (page) => page.document.getElementById('route-card')?.textContent ?? '';
+
+test('a plan that changed as its mission ended shows without tabs before the new one is read', async () => {
+    const slow = {};
+    const { page, told } = await tab({ slow });
+    await page.press('[data-mission-open]');
+    await page.press('[data-mission-tab="today"]');
+    const reading = Promise.withResolvers();
+    slow[ONE] = reading.promise;
+    const changed = summary(4);
+    changed.ships[0].unitName = 'bravo';
+    await told({ frozen: true, routes: [changed] });
+
+    assert.equal(tabsOf(page), 0);
+    assert.match(planOf(page), /alpha/);
+    assert.doesNotMatch(planOf(page), /bravo/);
+    reading.reject(new Error('read'));
+    await settle();
+    assert.equal(tabsOf(page), 0);
+    assert.match(planOf(page), /Terminal a/);
+});
+
+test('a tab pressed as the mission ends opens nothing beside the frozen plan', async () => {
+    const { page, told } = await tab();
+    await page.press('[data-mission-open]');
+    const today = page.document.querySelector('[data-mission-tab="today"]');
+    const tabs = page.document.querySelector('[data-panel-tabs]');
+    await told({ frozen: true });
+    page.document.querySelector('[data-panel-shown]').before(tabs);
+    today.click();
+    await settle();
+
+    assert.match(planOf(page), /Terminal a/);
+    assert.equal(tabsOf(page), 0);
+});
+
+test('a reopened mission shows its tabs at once and computes with the next signal at the latest', async () => {
+    const { page, answers, told } = await tab({ state: { frozen: true } });
+    await page.press('[data-mission-open]');
+    const read = answers[`GET ${ONE}`];
+    answers[`GET ${ONE}`] = () => ({ status: 503 });
+    await told({ frozen: false });
+    assert.equal(tabsOf(page), 2);
+    assert.equal(page.asked(`POST ${ONE}/open`).length, 0);
+
+    answers[`GET ${ONE}`] = read;
+    await told({});
+    assert.equal(page.asked(`POST ${ONE}/open`).length, 1);
+    await told({});
+    assert.equal(page.asked(`POST ${ONE}/open`).length, 1);
+});
+
+test('a search started before the reopened mission is read outlives the next signal', async () => {
+    const { page, answers, told } = await tab({
+        state: { frozen: true },
+        answers: { [`POST ${ROUTES}/search`]: () => ({ body: job([PLAN]) }) },
+    });
+    await page.press('[data-mission-open]');
+    const read = answers[`GET ${ONE}`];
+    answers[`GET ${ONE}`] = () => ({ status: 503 });
+    await told({ frozen: false });
+    await page.press('[data-mission-action="optimise"]');
+    assert.equal(page.asked(`POST ${ROUTES}/search`).length, 1);
+
+    answers[`GET ${ONE}`] = read;
+    await told({});
+    assert.equal(page.asked(`POST ${ONE}/open`).length, 0);
+    assert.match(
+        page.document.querySelector('[data-mission-tab="today"]').textContent,
+        /mission\.tab\.search/,
+    );
+});
+
+test('a mission that ends and reopens during the first reading computes its route once', async () => {
+    const slow = {};
+    const { page, mission, told } = await tab({ slow });
+    const reading = Promise.withResolvers();
+    slow[ONE] = reading.promise;
+    await page.press('[data-mission-open]');
+    await told({ frozen: true });
+    await told({ frozen: false });
+    delete slow[ONE];
+    reading.resolve({ summary: mission.routes[0], plan: PLAN });
+    await settle();
+
+    assert.equal(page.asked(`POST ${ONE}/open`).length, 1);
+});
+
+test('a search asked for as the mission ends does not start', async () => {
+    const choices = Promise.withResolvers();
+    const { page, told } = await tab({
+        slow: { '/api/proxy/trade-routes/choices': choices.promise },
+    });
+    await page.press('#mission-routes-search');
+    await told({ frozen: true });
+    choices.resolve(READS['GET /api/proxy/trade-routes/choices']().body);
+    await settle();
+
+    assert.equal(page.document.getElementById('mission-routes-found').hidden, true);
+    assert.equal(page.asked(`POST ${ROUTES}/search`).length, 0);
+});
+
+test('a found route opens no dialog once the mission ended', async () => {
+    const slow = {};
+    const { page, told } = await tab({
+        slow,
+        answers: { [`POST ${ROUTES}/search`]: () => ({ body: job([PLAN]) }) },
+    });
+    await page.press('#mission-routes-search');
+    const held = Promise.withResolvers();
+    slow[JOB] = held.promise;
+    await page.press('[data-route-action="adopt"]');
+    await told({ frozen: true });
+    held.resolve(job([PLAN]));
+    await settle();
+
+    assert.ok(!page.did.opened.includes(ADD_MODAL));
+});
+
+test('the end of the mission closes the open dialog that adds a route', async () => {
+    const { page, told } = await tab();
+    await page.press('#mission-routes-add');
+    assert.ok(page.did.opened.includes(ADD_MODAL));
+    await told({ routesVersion: 2 });
+    assert.deepEqual(page.did.closed, []);
+
+    await told({ frozen: true });
+    assert.deepEqual(page.did.closed, [ADD_MODAL]);
+    assert.equal(page.document.getElementById('mission-routes-frozen').hidden, false);
+});
+
+test('an expired found route is not searched again once the mission ended', async () => {
+    const slow = {};
+    const { page, told } = await tab({
+        slow,
+        answers: { [`POST ${ROUTES}/search`]: () => ({ body: job([PLAN]) }) },
+    });
+    await page.press('#mission-routes-search');
+    const held = Promise.withResolvers();
+    slow[JOB] = held.promise;
+    await page.press('[data-route-action="adopt"]');
+    await told({ frozen: true });
+    held.reject(Object.assign(new Error('read'), { status: 404 }));
+    await settle();
+
+    assert.equal(page.asked(`POST ${ROUTES}/search`).length, 1);
+});
+
+/** Adopts today's route while the page still asks whether its job is held, and ends the mission. */
+async function adoptedAsItEnds() {
+    const slow = {};
+    const opened = await tab({ slow });
+    const { page, told } = opened;
+    await page.press('[data-mission-open]');
+    await page.press('[data-mission-tab="today"]');
+    const held = Promise.withResolvers();
+    slow[JOB] = held.promise;
+    await page.press('[data-route-action="adopt"]');
+    await told({ frozen: true });
+    delete slow[JOB];
+    return { page, held };
+}
+
+test('an expired route adopted as the mission ends is not computed again', async () => {
+    const { page, held } = await adoptedAsItEnds();
+    held.reject(Object.assign(new Error('read'), { status: 404 }));
+    await settle();
+
+    assert.equal(page.asked(`POST ${ONE}/open`).length, 1);
+    assert.equal(page.document.querySelector('[data-mission-plan] .route-status').hidden, true);
+});
+
+test('a route adopted as the mission ends is not stored', async () => {
+    const { page, held } = await adoptedAsItEnds();
+    held.resolve(job([PLAN]));
+    await settle();
+
+    assert.equal(page.asked(`PUT ${ONE}/content`).length, 0);
+});
+
+test('a route opened in the planner as the mission ends stays in the mission', async () => {
+    const { page, answers, told } = await tab();
+    await page.press('[data-mission-open]');
+    Object.assign(answers, { [`POST ${ONE}/open`]: RUNNING, [`GET ${JOB}`]: RUNNING });
+    await page.press('[data-mission-action="edit"]');
+    await told({ frozen: true });
+    answers[`GET ${JOB}`] = () => ({ body: job([PLAN]) });
+    await runTimers(page);
+
+    assert.deepEqual(page.did.addresses, []);
+});
+
+test('an adoption the end of the mission cut off leaves the route removable', async () => {
+    const removed = `DELETE ${ONE}?routesVersion=1`;
+    const { page, answers, told } = await tab({ answers: { [removed]: () => ({ status: 204 }) } });
+    await page.press('[data-mission-open]');
+    await page.press('[data-mission-tab="today"]');
+    Object.assign(answers, { [`GET ${JOB}`]: undefined, [`POST ${ONE}/open`]: RUNNING });
+    await page.press('[data-route-action="adopt"]');
+    assert.equal(page.asked(`POST ${ONE}/open`).length, 2);
+    await told({ frozen: true });
+
+    await page.press('[data-mission-action="remove"]');
+    assert.equal(page.asked(removed).length, 1);
 });
 
 test('a stored value stays in the field that has the focus and is stored again as it is', async () => {

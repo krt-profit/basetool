@@ -24,6 +24,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
+import de.greluc.krt.profit.basetool.backend.kernel.Roles;
 import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipDrive;
@@ -101,7 +102,8 @@ class MissionGoneShipsTest {
     assertThat(shownTo(world.reader))
         .contains(FleetChange.SHIP_SWAPPED.name())
         .doesNotContain(LOADOUT_DRIVE.toString());
-    assertThat(shownTo(world.pilot)).contains(LOADOUT_DRIVE.toString());
+    assertThat(shownTo(world.pilot)).doesNotContain(LOADOUT_DRIVE.toString());
+    assertThat(shownTo(world.manager, Roles.ADMIN)).contains(LOADOUT_DRIVE.toString());
     assertThat(goneShips.forget(failures::add)).isZero();
   }
 
@@ -163,17 +165,27 @@ class MissionGoneShipsTest {
 
   @NotNull
   private List<String> seenByAll() {
-    return List.of(shownTo(world.reader), shownTo(world.pilot), shownTo(world.manager));
+    return List.of(
+        shownTo(world.reader),
+        shownTo(world.pilot),
+        shownTo(world.manager),
+        shownTo(world.manager, Roles.ADMIN));
   }
 
   /** The list of the mission's routes and the running flight as one member reads them. */
   @NotNull
   private String shownTo(@NotNull JobOwner member) {
+    return shownTo(member, Roles.KRT_MEMBER);
+  }
+
+  @NotNull
+  private String shownTo(@NotNull JobOwner member, @NotNull String role) {
     return as(
         member,
         () ->
             json.writeValueAsString(views.list(world.missionId))
-                + json.writeValueAsString(flights.show(world.missionId, world.routeId)));
+                + json.writeValueAsString(flights.show(world.missionId, world.routeId)),
+        role);
   }
 
   @NotNull

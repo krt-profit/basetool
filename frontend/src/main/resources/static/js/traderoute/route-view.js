@@ -536,6 +536,23 @@ export class RouteView {
         if (isEnded(job)) this.ended.resolve(this.routes().length > 0);
     }
 
+    /** Follows no job any more, shows none and asks for the last one no more. */
+    forget() {
+        const { work } = this;
+        const nothing = async () => false;
+        this.leave();
+        this.repeat = nothing;
+        this.latest = nothing;
+        this.again = nothing;
+        this.startOver();
+        work.saved = [];
+        work.job = null;
+        work.search = null;
+        this.keep();
+        this.render();
+        this.ended.resolve(false);
+    }
+
     /**
      * Shows another route of the result, for which a waiting press was not meant.
      *

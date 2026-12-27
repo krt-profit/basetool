@@ -25,7 +25,7 @@ import { changeBlock } from '/js/traderoute/route-changes.js';
 import { mapsPlace } from '/js/traderoute/route-maps.js';
 import { label, marker } from '/js/traderoute/route-markers.js';
 import { comparedFigures, deviationBox, refusalBox } from '/js/traderoute/route-deviations.js';
-import { shipLabel, timeline } from '/js/traderoute/route-timeline.js';
+import { driveEstimates, shipLabel, timeline } from '/js/traderoute/route-timeline.js';
 import { countText, routeText } from '/js/traderoute/route-text.js';
 import { warningsOf } from '/js/traderoute/route-warnings.js';
 
@@ -171,6 +171,26 @@ function convoyTable(source) {
 }
 
 /**
+ * Renders a marker for what the route guesses about its ships.
+ *
+ * @param {TimelineSource['job']} job its job, which names the ships
+ * @returns {KrtHtml[]} one for a drive and one for a hold, each only while it holds
+ */
+function shipMarks(job) {
+    const hold = (job.ships ?? []).some(
+        ({ values, loadout }) =>
+            values?.scuEstimated ||
+            (loadout?.standIns ?? []).some(({ kind }) => kind !== 'QUANTUM_DRIVE'),
+    );
+    return [
+        ...(driveEstimates(job).length > 0
+            ? [label(routeText('mark.driveEstimated'), 'info')]
+            : []),
+        ...(hold ? [label(routeText('mark.scuEstimated'), 'info')] : []),
+    ];
+}
+
+/**
  * Names the game versions the drive data of some ships is from (REQ-TRADE-016).
  *
  * @param {ApiDto<'RouteJobShip'>[]} ships the ships of the route
@@ -192,9 +212,9 @@ function driveVersions(ships) {
  * @returns {KrtHtml} the card with figures, warnings, convoy and timeline
  */
 export function routeCard(source, buttons, tab = null) {
-    const { route, job, choices, editing, mapped } = source;
+    const { route, job, editing, mapped } = source;
     const ships = job.ships ?? [];
-    const warnings = warningsOf(route, job, choices);
+    const warnings = warningsOf(source);
     const deviations = job.result?.deviations;
     return krtHtml`<section class="card route-card" id="route-card" tabindex="-1"${
         tab === null
@@ -203,7 +223,7 @@ export function routeCard(source, buttons, tab = null) {
     }>
         <div class="card-head"><div><h3 class="card-title route-card__title" id="route-card-title">${route.title}</h3><p class="text-muted">${
             ships.length > 1 ? routeText('convoy', ships.length) : shipLabel(source, 0)
-        }${ships.some(({ values }) => (values?.drive?.estimates ?? []).length > 0) ? krtHtml` ${label(routeText('mark.driveEstimated'), 'info')}` : ''}</p>${driveVersions(ships)}</div>
+        }${shipMarks(job).map((mark) => krtHtml` ${mark}`)}</p>${driveVersions(ships)}</div>
         <div class="route-actions">${buttons.map(
             ({ id, key, kind, disabled, reason }) =>
                 krtHtml`<button type="button" class="btn ${kind}" data-route-action="${id}"${

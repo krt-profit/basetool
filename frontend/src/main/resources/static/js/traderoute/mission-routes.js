@@ -32,7 +32,7 @@ import { heldDraw } from '/js/traderoute/held-draw.js';
 import { crewCards, ownChains } from '/js/traderoute/mission-crew-card.js';
 import { plainFleet, startingFleet } from '/js/traderoute/mission-fleet-form.js';
 import { MissionFlight } from '/js/traderoute/mission-flight.js';
-import { openAddDialog } from '/js/traderoute/mission-route-add.js';
+import { closeAddDialog, openAddDialog } from '/js/traderoute/mission-route-add.js';
 import { MissionRouteList } from '/js/traderoute/mission-route-list.js';
 import { MissionRoutePanel } from '/js/traderoute/mission-route-panel.js';
 import { missionView, showComputed } from '/js/traderoute/mission-route-view.js';
@@ -198,11 +198,16 @@ class MissionRoutesTab {
      */
     take(routes) {
         if ((routes.routesVersion ?? 0) < (this.routes.routesVersion ?? 0)) return;
+        const isEnding = routes.frozen && !this.routes.frozen;
         this.routes = routes;
         const isGone = (/** @type {{ of?: string }} */ { of }) =>
             of !== undefined && of !== SEARCH && !routes.routes?.some(({ id }) => id === of);
         if (this.panel && isGone({ of: this.panel.routeId })) this.closePanel();
         dropWish(isGone);
+        if (isEnding) {
+            this.closeSearch();
+            closeAddDialog();
+        }
         this.draw();
     }
 
@@ -219,14 +224,15 @@ class MissionRoutesTab {
 
     /** Draws the head, the tiles and the crew's cards; the opened plan stays as it is. */
     render() {
-        const { routes = [], limit = 0, manageable = false } = this.routes;
+        const { routes = [], limit = 0, manageable = false, frozen = false } = this.routes;
         tabPart('count').textContent = String(routes.length);
         tabPart('places').textContent = routeText('mission.places', routes.length, limit);
         tabPart('empty').hidden = routes.length > 0;
+        tabPart('frozen').hidden = !frozen;
         for (const name of ['add', 'search']) {
             const button = document.getElementById(`mission-routes-${name}`);
             if (!button) continue;
-            button.hidden = !manageable;
+            button.hidden = !manageable || frozen;
             /** @type {HTMLButtonElement} */ (button).disabled = routes.length >= limit;
         }
         const carded = new Set(this.crewedRoutes());
@@ -348,6 +354,7 @@ class MissionRoutesTab {
         const choices = await askLast({ what: ROUTES, of: SEARCH }, () => this.readChoices());
         if (!choices) return;
         if (this.panel) await this.toggle(this.panel.routeId);
+        if (this.routes.frozen) return;
         tabPart('found').hidden = false;
         const flying = fleet.map(({ unitId }) => /** @type {string} */ (unitId));
         this.search = {
@@ -389,7 +396,7 @@ class MissionRoutesTab {
         const { view } = search;
         const fleet = view.work.search?.units ?? [];
         const storable = await view.storable({ what: 'adopt', of: SEARCH });
-        if (!storable || storable.renewed) return;
+        if (!storable || storable.renewed || this.routes.frozen) return;
         openAddDialog(
             this.missionId,
             this.routes,
@@ -406,7 +413,7 @@ class MissionRoutesTab {
     /** Takes the search and its result off the page, and with them what waits for its route. */
     closeSearch() {
         dropWish(({ of }) => of === SEARCH);
-        this.search?.view.leave();
+        this.search?.view.forget();
         tabPart('result').replaceChildren();
         tabPart('found').hidden = true;
     }

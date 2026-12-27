@@ -485,10 +485,10 @@ value outside its contract:
 | `traderoute.ratings.lifetime-half-lives` | `4` | After how many half-lives a report stops counting (`1`–`20`). |
 | `traderoute.ratings.min-members.value`, `.distribution` | `3`, `5` | From how many members on a stop rating and its distribution are shown; not below 3 and 5, which the privacy policy names ([REQ-TRADE-125](docs/specs/trade-routes.md#req-trade-125--below-the-minimum-count-there-is-no-aggregate-anywhere-and-for-nobody)). |
 | `traderoute.ratings.report-budget` | `60` | How many reports a member may make within an hour; at least 1. |
-| `traderoute.ratings.cleanup-cron` | `0 40 3 * * *` | When the daily deletion of ended reports starts, in UTC. |
+| `traderoute.ratings.cleanup-cron` | `0 40 3 * * *` | When the daily deletion of ended reports starts, in UTC; `-` switches it off. |
 | `traderoute.flight.expiry` | `P7D` | After which time without a write a running flight ends as expired; at least one hour ([REQ-TRADE-149](docs/specs/trade-routes.md#req-trade-149--a-flight-ends-finished-abandoned-or-expired)). |
 | `traderoute.flight.history-retention` | `P90D` | How long an ended flight stays in its member's history; at least one day. |
-| `traderoute.flight.cleanup-cron` | `0 50 3 * * *` | When the daily job ends expired flights and deletes old history entries, in UTC. |
+| `traderoute.flight.cleanup-cron` | `0 50 3 * * *` | When the daily job ends expired flights and deletes old history entries, in UTC; `-` switches it off. |
 | `traderoute.snapshot.max-age` | `PT15M` | How long a replica computes on its data before it reads them again without an announced change; at least one second. |
 | `traderoute.snapshot.check-interval` | `PT1M` | Pause between two checks whether the data in memory is current and the switch is on. |
 | `traderoute.time.stop-overhead.space-station`, `.outpost`, `.city`, `.other` | `4`, `5`, `10`, `5` | Minutes a stop costs beside the loading, per kind of place, unless the member sets their own (`0`–`120`). |

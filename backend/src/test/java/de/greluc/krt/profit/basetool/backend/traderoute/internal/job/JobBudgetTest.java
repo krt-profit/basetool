@@ -25,6 +25,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import de.greluc.krt.profit.basetool.backend.support.BoundProperties;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemException;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteProperties;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.metrics.RouteJobMetrics;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.metrics.TradeRouteMetricNames;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Duration;
 import java.util.Map;
 import java.util.UUID;
@@ -42,8 +46,10 @@ class JobBudgetTest {
 
   @Test
   void theJobBeyondTheBudgetIsRefusedUntilTheNextMinuteOnEveryReplica() {
-    JobBudget here = new JobBudget(store, properties, clock);
-    JobBudget there = new JobBudget(store, properties, clock);
+    MeterRegistry registry = new SimpleMeterRegistry();
+    RouteJobMetrics metrics = new RouteJobMetrics(registry, properties);
+    JobBudget here = new JobBudget(store, properties, metrics, clock);
+    JobBudget there = new JobBudget(store, properties, metrics, clock);
     clock.pass(Duration.ofSeconds(48));
     for (int job = 0; job < properties.jobs().budget(); job++) {
       (job % 2 == 0 ? here : there).spend(MEMBER);
@@ -56,6 +62,13 @@ class JobBudgetTest {
               assertThat(refusal.code()).isEqualTo("TRADE_ROUTE_BUDGET_EXCEEDED");
               assertThat(refusal.responseHeaders()).isEqualTo(Map.of("Retry-After", "12"));
             });
+    assertThat(
+            registry
+                .get(TradeRouteMetricNames.JOB_REFUSALS)
+                .tag("reason", "budget")
+                .counter()
+                .count())
+        .isEqualTo(1);
     here.spend(UUID.randomUUID());
     clock.pass(Duration.ofSeconds(12));
     here.spend(MEMBER);

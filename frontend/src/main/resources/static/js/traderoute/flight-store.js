@@ -68,6 +68,7 @@ const REFUSALS = [
     'TRADE_ROUTE_FLIGHT_CARGO_ABOARD',
     'TRADE_ROUTE_BASE_NOT_USABLE',
     'TRADE_ROUTE_FLIGHT_NOT_PLANNABLE',
+    'TRADE_ROUTE_MISSION_FINISHED',
 ];
 
 /** The refusal of a start whose attempt started a flight that is over. */

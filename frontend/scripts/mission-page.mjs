@@ -54,7 +54,7 @@ export const summary = (contentVersion, id = 'm1', reservedScu = 0) => ({
 });
 
 /** Opens the tab on a mission whose stored state the test may change. */
-export async function tab({ answers: own = {}, state = {}, missionId = 'm' } = {}) {
+export async function tab({ answers: own = {}, state = {}, missionId = 'm', slow = {} } = {}) {
     const mission = {
         routesVersion: 1,
         limit: 10,
@@ -98,10 +98,20 @@ export async function tab({ answers: own = {}, state = {}, missionId = 'm' } = {
         around: '<span id="mission-routes-count"></span>',
         data: { missionId, missionName: 'Frachtlauf', liveSyncTopic: 'own' },
         answers,
+        slow,
     });
     const signal = async (next) => {
         Object.assign(mission, next);
         page.did.topics['traderoutes-data'].onChanged();
+        await settle();
+    };
+    /** Changes the mission's state and tells the page as the mission's room does. */
+    const told = async (next) => {
+        Object.assign(mission, next);
+        page.document.dispatchEvent({
+            type: 'krt:mission-changed',
+            detail: { sections: ['routes'] },
+        });
         await settle();
     };
     const submitFleet = async () => {
@@ -116,5 +126,5 @@ export async function tab({ answers: own = {}, state = {}, missionId = 'm' } = {
         field(name).fire('input');
     };
     const hinted = () => !page.document.querySelector('[data-fleet-outdated]').hidden;
-    return { page, answers, mission, signal, submitFleet, field, type, hinted };
+    return { page, answers, mission, signal, told, submitFleet, field, type, hinted };
 }

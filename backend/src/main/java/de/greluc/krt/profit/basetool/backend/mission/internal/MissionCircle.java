@@ -22,8 +22,6 @@ package de.greluc.krt.profit.basetool.backend.mission.internal;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.loadout.api.AssignedShip;
 import de.greluc.krt.profit.basetool.backend.loadout.api.MissionCircleShips;
-import de.greluc.krt.profit.basetool.backend.mission.api.Mission;
-import de.greluc.krt.profit.basetool.backend.mission.api.MissionParticipantRepository;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionRepository;
 import de.greluc.krt.profit.basetool.backend.platform.api.AuthHelperService;
 import java.util.List;
@@ -33,14 +31,13 @@ import org.jetbrains.annotations.NotNull;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-/** The managers and registered participants of an open mission, as far as they can see it. */
+/** Answers the loadout module for the circle of an open mission. */
 @Component
 @RequiredArgsConstructor
 class MissionCircle implements MissionCircleShips {
 
   private final MissionRepository missions;
-  private final MissionParticipantRepository participants;
-  private final MissionAccessPolicy access;
+  private final LoadoutCircle circle;
   private final AuthHelperService authHelper;
   private final MissionLoadoutChoiceRepository choices;
 
@@ -48,7 +45,8 @@ class MissionCircle implements MissionCircleShips {
   @Transactional(readOnly = true)
   public void requireReader(@NotNull UUID missionId) {
     Entities.require(
-        missions.findByIdForAuthorization(missionId).filter(this::reads), "Mission not found");
+        missions.findByIdForAuthorization(missionId).filter(circle::readsLive),
+        "Mission not found");
   }
 
   @Override
@@ -57,19 +55,5 @@ class MissionCircle implements MissionCircleShips {
     requireReader(missionId);
     UUID reader = authHelper.currentUserId().orElse(null);
     return choices.findCircleShipsOf(missionId).stream().map(ship -> ship.shownTo(reader)).toList();
-  }
-
-  private boolean reads(@NotNull Mission mission) {
-    return !UnitShipRelease.isFinished(mission.getStatus())
-        && access.canSeeMission(mission)
-        && (access.canManageLoadedMission(mission, authHelper.rawAuthentication())
-            || participates(mission.getId()));
-  }
-
-  private boolean participates(@NotNull UUID missionId) {
-    return authHelper
-        .currentUserId()
-        .flatMap(user -> participants.findByMissionIdAndUserId(missionId, user))
-        .isPresent();
   }
 }

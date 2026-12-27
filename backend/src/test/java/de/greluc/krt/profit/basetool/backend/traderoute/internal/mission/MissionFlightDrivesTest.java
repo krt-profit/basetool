@@ -70,8 +70,8 @@ class MissionFlightDrivesTest {
   private MemberFlight flight;
 
   /**
-   * Makes the reader responsible for the unit, whose ship flies the drive of its loadout; its type
-   * has none of its own.
+   * Makes the reader responsible for the unit, whose ship from the pilot's hangar flies the drive
+   * of its loadout; its type has none of its own.
    */
   @BeforeEach
   void setUp() {
@@ -80,14 +80,15 @@ class MissionFlightDrivesTest {
         "UPDATE mission_unit SET responsible_user_id = ? WHERE id = ?",
         world.reader.memberId(),
         world.unitId);
+    FittedDrives drives = new FittedDrives(context, committed);
+    world.flyPilotsShip(drives, drives.drive("Drive " + UUID.randomUUID(), TestDrives.BEACON));
+    world.storePlan(null);
     flight =
         as(
             world.pilot,
             () -> flights.start(world.pilot, world.missionId, world.routeId, UUID.randomUUID()));
     jdbc.update(
-        "UPDATE trade_route_flight SET fleet = jsonb_set(jsonb_set(fleet,"
-            + " '{0,hangarShipId}', to_jsonb(gen_random_uuid())), '{0,loadoutDrive}', 'true'),"
-            + " ships = jsonb_set(ships, '{0,values,drive}', ?::jsonb)"
+        "UPDATE trade_route_flight SET ships = jsonb_set(ships, '{0,values,drive}', ?::jsonb)"
             + " WHERE id = ?",
         json.writeValueAsString(
             new RouteShipDrive(
@@ -130,6 +131,30 @@ class MissionFlightDrivesTest {
   @Test
   void theFlightTellsWhyItIsAnEstimateOnlyWithinTheCircle() {
     assertThat(shownTo(world.reader)).doesNotContain(LOADOUT_DRIVE.toString(), REASON);
+    assertThat(shownTo(world.pilot)).contains(LOADOUT_DRIVE.toString(), REASON);
+  }
+
+  @Test
+  void onceTheOwnerLeavesOnlyTheySeeTheirDrive() {
+    assertThat(shownTo(world.manager)).contains(LOADOUT_DRIVE.toString(), REASON);
+
+    world.dismissPilot();
+    jdbc.update(
+        "DELETE FROM mission_participant WHERE mission_id = ? AND user_id = ?",
+        world.missionId,
+        world.pilot.memberId());
+
+    assertThat(shownTo(world.manager)).doesNotContain(LOADOUT_DRIVE.toString(), REASON);
+    assertThat(shownTo(world.pilot)).contains(LOADOUT_DRIVE.toString(), REASON);
+  }
+
+  @Test
+  void onceTheUnitHasAnotherShipOnlyTheOwnerSeesTheDriveOfTheFlownOne() {
+    FittedDrives drives = new FittedDrives(context, committed);
+    UUID other = drives.drive("Other drive " + UUID.randomUUID(), TestDrives.TS_2);
+    world.changePilotsShip(drives, other);
+
+    assertThat(shownTo(world.manager)).doesNotContain(LOADOUT_DRIVE.toString(), REASON);
     assertThat(shownTo(world.pilot)).contains(LOADOUT_DRIVE.toString(), REASON);
   }
 

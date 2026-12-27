@@ -65,6 +65,8 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.RouteTask;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.RouteWork;
 import de.greluc.krt.profit.basetool.backend.travel.TestDrives;
 import de.greluc.krt.profit.basetool.backend.travel.api.AvoidedConnection;
+import de.greluc.krt.profit.basetool.backend.travel.api.DriveEstimate;
+import de.greluc.krt.profit.basetool.backend.travel.api.DriveSource;
 import de.greluc.krt.profit.basetool.backend.travel.api.RouteAvoidances;
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -80,6 +82,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /** What opening a stored route computes, compares and stores (REQ-TRADE-084 to REQ-TRADE-086). */
 class RouteReopeningTest {
@@ -191,6 +194,42 @@ class RouteReopeningTest {
   }
 
   @Test
+  void aCopyThatCannotBeComputedNamesNoReasonOfALoadout() {
+    RouteContent own = stored.content();
+    RouteShipDrive guessed =
+        new RouteShipDrive(
+            null,
+            DriveSource.FACTORY,
+            false,
+            Set.of(DriveEstimate.EMPTY_LOADOUT_SLOT),
+            TestDrives.TS_2,
+            null);
+    RouteJobShip ship =
+        new RouteJobShip(
+            SHIP_TYPE, HANGAR_SHIP, 100, new RouteShipValues(104, List.of(), true, guessed), null);
+    stored =
+        new StoredRoute(
+            stored.id(),
+            7,
+            new RouteContent(own.getRequest(), List.of(ship), own.getRoute(), "before")
+                .withoutMemberShips());
+
+    RouteJob told = open(world("A", "C").sells("A", "ore", 100), true).job();
+
+    assertThat(Objects.requireNonNull(told.result()).refusal()).isNotNull();
+    assertThat(told.ships())
+        .singleElement()
+        .satisfies(answered -> {
+          assertThat(answered.values().scuEstimated()).isTrue();
+          assertThat(Objects.requireNonNull(answered.values().drive()).estimates())
+              .containsExactly(DriveEstimate.FACTORY_DRIVE_ASSUMED);
+        });
+    assertThat(told.request().ships())
+        .extracting(entry -> Objects.requireNonNull(entry.values()))
+        .containsExactly(told.ships().getFirst().values());
+  }
+
+  @Test
   void aRouteThatCannotBeComputedShowsTodaysRatings() {
     RouteWorld today = world("A", "C").bugs(RouteWorld.id("A"), 4);
 
@@ -290,8 +329,9 @@ class RouteReopeningTest {
     verify(fleet).resolve(any(), any(), eq(Set.of(0)));
   }
 
-  @Test
-  void aConcealedLoadoutIsLeftOutOfTheAnswerAndCountsInTheFigures() {
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void aConcealedLoadoutIsLeftOutOfTheAnswerAndCountsInTheFigures(boolean driveChosen) {
     RouteWorld today = market(150);
     RouteContent content = stored.content();
     RouteShipValues values =
@@ -307,7 +347,14 @@ class RouteReopeningTest {
                     .withShips(
                         List.of(
                             new RouteShipEntry(
-                                SHIP_TYPE, null, null, null, 0, null, null, values))),
+                                SHIP_TYPE,
+                                null,
+                                null,
+                                driveChosen ? DRIVE : null,
+                                0,
+                                null,
+                                null,
+                                values))),
                 content.getShips(),
                 content.getRoute(),
                 "before"));
@@ -324,8 +371,40 @@ class RouteReopeningTest {
     assertThat(told.request().ships())
         .extracting(ship -> Objects.requireNonNull(ship.values()).drive())
         .containsOnlyNulls();
-    assertThat(told.ships()).allSatisfy(ship -> assertThat(ship.values().drive()).isNull());
+    assertThat(told.ships())
+        .allSatisfy(ship -> assertThat(ship.values().drive() != null).isEqualTo(driveChosen));
     assertThat(EditDesk.routeOf(told)).isEqualTo(EditDesk.routeOf(full));
+  }
+
+  @Test
+  void aStoredPlanIsShownAsItsReaderGotItWhateverTodaysFleetConceals() {
+    RouteWorld today = world("A", "C").sells("A", "ore", 100);
+    RouteContent content = stored.content();
+    RouteShipValues values =
+        new RouteShipValues(
+            100, List.of(), false, RouteShipDrive.of(TestDrives.known(TestDrives.TS_2)));
+    RouteJobShip own = new RouteJobShip(SHIP_TYPE, null, 100, values, null);
+    RouteJobShip another = own.withoutDrive();
+    RouteShipEntry left = new RouteShipEntry(SHIP_TYPE, null, null, null, 0, null, null, values);
+    stored =
+        new StoredRoute(
+            stored.id(),
+            7,
+            new RouteContent(
+                content.getRequest().withShips(List.of(left)),
+                List.of(own, another),
+                content.getRoute(),
+                "before"));
+
+    RouteJob told =
+        reopening(today, today.fleet())
+            .reopen(
+                stored, OWNER, new RouteEcho(RouteJobKind.CHECK, new ConcealedDrives(Set.of(0))))
+            .job();
+
+    assertThat(Objects.requireNonNull(told.result()).refusal()).isNotNull();
+    assertThat(told.ships()).containsExactly(own, another);
+    assertThat(told.request().ships()).containsExactly(left.withoutOwnDrive());
   }
 
   @Test

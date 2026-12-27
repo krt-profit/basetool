@@ -52,6 +52,7 @@ class TradeRouteExchangeCodesTest {
           TradeRouteProblemCode.TRADE_ROUTE_FLIGHT_NOT_PLANNABLE,
           TradeRouteProblemCode.TRADE_ROUTE_UNIT_LIMIT_REACHED,
           TradeRouteProblemCode.TRADE_ROUTE_MISSION_LIMIT_REACHED,
+          TradeRouteProblemCode.TRADE_ROUTE_MISSION_FINISHED,
           TradeRouteProblemCode.TRADE_ROUTE_FLEET_UNIT_WITHOUT_SHIP,
           TradeRouteProblemCode.TRADE_ROUTE_FLEET_CHANGED);
 

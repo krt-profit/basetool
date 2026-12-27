@@ -747,24 +747,6 @@ test('a route a unit took late leaves the dialog of another one open', async () 
     assert.deepEqual(page.did.closed, ['route-unit-modal']);
 });
 
-test('a member who may not share is told why, and the dialog stays open', async () => {
-    const page = await planner({
-        work: kept(),
-        answers: {
-            [`GET ${JOBS}/old`]: () => ({ body: found('old') }),
-            'POST /api/proxy/trade-routes/shared': () => ({
-                status: 409,
-                body: { code: 'SHARING_BANNED', detail: 'no sharing' },
-            }),
-        },
-    });
-    await page.press('[data-route-action="share"]');
-    await submit(page, 'route-share-form');
-
-    assert.deepEqual([page.did.errors, page.did.closed], [['no sharing'], []]);
-    assert.equal(page.document.getElementById('route-share-done').hidden, true);
-});
-
 test('the code of a share never shows in the dialog of another one', async () => {
     const send = later();
     const page = await planner({
@@ -790,6 +772,7 @@ test('a mission that takes no further route leaves the own list to save it in', 
     const refusing = [
         { body: { routes: [MISSION_ROUTE], limit: 1, manageable: true } },
         { body: { routes: [MISSION_ROUTE], limit: 10, manageable: false } },
+        { body: { routes: [MISSION_ROUTE], limit: 10, manageable: true, frozen: true } },
         { status: 403, body: { code: 'FORBIDDEN' } },
     ];
     for (const mission of refusing) {
@@ -880,6 +863,68 @@ for (const [action, modal] of [
         assert.deepEqual(stored.payload.source, { jobId: 'new', routeIndex: 0 });
     });
 }
+
+/** Opens the planner on a found route and lets the member send the share dialog. */
+async function shareWith(answers) {
+    const page = await planner({
+        work: kept(),
+        answers: { [`GET ${JOBS}/old`]: () => ({ body: found('old') }), ...answers },
+    });
+    const form = page.document.getElementById('route-share-form');
+    const shows = (id) => page.document.getElementById(`route-share-${id}`).hidden === false;
+    const open = () => page.press('[data-route-action="share"]');
+    const send = async () => {
+        form.fire('submit', { submitter: null });
+        await settle();
+    };
+    await open();
+    await send();
+    return { ...page, shows, open, send };
+}
+
+test('a member who may not share reads why in place of the form', async () => {
+    const page = await shareWith({
+        'POST /api/proxy/trade-routes/shared': () => ({
+            status: 409,
+            body: { code: 'SHARING_BANNED', detail: 'banned' },
+        }),
+    });
+
+    assert.deepEqual([page.shows('form'), page.shows('done')], [false, false]);
+    assert.equal(page.shows('banned'), true);
+    assert.deepEqual([page.did.errors, page.did.closed], [[], []]);
+    assert.ok(
+        page.document.activeElement === page.document.getElementById('route-share-banned-close'),
+    );
+});
+
+test('once the ban has ended the dialog shares again', async () => {
+    let banned = true;
+    const page = await shareWith({
+        'POST /api/proxy/trade-routes/shared': () =>
+            banned
+                ? { status: 409, body: { code: 'SHARING_BANNED' } }
+                : { body: { id: 's', code: 'ABC' } },
+    });
+    banned = false;
+    await page.open();
+    assert.deepEqual(['form', 'done', 'banned'].filter(page.shows), ['form']);
+
+    await page.send();
+    assert.deepEqual(['form', 'done', 'banned'].filter(page.shows), ['done']);
+});
+
+test('any other refusal leaves the form of the share dialog open', async () => {
+    const page = await shareWith({
+        'POST /api/proxy/trade-routes/shared': () => ({
+            status: 409,
+            body: { code: 'TRADE_ROUTE_BASE_NOT_USABLE', detail: 'not usable' },
+        }),
+    });
+
+    assert.deepEqual([page.shows('form'), page.shows('banned')], [true, false]);
+    assert.equal(page.did.errors.length, 1);
+});
 
 test('other ways for a trade of an expired route wait until it is planned anew', async () => {
     const mark = { terminalId: 'a', commodityId: 'gold', side: 'PURCHASE', remainingScu: 3 };

@@ -344,8 +344,8 @@
 /api/proxy/supply/needs/{id}/resume POST -> SupplyProxyController#resumeNeed gate=class:isAuthenticated() layout=no
 /api/proxy/supply/needs/{id}/withdraw POST -> SupplyProxyController#withdrawNeed gate=class:isAuthenticated() layout=no
 /api/proxy/supply/units GET -> SupplyProxyController#units gate=class:isAuthenticated() layout=no
-/api/proxy/trade-routes/admin/settings GET -> TradeRouteProxyController#settings gate=method:hasRole('ADMIN') layout=no
-/api/proxy/trade-routes/admin/settings PUT -> TradeRouteProxyController#updateSettings gate=method:hasRole('ADMIN') layout=no
+/api/proxy/trade-routes/admin/settings GET -> TradeRouteAdminProxyController#settings gate=class:hasRole('ADMIN') layout=no
+/api/proxy/trade-routes/admin/settings PUT -> TradeRouteAdminProxyController#updateSettings gate=class:hasRole('ADMIN') layout=no
 /api/proxy/trade-routes/choices GET -> RouteJobProxyController#choices gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
 /api/proxy/trade-routes/choices/ship-types/{shipTypeId}/drives GET -> RouteJobProxyController#drives gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no
 /api/proxy/trade-routes/choices/ships GET -> RouteJobProxyController#ships gate=class:hasAnyRole('KRT_MEMBER', 'ADMIN') layout=no

@@ -184,6 +184,17 @@ class LiveSyncSubscriptionAuthorizerTest {
   }
 
   @Test
+  void theAdminRoomOfTheRouteToolAdmitsOnlyAnAdminWithoutAskingTheBackend() {
+    LiveSyncTopic topic = LiveSyncTopic.parse("traderoutes-admin");
+
+    assertThat(authorizer.authorize(topic, TOKEN, PIN, Set.of("ROLE_ADMIN"), null))
+        .isEqualTo(Decision.ALLOW);
+    assertThat(authorizer.authorize(topic, TOKEN, PIN, Set.of("ROLE_KRT_MEMBER"), null))
+        .isEqualTo(Decision.DENY);
+    assertThat(server.getRequestCount()).isZero();
+  }
+
+  @Test
   void theRoomOfASharedLoadout_asksWhetherTheShareRuns_andIsClosedWithoutAnAnswer()
       throws Exception {
     UUID share = UUID.randomUUID();

@@ -130,7 +130,7 @@ public class RouteContent {
   public RouteContent withoutMemberShips() {
     return new RouteContent(
         withEntries((entry, ship) -> entry.frozen(ship.shipTypeId(), ship.values())),
-        withoutLoadouts(),
+        ships.stream().map(RouteJobShip::asType).toList(),
         route,
         dataVersion);
   }
@@ -146,7 +146,7 @@ public class RouteContent {
   public RouteContent withoutHangarShips() {
     return new RouteContent(
         withEntries((entry, ship) -> entry.hangarShipId() == null ? entry : frozen(entry, ship)),
-        withoutLoadouts(),
+        hangarShipsAsTypes(),
         route,
         dataVersion);
   }
@@ -182,6 +182,23 @@ public class RouteContent {
   }
 
   /**
+   * Copies the content for somebody who may keep the loadouts of their own hangar ships only: the
+   * types with explicit values are copies of other ships and tell nothing of a loadout
+   * (REQ-TRADE-104).
+   *
+   * @return the copy
+   */
+  @NotNull
+  public RouteContent withoutForeignLoadouts() {
+    return new RouteContent(
+        request.withShips(
+            request.ships().stream().map(RouteShipEntry::withoutForeignLoadout).toList()),
+        ships.stream().map(ship -> ship.hangarShipId() == null ? ship.asType() : ship).toList(),
+        route,
+        dataVersion);
+  }
+
+  /**
    * Copies the content for a mission without a fleet: as {@link #withoutHangarShips()}, and the
    * starting capital stays with the member who set it (REQ-TRADE-097). The planned amounts stay.
    *
@@ -207,10 +224,9 @@ public class RouteContent {
   }
 
   @NotNull
-  private List<RouteJobShip> withoutLoadouts() {
+  private List<RouteJobShip> hangarShipsAsTypes() {
     return ships.stream()
-        .map(ship ->
-            new RouteJobShip(ship.shipTypeId(), null, ship.plannedScu(), ship.values(), null))
+        .map(ship -> ship.hangarShipId() == null ? ship.withLoadout(null) : ship.asType())
         .toList();
   }
 

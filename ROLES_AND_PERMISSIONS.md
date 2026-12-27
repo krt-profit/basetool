@@ -1259,13 +1259,13 @@ of the selection (ADR-0329, REQ-PUR-023).
 
 ### 3.15 Handelsrouten (trade routes, REQ-TRADE-\*)
 
-> **Partly implemented** ([`trade-routes.md`](docs/specs/trade-routes.md), REQ-TRADE-165…168). Built so
-> far: the switch with its state read, the data jobs, the pages `/trade-routes`,
-> `/trade-routes/routes`, `/trade-routes/unit/{id}` and `/trade-routes/code/{code}` with route jobs, the
-> own stop overheads, saved routes, shares, unit routes, the routes of missions with their tab and the
-> operation's list, the stop ratings, and personal flights with their full-screen view, the bar on every
-> page and the tab „Meine Flüge". The other rows below are the target the implementing slices pin in the
-> authorization golden (`authorization-matrix.txt`, REQ-SEC-074).
+> **Implemented** ([`trade-routes.md`](docs/specs/trade-routes.md), REQ-TRADE-165…168): the switch with
+> its state read, the data jobs, the pages `/trade-routes`, `/trade-routes/routes`,
+> `/trade-routes/unit/{id}` and `/trade-routes/code/{code}` with route jobs, the own stop overheads,
+> saved routes, shares, unit routes, the routes of missions with their tab and the operation's list, the
+> stop ratings, and personal and mission flights with their full-screen view, the bar on every page and
+> the tab „Meine Flüge". The authorization golden (`authorization-matrix.txt`, REQ-SEC-074) pins the
+> expression of every endpoint.
 
 The route tool (`/trade-routes/...`, group „Handel", and the exchange family
 `/exchange/v1/trade-routes/**`) is off until an admin sets `traderoutes.enabled` on
@@ -1298,10 +1298,11 @@ data; stop ratings are anonymous to everyone, admins included.
 
 ¹ As every admin right, within the active context (REQ-ORG-032). The leadership above a unit reads its
 route list by the downward cascade (REQ-TRADE-094). „Fleet crew" is a responsible user or
-crew member of a mission unit in the route fleet (REQ-TRADE-137). Saved, shared and unit routes, the
-switch, the rating reset and the cleanup are audited under `AuditDomain.TRADE_ROUTE`, mission routes
-and mission flights under `AuditDomain.MISSION`; route jobs, single rating reports and personal flights
-are documented exceptions (REQ-TRADE-170…175).
+crew member of a mission unit in the route fleet (REQ-TRADE-137). While a mission is completed or
+cancelled, nobody adds a route, sets the fleet or adopts a plan, admins included (REQ-TRADE-197).
+Saved, shared and unit routes, the switch, the rating reset and the cleanup are audited under
+`AuditDomain.TRADE_ROUTE`, mission routes and mission flights under `AuditDomain.MISSION`; route jobs,
+single rating reports and personal flights are documented exceptions (REQ-TRADE-170…175).
 
 ### 3.16 Sternenkarte (starmap, REQ-MAP-\*)
 
@@ -1558,7 +1559,7 @@ einbuchen“ only for `LOGISTICIAN`, „Administration öffnen“ only for `ADMI
 | Meine Einheit → Bank (`/org-unit-bank/**`) | member-or-above | link „Meine Einheit" in the Staffel group for `ADMIN`/`LOGISTICIAN`/`MISSION_MANAGER`/`KRT_MEMBER` |
 | Bank-Dashboard, Bankverwaltung, Anträge (`/bank`, `/bank/manage`, `/bank/requests`, `/bank/accounts/{id}`, `/bank/holders/{id}`) | `BANK_EMPLOYEE` | `BANK_EMPLOYEE` |
 | Berechtigungen (`/bank/grants`) | `BANK_MANAGEMENT` | `BANK_MANAGEMENT` |
-| Mitgliederverwaltung (`/members/**`) and every other `/admin/**` page — Spezialkommandos, Organisationsstruktur, Informationen, Nutzungsbedingungen, Missionsdaten, Material-Aliase, Blueprints, Standard-Blueprints, UEX-Daten, Loaner-Matrix, Bank-Administration, Audit-Logs, Systemeinstellungen, Notification rules, Sync-Berichte, Discord-Registrierungen, Löschanträge, Personensuche, Pers. Inventar/Blueprints (Admin), the member tabs (`/admin/members/{id}/…`: Hangar, Home Location, Ruf) | `hasRole('ADMIN')` | `ADMIN`, in the drawer’s administration mode |
+| Mitgliederverwaltung (`/members/**`) and every other `/admin/**` page — Spezialkommandos, Organisationsstruktur, Informationen, Nutzungsbedingungen, Missionsdaten, Material-Aliase, Blueprints, Standard-Blueprints, UEX-Daten, Loaner-Matrix, Bank-Administration, Audit-Logs, Systemeinstellungen, Handelsrouten, Notification rules, Sync-Berichte, Discord-Registrierungen, Löschanträge, Personensuche, Pers. Inventar/Blueprints (Admin), the member tabs (`/admin/members/{id}/…`: Hangar, Home Location, Ruf) | `hasRole('ADMIN')` | `ADMIN`, in the drawer’s administration mode |
 | Orte, Materialien, P4K-Import (report and review; the import panels `ADMIN`), P4K-Korrekturen (palette and the P4K import tabs), Sternenkarte verwalten, Shops, Fraktionen, Items (`/admin/locations`, `/admin/materials`, `/admin/p4k-import`, `/admin/p4k-corrections`, `/admin/starmap`, `/admin/shops`, `/admin/factions`, `/admin/items`) | `CAN_CORRECT_CATALOGUE` (`ADMIN` or `CATALOGUE_CORRECT`, REQ-SEC-095) | `ADMIN` or `CATALOGUE_CURATOR`, in the drawer’s administration mode |
 | Schiffsdaten (`/ship-data`) | page `isAuthenticated()`; the visibility and concept-ship writes `CAN_CORRECT_CATALOGUE`; the reset and the loaner sources `ADMIN` | tab „Schiffskatalog" of Hangar for every member; `ADMIN` in the drawer’s administration mode |
 | Terms acceptance (`/terms/accept`), waiting page (`/pending-approval`) | `isAuthenticated()`; reached by redirect, not navigation | — |

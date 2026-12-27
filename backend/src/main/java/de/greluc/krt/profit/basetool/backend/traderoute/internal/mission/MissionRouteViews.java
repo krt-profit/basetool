@@ -35,6 +35,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.deviation.Marke
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.deviation.RouteDeviations;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flight.FleetFlights;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.flight.FlownUnit;
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.util.EnumSet;
 import java.util.List;
@@ -52,7 +53,8 @@ import org.springframework.stereotype.Service;
 
 /**
  * Shows a mission's routes to its readers (REQ-TRADE-100, REQ-TRADE-104). The marks compare the
- * stored plan with today's fleet and prices; reading writes nothing.
+ * stored plan with today's fleet and prices until the mission is over (REQ-TRADE-197); reading
+ * writes nothing.
  */
 @Service
 @RequiredArgsConstructor
@@ -87,7 +89,7 @@ public class MissionRouteViews {
         MissionRouteService.MAX_PER_MISSION,
         mission.manageable(),
         mission.finished(),
-        board.ships().stream().map(MissionFleetUnit::of).toList(),
+        board.ships().stream().map(ship -> MissionFleetUnit.of(ship, mission.loadouts())).toList(),
         summaries(present, board, data, mission),
         RouteChains.of(present, data.geometry()));
   }
@@ -108,10 +110,11 @@ public class MissionRouteViews {
         Entities.require(
             routes.findByIdAndMissionId(routeId, missionId), "Mission route not found");
     RouteData data = source.current();
+    FleetBoard board = fleets.read(missionId);
     return new MissionRouteDetail(
-        summaries(List.of(route), fleets.read(missionId), data, mission).getFirst(),
+        summaries(List.of(route), board, data, mission).getFirst(),
         RatedRoutes.of(route.getContent(), data.catalogue().terminals(), data.ratings())
-            .toldWith(told(route, mission.seesEquipment())),
+            .toldWith(told(route, board, mission)),
         route.getContent().getRequest().maxStops());
   }
 
@@ -138,18 +141,20 @@ public class MissionRouteViews {
         .map(route ->
             summary(
                 route,
-                ships(route, board, types, mission.seesEquipment()),
-                market,
+                ships(route, board, types, mission),
+                mission.finished()
+                    ? null
+                    : deviations.largestPriceChange(route.getContent().getRoute(), market),
                 flown.containsKey(route.getId()),
                 caller.flies(flown.getOrDefault(route.getId(), route.flyingUnits()))))
         .toList();
   }
 
   @NotNull
-  private MissionRouteSummary summary(
+  private static MissionRouteSummary summary(
       @NotNull MissionRoute route,
       @NotNull List<MissionRouteShip> ships,
-      @NotNull MarketToday market,
+      @Nullable BigDecimal priceChange,
       boolean flown,
       boolean flies) {
     RouteContent plan = route.getContent();
@@ -167,7 +172,7 @@ public class MissionRouteViews {
         !route.getFleet().isEmpty(),
         ships.stream().anyMatch(ship -> !ship.changes().isEmpty()),
         ships,
-        deviations.largestPriceChange(plan.getRoute(), market),
+        priceChange,
         route.getLabelVersion(),
         route.getContentVersion(),
         flown,
@@ -179,11 +184,11 @@ public class MissionRouteViews {
       @NotNull MissionRoute route,
       @NotNull FleetBoard board,
       @NotNull Map<UUID, ShipType> types,
-      boolean seesEquipment) {
+      @NotNull RouteMission mission) {
     RouteContent plan = route.getContent();
     List<FleetMember> fleet = route.getFleet();
     List<RouteShipEntry> entries = plan.getRequest().entryPerShip();
-    List<RouteJobShip> told = told(route, seesEquipment);
+    List<RouteJobShip> told = told(route, board, mission);
     return IntStream.range(0, plan.getShips().size())
         .mapToObj(position -> {
           RouteJobShip planned = plan.getShips().get(position);
@@ -194,18 +199,19 @@ public class MissionRouteViews {
               fleet.isEmpty() ? null : fleet.get(position),
               board,
               types.get(planned.shipTypeId()),
-              seesEquipment);
+              mission);
         })
         .toList();
   }
 
   /** Lists the ships of a route's plan as the reader may see them. */
   @NotNull
-  private static List<RouteJobShip> told(@NotNull MissionRoute route, boolean seesEquipment) {
+  private static List<RouteJobShip> told(
+      @NotNull MissionRoute route, @NotNull FleetBoard board, @NotNull RouteMission mission) {
     RouteContent plan = route.getContent();
-    return seesEquipment
-        ? plan.getShips()
-        : route.loadoutDrives().without(plan.getRequest(), plan.getShips());
+    return board
+        .concealed(route.loadoutDrives(), route.flyingUnits(), mission.loadouts())
+        .without(plan.getRequest(), plan.getShips());
   }
 
   @NotNull
@@ -216,21 +222,29 @@ public class MissionRouteViews {
       @Nullable FleetMember member,
       @NotNull FleetBoard board,
       @Nullable ShipType type,
-      boolean seesEquipment) {
+      @NotNull RouteMission mission) {
     FleetShip today = member == null ? null : board.find(member.unitId()).orElse(null);
+    boolean shown = member == null || board.showsLoadoutOf(member.flown(), mission.loadouts());
     return new MissionRouteShip(
         planned.shipTypeId(),
         type == null ? null : type.getName(),
         type == null ? null : type.getNameDe(),
         member == null ? null : member.unitId(),
-        today != null ? today.unit().name() : member == null ? null : member.unitName(),
+        member == null ? null : nameOf(member, mission.finished() ? null : today),
         today != null && today.unit().aboard(),
         entry.startingCapital(),
         entry.reservedScu(),
         planned.plannedScu(),
+        planned.values().scuEstimated(),
         entry.quantumDriveId(),
         drive,
-        member == null ? Set.of() : changes(planned, member, today, seesEquipment));
+        member == null || mission.finished() ? Set.of() : changes(planned, member, today, shown));
+  }
+
+  /** Names a unit as the crew board does today, or as the plan does without a ship to compare. */
+  @NotNull
+  private static String nameOf(@NotNull FleetMember member, @Nullable FleetShip today) {
+    return today == null ? member.unitName() : today.unit().name();
   }
 
   @NotNull
@@ -238,7 +252,7 @@ public class MissionRouteViews {
       @NotNull RouteJobShip planned,
       @NotNull FleetMember member,
       @Nullable FleetShip today,
-      boolean seesEquipment) {
+      boolean isLoadoutShown) {
     if (today == null) {
       return Set.of(FleetChange.UNIT_GONE);
     }
@@ -253,7 +267,7 @@ public class MissionRouteViews {
     if (!today.holdsLike(planned.values())) {
       changes.add(FleetChange.CAPACITY_CHANGED);
     }
-    if (seesEquipment && member.fliesLoadoutDrive() && !today.fliesLike(planned.values())) {
+    if (isLoadoutShown && member.fliesLoadoutDrive() && !today.fliesLike(planned.values())) {
       changes.add(FleetChange.DRIVE_CHANGED);
     }
     return Set.copyOf(changes);

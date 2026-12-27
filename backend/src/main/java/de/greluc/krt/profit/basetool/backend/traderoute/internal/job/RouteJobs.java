@@ -27,6 +27,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteProblemExc
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRouteResult;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteLiveSync;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.TradeRouteProperties;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.metrics.RouteJobOutcome;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Objects;
@@ -53,6 +54,7 @@ public class RouteJobs {
   private final TradeRouteLiveSync liveSync;
   private final TradeRouteProperties properties;
   private final Clock clock;
+  private final JobTally tally;
 
   /**
    * Starts a job. An equal request that runs or answered lately serves it; a search replaces the
@@ -103,6 +105,7 @@ public class RouteJobs {
   /** Takes a forgotten job off its computation and forgets one nobody holds any more. */
   private void drop(@NotNull JobTicket ticket) {
     UUID runId = store.currentRunOf(ticket);
+    store.find(runId).ifPresent(run -> tally.forgotten(ticket, run));
     store.release(runId, JobHolder.of(ticket));
     runner.review(runId);
     if (isUnheldAndEnded(runId)) {
@@ -188,7 +191,7 @@ public class RouteJobs {
       return Optional.empty();
     }
     RouteRun run = equal.get();
-    JobTicket ticket = ticket(task, owner, run);
+    JobTicket ticket = ticket(task, owner, run, true);
     JobHolder holder = JobHolder.of(ticket);
     try {
       store.save(ticket, run);
@@ -200,6 +203,7 @@ public class RouteJobs {
         return Optional.empty();
       }
       enrol(ticket);
+      tally.served(ticket, held.get());
       return Optional.of(new Started(ticket, held.get()));
     } catch (RuntimeException e) {
       takeBack(e, () -> store.release(run.id(), holder));
@@ -243,7 +247,7 @@ public class RouteJobs {
   private Started begin(@NotNull RouteTask task, @NotNull JobOwner owner) {
     JobLane.Place place = lanes.take(LaneKind.of(task.kind(), task.stops()), owner);
     RouteRun run = RouteRun.queued(task.currentUntil(), place.ahead());
-    JobTicket ticket = ticket(task, owner, run);
+    JobTicket ticket = ticket(task, owner, run, false);
     try {
       store.lease(run.id());
       store.save(run);
@@ -335,11 +339,22 @@ public class RouteJobs {
     store.release(run.id(), JobHolder.of(ticket));
     runner.review(run.id());
     RouteRun last = writes ? written(ticket, kept, Objects.requireNonNull(found)) : kept;
+    tally.ended(ticket, counted(last.status()));
     store.save(ticket, last);
     if (!ticket.owner().channel().isExchange()) {
       liveSync.jobsChanged(ticket.owner().memberId());
     }
     return Optional.of(new Started(ticket, last));
+  }
+
+  /** A stopped job whose result could not be written ends aborted. */
+  @NotNull
+  private static RouteJobOutcome counted(@NotNull RouteJobStatus left) {
+    return switch (left) {
+      case STOPPED -> RouteJobOutcome.STOPPED;
+      case DISCARDED -> RouteJobOutcome.DISCARDED;
+      case QUEUED, RUNNING, COMPLETED, DEADLINE, ABORTED -> RouteJobOutcome.FAILED;
+    };
   }
 
   /**
@@ -368,7 +383,7 @@ public class RouteJobs {
 
   @NotNull
   private JobTicket ticket(
-      @NotNull RouteTask task, @NotNull JobOwner owner, @NotNull RouteRun run) {
+      @NotNull RouteTask task, @NotNull JobOwner owner, @NotNull RouteRun run, boolean joined) {
     return new JobTicket(
         UUID.randomUUID(),
         owner,
@@ -381,7 +396,8 @@ public class RouteJobs {
         task.ships(),
         task.vanished(),
         task.target(),
-        task.basedOn());
+        task.basedOn(),
+        joined);
   }
 
   @NotNull

@@ -23,6 +23,7 @@ import de.greluc.krt.profit.basetool.backend.identity.api.UserReferenceDto;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.MissionFlightPart;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobShip;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipValues;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.ConcealedDrives;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -68,10 +69,16 @@ public interface MissionFlightDesk {
    *
    * @param routeId the mission route
    * @param fleet the units that fly
+   * @param ships what the flight counts with for each unit
+   * @param loadoutDrives every ship of the flight that counts with a loadout
    * @return what the caller sees and may do
    */
   @NotNull
-  Seat seatOf(@NotNull UUID routeId, @NotNull List<FlownUnit> fleet);
+  Seat seatOf(
+      @NotNull UUID routeId,
+      @NotNull List<FlownUnit> fleet,
+      @NotNull List<RouteJobShip> ships,
+      @NotNull ConcealedDrives loadoutDrives);
 
   /**
    * Names members as a peer sees them.
@@ -114,10 +121,21 @@ public interface MissionFlightDesk {
    * The caller's part in a mission flight.
    *
    * @param part what the caller may do
-   * @param seesEquipment whether the caller may see what comes from a loadout (REQ-TRADE-104)
+   * @param ships what the ship of each unit can do today
+   * @param concealed the ships whose loadout the caller may not see (REQ-TRADE-104)
    * @param routeName what the mission route is called
    */
-  record Seat(@NotNull MissionFlightPart part, boolean seesEquipment, @NotNull String routeName) {}
+  record Seat(
+      @NotNull MissionFlightPart part,
+      @NotNull @Unmodifiable List<ShipToday> ships,
+      @NotNull ConcealedDrives concealed,
+      @NotNull String routeName) {
+
+    /** Copies the list. */
+    public Seat {
+      ships = List.copyOf(ships);
+    }
+  }
 
   /**
    * What a unit's ship can do today.

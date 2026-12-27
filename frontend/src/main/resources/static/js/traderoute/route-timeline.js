@@ -115,6 +115,28 @@ export function shipLabel(source, index) {
 }
 
 /**
+ * Lists why the drives of a route are estimates.
+ *
+ * @param {Pick<RouteJob, 'ships'>} job its job or its flight, which names the ships
+ * @returns {string[]} the reasons, each once
+ */
+export function driveEstimates({ ships = [] }) {
+    return [...new Set(ships.flatMap(({ values }) => values?.drive?.estimates ?? []))];
+}
+
+/**
+ * Says what counts for a ship whose chosen loadout is gone.
+ *
+ * @param {TimelineSource} source what the route is drawn from
+ * @param {number} index the position of the ship
+ * @returns {string} that the active or the factory loadout counts
+ */
+export function goneLoadoutText(source, index) {
+    const counts = source.job.ships?.[index]?.loadout?.loadoutId ? 'ACTIVE' : 'DEFAULT';
+    return routeText(`warn.loadoutGone.${counts}`, shipLabel(source, index));
+}
+
+/**
  * Renders the price a cargo line had when the route was stored.
  *
  * @param {TradeDeviation} deviation what became of the trade
@@ -387,11 +409,13 @@ function detourBox(leg) {
  * @param {Leg} leg the leg
  * @param {number} loaded the SCU aboard
  * @param {number} hold the SCU all ships plan with
+ * @param {string[]} drives the reasons the reader may know why the drives behind its time are
+ *     estimates
  * @returns {KrtHtml} the leg
  */
-function legLine(leg, loaded, hold) {
-    const { metres, estimates = [], points = [] } = leg;
-    const reasons = estimates.map(estimateText).join(', ');
+function legLine(leg, loaded, hold, drives) {
+    const { metres, gap, estimates = [], points = [] } = leg;
+    const reasons = [...estimates, ...(gap ? [] : drives)].map(estimateText).join(', ');
     const jumps = crossings(leg);
     const crossing = (leg.sections ?? []).some(({ kind }) => kind === 'CROSSING');
     const gateways = [jumps[0]?.from, ...jumps.map(({ to }) => to)].filter(Boolean).join(' → ');
@@ -424,9 +448,10 @@ export function timeline(source) {
     };
     const loaded = aboard(source.route);
     const hold = (source.job.ships ?? []).reduce((sum, { plannedScu = 0 }) => sum + plannedScu, 0);
+    const drives = driveEstimates(source.job);
     return krtHtml`<ol class="route-timeline">${stops.map(
         (stop, index) =>
-            krtHtml`${index > 0 && legs[index - 1] ? legLine(legs[index - 1], loaded[index - 1], hold) : ''}${gap(index)}${stopTile(
+            krtHtml`${index > 0 && legs[index - 1] ? legLine(legs[index - 1], loaded[index - 1], hold, drives) : ''}${gap(index)}${stopTile(
                 stop,
                 index,
                 source,

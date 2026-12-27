@@ -50,6 +50,7 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param target what its result is written to, in the words of the {@link ResultWriter}, or {@code
  *     null} when it is only shown
  * @param basedOn what counts in the route its result is compared with
+ * @param joined whether a computation that another job started serves it
  */
 public record JobTicket(
     @NotNull UUID id,
@@ -63,7 +64,8 @@ public record JobTicket(
     @NotNull @Unmodifiable List<RouteJobShip> ships,
     int vanished,
     @Nullable String target,
-    @NotNull MemberHoldings basedOn) {
+    @NotNull MemberHoldings basedOn,
+    boolean joined) {
 
   /** Copies the ships. */
   public JobTicket {

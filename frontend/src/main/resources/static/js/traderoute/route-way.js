@@ -123,11 +123,10 @@ export function crossings({ sections = [] }) {
  * Words how long a leg takes.
  *
  * @param {Leg} leg the leg
- * @returns {string} its duration, marked when it is an estimate, or why it is unknown
+ * @returns {string} its duration, which is always an estimate (REQ-TRADE-009), or why it is unknown
  */
-export function legTime({ seconds, gap, estimates = [] }) {
-    if (gap) return routeText(`gap.${gap}`);
-    return (estimates.length > 0 ? estimatedDuration : duration)(seconds);
+export function legTime({ seconds, gap }) {
+    return gap ? routeText(`gap.${gap}`) : estimatedDuration(seconds);
 }
 
 /**

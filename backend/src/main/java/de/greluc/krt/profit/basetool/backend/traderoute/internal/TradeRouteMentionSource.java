@@ -53,6 +53,7 @@ public class TradeRouteMentionSource implements PersonMentionSource {
   private static final String FLIGHT_LOADING_TABLE = "trade_route_flight_loading";
 
   private static final String FLIGHT_HISTORY_TABLE = "trade_route_flight_history";
+  private static final String JOB_TABLE = "trade_route_data_job";
 
   private static final String AREA = "TRADE_ROUTE";
 
@@ -70,9 +71,10 @@ public class TradeRouteMentionSource implements PersonMentionSource {
   }
 
   /**
-   * Exempts the stop sequence, which holds terminal names of the catalogue, the data version, and
-   * the ids and the client of a stop report. Beside the name of its source, a flight's text columns
-   * are the stop sequence, the data version, the id of the client that wrote last and codes.
+   * Exempts the stop sequence, which holds terminal names of the catalogue, the data version, the
+   * ids and the client of a stop report, and the name of a data job. Beside the name of its source,
+   * a flight's text columns are the stop sequence, the data version, the id of the client that
+   * wrote last and codes.
    *
    * @return the columns
    */
@@ -101,6 +103,7 @@ public class TradeRouteMentionSource implements PersonMentionSource {
         FLIGHT_HISTORY_TABLE + ".source_kind",
         FLIGHT_HISTORY_TABLE + ".outcome",
         FLIGHT_HISTORY_TABLE + ".title",
-        FLIGHT_HISTORY_TABLE + ".data_version");
+        FLIGHT_HISTORY_TABLE + ".data_version",
+        JOB_TABLE + ".job");
   }
 }

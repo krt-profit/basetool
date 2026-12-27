@@ -359,6 +359,15 @@ a row cost their loading only, no second overhead.
   the game files (REQ-P4K-005), kept with the drive in every stored and copied route. Another
   version alone makes no drive another one. A reader who may not see a drive (REQ-TRADE-104) sees no
   version for it.
+- On the page an estimated drive marks the ship and, with its reason, every leg with a time. The "≈"
+  before a leg's time needs no reason. A cargo grid without a
+  readable capacity and a factory part that may change the hold mark the ship's hold, and a warning
+  names the ships whose hold nobody can read. The part is named by its ship, the kind of its slot and
+  the reason: the part is retired, it no longer fits, or the drive slot is empty. Two slots of a kind
+  with the same reason are named once with their number. The form marks the same; the stored plan of
+  a mission route marks an estimated drive and hold.
+- Whoever may not see a loadout learns that a drive is estimated and only the reason "factory drive
+  assumed" (REQ-TRADE-104).
 
 **Acceptance**
 
@@ -368,9 +377,11 @@ a row cost their loading only, no second overhead.
 - [x] A route names the game version of its drive data, and a new version with the same values
   changes no fleet.
 
-**Enforced by (the marker):** `RouteDescriberTest`, `:frontend:testRouteResultJs`; **(the median):**
-`DriveTableTest`, `QuantumDriveFactsIntegrationTest`; **(the
-loading):** `LoadingTimesTest`, `CatalogueLoadingRulesTest`; **(the version):**
+**Enforced by (the marker):** `RouteDescriberTest`, `:frontend:testRouteResultJs`,
+`:frontend:testMissionRoutesPageJs`; **(the median):** `DriveTableTest`,
+`QuantumDriveFactsIntegrationTest`; **(the loading):** `LoadingTimesTest`,
+`CatalogueLoadingRulesTest`; **(the ways):** `LegWithinSystemTest`; **(the loadout):**
+`EffectiveShipDrivesTest`, `RouteShipResolverTest`, `ShipChoicesTest`; **(the version):**
 `EffectiveShipDrivesTest`, `FleetBoardsTest`, `:frontend:testRouteResultJs`
 
 ### Ships
@@ -410,12 +421,15 @@ loading):** `LoadingTimesTest`, `CatalogueLoadingRulesTest`; **(the version):**
   not exist.
 - [x] A type with explicit values counts with them; values outside the bounds, or on a hangar ship,
   are refused.
+- [x] A chosen loadout that is gone is marked on the form, which shows the hold and the drive of the
+  active one, and named on the result with what counts instead.
 
 The choices name the hold and how well the drive is known for the active, the default and every
 stored loadout of a hangar ship; the form shows and judges the ship by the loadout picked.
 
 **Enforced by:** `RouteRequestValidationTest`, `RouteShipResolverTest`,
-`StoredQuantumDriveCatalogueTest`, `ShipChoicesTest`, `:frontend:testRouteFormJs`
+`StoredQuantumDriveCatalogueTest`, `ShipChoicesTest`, `:frontend:testRouteFormJs`,
+`:frontend:testRouteResultJs`
 
 #### REQ-TRADE-018 — Cargo capacity is the P4K freight, minus the reserve
 
@@ -1817,8 +1831,9 @@ new state changes only what differs, so the focus and opened parts stay (REQ-FE-
   per row.
 - A warning list under the tiles: detours with their total extra time, high danger (mean ≥ 3.5 from
   the minimum count), sales with unknown demand, stale prices, warning commodities aboard, the
-  estimated duration with its reasons, active marks, missing forced terminals, and the deadline or
-  stop hint.
+  estimated duration with its reasons, a chosen loadout that is gone with what counts instead (an
+  opened route names both among its deviations), factory parts standing in, an estimated hold, active
+  marks, missing forced terminals, and the deadline or stop hint.
 - In a convoy a per-ship table (capital needed, revenue, profit, aUEC/h) with the convoy total.
 
 **Acceptance**
@@ -1839,7 +1854,8 @@ new state changes only what differs, so the focus and opened parts stay (REQ-FE-
   a job).
 - The stop time with its parts: overhead + loading by mode + convoy surcharge × further loading
   ships; the auto-load fee "nicht abgezogen".
-- A leg: duration ("≈" when estimated, the reason as tooltip), Gm, jumps with the crossing constant,
+- A leg: duration with "≈" (REQ-TRADE-009) and, where the reader may know a reason, the marker
+  "≈ geschätzt" with the reason as tooltip, Gm, jumps with the crossing constant,
   aboard / hold, the gateway sequence of a cross-system leg, and the detour box (REQ-TRADE-030).
 - On phones a cargo line stacks in three rows (side and commodity; SCU, price, sum; age,
   availability, action).
@@ -1991,7 +2007,10 @@ routes page and route pages below.
   resolve to today's state: a ship type's values, a hangar ship with the loadout its stored choice
   names, the member's current stop overheads and convoy surcharges.
 - When a loadout changed a ship's drive or capacity, the ship shows "Loadout geändert" with the old
-  value beside the new. A picked loadout that is gone counts as the active one, with a hint.
+  value beside the new. What counts is the hold, its box sizes, the drive's item, its "crafted" mark,
+  and the drive's values as long as the same game version states them. Values of another game version,
+  or of one nothing states, are new game data and no change of the member's. A picked loadout that is
+  gone counts as the active one, with a hint.
 - A hangar ship that no longer exists, or no longer belongs to the member, falls back to its type,
   marked "Hangarschiff fehlt · als Typ gerechnet".
 - An avoided connection or system no longer in the system graph is passed over and named in a hint;
@@ -2028,13 +2047,15 @@ routes page and route pages below.
 - [x] Opening starts one fast-lane job on the stored stops and no search.
 - [x] A deleted hangar ship is computed as its type with the marker.
 - [x] A deleted picked loadout falls back to the active one and says so.
+- [x] Other box sizes, a crafted drive of the same item and other values of one game version show
+  "Loadout geändert"; the values of a new game version alone do not.
 - [x] An avoidance gone from the graph yields a hint, and the stored request still holds it.
 - [x] Each case that keeps the route from being computed names its code.
 - [x] A hangar ship's type that only left the pickers still computes; one with an unknown drive or
   hold names that.
 
-**Enforced by:** `RouteReopeningTest`, `RouteDeviationsTest`, `RouteShipResolverTest`,
-`RouteRequestResolverTest`, `SavedRoutesControllerTest`
+**Enforced by:** `RouteReopeningTest`, `RouteDeviationsTest`, `RouteShipValuesTest`,
+`RouteShipResolverTest`, `RouteRequestResolverTest`, `SavedRoutesControllerTest`
 
 #### REQ-TRADE-085 — Deviations stand old beside new and mark hard ones per stop
 
@@ -2110,25 +2131,30 @@ Recorded in [ADR-0476](../adr/0476-shared-routes-are-frozen-copies-behind-a-memb
   sharer name and no member data.
 - Each ship travels as its type with its effective drive (REQ-TRADE-019) and its capacity
   (REQ-TRADE-018) as explicit values, crafted ones included, never as a hangar ship and never with
-  the id, name, notes, acquisition or link of a loadout.
+  the id, name, notes, acquisition or link of a loadout. An estimated hold or drive stays marked, and
+  the reason names no loadout (REQ-TRADE-104).
 - The **starting capital** stays with the sharer. The frozen stops and amounts stay as they are; a
   recipient plans without a money limit until they enter their own amount, and the field is empty.
 - The content comes from a job result or a stored source, as in REQ-TRADE-080.
-- A member under a sharing ban (REQ-LOADOUT-042) cannot share; the page says why.
+- A member under a sharing ban (REQ-LOADOUT-042) cannot share. Once the share is refused, the dialog says
+  why in place of its form. Opened again, it asks anew, so it shares as soon as the ban has ended.
 
 **Acceptance**
 
 - [x] A share made from a convoy with a hangar ship holds only types with their effective values.
 - [x] Updating or deleting the source leaves the share unchanged.
 - [x] A recipient's response carries no sharer, note or hangar ship.
+- [x] A recipient learns that a drive is estimated but no reason that speaks of a loadout, also when
+  today's data cannot compute the route.
 - [x] A recipient's response carries no starting capital, whatever the share was made from.
+- [x] A share refused for a ban shows the reason in place of the form, and another refusal keeps the form.
 
 The backend shares a job result or a saved route (`POST /api/v1/trade-routes/shared`); unit and
 mission routes join with their sections. The refusal of a member under a sharing ban comes with the ban
 itself (REQ-LOADOUT-042).
 
-**Enforced by:** `RouteContentTest`, `SharedRouteServiceTest`, `SharedRoutesControllerTest`,
-`RouteShipResolverTest`
+**Enforced by:** `RouteContentTest`, `RouteReopeningTest`, `SharedRouteServiceTest`,
+`SharedRoutesControllerTest`, `RouteShipResolverTest`, `:frontend:testRoutePlannerJs`
 
 #### REQ-TRADE-088 — A share code of ten Crockford Base32 characters opens a shared route
 
@@ -2346,6 +2372,7 @@ Recorded in
 - Its stop overheads and convoy surcharges are those the source was computed with; a saved, unit or
   shared route carries none and takes the puller's own. A mission manager may change them. A
   viewer's own never apply.
+- A mission that is over takes no further route (REQ-TRADE-197).
 - The **starting capital** a member set stays with them, as in REQ-TRADE-087: a route without a route
   fleet carries none, whatever it was pulled in from, and the planned amounts stay as they are. The
   mission manager sets the mission's own amounts per fleet entry (REQ-TRADE-099).
@@ -2395,8 +2422,8 @@ Recorded in
 - A ship in several units flies in each with the loadout chosen there.
 - The mission manager sets each fleet entry's starting capital, reserve and drive; pilots have no
   write path into a mission route.
-- What a fleet ship is today is read when the route is read; what the stored plan used stays with
-  the plan.
+- What a fleet ship is today is read when the route is read, until the mission is over
+  (REQ-TRADE-197); what the stored plan used stays with the plan.
 - While no fleet is selected, the ship list the source brought applies, marked "keine Flotte
   gewählt".
 - A mission unit may sit in the fleets of several routes of one mission.
@@ -2417,7 +2444,7 @@ Recorded in
   reader.
 - Opening computes a plan on current data and the current fleet and only marks the deviations
   against the stored one: price change, sold out, ship swapped, mission unit gone. Nothing is
-  written.
+  written. In a mission that is over opening shows the stored plan alone (REQ-TRADE-197).
 - A mission manager adopts the recomputation with "Route aktualisieren"; other readers see that a
   manager decides. The adoption echoes the content version the recomputation started from. When the
   plan changed since, the page offers to compute it anew instead.
@@ -2468,9 +2495,11 @@ Recorded in
   fleet holds it "Flotte geändert" and recomputes nothing. A deleted mission unit leaves the fleet;
   a new mission unit joins no fleet by itself.
 - A loadout that gives a fleet ship another drive, capacity or container sizes than the stored plan
-  used marks the route in the same way, compared when the route is read. Readers who may not see the
-  drive (REQ-TRADE-104) get the mark for a changed capacity only.
+  used marks the route in the same way, compared when the route is read. A drive is another one when
+  its item or its values differ, not when only the reason it counts for does. Readers who may not see
+  the drive (REQ-TRADE-104) get the mark for a changed capacity only.
 - "Flotte übernehmen" by a mission manager re-plans and stores the plan.
+- Once the mission is over nothing is compared and no route is marked (REQ-TRADE-197).
 
 **Acceptance**
 
@@ -2478,7 +2507,7 @@ Recorded in
   was.
 - [x] A changed loadout with the same drive, capacity and container sizes marks nothing.
 
-**Enforced by:** `MissionRoutesControllerTest`, `FleetBoardsTest`
+**Enforced by:** `MissionRoutesControllerTest`, `FleetBoardsTest`, `MissionRouteViewsTest`
 
 #### REQ-TRADE-103 — A route chain shows each ship's transfer legs
 
@@ -2501,15 +2530,32 @@ Recorded in
   does (`MissionPeerRedactor`).
 - **What comes from a loadout** follows who may see it (REQ-LOADOUT-033). Capacity, cargo and times are
   for every reader. The loadout's drive, its "crafted" mark and the reasons of a factory part standing
-  in are for the ship's owner, admins, and managers and registered participants until the mission is
-  `COMPLETED` or `CANCELLED`. A drive the mission manager chose is part of the plan and for everyone.
-  A route made from a saved, unit or shared route has no fleet. The drive of a loadout in it is for
-  admins, managers and registered participants alone, who see the equipment of every planned ship;
+  in are for admins, for the ship's owner, and for managers and registered participants. Managers and
+  participants see them until the mission is `COMPLETED` or `CANCELLED`, and only while the owner is on
+  the roster and the unit still carries the ship; after that a stored plan and a copy of it tell them
+  no more than everybody else. The owner sees those of their own ship, and of no other, also once they
+  left the roster, the unit got another ship or the mission ended. A plan stores which ship it counts
+  with, so its owner is the owner of that ship and is never read off the ship the unit carries today.
+  A ship deleted from the hangar has no owner any more, so only admins see its drive. Seeing one's own
+  ship here presupposes seeing the mission. An admin who narrowed their view to a unit counts as an
+  admin here only where they may manage the mission from there (REQ-ORG-032). A drive the mission
+  manager chose is part of the plan and for everyone.
+  A route made from a saved, unit or shared route has no fleet and no owner to ask. The drive of a
+  loadout in it is for admins, and for managers and registered participants until the mission ends;
   everybody else gets the route as with a concealed drive.
+- **Everybody else** may learn that a figure is estimated, never a reason that speaks of a loadout. The
+  mark "Frachtraum geschätzt" is for every reader: the capacity is public, and an unmarked figure would
+  claim too much. A drive's reason reads "Werksantrieb angenommen", and a ship that its loadout leaves
+  no room reads "kein Frachtraum".
 - **The mark of an estimate gives no concealed drive away.** For a reader who does not get the
   drive, the route is marked estimated (REQ-TRADE-016) only for another reason: a hold, a stop, a
-  leg or the drive of another ship. The answer tells that reason, except that the stored mission
-  route does not say when a hold is an estimate.
+  leg or the drive of another ship. The answer tells that reason. The "≈" stands before every duration
+  and every rate for every reader (REQ-TRADE-009), so it says nothing of a drive.
+- **A stored plan speaks of the ships it is stored for.** What it says of a unit's hold and loadout is
+  what the ship the unit has at that moment brings, also when the route was computed while the unit had
+  another ship that holds and flies the same; for a ship that does not, the plan is refused. Where a
+  drive was chosen, no stored plan and no stored copy keeps anything of the drive the ship brought.
+  Without a fleet that drive is unknown once the choice is taken back.
 - **Accepted limit: the times are for every reader.** The participants need them. From the time and
   the length of a few legs a reader outside the circle can work out how fast the slowest ship flies
   and, compared with the catalogue, probably which drive it has and whether that is a crafted one.
@@ -2523,16 +2569,37 @@ Recorded in
 
 - [x] A fleet shows the same redaction as the crew board for the same reader.
 - [x] A reader outside the circle gets no field for the loadout's drive or its marks, with a fleet
-  and without one, in the list, the opened route, the flight and its history.
+  and without one, in the list, the opened route, the flight and its history, and learns neither which
+  loadout counts nor which parts stand in.
   *`MissionRouteViewsTest`, `MissionFlightDrivesTest`, `MissionRouteWithoutFleetTest`.*
+- [x] A manager or participant sees no drive of a ship whose owner left the roster or that its unit no
+  longer carries, neither in the stored plan and the opened route nor in a copy; the ship's
+  owner and an admin do.
+- [x] An owner outside the circle sees the drive of their own ship in the stored plan, in the opened
+  route and in a copy, and of no other ship; also where today's fleet has fewer ships and the route
+  cannot be computed.
+- [x] Nobody is in the circle of a mission they may not see, and an admin whose narrowed view does not
+  let them manage it sees only their own ships' loadouts. *`LoadoutCircleTest`.*
+- [x] A stored plan names no drive behind a chosen one, neither opened nor copied, with a fleet or
+  without, also after a flight took over the ships of today and was written back.
+  *`ChosenDriveKeepingTest`.*
+- [x] A plan computed for one ship and stored after the unit got another tells the new ship's owner
+  nothing of the first one's drive.
 - [x] Where the concealed drive is the only estimate, the route, a job and the flight are marked
   estimated within the circle alone, and the history, which conceals it from everybody, not at all.
   *`TradeRouteTest`, `MissionRouteWithoutFleetTest`, `MissionFlightDrivesTest`.*
+- [x] A reader outside the circle sees "≈" at the duration of a withheld drive, and no reason.
+- [x] A reader outside the circle sees an estimated hold marked, and neither a drive's reason nor a ship
+  without room names a loadout to them.
 - [x] An operation lists its missions' routes and offers no write.
 
-**Enforced by:** `MissionRouteViewsTest`, `MissionRouteJobsTest`, `MissionRoutesControllerTest`,
-`MissionRouteWithoutFleetTest`, `MissionFlightDrivesTest`, `ConcealedDrivesTest`, `TradeRouteTest`,
-`OperationRoutesServiceTest` · **Code:** `ConcealedDrives`, `TradeRoute.toldWith`
+**Enforced by:** `RouteContentTest`, `FleetPlanTest`, `MissionRouteViewsTest`, `MissionRouteJobsTest`,
+`MissionRouteWithoutFleetTest`, `MissionFlightDrivesTest`, `LoadoutDriveReadersTest`,
+`ChosenDriveKeepingTest`, `ConcealedDrivesTest`, `RouteEchoTest`, `RouteReopeningTest`,
+`TradeRouteTest`, `LoadoutSightTest`, `LoadoutCircleTest`,
+`MissionRouteBoardServiceTest`, `MissionRoutesControllerTest`, `OperationRoutesServiceTest`,
+`:frontend:testMissionRoutesPageJs` · **Code:** `LoadoutCircle`, `LoadoutSight`, `ConcealedDrives`,
+`TradeRoute.toldWith`
 
 #### REQ-TRADE-105 — A route copied out of a mission turns hangar ships into types
 
@@ -2540,15 +2607,66 @@ Any reader saves a unit or mission route as their own saved route, into a unit, 
 copy out of a mission turns each hangar ship into its type with its effective drive and capacity. For
 a reader who may not see the loadout's drive (REQ-TRADE-104), the copy has the type's default drive and
 a recomputed duration; the capacity stays. The copy carries no stop times of the mission; its
-  reader's own apply.
+reader's own apply. A copy out of a mission that is over starts from the ships of the stored plan, not
+from today's (REQ-TRADE-197). Once stored, it says why a drive is estimated as REQ-TRADE-104 tells it
+outside the circle, whoever stores it, since it leaves the mission. A member's own flight on a mission
+route (REQ-TRADE-137) is such a stored copy.
 
 **Acceptance**
 
 - [x] A copy out of a mission holds no hangar ship.
+- [x] A stored copy names no reason of another member's loadout, and no drive behind a chosen one;
+  neither does the member's data export (REQ-SEC-058).
+- [x] A member's own flight on a mission route names no drive behind a chosen one, neither running nor
+  ended, planned again, saved, exported or read by a client. *`OwnFlightOfMissionRouteTest`.*
 - [x] A copy by a reader outside the circle holds neither the loadout's drive nor its duration, with
   a fleet and without one. *`MissionRouteJobsTest`, `MissionRouteWithoutFleetTest`.*
 
-**Enforced by:** `MissionRoutesControllerTest`, `MissionRouteJobsTest`
+**Enforced by:** `MissionRoutesControllerTest`, `MissionRouteJobsTest`, `RouteContentTest`,
+`SavedRouteServiceTest`, `OwnFlightOfMissionRouteTest`
+
+#### REQ-TRADE-197 — The routes of a mission that is over are frozen
+
+Decided by the owner on 2026-12-26.
+
+- While a mission is `COMPLETED` or `CANCELLED`, its routes show only what was planned then: stops,
+  cargo, times and fleet as stored, units and ship types as the plan names them. Nothing is compared
+  with today's ships, loadouts or prices, and there is neither "Flotte geändert" nor "Preis geändert",
+  also for a ship whose loadout nobody reads any more (REQ-LOADOUT-033).
+- Reading, renaming, reordering and removing a route stay possible, as does copying it into one's own
+  routes, into a unit or a share. The copy starts from the ships of the stored plan.
+- Opening on today's data, planning another fleet or other stop times, a fleet search, adopting a plan,
+  a write-back, adding a route and starting its flight answer `409` `TRADE_ROUTE_MISSION_FINISHED` and
+  change nothing. This holds as well for a computation that started before the mission was over:
+  adopting a plan and adding a route hold the mission's row, and starting a flight holds the route's,
+  which the end of the mission locks as well, so the end and the change never cross.
+- What a reader sees of a loadout follows REQ-TRADE-104 for the frozen plan and for its copy as well:
+  once the mission is over, the drive out of a loadout is for its owner and admins only.
+- Completing, cancelling and reopening a mission publishes the section `routes` (REQ-TRADE-185). An open
+  tab then drops a running computation, its result, a running fleet search and what the manager typed
+  and did not store, closes the dialog that adds a route, and shows the stored plan alone with a line
+  that says why. Reopening brings computing, the marks and adding back, for an opened plan at once.
+- A transfer leg of a route chain (REQ-TRADE-103) is stored nowhere. It is computed from the stored
+  stops and drives on the current map.
+
+**Acceptance**
+
+- [x] A route of a completed or cancelled mission shows no mark and names its units as the plan does,
+  whatever became of the ships since, also when it was planned with a ship and its loadout.
+- [x] Opening, planning, searching, adopting, adding and flying are refused; reading, renaming, reordering,
+  removing and copying are not.
+- [x] A plan computed before the mission was over is not stored after it, also when both happen at
+  the same time.
+- [x] A copy flies the ships of the stored plan and names a reader outside the circle no drive of a
+  loadout.
+- [x] A tab that is open while the mission ends leaves its computation, closes the dialog that adds a
+  route and shows the stored plan alone; once the mission is opened again it computes again.
+
+**Enforced by:** `MissionRouteViewsTest`, `MissionRouteJobsTest`, `MissionRouteFreezeTest`,
+`MissionRoutesControllerTest`, `RouteLockOrderIntegrationTest`, `MissionNotificationPublisherTest`,
+`MissionEndFleetTest`, `MissionEndLiveSyncTest`, `MissionFlightsTest`,
+`:frontend:testMissionRoutesPageJs`, `:frontend:testMissionRoutesJs`, `:frontend:testRouteSourceJs`,
+`:frontend:testRoutePlannerJs`
 
 ### Writing back an edited route
 
@@ -2571,6 +2689,9 @@ This completes REQ-TRADE-067 with each target's update.
   and otherwise as the member's own saved route.
 - A target deleted meanwhile answers `404`: the dialog reads "Inzwischen gelöscht" and offers only
   "Als neue speichern".
+- A mission that is over refuses the update with `409` `TRADE_ROUTE_MISSION_FINISHED`. That is no
+  conflict of the content: the page says so and keeps the working state, which can be saved as the
+  member's own route (REQ-TRADE-197).
 - A received share is never updated.
 
 **Acceptance**
@@ -2922,9 +3043,14 @@ spec).
   member on the same object, scale and side on the same **UTC calendar day** replaces the first: an
   upsert on that key, so two concurrent reports of one member end as one row. What the replaced report
   counted at the last full hour goes on counting until the next one (REQ-TRADE-127).
-- A member reports at most 60 times an hour on the web (`traderoute.ratings.report-budget`); beyond
-  it `429` with `Retry-After`. A report that is refused, for example for an unknown object, counts
-  against that budget as well. A client's reports count against the exchange write quota.
+- A member reports at most 60 times an hour, on the web and through clients together
+  (`traderoute.ratings.report-budget`); beyond it `429` with `Retry-After`. A report that is refused,
+  for example for an unknown object, counts against that budget as well. A client's report also takes
+  a unit of the exchange write quota.
+- `basetool_traderoute_stop_reports_total{scale,outcome}` counts the reports of the web and of the
+  clients, `scale` = `danger`, `bugs`, `availability`, `outcome` = `stored` (a replacement included,
+  counted once its transaction has committed), `budget` (refused by the hourly budget); every pair
+  exists at zero. A report that is refused as invalid or could not be stored is not counted.
 - Reports go with the account (`ON DELETE CASCADE` to `app_user`, REQ-DATA-008) and with their
   object: a deleted place, terminal or commodity takes its reports with it. A hidden terminal keeps
   its reports until they end.
@@ -2933,9 +3059,10 @@ spec).
 
 - [x] A second report on the same UTC day replaces the first; one on the next UTC day adds a row.
 - [x] The 61st report within an hour answers `429`.
+- [x] A client's reports and those of the web use up the same hour.
 - [x] Deleting a member deletes their reports.
 
-**Enforced by:** `StopRatingServiceTest`
+**Enforced by:** `StopRatingServiceTest`, `StopRatingTransactionTest`
 
 #### REQ-TRADE-118 — Ratings are one organisation-wide pool, anonymous to everyone
 
@@ -3760,7 +3887,8 @@ Einkaufswert" beside it.
 Write-back follows REQ-TRADE-067 and REQ-TRADE-106 with the flight's route as content instead of a
 job result: "Gespeicherte Route aktualisieren" and "Als neue gespeicherte Route speichern"; a unit
 route under its rights; a shared route only "Als meine Route speichern"; a mission route only with
-`canManageMission`, followed by the notice of REQ-TRADE-100. The flight goes on unchanged. The ways
+`canManageMission`, followed by the notice of REQ-TRADE-100, and not once the mission is over
+(REQ-TRADE-197). The flight goes on unchanged. The ways
 stand below the timeline of "Route anpassen"; an update names the route and asks first, since a flight
 does not know what became of its source. It stores the plan with its stops and
 the figures of the moment of storing, never what was really bought, sold or paid, and the page says so
@@ -4352,8 +4480,8 @@ golden `authorization-matrix.txt` (REQ-SEC-074).
 - [x] The authorization golden lists every route-tool endpoint with this gate or a narrower one.
 
 **Enforced by (the golden):** `AuthorizationMatrixTest`; **(bank roles, web):**
-`TradeRouteRolesTest`, `OperationRoutesControllerTest`; **(bank roles, exchange):**
-`ExchangeTradeRouteGateTest`
+`TradeRouteGateTest`, `TradeRouteRolesTest`, `OperationRoutesControllerTest`; **(bank roles,
+exchange):** `ExchangeTradeRouteGateTest`
 
 #### REQ-TRADE-166 — Unit routes, mission routes, flights and the rating reset narrow the member gate
 
@@ -4389,7 +4517,15 @@ On top of REQ-TRADE-165:
   "Speichern"; switching off asks first in the confirm dialog that names the consequence. Below, the
   card "Datenjobs" lists the price, distance and jump-point jobs and the rating and flight cleanups
   (REQ-TRADE-177) with interval, status, last run and result, and notes that the route snapshot is
-  built only while the switch is on.
+  built only while the switch is on. The card follows the section `sync-status` of the room
+  `admin-dashboard` (REQ-FE-015), so a finished run shows without a reload. A cleanup shows the
+  schedule and the status its cron expression gives it, and a failed run shows no count.
+- A flip reaches every other open admin page in place through the section `switch` of the global room
+  `traderoutes-admin`, authorized by a local check for `ADMIN` and published after the commit
+  whatever the switch; only the backend publishes it. An edit in progress, also one begun while the
+  update loads, is never overwritten: the page keeps the choice and the version it began on, shows
+  the pill of REQ-FE-010, and its save answers `409`. An update that stores the edited choice ends
+  the edit.
 - Every flip is audited (`TRADE_ROUTE_SETTINGS_CHANGED`, REQ-TRADE-170). The general settings
   endpoint `PUT /api/v1/settings/{key}` therefore refuses the key.
 
@@ -4398,19 +4534,31 @@ On top of REQ-TRADE-165:
 - [x] A fresh database starts with the switch off.
 - [x] A flip records one audit event; a save without a change records none.
 - [x] A stale version of the setting answers `409`.
+- [x] A flip by one admin shows on another admin's untouched page without a reload, and leaves an
+  edit in progress alone.
 
-**Enforced by:** `TradeRouteGateTest`, `TradeRouteSettingsServiceTest`, `SystemSettingServiceTest`,
-`StoredTradeDataJobsTest`, `TradeRouteAdminPageRenderTest` · **Code:** `TradeRouteSwitch`,
-`TradeRouteSettingsService`, `ModuleOwnedSettings`, `/admin/trade-routes`, V655 · **State:** the
-card "Datenjobs" lists the price, distance and jump-point jobs; the two cleanups join it with the
-jobs themselves
+**Enforced by:** `TradeRouteGateTest`, `TradeRouteSettingsServiceTest`, `TradeRouteLiveSyncTest`,
+`LiveSyncSubscriptionAuthorizerTest`, `LiveSyncWebSocketHandlerTest`, `LiveSyncTopicTest`,
+`LiveSyncSectionMapParityTest`, `SystemSettingServiceTest`,
+`StoredTradeDataJobsTest`, `RouteDataJobsTest`, `TradeRouteAdminPageRenderTest`, `TradeRouteBackendClientTest`,
+`trade-route-admin.test.mjs` · **Code:** `TradeRouteSwitch`,
+`TradeRouteSettingsService`, `ModuleOwnedSettings`, `RouteDataJobs`, `/admin/trade-routes`, V655,
+V750
 
 #### REQ-TRADE-168 — While the switch is off the route tool answers `404` and hides, and its data stays
 
 - Every route-tool endpoint except the state read and the admin endpoints answers
   `404 TRADE_ROUTES_DISABLED`: route jobs, saved, shared, unit and mission routes, stop ratings,
   flights and the history, web and exchange (REQ-TXCH-001). One guard before every controller of the
-  module decides this, so a new endpoint is closed unless it is marked to answer.
+  module decides this, so a new endpoint is closed unless it is marked to answer. A controller of
+  another module that shows the tool's data, as the routes of an operation, is marked to close.
+- The web pages have the same guard before every controller of their domain. The web app remembers the
+  switch for 30 seconds, so a flip reaches every running copy within that time, and a remembered
+  switch keeps answering through an outage.
+- While the switch is neither remembered nor readable, every page of the tool answers with the outage
+  page, never with "nicht eingeschaltet" and never with an empty planner; the navigation hides the
+  tool. A caller the backend refuses the switch sees that refusal (`403`), and one a session gate
+  holds goes to the page of that gate; neither answer is remembered for others.
 - The navigation group "Handel" shows none of the route tool's pages, the quick access included;
   the mission page shows no tab "Routen"; no running-flight bar shows.
 - Every route-tool address shows "Signal verloren – Der Routenplaner ist derzeit nicht
@@ -4432,10 +4580,14 @@ jobs themselves
 - [x] With the switch off a starmap link with a route or flight opens the map and its note, and
   measuring works. *`route-on-map.test.mjs`, `mission-flight-on-map.test.mjs`.*
 
-**Enforced by (the backend):** `TradeRouteGateTest`, which calls every endpoint of the module, and
-`TradeRouteSwitchDataTest` for saved routes, shares and reports;
-**(the navigation):** `TradeRouteNavigationAdviceTest`, `NavigationRegistryTest`,
-`TradeRoutePageRenderTest` · **Code:** `TradeRouteGate`, `AnswersWhileSwitchedOff`
+**Enforced by (the backend):** `TradeRouteGateTest`, which calls every endpoint of the module and
+finds a route-tool path another module serves ungated, and `TradeRouteSwitchDataTest` for saved
+routes, shares and reports · **Enforced by (the web pages):** `TradeRoutePageGateTest`,
+`TradeRouteAdminPageRenderTest` (the page "Signal verloren"), `NavigationTradeRoutesTest`,
+`TradeRouteNavigationAdviceTest`, `NavigationRegistryTest`, `TradeRoutePageRenderTest`,
+`TradeRouteFeatureStateTest`, `RememberedAnswerTest` · **Code:** `TradeRouteGate`,
+`TradeRoutePageGate`, `TradeRouteFeatureState`, `RememberedAnswer`, `AnswersWhileSwitchedOff`,
+`ClosesWithRouteTool`
 
 #### REQ-TRADE-169 — The data jobs run whatever the switch; the snapshot is built only while it is on
 
@@ -4504,8 +4656,8 @@ A new `AuditDomain` `TRADE_ROUTE` ("Handelsrouten"), `ADMIN` only like every are
   complete.
 
 **Enforced by:** `SavedRouteServiceTest`, `SharedRouteServiceTest`, `UnitRoutesControllerTest`,
-`TradeRouteSettingsServiceTest`, `StopRatingServiceTest`, `RouteLockOrderIntegrationTest`,
-`AuditEventTypeTest`, `AuditReportServiceTest`, `AdminAuditLogPageControllerTest`,
+`TradeRouteSettingsServiceTest`, `StopRatingServiceTest`, `RouteLockOrderIntegrationTest` (the
+writes), `AuditEventTypeTest`, `AuditReportServiceTest`, `AdminAuditLogPageControllerTest`,
 `audit_domain_silence_alerts_quiet_month_test.yml` (the vocabulary, the tab and the alert exclusion)
 
 #### REQ-TRADE-171 — A route's subject label is its stop sequence; no member free text enters a row
@@ -4582,7 +4734,8 @@ ceiling of REQ-AUDIT-006.
 
 - [x] An hourly price run records one `CATALOGUE_SYNC_RUN_FINISHED` with `job=prices`.
 
-**Enforced by:** `SyncRunServiceTest`, `UexCommodityPriceSchedulerTest`
+**Enforced by:** `SyncRunServiceTest`, `UexCommodityPriceSchedulerTest`,
+`AdminAuditLogModalRenderMvcTest` (the detail in the viewer's catalogue tab)
 
 #### REQ-TRADE-175 — Route jobs, reading, personal settings, single reports and personal flights are not audited
 
@@ -4605,6 +4758,9 @@ Each is a documented exception of REQ-AUDIT-001:
 
 - [x] A search, a report and a personal flight's tick each record no audit row.
   *`RouteJobsControllerTest`, `ExchangeStopRatingsTest`, `FlightsTest`.*
+
+**Enforced by (the search and the stop overheads):** `TradeRouteUnauditedActionsTest` · **(the
+reports):** `StopRatingServiceTest`
 
 ### Notice
 
@@ -4650,15 +4806,22 @@ REQ-OBS-028). No metric carries a member, unit, mission, route, flight or job id
 | `uex_price_sync` | hourly (`traderoute.prices.interval`) | price rows stored |
 | `uex_distance_sync` | daily | orbit distances stored |
 | `uex_jump_point_sync` | daily | jump edges stored |
-| `stop_rating_cleanup` | daily | reports deleted |
-| `traderoute_flight_cleanup` | daily | flights ended, history entries deleted and mission routes that forgot a ship |
+| `stop_rating_cleanup` | daily (`traderoute.ratings.cleanup-cron`, UTC) | reports deleted |
+| `traderoute_flight_cleanup` | daily (`traderoute.flight.cleanup-cron`, UTC) | flights ended, history entries deleted and mission routes that forgot a ship |
 
 Each reports executions, duration, last success, items, step failures and `enabled` through
-`TaskMetrics`. The price step leaves `uex_sync`.
+`TaskMetrics`. The price step leaves `uex_sync`. The cron expression `-` switches a cleanup
+off: it then publishes no `enabled`, so `ScheduledJobStale` does not expect it. The alert allows
+26 hours between two runs, so a cleanup that runs less often than daily fires it. A finished run
+whose row for the admin page cannot be stored stays a success and is logged.
 
 **Acceptance**
 
-- [ ] Each job publishes its executions, duration, items and enabled gauge after its first run.
+- [x] Each job publishes its executions, duration, items and enabled gauge after its first run.
+
+**Enforced by (the sync jobs):** `UexCommodityPriceSchedulerTest`, `UexTravelDataSchedulerTest` ·
+**(the cleanups):** `StopRatingCleanupTaskTest`, `FlightCleanupTaskTest`, `JobScheduleTest`,
+`RouteDataJobsTest`
 
 #### REQ-TRADE-178 — Route jobs are counted by lane, building block, length, channel and outcome
 
@@ -4666,36 +4829,62 @@ Each reports executions, duration, last success, items, step failures and `enabl
   - `lane` = `search`, `fast`;
   - `type` = `search`, `optimise_pinned`, `replan_cargo`, `candidates`, `alternatives` (the
     building block, REQ-TRADE-044); the build start and an append run under `candidates`, an edit
-    job in flight under its block;
+    job in flight under its block, and the cargo a reader outside the circle gets under
+    `replan_cargo`;
   - `length` = `short` (2–5 stops), `long` (6–10), by the stops the job plans, the boundary being
     the long-job constant of REQ-TRADE-042;
   - `channel` = `web`, `exchange`;
   - `outcome` = `completed`, `deadline`, `stopped`, `discarded` (replaced by a newer job of the
-    member, channel or tab), `lease_expired`, `failed`, `cache_hit`, `joined`.
+    member, channel or tab), `not_fitting` (the edit was refused with a reason instead of a route,
+    REQ-TRADE-044), `lease_expired`, `failed`, `cache_hit`, `joined`.
+  - Every job counts once. A job that an equal computation serves counts at its start as `joined` or
+    `cache_hit` and not again at its end. The job that started the computation counts at its end;
+    when a stop and the end meet, the first one to claim the job in the shared store counts it. A
+    job that left a shared computation counts by its own end, and a stopped job whose result cannot
+    be written counts as `failed`.
+  - A job whose replica shuts down counts as `lease_expired`; one whose replica died does so once
+    somebody reads it.
+  - A job pushed out by the member's newer ones is counted then, unless it was counted already: as
+    `discarded` while its computation still runs, else by its end.
+  - Three gaps are accepted: a job whose replica died and that nobody reads again is not counted, and
+    neither is an end whose storing or claim Redis never confirmed; and one start counts twice, as
+    `discarded` and as `joined` or `cache_hit`, when a newer search of the member replaces it in the
+    moment it loses the shared computation to an equal request.
 - `basetool_traderoute_job_duration_seconds{lane,type,length}`, a timer with bounded histogram
-  buckets up to the deadline.
+  buckets up to the deadline. It times computations, not jobs; one that a stop cut short or that
+  failed is left out.
 - `basetool_traderoute_job_refusals_total{reason}`, `reason` = `search_lane_full`,
-  `long_slot_full`, `exchange_slot_busy`, `budget`, `daily_cap`; every reason registered at zero.
+  `long_slot_full`, `exchange_slot_busy`, `fast_lane_full`, `edit_limit` (a member's third edit step
+  at a time), `budget`; every reason registered at zero. A replica that shuts down refuses without
+  counting. The gateway refuses a client's jobs beyond the day's cap before the relay (REQ-TXCH-009)
+  and counts them in `basetool_ingest_exchange_refused_total{reason="daily_cap"}` (REQ-TXCH-020).
 - Exchange clients count here with `channel="exchange"` and in the generic per-client counters of
   REQ-XCH-028 (REQ-TXCH-020); the family has no per-route meter of its own.
 
 **Acceptance**
 
-- [ ] A web search cut by the deadline counts once with `outcome="deadline"` and `length` by its n.
-- [ ] Each refusal of REQ-TRADE-042 counts once under its reason; every reason exists at zero.
+- [x] A web search cut by the deadline counts once with `outcome="deadline"` and `length` by its n.
+- [x] Each refusal of REQ-TRADE-042 counts once under its reason, a client's daily cap at the
+  gateway; every reason of the backend exists at zero.
+
+**Enforced by:** `RouteJobMetricsTest`, `RouteJobsCountedTest`, `JobBudgetTest`,
+`ExchangeLimitFilterTest`
 
 #### REQ-TRADE-179 — Gauges show the switch, the snapshot's age and the prices' freshness
 
 - `basetool_traderoute_enabled`, `1` while the switch is on, else `0`; the guard of the engine
   alerts.
 - `basetool_traderoute_snapshot_age_seconds`, per replica, the age of the data version it computes
-  on; published only while the switch is on.
+  on, grown at each scrape since the last good read, so it also grows while the database is away;
+  published only while the switch is on.
 - `basetool_uex_price_rows{freshness}`, `freshness` = `fresh`, `stale`, `expired` by
   REQ-TRADE-004.
 
 **Acceptance**
 
-- [ ] With the switch off the enabled gauge reads `0` and no snapshot age is published.
+- [x] With the switch off the enabled gauge reads `0` and no snapshot age is published.
+
+**Enforced by:** `TradeRouteGaugesTest`, `RouteDataKeeperTest`, `StoredTradeCatalogueIntegrationTest`
 
 #### REQ-TRADE-180 — Flights are counted by kind and outcome, their conflicts by part
 
@@ -4721,22 +4910,28 @@ All `warning`, each with a promtool rule test that fires and stays silent.
   - `uex_distance_sync`, `uex_jump_point_sync`, `stop_rating_cleanup` and
     `traderoute_flight_cleanup` join `ScheduledJobStale`.
 - **Engine**, only while `basetool_traderoute_enabled == 1`:
-  - `TradeRouteSnapshotStale`: a replica's snapshot older than 2 hours, for 10 minutes.
+  - `TradeRouteSnapshotStale`: a replica's snapshot older than 2 hours, or a replica without one,
+    for 10 minutes. New searches and edit steps have by then been failing there for up to about
+    2 hours: from 15 minutes after the last good read on at the latest (REQ-TRADE-043), without a
+    job that could count as failed. The panel of the snapshot age and the backend log show it
+    earlier; the alert's text and its notes say so.
   - `TradeRouteJobFailures`: `failed` plus `lease_expired` above 5 % of all route jobs over
     30 minutes.
   - `TradeRouteSearchLaneSaturated`: more than 20 `search_lane_full` refusals in 15 minutes,
     sustained for 15 minutes.
   - `TradeRouteDeadlineHits`: more than 25 % of the `length="short"` searches ending at the
-    deadline over 1 hour.
+    deadline over 1 hour, with at least 10 such searches in that hour.
 - Long jobs raise no alert; their deadline share and the long slot's refusals show on the dashboard.
 
 **Acceptance**
 
-- [ ] Every engine alert stays silent while the switch is off, whatever its metrics.
+- [x] Every engine alert stays silent while the switch is off, whatever its metrics.
 - [x] `TradeRoutePriceSyncStale` stays silent while the price job is disabled.
 
 **Enforced by:** `trade_route_price_sync_stale_test.yml`,
-`scheduled_job_stale_trade_route_cleanups_test.yml` (the data jobs)
+`scheduled_job_stale_trade_route_cleanups_test.yml` (the data jobs),
+`trade_route_snapshot_stale_test.yml`, `trade_route_job_failures_test.yml`,
+`trade_route_search_lane_saturated_test.yml`, `trade_route_deadline_hits_test.yml` (the engine)
 
 #### REQ-TRADE-182 — The dashboard `16-trade-routes` shows jobs, route jobs and data age
 
@@ -4747,11 +4942,14 @@ All `warning`, each with a promtool rule test that fires and stays silent.
   length; deadline share and cache hits.
 - **Refusals:** by reason, the long slot's apart.
 - **Data:** snapshot age per replica, price rows by freshness, the switch.
+- **Stop ratings:** reports by scale and outcome (REQ-TRADE-117).
 - **Flights:** flights by kind and outcome, conflicts by part.
 
 **Acceptance**
 
-- [ ] Every panel queries a metric of REQ-TRADE-177…180.
+- [x] Every panel queries a metric of REQ-TRADE-117 or REQ-TRADE-177…180.
+
+**Enforced by:** `TradeRouteMonitoringTest`
 
 ### Live update
 
@@ -4797,8 +4995,8 @@ backend's registry where the backend publishes, under the section-map parity of 
 
 #### REQ-TRADE-185 — `mission:{id}` gains the sections `routes` and `flight`
 
-- `routes`: a mission's routes, their order and fleets (REQ-TRADE-112); `flight`: its mission
-  flights (REQ-TRADE-144). Authorized as the room is.
+- `routes`: a mission's routes, their order and fleets (REQ-TRADE-112), and whether they are frozen
+  (REQ-TRADE-197); `flight`: its mission flights (REQ-TRADE-144). Authorized as the room is.
 - The start and the end of a mission flight announce both sections to the mission's room, as the list of the
   routes shows whether a route is flown. Every other change of a flight announces `flight` alone.
 - A change of `routes` also reaches `operation:{id}` with its section `missions` when the mission
@@ -4814,7 +5012,7 @@ backend's registry where the backend publishes, under the section-map parity of 
 
 - A global room with the section `data`, published when a replica builds a new data version
   (prices, geometry, rating aggregates). Authorized by a local role check (`KRT_MEMBER` or
-  `ADMIN`).
+  `ADMIN`). Only the backend publishes it; the relay drops a browser's frame.
 - An open route page shows "new prices – check route" and changes nothing by itself
   (REQ-TRADE-008); the stop ratings page swaps its aggregates in place.
 - A shared route is a frozen copy and has no room; a revoke does not touch a recipient's open page.
@@ -4824,6 +5022,10 @@ backend's registry where the backend publishes, under the section-map parity of 
 
 - [x] A price sync shows the hint on an open route page and swaps the aggregates on an open stop
   ratings page.
+- [x] A browser's frame for the room reaches nobody.
+
+**Enforced by (the room):** `LiveSyncWebSocketHandlerTest`, `LiveSyncSubscriptionAuthorizerTest`,
+`TradeRouteLiveSyncTest`
 
 **Enforced by:** `TradeRouteLiveSyncTest`, `:frontend:testRoutePlannerJs`,
 `:frontend:testRouteListPagesJs`

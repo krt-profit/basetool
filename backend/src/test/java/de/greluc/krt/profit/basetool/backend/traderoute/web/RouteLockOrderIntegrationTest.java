@@ -82,7 +82,7 @@ import org.springframework.web.context.WebApplicationContext;
 /**
  * Two transactions that write the same routes wait for each other and never in a circle: an edit
  * against the merge and the deletion of its author's account (REQ-TRADE-170), and the edits of a
- * mission's routes against its order (REQ-TRADE-098). Writes commit.
+ * mission's routes against its order (REQ-TRADE-098) and its end (REQ-TRADE-197). Writes commit.
  */
 @SpringBootTest
 class RouteLockOrderIntegrationTest {
@@ -201,6 +201,41 @@ class RouteLockOrderIntegrationTest {
             perform(delete(path + "/" + first).param("routesVersion", "2"), "")
                 .andExpect(status().isOk()));
     perform(get(path), "").andExpect(jsonPath("$.routes[0].contentVersion").value(1));
+  }
+
+  @Test
+  void aPlanIsNotStoredForAMissionThatEndsMeanwhile() throws Exception {
+    String path = missionPath();
+    UUID route = pulledIn(path, 0);
+    String plan = "{\"source\":%s,\"contentVersion\":0}".formatted(computed());
+
+    crossing(
+        () -> end(path),
+        () -> {},
+        () -> refused(perform(put(path + "/" + route + "/content"), plan)));
+    perform(get(path), "").andExpect(jsonPath("$.routes[0].contentVersion").value(0));
+  }
+
+  @Test
+  void aRouteIsNotAddedToAMissionThatEndsMeanwhile() throws Exception {
+    String path = missionPath();
+    String route = "{\"source\":%s,\"name\":\"Ore\",\"routesVersion\":0}".formatted(computed());
+
+    crossing(() -> end(path), () -> {}, () -> refused(perform(post(path), route)));
+    perform(get(path), "").andExpect(jsonPath("$.routes").isEmpty());
+  }
+
+  /** Completes the mission of an address in the running transaction. */
+  private void end(String path) {
+    jdbc.update(
+        "UPDATE mission SET status = 'COMPLETED' WHERE id = ?",
+        UUID.fromString(path.split("/")[4]));
+  }
+
+  private static ResultActions refused(ResultActions answer) throws Exception {
+    return answer
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("TRADE_ROUTE_MISSION_FINISHED"));
   }
 
   /**

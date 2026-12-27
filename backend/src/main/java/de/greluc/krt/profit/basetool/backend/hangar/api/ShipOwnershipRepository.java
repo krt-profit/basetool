@@ -17,7 +17,23 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package de.greluc.krt.profit.basetool.frontend.traderoute.web;
+package de.greluc.krt.profit.basetool.backend.hangar.api;
 
-/** A page of the route tool was asked for while the tool is switched off (REQ-TRADE-168). */
-class TradeRoutesSwitchedOffException extends RuntimeException {}
+import java.util.Set;
+import java.util.UUID;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.Repository;
+import org.springframework.data.repository.query.Param;
+
+/** Which hangar ships are whose, without reading the ships. */
+public interface ShipOwnershipRepository extends Repository<Ship, UUID> {
+
+  /**
+   * Lists the ships of an owner by id.
+   *
+   * @param ownerId the owner
+   * @return the ids of all their ships, hidden loaners included
+   */
+  @Query("SELECT s.id FROM Ship s WHERE s.owner.id = :ownerId")
+  Set<UUID> findIdsByOwnerId(@Param("ownerId") UUID ownerId);
+}

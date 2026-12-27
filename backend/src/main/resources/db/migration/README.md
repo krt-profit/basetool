@@ -288,6 +288,47 @@ so does an entry that a migration claims after all or that lies above the tip.
 - **V697** — kept free and given up with V664.
 - **V698** — kept free and given up with V664.
 - **V699** — kept free and given up with V664.
+- **V710** — kept free for the flight migrations of #4298, which ended below it; the data jobs of
+  #4300 already started at V750.
+- **V711** — kept free and given up with V710.
+- **V712** — kept free and given up with V710.
+- **V713** — kept free and given up with V710.
+- **V714** — kept free and given up with V710.
+- **V715** — kept free and given up with V710.
+- **V716** — kept free and given up with V710.
+- **V717** — kept free and given up with V710.
+- **V718** — kept free and given up with V710.
+- **V719** — kept free and given up with V710.
+- **V720** — kept free and given up with V710.
+- **V721** — kept free and given up with V710.
+- **V722** — kept free and given up with V710.
+- **V723** — kept free and given up with V710.
+- **V724** — kept free and given up with V710.
+- **V725** — kept free and given up with V710.
+- **V726** — kept free and given up with V710.
+- **V727** — kept free and given up with V710.
+- **V728** — kept free and given up with V710.
+- **V729** — kept free and given up with V710.
+- **V730** — kept free and given up with V710.
+- **V731** — kept free and given up with V710.
+- **V732** — kept free and given up with V710.
+- **V733** — kept free and given up with V710.
+- **V734** — kept free and given up with V710.
+- **V735** — kept free and given up with V710.
+- **V736** — kept free and given up with V710.
+- **V737** — kept free and given up with V710.
+- **V738** — kept free and given up with V710.
+- **V739** — kept free and given up with V710.
+- **V740** — kept free and given up with V710.
+- **V741** — kept free and given up with V710.
+- **V742** — kept free and given up with V710.
+- **V743** — kept free and given up with V710.
+- **V744** — kept free and given up with V710.
+- **V745** — kept free and given up with V710.
+- **V746** — kept free and given up with V710.
+- **V747** — kept free and given up with V710.
+- **V748** — kept free and given up with V710.
+- **V749** — kept free and given up with V710.
 - **V751** — kept free below the migration of the route view (#4315), which is V780, and not used.
 - **V752** — kept free and given up with V751.
 - **V753** — kept free and given up with V751.
