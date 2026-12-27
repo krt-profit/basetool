@@ -1529,11 +1529,15 @@ order cannot deadlock. A write that does not consult the phase takes no history 
   judged by the lock.
 - [x] A connected app's change to a stored lot or ship beside a patch change is refused with that code,
   which the gateway passes on and never caches, and the same request goes through afterwards.
+- [x] Beside a patch change, a connected app's rise of a material counted in SCU goes through, since it
+  books a new row; a rise of a game item or of a material counted in pieces is refused, since it can
+  merge into a stored row.
 - [x] A home-location choice that meets a held history is refused before the page stops waiting,
   moves nothing, and succeeds once the history is free.
 
 **Enforced by:** `HomeLocationRelocationIntegrationTest`, `PatchChangeMergeCutoffTest`,
-`HangarRelocationGuardTest` · **Code:** `HomeLocationPhases#openForWrite`,
+`HangarRelocationGuardTest`, `ExchangePatchChangeControllerTest` ·
+**Code:** `HomeLocationPhases#openForWrite`,
 `PatchChangeRepository#tryLockHistoryShared`, `PatchChangeHistoryBusyException`,
 `MemberRelocations`, `RelocationLocks#writeCutoff`,
 `PatchChangeMergeCutoff#cutoffForWrite`, `InventoryRelocationGuard`, `HangarRelocationGuard`

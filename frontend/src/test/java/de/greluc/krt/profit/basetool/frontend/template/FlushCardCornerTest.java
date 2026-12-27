@@ -122,6 +122,41 @@ class FlushCardCornerTest {
   }
 
   /**
+   * Asserts that the background of the last row on view in a loadout box follows the box's bottom
+   * corners, closed or open, and that no other row does.
+   *
+   * @throws IOException if the stylesheet cannot be read
+   * @throws URISyntaxException if the classpath root cannot be resolved
+   */
+  @Test
+  void onlyTheLastRowOfALoadoutBoxTakesItsBottomCorners() throws IOException, URISyntaxException {
+    List<Rule> loadout = CssRules.read("static/css/loadout/ship-loadouts.css");
+    assertThat(CssRules.declarations(loadout, ".lo-rows > li:not(:last-child)"))
+        .as("REQ-UI-007: a row above the last one resets the bottom corner")
+        .anyMatch(body -> declares(body, "--flush-corner-bottom", "0"));
+    assertThat(
+            CssRules.declarations(
+                loadout, ".lo-only-deviations .lo-rows > li:not(:has(~ li:not(.lo-factory)))"))
+        .as("REQ-UI-007: a row with only hidden rows below it is the last one on view")
+        .anyMatch(body -> declares(body, "--flush-corner-bottom", "inherit"));
+    assertThat(
+            List.of(
+                ".lo-band > :last-child",
+                ".lo-rows > li > .lo-row",
+                ".lo-run > :last-child",
+                ".lo-run:not([open]) > summary",
+                ".lo-run:not([open]) > summary > .lo-row"))
+        .as("REQ-UI-007: whatever fills the bottom corners of a loadout box reads the property")
+        .allSatisfy(selector ->
+            assertThat(CssRules.declarations(loadout, selector))
+                .anyMatch(body ->
+                    declares(
+                        body,
+                        "border-radius",
+                        "0 0 var(--flush-corner-bottom) var(--flush-corner-bottom)")));
+  }
+
+  /**
    * Lists the declaration blocks of the kernel rules whose selector list names a selector exactly.
    *
    * @param selector the selector, with single spaces

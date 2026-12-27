@@ -82,6 +82,15 @@ public record ValueLine(
   }
 
   /**
+   * Tells whether the game data leaves open how much normal cargo a mounted part holds.
+   *
+   * @return {@code true} for a cargo hold that lacks a part
+   */
+  public boolean holdUnstated() {
+    return kind == LoadoutValueKind.CARGO && !missing.isEmpty();
+  }
+
+  /**
    * Tells whether a member can report the value as wrong.
    *
    * @return {@code true} for a stated value a report can name

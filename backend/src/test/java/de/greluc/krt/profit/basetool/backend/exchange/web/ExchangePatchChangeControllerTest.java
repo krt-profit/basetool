@@ -101,6 +101,8 @@ class ExchangePatchChangeControllerTest {
   private static final String KEY = "Kx9_" + "p".repeat(39);
   private static final String READ = "exchange.patch.read";
   private static final String BOTH = "exchange.patch.read,exchange.patch.write";
+  private static final String STOCK_CHANGES = "/api/v1/exchange/me/stock/changes";
+  private static final String STOCK_WRITE = "exchange.stock.write";
   private static final Instant LIVE_AT = Instant.parse("2000-01-01T00:00:00Z");
   private static final Instant BEFORE = Instant.parse("1999-06-01T00:00:00Z");
 
@@ -123,6 +125,7 @@ class ExchangePatchChangeControllerTest {
   @Autowired private JdbcTemplate jdbc;
 
   private final List<UUID> locations = new ArrayList<>();
+  private final List<UUID> items = new ArrayList<>();
 
   private MockMvc mockMvc;
   private UUID admin;
@@ -205,6 +208,7 @@ class ExchangePatchChangeControllerTest {
     jdbc.update("DELETE FROM ship_type WHERE id = ?", shipType);
     jdbc.update("DELETE FROM org_unit WHERE id = ?", squadron);
     jdbc.update("DELETE FROM material WHERE id = ?", material);
+    items.forEach(id -> jdbc.update("DELETE FROM game_item WHERE id = ?", id));
     for (UUID location : locations) {
       TestPlaces.deleteLocation(jdbc, location);
     }
@@ -535,8 +539,8 @@ class ExchangePatchChangeControllerTest {
     row(port, null);
 
     assertRefusedOnlyWhileTheHistoryIsHeld(
-        "/api/v1/exchange/me/stock/changes",
-        "exchange.stock.write",
+        STOCK_CHANGES,
+        STOCK_WRITE,
         """
         {"ops":[{"op":"set-quantity","material":{"bt":"%s"},
                  "location":{"name":"%s"},"quality":500,"stolen":false,
@@ -544,6 +548,39 @@ class ExchangePatchChangeControllerTest {
                  "expectedQuantity":{"amount":1,"unit":"SCU"}}]}
         """
             .formatted(material, nameOf(port)));
+  }
+
+  @Test
+  void aRiseOfAnScuMaterialBesideAPatchChange_goesThrough() throws Exception {
+    try (LockRace race = new LockRace(new TransactionTemplate(transactionManager), jdbc)) {
+      LockRace.Held<Integer> patchChange = race.hold(null, patchChanges::lockHistory);
+      push(STOCK_CHANGES, STOCK_WRITE, rise(material, 500, "SCU"))
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.applied").value(1));
+      patchChange.commit();
+    }
+  }
+
+  @Test
+  void aRiseOfAGameItemBesideAPatchChange_isRefused_andGoesThroughAfterwards() throws Exception {
+    UUID helmet = UUID.randomUUID();
+    items.add(helmet);
+    jdbc.update(
+        "INSERT INTO game_item (id, name, kind, source_systems) VALUES (?, ?, 'GENERIC',"
+            + " 'UEX_ONLY')",
+        helmet,
+        "Patch helmet " + helmet);
+
+    assertRefusedOnlyWhileTheHistoryIsHeld(STOCK_CHANGES, STOCK_WRITE, rise(helmet, 0, "PIECE"));
+  }
+
+  @Test
+  void aRiseOfAMaterialCountedInPiecesBesideAPatchChange_isRefused_andGoesThroughAfterwards()
+      throws Exception {
+    jdbc.update("UPDATE material SET quantity_type = 'PIECE' WHERE id = ?", material);
+
+    assertRefusedOnlyWhileTheHistoryIsHeld(
+        STOCK_CHANGES, STOCK_WRITE, rise(material, 500, "PIECE"));
   }
 
   @Test
@@ -567,6 +604,24 @@ class ExchangePatchChangeControllerTest {
                  "insurance":{"kind":"LTI"}}]}
         """
             .formatted(ship, shipType));
+  }
+
+  /**
+   * Renders a change set that books the first two units of a material or item in at the port.
+   *
+   * @param goods the material or item
+   * @param quality the quality
+   * @param unit the unit it is counted in
+   * @return the change set, of one op
+   */
+  private @NotNull String rise(@NotNull UUID goods, int quality, @NotNull String unit) {
+    return """
+    {"ops":[{"op":"set-quantity","material":{"bt":"%s"},
+             "location":{"name":"%s"},"quality":%d,"stolen":false,
+             "quantity":{"amount":2,"unit":"%s"},
+             "expectedQuantity":{"amount":0,"unit":"%s"}}]}
+    """
+        .formatted(goods, nameOf(port), quality, unit, unit);
   }
 
   /**
