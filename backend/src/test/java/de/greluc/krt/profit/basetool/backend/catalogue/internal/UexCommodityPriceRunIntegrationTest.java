@@ -57,10 +57,13 @@ class UexCommodityPriceRunIntegrationTest {
   private static final int UNKNOWN_TERMINAL = 993_002;
   private static final int KNOWN_COMMODITY = 993_003;
   private static final int UNKNOWN_COMMODITY = 993_004;
+  private static final String OLD_VERSION = "4.10.3";
+  private static final String LIVE_VERSION = "5.0.0";
 
   @Autowired private UexClient uexClient;
   @Autowired private UexCommodityPriceSyncService prices;
   @Autowired private SyncRunService runs;
+  @Autowired private LiveGameVersions liveVersions;
   @Autowired private TradeCatalogueReader reader;
   @Autowired private TerminalRepository terminals;
   @Autowired private MaterialRepository materials;
@@ -150,6 +153,36 @@ class UexCommodityPriceRunIntegrationTest {
   }
 
   @Test
+  @DisplayName("a price run names a new live version, before the next range run")
+  void aPriceRunNamesANewLiveVersion() {
+    listsTheKnownPrice();
+    when(uexClient.getLiveGameVersion()).thenReturn(OLD_VERSION);
+    run();
+    when(uexClient.getLiveGameVersion()).thenReturn(LIVE_VERSION);
+
+    run();
+
+    LiveGameVersion live = liveVersions.current();
+    assertThat(live.name()).isEqualTo(LIVE_VERSION);
+    assertThat(live.outdates(OLD_VERSION, startedAt)).isTrue();
+  }
+
+  @Test
+  @DisplayName("without the live version a run stores the prices and the last known one stays")
+  void aFailedVersionReadKeepsThePricesAndTheKnownVersion() {
+    listsTheKnownPrice();
+    when(uexClient.getLiveGameVersion()).thenReturn(LIVE_VERSION);
+    run();
+    when(uexClient.getLiveGameVersion()).thenReturn(null);
+
+    SyncRunService.Result withoutVersion = run();
+
+    assertThat(withoutVersion.complete()).isTrue();
+    assertThat(withoutVersion.count()).isOne();
+    assertThat(liveVersions.current().name()).isEqualTo(LIVE_VERSION);
+  }
+
+  @Test
   @DisplayName("the price job stores prices while the route tool is switched off")
   void thePriceJobStoresPricesWhileTheRouteToolIsOff() {
     assertThat(routeTool.isEnabled()).isFalse();
@@ -167,6 +200,13 @@ class UexCommodityPriceRunIntegrationTest {
                 Integer.class,
                 KNOWN_TERMINAL))
         .isOne();
+  }
+
+  private void listsTheKnownPrice() {
+    when(uexClient.getCommoditiesPricesAll())
+        .thenReturn(
+            UexClient.FetchResult.of(
+                List.of(price(KNOWN_COMMODITY, "Price-Run-Known", KNOWN_TERMINAL))));
   }
 
   /** Builds the job, which no test context schedules, from the beans of the application. */

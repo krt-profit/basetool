@@ -33,6 +33,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Terminal;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.events.TradeCatalogueChangedEvent;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.LiveGameVersionCheck;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.MasterDataCacheEvictionService;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.MaterialPriceRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.MaterialRedirectRepository;
@@ -90,6 +91,8 @@ class UexCommodityPriceSyncServiceTest {
   @Mock private MasterDataCacheEvictionService caches;
 
   @Mock private TradePriceReports priceReports;
+
+  @Mock private LiveGameVersionCheck liveVersion;
 
   @Mock private ApplicationEventPublisher events;
 

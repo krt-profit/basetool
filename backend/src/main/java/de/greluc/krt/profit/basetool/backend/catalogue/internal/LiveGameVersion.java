@@ -24,7 +24,7 @@ import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * The live game version as the price range runs know it (REQ-TRADE-199).
+ * The live game version as the price and price range runs know it (REQ-TRADE-199).
  *
  * @param name the version, or {@code null} before the first run that named one
  * @param seenAt when the runs first named it without another version since, or {@code null} with

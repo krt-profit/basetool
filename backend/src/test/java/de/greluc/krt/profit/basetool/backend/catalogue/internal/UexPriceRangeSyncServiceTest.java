@@ -48,7 +48,7 @@ class UexPriceRangeSyncServiceTest {
   private static final String LIVE_VERSION = "5.0.0";
 
   @Mock private UexClient uexClient;
-  @Mock private SyncRunService syncRuns;
+  @Mock private LiveGameVersionCheck liveVersion;
   @Mock private SyncChunkWriter chunkWriter;
   @Mock private MaterialRepository materials;
   @Mock private MaterialRedirectRepository redirects;
@@ -73,15 +73,14 @@ class UexPriceRangeSyncServiceTest {
 
   @Test
   void theTerminalsAreAskedTenAtATimeWithAPauseBetweenTwoCalls() {
-    when(uexClient.getLiveGameVersion()).thenReturn(LIVE_VERSION);
+    when(liveVersion.check()).thenReturn(LIVE_VERSION);
     when(prices.findPricedTerminalUexIds())
         .thenReturn(IntStream.rangeClosed(1, 21).boxed().toList());
 
     assertThat(ranges.syncPriceRanges()).isZero();
 
-    InOrder calls = inOrder(uexClient, syncRuns, pause, gauges);
-    calls.verify(uexClient).getLiveGameVersion();
-    calls.verify(syncRuns).recordGameVersion(LIVE_VERSION);
+    InOrder calls = inOrder(uexClient, liveVersion, pause, gauges);
+    calls.verify(liveVersion).check();
     calls.verify(uexClient).getCommodityPriceRanges(IntStream.rangeClosed(1, 10).boxed().toList());
     calls.verify(pause).betweenCalls();
     calls.verify(uexClient).getCommodityPriceRanges(IntStream.rangeClosed(11, 20).boxed().toList());
@@ -93,7 +92,7 @@ class UexPriceRangeSyncServiceTest {
 
   @Test
   void anEmptyAnswerForPricedTerminalsLeavesTheRunIncomplete() {
-    when(uexClient.getLiveGameVersion()).thenReturn(LIVE_VERSION);
+    when(liveVersion.check()).thenReturn(LIVE_VERSION);
     when(prices.findPricedTerminalUexIds()).thenReturn(List.of(1));
     when(uexClient.getCommodityPriceRanges(List.of(1)))
         .thenReturn(UexClient.FetchResult.of(List.of()));
@@ -101,27 +100,27 @@ class UexPriceRangeSyncServiceTest {
     assertThat(ranges.syncPriceRanges()).isZero();
 
     verify(progress).invalidateCensus();
-    verify(syncRuns).recordGameVersion(LIVE_VERSION);
   }
 
   @Test
   void expiredReportsAreDeletedEvenWhenUexDoesNotAnswer() {
-    when(uexClient.getLiveGameVersion()).thenReturn(null);
+    when(liveVersion.check()).thenReturn(null);
 
     ranges.syncPriceRanges();
 
-    InOrder steps = inOrder(priceReports, uexClient);
+    InOrder steps = inOrder(priceReports, liveVersion);
     steps.verify(priceReports).deleteExpired();
-    steps.verify(uexClient).getLiveGameVersion();
+    steps.verify(liveVersion).check();
   }
 
   @Test
   void withoutTheLiveVersionTheRunEndsBeforeItReadsAPrice() {
-    when(uexClient.getLiveGameVersion()).thenReturn(null);
+    when(liveVersion.check()).thenReturn(null);
 
     assertThat(ranges.syncPriceRanges()).isZero();
 
+    verify(progress).invalidateCensus();
     verify(uexClient, never()).getCommodityPriceRanges(anyList());
-    verifyNoInteractions(syncRuns, prices, pause);
+    verifyNoInteractions(prices, pause);
   }
 }

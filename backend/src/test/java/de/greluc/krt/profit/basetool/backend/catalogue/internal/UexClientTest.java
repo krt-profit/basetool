@@ -44,6 +44,7 @@ import io.micrometer.observation.ObservationRegistry;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import okhttp3.mockwebserver.Dispatcher;
 import okhttp3.mockwebserver.MockResponse;
@@ -69,6 +70,7 @@ class UexClientTest {
   private UexProperties properties;
   private UexClient client;
   private SimpleMeterRegistry meterRegistry;
+  private final SyncRunProgress progress = new SyncRunProgress();
 
   @BeforeEach
   void setUp() throws Exception {
@@ -96,7 +98,7 @@ class UexClientTest {
             new RestClientConfig().restClientBuilder(ObservationRegistry.NOOP),
             uexProperties,
             meterRegistry,
-            new SyncRunProgress());
+            progress);
     built.initClient();
     return built;
   }
@@ -450,9 +452,11 @@ class UexClientTest {
       })
   void getLiveGameVersion_withoutAUsableVersion_isACountedFailure(String body) {
     server.enqueue(jsonOk(body));
+    SyncRunProgress.Snapshot run = progress.begin(UUID.randomUUID());
 
     assertNull(client.getLiveGameVersion());
     assertEquals(1.0, fetchErrorCount());
+    assertEquals(SyncRunStatus.SUCCESS, run.status(), "the caller decides what a run lacks");
   }
 
   @Test

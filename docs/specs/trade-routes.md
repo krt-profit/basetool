@@ -58,7 +58,9 @@ Routes are computed by the Basetool's own engine on the locally synced UEX commo
 #### REQ-TRADE-002 — Commodity prices sync hourly
 
 Commodity prices have a sync job of their own, hourly by default (`traderoute.prices.interval`):
-one `/commodities_prices_all` call that replaces the price step of the daily UEX sweep. Every other
+one `/game_versions` call for the live game version (REQ-TRADE-199) and one `/commodities_prices_all` call
+that replaces the price step of the daily UEX sweep. Without the live version the run stores the prices all the
+same and stays complete; the failed call counts in `basetool_external_fetch_errors_total`. Every other
 UEX dataset keeps its daily schedule. A failed run keeps the last stored prices. The first run starts
 `traderoute.prices.initial-delay` (1 minute) after the boot and waits for the sweep the boot starts;
 the interval is at least 5 minutes, so the job cannot flood UEX.
@@ -73,11 +75,12 @@ push the daily sweeps out of its retention.
 
 - [x] The price job runs on its own interval and the daily sweep no longer writes prices.
 - [x] A failed price run leaves the stored prices and the data version unchanged.
+- [x] A run whose version call fails stores the prices and is complete.
 - [x] A row of an unknown terminal is skipped and named, vanished prices are still cleared and the run
       succeeds; an empty or cut-off list clears nothing.
 
 **Enforced by:** `UexCommodityPriceSchedulerTest`, `UexCommodityPriceSyncServiceTest`,
-`SyncReportServiceTest`, `UexSchedulerTest` · **Code:** `UexCommodityPriceScheduler`, `UexCommodityPriceSyncService`,
+`UexCommodityPriceRunIntegrationTest`, `UexClientTest`, `SyncReportServiceTest`, `UexSchedulerTest` · **Code:** `UexCommodityPriceScheduler`, `UexCommodityPriceSyncService`,
 `CommodityPriceProperties`
 
 #### REQ-TRADE-003 — A price row stores UEX's inventory grade per side
@@ -147,16 +150,18 @@ price row, and each range run first deletes those older than 30 days, whether UE
 `TradePriceRanges` answers for some terminals, per commodity and side, between which prices the side moved:
 
 - UEX's range (REQ-TRADE-198) counts while the game version of the row is the live one, which is the one the
-  last range run named, complete or not. The live version was first seen by the first of the runs
+  last price or range run named, complete or not. The live version was first seen by the first of the runs
   that name it without another version in between; a version UEX names too early and again later counts
   from the later time.
 - A kept report counts when it names a price and is not older than the latest of: 30 days ago, the time the
   last recorded patch went live, the row's first report of its game version, and for a row of another
   version than the live one the time that was first seen.
-- So from the first range run after UEX names a new version, prices from before the patch no longer count,
-  whether an admin has recorded it or not. Until then, up to seven hours, the old version still counts as the
-  live one: UEX's old ranges stay, and kept reports from before the patch join with new ones unless an admin
-  has recorded it.
+- So from the first price or range run after UEX names a new version, prices from before the patch no longer
+  count, whether an admin has recorded it or not.
+- **Known limit:** the old version counts as the live one until UEX names the new one and the next price run
+  has asked, about one hour later, and longer while UEX does not answer. In that time a row keeps UEX's old
+  range, a new report joins with the kept ones from before the patch to one range, and no row says that it is
+  from before the patch. An admin who records the patch change ends this for the kept reports at once.
 - The range goes from the lowest to the highest price of both sources.
 
 | State | When | Range |
@@ -169,7 +174,7 @@ price row, and each range run first deletes those older than 30 days, whether UE
   was first seen; every other row is from **before the patch**. That is the safe side in the one case nobody
   can decide: a row reported between the last run of the old version and the first of the new one whose
   terminal has not been read since. The next read of the terminal or the next report settles it.
-- Before the first range run no live version is known: the kept reports count alone, and no row is from before
+- Before the first run that names one no live version is known: the kept reports count alone, and no row is from before
   a patch.
 - The ranges are read when asked for. They are not part of the snapshot, so a new range changes no data
   version and starts no search anew.
@@ -188,13 +193,14 @@ price row, and each range run first deletes those older than 30 days, whether UE
 - [x] A row nobody reported since the patch has no range and says that it is from before it; the first report
   after the patch ends that before the next range run.
 - [x] One call that keeps failing after a patch does not hold the old version as the live one.
+- [x] A price run names a new live version itself; when its version call fails, the last known one stays.
 - [x] A running flight tells how a price moved; the ended flight and the route of a mission that is over do
   not.
 
 **Enforced by:** `StoredTradePriceRangesTest`, `LiveGameVersionTest`, `TradePriceReportsTest`,
 `UexCommodityPriceRunIntegrationTest`, `UexPriceRangeSyncServiceTest`, `AnswerPriceRangesTest`,
 `PriceRangeAdviceTest`, `FlightsControllerTest` · **Code:** `TradePriceRanges`, `StoredTradePriceRanges`,
-`TradePriceReports`, `TradePriceReportRepository`, `LiveGameVersions`, `AnswerPriceRanges`, `PriceRangeAdvice`,
+`TradePriceReports`, `TradePriceReportRepository`, `LiveGameVersions`, `LiveGameVersionCheck`, `AnswerPriceRanges`, `PriceRangeAdvice`,
 V801
 
 #### REQ-TRADE-004 — A price is fresh, stale or expired by its UEX report time

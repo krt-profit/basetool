@@ -81,19 +81,22 @@ public class UexCommodityPriceSyncService {
   private final SyncReportService reports;
   private final MasterDataCacheEvictionService caches;
   private final TradePriceReports priceReports;
+  private final LiveGameVersionCheck liveVersion;
 
   /** Tells the route engine's data about stored prices. */
   private final ApplicationEventPublisher events;
 
   /**
-   * Fetches the price matrix and stores it, drops the cached materials and announces stored prices.
-   * Deliberately holds no transaction: the fetch runs with none open, and each chunk of rows
-   * commits on its own.
+   * Asks for the live game version, fetches the price matrix and stores it, drops the cached
+   * materials and announces stored prices. Belongs into a recorded attempt, which keeps the
+   * version; without one the prices are stored all the same. Deliberately holds no transaction: the
+   * fetch runs with none open, and each chunk of rows commits on its own.
    *
    * @return the number of price rows stored
    */
   @Transactional(propagation = Propagation.NOT_SUPPORTED)
   public int syncCommodityPrices() {
+    liveVersion.check();
     int stored;
     try {
       stored = storeListedPrices();

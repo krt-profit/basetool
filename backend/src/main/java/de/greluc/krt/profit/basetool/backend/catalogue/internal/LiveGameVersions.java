@@ -23,7 +23,7 @@ import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.stereotype.Component;
 
-/** Reads the live game version from the price range runs (REQ-TRADE-199). */
+/** Reads the live game version from the price and price range runs (REQ-TRADE-199). */
 @Component
 @RequiredArgsConstructor
 class LiveGameVersions {

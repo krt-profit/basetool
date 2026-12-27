@@ -188,7 +188,8 @@ public class UexClient {
   }
 
   /**
-   * Fetches the game version UEX holds for the live one.
+   * Fetches the game version UEX holds for the live one. A failure is counted, but leaves the
+   * census of the running attempt alone.
    *
    * @return the version, or {@code null} on error or when UEX names none
    */
@@ -215,7 +216,6 @@ public class UexClient {
     }
     if (version == null) {
       recordFetchError();
-      progress.fetched(0, 0, false);
     }
     return version;
   }

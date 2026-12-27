@@ -47,7 +47,7 @@ import org.springframework.stereotype.Service;
 public class UexPriceRangeSyncService {
 
   private final UexClient uexClient;
-  private final SyncRunService syncRuns;
+  private final LiveGameVersionCheck liveVersion;
   private final SyncRunProgress progress;
   private final SyncChunkWriter chunkWriter;
   private final MaterialRepository materials;
@@ -67,12 +67,11 @@ public class UexPriceRangeSyncService {
    */
   public int syncPriceRanges() {
     priceReports.deleteExpired();
-    String liveVersion = uexClient.getLiveGameVersion();
-    if (liveVersion == null) {
+    if (liveVersion.check() == null) {
       log.warn("UEX named no live game version; the stored price ranges stay.");
+      progress.invalidateCensus();
       return 0;
     }
-    syncRuns.recordGameVersion(liveVersion);
     UexMergedListings listings = chunkWriter.inNewTransaction(this::loadListings);
     List<Integer> terminalIds = prices.findPricedTerminalUexIds();
     int stored = 0;
