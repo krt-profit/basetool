@@ -28,6 +28,7 @@ import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendServiceExcep
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.IngestHandoffService;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.HandoffKind;
 import de.greluc.krt.profit.basetool.frontend.kernel.security.CurrentUser;
+import de.greluc.krt.profit.basetool.frontend.kernel.web.SectionFallback;
 import jakarta.servlet.http.HttpSession;
 import java.time.Clock;
 import java.time.Duration;
@@ -140,6 +141,7 @@ public class ConnectedAppsConfirmRelayController {
     try {
       return exchangeClient.confirmMassChange(request);
     } catch (BackendServiceException refused) {
+      SectionFallback.rethrowHandOff(refused);
       if (refused.getStatusCode() == HttpStatus.CONFLICT.value()) {
         keep(session, handoffId, request);
       }
