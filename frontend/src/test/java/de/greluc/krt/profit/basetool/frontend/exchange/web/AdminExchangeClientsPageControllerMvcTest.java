@@ -371,6 +371,9 @@ class AdminExchangeClientsPageControllerMvcTest {
     mockMvc
         .perform(get("/admin/exchange-clients").param("lang", "de"))
         .andExpect(content().string(containsString("ohne seine Notizen und seine Freigabe")))
+        .andExpect(
+            content().string(containsString("Freigaben seiner Loadouts, auch die des Mitglieds.")))
+        .andExpect(content().string(containsString("seine Loadouts und deren Freigaben mit.")))
         .andExpect(content().string(containsString("auch wenn das Mitglied den Loaner wieder")))
         .andExpect(
             content()
@@ -385,6 +388,10 @@ class AdminExchangeClientsPageControllerMvcTest {
     mockMvc
         .perform(get("/admin/exchange-clients").param("lang", "en"))
         .andExpect(content().string(containsString("without its notes and its share")))
+        .andExpect(
+            content()
+                .string(containsString("of its loadouts ends, the member&#39;s own included.")))
+        .andExpect(content().string(containsString("takes its loadouts and their shares with it.")))
         .andExpect(content().string(containsString("even when the member gets the loaner again")))
         .andExpect(
             content().string(containsString("could not be made active again, none is active now")));

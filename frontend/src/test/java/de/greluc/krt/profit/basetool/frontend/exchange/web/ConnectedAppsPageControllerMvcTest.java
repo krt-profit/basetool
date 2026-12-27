@@ -173,6 +173,9 @@ class ConnectedAppsPageControllerMvcTest {
     mockMvc
         .perform(get("/connected-apps").locale(Locale.GERMAN))
         .andExpect(content().string(containsString("ohne seine Notizen und seine Freigabe")))
+        .andExpect(
+            content().string(containsString("Freigaben seiner Loadouts, auch deine eigenen.")))
+        .andExpect(content().string(containsString("seine Loadouts und deren Freigaben mit.")))
         .andExpect(content().string(containsString("auch wenn du den Loaner wieder bekommst")))
         .andExpect(content().string(containsString("trägt ein Loadout oder eine Notiz von dir")))
         .andExpect(content().string(containsString("oder ein Loadout, das du geteilt oder für")))
@@ -191,6 +194,9 @@ class ConnectedAppsPageControllerMvcTest {
     mockMvc
         .perform(get("/connected-apps").param("lang", "en"))
         .andExpect(content().string(containsString("without its notes and its share")))
+        .andExpect(
+            content().string(containsString("share of its loadouts ends, your own included.")))
+        .andExpect(content().string(containsString("takes its loadouts and their shares with it.")))
         .andExpect(content().string(containsString("even when you get the loaner again")))
         .andExpect(content().string(containsString("holds a loadout or note of yours")))
         .andExpect(content().string(containsString("or a loadout you shared or chose for an")))

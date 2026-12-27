@@ -233,6 +233,20 @@ class ExchangeLoadoutUndoSharesTest {
   }
 
   @Test
+  void aCreatedLoadoutAMissionHasChosen_stays_alsoWhenTheUndoSetsTheShipsTypeBack()
+      throws Exception {
+    retypeAsClient();
+    UUID created = createdLoadout(ship);
+    missionThatChose(created);
+
+    assertSkipped(undo(), tuple("LOADOUT", "CHANGED_AFTERWARDS"));
+
+    assertThat(typeOfTheShip()).isEqualTo(stage.type);
+    assertThat(names()).containsExactly("New");
+    assertThat(isChosen(created)).isTrue();
+  }
+
+  @Test
   void aCreatedShip_stays_whenTheMemberSharedALoadoutOnIt() throws Exception {
     ship = createdShip();
     UUID created = createdLoadout(ship);

@@ -153,7 +153,7 @@ public class ExchangeLoadoutShareService {
    * Copies a shared loadout onto a ship or loaner of the member, which costs one lookup, and
    * journals it as the client's create. The ship is locked before the code is looked up, so an
    * unknown ship costs none. A key the client already took a loadout over under answers that copy
-   * as it is, costs no lookup and writes nothing.
+   * as it is, costs no lookup and writes nothing; once the copy is deleted, it copies again.
    *
    * @param caller the client, installation and member
    * @param request the code, the ship and the name
@@ -174,14 +174,15 @@ public class ExchangeLoadoutShareService {
       throw new BadRequestException("Name exactly one of shipId and loanerId");
     }
     shipCommands.lockLoaners(caller.member());
-    Optional<UUID> earlier = takeOverKeys.copyUnder(caller, idempotencyKey);
+    Optional<LoadoutState> earlier =
+        takeOverKeys.copyUnder(caller, idempotencyKey).flatMap(copy -> stateOf(caller, copy));
     if (earlier.isPresent()) {
-      return takenOver(stateOf(caller, earlier.get()));
+      return takenOver(earlier.get());
     }
     UUID shipId = lockedShip(caller, request);
     OpenedShare share = opened(caller, Objects.requireNonNullElse(request.code(), ""));
     UUID loadoutId = copied(caller, request, shipId, share);
-    LoadoutState created = stateOf(caller, loadoutId);
+    LoadoutState created = stateOf(caller, loadoutId).orElseThrow();
     takeOverKeys.keep(caller, idempotencyKey, loadoutId);
     journal.record(
         caller,
@@ -195,8 +196,9 @@ public class ExchangeLoadoutShareService {
     return takenOver(created);
   }
 
-  private @NotNull LoadoutState stateOf(@NotNull ExchangeCaller caller, @NotNull UUID loadoutId) {
-    return Objects.requireNonNull(states.of(caller.member(), List.of(loadoutId)).get(loadoutId));
+  private @NotNull Optional<LoadoutState> stateOf(
+      @NotNull ExchangeCaller caller, @NotNull UUID loadoutId) {
+    return Optional.ofNullable(states.of(caller.member(), List.of(loadoutId)).get(loadoutId));
   }
 
   private static @NotNull ExchangeTakenOverLoadoutDto takenOver(@NotNull LoadoutState copy) {

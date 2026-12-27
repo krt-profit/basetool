@@ -94,7 +94,7 @@ class ExchangeLoadoutUndoRandomTest {
           entry(Case.BOTH_CLIENTS, 25),
           entry(Case.OLDER_FIRST, 7),
           entry(Case.SEVERAL_OPS, 36),
-          entry(Case.SHIPS_ONLY, 2),
+          entry(Case.SHIPS_ONLY, 3),
           entry(Case.SHARE_ENDED, 11),
           entry(Case.SHARE_LEFT, 3),
           entry(Case.KEPT_FOR_SHARE, 6));

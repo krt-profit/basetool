@@ -321,8 +321,10 @@ The ports of the catalogue domains `loadouts` (REQ-CATX-025) and `items` (REQ-CA
 - **An admin's undo never shows note entries:** not in its counts, the installation picker or the list of
   skipped entries (REQ-XCH-034).
 - **Setting a ship back to its earlier type ends every share of the loadouts on it,** also one the member
-  started, since a change of a ship's type does so wherever it comes from (REQ-LOADOUT-040). Whether the
-  member shared a loadout the client created is decided before that, so such a loadout still stays.
+  started, since a change of a ship's type does so wherever it comes from (REQ-LOADOUT-040). A loaner the
+  undo takes away takes its loadouts and their shares along. Whether the member shared a loadout the client
+  created is decided before that, so such a loadout still stays. The undo question says both, and the number
+  of shares ended counts only the shares the client started.
 
 **Acceptance**
 
@@ -360,8 +362,9 @@ The ports of the catalogue domains `loadouts` (REQ-CATX-025) and `items` (REQ-CA
 - [x] A created loadout stays while the member's own share of it runs or an unfinished mission uses it; one
   only the client shared goes. It stays as well when the undo sets the ship's type back, which ends that share.
   *`ExchangeLoadoutUndoSharesTest`*
-- [x] An undo ends the shares the client started in the span and no other, and a ban at the same moment
-  ends each share once. *`ExchangeLoadoutUndoSharesTest`*
+- [x] An undo ends the shares the client started in the span and no other, apart from those a type set back or
+  a loaner taken away ends, and a ban at the same moment ends each share once.
+  *`ExchangeLoadoutUndoSharesTest`*
 - [x] An undo waits for the lowest ship or loaner before it locks a higher one.
   *`ExchangeLoadoutUndoShipsTest`*
 - [x] An undo locks the marks of its ships in ascending order of the ids, and its refinery orders before its
@@ -385,7 +388,8 @@ The ports of the catalogue domains `loadouts` (REQ-CATX-025) and `items` (REQ-CA
 - **Creating** is idempotent, since a loadout has at most one code. Creating and ending are audited with the
   client. A sharing ban refuses creating.
 - **A share that runs already stays the share of whoever started it.** The client's call answers with its
-  code as a success, and an undo of the client leaves the share alone. A client can end it.
+  code as a success, and an undo of the client leaves the share alone, except where REQ-LXCH-008 ends every
+  share of a ship. A client can end it.
 - **Opening** answers the kind of the code. A shared loadout comes with the content of REQ-LOADOUT-038
   for a client with `.read`, and as its kind only for one without. For a route only the kind comes; the
   client opens it through REQ-TXCH-014.

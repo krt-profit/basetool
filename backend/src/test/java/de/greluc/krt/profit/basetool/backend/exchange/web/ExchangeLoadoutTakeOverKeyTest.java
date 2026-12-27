@@ -161,6 +161,29 @@ class ExchangeLoadoutTakeOverKeyTest {
   }
 
   @Test
+  void aRepeat_copiesAgain_whenItsCopyIsDeletedBetweenTheKeyAndTheCopy() throws Exception {
+    UUID first = copied(stage, member, ship, KEY);
+    UUID second;
+    try (LockRace race = new LockRace(transactions, jdbc)) {
+      LockRace.Held<Void> delete =
+          race.hold(
+              null,
+              () -> {
+                commands.delete(member, first);
+                // A read of the copy waits here, while the lookup of its key still finds the row.
+                jdbc.execute("LOCK TABLE ship_loadout IN ACCESS EXCLUSIVE MODE");
+                return null;
+              });
+      Future<UUID> repeat = race.startWaiting(null, this::copiedUnderTheKey);
+      delete.commit();
+      second = LockRace.finish(repeat);
+    }
+
+    assertThat(second).isNotEqualTo(first);
+    assertThat(loadouts(ship)).containsExactly(second);
+  }
+
+  @Test
   void aTakeOverWhoseShipAnotherWriteHolds_isRefused_andWorksLaterUnderTheSameKey()
       throws Exception {
     try (LockRace race = new LockRace(transactions, jdbc)) {
