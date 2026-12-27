@@ -281,6 +281,11 @@
         grid-area: 1 / 2 / 3 / 3;
     }
 
+    .route-ship > .chip {
+        max-width: 100%;
+        white-space: normal;
+    }
+
     .route-fields :is(input, select),
     .route-times input,
     .mission-routes .data-table :where(input:not([type='checkbox']), select) {

@@ -54,7 +54,7 @@ final class PageLayout {
           }
           return false;
         };
-        for (const element of root.querySelectorAll('input, select, button, table')) {
+        for (const element of root.querySelectorAll('input, select, button, table, .chip')) {
           const box = element.parentElement.closest(boxes);
           if (!box || !seen(element) || scrollsWithin(element, box)) continue;
           const inner = element.getBoundingClientRect();

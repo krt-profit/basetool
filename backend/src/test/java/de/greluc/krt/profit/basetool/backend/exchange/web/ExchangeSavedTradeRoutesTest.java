@@ -44,10 +44,12 @@ import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteRequest;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteShipValues;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.TradeRoute;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.RandomRoutes;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.RouteContent;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.JobOwner;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.job.RouteJobs;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.saved.JobsForSaving;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.saved.SavedRouteCreateRequest;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.saved.SavedRouteLabel;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.saved.SavedRouteService;
 import java.math.RoundingMode;
 import java.util.List;
@@ -122,6 +124,28 @@ class ExchangeSavedTradeRoutesTest {
     assertThat(route.at("/route/index").asInt()).isZero();
     assertThat(route.path("dataVersion").asString()).isEqualTo(JobsForSaving.DATA_VERSION);
     assertThat(route.at("/request/maxStops").asInt()).isEqualTo(3);
+  }
+
+  @Test
+  void aRouteMarksNoEstimateWhoseReasonItsShipsConceal() throws Exception {
+    RouteContent content =
+        new RouteContent(
+            JobsForSaving.REQUEST,
+            JobsForSaving.SHIPS,
+            made.routeWithoutReasons(),
+            JobsForSaving.DATA_VERSION);
+    UUID id =
+        context
+            .getBean(SavedRouteService.class)
+            .save(world.member(), content, new SavedRouteLabel("Iron run", null))
+            .id();
+
+    JsonNode listed = assertAnswers(world.read(SAVED, READ), 200).at("/items/0/duration/estimated");
+    JsonNode opened =
+        assertAnswers(world.read(SAVED + "/" + id, READ), 200).at("/route/duration/estimated");
+
+    assertThat(List.of(listed, opened))
+        .allSatisfy(mark -> assertThat(mark.booleanValue()).isFalse());
   }
 
   @Test

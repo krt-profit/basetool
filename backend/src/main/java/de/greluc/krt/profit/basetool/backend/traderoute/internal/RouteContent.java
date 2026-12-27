@@ -44,7 +44,8 @@ import org.jetbrains.annotations.Nullable;
 /**
  * What a stored route consists of: the request, the snapshot of the route and, copied out of it,
  * what a list shows (REQ-TRADE-080). The member's marks and the comparison with an earlier state
- * belong to the planner and are left out.
+ * belong to the planner and are left out. The route is marked as an estimate only as far as the
+ * ships tell a reason, whoever reads it (REQ-TRADE-104).
  */
 @Embeddable
 @Getter
@@ -99,7 +100,7 @@ public class RouteContent {
       @NotNull String dataVersion) {
     this.request = request;
     this.ships = List.copyOf(ships);
-    this.route = route.withMarks(List.of()).withChange(null);
+    this.route = route.toldWith(this.ships).withMarks(List.of()).withChange(null);
     this.dataVersion = dataVersion;
     this.title = route.title();
     this.stopCount = route.ownStops().size();
@@ -107,17 +108,6 @@ public class RouteContent {
     this.profit = route.profit();
     this.seconds = route.seconds();
     this.profitPerHour = route.profitPerHour();
-  }
-
-  /**
-   * Reads the snapshot for somebody who learns nothing of its ships. It is marked as an estimate
-   * only as far as the ships tell a reason (REQ-TRADE-104).
-   *
-   * @return the route
-   */
-  @NotNull
-  public TradeRoute toldRoute() {
-    return route.toldWith(ships);
   }
 
   /**
