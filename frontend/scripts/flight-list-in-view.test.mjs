@@ -42,6 +42,7 @@ async function openList() {
         removeProperty: (name) => delete room[name],
     };
     section.getBoundingClientRect = () => ({ top: 100 });
+    section.scrollTop = 0;
     page.element(BODY).parts = {
         '[data-map-flight-buttons]': row,
         '.is-current': {
@@ -58,12 +59,14 @@ async function openList() {
     await size(ROOM_IN_VIEW);
     await draw();
     list.moves = 0;
+    section.scrollTop = 0;
     return {
         page,
         list,
         room,
         draw,
         size,
+        scrolled: () => section.scrollTop,
         /** Draws the page with a higher row of buttons, and lets the browser tell the size. */
         grow: async (more) => {
             row.offsetHeight = ROW + more;
@@ -128,6 +131,16 @@ test('a notice keeps an entry in view and leaves one the member scrolled away', 
     list.entry = 200;
     await grow(40);
     assert.equal(list.moves, 1);
+});
+
+test('the entry stays clear of the row where the browser scrolls it only to the end', async () => {
+    const { list, scrolled, grow } = await openList();
+    list.entry = 200;
+    await grow(0);
+    assert.equal(scrolled(), 0);
+    await grow(40);
+    assert.equal(list.moves, 1);
+    assert.equal(scrolled(), 30, 'as far as the row covers the entry');
 });
 
 test('a flight that is opened again shows its step', async () => {

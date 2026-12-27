@@ -196,6 +196,7 @@ test('the current step stays in sight, and only a step moves the list', async ()
     const page = await openFlight(ticked(flying()));
     const seen = [];
     page.element(BODY).parts['.is-current'] = {
+        getBoundingClientRect: () => ({ top: 0, bottom: 0 }),
         scrollIntoView: (where) => seen.push({ ...where }),
     };
     await page.click('starmap-crumbs', { mapLevel: '' });

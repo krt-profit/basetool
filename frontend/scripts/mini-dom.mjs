@@ -429,6 +429,11 @@ class MiniElement {
 
     scrollIntoView() {}
 
+    /** @returns {{ top: number, bottom: number }} the edges, which no layout sets */
+    getBoundingClientRect() {
+        return { top: 0, bottom: 0 };
+    }
+
     /** Whether a box is ticked: as its attribute says until a script or a member ticks it. */
     get checked() {
         return this.ticked ?? this.hasAttribute('checked');

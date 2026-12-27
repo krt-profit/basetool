@@ -51,15 +51,8 @@
         flex: none;
         max-height: 60%;
         overflow-y: auto;
+        scroll-padding-bottom: var(--map-actions-height, 0);
         border-bottom: var(--border-hairline);
-
-        --room-below: var(--map-actions-height, 0px);
-    }
-    /* Safari scrolls to a focused button in a fixed row when its container has a scroll padding. */
-    :is(.measure, .map-section)
-        :is(.route-list, .map-section__choices)
-        :is(button, .route-stop, .route-leg) {
-        scroll-margin-bottom: var(--room-below);
     }
     .measure__fields {
         display: flex;
@@ -144,10 +137,7 @@
             --fade-start: 0px;
             --fade-end: 0px;
 
-            scroll-padding-block: var(--space-8);
-        }
-        .map-section:has(.map-section__actions--flight) {
-            scroll-padding-bottom: 0;
+            scroll-padding-block: var(--space-8) var(--map-actions-height, var(--space-8));
         }
         :is(.measure, .map-section).is-clipped-start {
             --fade-start: var(--space-8);
@@ -184,7 +174,7 @@
                 100% - 2 * var(--touch-target),
                 min(100% - var(--touch-target), var(--first-way-height))
             );
-            --room-below: var(--map-actions-height, var(--chain-actions-height));
+            scroll-padding-bottom: var(--map-actions-height, var(--chain-actions-height));
         }
         .map-page__panel[data-sheet='half'][data-searching='true'] > :is(.measure, .map-section) {
             display: none;
@@ -235,6 +225,13 @@
         .map-page__panel[data-sheet='half'] .route-list ~ .measure__actions--chain {
             position: static;
         }
+    }
+    /* A browser scrolls a fixed button that has the focus out of the padding below the list. */
+    .map-page__panel
+        > :is(.measure, .map-section):has(
+            :is(.map-section__actions, .measure__actions--chain) :focus
+        ) {
+        scroll-padding-bottom: 0;
     }
     .place-note:not(:empty) {
         padding: var(--space-2) var(--space-3);
